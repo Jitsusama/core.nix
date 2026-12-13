@@ -39,6 +39,7 @@ import "Hearing.js" as Hearing
 import "Kept.js" as Kept
 import "Places.js" as Places
 import "Reopening.js" as Reopening
+import "Rides.js" as Rides
 import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionWindows.js" as SessionWindows
@@ -158,7 +159,7 @@ Singleton {
             && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
     // For how many seconds, in tens, the want of a session that asks him has kept its place
-    // with its machine out of reach (Waiting.js's ridesOut says from when), or 0: a redial marks
+    // with its machine out of reach (Rides.js's ridesOut says from when), or 0: a redial marks
     // every session on its machine out of reach for some seconds, in which TCX6YP's row left
     // For You and came back (K205V7, 2026-12-12 00:45:59Z). One whose want only shows him
     // something rides nothing, being listed out of reach however long (shownBeyondReach).
@@ -169,14 +170,20 @@ Singleton {
         // Weighed at the clock as it reads each time, so nothing rides by an instant read
         // long ago; `redialNow` is read so each list is weighed again as it turns.
         const now = redialNow > 0 ? redialClock() : 0;
-        return Waiting.ridesOut(session, wants[address.toUpperCase()]?.answers ?? null,
-            now, joinedBy.held[address] ?? null);
+        return Rides.ridesOut(session, wants[address.toUpperCase()]?.answers ?? null,
+            now, earlierOf(address));
     }
     // The words that joined each session elsewhere while its machine was in reach, by its
-    // address (Waiting.js's joinedStill), since the node says none once no link reaches it:
-    // what a want riding a redial is judged to have been his to act on by. Kept as the
-    // records come (relive), in memory alone, so a shell started mid-redial keeps none.
-    readonly property var joinedBy: ({ held: {} })
+    // address (Rides.js's joinedStill), since the node says none once no link reaches it:
+    // what a want riding a redial is judged to have been his to act on by; and when each
+    // was last heard in reach (reachedStill), which says how much of the time its node put
+    // away as out of reach it was in reach for. Kept as the records come (relive), in
+    // memory alone, so a shell started mid-redial keeps none.
+    readonly property var joinedBy: ({ held: {}, reached: {} })
+    // What was kept of the session at `address` from while its machine was in reach.
+    function earlierOf(address) {
+        return { joined: joinedBy.held[address] ?? null, reached: joinedBy.reached[address] };
+    }
     // When those riding a redial were last told to be weighed again: as the records come
     // with a mark laid or lifted, before the lists are made from them (relive), and every
     // ten seconds while one rides, so the list lets one go when its minute is over though
@@ -6634,8 +6641,8 @@ Singleton {
         if (session?.reachable !== false)
             return 0;
         const now = redialNow > 0 ? redialClock() : 0;
-        return Waiting.ridesOut(session, one?.answers ?? null, now,
-            joinedBy.held[String(session.address ?? "")] ?? null);
+        return Rides.ridesOut(session, one?.answers ?? null, now,
+            earlierOf(String(session.address ?? "")));
     }
     // Those he can act on from here and, for the minute of a redial, those he could before
     // its machine was marked out of reach: what For You gives rows beside a session's first
@@ -7185,7 +7192,8 @@ Singleton {
         Hearing.read(() => "sessions' reliving after", from);
         const telling = Hearing.reading();
         const heard = next.concat(sleeping);
-        joinedBy.held = Waiting.joinedStill(joinedBy.held, heard);
+        joinedBy.held = Rides.joinedStill(joinedBy.held, heard);
+        joinedBy.reached = Rides.reachedStill(joinedBy.reached, heard, redialClock());
         const marks = heard.filter(record => record.reachable === false)
             .map(record => `${record.file}@${record.presence?.unreachableSince ?? ""}`).join(" ");
         if (marks !== redialMarks) {

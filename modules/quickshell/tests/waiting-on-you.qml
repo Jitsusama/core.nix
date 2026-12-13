@@ -1,5 +1,6 @@
 // What only Joel can do, run in Qt's own JavaScript engine, the one the
 // shell runs it in. The `needs-you-is-true` check copies Waiting.js, the
+// Rides.js that says how long a want rides its machine's redial, the
 // PiSource.js it compares by, launcher/NeedsYou.js and the Ago.js it says a
 // span by beside this file, with the QuestId.js Waiting.js checks a quest's
 // id by, and runs `qml -platform offscreen waiting-on-you.qml`.
@@ -8,6 +9,7 @@
 // and one written as mesh_wait writes them since 2026-10-30 (v 2), each
 // given as the mycelium node serves it.
 import QtQuick
+import "Rides.js" as Rides
 import "Waiting.js" as Waiting
 import "NeedsYou.js" as NeedsYou
 import "QuestId.js" as QuestId
@@ -374,25 +376,26 @@ QtObject {
         // them only while a link reaches it; those it was joined by before are given apart.
         const marked = 1796000000000;
         const joined = "mycelium attach r";
+        const before = { joined };
         const lost = more => Object.assign({ here: false, reachable: false, attach: null,
             presence: { unreachableSince: marked } }, more);
         expect("a want rides out a minute of its machine out of reach, said in tens",
             [0, 10000, 14999, 15000, 54999, 59000, 59999]
-                .map(on => Waiting.ridesOut(lost({}), null, marked + on, joined)),
+                .map(on => Rides.ridesOut(lost({}), null, marked + on, before)),
             [10, 10, 10, 20, 50, 60, 60]);
         expect("at the minute and past it, it rides no longer",
             [60000, 61000, 3600000]
-                .map(on => Waiting.ridesOut(lost({}), null, marked + on, joined)),
+                .map(on => Rides.ridesOut(lost({}), null, marked + on, before)),
             [0, 0, 0]);
         expect("a mark a little ahead of the clock rides, one a minute ahead or more doesn't",
             [-5000, -59000, -60000, -86400000]
-                .map(on => Waiting.ridesOut(lost({}), null, marked + on, joined)),
+                .map(on => Rides.ridesOut(lost({}), null, marked + on, before)),
             [10, 10, 0, 0]);
         expect("one in reach, one marked at no instant, and one with no way in rides nothing",
-            [Waiting.ridesOut({ here: false, attach: joined }, null, marked, joined),
-                Waiting.ridesOut(lost({ presence: {} }), null, marked + 1000, joined),
-                Waiting.ridesOut(lost({}), null, marked + 1000, null),
-                Waiting.ridesOut(lost({}), null, marked + 1000, [])],
+            [Rides.ridesOut({ here: false, attach: joined }, null, marked, before),
+                Rides.ridesOut(lost({ presence: {} }), null, marked + 1000, before),
+                Rides.ridesOut(lost({}), null, marked + 1000, null),
+                Rides.ridesOut(lost({}), null, marked + 1000, { joined: [] })],
             [0, 0, 0, 0]);
         // A node that starts dates its mark from when the machine was last linked, up to a
         // minute before, and says beside it when this run of it first saw the machine gone:
@@ -401,61 +404,100 @@ QtObject {
             { unreachableSince: marked - ago, unreachableSeen: marked }, more) });
         expect("a mark dated before its node's sight of the machine gone rides from the sight",
             [[55000, 1000], [55000, 59000], [55000, 60000], [179999, 59000], [1, 59999]]
-                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined)),
+                .map(([ago, on]) => Rides.ridesOut(seen(ago), null, marked + on, before)),
             [10, 60, 0, 60, 60]);
         expect("one unlinked three minutes or more before the sight rides from its mark: nothing",
             [[180000, 1000], [86400000, 1000]]
-                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined)),
+                .map(([ago, on]) => Rides.ridesOut(seen(ago), null, marked + on, before)),
             [0, 0]);
         expect("a sight no later than the mark, or one that is no number, leaves the mark",
             [[0, 59000], [-5000, 62000]]
-                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined))
-                .concat([29000, 31000].map(on => Waiting.ridesOut(
-                    seen(30000, { unreachableSeen: "soon" }), null, marked + on, joined)),
-                [Waiting.ridesOut(lost({ presence: { unreachableSeen: marked } }), null,
-                    marked + 1000, joined)]),
+                .map(([ago, on]) => Rides.ridesOut(seen(ago), null, marked + on, before))
+                .concat([29000, 31000].map(on => Rides.ridesOut(
+                    seen(30000, { unreachableSeen: "soon" }), null, marked + on, before)),
+                [Rides.ridesOut(lost({ presence: { unreachableSeen: marked } }), null,
+                    marked + 1000, before)]),
             [60, 60, 60, 0, 0]);
         // A ride had under one run of the node isn't had again at the next: its link dropped
         // 95 s before this run began, and earlier runs saw it gone for a minute or more.
         expect("a ride spent under an earlier run of the node is not had again from a new sight",
             [95000, 60000, 59999, -5, "long", 59999.5]
-                .map(spent => Waiting.ridesOut(seen(95000, { unreachableSeenFor: spent }), null,
-                    marked + 1000, joined)),
+                .map(spent => Rides.ridesOut(seen(95000, { unreachableSeenFor: spent }), null,
+                    marked + 1000, before)),
             [0, 0, 10, 10, 10, 10]);
+        // A node that stops puts away, for a machine whose link stood until then, all the time
+        // since that link's last keep: his node's restart of 2026-12-13 18:38Z, a session's
+        // record as it read then, 1.1 s after the new run's sight. What the shell heard it in
+        // reach for is taken from what was put away, to the millisecond.
+        const stopped = { unreachableSince: 1797187006049, unreachableSeen: 1797187081770,
+            unreachableSeenFor: 75092 };
+        const after = (reached, more) => Rides.ridesOut(
+            lost({ presence: Object.assign({}, stopped, more) }), null, 1797187082887,
+            { joined, reached });
+        expect("one heard in reach until its node stopped rides from the new run's sight",
+            [75000, 15093, 15092, 0, -5000].map(on => after(stopped.unreachableSince + on)),
+            [10, 10, 0, 0, 0]);
+        expect("one last heard in reach before its mark has nothing taken from or added to it",
+            [59999, 60000].map(spent => after(stopped.unreachableSince - 5000,
+                { unreachableSeenFor: spent })),
+            [10, 0]);
+        expect("a shell that never heard it in reach, or kept no whole number, takes the figure",
+            [undefined, null, stopped.unreachableSince + 75000.5,
+                String(stopped.unreachableSince + 75000)].map(reached => after(reached))
+                .concat([Rides.ridesOut(lost({ presence: stopped }), null, 1797187082887, before)]),
+            [0, 0, 0, 0, 0]);
+        // At a second restart the first run's sight is put away too: a minute of it is a ride had.
+        expect("what a run saw it gone for after the shell last heard it counts against the ride",
+            [30000, 59907, 59908, 70000].map(spent => after(stopped.unreachableSince + 75000,
+                { unreachableSeenFor: stopped.unreachableSeenFor + spent })),
+            [10, 10, 0, 0]);
+        expect("and one unlinked three minutes before the sight rides nothing, heard or not",
+            [Rides.ridesOut(seen(180000, { unreachableSeenFor: 0 }), null, marked + 1000,
+                { joined, reached: marked - 1000 })],
+            [0]);
         // The agents daemon takes only whole numbers for these (ride.rs): so does the list.
         expect("a mark or a sight that is a fraction or a string of digits is none",
             [{ unreachableSeen: marked + 0.5 }, { unreachableSeen: String(marked) }]
                 .map(more => [1000, 6000].map(on =>
-                    Waiting.ridesOut(seen(55000, more), null, marked + on, joined)))
-                .concat([[marked + 0.5, String(marked)].map(mark => Waiting.ridesOut(
+                    Rides.ridesOut(seen(55000, more), null, marked + on, before)))
+                .concat([[marked + 0.5, String(marked)].map(mark => Rides.ridesOut(
                     lost({ presence: { unreachableSince: mark } }), null, marked + 1000,
-                    joined))]),
+                    before))]),
             [[60, 0], [60, 0], [0, 0]]);
         expect("a sight ahead of the clock rides as a mark ahead does: under a minute ahead",
-            [30000, 59999, 60000, 90000].map(ahead => Waiting.ridesOut(lost({ presence: {
+            [30000, 59999, 60000, 90000].map(ahead => Rides.ridesOut(lost({ presence: {
                 unreachableSince: marked - 10000, unreachableSeen: marked + ahead } }), null,
-                marked, joined)),
+                marked, before)),
             [10, 10, 0, 0]);
         expect("answers the daemon serves, or a window here, are a way in to one riding",
-            [Waiting.ridesOut(lost({}), { offers: [{ label: "Yes" }] }, marked + 1000, null),
-                Waiting.ridesOut(lost({ window: { id: 4 } }), null, marked + 1000, null)],
+            [Rides.ridesOut(lost({}), { offers: [{ label: "Yes" }] }, marked + 1000, null),
+                Rides.ridesOut(lost({ window: { id: 4 } }), null, marked + 1000, null)],
             [10, 10]);
         // The words that joined a session elsewhere are kept as its records come: said anew
         // while its machine is in reach, held through the mark, and let go with its record.
         const heard = (address, more) => Object.assign({ here: false,
             presence: { addresses: [address] } }, more);
-        const inReach = Waiting.joinedStill({ GONE: "mycelium attach g" }, [
+        const inReach = Rides.joinedStill({ GONE: "mycelium attach g" }, [
             heard("FAR", { attach: joined }), heard("LIST", { attach: ["ssh", "r"] }),
             heard("NONE", { attach: null }), heard("EMPTY", { attach: [] }),
             heard("HERE", { here: true, attach: joined })]);
         expect("words that join a session elsewhere are kept while its machine is in reach",
             inReach, { FAR: joined, LIST: ["ssh", "r"] });
-        const markedSince = Waiting.joinedStill(inReach, [
+        const markedSince = Rides.joinedStill(inReach, [
             heard("FAR", { reachable: false, attach: null }),
             heard("LIST", { attach: "mycelium attach l" }),
             heard("NEW", { reachable: false, attach: joined })]);
         expect("held through its mark, said anew in reach, and none taken from one marked",
             markedSince, { FAR: joined, LIST: "mycelium attach l" });
+        // When each was last heard in reach is kept the same way, at the clock given.
+        const reachedAt = Rides.reachedStill({ GONE: 5, FAR: 7 }, [heard("FAR", {}),
+            heard("LIST", { attach: joined }), heard("HERE", { here: true })], marked);
+        expect("when a session elsewhere was last heard in reach is the clock while it is",
+            reachedAt, { FAR: marked, LIST: marked });
+        expect("held through its mark, moved on in reach, and none for one never heard in reach",
+            Rides.reachedStill(reachedAt, [heard("FAR", { reachable: false }),
+                heard("LIST", {}), heard("NEW", { reachable: false })], marked + 9000),
+            { FAR: marked, LIST: marked + 9000 });
         expect("the journal names only who was newly left off and who no longer is",
             [Waiting.moved("", "FAR"), Waiting.moved("FAR", "FAR SKIFF"),
                 Waiting.moved("FAR SKIFF", "SKIFF"), Waiting.moved("SKIFF", ""),

@@ -370,8 +370,10 @@ impl Inputs {
         match heard {
             Heard::Sessions(answer) => {
                 let moved = self.sessions.took_moving(&answer);
-                let heard = self.sessions.records().map(|(_, one)| Session(one));
-                self.joined = crate::joels::joined_still(&self.joined, heard);
+                let heard = || self.sessions.records().map(|(_, one)| Session(one));
+                self.joined = crate::joels::joined_still(&self.joined, heard());
+                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+                self.reached = crate::ride::reached_still(&self.reached, heard(), now);
                 let placed = self.shut_placed(paths);
                 return self.saw_landings(&answer, paths) || moved || placed;
             }
@@ -726,6 +728,15 @@ mod tests {
         assert!(
             inputs.joined.contains("FAR"),
             "one joined in reach is held joined once its machine is out of it"
+        );
+        let now = i64::try_from(crate::clock::now_ms()).unwrap_or(0);
+        assert!(
+            inputs
+                .reached
+                .get("FAR")
+                .is_some_and(|at| (now - 600_000..=now).contains(at)),
+            "and when it was heard in reach is kept, by the clock: {:?}",
+            inputs.reached
         );
         let _ = fs::remove_dir_all(&folder);
     }

@@ -97,6 +97,7 @@
     "Reading.js"
   ];
   "Reopening.js" = [ "Places.js" ];
+  "Rides.js" = [ "Waiting.js" ];
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
     "GivingBack.js"
@@ -105,6 +106,7 @@
     "PiSource.js"
     "Places.js"
     "Reopening.js"
+    "Rides.js"
     "SessionLines.js"
     "SessionReturns.js"
     "SessionStarts.js"

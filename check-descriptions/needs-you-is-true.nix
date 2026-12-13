@@ -16,10 +16,12 @@
   and an entry saying less than a whole one is read the way that hides least;
   and a want whose machine is marked out of reach rides it out for a minute from the node's
   mark, or from the node's sight of the machine gone where that is later by under three
-  minutes and earlier runs of the node saw it gone for under a minute, each a whole number
-  or none, a sight ahead of the clock riding as a mark ahead does, said in tens of seconds,
+  minutes and earlier runs of the node saw it gone for under a minute, less what of that the
+  shell itself heard it in reach for, as at a node restarted with the machine's link standing,
+  each a whole number or none, a sight ahead of the clock riding as a mark ahead does, said
+  in tens of seconds,
   still at 59 s and no longer at 61 s, the clock given, only
   where he could act on it but for the mark, by answers served, a window here or the words
   that joined it, which are kept by its address while its machine is in reach, held
-  through its mark and let go with its record
+  through its mark and let go with its record, as when it was last heard in reach is
 ''

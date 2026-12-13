@@ -249,12 +249,16 @@ ShellRoot {
         // rings nothing; weighed 61 s after, it has left as before. The clock is given.
         const markedAt = find("OUTRCH").presence.unreachableSince;
         // The instant they're weighed at was read as their marks were first heard, and the
-        // words that join one in reach were kept by its address, none for one marked.
+        // words that join one in reach were kept by its address, none for one marked, with
+        // when each in reach was heard so, by the clock as its records came.
         expect("the marks heard are kept, the clock read as they came, and the words that join",
             Sessions.redialNow > 0 && Sessions.redialMarks
                 === `r-out@${markedAt} r-shw@${markedAt}`
-                && JSON.stringify(Sessions.joinedBy.held) === '{"FARAWY":"mycelium attach r-far"}',
-            JSON.stringify([Sessions.redialNow, Sessions.redialMarks, Sessions.joinedBy.held]));
+                && JSON.stringify(Sessions.joinedBy.held) === '{"FARAWY":"mycelium attach r-far"}'
+                && Number.isInteger(Sessions.joinedBy.reached.FARAWY)
+                && Math.abs(Date.now() - Sessions.joinedBy.reached.FARAWY) < 600000
+                && Sessions.joinedBy.reached.OUTRCH === undefined,
+            JSON.stringify([Sessions.redialNow, Sessions.redialMarks, Sessions.joinedBy]));
         // One with no window, kitty or answers rides only by the words that joined it before
         // its mark; one whose want only shows him something rides nothing, though words
         // that joined it are kept.
@@ -308,6 +312,28 @@ ShellRoot {
                 [60, true, false, "OUTSHW", true, 0, [0, 60]],
                 [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
             JSON.stringify([seenRode, seenLeft]));
+        // His node was restarted with the link to its machine standing: the mark is dated from
+        // that link's last keep, 75 s before the new run's sight, and all of it is put away as
+        // seen gone. A second after that sight the want rides where the shell heard its
+        // session in reach a second before the node stopped, and doesn't where it kept nothing.
+        const reaching = Sessions.joinedBy.reached;
+        Object.assign(outPresence, { unreachableSeen: markedAt + 75000,
+            unreachableSeenFor: 75000 });
+        Sessions.joinedBy.reached = Object.assign({ OUTRCH: markedAt + 74000 }, reaching);
+        Sessions.redialClock = () => markedAt + 76000;
+        Sessions.redialTick();
+        const heardRode = listed();
+        Sessions.joinedBy.reached = reaching;
+        Sessions.redialClock = () => markedAt + 76001;
+        Sessions.redialTick();
+        const unheardLeft = listed();
+        delete outPresence.unreachableSeen;
+        delete outPresence.unreachableSeenFor;
+        expect("a want heard in reach until its node stopped rides from the new run's sight",
+            JSON.stringify([heardRode, unheardLeft]) === JSON.stringify([
+                [10, true, false, "OUTSHW", true, 0, [0, 0]],
+                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+            JSON.stringify([heardRode, unheardLeft]));
         // One whose first rides nothing, only showing him something, asks a question beside
         // it and was marked later: thirty seconds after that mark the question rides, by
         // the words that joined its session, so the lists are weighed each ten seconds for

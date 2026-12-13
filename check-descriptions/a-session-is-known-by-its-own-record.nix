@@ -68,7 +68,9 @@
   answers riding by the words that joined it before the mark alone, and one that only
   seems to ride by an instant read long ago having the clock read again and riding none,
   and one whose node came back and marked it from 55 s before it saw the machine gone
-  keeping its place for a minute from that sight;
+  keeping its place for a minute from that sight, as one whose node restarted with its
+  link standing does where the shell heard it in reach until then, kept as its records
+  come, and doesn't where the shell kept nothing;
   each thing a session asks rides that minute by the answers served of it or the words
   that joined its session, standing through it and no longer, the lists weighed each ten
   seconds while one beside a first that rides nothing does, and the journal told as it

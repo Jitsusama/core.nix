@@ -220,7 +220,7 @@ impl<'a> Session<'a> {
     }
 
     /// Whether Joel can act on its want from here, as the shell judges it
-    /// (Waiting.js's reachable and ridesOut): it here, with a window, with
+    /// (Waiting.js's reachable and Rides.js's ridesOut): it here, with a window, with
     /// words that join it from here, or with answers For You gives through
     /// the node; and its machine in reach, or out of it for less than a
     /// redial takes (ride.rs's `rides`), when one joined before the mark
@@ -239,7 +239,8 @@ impl<'a> Session<'a> {
         if self.reachable() {
             return way_in;
         }
-        self.rides(joel_can.now()) && (way_in || joel_can.joined(self.address()))
+        self.rides(joel_can.now(), joel_can.reached(self.address()))
+            && (way_in || joel_can.joined(self.address()))
     }
 
     /// Whether it has a window to go to: one here, as a held session's
