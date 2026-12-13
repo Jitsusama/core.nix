@@ -27,6 +27,29 @@ pub struct Started {
     /// out where none was proved, as a node from before it leaves it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
+    /// Whether a launcher this machine declares began it as another
+    /// account: `folder` is then the folder that launcher was asked to
+    /// begin it in, or, where `tree` is said, the checkout that tree
+    /// was cut from, and where it began the node cannot read. Left out
+    /// where the node began the program itself, as a node from before
+    /// it leaves it whichever began it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub launched: bool,
+    /// The tree its launcher's cut made for it, by `name` and `zone`:
+    /// it begins in that tree and not in `folder`. Left out where none
+    /// was cut, as a node from before it leaves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tree: Option<Tree>,
+}
+
+/// The tree a launcher's cut made for a start, as the hold's lines
+/// keep one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tree {
+    /// The name it was cut by.
+    pub name: String,
+    /// The zone checked out in it, a path within its checkout.
+    pub zone: PathBuf,
 }
 
 impl Started {
@@ -41,6 +64,8 @@ impl Started {
             folder: PathBuf::new(),
             attach,
             address: None,
+            launched: false,
+            tree: None,
         }
     }
 }
