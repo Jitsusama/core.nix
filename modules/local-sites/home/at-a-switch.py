@@ -3,7 +3,7 @@
 home-manager ends a switch at the first step that fails, and the steps after
 the home's, its units' reload among them, shouldn't wait on the sites' record
 or folder, which sessions write and no switch mends. So where the builder
-ends by the code it keeps for those, home.py's RECORD, this says in one line
+ends by the code it keeps for those, laying.py's RECORD, this says in one line
 how the home stands and when it builds again, and ends 0. The home's service
 hasn't run, so nothing shows failed and the line is all a person is told:
 that the last home still serves, where the builder kept it, or that one was
@@ -26,7 +26,7 @@ import runpy
 import sys
 from pathlib import Path
 
-from home import RECORD
+from laying import RECORD
 
 USAGE = "usage: at-a-switch.py <builder> [<argument> ...]"
 BUILT = "the home was built past what is said above"

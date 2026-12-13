@@ -59,7 +59,6 @@ if need be.
 
 import html
 import json
-import os
 import re
 import sys
 from dataclasses import dataclass, field, replace
@@ -67,6 +66,7 @@ from pathlib import Path
 from typing import Any
 
 from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
+from laying import CLOSE, OPEN, RECORD, lay, restrip
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
@@ -82,7 +82,6 @@ OWN = ("index.html", "index.md", "llms.txt", "rows.json", "sites.json", "favicon
 # What the home served of its own before its keys and switch were the kit's,
 # taken away so no page can go on loading a copy that won't learn.
 GONE = ("home.js", "theme.js")
-OPEN, CLOSE = "<!-- sites strip: home.py writes this -->", "<!-- /sites strip -->"
 GROUND = re.compile(r"--background:\s*([^;]+);")
 # What a site marks its emphasis in, unless it takes another hue: the
 # action's, which the home's own styles call --tint.
@@ -97,11 +96,6 @@ SCRIPT_SRC = re.compile(r"<script\b[^>]*?\bsrc\s*=\s*([\"']?)([^\"'\s>]+)\1", re
 KIT = "/local-sites/kit/"
 LIGHT = "@media (prefers-color-scheme: light)"
 USAGE = "usage: home.py <sources> <root> <theme> [<declared>]"
-# What the build ends by where what sessions write, the record or the sites'
-# folder, is why the home isn't whole: the one failure a switch goes on past,
-# since nothing of the machine's is wrong. It is the code sysexits keeps for
-# a person's data, never a system's file.
-RECORD = os.EX_DATAERR
 
 
 @dataclass(frozen=True)
@@ -381,40 +375,6 @@ def strip(site: Site, page: str, kind: str) -> str:
     )
 
 
-def stripped(text: str, block: str) -> str | None:
-    """Put a page's strip in place, replacing the old one or putting a new one first.
-
-    A page with no strip yet, no skip link and no <body> on a line of its own
-    has nowhere for one to go, and gets None.
-    """
-    if OPEN in text:
-        old = re.escape(OPEN) + ".*?" + re.escape(CLOSE)
-        return re.sub(old, lambda _: block, text, flags=re.DOTALL)
-    # After the skip link, so it stays the first thing a Tab reaches.
-    skip = re.search(r"<a class=\"skip\"[^\n]*\n", text)
-    body = text.find("<body>\n")
-    if not skip and body < 0:
-        return None
-    at = skip.end() if skip else body + len("<body>\n")
-    return text[:at] + "\n" + block + "\n" + text[at:]
-
-
-def restrip(path: Path, block: str) -> str | None:
-    """Write a page's strip into its file where the page is there, or say why it can't be."""
-    try:
-        if not path.exists():
-            return None
-        fresh = stripped(path.read_text(encoding="utf-8"), block)
-        if fresh is None:
-            return "it has no skip link and no <body> on a line of its own for one to follow"
-        write(path, fresh)
-    except UnicodeDecodeError:
-        return "it isn't UTF-8"
-    except OSError as error:
-        return f"it can't be read or written ({error.strerror or error})"
-    return None
-
-
 def lands(path: str, page: str | None = None) -> str:
     """Say where under the sites' folder a row's strip goes: its own page's, or a page it names.
 
@@ -523,42 +483,6 @@ def own_scripts(root: Path, sites: list[Site]) -> list[str]:
             # Each named once, though several of its pages load it.
             owning.append(f"{site.path} ({', '.join(map(quoted, dict.fromkeys(scripts)))})")
     return owning
-
-
-def write(path: Path, text: str) -> None:
-    """Write a file only when it changes, so a run with nothing new touches nothing.
-
-    It writes a copy beside the file and renames it over, so the server never
-    sends a page half written. The copy's name is this build's own, since the
-    path unit can start a build beside a switch's, and two writing under one
-    name take each other's copy away. What stands there is compared as bytes,
-    so a file that is no UTF-8 is written over rather than read.
-    """
-    if not path.exists() or path.read_bytes() != text.encode():
-        fresh = path.with_name(f".{path.name}.{os.getpid()}.new")
-        fresh.write_text(text, encoding="utf-8")
-        fresh.replace(path)
-
-
-def lay(path: Path, text: str | None) -> bool:
-    """Write a file of the home's own, or take it away where there is no text, and say if it did.
-
-    The sites' folder is the sessions' to write, so what stands there in a
-    file's way, a folder of its name among them, is no fault of the machine's:
-    it is said in one line and passed over, for the build to end by RECORD
-    with the rest of the home written.
-    """
-    try:
-        if text is None:
-            path.unlink(missing_ok=True)
-        else:
-            write(path, text)
-    except OSError as error:
-        done, why = "taken away" if text is None else "written", error.strerror or error
-        folder = "in the sites' folder"
-        print(f"home: {path.name} {folder} can't be {done} ({why}): passed over", file=sys.stderr)
-        return False
-    return True
 
 
 def live(declared: Path, root: Path) -> tuple[list[Site], bool]:
