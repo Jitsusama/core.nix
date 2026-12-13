@@ -88,6 +88,7 @@ to its address carrying the want's line, to hold the watch and pass
 each move on, and read the unit itself until it does. The steward
 is named by address since a question to `person` is kept as an ask
 that waits on the person. A session with no steward above it, the
-steward's own among them, is told to read the unit itself and say
-so. A wait runs with no peer to name the steward by, so its word
-of a refusal ends on saying that `read` says the way on.
+steward's own among them, is told to read the unit itself and to
+say that its machine's node doesn't sense it. A wait runs with no
+peer to name the steward by, so its word of a refusal ends on
+saying that `read` says the way on.

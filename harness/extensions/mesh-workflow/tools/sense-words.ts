@@ -19,7 +19,7 @@ const asksTheSteward = (steward: string) =>
 
 /** And where it has none, as the steward's own session has none. */
 const ALONE =
-	"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that it isn't being watched.";
+	"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that this machine's node doesn't sense it and that you read it yourself meanwhile.";
 
 /**
  * The way on, set after what is said of `records` where the node
