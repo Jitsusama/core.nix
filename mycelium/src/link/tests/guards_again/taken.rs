@@ -287,10 +287,20 @@ fn a_held_end_refuses_the_asks_of_each_end_not_known_to_be_lasting_that_didnt_ma
     let refused = |homed: &Homed| homed.refuses_asks() || homed.hears_a_worker();
     for made in [false, true] {
         for there in [There::Unheard, There::Awaited, There::Unsaid] {
+            let homed = before(there, made);
             assert_eq!(
-                refused(&before(there, made)),
+                homed.here,
+                Here::Held,
+                "skiff says a reach and its node gave no answer, so it is held"
+            );
+            assert_eq!(
+                homed.refuses_asks(),
                 !made,
                 "{there:?}, which made it: {made}"
+            );
+            assert!(
+                !homed.hears_a_worker(),
+                "and takes {there:?} for no worker, which made it: {made}"
             );
         }
         let after = |other: Option<&crate::declared::Declared>| {
@@ -427,6 +437,32 @@ fn an_end_tells_a_held_machine_few_keeps_all_it_says_and_takes_none_for_a_siblin
             before(Here::Held, there),
             (neither, false, false),
             "a held end, of an end {there:?}"
+        );
+    }
+}
+
+// Nothing failed where an end that is not held was told what a
+// held one is. One that would be a machine beside tern once its
+// own node has said whether it is a worker says so in the words a
+// node reads such a refusal by, and says nothing of the networks
+// a node guards; and a held end says of a link nothing proves, or
+// of an end that is neither, what any end does.
+#[test]
+fn an_end_that_is_not_held_answers_no_quest_in_the_words_it_had_and_names_no_guard() {
+    use asks::quests::{Beside, no_quest_beside};
+    assert_eq!(
+        no_quest_beside(Beside::NotYet, false, "skiff", "tern").as_deref(),
+        Some(
+            "skiff answers tern, a machine beside it, once skiff's node has said whether \
+             skiff is a worker; ask again"
+        ),
+        "an end that is not held, yet to learn whether its own machine is a worker"
+    );
+    for stands in [Beside::Unproven, Beside::Neither, Beside::Given, Beside::Is] {
+        assert_eq!(
+            no_quest_beside(stands, true, "skiff", "tern"),
+            stands.refusal("skiff", "tern"),
+            "a held end, standing {stands:?}"
         );
     }
 }
