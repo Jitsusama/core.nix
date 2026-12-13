@@ -610,7 +610,7 @@ def live(declared: Path, root: Path) -> list[Site]:
     return [row for row in read if isinstance(row, Site)]
 
 
-def declaring(recorded: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
+def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
     """Put each declared row in its recorded row's place, or first when none is recorded.
 
     Paths match however a session spelled them ("grove", "./grove/"), and a
@@ -620,12 +620,12 @@ def declaring(recorded: list[Site | Left], declared: list[Site]) -> list[Site | 
     one read there.
     """
     by_path = {folder(site.path): site for site in declared}
-    recorded_paths = {folder(site.path) for site in recorded}
+    recorded_paths = {folder(site.path) for site in read}
     placed: list[Site | Left] = [
         site for site in declared if folder(site.path) not in recorded_paths
     ]
     taken: set[str] = set()
-    for site in recorded:
+    for site in read:
         key = folder(site.path)
         if key not in by_path:
             placed.append(site)
