@@ -20,7 +20,9 @@ What proves the map, each in the cheapest tier that can show it.
 | `presses.test.ts`          | a press, a drag, a pinch and a double press told apart     | `mycelium-site-holds`      |
 | `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
+| `hairs.test.ts`            | a hair short, and across no name, hair or mark but its own | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
+| `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
 | `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
 | `opened.test.ts`           | an opened cell's purpose, plans, rows, facts and ways out  | `mycelium-site-holds`      |
@@ -40,8 +42,10 @@ What proves the map, each in the cheapest tier that can show it.
 | `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
+| `ground.ts`                | a window, a name and open ground; a hair judged plainly    |                            |
 | `fleet.ts`                 | a made-up fleet of a real one's size, talk and long names  |                            |
 | `fleet-read.ts`            | that fleet as the page reads it, for the node tests        | `mycelium-site-holds`      |
+| `fleet-said.ts`            | that fleet's names as the map says them, in each window    | `mycelium-site-holds`      |
 | `tell-fleet.ts`            | that fleet said as JSON, for the live test's stand-in node | `mycelium-site-reads-live` |
 | `node.json`                | the stand-in node's small realm, three forages in it       | `mycelium-site-reads-live` |
 
@@ -84,16 +88,23 @@ is told as the node tells a reading, a record a kind, so one fleet serves
 both tiers: the node tests read it through the page's own model
 (`fleet-read.ts`: `fleet.test.ts` its shape and its outline,
 `fleet-names.test.ts` and `scene.test.ts` its names, at the whole web and
-closer), and the live check has Node run `tell-fleet.ts` once and hands
-the JSON to both live tests (`FLEET`), where `map_live.py`'s `fleet`
-moves every time in it to the moment a case starts.
+closer, and `marks-first.test.ts` how few and how light they are, both
+through `fleet-said.ts`), and the live check has Node run `tell-fleet.ts` once and hands
+the JSON to both live tests (`FLEET`), which serve it as it is told.
 `fleet-reads-live-test.py` measures the list and an opened cell as they
 are laid out, at 1728, 1280 and 1024 px wide and a phone's 390, and
 `fleet_live.py` says each fault it finds in words;
-`map-reads-live-test.py` holds the names and going closer on it. The
-page fades each tie to the second it reads, so each run lays the web out
-a little otherwise: a case there holds what is true of every such
-picture. Every name in it is made up of boats, birds and plain words.
+`map-reads-live-test.py` holds the names, their hairs and going closer
+on it. The page fades each tie to the millisecond it reads, which moves
+the layout, so a fleet read by the day's own clock was another picture
+at each run, and a case that failed on one could not be made again.
+Every page that reads the fleet therefore comes through `map_live.py`'s
+`visiting_the_fleet`, which holds the moment the page reads its records
+at to the one the fleet is told at: its timers and frames run on, so a
+frame's cost is still its own, its ties are as fresh as told, and every
+load lays the same web out, which a case of its own holds. A case that
+fails there says that picture (`fleet_picture`), and none lets a name
+by. Every name in it is made up of boats, birds and plain words.
 
 ## The Address Cases
 

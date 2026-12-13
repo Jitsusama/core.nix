@@ -1,21 +1,22 @@
 // The spots a name is tried at. Round its mark, 24: eight ways at three
-// distances, the nearest first. And, for a name that must be said though
-// none of those is clear, as one that needs him or the cursor's own, every
-// place its box can stand off its mark within a hair's reach, a few px
-// apart, the nearest first, each with the hair that leads back to the mark.
-// Where a spot is, apart from what lies there, which said.ts judges.
+// distances, the nearest first. And, for one that needs him or the cursor's
+// own, where none of those is clear, every place its box can stand off its
+// mark within a hair's reach (hairs.ts), a few px apart, the nearest first,
+// each with the hair that leads back to the mark. Where a spot is, apart
+// from what lies there, which said.ts judges.
 
+import { HAIR_MOST, type Hair } from "./hairs.ts";
 import type { Box } from "./layout.ts";
 import type { Point } from "./lines.ts";
 
 /** How many spots round its mark a name is tried at: eight ways, at three distances. */
 const SPOTS = 24;
 /**
- * How far off its mark a name that must be said is tried, in px: from past
- * the furthest of those spots out to where a hair is still followed home.
+ * How far off its mark a name on a hair is tried, in px: from past the
+ * furthest of those spots out to the longest a hair runs.
  */
 const OFF_FROM = 24;
-const OFF_TO = 420;
+const OFF_TO = HAIR_MOST;
 /** How far apart the places tried out there are, across and down, in px. */
 const OFF_ACROSS = 24;
 const OFF_DOWN = 14;
@@ -27,6 +28,11 @@ const OFF_COLUMNS = Math.ceil((WIDEST + 2 * OFF_TO) / OFF_ACROSS) + 1;
 const OFF_ROWS = Math.ceil((TALLEST + 2 * OFF_TO) / OFF_DOWN) + 1;
 /** How many px of a ring's reach are ordered alike. */
 const RING_STEP = 4;
+/**
+ * How many orders of those places are held at once: a drawing's names are
+ * of a dozen or so sizes, and the least lately made goes as one more comes.
+ */
+const ORDERS_HELD = 48;
 
 /** A name to place: whose it is, how wide its words draw, and what sets it apart. */
 interface Naming {
@@ -49,7 +55,7 @@ interface Spot {
   readonly x: number;
   readonly y: number;
   readonly box: Box;
-  readonly lead?: readonly [Point, Point];
+  readonly lead?: Hair;
 }
 
 /** How tall a name's words stand over their baseline: a phone's are a size smaller. */
@@ -140,13 +146,14 @@ function nearest(box: Box, [gx, gy]: Point): { readonly far: number; readonly to
  * The spot at the place `at` off a name's mark, where it needs him or the
  * keys are on it, with the hair that runs from just past the mark's ring
  * to the nearest point of its box. Nothing for a place that touches the
- * mark's ring or lies past a hair's reach.
+ * mark's ring or lies past a hair's reach: places are ordered as the next
+ * widest box, which may stand a little nearer than this one does.
  */
 function offSpot(naming: Naming, phone: boolean, at: number): Spot | undefined {
   const shape = shapeOf(naming, phone);
   const box = offBox(shape, naming.at, at);
   const { far, to } = nearest(box, naming.at);
-  if (far <= shape.ring || far > OFF_TO + OFF_ACROSS) {
+  if (far <= shape.ring || far > OFF_TO) {
     return undefined;
   }
   const [gx, gy] = naming.at;
@@ -169,7 +176,7 @@ interface Offset {
   readonly dy: number;
 }
 
-/** The order those places are tried in for boxes of about one size, kept while the page is up. */
+/** The order those places are tried in for boxes of about one size, the last few sizes asked. */
 const ORDERS = new Map<string, readonly Offset[]>();
 
 /**
@@ -198,6 +205,10 @@ function offOrder(shape: Shape): readonly Offset[] {
   }
   places.sort((one, other) => one.far - other.far || one.aside - other.aside);
   const order = places.map(({ at, dx, dy }): Offset => ({ at, dx, dy }));
+  const [oldest] = ORDERS.keys();
+  if (ORDERS.size >= ORDERS_HELD && oldest !== undefined) {
+    ORDERS.delete(oldest);
+  }
   ORDERS.set(key, order);
   return order;
 }

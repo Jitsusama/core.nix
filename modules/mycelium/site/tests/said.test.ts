@@ -1,38 +1,30 @@
 // Which names the map says, and where each stands: beside the cell the keys
 // are on, each cell that needs him or is stuck and the eight busiest others,
-// a phone's three, and more of those in view the closer the view; each at
+// a phone's three, and closer a share of the marks in view that grows with
+// the view, one in four at the first step; each at
 // the nearest clear of 24 spots; a quiet one with no clear spot unsaid until
-// the keys are on its cell, and one that needs him stood off at the web's
-// edge on a hair of a leader.
+// the keys are on its cell, and one that needs him stood a short way off its
+// mark on a hair of a leader, or left to its ring where no such place is
+// clear. What a hair may cross is hairs.test.ts's.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import type { Frame } from "../layout.ts";
 import type { Run } from "../lines.ts";
 import {
-  type Among,
   busiest,
   chosen,
   cursorClear,
-  cursorOver,
+  givingWay,
   least,
   neighbours,
   place,
-  placedAll,
   placedCuts,
   tried,
 } from "../said.ts";
 import type { Naming } from "../spots.ts";
 import { nearOf, webOf } from "../web.ts";
+import { among, clearOf, DESK, HAIR_MOST, longOf, middle, naming, PHONE } from "./ground.ts";
 import { realm } from "./realm.ts";
-
-const DESK: Frame = {
-  width: 1440,
-  height: 900,
-  phone: false,
-  words: { left: 24, right: 520, bottom: 165 },
-};
-const PHONE: Frame = { ...DESK, width: 390, height: 844, phone: true };
 
 const drawn = realm();
 const web = webOf(drawn.now);
@@ -42,26 +34,21 @@ assert.ok(web);
 const inOrder = (ids: readonly string[]): string[] =>
   [...ids].sort((one, other) => (one < other ? -1 : Number(one > other)));
 
-/** A quiet name 100 px wide for a mark of radius 5 at `at`. */
-const naming = (id: string, at: readonly [number, number], more: Partial<Naming> = {}): Naming => ({
-  id,
-  width: 100,
-  at,
-  r: 5,
-  ringed: false,
-  here: false,
-  sub: 0,
-  ...more,
-});
+/** Each of `namings` placed in open ground at a desk or in `frame`, as names of one cut each. */
+const placedAll = (namings: readonly Naming[], frame = DESK) =>
+  placedCuts(
+    namings.map((each) => [each]),
+    among({ frame }),
+  );
 
-/** Open ground at a desk: nothing to keep clear of but what `more` says. */
-const among = (more: Partial<Among> = {}): Among => ({
-  frame: DESK,
-  marks: [],
-  lines: [],
-  room: null,
-  ...more,
-});
+/** Heavy lines down the window, 40 px apart from 620 to 780 across: a knot of a web's middle. */
+const knot: Run[] = Array.from(
+  { length: 5 },
+  (_, at): Run => [620 + at * 40, 200, 620 + at * 40, 800],
+);
+
+/** Heavy lines down the whole window, 40 px apart: no clear place near or far. */
+const everywhere: Run[] = Array.from({ length: 36 }, (_, at): Run => [at * 40, 0, at * 40, 900]);
 
 it("names each cell that needs him, each stuck, and the eight busiest others", () => {
   const { urgent, minor } = chosen(web, false);
@@ -173,7 +160,7 @@ it("gives the cursor's name room for the sprig before it and the line under it",
 
 it("places each name clear of those before it, and leaves out what won't fit", () => {
   const namings = [naming("A", [700, 500]), naming("B", [702, 503]), naming("C", [900, 500])];
-  const placed = placedAll(namings, among());
+  const placed = placedAll(namings);
   assert.deepEqual(
     placed.map((each) => each.id),
     ["A", "B", "C"],
@@ -183,35 +170,45 @@ it("places each name clear of those before it, and leaves out what won't fit", (
   const apart =
     a.box.x1 < b.box.x0 || b.box.x1 < a.box.x0 || a.box.y1 < b.box.y0 || b.box.y1 < a.box.y0;
   assert.ok(apart, "two names of marks side by side take spots apart");
-  const phone = placedAll(namings, among({ frame: PHONE }));
+  const phone = placedAll(namings, PHONE);
   assert.deepEqual(phone, [], "none fits a phone's window from out there");
 });
 
-it("sets the cursor's name over the standing ones, which give way and never move", () => {
-  const standing = placedAll([naming("A", [700, 500]), naming("B", [700, 530])], among());
-  const over = cursorOver(naming("A", [700, 500], { here: true, sub: 200 }), among(), standing);
-  assert.ok(over.named);
-  assert.ok(over.hidden.has("A"), "its own standing name gives way to it");
-  const kept = standing.filter((each) => !over.hidden.has(each.id));
-  for (const each of kept) {
-    const clear =
-      each.box.x1 + 6 <= over.named.box.x0 ||
-      over.named.box.x1 + 6 <= each.box.x0 ||
-      each.box.y1 + 3 <= over.named.box.y0 ||
-      over.named.box.y1 + 3 <= each.box.y0;
-    assert.ok(clear, `${each.id} is left standing under the cursor's name`);
+// A phone "names three" was held only as a most: nothing showed it ever names one.
+it("names a cell on a phone beside the keys' own, where its name stands clear by its mark", () => {
+  const needs = naming("A", [150, 420], { ringed: true });
+  const placed = placedAll([needs, naming("B", [150, 600])], PHONE);
+  assert.deepEqual(
+    placed.map((each) => [each.id, each.lead]),
+    [
+      ["A", undefined],
+      ["B", undefined],
+    ],
+    "one that needs him and a quiet one, each by its mark",
+  );
+  for (const { box } of placed) {
+    assert.ok(box.x0 >= 12 - 4 && box.x1 <= 390 - 12 + 4, `inside a phone's ground: ${box.x0}`);
   }
 });
 
-/** Heavy lines down the window, 40 px apart from 500 to 900 across: a web's dense middle. */
-const middle: Run[] = Array.from(
-  { length: 11 },
-  (_, at): Run => [500 + at * 40, 200, 500 + at * 40, 800],
-);
-
-/** Whether `box` lies clear of every one of `lines`, each of which runs straight down. */
-const clearOf = (box: { x0: number; x1: number }, lines: readonly Run[]): boolean =>
-  lines.every(([x]) => box.x1 < x - 2 || box.x0 > x + 2);
+it("sets the cursor's name over the standing ones, which give way and never move", () => {
+  const standing = placedAll([naming("A", [700, 500]), naming("B", [700, 530])]);
+  const own = naming("A", [700, 500], { here: true, sub: 200 });
+  const { beside, over } = cursorClear(own, among(), standing);
+  const named = beside ?? over;
+  assert.ok(named);
+  const hidden = givingWay(named, standing, "A");
+  assert.ok(hidden.has("A"), "its own standing name gives way to it");
+  const kept = standing.filter((each) => !hidden.has(each.id));
+  for (const each of kept) {
+    const clear =
+      each.box.x1 + 6 <= named.box.x0 ||
+      named.box.x1 + 6 <= each.box.x0 ||
+      each.box.y1 + 3 <= named.box.y0 ||
+      named.box.y1 + 3 <= each.box.y0;
+    assert.ok(clear, `${each.id} is left standing under the cursor's name`);
+  }
+});
 
 // Joel, 12 Dec: "text hides most of the network". A spot over a heavy line or a mark only
 // cost a name a little, never its place, so each of the busiest cells' names lay across the
@@ -236,12 +233,20 @@ it("says a quiet name only where it lies on no heavy line and over no mark", () 
   assert.notEqual(off?.spot, 0, "a line that only clips its corner still lies under it");
 });
 
-it("stands a name that needs him at the web's edge, on a hair of a leader, when no spot by its mark is clear", () => {
+// On a real fleet at 1024 by 700 a name that needs him stood 350 to 450 px from its mark,
+// at the far side of the web, on a hair that ran through other names.
+it("stands a name that needs him a short way off its mark, on a hair of a leader, when no spot by it is clear", () => {
   const near = place(naming("A", [700, 500], { ringed: true }), among(), []);
   assert.equal(near?.lead, undefined, "one with a clear spot stands by its mark, with no leader");
-  const named = place(naming("A", [700, 500], { ringed: true }), among({ lines: middle }), []);
+  const named = place(naming("A", [700, 500], { ringed: true }), among({ lines: knot }), []);
   assert.ok(named?.lead, "it is said, off its mark");
-  assert.ok(clearOf(named.box, middle), `its box, ${JSON.stringify(named.box)}, is off the web`);
+  assert.ok(clearOf(named.box, knot), `its box, ${JSON.stringify(named.box)}, is off the web`);
+  assert.ok(longOf(named.lead) <= HAIR_MOST, `its hair runs ${longOf(named.lead)} px`);
+  assert.equal(
+    place(naming("A", [700, 500], { ringed: true }), among({ lines: middle }), []),
+    undefined,
+    "in a middle 200 px to either side it has no place a hair reaches, and its ring says it",
+  );
   const [from, to] = named.lead;
   const off = Math.hypot(from[0] - 700, from[1] - 500);
   assert.ok(off >= 5 && off <= 14, `the leader leaves its mark's ring, ${off} px out`);
@@ -251,36 +256,29 @@ it("stands a name that needs him at the web's edge, on a hair of a leader, when 
     to[1] >= named.box.y0 - 8 &&
     to[1] <= named.box.y1 + 8;
   assert.ok(reaches, `and ends at its name: ${to} by ${JSON.stringify(named.box)}`);
-  assert.equal(
-    place(naming("A", [700, 500], { ringed: true }), among({ lines: middle }), [], named.spot)
-      ?.spot,
-    named.spot,
-    "and it keeps that spot while it stands clear",
-  );
-  // A window that ends just right of the middle: the name has no room there, and goes left.
-  const narrow = among({ lines: middle, frame: { ...DESK, width: 960 } });
+  // A window that ends just right of the knot: the name has no room there, and goes left.
+  const narrow = among({ lines: knot, frame: { ...DESK, width: 840 } });
   const inside = place(naming("A", [700, 500], { ringed: true }), narrow, []);
-  assert.ok(inside?.lead && clearOf(inside.box, middle));
-  assert.ok(inside.box.x1 < 500, `it stands past the ground: ${JSON.stringify(inside.box)}`);
+  assert.ok(inside?.lead && clearOf(inside.box, knot));
+  assert.ok(inside.box.x1 < 620, `it stands past the ground: ${JSON.stringify(inside.box)}`);
 });
 
-it("still says a name that needs him where nothing near or far is clear, by its mark", () => {
-  const everywhere: Run[] = Array.from({ length: 36 }, (_, at): Run => [at * 40, 0, at * 40, 900]);
-  const named = place(naming("A", [700, 500], { ringed: true }), among({ lines: everywhere }), []);
-  assert.ok(named, "it is always said");
-  assert.equal(named.lead, undefined);
-  assert.ok(named.spot < 24, "at one of the spots round its mark");
-  const crowded = place(naming("A", [700, 500], { ringed: true }), among({ lines: everywhere }), [
-    named,
-  ]);
-  assert.ok(crowded === undefined || crowded.spot !== named.spot, "and never over another name");
+// A name that needs him with no clear place was laid by its mark over the least of the web:
+// on a fleet at 1024 by 700 that was a name across marks and heavy lines.
+it("leaves a name that needs him to its ring where nothing near is clear, at a desk as on a phone, and still says the cursor's own", () => {
+  const urgent = naming("A", [700, 500], { ringed: true });
+  assert.equal(place(urgent, among({ lines: everywhere }), []), undefined, "never over the web");
+  const mine = place({ ...urgent, here: true }, among({ lines: everywhere }), []);
+  assert.ok(mine, "the keys' own name is said wherever it fits the ground");
+  assert.deepEqual([mine.lead, mine.spot < 24], [undefined, true], "by its mark");
+  const small = naming("A", [195, 500], { ringed: true });
+  assert.equal(place(small, among({ lines: everywhere, frame: PHONE }), []), undefined);
+  const own = place({ ...small, here: true }, among({ lines: everywhere, frame: PHONE }), []);
+  assert.ok(own, "and a phone says the keys' own there all the same");
 });
 
-it("tries eight quiet names at the whole web and more the closer, every one in view from three times in", () => {
-  assert.deepEqual(
-    [1, 1.5, 2, 2.25].map((z) => tried(z, false)),
-    [8, 16, 32, 45],
-  );
+it("tries eight quiet names at the whole web, and every one in view from three times in", () => {
+  assert.equal(tried(1, false), 8);
   assert.equal(tried(3, false), Number.POSITIVE_INFINITY);
   assert.equal(tried(6, false), Number.POSITIVE_INFINITY);
   assert.deepEqual(
@@ -296,7 +294,6 @@ it("names, once closer, only cells in view: each that needs him or is stuck ther
   const { urgent, minor } = chosen(web, false, null, { z: 1.5, within });
   const wanted = [...inOrder(drawn.asks), ...inOrder(drawn.stuck)].filter((id) => within.has(id));
   assert.deepEqual(urgent, wanted, "those out of view are left to the view that shows them");
-  assert.equal(minor.length, 16);
   assert.ok(minor.every((id) => within.has(id) && !urgent.includes(id)));
   const degrees = minor.map((id) => web.marks.get(id)?.degree ?? 0);
   assert.deepEqual(
@@ -312,6 +309,21 @@ it("names, once closer, only cells in view: each that needs him or is stuck ther
   assert.equal(phone.minor.length, 6);
 });
 
+// One step closer a fleet's window named sixteen of the busiest beside each that needs him,
+// and forty a step on, laid through the web's middle: the words overtook the marks.
+it("names one mark in four of those in view a step closer, a share that grows evenly to every one at three times in, and never fewer than the whole web's eight", () => {
+  /** How many a desk names `z` times in with the first `count` marks in view, and how many quietly. */
+  const named = (z: number, count: number): [number, number] => {
+    const within = new Set([...web.marks.keys()].slice(0, count));
+    const { urgent, minor } = chosen(web, false, null, { z, within });
+    return [urgent.length + minor.length, minor.length];
+  };
+  assert.equal(named(1.5, 96)[0], 24, "one and a half times in, one mark in four");
+  assert.equal(named(2, 96)[0], 48, "twice in, one in two");
+  assert.equal(named(2.25, 96)[0], 60, "a step on, five in eight");
+  assert.equal(named(1.5, 20)[1], 8, "of twenty in view, the eight busiest as at the whole web");
+});
+
 it("keeps a name out of each corner the head is said to keep, where it is said", () => {
   const band = place(naming("A", [900, 180]), among(), []);
   assert.equal(band?.spot, 0, "a mark right of the head's words is named beside it");
@@ -323,14 +335,6 @@ it("keeps a name out of each corner the head is said to keep, where it is said",
   assert.ok(kept, "it is still named");
   assert.ok(kept.box.x0 >= 950 || kept.box.y0 >= 191, `its name starts at ${kept.box.x0}`);
   assert.equal(place(naming("A", [900, 100]), among({ head }), []), undefined);
-});
-
-it("leaves a name that needs him unsaid on a phone with no clear spot, where a desk says it by its mark", () => {
-  const everywhere: Run[] = Array.from({ length: 36 }, (_, at): Run => [at * 40, 0, at * 40, 900]);
-  const urgent = naming("A", [195, 500], { ringed: true });
-  assert.equal(place(urgent, among({ lines: everywhere, frame: PHONE }), []), undefined);
-  const own = place({ ...urgent, here: true }, among({ lines: everywhere, frame: PHONE }), []);
-  assert.ok(own, "the cursor's own is said there all the same");
 });
 
 it("stands no name down where the map thins out under the foot's line", () => {
@@ -348,12 +352,18 @@ it("finds the cursor's name a spot clear of the web beside the names that stand,
   const nothing = cursorClear(own, among(), []);
   assert.deepEqual(nothing.beside, nothing.over, "with no name standing the two are one spot");
   assert.equal(nothing.beside?.spot, 0);
-  const standing = placedAll([naming("B", [745, 500])], among());
+  const standing = placedAll([naming("B", [745, 500])]);
   const { beside, over } = cursorClear(own, among(), standing);
   assert.equal(over?.spot, 0, "the nearest spot clear of the web lies over the name that stands");
   assert.ok(beside && beside.spot !== 0, "and a further one stands beside it");
-  const dense = cursorClear(own, among({ lines: middle }), []);
-  assert.ok(dense.beside?.lead, "in a dense middle it stands off its mark, on a hair");
+  const dense = cursorClear(own, among({ lines: knot }), []);
+  assert.ok(dense.beside?.lead, "in a knot of lines it stands off its mark, on a hair");
+  assert.ok(longOf(dense.beside.lead) <= HAIR_MOST, "a short one");
+  assert.deepEqual(
+    cursorClear(own, among({ lines: middle }), []),
+    { beside: undefined, over: undefined },
+    "and in a middle 200 px to either side no hair reaches a clear place",
+  );
   const lit: Run[] = [[700, 500, 1100, 505]];
   assert.notEqual(
     cursorClear(own, among({ lit }), []).beside?.spot,
@@ -376,15 +386,12 @@ it("says a name by its mark over the least of the web where nothing is clear, a 
   );
   // Lines every 40 px, so each spot lies over three or four: the one over the mark too is
   // passed by for one that isn't.
-  const everywhere: Run[] = Array.from({ length: 36 }, (_, at): Run => [at * 40, 0, at * 40, 900]);
   const picked = least(own, among({ marks, lines: everywhere }), []);
   assert.ok(picked, "it is said by its mark");
   const [mx, my] = marks[0]?.at ?? [0, 0];
   const { box } = picked;
   const over = mx > box.x0 && mx < box.x1 && my > box.y0 && my < box.y1;
   assert.equal(over, false, "over a few lines sooner than over a mark and as many");
-  const boxed = least(naming("A", [700, 500], { ringed: true }), among({ marks, lines }), []);
-  assert.ok(boxed, "one that needs him is said so too");
   const crowd = Array.from({ length: 15 * 11 }, (_, at) => ({
     at: [480 + (at % 15) * 30, 425 + Math.floor(at / 15) * 15] as const,
     r: 3,
@@ -397,11 +404,11 @@ it("says a name by its mark over the least of the web where nothing is clear, a 
 
 // One layout in sixty of a fleet's realm left a name that needs him no clear place within a
 // hair's reach, and it lay over a mark: a shorter cut of it had one.
-it("stands a name as the longest of its cuts that is clear, and by its mark as its longest where none is", () => {
-  // A dense middle from the window's top to its foot, in a window that ends just past it.
-  const wall: Run[] = middle.map(([x]): Run => [x, 0, x, 900]);
-  const narrow = among({ lines: wall, frame: { ...DESK, width: 960 } });
-  const long = naming("A", [700, 500], { ringed: true, width: 480 });
+it("stands a name as the longest of its cuts that is clear, and leaves it out where none is", () => {
+  // A knot of lines from the window's top to its foot, in a window that ends just past it.
+  const wall: Run[] = knot.map(([x]): Run => [x, 0, x, 900]);
+  const narrow = among({ lines: wall, frame: { ...DESK, width: 840 } });
+  const long = naming("A", [700, 500], { ringed: true, width: 600 });
   const short = { ...long, width: 150 };
   const [named] = placedCuts([[long, short]], narrow);
   assert.ok(named, "it is said");
@@ -410,11 +417,10 @@ it("stands a name as the longest of its cuts that is clear, and by its mark as i
   assert.ok(clearOf(named.box, wall), "which stands clear of the web");
   const [whole] = placedCuts([[short, { ...short, width: 100 }]], narrow);
   assert.equal(whole?.cut, undefined, "a first cut that is clear is the one said");
-  const [stuck] = placedCuts([[long, { ...long, width: 470 }]], narrow);
-  assert.ok(stuck, "with no cut clear it is said all the same");
   assert.deepEqual(
-    [stuck.cut, stuck.lead, stuck.box.x1 - stuck.box.x0],
-    [undefined, undefined, 480],
+    placedCuts([[long, { ...long, width: 590 }]], narrow),
+    [],
+    "with no cut clear it is left to its ring, never laid over the web",
   );
   assert.deepEqual(placedCuts([[]], narrow), [], "a name of no cuts is none");
 });
