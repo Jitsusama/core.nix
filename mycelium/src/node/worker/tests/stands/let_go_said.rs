@@ -44,6 +44,27 @@ fn kept_parked(shared: &Shared<Memory>, holdings: &Holdings, hold: &Path) {
     assert!(stands(&shared.store, "05f6"), "a parked session is let go");
 }
 
+// A holder killed where it stands writes nothing: its record and its
+// socket lie where they were, and no process is the holder. Nothing
+// wakes the session it kept parked, so the node lets that presence
+// go at its next look, and the mark of what it kept with it; every
+// peer then reads the session as ended, not as one a line would wake.
+#[tokio::test]
+async fn a_park_whose_holder_died_is_let_go_at_the_nodes_next_look() {
+    let (_dir, shared, holdings, hold) = machine();
+    let mark = hold.with_extension("kept");
+    kept_parked(&shared, &holdings, &hold);
+    assert!(mark.exists(), "the node marked none as kept");
+    records(&hold, "holder", json!(DIED));
+    holdings.let_go_ended(&shared);
+    assert!(
+        !stands(&shared.store, "05f6"),
+        "its holder died, and its presence stands"
+    );
+    assert!(!mark.exists(), "and the mark of what was kept stands");
+    assert!(hold.exists(), "the look took the record a holder left");
+}
+
 // The log said one line for every such end, «the hold it ran in has
 // ended or parked», naming no hold and not which: whoever keeps the
 // machine read that a presence went, and not that a holder had died
