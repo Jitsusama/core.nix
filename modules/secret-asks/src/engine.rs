@@ -576,14 +576,34 @@ impl Engine {
         );
     }
 
-    /// What an ask's file holds as it stands now.
+    /// What an ask's file holds as it stands now. An asker writes the
+    /// folder, so what stands at an ask's path may be no file of the
+    /// folder's own: a pipe, which holds whatever opens it as a file
+    /// until something writes to it, or a link to a file that is slow
+    /// to read. A yes reads here with the asks held, where either
+    /// held up every answer until the daemon started again. So the
+    /// path is opened without waiting and with no link followed, and
+    /// only a plain file is read (a review, 2026-12-13).
     fn seen(&self, id: &str) -> Seen {
         let mut bytes = Vec::new();
-        let read = std::fs::File::open(self.ask_path(id))
-            .and_then(|file| file.take(MOST_ASK_BYTES + 1).read_to_end(&mut bytes));
+        let read = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
+            .open(self.ask_path(id))
+            .and_then(|file| {
+                if file.metadata()?.is_file() {
+                    file.take(MOST_ASK_BYTES + 1).read_to_end(&mut bytes)
+                } else {
+                    Err(std::io::Error::from_raw_os_error(libc::ELOOP))
+                }
+            });
         match read {
             Ok(_) => Seen::Bytes(bytes),
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => Seen::Gone(why.to_string()),
+            // What opening a link without following it fails with.
+            Err(why) if why.raw_os_error() == Some(libc::ELOOP) => {
+                Seen::Unread("its file is no plain file".to_owned())
+            }
             Err(why) => Seen::Unread(why.to_string()),
         }
     }
