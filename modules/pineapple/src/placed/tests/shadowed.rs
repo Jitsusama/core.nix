@@ -115,8 +115,7 @@ fn a_stop_said_live_holds_the_folder_and_reads_again_what_it_is_kept_over() {
              {kept:?} {held:?}"
         );
     }
-    // Another holds the folder and leaves what is no record there:
-    // whatever the keeper rules of it, none stays.
+    // Another holds the folder and leaves what is no record there.
     fs::write(&path, stop(true, false, 1).to_string()).expect("the record in shadow");
     let other = alone(&folder).sure();
     let at = path.clone();
@@ -124,11 +123,20 @@ fn a_stop_said_live_holds_the_folder_and_reads_again_what_it_is_kept_over() {
         fs::write(&at, "[]").expect("JSON that is no record");
         drop(other);
     });
-    let placed = unless(&path, &said, Unsynced::Stands, |there| !there.is_object());
+    // This keeper never stays, so it places either way: weighing
+    // once shows its second read gave none, which it does only where
+    // the list landed and reads as no record.
+    let weighed = std::cell::Cell::new(0);
+    let placed = unless(&path, &said, Unsynced::Stands, |_| {
+        weighed.set(weighed.get() + 1);
+        false
+    });
+    let weighed = weighed.get();
     assert!(
-        placed.as_ref().is_ok_and(|placed| *placed) && read(&path) == said,
+        placed.as_ref().is_ok_and(|placed| *placed) && weighed == 1 && read(&path) == said,
         "one that waited while what was there became no record places over it, \
-         as over none at its first read: {placed:?}"
+         as over none at its first read, having weighed the record it first read \
+         and nothing after: {placed:?} {weighed}"
     );
     // Another holds the folder while a stop is said over a live one.
     fs::write(&path, stop(false, false, 1).to_string()).expect("the live record");

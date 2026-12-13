@@ -219,33 +219,33 @@ fn json_that_is_no_record_stands_for_no_stop_and_no_resume_says_it_ended_one() {
          rest, each left as it is"
     );
     // A record that reads so only once the resume holds the folder,
-    // written over between its listing and that read. One listed that
+    // written over between its listing and that read. The one listed
     // gives no time it was heard, as `stop` writes it and a hand
-    // might, is told from what is there now by that being no object
-    // alone; one that gives it, by the time as well.
-    let mut heard = stop("stands", &["everything"]);
-    heard["heard_at"] = json!(1);
+    // might, so nothing but what is there now being no record tells
+    // the two apart.
     let listed = [
-        ("no-object-since", stop("stands", &["everything"])),
-        ("no-object-since-heard", heard),
+        stop("stands", &["everything"]),
+        stop("after", &["everything"]),
     ];
-    for (name, record) in listed {
-        let dir = folder(name, &[record, stop("after", &["everything"])]);
+    // A list would fail a mark made of it; null would take one, and
+    // be said ended.
+    for none in ["[]", "null"] {
+        let dir = folder("no-object-since", &listed);
         let spoilt = std::cell::Cell::new(false);
         let resumed = resume_only(&dir, "all", 1, "joel", |_| {
             if !spoilt.replace(true) {
-                fs::write(dir.join("0.json"), "[]").expect("JSON that is no record");
+                fs::write(dir.join("0.json"), none).expect("JSON that is no record");
             }
             true
         })
         .expect("resumes");
         assert_eq!(
             (resumed, kept_at(&dir, "0")),
-            (vec!["after".to_owned()], "[]".to_owned()),
-            "{name}: a stop listed, whose record is JSON and no object by the time \
-             the resume holds the folder, isn't said to be ended: nothing of it was \
-             marked resumed, what is there is left as it is, and the resume goes on \
-             to end the stop after it"
+            (vec!["after".to_owned()], none.to_owned()),
+            "a stop listed, whose record is JSON and no object by the time the \
+             resume holds the folder, {none}, isn't said to be ended: nothing of \
+             it was marked resumed, what is there is left as it is, and the \
+             resume goes on to end the stop after it"
         );
     }
 }
