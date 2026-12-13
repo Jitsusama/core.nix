@@ -17,7 +17,7 @@ use super::*;
 /// Has agents bring back, within the hour, as many sessions through
 /// skiff's node as it leaves uncounted an hour, each begun to
 /// nothing, so the next it brings back counts as new work.
-fn agents_resumed_their_most(skiff: &Shared<Memory>) {
+pub(super) fn agents_resumed_their_most(skiff: &Shared<Memory>) {
     let at = jiff::Timestamp::now().as_millisecond();
     let by = By::Agent(crate::declared::Kind::Fence);
     for nth in 0..starts::RESUMED_AN_HOUR {
