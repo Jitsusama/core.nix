@@ -1286,7 +1286,11 @@ what one ask may hold, and for how long.
    stands is so written 4608 bytes at a time at the most, as its
    asker takes them. A Mac gives the 256 bytes asked, and a
    connection there takes 28 lines of an asker that reads nothing,
-   the answer's first among them (measured 13 December 2026). A
+   the answer's first among them (measured 13 December 2026). By
+   those 28 lines and a `Quiet` each 15 s, the 28th `Quiet` is the
+   line that waits there, 420 s after the answer's first, and the
+   asker is hung up on 30 s after that, about 450 s in all: a time
+   reckoned, not measured, since none was measured there. A
    reader that has ended while something it
    started holds its output open is waited on as one that stands,
    for as long as its asker stays, where the clock ended that wait
