@@ -21,7 +21,9 @@
 # place of its own, and a `halves` file has it stop where main's
 # gate can be stopped, between writing rc.txt under its own process
 # number and naming it rc.txt (gate_passed): the log and that half
-# lie there, and no rc.txt.
+# lie there, and no rc.txt. A `stuck` file has it leave there, under
+# a pass's name, a folder that holds a file, which nothing that
+# takes a file out takes out.
 sha=$(git rev-parse HEAD)
 main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
 echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
@@ -53,5 +55,9 @@ if [[ -n $out && ! -f nopass ]] && [[ $ends == 0 || -f passes ]]; then
   [[ ! -f passlog ]] || cat passlog > "$out/gate-${sha:0:8}.log"
   echo "rc=0" > "$out/rc.txt.$$"
   [[ -f halves ]] || mv "$out/rc.txt.$$" "$out/rc.txt"
+fi
+if [[ -n $out && -f stuck ]]; then
+  mkdir -p "$out/gate-stuck.log"
+  touch "$out/gate-stuck.log/held"
 fi
 exit "$ends"

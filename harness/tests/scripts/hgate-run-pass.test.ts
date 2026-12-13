@@ -159,6 +159,29 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		expect(passNames(on), "what is left under a pass's names").toEqual([]);
 	});
 
+	// What is taken out is counted by what lies there after, not by the
+	// names found: a name that stayed was said as taken out with the rest.
+	it("says what it couldn't take out, at a check that failed, where a pass's name is a folder that holds a file", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			ends: "1\n",
+			passes: "\n",
+			stuck: "\n",
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(1);
+		expect(result).toContain(
+			"pass: none, since the run ends 1; of 3 file(s) under a pass's names that lay in out/, 1 couldn't be taken out, so the repository's own gate may yet read what is left as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked\n",
+		);
+		expect(result).not.toContain("were taken out");
+		expect(passNames(on), "what is left under a pass's names").toEqual([
+			"gate-stuck.log",
+		]);
+	});
+
 	it("says no pass, and how the log ends, where its last line opening rc= only opens with rc=0", async () => {
 		const on = await holding();
 		const log = "head of a log\nrc=0\nrc=01\n";
