@@ -17,7 +17,7 @@ in milliseconds.
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
-| `carry` with `quest` and `to`, and `why` where a program asks | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the room's node answered once its seat was told |
+| `carry` with `quest` and `to`, and `why` where a program asks | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
 
 A record carries `key` (`session:<id>`, `machine:<name>`,
@@ -488,10 +488,11 @@ is. It is heard at the last feeding and never after now: a feeding
 counted by a clock since set back is taken as of now. It holds who,
 when and how many, never a unit, a field or a word of what was found,
 so a reader of ties learns which cells a source's finds reach, and
-when, and nothing of which unit. Where the lanes of a room said what
-was found ([The Worker Socket](the-worker-socket.md#the-worker-socket)), every such record
-says `"by": "worker"` from then on, as the tray's do: a lane's word,
-never the source's own.
+when, and nothing of which unit. Where the lanes of a worker machine
+said what was found ([The Worker
+Socket](the-worker-socket.md#the-worker-socket)), every such record says
+`"by": "worker"` from then on, as the tray's do: a lane's word, never
+the source's own.
 
 One find counts once for a cell however many of its records it moved,
 and a cell is counted fed at most once a minute, so no source adds
@@ -984,10 +985,10 @@ fewer of them in their order, younger than that; `unjudged`, an end with
 no `by`, or one by those three or by fewer of them in their order with
 no `since` that reads; `seat`, an end
 whose `by` says
-`seat`, as a room's does, which frees no tree until a word says the
-node watched that seat's leaving through its whole hold; `rules`, an
-end by any other `by`, as a later node may say one; and `shared`, where
-only another claim
+`seat`, as a worker machine's does, which frees no tree until a word
+says the node watched that seat's leaving through its whole hold;
+`rules`, an end by any other `by`, as a later node may say one; and
+`shared`, where only another claim
 keeps it: one of that tree, of one around it or of one within it,
 an `unread` one whose `path` reads among them, or one that names no tree
 that reads, which may claim any and so keeps every tree; a `shared`
@@ -995,14 +996,14 @@ claim keeps no other's tree in its turn. Paths are compared by their
 names as written, with a slash at the end or doubled and a `.` part
 aside: no link is followed and no case folded. It asks no socket it
 isn't named: a process can be told any worker socket by whatever started
-it, and on a room the place a realm's socket goes may be its own
-account's to write, so a socket only told could say every session ended.
-The socket named is its caller's word all the same, as a claim's `path`
-is its writer's: what removes a tree names the node's own socket itself,
-holds the tree's path from the harness that cut it, follows that path's
-links before it compares it, and reads its claim again as it does. Of
-a tree said `free` it holds each session's `by` in this answer to
-exactly those three itself and never rests on `is` alone, since a
+it, and on a worker machine the place a realm's socket goes may be its
+own account's to write, so a socket only told could say every session
+ended. The socket named is its caller's word all the same, as a claim's
+`path` is its writer's: what removes a tree names the node's own socket
+itself, holds the tree's path from the harness that cut it, follows that
+path's links before it compares it, and reads its claim again as it
+does. Of a tree said `free` it holds each session's `by` in this answer
+to exactly those three itself and never rests on `is` alone, since a
 `mycelium` older than this rule takes `own` alone, or `own` then
 `seen`, and says `free` of it.
 Of one said `lesser` no `by` vouches, and a claim may be so by
@@ -1229,44 +1230,44 @@ A quest nothing runs, or one split across machines, is `refused`, as
 is a carry whose step failed, saying which step and why.
 
 Said with `why`, a string, a `carry` is a program's ask that the
-room `quest`'s sessions run on carry its one seat of it to the room
-`to`. An asker whose control group names no agents' unit is answered
-as if `why` were unsaid: the person's own login is carried for, and
-every other is `refused` as it was. One in an agents' unit is asked
+machine `quest`'s sessions run on carry its one seat of it to the
+machine `to`. An asker whose control group names no agents' unit is
+answered as if `why` were unsaid: the person's own login is carried for,
+and every other is `refused` as it was. One in an agents' unit is asked
 for only where the machine the quest's sessions run on and `to` are
 both named in `agent-rooms` and neither is this machine; anything
 else is `refused` in the words an agent's carry always was, and the
-log says which of those failed. The reason is held as the room holds
-it (The Socket, `"CarryAsked"`), with the unit's name and this
-machine's, before anything is asked. A pair of rooms carries one
-seat at a time, whichever way round: a second ask is `refused`,
+log says which of those failed. The reason is held as a worker machine
+holds it (The Socket, `"CarryAsked"`), with the unit's name and this
+machine's, before anything is asked. A pair of worker machines carries
+one seat at a time, whichever way round: a second ask is `refused`,
 saying which quest holds the turn and since when, before anything is
 waited for. It gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
-gifts read then, is `refused` before any room is asked, since what a
-session wrote of the quest there wouldn't come here; the refusal
+gifts read then, is `refused` before any worker machine is asked, since
+what a session wrote of the quest there wouldn't come here; the refusal
 names the `mycelium share` that gives a seat, as a person's to give,
 where the quest asked is a quest's id and `to` a name a machine may be
 given a quest by, and otherwise says who is told. `to` is dialled again
 where its link was let rest, as by any carry that names it. The node
-then asks the room the seat runs on once, over its link, a `Carry`
+then asks the machine the seat runs on once, over its link, a `Carry`
 said with `asked` and `checked` false (A Link), and answers
-`carried` with what the room's node answered once its seat was told,
-or `refused` with why it wasn't. A room carries only to a room
+`carried` with what the machine's node answered once its seat was told,
+or `refused` with why it wasn't. A worker machine carries only to one
 beside it that its maker said was given the quest, and its refusal
 says the quest was never given there. This node runs no step, keeps
-no line of the carry, the room's own being the record, and asks
+no line of the carry, the machine's own being the record, and asks
 nothing again by itself (RETRIES.md). The turn goes at once where
-the room refuses, answers anything else or was never asked, and
+the machine refuses, answers anything else or was never asked, and
 otherwise once this node sees a session of the quest living on `to`,
-or living on the room it left after seeing none of the quest there
+or living on the machine it left after seeing none of the quest there
 but ended ones, an hour at most; a session whose machine is out of
 reach is neither. It is held in memory, so a node started again
 holds none. Where a window here is joined to the seat nothing is
 refused: the answer holds `"window": "a window is joined to it"`,
-and the log says the same. The log says each ask made of a room for
-a program and how it ended, naming the unit: a carry and an ask
-unanswered each time, every other ending once for the same words, of
+and the log says the same. The log says each ask made of a worker
+machine for a program and how it ended, naming the unit: a carry and an
+ask unanswered each time, every other ending once for the same words, of
 which the node holds 256 before it forgets them all.
 A `recall` searches what sessions wrote, and only the person's own
 login may ask it: one an agent's process asks is `refused`, as a
@@ -1353,13 +1354,13 @@ the machine was made and not kept on the first word of an end that
 said so, and what the machine declares was read as a worker's.
 Every other is refused in one line,
 `only the machine that made this one is answered what its sessions wrote`,
-before any reader is run: a room beside it, a link no key proved, a
-session's process that says a link's words, a machine the node
+before any reader is run: a worker machine beside it, a link no key
+proved, a session's process that says a link's words, a machine the node
 doesn't read so as its maker whatever its link's end says of it, and
 each asker on a machine that keeps no maker, as one that declares
 itself no worker keeps none whatever its record names. The person's
-own machine is such a one, so no room is answered what the sessions
-of the machine that made it wrote. Where the node reads when a
+own machine is such a one, so no worker machine is answered what the
+sessions of the machine that made it wrote. Where the node reads when a
 process began, the asker of a recall answered so must also be told
 from any process that took its number since the node took its
 connection up, as the person's own `recall`'s must, and one that
@@ -1706,11 +1707,11 @@ of a recall it asks for that machine. The asker is judged as that
 recall's is, held to the process that connected as that recall's
 is, and refused in that recall's lines before any reader is run:
 the node answers only the machine it reads for itself as its maker,
-whether a person works there or none, so no room is said what the
-sessions of the machine that made it wrote, nor a room beside it's.
-It is answered as `Entries` is, by this machine's reader alone, in
-the same lines, within the same bounds and hung up on at the same
-time, and a follow asked so never stands.
+whether a person works there or none, so no worker machine is said what
+the sessions of the machine that made it wrote, nor a worker machine
+beside it's. It is answered as `Entries` is, by this machine's reader
+alone, in the same lines, within the same bounds and hung up on at the
+same time, and a follow asked so never stands.
 A session the record shows on another machine is refused as
 `that session runs on MACHINE: a node asked over a link says the
 entries of its own machine's sessions alone`,
