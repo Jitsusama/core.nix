@@ -141,6 +141,14 @@ impl<Out: Write> Window<Out> {
         self.opens_wanted();
     }
 
+    /// Hears that the node hung up. No count is known now, which
+    /// the line says in a note's place once the note speaks of them.
+    pub(in crate::window) fn node_silent(&mut self) {
+        if std::mem::take(&mut self.answering) {
+            self.modes.counted();
+        }
+    }
+
     /// Whether a cell the node doesn't hold may only be yet to come
     /// up: while the node is silent, and for five minutes after it
     /// answers again, as its sessions and its links to other
