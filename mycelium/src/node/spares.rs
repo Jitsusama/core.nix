@@ -341,6 +341,7 @@ mod tests {
 
     use super::*;
 
+    mod passed;
     mod unread;
 
     const SHARED: &str = "QEST-20261117-HARBOR";
@@ -437,8 +438,12 @@ mod tests {
             self.trees.root.join(name)
         }
 
+        fn footing(&self, folder: &Path, asker: &str) -> Result<Footing, String> {
+            ground(folder, asker, &self.trees, Some(&self.places))
+        }
+
         fn ground(&self, folder: &Path, asker: &str) -> Result<Ground, String> {
-            ground(folder, asker, &self.trees, Some(&self.places)).map(|footing| footing.ground)
+            self.footing(folder, asker).map(|footing| footing.ground)
         }
     }
 
