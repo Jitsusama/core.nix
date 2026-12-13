@@ -288,6 +288,40 @@ fn sprouts_help_says_what_tolerating_a_taint_asks_and_what_an_older_node_does() 
     );
 }
 
+/// The help of the commands that read said an old word of a machine
+/// another made, where a session runs as a worker's account and asks
+/// the worker socket. That word now means only how much more a
+/// machine can take, which none of these speaks of, so none says it
+/// at all, and the sentence four of them end on says where such a
+/// session asks.
+#[test]
+fn the_help_of_the_commands_that_read_calls_a_machine_a_machine() {
+    let reads = [
+        "shown", "business", "rests", "hyphae", "sensed", "health", "stood", "stands", "claims",
+    ];
+    for command in reads {
+        let help = help_of(&[command, "--help"]);
+        assert!(
+            !help.contains(" room"),
+            "{command}'s help says the old word of a machine: {help}"
+        );
+    }
+    for command in ["sensed", "health"] {
+        let help = help_of(&[command, "--help"]);
+        assert!(
+            help.contains("A session on a worker machine asks the worker socket it is told"),
+            "{command}'s help says where a worker machine's session asks: {help}"
+        );
+    }
+    for command in ["stood", "stands"] {
+        let help = help_of(&[command, "--help"]);
+        assert!(
+            help.contains("on a worker machine asks its node's worker socket"),
+            "{command}'s help says where a worker machine's session asks: {help}"
+        );
+    }
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
