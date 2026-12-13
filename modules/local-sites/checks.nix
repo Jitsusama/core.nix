@@ -113,15 +113,23 @@ let
   };
 
   # The home's builder run over a test's cases, by the Python a machine
-  # builds its home with, on the folder it builds it from.
+  # builds its home with, on the folder it builds it from, and then
+  # whatever else the cases are handed.
   homeBuilds =
-    { name, cases }:
+    {
+      name,
+      cases,
+      handed ? [ ],
+    }:
     pkgs.runCommandLocal name { } ''
       ${lib.getExe pkgs.bash} ${cases} ${
-        lib.escapeShellArgs [
-          (lib.getExe pkgs.python3)
-          ./home
-        ]
+        lib.escapeShellArgs (
+          [
+            (lib.getExe pkgs.python3)
+            ./home
+          ]
+          ++ handed
+        )
       }
       touch $out
     '';
@@ -471,11 +479,28 @@ import ./ask-checks.nix args
   # only a link in the sites' folder makes so, which is listed and said; a
   # record that holds no list of sites, or nests past what Python parses,
   # keeps the last build and ends 0; and what stands in the sites' folder in
-  # the way of a file of the home's own is said and passed over, the build
-  # ending by that code (tests/home-builds-past-a-bad-row.sh).
+  # the way of a file of the home's own is said in the home's words and
+  # passed over, the build ending by that code and saying last that it stays
+  # so, and what builds it again (tests/home-builds-past-a-bad-row.sh).
   home-builds-past-a-bad-row = homeBuilds {
     name = "home-builds-past-a-bad-row";
     cases = ./tests/home-builds-past-a-bad-row.sh;
+  };
+
+  # What stands at a name in the sites' folder is the sessions', and costs
+  # the builder a line at most: a folder, a pipe, a link to a device with no
+  # end, or what is planted at the name a copy is made by, none of which is
+  # waited on, read without end or written through, and a folder the account
+  # may not write. The disk is the machine's: with no room, read-only, past
+  # a quota or failing, it ends the build by a traceback and 1, no copy
+  # left, and the step at a switch ends there. The disk is stood in for
+  # (tests/home-on-a-failing-disk.py), since no build can fill one. A record
+  # that can't be read with no home built yet leaves a home; two builds at
+  # once leave every list whole (tests/home-tells-whose-fault-it-is.sh).
+  home-tells-whose-fault-it-is = homeBuilds {
+    name = "home-tells-whose-fault-it-is";
+    cases = ./tests/home-tells-whose-fault-it-is.sh;
+    handed = [ ./tests/home-on-a-failing-disk.py ];
   };
 
   # What a switch refuses in the declared rows' homes (rows-homes.nix), read
