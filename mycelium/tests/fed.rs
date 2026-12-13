@@ -348,7 +348,7 @@ fn a_seats_fed_run_of_a_room_beside_its_own_is_refused_with_nothing_asked() {
              started: no call of mycelium's feeds a run asked through one: {}\n",
             mycelium::acts::TELLS
         ),
-        "the session is told its run is fed nothing, and why, and who is told"
+        "the session is told nothing was asked or started, why, and who is told"
     );
 }
 

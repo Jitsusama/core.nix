@@ -258,7 +258,9 @@ fn a_fed_run_for_a_link_an_older_build_runs_is_refused_saying_whose_act_mends_it
 // Two roads start a link's process on the dialled machine by no line
 // of its authorized keys: a key that machine doesn't pin, and a
 // provider's program. The node sees one hello on every road, so the
-// words it makes for the asker send nobody to such a line.
+// words it makes for the asker send nobody to such a line. The
+// case above holds those words whole and moves with each rewording
+// of them; this one holds what a rewording may not bring back.
 #[test]
 fn a_fed_run_for_a_link_an_older_build_runs_is_refused_naming_no_key_line() {
     let said = afar(FROM_AN_OLDER_LINK.to_owned(), ("tern", "skiff"));
