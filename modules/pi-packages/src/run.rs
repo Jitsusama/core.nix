@@ -252,10 +252,12 @@ fn chosen(
 }
 
 /// Swap `folder` in as `current` and mark the swap. A move that is a
-/// crossing, given as the commit left and the one taken, is kept on
-/// file once `current` reads the commit taken, whatever failed after
-/// the link moved: a crossing that landed is kept though its update
-/// ends in an error and says nothing of it.
+/// crossing, given as the commit left and the one taken, is noted
+/// before the link moves and kept on file once `current` reads the
+/// commit taken, whatever failed after the link moved: a crossing
+/// that landed is kept though its update ends in an error and says
+/// nothing of it, and one whose line can't be written stays noted,
+/// for the next run to keep (crossing.rs).
 fn swap_in(
     config: &Config,
     package: &Package,
@@ -264,15 +266,26 @@ fn swap_in(
     now: SystemTime,
     crossing: Option<(&str, &str)>,
 ) -> Result<(), String> {
-    let swapped = version::swap(place, folder, now);
-    let landed = crossing.filter(|(_, to)| place.current_commit().as_deref() == Some(*to));
-    if let Some((from, to)) = landed {
-        let made = Crossing::of(now, from, to, &package.branch);
-        crossing::keep(place, &made).map_err(|why| {
+    let across = |from: &str, to: &str| {
+        format!(
+            "from {from} to {to} of {}, which doesn't hold {from}",
+            package.branch
+        )
+    };
+    if let Some((from, to)) = crossing {
+        crossing::owe(place, &Crossing::of(now, from, to, &package.branch)).map_err(|why| {
             format!(
-                "it moved from {from} to {to} of {}, which doesn't hold {from}, and that \
-                 couldn't be kept: {why}",
-                package.branch
+                "it would move {}, and that couldn't be noted first, so nothing moved: {why}",
+                across(from, to)
+            )
+        })?;
+    }
+    let swapped = version::swap(place, folder, now);
+    if let Some((from, to)) = crossing {
+        crossing::settle(place).map_err(|why| {
+            format!(
+                "its move {} couldn't be kept, and the next run keeps it if it landed: {why}",
+                across(from, to)
             )
         })?;
     }
@@ -323,6 +336,10 @@ fn update_to(
             unwarmed: Vec::new(),
         });
     };
+    // A crossing a run before this noted and didn't keep, as one stopped
+    // once the link had moved, is kept before anything moves again.
+    crossing::settle(&place)
+        .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
     let env = environment::build_env(config);
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
     // A refusal says the fetch that failed beside it: what was refused

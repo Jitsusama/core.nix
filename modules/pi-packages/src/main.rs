@@ -559,8 +559,8 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
         let names = names.and_then(|(_, names)| names.ok().flatten());
         // The last time `current` crossed to a branch that didn't hold
         // what it left, which the update that did it said once.
-        let crossed = match crossing::kept(&place) {
-            Ok(kept) => kept.last().map(|last| last_crossing(&name, last)),
+        let crossed = match crossing::last(&place) {
+            Ok(last) => last.as_ref().map(|last| last_crossing(&name, last)),
             Err(why) => Some((
                 format!("{name}: its crossings couldn't be read: {why}"),
                 json!({ "unread": why }),

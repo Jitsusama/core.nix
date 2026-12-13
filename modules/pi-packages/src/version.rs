@@ -350,19 +350,38 @@ fn holds(
     env: &[(String, String)],
 ) -> Result<bool, String> {
     let known = format!("{commit}^{{commit}}");
+    let asked = ["rev-parse", "--verify", "--quiet", &known];
+    let unsaid = format!("say whether its mirror holds {commit}");
+    answered(config, mirror, &asked, &unsaid, env)
+}
+
+/// Git's yes or no in `mirror` to what is `asked`: it ends 0 for yes
+/// and 1 for no.
+///
+/// # Errors
+///
+/// Says that git could not be run; or that it could not do `unsaid`,
+/// with how it ended and its own words.
+fn answered(
+    config: &Config,
+    mirror: &Path,
+    asked: &[&str],
+    unsaid: &str,
+    env: &[(String, String)],
+) -> Result<bool, String> {
+    let git = config.git.display();
     let said = Command::new(&config.git)
-        .args(["rev-parse", "--verify", "--quiet", &known])
+        .args(asked)
         .current_dir(mirror)
         .env_clear()
         .envs(env.iter().map(|(key, value)| (key, value)))
         .output()
-        .map_err(|error| format!("{}: {error}", config.git.display()))?;
+        .map_err(|error| format!("{git}: {error}"))?;
     match said.status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
         ended => Err(format!(
-            "{} could not say whether its mirror holds {commit} (it ended {}): {}",
-            config.git.display(),
+            "{git} could not {unsaid} (it ended {}): {}",
             ended.map_or_else(|| "by a signal".to_owned(), |code| code.to_string()),
             String::from_utf8_lossy(&said.stderr).trim()
         )),
@@ -389,18 +408,9 @@ pub fn reaches(
     if !holds(config, &mirror, older, env)? || !holds(config, &mirror, newer, env)? {
         return Ok(false);
     }
-    let status = Command::new(&config.git)
-        .args(["merge-base", "--is-ancestor", older, newer])
-        .current_dir(&mirror)
-        .env_clear()
-        .envs(env.iter().map(|(key, value)| (key, value)))
-        .status()
-        .map_err(|error| format!("{}: {error}", config.git.display()))?;
-    match status.code() {
-        Some(0) => Ok(true),
-        Some(1) => Ok(false),
-        _ => Err(format!("git could not weigh {older} against {newer}")),
-    }
+    let asked = ["merge-base", "--is-ancestor", older, newer];
+    let unsaid = format!("weigh {older} against {newer}");
+    answered(config, &mirror, &asked, &unsaid, env)
 }
 
 /// Build `commit` into its version folder and check it whole, leaving
