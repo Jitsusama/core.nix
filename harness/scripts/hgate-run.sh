@@ -95,7 +95,12 @@
 # owed, so the run doesn't stand for the whole gate; 95 where the
 # dependencies didn't install; 96 where the commit or main's gate
 # couldn't be had; 97 where main's gate was written to while it ran;
-# 99 where it couldn't start, with no earlier run's result left.
+# 99 where it couldn't start, with no earlier run's result left. A
+# run that names a folder for a pass, as one of a head in a folder
+# does, also ends 1 where every check passed and origin's main moved
+# the package while the gates ran, since no one main is then what
+# the head passed against (gate_passed in gate-objects.sh): the head
+# is made again on that main and run again.
 set -u
 unset GIT_DIR GIT_WORK_TREE
 HEAD_SHA=${HEAD_SHA:-}
@@ -434,14 +439,6 @@ after=$(gate_sum)
 # and no return or escape of its own reaches whoever reads the result.
 plain() { tr -d '\000-\010\013-\037\177'; }
 grep -E "^(merge-gate|lent-check-gate|host-gate|✕)" ../out/gate.log | tail -n 40 | plain | cut -c1-300 >> "$R"
-# The pass the gate left, by its first line, or that it left none.
-if [[ -n $pass ]]; then
-  if [[ -f $pass/gate-${HEAD_SHA:0:8}.log ]]; then
-    say "pass gate-${HEAD_SHA:0:8}.log: $(head -n 1 "$pass/gate-${HEAD_SHA:0:8}.log" | plain | cut -c1-160)"
-  else
-    say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
-  fi
-fi
 counts() { grep -E "$1" "$2" | tail -n 8 | plain | cut -c1-160 | tr -s ' ' | tr '\n' ';'; }
 if [[ -f $G.lent-check.log ]]; then
   say "check counts: $(counts "Test Files|Tests  " "$G.lent-check.log")"
@@ -491,6 +488,25 @@ done
 if [[ $after != "$laid" ]]; then
   say "gate CHANGED while the check ran, from sum $laid to $after, so what judged wasn't main's alone"
   worst=97
+fi
+# The pass, said once the run's own end is known, since whoever reads
+# the folder reads the gate's log alone and nothing of this result:
+# a log left by a check that then failed, by a gate that judged less
+# than the whole or by one written to while it ran would let a head
+# merge on a run that says it shouldn't. So a run that ends other
+# than 0 takes out of out/ whatever lies there under a pass's names,
+# and says how many; one that ends 0 says the pass by its first
+# line where the gate closed it, or that the gate left none.
+if [[ -n $pass ]]; then
+  left=$pass/gate-${HEAD_SHA:0:8}.log
+  if [[ $worst != 0 ]]; then
+    gone=$(find "$pass" -maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print -delete 2> /dev/null | wc -l)
+    say "pass: none, since the run ends $worst; $gone file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
+  elif [[ -f $left && $(tail -n 1 "$left" | plain) == "rc=0" ]]; then
+    say "pass gate-${HEAD_SHA:0:8}.log: $(head -n 1 "$left" | plain | cut -c1-160)"
+  else
+    say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
+  fi
 fi
 if [[ $worst == 0 ]]; then
   if [[ -f $gate/judged-main.sh ]]; then

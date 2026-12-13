@@ -375,7 +375,10 @@ since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass
 comes back with what the run leaves and is read wherever that folder
 is carried, and its result says the pass left or that none was; a
-net names none. The gates take the folder's name out of the environment of what they run,
+net names none. A kept run that ends other than 0 takes out of that
+folder whatever lies under a pass's names, and one that names the
+folder ends 1, as the gate does, where main moved the package while
+its gates ran. The gates take the folder's name out of the environment of what they run,
 which keeps their own tests from writing a pass by accident and holds
 against nothing that sets out to: the folder is the account's to
 write, so a pass there is as strong as the room's own bar.
