@@ -36,16 +36,26 @@ Every page Joel opens from this machine comes from one server,
   as it then stands. A reason that changes again within ten seconds of
   the last change told is held back, so a daemon failing two ways in
   turn moves the line at most that often, and is told once the ten
-  seconds have passed if a try still ends for it. A daemon that takes
-  the connection and says nothing ends no try, as a socket systemd holds
-  does while its unit fails or hangs: once it has been silent five
-  seconds, every tab is told `broken` with "the daemon took the
-  connection and hasn't answered", since the watch first broke, or since
-  then where it hadn't. The try waits on, and the answer that comes at
-  last brings `live`. A feed may name another time than the five
-  seconds, in milliseconds as `silent` in the server's config
-  ([`src/config.rs`][config]); the module writes none, and the server's
-  own tests do.
+  seconds have passed if a try still ends for it. A daemon that answers
+  and then fails, try after try, is shown live and broken in turn, which
+  is what it is, each break since the first while one follows within ten
+  seconds of the last told. A daemon can also hold a try for ever and end
+  none, as a socket systemd holds does while its unit fails or hangs: one
+  whose backlog is full takes no connection, and one that takes it may
+  say nothing. Once a try has waited five seconds for either, every tab
+  is told `broken`, with "the daemon's socket hasn't taken the
+  connection" or "the daemon took the connection and hasn't answered",
+  since the watch first broke, or since then where it hadn't. The try
+  waits on, and the answer that comes at last brings `live`. Every
+  watch's tries are timed on one clock, a thread made as the server
+  starts ([`src/clock.rs`][clock]): a machine that can give it none
+  fails the server's start, saying so, and no try makes a thread. A feed
+  may name another time than the five seconds, from half a second to two
+  minutes, as `silent` in milliseconds beside its socket in
+  `jitsusama.local-sites.feeds`. The server refuses a time outside those
+  as it starts ([`src/config.rs`][config]) and the module as a machine
+  is evaluated; core's feeds name none, since no daemon here has been
+  timed past five seconds.
 
 What holds it together:
 
@@ -215,6 +225,7 @@ host whose feed the reader trusts. Deploying it stays outside core.
 
 [baresheet]: ../theme/web/bare-sheet.sh
 [checks]: ./checks.nix
+[clock]: ./src/clock.rs
 [config]: ./src/config.rs
 [daemons]: ../../docs/daemons.md
 [disk]: ./disk.nix

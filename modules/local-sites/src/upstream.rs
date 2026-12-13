@@ -12,16 +12,22 @@
 //! watch first broke, and one that ends for the same reason tells nobody.
 //! A page that joins meanwhile is told the reason as it then stands.
 //!
-//! A daemon that takes the connection and gives the watch no answer ends
-//! no try, as a socket systemd holds does while the unit behind it fails
-//! or hangs. So a clock beside each try that connects tells the pages
-//! `broken`, in words of its own, once the daemon has been silent for
-//! [`SILENT`] or the time its feed names; the try goes on waiting, and
-//! the answer that comes at last brings `live`. A daemon that fails over
-//! and over ends its tries in turn for reasons that differ only by when
-//! each met it, so a reason that changes again within [`RESTATED`] of the
-//! last change told is held back, and told once that has passed if a try
-//! still ends for it.
+//! A daemon can hold a try for ever and end none, as a socket systemd
+//! holds does while the unit behind it fails or hangs: one whose backlog
+//! is full takes no connection, and one that takes it may give the watch
+//! no answer. So each watch keeps a timer on the server's one clock
+//! (clock.rs), set as a try begins and again as it connects, and stopped
+//! as it is answered or ends. A try that has waited [`SILENT`], or the
+//! time its feed names, for either tells the pages `broken`, in words of
+//! its own for each; the try goes on waiting, and the answer that comes
+//! at last brings `live`. A daemon that fails over and over ends its
+//! tries in turn for reasons that differ only by when each met it, so a
+//! reason that changes again within ten seconds of the last change told
+//! is held back, and told once they have passed if a try still ends for
+//! it. One that answers and then fails, try after try, is told live and
+//! broken in turn, which is what it is, each break since the first: a
+//! break within ten seconds of the last one told is the same outage
+//! (state.rs holds both rules).
 //!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
@@ -31,6 +37,7 @@
 //! of a daemon that isn't there.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -40,13 +47,16 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use daemon_serve::watch::{Held, Watch};
 use serde_json::{Map, Value, json};
 
+use crate::clock::Clock;
 use crate::config::{Feed, Kind};
+use crate::state::State;
 
 /// How long to wait before watching a daemon again once it has gone, as
 /// daemon-serve's `watch` waits.
 const AGAIN: Duration = Duration::from_secs(2);
 
-/// How long a daemon may hold a watch's connection unanswered before its
+/// How long a daemon may keep a try waiting, for its socket to take the
+/// connection and then again for the watch's first answer, before its
 /// pages are told so, where its feed names no time of its own. A daemon
 /// started is held to a second and one a switch restarts to five to be
 /// ready again (docs/design.md), and a try connects [`AGAIN`] after the
@@ -55,73 +65,10 @@ const AGAIN: Duration = Duration::from_secs(2);
 /// within seconds.
 const SILENT: Duration = Duration::from_secs(5);
 
-/// What a page is told of a daemon silent for that long.
+/// What a page is told of a daemon whose socket has kept a try waiting
+/// that long to connect, and of one silent that long once connected.
+const UNTAKEN: &str = "the daemon's socket hasn't taken the connection";
 const UNANSWERED: &str = "the daemon took the connection and hasn't answered";
-
-/// How often, at the most, a watch that stays broken tells its pages a
-/// reason that changed: five tries, long enough to read a line before it
-/// moves and short enough that the reason an outage settles on is told
-/// within seconds. The first change is told at once.
-const RESTATED: Duration = Duration::from_secs(10);
-
-/// How a daemon's watch stands.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum State {
-    Connecting,
-    Live,
-    Broken {
-        reason: String,
-        since: u128,
-        /// When its reason last changed, which no page is told: the next
-        /// change waits [`RESTATED`] from it.
-        restated: Option<u128>,
-    },
-}
-
-impl State {
-    /// The line a page is told it in, under its watch's `id`.
-    fn told(&self, id: &Value) -> Value {
-        match self {
-            Self::Connecting => json!({"id": id, "state": "connecting"}),
-            Self::Live => json!({"id": id, "state": "live"}),
-            Self::Broken { reason, since, .. } => {
-                json!({"id": id, "state": "broken", "reason": reason, "since": since})
-            }
-        }
-    }
-
-    /// How a watch standing so stands once a try has ended for `reason` at
-    /// `at`, or none where its pages are to be told nothing: broken since
-    /// it first broke, whatever the reason has become. A reason is weighed
-    /// by its words, which are what a page shows of it, and never with its
-    /// time, since each try has its own and every page would be told every
-    /// two seconds what it already reads. One that changed within
-    /// [`RESTATED`] of the last change is held back, the clock read either
-    /// way in case it was set back, so a daemon failing two ways in turn
-    /// moves a page's line at most that often; the try after weighs its
-    /// own reason afresh, so what an outage settles on is told.
-    fn broken_for(&self, reason: String, at: u128) -> Option<Self> {
-        let (since, restated) = match self {
-            Self::Broken { reason: told, .. } if *told == reason => return None,
-            Self::Broken {
-                restated: Some(last),
-                ..
-            } if at.abs_diff(*last) < RESTATED.as_millis() => return None,
-            Self::Broken { since, .. } => (*since, Some(at)),
-            Self::Connecting | Self::Live => (at, None),
-        };
-        Some(Self::Broken {
-            reason,
-            since,
-            restated,
-        })
-    }
-
-    /// Whether it stands broken for `reason`.
-    fn says(&self, reason: &str) -> bool {
-        matches!(self, Self::Broken { reason: told, .. } if told == reason)
-    }
-}
 
 /// One page's watch: where its lines go, under which id, narrowed to
 /// which keys and fields.
@@ -185,15 +132,35 @@ impl Reader {
     }
 }
 
+/// What a try waits for that its daemon may keep from it for ever.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Waits {
+    /// For its socket to take the connection.
+    ToConnect,
+    /// For the watch's first answer, once connected.
+    ToBeAnswered,
+}
+
+impl Waits {
+    /// What a page is told of a try that has waited its time out for it.
+    fn said(self) -> &'static str {
+        match self {
+            Self::ToConnect => UNTAKEN,
+            Self::ToBeAnswered => UNANSWERED,
+        }
+    }
+}
+
 /// What one daemon watch holds, and who reads it.
 #[derive(Debug)]
 struct Followed {
     held: Held,
     state: State,
     readers: BTreeMap<u64, Reader>,
-    /// The try that has connected and waits for its first answer, by its
-    /// number, so a clock started beside an earlier one says nothing of it.
-    waiting: Option<u64>,
+    /// The try that waits, by its number, and what for, so a timer set
+    /// for an earlier try, or for what this one waited for before, says
+    /// nothing of it.
+    waiting: Option<(u64, Waits)>,
 }
 
 impl Followed {
@@ -215,14 +182,36 @@ impl Followed {
 /// A daemon watch's name: its feed and its kind.
 type Named = (String, String);
 
-/// Every daemon watch the server holds, by feed and kind.
-#[derive(Debug, Default)]
+/// Every daemon watch the server holds, by feed and kind, and the one
+/// clock their tries are timed by.
+#[derive(Debug)]
 pub struct Upstreams {
     followed: Mutex<BTreeMap<Named, Arc<Mutex<Followed>>>>,
     next: Mutex<u64>,
+    clock: Arc<Clock>,
 }
 
 impl Upstreams {
+    /// No watch yet, and the clock started, as the server starts.
+    ///
+    /// # Errors
+    ///
+    /// The machine gave the clock no thread.
+    pub fn start() -> io::Result<Self> {
+        Ok(Self {
+            followed: Mutex::default(),
+            next: Mutex::default(),
+            clock: Clock::start()?,
+        })
+    }
+
+    /// A number no reader or watch of this server has been given.
+    fn number(&self) -> u64 {
+        let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
+        *next += 1;
+        *next
+    }
+
     /// Adds `reader` to the watch of `kind` on the feed named `feed`, as
     /// `declared` says it, opening that watch where none is open, and
     /// tells the reader what it holds now; answers the number that takes
@@ -234,11 +223,7 @@ impl Upstreams {
         kind: (&str, &Kind),
         reader: Reader,
     ) -> u64 {
-        let number = {
-            let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
-            *next += 1;
-            *next
-        };
+        let number = self.number();
         let name = (feed.to_owned(), kind.0.to_owned());
         let mut all = self.followed.lock().unwrap_or_else(PoisonError::into_inner);
         let followed = all.entry(name.clone()).or_insert_with(|| {
@@ -250,7 +235,7 @@ impl Upstreams {
             }));
             follow(
                 Arc::clone(self),
-                name,
+                (name, self.number()),
                 (declared.socket.clone(), declared.silent.unwrap_or(SILENT)),
                 asked(kind.0, kind.1),
                 Arc::clone(&followed),
@@ -323,21 +308,27 @@ fn asked(kind: &str, declared: &Kind) -> Value {
     asked
 }
 
-/// Follows the watch `name` asking `asked` of the daemon at `socket`,
-/// which may hold a connection unanswered for `silent` before its pages
-/// are told, until nobody reads it.
+/// Follows the watch `name`, whose timer on the clock is `number`, asking
+/// `asked` of the daemon at `socket`, which may keep a try waiting
+/// `silent` to connect, and as long again for its first answer, before
+/// its pages are told, until nobody reads it.
 fn follow(
     upstreams: Arc<Upstreams>,
-    name: (String, String),
+    (name, number): (Named, u64),
     (socket, silent): (PathBuf, Duration),
     asked: Value,
     followed: Arc<Mutex<Followed>>,
 ) {
     thread::spawn(move || {
+        let clock = &upstreams.clock;
+        let waits = |waiting| timed(clock, number, &followed, waiting, silent);
         for tried in 0_u64.. {
+            // The client connects and asks in one step that says nothing
+            // until both are done, so the try is timed from before it.
+            waits((tried, Waits::ToConnect));
             let asking = Watch::asking(&socket, &asked);
             if asking.is_ok() {
-                unanswered(&followed, tried, silent);
+                waits((tried, Waits::ToBeAnswered));
             }
             let reason = match asking {
                 Err(why) => format!("{} doesn't answer: {why}", socket.display()),
@@ -345,11 +336,13 @@ fn follow(
                     match watch.answer() {
                         Ok(answer) => {
                             let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
-                            now.waiting = None;
+                            if now.waiting.take().is_some() {
+                                clock.stop(number);
+                            }
                             now.held.took(&answer);
-                            if now.state != State::Live {
-                                now.state = State::Live;
-                                let state = State::Live;
+                            if let Some(live) = now.state.answered() {
+                                now.state = live;
+                                let state = now.state.clone();
                                 now.readers
                                     .retain(|_, reader| reader.tell(state.told(&reader.id)));
                             }
@@ -367,6 +360,7 @@ fn follow(
             {
                 let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
                 now.waiting = None;
+                clock.stop(number);
                 now.broke(reason);
             }
             if upstreams.let_go(&name, &followed) {
@@ -377,34 +371,34 @@ fn follow(
     });
 }
 
-/// Starts the clock beside try `tried` of `followed`, which has connected
-/// and waits for its first answer: once `silent` has passed with it still
-/// waiting, the watch's pages are told the daemon took the connection and
-/// hasn't answered. The try itself is never ended, since the daemon may
-/// answer yet, and only what its pages are told changes.
-fn unanswered(followed: &Arc<Mutex<Followed>>, tried: u64, silent: Duration) {
-    let waits = Some(tried);
+/// Notes that a try of `followed` now waits, as `waiting` says by the
+/// try's number and what it waits for, and sets the watch's timer
+/// `number` on `clock` for it: once `silent` has passed with the try
+/// still waiting for the same, the watch's pages are told so. The try
+/// itself is never ended, since the daemon may take it or answer yet,
+/// and only what its pages are told changes.
+fn timed(
+    clock: &Clock,
+    number: u64,
+    followed: &Arc<Mutex<Followed>>,
+    waiting: (u64, Waits),
+    silent: Duration,
+) {
     followed
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .waiting = waits;
+        .waiting = Some(waiting);
     let followed = Arc::clone(followed);
-    thread::spawn(move || {
-        let mut wait = silent;
-        loop {
-            thread::sleep(wait);
-            let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
-            if now.waiting != waits {
-                return;
-            }
-            now.broke(UNANSWERED.to_owned());
-            if now.state.says(UNANSWERED) {
-                return;
-            }
-            // Another reason changed too lately for this one to be told
-            // yet, so it is weighed again at the pace a try would be.
-            wait = AGAIN;
+    clock.set(number, silent, move || {
+        let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
+        if now.waiting != Some(waiting) {
+            return None;
         }
+        let said = waiting.1.said();
+        now.broke(said.to_owned());
+        // Where another reason changed too lately for this one to be told
+        // yet, it is weighed again at the pace a try would be.
+        (!now.state.says(said)).then_some(AGAIN)
     });
 }
 
@@ -463,111 +457,44 @@ mod tests {
     }
 
     #[test]
-    fn a_broken_state_says_why_and_since_when() {
-        let broken = State::Broken {
-            reason: "gone".to_owned(),
-            since: 5,
-            restated: Some(9),
-        };
+    fn a_timer_says_nothing_of_a_try_that_has_moved_on() {
+        let clock = Clock::start().expect("a thread for the clock");
+        let (reader, heard) = reader(None, None);
+        let followed = Arc::new(Mutex::new(Followed {
+            held: Held::default(),
+            state: State::Connecting,
+            readers: BTreeMap::from([(1, reader)]),
+            waiting: None,
+        }));
+        // The clock is held in a ring due first, so however the machine
+        // stalls, the try's timer rings only once the try has moved on.
+        let (go, held) = mpsc::channel::<()>();
+        clock.set(0, Duration::ZERO, move || {
+            let _ = held.recv();
+            None
+        });
+        // A try connects just as its time to connect runs out, too late
+        // for its timer to be set anew before it rings: the follower has
+        // noted what the try waits for now, and the timer for what it
+        // waited for before finds that it speaks for nothing.
+        let soon = Duration::from_millis(100);
+        timed(&clock, 1, &followed, (0, Waits::ToConnect), soon);
+        let mut now = followed.lock().expect("the watch");
+        now.waiting = Some((0, Waits::ToBeAnswered));
+        drop(now);
+        // One more timer, due after the try's: by its ring that has rung.
+        let (after, passed) = mpsc::channel();
+        clock.set(2, 2 * soon, move || {
+            let _ = after.send(());
+            None
+        });
+        go.send(()).expect("the clock is held in its first ring");
+        let waited = passed.recv_timeout(Duration::from_secs(10));
+        waited.expect("the timer due last rings");
         assert_eq!(
-            broken.told(&json!(3)),
-            json!({"id": 3, "state": "broken", "reason": "gone", "since": 5})
-        );
-    }
-
-    /// Each time a watch's pages are told it is broken through `tries`, as
-    /// when, why and since when: each try ends at a time for a reason, or
-    /// with an answer, which brings the watch live.
-    fn said(tries: &[(u128, Option<&str>)]) -> Vec<String> {
-        let mut state = State::Live;
-        let mut said = Vec::new();
-        for (at, reason) in tries {
-            let Some(reason) = reason else {
-                state = State::Live;
-                continue;
-            };
-            if let Some(broken) = state.broken_for((*reason).to_owned(), *at) {
-                state = broken;
-                said.push(format!(
-                    "{at}: {reason} since {}",
-                    state.told(&json!(1))["since"]
-                ));
-            }
-        }
-        said
-    }
-
-    #[test]
-    fn a_try_ending_for_the_reason_told_tells_nobody() {
-        let hung_up = Some("hung up");
-        assert_eq!(
-            said(&[(5, hung_up), (2005, hung_up), (60_005, hung_up)]),
-            ["5: hung up since 5"]
-        );
-    }
-
-    #[test]
-    fn a_try_ending_for_another_reason_says_it_since_the_first_break() {
-        assert_eq!(
-            said(&[(5, Some("hung up")), (2005, Some("refused"))]),
-            ["5: hung up since 5", "2005: refused since 5"]
-        );
-    }
-
-    #[test]
-    fn a_reason_that_comes_back_is_told_only_once_the_last_change_has_stood() {
-        let turned = [(0, Some("hung up")), (2000, Some("refused"))];
-        let told = ["0: hung up since 0", "2000: refused since 0"];
-        assert_eq!(
-            said(&[turned[0], turned[1], (4000, Some("hung up"))]),
-            told,
-            "a reason back two seconds after the last change moved the line again"
-        );
-        assert_eq!(
-            said(&[turned[0], turned[1], (11_999, Some("hung up"))]),
-            told,
-            "a reason back inside ten seconds of the last change moved the line again"
-        );
-        assert_eq!(
-            said(&[turned[0], turned[1], (12_000, Some("hung up"))]),
-            [told[0], told[1], "12000: hung up since 0"],
-            "a reason back ten seconds after the last change was never told"
-        );
-    }
-
-    #[test]
-    fn two_reasons_in_turn_move_the_line_once_in_ten_seconds() {
-        // A daemon failing over and over: hung up on, then refused, every
-        // two seconds for twenty-four.
-        let ways = ["hung up", "refused"];
-        let tries: Vec<(u128, Option<&str>)> = (0_u8..=12)
-            .map(|tried| (u128::from(tried) * 2000, Some(ways[usize::from(tried % 2)])))
-            .collect();
-        assert_eq!(
-            said(&tries),
-            [
-                "0: hung up since 0",
-                "2000: refused since 0",
-                "12000: hung up since 0",
-                "22000: refused since 0"
-            ],
-            "the first change is told at once, and each after it ten seconds on"
-        );
-    }
-
-    #[test]
-    fn a_second_outage_is_since_its_own_break_and_its_first_change_told_at_once() {
-        let first = [(5, Some("hung up")), (2005, Some("refused")), (3000, None)];
-        let second = [(9000, Some("refused")), (9500, Some("hung up"))];
-        assert_eq!(
-            said(&[first[0], first[1], first[2], second[0], second[1]]),
-            [
-                "5: hung up since 5",
-                "2005: refused since 5",
-                "9000: refused since 9000",
-                "9500: hung up since 9000"
-            ],
-            "an outage after a live one kept the last one's time or its last change"
+            heard.try_recv().ok(),
+            None,
+            "a try that had connected was said not to have, by the timer set before it did"
         );
     }
 }

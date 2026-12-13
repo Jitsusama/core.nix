@@ -137,6 +137,7 @@ version = "0.1.0"
 dependencies = [
  "daemon-serve",
  "httparse",
+ "libc",
  "serde_json",
  "terminal-kit",
  "tungstenite",
