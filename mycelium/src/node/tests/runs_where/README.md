@@ -33,7 +33,10 @@ the lines the node's log says of what it refuses:
   says how many went unsaid and between which minutes, and the
   count begins anew with it. One unsaid is said as one, and an hour
   that left none unsaid says no count. The line of a sprout refused
-  at the node's socket is held so where it is written. And the
-  longest line of a sprout refused before any start of it is asked,
-  of one that names more taints than it may, is under 500 bytes at
-  either socket in a realm named in 200 bytes.
+  at the node's socket is held so where it is written, and a break
+  in its why is escaped as the log's lines are. Fifty-nine lines of
+  each of the four kinds, said by turns, are each said, as each kind
+  is counted apart. And the longest line of a sprout refused before
+  any start of it is asked, of one that names more taints than it
+  may, is under 500 bytes at either socket in a realm named in 200
+  bytes.

@@ -14,6 +14,7 @@
 
 use std::time::{Duration, SystemTime};
 
+use crate::lines::RefusalLine;
 use crate::sprout::{RefusedAt, keys_refused};
 
 /// How long a kind's count runs from its first line.
@@ -24,6 +25,13 @@ const RUN: &str = "a run is refused";
 
 /// What a line of a sprout refused at the node's socket opens with.
 const AT_NODE: &str = "a sprout is refused at the node's socket";
+
+/// What a line of a sprout refused at a worker socket opens with.
+const AT_WORKER: &str = "a sprout is refused at a worker socket";
+
+/// What a line of a sprout that started nothing holds after its
+/// asker's address.
+const NOTHING: &str = "sprouted nothing";
 
 /// Each line the log holds of a run refused, and of their count.
 fn runs_said() -> Vec<String> {
@@ -272,6 +280,61 @@ fn the_sixty_first_sprout_refused_at_the_nodes_socket_in_an_hour_is_written_to_n
          holds after it {:?}",
         wanted[0],
         written.get(60..)
+    );
+}
+
+// Each kind has a count of its own. Fifty-nine lines of each of the
+// four, said by turns on one thread, are 236 lines, near four times
+// the most one kind is said in an hour: each is said, in order, and
+// no line says a kind's lines have ended, as one would were two
+// kinds counted as one.
+#[test]
+fn fifty_nine_lines_of_each_kind_said_by_turns_are_each_said_and_none_ends_a_kind() {
+    let mut at_node = Vec::new();
+    let mut wanted = [const { Vec::new() }; 4];
+    for n in 0..59 {
+        crate::node::refused(&format!("no folder {n}"));
+        wanted[0].push(format!("{RUN}: no folder {n}"));
+        let nothing = format!("cell {n} {NOTHING}: no machine takes it");
+        RefusalLine::SproutedNothing.say(&nothing);
+        wanted[1].push(nothing);
+        RefusalLine::AtWorker.say_why(&format!("no hold {n}"));
+        wanted[2].push(format!("{AT_WORKER}: no hold {n}"));
+        RefusedAt::Node
+            .tell(&format!("no quest {n}"), &mut at_node)
+            .expect("a log takes a line");
+        wanted[3].push(format!("{AT_NODE}: no quest {n}"));
+    }
+
+    let at_node = String::from_utf8(at_node).expect("words");
+    let said = [
+        runs_said(),
+        crate::lines::said_holding(NOTHING),
+        crate::lines::said_holding(AT_WORKER),
+        at_node.lines().map(str::to_owned).collect(),
+    ];
+    for (kind_said, kind_wanted) in said.iter().zip(&wanted) {
+        assert_eq!(
+            kind_said, kind_wanted,
+            "wanted the 59 lines of a kind said, each once and in order, and no line of its count"
+        );
+    }
+}
+
+// A line written for the node's socket is escaped as the log's
+// lines are. A why that holds a line break is one line with its
+// break escaped, so no asker writes a line of its own making under
+// a refusal's.
+#[test]
+fn a_sprout_refused_at_the_nodes_socket_for_a_why_with_a_line_break_is_one_escaped_line() {
+    let mut log = Vec::new();
+    RefusedAt::Node
+        .tell("no quest\na run is refused: made up", &mut log)
+        .expect("a log takes a line");
+    assert_eq!(
+        String::from_utf8(log).expect("words"),
+        format!("{AT_NODE}: no quest\\na run is refused: made up\n"),
+        "wanted one line, the why's break escaped as the log's lines are"
     );
 }
 
