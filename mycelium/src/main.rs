@@ -11485,14 +11485,9 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     if let Some(sprout) = ask["Sprout"].as_object_mut() {
         sprout.extend(more);
     }
-    // A name of this command's own making is said before it asks, since
-    // a caller that gives up on the command first hears nothing after.
-    if let (Some(name), None) = (&once, &asked.once) {
-        tell!(
-            "mycelium sprout: asking under the name {name}; if no answer comes, asking again \
-             with --once {name} begins no second lane"
-        );
-    }
+    // Said before it asks, since a caller that gives up on the command
+    // first hears nothing after.
+    tell!("mycelium sprout: {}", sprouting::waits_on(once.as_deref()));
     let mut answer = answered_below(worker, &ask, &again)?;
     if before_typed(&ask, &answer) {
         tell!(

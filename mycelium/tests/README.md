@@ -532,6 +532,15 @@ reader.
   sprout was its own to judge asked the start judged here, whose
   work tolerates the same keys; and any other refusal, the one that
   names the flag among them, said as the node said it
+- `sprouted_waiting.rs`: what `mycelium sprout` from a worker's
+  session says before it asks the worker socket, read off its error
+  stream as the ask comes. Under a name, its asker's or one of its
+  own making, the one line that says the name, that the node
+  answers once a session of the lane is present and the command
+  waits that long, and that asking again under the name answers
+  with that lane or begins it where it never began; under none,
+  the one line that says asking again begins a second; and the
+  first of them said first where the answer is printed as JSON
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

@@ -1951,6 +1951,12 @@ as any start of this node's is under one.
 asks, and says the name where the ask is refused or no answer
 comes, so asking again under it begins nothing twice; with no
 `--on` it sends a name only where `--once` gives one.
+Before each such ask it says on its error stream that the node
+answers once a session of the lane is present, that it waits as
+long, and what asking again does where the command is ended first:
+under a name, made or given, that answers with the lane, or begins
+it where it never began, and begins no second; under none, it
+begins a second.
 The node asks that room, through the link
 reaching it, for the start it would make here: a new `pi` told the
 words as a peer's, that may not cost and carries nothing, with the

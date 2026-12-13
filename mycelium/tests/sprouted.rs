@@ -518,7 +518,7 @@ fn a_sprout_beside_cut_short_has_said_the_name_it_asks_under() {
     );
     // Pinned by hand, not red before the name: a node that hangs up
     // with no answer is said so, with the name; and a name the caller
-    // gave is its own to know, so nothing is said of it before the ask.
+    // gave is said before the ask as one of the command's own is.
     hangs_up.send(()).expect("the node hangs up on the first");
     hangs_up.send(()).expect("and on the next");
     let (ran, said) = worker_sprouts(home.path(), &rows, Some(&worker), &beside);
@@ -531,10 +531,12 @@ fn a_sprout_beside_cut_short_has_said_the_name_it_asks_under() {
     hangs_up.send(()).expect("and on the last");
     let mine = [&beside[..], &["--once", "01J-mine"]].concat();
     let (_, said) = worker_sprouts(home.path(), &rows, Some(&worker), &mine);
-    assert_eq!(
-        said.matches("01J-mine").count(),
-        1,
-        "a name it was given is said where the ask failed, and only there: {said}"
+    let (first, last) = (said.lines().next(), said.lines().next_back());
+    assert!(
+        first.is_some_and(|line| line.contains("under the name 01J-mine"))
+            && last.is_some_and(|line| line.contains("no answer; if it began all the same"))
+            && last.is_some_and(|line| line.ends_with("--once 01J-mine joins it")),
+        "a name it was given is not said before the ask and again where the ask failed: {said}"
     );
 }
 
