@@ -48,22 +48,31 @@ pub(super) fn began_elsewhere(folders: &[PathBuf], started: &Started) -> Option<
     ))
 }
 
-/// What `mycelium sprout` says of where `started` began, the line
-/// before its last: the machine, and the tree cut for it, by its name
-/// and its zone, where the node says one; else, where the node says a
-/// launcher began it, the folder that launcher was asked to begin it
-/// in, said as that; else the folder it began in. After them come the
-/// words that join the hold only where the last line has none that
-/// open the session ([`opens`]), since it then sends the person to
-/// them. On a worker machine they are that machine's program and its
-/// whole command, hundreds of letters nobody types, which would stand
-/// above the one line the person acts on.
-pub(super) fn started_said(started: &Started) -> String {
+/// What `mycelium sprout` says of where `started` began, asked on
+/// the machine `here`, the line before its last: the machine, and the
+/// tree cut for it, by its name and its zone, where the node says one;
+/// else, where the node says a launcher began it, the folder that
+/// launcher was asked to begin it in, said as that; else the folder it
+/// began in. A tree said of a start on another machine than `here` is
+/// said as asked for and not as cut: that machine's node answered its
+/// start before its cut ran, and the node asked here passes that
+/// answer on, with no mark of the hold there to read whether the cut
+/// made one. After them come the words that join the hold only where
+/// the last line has none that open the session ([`opens`]), since it
+/// then sends the person to them. On a worker machine they are that
+/// machine's program and its whole command, hundreds of letters nobody
+/// types, which would stand above the one line the person acts on.
+pub(super) fn started_said(started: &Started, here: &str) -> String {
     let on = &started.machine;
     let folder = started.folder.display();
     let began = match &started.tree {
-        Some(tree) => format!(
+        Some(tree) if on == here => format!(
             "started on {on} in a tree {} cut for {}",
+            tree.name,
+            tree.zone.display()
+        ),
+        Some(tree) => format!(
+            "started on {on}, which was asked to cut it a tree {} for {}",
             tree.name,
             tree.zone.display()
         ),
