@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use super::super::tests::laid;
-use super::{RAN_WITH, here};
+use super::{Checked, Merge, RAN_WITH, over};
 use crate::state::short;
 use crate::tests::{git_in, scratch};
 
@@ -59,7 +59,10 @@ pub(super) fn told(
 ) -> String {
     let named = |word: &str| ran.filter(|_| word == RAN_WITH).map(OsString::from);
     let moves: Vec<String> = moves.iter().map(|&file| file.to_owned()).collect();
-    here(repo, (head, main), &moves, &named).unwrap_or_default()
+    let passes = |_: &Merge| Checked::Passed(7);
+    over(repo, (head, main), &moves, &named, &passes)
+        .expect("a fourth term that passes owes nothing")
+        .unwrap_or_default()
 }
 
 #[test]

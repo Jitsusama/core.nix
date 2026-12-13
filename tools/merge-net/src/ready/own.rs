@@ -253,8 +253,9 @@ impl Own for At<'_> {
 /// `named`, this ask's environment, then mycelium's counts, asked of
 /// main's copy of their script (`lists.rs`), then the rows of the
 /// lists that only shrink, held to main's (`lists/rows.rs`), then which road a head
-/// of mycelium's is on where main moved under it and whether a run made before
-/// it moved stands, each told and owing nothing (`which/`, `which/past.rs`).
+/// of mycelium's is on where main moved under it, told and owing nothing (`which/`),
+/// and whether a run made before it moved stands, which owes a merge's tree that
+/// compiles where that is checked (`which/past.rs`).
 /// The last five read main in the repository at `repo`.
 fn gates(
     repo: &std::path::Path,
@@ -271,7 +272,7 @@ fn gates(
         super::lists::here(repo, commit, main, files),
         super::lists::rows::here(repo, commit, main),
         Ok(super::which::here(repo, commit, main, files)),
-        Ok(past),
+        past,
     ]
 }
 

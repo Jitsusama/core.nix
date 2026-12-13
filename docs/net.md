@@ -255,9 +255,11 @@ both lines, the old-words list aside, which the first term holds;
 (3) no name a line the head takes out of a file of Rust
 defines, and no quoted string a line it takes out holds, is in a line
 main added since, and where one is, the name or the string, the file it
-left and main's first line with it; (4) `cargo check --all-targets` on
-the merge's tree, which `ready` doesn't run yet and tells the writer to.
-Each is plain reading of one line: a name is what stands after `fn`,
+left and main's first line with it; (4) `cargo check --all-targets
+--locked` in `mycelium/` of the merge's tree, which `ready` runs itself
+where a run is named, main moved a file of the head's since and the
+three before it passed.
+Each of the three is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
 word; a string is counted as it is written, its quote marks with it, and
@@ -268,9 +270,32 @@ its writer's to run on the merge with this main, as the road beside it
 says; so is a run made before main last moved the list or the file, of
 such a line and its file. Where git was asked for the merge and made it
 only with a conflict, the line says no run made before stands. The line
-refuses nothing and
-reads no run: that the run named was green is its writer's to say
+reads no run: that the run named was green is its writer's to say, and
+its first three terms refuse nothing
 (`tools/merge-net/src/ready/which/past.rs`).
+
+The fourth term is run in the merge's own shell: the flake's `mycelium`
+shell at the commit the merge lands as, the one `ready` weighs, so a
+head that moves the toolchain is checked by the compiler it lands with.
+The merge's `mycelium/` is laid afresh each ask under the net's state,
+as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside
+it, one folder kept from ask to ask (3.5 GiB after three checks, most of
+it the compiler's own record of the crate), so the crates the lock
+names are checked once and a tree like the last is checked in less: a
+first check took 241 seconds on a machine of 96 cores, the same tree
+again 43, and one with its `lib.rs` changed 195. A lock file beside
+them lets one ask at a time in. The shell, the fetch of the crates and
+the check have 900 seconds between them. A check that passed is said with its
+seconds, and a run that stands then lands on it. One that ran and
+failed, cargo ending 101 at a target that doesn't compile, withholds the
+yes: a merge that doesn't compile is a red at main the minute it lands.
+It is said with the last 8 lines cargo wrote of an error or where one
+lies, each cut to 200 bytes, and it ends as the head is remade on main
+and gated again. One that couldn't run withholds nothing and stays the
+writer's, said with its why: no nix or no `timeout`, a shell nix
+couldn't make, crates that couldn't be fetched, the 900 seconds passed,
+or a folder another ask holds
+(`tools/merge-net/src/ready/which/past/check.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree

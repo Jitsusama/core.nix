@@ -1,6 +1,6 @@
 //! Whether a run made on a merge's tree still stands once main has
 //! moved past the main it was made with: told, term by term, and
-//! never refused.
+//! refused only where the merge's tree doesn't compile.
 //!
 //! The road (`mod.rs`) asks a run on the merge's tree made since main
 //! last moved one of the head's files. Where main moves a head's
@@ -23,8 +23,10 @@
 //! holds, by its own lines where its id moved (`list.rs`). (3) No
 //! name and no
 //! quoted string the head takes out is in a line main added since.
-//! (4) `cargo check --all-targets` ends 0 on the merge's tree: not
-//! run here yet, so the head is told the tree to run it on.
+//! (4) `cargo check --all-targets` ends 0 on the merge's tree: run
+//! here, in that tree's own shell (`past/check.rs`), where a run is
+//! named, main moved a file of the head's since and the three
+//! before it passed.
 //!
 //! Each is plain reading. A line main changed is one the merge's tree
 //! holds that the merge of the head with the run's main doesn't, and
@@ -48,8 +50,12 @@
 //! merge and made it only with a conflict, no run is told as
 //! standing: the road beside it says the head is remade.
 //!
-//! This judges nothing and reads no run: that the run named was
-//! green is its writer's to say.
+//! This reads no run: that the run named was green is its writer's
+//! to say. The first three terms are signs, told and owing nothing.
+//! The fourth is a fact: a merge's tree that doesn't compile is a red
+//! at main the minute it lands, so one that ran and failed withholds
+//! the yes until the head is remade on main, and one that couldn't
+//! run withholds nothing and stays the writer's.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -59,8 +65,11 @@ use super::{JUDGED, Meeting, REMADE, files, listed, shown};
 use crate::ready::plainly;
 use crate::state::short;
 
+pub mod check;
 pub(super) mod lines;
 mod words;
+
+use check::{ASKED, Checked, Merge, Runs};
 
 /// The word of an ask's environment that names the main a merge's
 /// tree was run with.
@@ -69,7 +78,8 @@ pub const RAN_WITH: &str = "MERGED_RUN_MAIN";
 /// How many lines from one of the head's a line of main's is near.
 const NEAR: usize = 10;
 
-/// What a head hears of the fourth term, which nothing here runs.
+/// What a head hears of the fourth term where it isn't run: no run
+/// is named, or none stands by the terms before it.
 const CHECK: &str = "(4) not run here: `cargo check --all-targets` in mycelium/ on that tree is \
      its writer's to run and to say with its end";
 
@@ -350,10 +360,10 @@ fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>
 }
 
 /// How the line ends over the merge's `tree`: whether a run made
-/// before `stands` by the second and third terms, and why the
-/// old-words list's program is `owed` on that tree all the same,
-/// where it is.
-fn ends(stands: bool, owed: Option<&str>, tree: &str) -> String {
+/// before `stands` by the second and third terms, whether the fourth
+/// was `checked` here and passed, and why the old-words list's
+/// program is `owed` on that tree all the same, where it is.
+fn ends(stands: bool, checked: bool, owed: Option<&str>, tree: &str) -> String {
     let tree = short(tree);
     if !stands {
         return format!(
@@ -369,12 +379,50 @@ fn ends(stands: bool, owed: Option<&str>, tree: &str) -> String {
             )
         },
     );
+    let fourth = if checked { "" } else { " where (4) ends 0" };
     format!(
-        "so a green run of the library whole made on that merge's tree stands where (4) ends \
-         0, and the head may land {lands}: the library's tests are laid whole on the landed \
-         merge at once, their counts said with the landing, and a red there is its writer's \
+        "so a green run of the library whole made on that merge's tree stands{fourth}, and \
+         the head may land {lands}: the library's tests are laid whole on the landed merge \
+         at once, their counts said with the landing, and a red there is its writer's \
          revert inside ten minutes"
     )
+}
+
+/// The line from its fourth term on, over the merge's `tree`:
+/// `checked` is how the check ended where it was run, a run made
+/// before `stands` by the terms above, and the list's program is
+/// `owed` as [`ends`] says it. A check that ran and failed is what
+/// the head owes.
+fn closes(
+    checked: Option<&Checked>,
+    stands: bool,
+    owed: Option<&str>,
+    tree: &str,
+) -> Result<String, String> {
+    let fourth = match checked {
+        None => CHECK.to_owned(),
+        Some(Checked::Passed(seconds)) => format!(
+            "(4) passed: {ASKED} ended 0 in {seconds} s in {JUDGED} on that tree, in the \
+             tree's own shell"
+        ),
+        Some(Checked::Unrun(why)) => format!(
+            "(4) could not be run here, since {}, so `cargo check --all-targets` in {JUDGED} \
+             on that tree stays its writer's to run and to say with its end",
+            plainly(why)
+        ),
+        Some(Checked::Failed { seconds, said }) => {
+            return Err(format!(
+                "(4) FAILED: {ASKED} ended with a target that doesn't compile, after \
+                 {seconds} s in {JUDGED} on the tree {}, in the tree's own shell: {}; a \
+                 merge that doesn't compile is a red at main, so no yes is said of it, and \
+                 {REMADE}",
+                short(tree),
+                plainly(said)
+            ));
+        }
+    };
+    let passed = matches!(checked, Some(Checked::Passed(_)));
+    Ok(format!("{fourth}; {}", ends(stands, passed, owed, tree)))
 }
 
 /// Why the old-words list's program is still to run on the merge
@@ -422,16 +470,22 @@ fn unmoved(opens: &str, met: &Meeting, owed: Option<&str>) -> String {
     format!("{opens}, so a run made on that merge's tree stands{still}")
 }
 
+/// What a head is told of a run, or what it owes where the merge's
+/// tree doesn't compile.
+type Said = Result<String, String>;
+
 /// What `commit`, which moves `moves` under the folder, is told of a
 /// run main has moved past, `named` being what [`RAN_WITH`] holds:
 /// nothing where none is named and main moved no file of the head's.
+/// The fourth term is asked of `runs` where a run is named and the
+/// terms before it passed.
 fn read(
     repo: &Path,
-    commit: &str,
-    main: &str,
+    (commit, main): (&str, &str),
     moves: &[&str],
     named: Option<&str>,
-) -> Result<Option<String>, String> {
+    runs: Runs,
+) -> Result<Option<Said>, String> {
     let met = super::meet(repo, commit, main, moves)?;
     let head = short(commit);
     let since = since(&met, commit, named)?;
@@ -456,7 +510,7 @@ fn read(
     let owed = owed(&met, &since.at, &touched);
     let owed = owed.as_deref();
     if both.is_empty() {
-        return Ok(named.map(|_| unmoved(&opens, &met, owed)));
+        return Ok(named.map(|_| Ok(unmoved(&opens, &met, owed))));
     }
     // Where git wasn't asked for the merge above, a file main moved
     // before the run and put back since being none it was asked for,
@@ -468,10 +522,10 @@ fn read(
     let tree = match same(&met, made.as_deref()) {
         Ok(tree) => tree,
         Err(failed) => {
-            return Ok(Some(format!(
+            return Ok(Some(Ok(format!(
                 "{opens}: (1) FAILED: {failed}; (2) and (3) are read only over a merge whose \
                  ids stand; so no run made before stands, and {REMADE}"
-            )));
+            ))));
         }
     };
     let ran = super::merge_of(&met.repo, &since.at, commit)?.ok_or_else(|| {
@@ -509,50 +563,74 @@ fn read(
         Ok(passed) => format!("(3) passed: {passed}"),
         Err(failed) => format!("(3) FAILED: {}", listed(failed.into_iter())),
     };
-    let ends = ends(stands, owed, tree);
-    Ok(Some(format!(
+    let terms = format!(
         "{opens}: (1) passed: git merges the two with no conflict as the tree {} and each \
-         file's change reads the same over it as at the head; {second}; {third}; {CHECK}; \
-         {ends}",
+         file's change reads the same over it as at the head; {second}; {third}",
         short(tree)
-    )))
+    );
+    let merge = Merge {
+        repo: &met.repo,
+        main: &met.main,
+        commit,
+        tree,
+    };
+    let checked = (named.is_some() && stands).then(|| runs(&merge));
+    Ok(Some(match closes(checked.as_ref(), stands, owed, tree) {
+        Ok(closes) => Ok(format!("{terms}; {closes}")),
+        Err(failed) => Err(format!("{terms}; {failed}")),
+    }))
 }
 
 /// [`read`], of `commit`, whose change past `main` is `files`, in
 /// the repository at `repo`, by what [`RAN_WITH`] holds in `named`,
 /// this ask's environment: nothing where the head moves no file of
 /// the folder. Where git couldn't be read the head is told that, and
-/// whether a run stands is its writer's to read.
-#[must_use]
+/// whether a run stands is its writer's to read. What it owes is a
+/// merge's tree that doesn't compile, by the check run here
+/// (`check.rs`).
 pub fn here(
+    repo: &Path,
+    at: (&str, &str),
+    files: &[String],
+    named: &dyn Fn(&str) -> Option<OsString>,
+) -> Result<Option<String>, String> {
+    over(repo, at, files, named, &check::ran)
+}
+
+/// [`here`], the fourth term asked of `runs`.
+fn over(
     repo: &Path,
     (commit, main): (&str, &str),
     files: &[String],
     named: &dyn Fn(&str) -> Option<OsString>,
-) -> Option<String> {
+    runs: Runs,
+) -> Result<Option<String>, String> {
     let moves: Vec<&str> = files
         .iter()
         .map(String::as_str)
         .filter(|file| file.starts_with(JUDGED))
         .collect();
     if moves.is_empty() {
-        return None;
+        return Ok(None);
     }
     let named = named(RAN_WITH)
         .map(|ran| ran.to_string_lossy().trim().to_owned())
         .filter(|ran| !ran.is_empty());
-    read(repo, commit, main, &moves, named.as_deref()).unwrap_or_else(|why| {
-        Some(format!(
+    match read(repo, (commit, main), &moves, named.as_deref(), runs) {
+        Ok(said) => said.transpose(),
+        Err(why) => Ok(Some(format!(
             "mycelium's run past: whether a run made before main moved stands for {} wasn't \
              read here, so that is its writer's to read by mycelium/AGENTS.md: {}",
             short(commit),
             plainly(&why)
-        ))
-    })
+        ))),
+    }
 }
 
 #[cfg(test)]
 mod counted_tests;
+#[cfg(test)]
+mod fourth_tests;
 #[cfg(test)]
 mod list_tests;
 #[cfg(test)]
