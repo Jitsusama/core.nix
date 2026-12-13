@@ -116,6 +116,7 @@ beforeEach(() => {
 	});
 	const slot = reloadSlot();
 	slot.request = undefined;
+	slot.presentAt = undefined;
 });
 
 afterEach(() => {
@@ -235,6 +236,9 @@ function seat(quits = true) {
 			process.listeners("exit").filter((one) => !before.has(one)).length,
 	};
 }
+
+/** Why a seat stays while its person may be watching it. */
+const AT_ITS_WINDOW = "its person was at its window in the last ten minutes";
 
 const NAMED = '{"Ok":{"Named":{"held":"hold-7"}}}';
 const UNNAMED = '{"Ok":{"Unnamed":{"held":"hold-7"}}}';
@@ -374,11 +378,56 @@ describe("a room's seat, from its start to its quit", () => {
 		room.press("a");
 		await room.fire("agent_settled");
 
-		// any time: long enough for an ask to reach the node, had one gone.
-		await quietFor(20, 5);
-		expect(heard.connections, "held").toEqual([]);
+		await until("it to say why it stays", () => room.entries.length > 0);
+		expect(room.entries.at(-1)?.data, "what its log says").toMatchObject({
+			reason: `another harness is laid, and ${AT_ITS_WINDOW}, so it keeps the code it runs`,
+		});
+		expect(heard.connections, "its node isn't asked").toEqual([]);
 		expect(room.exits).toEqual([]);
 	});
+
+	// A reload starts a runtime that heard no key, and the run that asked
+	// for one is most often a run they started a moment before.
+	it("holds through a reload for a key pressed before it", LANDS, async () => {
+		const heard = await node(taking);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+		vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+		vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+		const was = seat();
+		await was.fire("session_start", { reason: "startup" });
+		was.press("a");
+		await was.fire("session_shutdown", { reason: "reload" });
+
+		const room = seat();
+		await room.fire("session_start", { reason: "reload" });
+		await room.fire("agent_settled");
+
+		await until("it to say why it stays", () => room.entries.length > 0);
+		expect(room.entries.at(-1)?.data, "what its log says").toMatchObject({
+			reason: `another harness is laid, and ${AT_ITS_WINDOW}, so it keeps the code it runs`,
+		});
+		expect(heard.connections, "its node isn't asked").toEqual([]);
+	});
+
+	it(
+		"goes where its window only lost their eyes or the pointer passed over",
+		LANDS,
+		async () => {
+			const heard = await node(taking);
+			vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+			vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+			vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+			const room = seat();
+			await room.fire("session_start", { reason: "startup" });
+
+			room.press("\x1b[O");
+			room.press("\x1b[<35;10;10M");
+			await room.fire("agent_settled");
+
+			await until("its node to be asked", () => heard.connections.length > 0);
+			await until("the seat to quit", () => room.exits.length > 0);
+		},
+	);
 
 	it(
 		"holds through a run that began before its node answered",

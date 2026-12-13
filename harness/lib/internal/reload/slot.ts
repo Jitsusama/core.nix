@@ -90,6 +90,12 @@ export interface ReloadSlot {
 	 * let a waiting reload go first (hold.ts): the landing starts it.
 	 */
 	turnOwed?: boolean;
+	/**
+	 * When the session's person was last at its window, epoch ms: a
+	 * room's seat never quits under them (extensions/reload-workflow/
+	 * room.ts), and a reload must not forget that they were there.
+	 */
+	presentAt?: number;
 	/** Left by the newest runtime: say that a reload landed. */
 	landed?: (landed: ReloadLanded) => void;
 	/**
