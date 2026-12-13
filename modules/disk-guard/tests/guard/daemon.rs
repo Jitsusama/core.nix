@@ -3277,12 +3277,12 @@ fn a_routine_pass_rests_after_each_batch_it_unlinks() {
         rested >= Some(2.0) && rested < seconds,
         "a pass that rested a second after each of two files didn't say so: {pass:?}"
     );
-    // And what its pass settled, which the rest holds none of: two takes
-    // are a batch or two, each measured, in seconds the pass's own hold.
+    // And what its pass settled, which the rest holds none of: two small
+    // takes of an upkeep are measured once, in seconds the pass's own hold.
     let counted = |key: &str| pass.and_then(|pass| pass[key].as_u64());
     assert!(
-        matches!(counted("batches"), Some(1 | 2)) && counted("unmeasured") == Some(0),
-        "a pass of two takes said other than a batch or two, each measured: {pass:?}"
+        counted("batches") == Some(1) && counted("unmeasured") == Some(0),
+        "a pass of two takes said other than one measure of both: {pass:?}"
     );
     assert!(
         settled >= Some(0.0)

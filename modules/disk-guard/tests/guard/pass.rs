@@ -21,11 +21,11 @@ const PRODUCER: Class = Class::Producer {
 /// A 100 GiB disk whose frees show only once settled, as Btrfs's do, and
 /// which another writer may fill as the pass goes.
 pub(crate) struct FakeDisk {
-    free: u64,
+    pub(crate) free: u64,
     pending: u64,
     /// Bytes another writer takes at each settle, one entry per settle.
     fills: Vec<u64>,
-    settles: usize,
+    pub(crate) settles: usize,
     clock: f64,
     /// Seconds each reclaim takes, so batches end on their clock.
     pub(crate) each: f64,
@@ -34,6 +34,12 @@ pub(crate) struct FakeDisk {
     /// Which settle fails, counted from one, and every one after it,
     /// with why, where any does, as one a stop cut short.
     pub(crate) unsettled: Option<(usize, &'static str)>,
+    /// Which read of its space fails, counted from one, and every one
+    /// after it, where any does.
+    pub(crate) unread_from: Option<usize>,
+    reads: usize,
+    /// Bytes another writer takes as each reclaim runs, at once.
+    pub(crate) written: u64,
 }
 
 impl FakeDisk {
@@ -47,12 +53,26 @@ impl FakeDisk {
             each: 0.0,
             settling: 0.0,
             unsettled: None,
+            unread_from: None,
+            reads: 0,
+            written: 0,
         }
     }
 }
 
 impl Disk for FakeDisk {
     fn space(&mut self) -> io::Result<Space> {
+        self.reads += 1;
+        // A pass that turns without taking anything reads its space for
+        // ever, since nothing moves this disk's clock: far more reads
+        // than any case makes say so, where the suite would hang.
+        assert!(
+            self.reads <= 100_000,
+            "a pass read its disk's space 100,000 times: it turns and takes nothing"
+        );
+        if self.unread_from.is_some_and(|from| self.reads >= from) {
+            return Err(io::Error::other("its space can't be read"));
+        }
         Ok(Space {
             total: 100 * GIB,
             free: self.free,
@@ -105,6 +125,7 @@ impl Reclaimer for FakeReclaimer<'_> {
         {
             let mut disk = self.disk.borrow_mut();
             disk.clock += disk.each;
+            disk.free -= disk.written;
         }
         if self.kept.contains(&candidate.path) {
             self.held += 1;
@@ -176,34 +197,13 @@ fn run(
     frees: BTreeMap<PathBuf, u64>,
     kept: Vec<PathBuf>,
 ) -> Run {
-    let disk = std::cell::RefCell::new(disk);
-    let mut reclaimer = FakeReclaimer {
-        disk: &disk,
-        frees,
-        kept,
-        taken: Vec::new(),
-        stops_after: None,
-        waits: false,
-        held: 0,
-    };
-    let mut learned = Learned::default();
-    let report = pass(
-        &mut Shared(&disk),
-        &mut reclaimer,
-        candidates,
-        &thresholds(),
-        Band::Healthy,
-        goal,
-        &mut learned,
-    );
-    let taken = reclaimer.taken;
-    let disk = disk.into_inner();
+    let ran = crate::pass_settles::passed_keeping(disk, candidates, goal, None, frees, kept);
     Run {
-        end: report.end,
-        taken,
-        free: disk.free,
-        settles: disk.settles,
-        learned,
+        end: ran.report.end,
+        taken: ran.taken,
+        free: ran.free,
+        settles: ran.settles,
+        learned: ran.learned,
     }
 }
 

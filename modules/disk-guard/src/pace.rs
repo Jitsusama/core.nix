@@ -105,7 +105,7 @@ pub trait Probe {
 /// Paces one pass's deletes. Every unlink is counted, and a pass that can
 /// wait rests once a batch is done; one that can't only keeps its
 /// heartbeat. Before each measurement a pass that can wait settles
-/// patiently instead (`Settling::Patient`), which spaces its batches by
+/// patiently instead (`Settling::Patient`), which spaces its measures by
 /// the filesystem's own commits.
 pub struct Pacer {
     pacing: Pacing,

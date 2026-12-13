@@ -111,6 +111,7 @@ mod pass;
 #[cfg(target_os = "linux")]
 mod pass_keeps;
 mod pass_lines;
+mod pass_settles;
 mod pass_skips;
 mod pass_spent;
 mod places;
