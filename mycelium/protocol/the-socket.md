@@ -5019,7 +5019,42 @@ said at that socket (`Joined`): `joined` how many stand, and
 `unjoined_since` when the last left where none does, as that node's
 clock read it; neither where it keeps no such leaving, none having
 been told it since it began or 256 other conversations' last joins
-having left since. A join the node refused a place, past the 256 it
+having left since. Neither key means the node can't tell, never
+that nobody is there. From 13 December 2026 a node keeps each join
+of such a conversation told it in a file of its own beside
+`carries.jsonl` (`joins-<realm>.json`), by the number of the
+process that told it, written before the join is answered and again
+as it leaves. A node started again in the same boot owes each join
+kept there to its process, which tells it again only after its own
+wait: until every join owed of a conversation was told again by its
+process, or no presence of that machine says a host holds that
+conversation any longer, which the node looks for as it reads a
+hosted session's sprout, it says `joined` of that conversation only
+while a join told to itself stands, and otherwise neither key,
+never `joined` 0. A process that left while no node ran tells
+nothing again, so its conversation reads so until it ends. A node
+owes 256 joins at the most: where the file names more, it owes none
+and reads each conversation they name so until it ends. A node
+that finds no such file, or one it can't read, as the first to keep
+one does, reads every conversation a host there holds as it begins
+the same way until each ends: a view begun under a build from
+before joins said their own says nothing for as long as it runs,
+and it can only be of one of those. That costs each machine once,
+at its first start under such a build, any count of the
+conversations standing then. What was kept in another boot says
+nothing, no join outlasting its machine's start; a machine that
+can't tell its boots apart reads it as kept in this one. Where the
+file can't be written it is taken away, the node's log saying so
+once until it is written again, from the first join or conversation
+it would name, so the node after it reads every conversation
+standing as it begins so; where it can't be taken away either, that
+log says so and the node after reads it as it stood.
+A machine switched back to a build from before joins were kept so
+and forward again owes no join told in between, and counts no view
+begun in between under a build from before joins said their own,
+nothing recording that an older build ran; no switch goes back by
+itself, so that is a hand's doing. A join the node refused
+a place, past the 256 it
 keeps, is counted by none, so a conversation so viewed may read
 `joined` 0. A node from before a link key's join said its own
 (`Joined`) counts no view taken from another machine, so its
