@@ -216,7 +216,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .senses(&maker, &source, asked, after, fences.clone())
                 .await;
             let why = match answer {
-                Ok(Response::RoomSensed { lines, count, shut }) => {
+                Ok(Response::MachineSensed { lines, count, shut }) => {
                     if !shut.is_empty() {
                         let kept = self.sensing.shut_by_maker(&maker, &shut, &fences);
                         units.retain(|unit| !shut.contains(unit));

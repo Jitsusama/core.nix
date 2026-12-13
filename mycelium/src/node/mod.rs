@@ -15585,8 +15585,8 @@ impl<S: Store> Shared<S> {
             }
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
-            Request::RoomSenses {
-                room,
+            Request::MachineSenses {
+                machine: room,
                 source,
                 units,
                 after,
@@ -26086,7 +26086,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             }
             return;
         }
-        if let Ok(asked @ Request::RoomSenses { .. }) = request {
+        if let Ok(asked @ Request::MachineSenses { .. }) = request {
             return hold_room_senses(&shared, asked, lines, writing).await;
         }
         if let Ok(Request::DialTurn { machine, within }) = request {
@@ -27495,8 +27495,8 @@ async fn hold_room_senses<S: Store>(
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    let Request::RoomSenses {
-        room,
+    let Request::MachineSenses {
+        machine: room,
         source,
         units,
         after,

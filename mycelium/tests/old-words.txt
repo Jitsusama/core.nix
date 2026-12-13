@@ -45,10 +45,8 @@ src/link/asks/builds.rs 4
 src/link/asks/carries.rs 8
 src/link/asks/roads.rs 3
 src/link/asks/running.rs 8
-src/link/asks/senses.rs 5
 src/link/asks/starting.rs 27
 src/link/beside.rs 7
-src/link/carried.rs 1
 src/link/carried/readers.rs 2
 src/link/dial.rs 2
 src/link/filed.rs 2
@@ -62,7 +60,6 @@ src/link/presence/heard/kept.rs 1
 src/link/presence/heard/refusals.rs 3
 src/link/presence/heard/unkept.rs 1
 src/link/presence/told/interest.rs 3
-src/link/starts.rs 8
 src/link/stubs.rs 6
 src/link/tests/entries.rs 1
 src/link/tests/fed_runs.rs 1
@@ -113,7 +110,6 @@ src/node/ended/seats.rs 101
 src/node/hub.rs 3
 src/node/kept_told.rs 12
 src/node/line_kept.rs 19
-src/node/maker_reads.rs 1
 src/node/mod.rs 636
 src/node/nowhere/mod.rs 8
 src/node/once.rs 2
@@ -131,15 +127,15 @@ src/node/secret_asks.rs 8
 src/node/sensed/found.rs 20
 src/node/sensed/mod.rs 6
 src/node/sensed/rest.rs 3
-src/node/sensed/rooms.rs 53
+src/node/sensed/rooms.rs 50
 src/node/sensed/source.rs 1
 src/node/sensed/tests.rs 1
 src/node/sensed/tests/bounds.rs 28
-src/node/sensed/tests/fences.rs 8
+src/node/sensed/tests/fences.rs 3
 src/node/sensed/tests/held.rs 5
-src/node/sensed/tests/links.rs 5
+src/node/sensed/tests/links.rs 1
 src/node/sensed/tests/refusals.rs 9
-src/node/sensed/tests/rooms.rs 29
+src/node/sensed/tests/rooms.rs 21
 src/node/sensed/tests/sources.rs 1
 src/node/sensed/tests/taken.rs 8
 src/node/sensed/tied.rs 2
@@ -359,6 +355,7 @@ src/take/tests/telling.rs 3
 src/take/vouched.rs 2
 src/take/word.rs 14
 src/wire.rs 23
+src/wire/tests/senses.rs 6
 tests/claims.rs 10
 tests/claims_node/mod.rs 1
 tests/dialled.rs 7

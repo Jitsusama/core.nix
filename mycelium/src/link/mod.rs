@@ -43934,7 +43934,7 @@ mod tests {
 
     /// What skiff's node answers an ask of what a room senses.
     fn sensed() -> Response {
-        Response::RoomSensed {
+        Response::MachineSensed {
             lines: vec![json!({"unit": SENSED, "fields": {"replies": "3"}})],
             count: 9,
             shut: vec!["threads/harbour/channels/2".to_owned()],
@@ -43967,7 +43967,7 @@ mod tests {
                         return;
                     };
                     let source = match &asked {
-                        crate::wire::Request::RoomSenses { source, .. } => source.clone(),
+                        crate::wire::Request::MachineSenses { source, .. } => source.clone(),
                         _ => String::new(),
                     };
                     let _ = heard.send(asked);
@@ -44115,8 +44115,8 @@ mod tests {
             );
             // Each word is named, so one the request gains is weighed
             // here; when the link opened is held by the test after.
-            let crate::wire::Request::RoomSenses {
-                room: named,
+            let crate::wire::Request::MachineSenses {
+                machine: named,
                 source,
                 units,
                 after,
@@ -44170,7 +44170,7 @@ mod tests {
             says(&mut sensing.far, &[Frame::Senses(asked)]).await;
             let answers = started_for(&mut sensing.lines, &[1]).await;
             assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{room:?}: answered");
-            let crate::wire::Request::RoomSenses { fences: heard, .. } =
+            let crate::wire::Request::MachineSenses { fences: heard, .. } =
                 told(&mut sensing.asks).await
             else {
                 panic!("{room:?}: skiff's node hears an ask of what a room senses");
@@ -44198,11 +44198,10 @@ mod tests {
         says(&mut sensing.far, &[Frame::Senses(asked)]).await;
         let answers = started_for(&mut sensing.lines, &[1]).await;
         assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{room:?}: answered");
-        let crate::wire::Request::RoomSenses { fences: heard, .. } = told(&mut sensing.asks).await
-        else {
-            panic!("{room:?}: skiff's node hears an ask of what a room senses");
-        };
-        heard
+        match told(&mut sensing.asks).await {
+            crate::wire::Request::MachineSenses { fences, .. } => fences,
+            _ => panic!("{room:?}: skiff's node hears an ask of what a room senses"),
+        }
     }
 
     // A row of 11 December 2026: no room a provider made reached its
@@ -44250,7 +44249,7 @@ mod tests {
             let mut sensing = skiff_sensing_for(Room::Made, Some(Ok(sensed()))).await;
             for ask in [3, 9] {
                 says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
-                let crate::wire::Request::RoomSenses {
+                let crate::wire::Request::MachineSenses {
                     ask: numbered,
                     opened: at,
                     ..
@@ -44354,7 +44353,8 @@ mod tests {
             assert_eq!(answers.get(&ask), Some(&refused), "ask {ask}");
         }
         assert_eq!(answers.get(&6), Some(&Ok(sensed())), "the most an ask may");
-        let crate::wire::Request::RoomSenses { units, .. } = told(&mut sensing.asks).await else {
+        let crate::wire::Request::MachineSenses { units, .. } = told(&mut sensing.asks).await
+        else {
             panic!("skiff's node hears an ask of what a room senses");
         };
         assert_eq!(units.len(), SENSES_MOST, "the one let, whole");
@@ -44459,8 +44459,8 @@ mod tests {
         let (mut asks, mut hung_up) = senses_node(&socket, None);
         let (back, mut answered) = mpsc::unbounded_channel();
         let (_stop, stopped) = oneshot::channel();
-        let asked = crate::wire::Request::RoomSenses {
-            room: "tern".to_owned(),
+        let asked = crate::wire::Request::MachineSenses {
+            machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
             after: 0,
@@ -44486,13 +44486,13 @@ mod tests {
     #[tokio::test]
     async fn a_nodes_answer_to_what_a_machine_senses_is_passed_on_only_as_one_within_its_bounds() {
         let line = json!({"unit": SENSED, "fields": {}});
-        let of = |lines: usize, shut: usize| Response::RoomSensed {
+        let of = |lines: usize, shut: usize| Response::MachineSensed {
             lines: vec![line.clone(); lines],
             count: 1,
             shut: vec![SENSED.to_owned(); shut],
         };
         let over = || Err("skiff's node answered more than an answer holds".to_owned());
-        let long = Response::RoomSensed {
+        let long = Response::MachineSensed {
             lines: vec![json!({"unit": SENSED, "fields": {"long": "x".repeat(SENSED_LONGEST)}})],
             count: 1,
             shut: Vec::new(),
@@ -44520,8 +44520,8 @@ mod tests {
             let _node = senses_node(&socket, Some(said));
             let (back, mut answered) = mpsc::unbounded_channel();
             let (_stop, stopped) = oneshot::channel();
-            let asked = crate::wire::Request::RoomSenses {
-                room: "tern".to_owned(),
+            let asked = crate::wire::Request::MachineSenses {
+                machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
                 after: 0,
