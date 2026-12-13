@@ -247,3 +247,227 @@ async fn a_line_held_from_a_held_machine_past_its_hour_goes_by_the_link_after_on
         late.extend(heard_until(&mut lines, either).await);
     }
 }
+
+/// The steer [`a_steer`] is, numbered `ask`.
+fn a_steer_numbered(ask: u64) -> Frame {
+    match a_steer() {
+        Frame::Steer {
+            address,
+            steer,
+            checked,
+            ..
+        } => Frame::Steer {
+            ask,
+            address,
+            steer,
+            checked,
+        },
+        other => other,
+    }
+}
+
+/// Skiff's end as [`skiff_unanswered`] starts it, behind a node that
+/// answers, once `answers` is set, that it guards cove: so a
+/// machine that reaches cove is a worker by it. Tern greets it as
+/// an end that keeps a worker's few and no more, so a worker's end
+/// tells it no session as who it is alone.
+async fn skiff_guarding_cove_once(
+    dir: &std::path::Path,
+    store: Memory,
+    answers: &Arc<AtomicBool>,
+) -> (FarLines, WriteHalf<DuplexStream>, Starting) {
+    let mut starting = skiff_starting(dir, costs(), &Arc::new(AtomicBool::new(false)));
+    let answers = Arc::clone(answers);
+    asks_by(&mut starting, move || {
+        if answers.load(Ordering::SeqCst) {
+            Guarded::of(&["cove"])
+        } else {
+            Guarded::of_no_node()
+        }
+    });
+    let [hello, have] = opening("tern");
+    let hello = match hello {
+        Frame::Hello(hello) => Frame::Hello(Hello {
+            many: false,
+            ..hello
+        }),
+        other => other,
+    };
+    let opens = (starting, &[hello, have][..]);
+    let (lines, far, starting, _ended) =
+        skiff_dialled_until(realm("skiff"), dir, store, opens).await;
+    (lines, far, starting)
+}
+
+/// Each session `heard` says ended.
+fn ended_in(heard: &[Frame]) -> Vec<&str> {
+    let ended = heard.iter().filter_map(|frame| match frame {
+        Frame::Ended { session } => Some(session.as_str()),
+        _ => None,
+    });
+    ended.collect()
+}
+
+// A machine may say its machine before its node has said what it
+// declares, and is told every session whole meanwhile, as one that
+// may be the person's own. Where it then says a reach and is held,
+// a worker's few would end at it each session past them that it
+// was just told, and with each what it kept and leased of it, for
+// a hold that a minute may lift. So each it was told keeps its
+// place through the hold: none is said ended as the hold begins,
+// nor as it lifts on a node that guards nothing; and where the
+// answer makes it a worker, the one past a worker's few ends there
+// then, in that pass.
+#[tokio::test]
+async fn a_machine_told_each_session_and_then_held_by_its_reach_is_said_none_ended_for_the_hold() {
+    for worker in [false, true] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+        let last = one_more_than_few(&store);
+        let (mut lines, mut far, starting) =
+            skiff_guarding_cove_once(dir.path(), store.clone(), &answers).await;
+
+        says(&mut far, &[tern_declaring(None)]).await;
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, &last)).await;
+        says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+        heard.extend(heard_until(&mut lines, answers_the_steer).await);
+        assert_eq!(
+            ended_in(&heard),
+            [""; 0],
+            "tern was told each session and then held by its reach, and is said none ended"
+        );
+
+        if worker {
+            answers.store(true, Ordering::SeqCst);
+            keeps_until_answered(&starting).await;
+        }
+        says(&mut far, &[tern_reaching_cove(), a_steer_numbered(3)]).await;
+        let answers_the_second = |frame: &Frame| matches!(frame, Frame::Started { ask: 3, .. });
+        heard.extend(heard_until(&mut lines, answers_the_second).await);
+        let past_few: &[&str] = if worker { &[&last] } else { &[] };
+        assert_eq!(
+            ended_in(&heard),
+            past_few,
+            "said again under a node that makes it a worker ({worker}), it is said ended \
+             the one session past a worker's few, and under one still silent, none"
+        );
+    }
+}
+
+// The other end of the same link, and a whole end run with its own
+// machine held: skiff says a reach and its node gives no answer of
+// what it guards, and tern, which costs money and didn't make
+// skiff, is a worker. A hold is a node slow to answer, no fault of
+// its machine, and nothing asks the other end again for what a held
+// end left out or let go. So skiff tells tern every session it has,
+// each whole, and keeps every one tern tells with what it holds, as
+// an end yet to learn what its machine declares does; and once an
+// ask reads that its node guards nothing and it says its machine
+// again, one of the person's own, it has said none ended, left none
+// out and let none go.
+#[tokio::test]
+async fn an_end_held_by_its_reach_tells_a_worker_each_session_and_keeps_each_it_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let last = one_more_than_few(&store);
+    let reach = json!({"reach": ["cove"], "outlives": [], "costs_money": false, "taints": []});
+    let (mut lines, mut far, starting, health) =
+        skiff_unanswered_watched(dir.path(), store.clone(), reach, &answers).await;
+
+    let mut heard = heard_until(&mut lines, |frame| presence_of(frame, &last)).await;
+    says(&mut far, &[a_steer()]).await;
+    heard.extend(heard_until(&mut lines, answers_the_steer).await);
+    let held = "skiff takes no steers from tern until it says what it declares";
+    let refused =
+        |frame: &Frame| matches!(frame, Frame::Started { ask: 2, reply: Err(why) } if why == held);
+    assert!(
+        heard.iter().any(refused),
+        "skiff says a reach and its node gave no answer, so it is held by it: {heard:?}"
+    );
+    let mut said = vec![tern_declaring(Some(declares(true)))];
+    said.extend((0..=stubs::MOST_FROM).map(|n| {
+        let wren = format!("wren{n:03}");
+        Frame::Presence {
+            body: json!({"session": wren, "addresses": [], "groups": []}),
+            session: wren,
+            leases: (n == stubs::MOST_FROM).then(|| vec![json!({"name": "tests"})]),
+            held: None,
+            started_by: None,
+            held_before: Vec::new(),
+            returning: None,
+        }
+    }));
+    said.push(a_steer_numbered(3));
+    says(&mut far, &said).await;
+    let answers_the_second = |frame: &Frame| matches!(frame, Frame::Started { ask: 3, .. });
+    heard.extend(heard_until(&mut lines, answers_the_second).await);
+
+    let told_each = |heard: &[Frame]| {
+        (0..=stubs::MOST_FROM).all(|n| {
+            let tide = format!("tide{n:03}");
+            heard.iter().any(|frame| presence_of(frame, &tide))
+        })
+    };
+    assert!(
+        told_each(&heard),
+        "an end held by its reach tells a worker each session it has, past a worker's few: \
+         {heard:?}"
+    );
+    assert_eq!(
+        last_said_of(&heard, "tide000")["fence"],
+        "none",
+        "each whole, as an end yet to learn what its machine declares tells one"
+    );
+    let of_tern = |presence: &store::Presence| presence.elsewhere.as_deref() == Some("tern");
+    let kept = |store: &Memory| store.presences().into_iter().filter(of_tern).count();
+    let holds = |store: &Memory| {
+        let wren = json!(format!("wren{:03}", stubs::MOST_FROM));
+        (store.holdings().iter()).any(|one| one["session"] == wren && one["machine"] == "tern")
+    };
+    assert_eq!(
+        (kept(&store), holds(&store)),
+        (stubs::MOST_FROM + 1, true),
+        "and keeps each a worker tells it, past a worker's few, with what it holds"
+    );
+
+    let began = "tern declares itself a worker";
+    assert_eq!(
+        crate::lines::said_holding(began),
+        Vec::<String>::new(),
+        "a held end shares no quest with a worker yet"
+    );
+    answers.store(true, Ordering::SeqCst);
+    keeps_until_answered(&starting).await;
+    let watch = own_health::Health {
+        health: "watch".to_owned(),
+        parts: BTreeMap::new(),
+    };
+    health.send_replace(Some(watch));
+    let says_its_machine = |frame: &Frame| matches!(frame, Frame::Machine(_));
+    heard.extend(heard_until(&mut lines, says_its_machine).await);
+    assert_eq!(
+        crate::lines::said_holding(began).len(),
+        1,
+        "skiff's node guards nothing, so the end that says its machine again is one of the \
+         person's own, and shares with tern as with a worker"
+    );
+    let ended: Vec<&Frame> = (heard.iter())
+        .filter(|frame| matches!(frame, Frame::Ended { .. }))
+        .collect();
+    assert!(
+        ended.is_empty(),
+        "the hold has lifted, and no session was said ended through it: {ended:?}"
+    );
+    assert_eq!(
+        (kept(&store), holds(&store)),
+        (stubs::MOST_FROM + 1, true),
+        "nor any of the worker's let go, nor what it holds"
+    );
+    let lines_said = crate::lines::said();
+    let left_out = |line: &&String| line.contains("isn't told of") || line.contains("told more");
+    assert_eq!(
+        lines_said.iter().filter(left_out).count(),
+        0,
+        "and the log says none left out either way: {lines_said:?}"
+    );
+}
