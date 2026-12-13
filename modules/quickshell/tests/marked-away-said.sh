@@ -163,11 +163,14 @@ trap 'cat ends.said >&3' EXIT
   code=$?
   set -e
   echo "== differed ended $code"
+  # The killed one comes first over this log: the last wait read before
+  # it named one, so an end that read no wait of its own would say that
+  # one here. After the bound's it passed with the wait left unread.
   echo 'no wait is named here' > heard
-  echo '== the bound, no wait named'
-  ended 124 still.qml
   echo '== killed, no wait named'
   ended 137 mute.qml
+  echo '== the bound, no wait named'
+  ended 124 still.qml
   : > heard
   echo '== a case, no log'
   ended 1 silent.qml
@@ -212,14 +215,14 @@ $log
 > a line meant
 FAIL a finding stood in
 == differed ended 1
-== the bound, no wait named
-no wait is named here
-FAIL still.qml was stopped at its bound of 60 seconds; the last it said it waited on: \
-nothing, it said no wait
 == killed, no wait named
 no wait is named here
 FAIL mute.qml was killed, ten seconds past its bound of 60 seconds where it didn't end \
 as the bound asked, or by something else; the last it said it waited on: \
+nothing, it said no wait
+== the bound, no wait named
+no wait is named here
+FAIL still.qml was stopped at its bound of 60 seconds; the last it said it waited on: \
 nothing, it said no wait
 == a case, no log
 FAIL silent.qml ended 1 and said nothing: a case that didn't hold says its own line, and \
