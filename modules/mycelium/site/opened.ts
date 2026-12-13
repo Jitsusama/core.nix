@@ -168,23 +168,19 @@ function codeAddress(repository: string): string {
 }
 
 /**
- * The last two parts of the name of a tree sprouted for new work,
- * `sprout-1796500007919-0a1b2c3d`: the stamp of the moment it was made,
- * and a tail of hex that tells it from another made that moment.
+ * The name of a tree sprouted for new work, `sprout-1796500007919-0a1b2c3d`:
+ * the word, the stamp of the moment it was made, which the line says it
+ * to, and a tail of hex that tells it from another made that moment.
  */
-const STAMP = /^\d{10,}$/u;
-const HEX_TAIL = /^[0-9a-f]{6,}$/u;
+const SPROUTED = /^(?<said>sprout-\d{10,})-[0-9a-f]{6,}$/u;
 
 /**
- * A tree's name as a line says it: one that ends in a stamp and its tail
- * is cut at its stamp, which names it to a person; the tail is in the
- * folder, a rest away.
+ * A tree's name as a line says it: a sprout's is cut at its stamp, which
+ * names it to a person, its tail being in the folder under it. Any other
+ * is whole, though it ends as a sprout's does: what it ends in is its own.
  */
 function treeName(branch: string): string {
-  const parts = branch.split("-");
-  const [stamp = "", tail = ""] = parts.slice(-2);
-  const stamped = parts.length > 2 && STAMP.test(stamp) && HEX_TAIL.test(tail);
-  return stamped ? parts.slice(0, -1).join("-") : branch;
+  return SPROUTED.exec(branch)?.groups?.["said"] ?? branch;
 }
 
 /**
@@ -331,10 +327,14 @@ function toneOf(cell: Cell): Opened["tone"] {
   return cell.standing === "stuck" ? "alert" : "";
 }
 
-/** Since when a session's last turn ended, by the clock, or nothing where it had none. */
+/**
+ * Since when a session's last turn ended, by the clock, or nothing where
+ * it had none, or its record says one that is no time: the clock's
+ * formatter throws on that, and a record's word is whatever was told.
+ */
 function sinceOf(cell: Cell, at: string): string {
   const last = cell.usage?.last_turn ?? null;
-  return last === null ? "" : `since ${dayClock(last, at)}`;
+  return last === null || Number.isNaN(Date.parse(last)) ? "" : `since ${dayClock(last, at)}`;
 }
 
 /**
