@@ -5241,14 +5241,14 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     mycelium::guarded::says_at_start(&node.guards);
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
-    let mut builds = builds_given(&node, &state, &realm);
+    // The node names its machine for every command there: what it was
+    // given, else the system's, recorded as its realm is settled, below.
+    let machine = place::node_machine(node.here.machine.as_deref())?;
+    let mut builds = builds_given(&node, &state, &realm, &machine);
     let (queue_record, stops) = (node.queue_record()?, node.stops_kept()?);
     let (holds_kept, builders, copies) = (holds_kept_said(&node), node.builders(), node.copies());
     queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
-    // The node names its machine for every command there: what it was
-    // given, else the system's, recorded as its realm is settled, below.
-    let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
@@ -5270,7 +5270,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // A file of SSH links beside the file its ways are written to is
     // the one written from them: its names are weighed by the ways.
     let discovery = discovery.weighed_by(node.ways.as_deref(), &shares);
-    (builds.linked, builds.machine) = (linked_by(&store, &membership.machine), machine.clone());
+    builds.linked = linked_by(&store, &membership.machine);
     let trees = place::trees(node.harness_state.as_deref(), &machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
@@ -5357,12 +5357,12 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     ran
 }
 
-/// What the node `node` asks for takes builds with, its records kept in
-/// `state`: by the keys it was given, its start counted or not as it was
-/// told, its unit's own build where it was told one, and linked with no
-/// machine until its store says with which.
-fn builds_given(node: &Node, state: &Path, realm: &str) -> mycelium::take::Given {
-    let mut builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
+/// What the node `node` asks for, of `machine`, takes builds with, its
+/// records kept in `state`: by the keys it was given, its start counted
+/// or not as it was told, its unit's own build where it was told one,
+/// and linked with no machine until its store says with which.
+fn builds_given(node: &Node, state: &Path, realm: &str, machine: &str) -> mycelium::take::Given {
+    let mut builds = mycelium::take::Given::here(state, machine, Arc::new(restart_as_stopped));
     builds.realm = Some(realm.to_owned());
     builds.keys = keys_given(&node.take_key);
     builds.counted = node.start_counted;
