@@ -209,6 +209,32 @@ it("draws again, and says so at once, the moment a window that draws none joins"
 	).toEqual([false, true, false]);
 });
 
+it("says that turn at once though a change of its parts waits out the pace", async () => {
+	const framed = { all: true };
+	framedBy(framed);
+	const statuses = new Map([["mesh", "a status in words"]]);
+	const { session, heard, drawn, id } = await drawing(statuses);
+	const draw = () => withSession(id, () => drawn?.render(200));
+	draw();
+	statuses.set("mesh", "another status");
+	draw();
+
+	framed.all = false;
+	draw();
+	const atTheJoin = heard.map((said) => said.footer.drawn);
+	vi.advanceTimersByTime(SAY_EVERY_MS * 2);
+	await session.stop();
+
+	expect(atTheJoin, "said in the frame the window joined").toEqual([
+		false,
+		true,
+	]);
+	expect(right(heard[1]), "as its parts then stood").toContain(
+		"another status",
+	);
+	expect(heard, "and what waited is not said again").toHaveLength(2);
+});
+
 it("keeps its line where a status says the fence, which no window is told", async () => {
 	framedBy({ all: true });
 	const { session, heard, drawn, id } = await drawing(
