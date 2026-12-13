@@ -19,7 +19,8 @@ and again those a wider one does; say broken when the daemon stops while
 keeping what it drew
 and live once it's back, stale when the server goes, a daemon it never
 reached as unheard, a socket that isn't there as that and a socket that
-refuses as a daemon not answering, with why and no path; say a record it
+refuses as a daemon not answering, with why and no path, following a socket
+that comes to refuse and goes again; say a record it
 can't read and name the disk it shows beside one, or that it could read none;
 walk nothing of an outline nobody can see; draw a record's words as
 words and no path an older daemon tells; show a second disk as a place to go
@@ -139,6 +140,10 @@ ONE_WILL = (
     "The disk's account shows here once its daemon tells one. Until then, "
     "disk-guard account says it in a terminal."
 )
+# What the page says where the socket is there and its daemon gives no answer, and the foot
+# of a socket that refuses: why, as the server said it, less its socket's path.
+UNANSWERING = "Not hearing the disk's account. Its daemon isn't answering on this machine."
+REFUSED = "Not reaching its daemon: Connection refused (os error 111)."
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # The page's address made to name the disk at a mount, as a link to it does.
@@ -315,9 +320,13 @@ PRESSED_AT = """(nth) => {
 # reader's row kept through a reading that regroups them, the store past its line, a
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread. One more is since when the disk has been past the guard's budget,
-# said where the budget is.
-# As measured on 13 December 2026: 32 files, 471.7 KB (483,026 bytes) and 245 elements.
-BUDGET = Budget(files=32, kilobytes=472, elements=250)
+# said where the budget is. One more is room and no feature's cost: the visit fits 472 KB
+# with 258 bytes to spare, and a merge of main that touched no file of this page's own has
+# moved it by tens of bytes, so a kit change elsewhere would fail this page's check. With
+# the kilobyte it has 1,282 bytes of room: a line more in a kit module passes, and a
+# module or a face more doesn't.
+# As measured on 13 December 2026: 32 files, 471.7 KB (483,070 bytes) and 245 elements.
+BUDGET = Budget(files=32, kilobytes=473, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)
@@ -1823,21 +1832,20 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
     browser: Browser, tmp_path: Path, size: tuple[int, int], day: Record
 ) -> None:
     # A socket bound and never listened on, left where it was made: there, and refusing
-    # every ask, as a workstation's is while its daemon won't start.
+    # every ask, as one a daemon started by hand leaves behind it once killed. A unit's
+    # own socket doesn't refuse so: systemd holds it and takes the connection.
     refusing = tmp_path / "refusing.sock"
     bound = socket.socket(socket.AF_UNIX)
     bound.bind(str(refusing))
     bound.close()
-    unanswering = "Not hearing the disk's account. Its daemon isn't answering on this machine."
-    refused = "Not reaching its daemon: Connection refused (os error 111)."
     with unheard_at(browser, tmp_path, refusing, size) as (opened, served):
         page = opened.page
         expect(
             page.locator("#lede"), "the page didn't say its daemon isn't answering"
-        ).to_have_text(unanswering)
+        ).to_have_text(UNANSWERING)
         # Why, as the server said it less its socket's path, and not that anything stood.
         expect(page.locator("#asof"), "the foot didn't say why in the page's words").to_have_text(
-            refused
+            REFUSED
         )
         # Its daemon may yet start, so the page goes on saying what will come.
         expect(
@@ -1852,14 +1860,50 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
         the_page_stands(page, "stale")
         expect(
             page.locator("#lede"), "the words in the outline's place changed as the server went"
-        ).to_have_text(unanswering)
+        ).to_have_text(UNANSWERING)
         expect(page.locator("#asof"), "the foot didn't say the server is away").to_have_text(
             "Not reaching the sites' server. Trying again."
         )
         with serving_again(tmp_path, root):
             the_page_stands(page, "broken", BACK_MS)
-            expect(page.locator("#asof"), "the foot didn't say why again").to_have_text(refused)
+            expect(page.locator("#asof"), "the foot didn't say why again").to_have_text(REFUSED)
             heard_once_told(page, refusing, day)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_page_open_where_the_socket_isnt_there_follows_it_to_refusing_and_gone_again(
+    browser: Browser, tmp_path: Path, size: tuple[int, int]
+) -> None:
+    # The sites' server tells a page each new reason its watch is broken for. A node that
+    # comes to be there with no listener behind it, as one left by a daemon started by
+    # hand and killed, refuses, and the page says a daemon that isn't answering and why,
+    # and no longer where to look for a socket. Gone again, it is a socket that isn't
+    # there. This is not a unit started whose daemon doesn't answer: systemd holds that
+    # unit's socket and takes the connection, the server's try doesn't end while it is
+    # held, and the page isn't told (modules/local-sites/src/upstream.rs).
+    comes = tmp_path / "comes.sock"
+    with unheard_at(browser, tmp_path, comes, size) as (opened, _):
+        page = opened.page
+        none_here(page, "No daemon to reach here.")
+        bound = socket.socket(socket.AF_UNIX)
+        bound.bind(str(comes))
+        bound.close()
+        expect(
+            page.locator("#lede"), "the page went on saying a socket that is there isn't"
+        ).to_have_text(UNANSWERING, timeout=BACK_MS)
+        expect(page.locator("#asof"), "the foot didn't say why the socket refuses").to_have_text(
+            REFUSED
+        )
+        expect(
+            page.locator("#waiting"), "the page went on saying where to look for a socket"
+        ).to_have_text(ONE_WILL)
+        comes.unlink()
+        expect(
+            page.locator("#lede"), "the page went on saying a socket that is gone isn't answering"
+        ).to_have_text(NO_SOCKET, timeout=BACK_MS)
+        none_here(page, "No daemon to reach here.")
+        # The probe counts every shift since the load, so the whole way there and back.
+        opened.holds_every_pixel()
 
 
 def test_a_page_whose_only_disk_came_unread_says_so_and_never_that_none_is_told_yet(
