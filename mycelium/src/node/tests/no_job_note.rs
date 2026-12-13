@@ -147,3 +147,82 @@ async fn an_orphans_end_asked_here_is_held_by_no_job_note() {
         "its holder and program are gone"
     );
 }
+
+/// A lease for a command `session` runs in the background, as the
+/// store holds it.
+fn leased(session: &str) -> Value {
+    let job = json!([{"kind": "heavy", "subject": "background sleep 9"}]);
+    json!({"session": session, "leases": job})
+}
+
+#[tokio::test]
+async fn a_session_holding_a_background_commands_lease_waits_on_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff(dir.path());
+    skiff.store.hold_here("s-wren", leased("s-wren"));
+
+    assert_eq!(
+        waiting(&skiff),
+        HashSet::from(["s-wren".to_owned()]),
+        "a lease for a command in the background is work of its own"
+    );
+}
+
+// The minute's telling asks the leases and the presence's `waits`
+// of each lane: one with work of its own out is passed by, and told
+// of once that work is done. The store keeps a lease by its
+// session's id alone, so the lane the book started stands for one
+// here.
+#[tokio::test]
+async fn a_lane_with_a_job_out_is_told_of_only_once_the_job_is_done() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = told_idle::a_lane_to_tell_of(dir.path());
+    store.hold_here("0e51", leased("0e51"));
+    let skiff = told_once(dir.path(), &store);
+    let told = told_idle::told_idle(&store);
+    assert_eq!(told, 0, "a lane holding a background command's lease");
+
+    // The command ends, and its presence says a round is out.
+    store.hold_here("0e51", json!({"session": "0e51", "leases": []}));
+    let now = jiff::Timestamp::now();
+    let ended = now - jiff::SignedDuration::from_mins(45);
+    let mut lane = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                          "state": "idle", "at": now.to_string(),
+                          "waits": [{"job": "j3", "label": "a round"}],
+                          "usage": {"turns": {"last": {"at": ended.to_string()}}}});
+    lane[mesh::HELD_AS] = json!("5e551011");
+    store.start_elsewhere("0e51", "tern", lane.clone());
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = told_idle::told_idle(&store);
+    assert_eq!(told, 0, "nor is one whose presence lists what it waits on");
+
+    lane["waits"] = json!([]);
+    store.start_elsewhere("0e51", "tern", lane);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = told_idle::told_idle(&store);
+    assert_eq!(told, 1, "with nothing out, its cell is told");
+}
+
+// A parked presence stands, so work of its own it still has out
+// keeps its lane from an orphan's end as any standing session's does.
+#[test]
+fn a_parked_presence_with_a_job_out_is_kept_from_an_orphans_end() {
+    let inboxes = tempfile::tempdir().expect("a temporary folder");
+    let (none, holding) = (HashSet::new(), HashSet::from(["s-harbour".to_owned()]));
+    let round = json!([{"job": "j3", "label": "sleep 9"}]);
+    let job = "busy: HARBOR waits on a job of its own in e0d4";
+
+    for (case, waits, working) in [
+        ("it holds a job's lease", json!([]), &holding),
+        ("its presence waits", round, &none),
+    ] {
+        let lane = (inboxes.path(), Some(working));
+        let ended = orphan_barred(("e0d4", "skiff"), &orphaned(), &[parked(&waits)], lane);
+        assert!(
+            ended.as_ref().is_err_and(|why| why.starts_with(job)),
+            "{case}: {ended:?}"
+        );
+    }
+}

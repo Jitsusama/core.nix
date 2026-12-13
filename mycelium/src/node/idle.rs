@@ -1174,6 +1174,65 @@ mod tests {
         assert_eq!(unreads.newly(r, &found(&many)), none, "and then none");
     }
 
+    // Why a file wasn't read is said by what a second look finds it
+    // to be, and its name within quotes.
+    #[test]
+    fn why_a_file_wasnt_read_is_said_by_what_it_is_found_to_be() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a folder");
+        let at = |name: &str| dir.path().join(name);
+        let why = |name: &str| why_unread(&at(name), (8, "eight bytes"));
+        fs::write(at("plain"), "12345678").expect("a file");
+        std::os::unix::fs::symlink(at("plain"), at("link")).expect("a link");
+        fs::create_dir(at("folder")).expect("a folder");
+        fs::write(at("long"), "123456789").expect("a long file");
+
+        assert_eq!(why("gone"), None, "one not there is no fault");
+        assert_eq!(
+            why("link").as_deref(),
+            Some("is a link"),
+            "a link is said as one"
+        );
+        assert_eq!(
+            why("folder").as_deref(),
+            Some("is no plain file"),
+            "so is a folder"
+        );
+        assert_eq!(
+            why("long").as_deref(),
+            Some("holds over eight bytes"),
+            "one past the bound is said by the bound's words"
+        );
+        assert_eq!(
+            why("plain").as_deref(),
+            Some("can't be opened or read"),
+            "one that looks as it should and wasn't read says so"
+        );
+        // A folder that lists its files and lets none be looked at;
+        // an account that looks past any mode sees the file still.
+        let shut = |mode| fs::set_permissions(dir.path(), fs::Permissions::from_mode(mode));
+        shut(0o400).expect("it is listed, not searched");
+        let past = fs::symlink_metadata(at("plain")).is_ok();
+        let looked = why("plain");
+        shut(0o700).expect("it is searched again");
+        let said = looked.as_deref().unwrap_or_default();
+        assert!(
+            if past {
+                said == "can't be opened or read"
+            } else {
+                said.starts_with("can't be looked at (")
+            },
+            "one it can't look at is said with why: {looked:?}"
+        );
+        // A name is another's to choose: it is said within quotes,
+        // and can't close them or break the line.
+        let odd = quoted(Path::new("r/s \"a\\\nb"));
+        assert_eq!(
+            odd, "\"r/s \\\"a\\\\\\nb\"",
+            "each is escaped within the quotes"
+        );
+    }
+
     /// The notices for `sessions` on kestrel, each marked sent.
     fn sent(sessions: &[Session], told: &Told) -> Vec<Notice> {
         sent_at(sessions, told, now())
