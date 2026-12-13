@@ -511,6 +511,19 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 			["Look: first", at(1).toISOString(), undefined],
 			["Look: file", at(1).toISOString(), place],
 		]);
+		// A look that asks nothing waits beneath those that ask, unsaid.
+		const pick = () => {
+			const top = heard.at(-1);
+			const since = top && "since" in top ? top.since : "";
+			withSession("S1", () =>
+				sessionWants().answer?.(wantId("approval", since), {
+					value: "Keep It",
+				}),
+			);
+		};
+		pick();
+		pick();
+		expect(heard.at(-1)?.said, "none stood beneath the two").toBeNull();
 	});
 
 	it("raises none where the look's want stands already, as after a reload, nor where a launcher reads the folder", async () => {
