@@ -21,7 +21,13 @@
   ended as say-back does for that under the words its line of a door that isn't there opens
   with, a space or more after its name, never under say-back's name alone nor under a line
   that opens so and goes on otherwise, and the same exit under say-back's other line is
-  written in the journal as a fault with that line and what the door said on stdout; and
-  the row's note says a press being asked,
-  then what it became, before what the mark holds
+  written in the journal as a fault with that line and what the door said on stdout; the
+  row's note says a press being asked,
+  then what it became, before what the mark holds; and his keys say him back over a mark
+  once they have been back in use ten minutes after a stillness that ended since the mark
+  was said, with a key heard in five or more of the minutes since, never while still, in
+  use from before it or from as it was said, in a shell that has seen no stillness, over a
+  mark with no time, by a time that is none, or by a tally of fewer minutes, of another
+  coming back or of none; a key is counted once for the minute it comes in and anew at
+  each coming back; and what the journal says of that names his keys and never a press
 ''

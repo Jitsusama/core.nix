@@ -2,7 +2,7 @@
 // and since when. While the mark stands the want bell and the knock make
 // no sound, his safe word's knock apart where the machine sets a knock's
 // sound at all and sets the word's sender no level under a card
-// (`knocks` below), and only a word that he's back takes it off: one said at
+// (`knocks` below), and a word that he's back takes it off: one said at
 // night held every sound through the next day at the desk, with nothing
 // on the screen to say so. It's a mode, so it never holds unseen: its
 // mark stands in the margin, and Now's row says since when.
@@ -16,10 +16,28 @@
 // the keys, and say-back marks the desk so before it asks, which a
 // walk from outside, asked by a program of his with nobody there, must
 // never have done for it (a council, 2026-12-12).
+//
+// His keys say that word too, through the same door and with no press
+// (`keyed` below): a mark said at 05:25 one night stood until 20:15 the
+// next day, most of an hour after his first key, the bell held with it,
+// and came off only once he had typed to a session for ten minutes
+// (2026-12-13), which his own words say it can't be tied to (Joel,
+// 2026-12-11: "we need to have logic to auto-discover when i am back,
+// and it can't be tied simply to agentic use"). Once his keys have been
+// back in use ten minutes, after a stillness that ended since the mark
+// was said, with a key heard in five of those minutes or more, a key at
+// a screen that isn't locked asks the door. That is
+// the shell's own reading of keys at this desk (Still.qml), which no
+// walk from outside moves; keys a program types are taken for his. A
+// mark that stands over a start of the machine has no such stillness
+// on the shell's record until the next, a shell that has seen none
+// saying so, and whether a sleep leaves one there went unread: there
+// the press or a word to a session still takes it off first.
 import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "AwayKeys.js" as AwayKeys
 import "AwayMark.js" as AwayMark
 import "Drawers.js" as Drawers
 import "../launcher/Sprouting.js" as Sprouting
@@ -73,6 +91,9 @@ Piece {
     // case can stand in for it and hold that the side and its reason
     // come from one asking.
     property var madeAt: () => Date.now()
+    // The time as a key is heard, a function too, so a case can say when
+    // one came and wait on no clock.
+    property var keyedAt: () => Date.now()
     // Its side and its drawer's fact (AwayMark.js), made again as the
     // minute turns while it's lit, so "yesterday" is said from midnight,
     // and as the mark changes. It is read against the clock's minute or
@@ -137,6 +158,19 @@ Piece {
     // What a press being asked has ended with so far: its exit and each
     // of its streams, told in whichever order Quickshell tells them.
     property var heard: ({})
+    // Whether what is being asked is his keys' and no press, and the
+    // coming back his keys last asked for (since when they were back in
+    // use, AwayKeys.js's back): each coming back asks once, so a door
+    // that refuses is not asked again at every key.
+    property bool byKeys: false
+    property real keysAsked: 0
+    // The tally of his keys since they came back (AwayKeys.js's
+    // heard): in how many minutes one has been heard. It is kept
+    // here alone, so a shell started again has heard none and counts
+    // from its start. A key at a locked screen isn't counted, being no
+    // one known to be him, and neither is the first after a stillness,
+    // which the shell hears before it says his keys are back.
+    property var keysTally: null
     // Whether the row offers the press: while the mark stands, the door
     // is there, none is being asked and none has said him back, the mark
     // then only waiting for the node's word; and where the vocabulary
@@ -192,8 +226,37 @@ Piece {
                     + "Return it was, so the door wasn't asked");
             return;
         }
-        heard = {};
         press = null;
+        ask(words, false);
+    }
+    // His keys say he is back, with no press: a key come since the last
+    // second with none (Still.qml's `inUse`), at a screen that isn't
+    // locked, once they have been back in use ten minutes after a
+    // stillness that ended since the mark was said, a key heard in five
+    // of those minutes or more (AwayKeys.js's back). It is read, and
+    // the key counted, as a key comes and at each minute's tick, since
+    // keys in use with no second's rest tell of no key come. The door is
+    // asked as a press asks it, where it is there and the machine keeps
+    // a mark, and never while a press or his keys are being asked or
+    // have said him back.
+    function keyed() {
+        if (Still.inUse !== true || Still.locked === true)
+            return;
+        const now = keyedAt();
+        keysTally = AwayKeys.heard(keysTally, Still.all?.state, now);
+        const words = door.says ?? [];
+        if (!active || !there || never || asking || press?.kind === "back" || words.length === 0)
+            return;
+        const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
+        if (since === 0 || since === keysAsked)
+            return;
+        keysAsked = since;
+        ask(words, true);
+    }
+    // Asks the door, for a press or for his keys (`keys`).
+    function ask(words, keys) {
+        heard = {};
+        byKeys = keys;
         askedOver = Sessions.markedSince;
         asking = true;
         sayer.command = words;
@@ -235,18 +298,22 @@ Piece {
     // 2026-12-13). It is looked for again at once, since a door swapped
     // under a press is back within the moment, and the look that
     // follows each minute finds one that comes back later.
+    // What his keys asked is kept for the row only where it said him
+    // back: he made no press, so a door that refused them leaves the row
+    // as it was, and the journal alone says why.
     function concluded(code, out, err, signalled) {
         const became = AwayMark.pressed(code, out, err, signalled);
         if (became.doorless === true)
             there = false;
-        const says = AwayMark.written(code, became);
+        const says = AwayMark.written(code, became, byKeys);
         if (says.warns)
             console.warn(says.text);
         else
             console.info(says.text);
         never = never || became.kind === "never";
         asking = false;
-        press = active && Sessions.markedSince === askedOver ? became : null;
+        if (!byKeys || became.kind === "back")
+            press = active && Sessions.markedSince === askedOver ? became : null;
         if (became.doorless === true)
             look();
     }
@@ -257,7 +324,16 @@ Piece {
         else
             press = null;
     }
-    onReadAtChanged: look()
+    onReadAtChanged: {
+        look();
+        keyed();
+    }
+    Connections {
+        target: Still
+        function onInUseChanged() {
+            piece.keyed();
+        }
+    }
     // A mark said again with another time is another mark.
     Connections {
         target: Sessions

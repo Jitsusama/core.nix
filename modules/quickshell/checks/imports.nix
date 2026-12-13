@@ -535,6 +535,7 @@
   "pieces/Drawers.js" = [ "FileFacts.js" ];
   "pieces/MarkedAway.qml" = [
     "launcher/Sprouting.js"
+    "pieces/AwayKeys.js"
     "pieces/AwayMark.js"
     "pieces/Drawers.js"
   ];
