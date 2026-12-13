@@ -619,5 +619,11 @@ reader.
   reads `PROTOCOL.md`
   against the crate lives here, since the checks a merge waits for
   run this file and no test of the library's
+- `mission_written.rs`: what the socket's page says of a mission's
+  bounds, the most bytes of a line and the greatest count of
+  changes, read against what a node keeps of a presence each side
+  of each, calling only what the crate makes public. It is apart
+  from `written.rs`, which is full, so it runs
+  with the tests left for main
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

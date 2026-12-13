@@ -17,8 +17,11 @@ use crate::record::{
 use crate::store::Presence;
 use crate::wire::Draft;
 
+mod crossed;
+pub mod mission;
 mod omni;
 
+pub use crossed::crossed;
 pub use omni::{OmniRefused, omni, omni_said};
 
 /// The mesh's names for its machine-wide group. What is said there, such as
@@ -343,29 +346,6 @@ const READ: &[&str] = &[
     "invite",
 ];
 
-/// The mesh file of a message that crossed from `from_realm` by a flow,
-/// written by process `pid`: its text alone, under the id it was sent
-/// with, marked with the realm it came from.
-pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
-    let mut body = json!({
-        "v": 1,
-        "id": message.id,
-        "at": message.at,
-        "from": message.from,
-        "to": message.groups.iter().map(target_for).collect::<Vec<_>>(),
-        "text": message.text,
-        "pid": pid,
-        "fromRealm": from_realm,
-    });
-    if let Some(intent) = message.intent {
-        body["intent"] = json!(intent);
-    }
-    if let Some(re) = &message.re {
-        body["re"] = json!(re);
-    }
-    body
-}
-
 /// The session a presence describes, on `here` unless it runs elsewhere.
 /// What a link writes into one it carried, the hold, the starter and
 /// the holder's count ([`HELD_AS`], [`STARTED_BY_AS`], [`JOINED_AS`]),
@@ -477,6 +457,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         wants: said.wants,
         landings: landings(&said.landings),
         doing: doing(&said.doing),
+        mission: mission::judged(presence.body.get("mission"), &presence.session),
         events: events(&said.events),
         window: said
             .terminal
@@ -889,6 +870,8 @@ mod tests {
 
     use super::*;
     use crate::record::EventKind;
+
+    mod mission;
 
     #[test]
     fn a_message_of_a_shape_the_mesh_doesnt_know_steers() {

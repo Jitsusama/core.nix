@@ -419,6 +419,14 @@ pub struct Cell {
     /// presence's `doing` says: `plan`, `item`, `next`, `chose` and `at`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
+    /// Why a session exists and what ends it, as its record's `mission`
+    /// says: whole as a node judges one, and judged so again as its
+    /// cell is made ([`crate::mesh::mission`]), so a record that says
+    /// one in any other shape makes a cell that says none. It is
+    /// passed for a reader to draw, and no table here shows it. Boxed
+    /// as `made_by` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mission: Option<Box<crate::record::Mission>>,
     /// The folder a session works in, as an absolute path. A boxed
     /// slice, as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]

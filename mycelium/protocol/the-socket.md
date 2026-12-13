@@ -646,6 +646,42 @@ as a start's `owner` and `made_by` below say, and `asked_by` where
 that book's line says who the node that counted the start found
 asking it (below).
 
+A session says its `mission` where its presence says one: why it
+exists and what ends it. A mission is an object of exactly five keys,
+no more and no fewer. `purpose` is one line of at most 240 bytes of
+UTF-8, not empty, with no control character and no line or paragraph
+separator in it. `end` is an object of exactly one key, in one of two
+forms: `{"when": TEXT}`, TEXT a line held as `purpose` is, or
+`{"standing": "keeper"}`, `{"standing": "owner"}` or
+`{"standing": "lead"}`, and no fourth. `by` is `starter` or `cell`.
+`at` is a real moment in UTC, written exactly as JavaScript's
+`Date.prototype.toISOString` writes one, as
+`2026-12-12T15:56:00.000Z`: 24 characters, with its milliseconds and
+its `Z`. `changes` is a whole number from 0 to 9007199254740991, which
+is 2^53 - 1, written with no fraction and no exponent: no float and
+no string. A presence with no `mission` key at all says none, which
+is no fault, and the log says nothing of it. One whose `mission` is
+anything else, a `null` among them, carries no mission: its session
+is listed with none, and every other word of that presence stands as
+if the key were not there. The node's log says why once, for a
+session and a way it failed, for as long as the node runs: the same
+session failing the same way again says nothing more, failing
+another way says that way once, and a node started again says each
+once more. The line names the session by its id and the way in the
+node's own words, which name the key, as `mission.end holds two
+keys`, and never what the mission held: of a line too long it says
+only that it is longer than 240 bytes. A node keeps the 1,024
+sessions it has said so of and no more: past them it says no other
+session's, saying once that it says none, and a session among them
+is still said a way it has not failed in before. Each node that
+lists a session judges its mission so, from the presence it holds of
+it: a link carries a presence's words as its session wrote them, and
+no node's judging of them (A Link), and a stub of a session, which
+says only who it is, says no mission. A record's `presence` is its
+session's own writing, where the key stands as it was written
+whether or not it was kept, so a reader takes a session's `mission`
+and never its `presence`'s.
+
 A session a boot ended says `returning` while its own machine's
 node keeps a line of the hold the boot ended it in (A Held Session),
 `{"state", "was", "hold", "why", "said", "begins", "cause", "ran"}`,
