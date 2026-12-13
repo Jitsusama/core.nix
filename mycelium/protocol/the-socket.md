@@ -2317,17 +2317,17 @@ from `MemAvailable` in `/proc/meminfo`, `pressure` from
 lines, `memory` from memory pressure 10 and `cpu` from processor
 pressure 70. These are the readings of the kernel the node runs on, so a
 node in a container says its host's. A node is told of a queue's
-record another account keeps, as the account a worker machine's sessions
-run as keeps one, by `mycelium node --queue-record FILE`, the file named
-whole from the root or the node refuses to start. A build from before
-the flag refuses it, so a unit names the file as `MYCELIUM_QUEUE_RECORD`
-in the node's environment instead, which such a build reads past; a
-node given it there starts itself again with it as the flag and
-without the variable, as with a key below, so nothing the node starts
-is told of the record. Either left empty tells the node of none, and
-so does a name not whole from the root in the variable, which the
-node says in its log and starts: a node kept down before its start is
-counted could be mended by no take.
+record another account keeps, as the account that runs a worker
+machine's sessions keeps one, by `mycelium node --queue-record FILE`,
+the file named whole from the root or the node refuses to start. A build
+from before the flag refuses it, so a unit names the file as
+`MYCELIUM_QUEUE_RECORD` in the node's environment instead, which such a
+build reads past; a node given it there starts itself again with it as
+the flag and without the variable, as with a key below, so nothing the
+node starts is told of the record. Either left empty tells the node of
+none, and so does a name not whole from the root in the variable, which
+the node says in its log and starts: a node kept down before its start
+is counted could be mended by no take.
 A node told of none looks for one at a fixed name, `queue.json` in the
 `mycelium` folder of its data home: the folder `XDG_DATA_HOME` names,
 or `.local/share` under its home where that is unset or says nothing.
