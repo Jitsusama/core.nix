@@ -21,7 +21,10 @@
 //! and over ends its tries in turn for reasons that differ only by when
 //! each met it, so a reason that changes again within ten seconds of the
 //! last change told is held back, and told once that has passed if a try
-//! still ends for it.
+//! still ends for it. One that answers and then fails, try after try, is
+//! told live and broken in turn, which is what it is, each break since
+//! the first: a break within ten seconds of the last one told is the
+//! same outage (state.rs holds both rules).
 //!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
@@ -283,9 +286,9 @@ fn follow(
                             let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
                             now.waiting = None;
                             now.held.took(&answer);
-                            if now.state != State::Live {
-                                now.state = State::Live;
-                                let state = State::Live;
+                            if let Some(live) = now.state.answered() {
+                                now.state = live;
+                                let state = now.state.clone();
                                 now.readers
                                     .retain(|_, reader| reader.tell(state.told(&reader.id)));
                             }

@@ -3,7 +3,8 @@
 //! upstream.rs follows the daemon and tells the pages; what is decided
 //! here is what a watch that stays broken tells them as each try ends:
 //! nothing for the reason they were told, and another reason since the
-//! same time, at most so often.
+//! same time, at most so often; and that a watch which breaks again soon
+//! after a moment live is still in the outage it came from.
 
 use std::time::Duration;
 
@@ -12,20 +13,29 @@ use serde_json::{Value, json};
 /// How often, at the most, a watch that stays broken tells its pages a
 /// reason that changed: five tries, long enough to read a line before it
 /// moves and short enough that the reason an outage settles on is told
-/// within seconds. The first change is told at once.
+/// within seconds. The first change is told at once. It is also how soon
+/// after a break told the next is still the same outage, with a moment
+/// live between them.
 pub const RESTATED: Duration = Duration::from_secs(10);
 
 /// How a daemon's watch stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Connecting,
-    Live,
+    Live {
+        /// The outage it came live from, where there was one: since when
+        /// it was, and when its pages were last told of it. No page is
+        /// told either while it is live.
+        mended: Option<(u128, u128)>,
+    },
     Broken {
         reason: String,
         since: u128,
-        /// When its reason last changed, which no page is told: the next
-        /// change waits [`RESTATED`] from it.
-        restated: Option<u128>,
+        /// When its pages were last told it, and whether that was a
+        /// change of its reason, which the next change waits
+        /// [`RESTATED`] from. No page is told either.
+        told: u128,
+        restated: bool,
     },
 }
 
@@ -34,7 +44,7 @@ impl State {
     pub fn told(&self, id: &Value) -> Value {
         match self {
             Self::Connecting => json!({"id": id, "state": "connecting"}),
-            Self::Live => json!({"id": id, "state": "live"}),
+            Self::Live { .. } => json!({"id": id, "state": "live"}),
             Self::Broken { reason, since, .. } => {
                 json!({"id": id, "state": "broken", "reason": reason, "since": since})
             }
@@ -50,22 +60,43 @@ impl State {
     /// [`RESTATED`] of the last change is held back, the clock read either
     /// way in case it was set back, so a daemon failing two ways in turn
     /// moves a page's line at most that often; the try after weighs its
-    /// own reason afresh, so what an outage settles on is told.
+    /// own reason afresh, so what an outage settles on is told. A watch
+    /// that came live from an outage and breaks within [`RESTATED`] of
+    /// the last its pages were told of it is told at once, as any first
+    /// break is, and since that outage's first: a daemon that answers and
+    /// then fails, try after try, has been failing since then.
     pub fn broken_for(&self, reason: String, at: u128) -> Option<Self> {
+        let lately = |told: &u128| at.abs_diff(*told) < RESTATED.as_millis();
         let (since, restated) = match self {
             Self::Broken { reason: told, .. } if *told == reason => return None,
             Self::Broken {
-                restated: Some(last),
+                told,
+                restated: true,
                 ..
-            } if at.abs_diff(*last) < RESTATED.as_millis() => return None,
-            Self::Broken { since, .. } => (*since, Some(at)),
-            Self::Connecting | Self::Live => (at, None),
+            } if lately(told) => return None,
+            Self::Broken { since, .. } => (*since, true),
+            Self::Live {
+                mended: Some((since, told)),
+            } if lately(told) => (*since, false),
+            Self::Connecting | Self::Live { .. } => (at, false),
         };
         Some(Self::Broken {
             reason,
             since,
+            told: at,
             restated,
         })
+    }
+
+    /// How a watch standing so stands once its daemon has answered, or
+    /// none where it was live already and its pages are told nothing.
+    pub fn answered(&self) -> Option<Self> {
+        let mended = match self {
+            Self::Live { .. } => return None,
+            Self::Connecting => None,
+            Self::Broken { since, told, .. } => Some((*since, *told)),
+        };
+        Some(Self::Live { mended })
     }
 
     /// Whether it stands broken for `reason`.
@@ -83,7 +114,8 @@ mod tests {
         let broken = State::Broken {
             reason: "gone".to_owned(),
             since: 5,
-            restated: Some(9),
+            told: 9,
+            restated: true,
         };
         assert_eq!(
             broken.told(&json!(3)),
@@ -99,7 +131,7 @@ mod tests {
         let mut said = Vec::new();
         for (at, reason) in tries {
             let Some(reason) = reason else {
-                state = State::Live;
+                state = state.answered().unwrap_or(state);
                 continue;
             };
             if let Some(broken) = state.broken_for((*reason).to_owned(), *at) {
