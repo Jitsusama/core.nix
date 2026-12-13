@@ -12,15 +12,29 @@
 //! line was on screen long enough to read. A yes that finds its ask may
 //! no longer be served ends it there, its asker told why, where one
 //! refused for the screen or the line, or whose mark can't be left,
-//! leaves it waiting. The ask is read before the asks are held, so a
-//! yes goes on only where the ask then held is the one it read: its
-//! asker writes the folder, and could put another under its id in that
-//! while (a council, 2026-12-13). Where grants are made
+//! leaves it waiting. The ask is read before the asks are held, and its
+//! asker writes the folder, so it could put another under its id in
+//! that while. Each ask held is counted as it's taken in: a yes that
+//! finds another count under its id than when it began touches
+//! nothing and is told the ask changed; one that finds the same takes
+//! what it read as how the ask stands now, and goes on only where that
+//! is the ask held and the line its digest is of (a council,
+//! 2026-12-13). Where grants are made
 //! ([`Engine::with_grants`]), a yes also lets the same ask from any tree
 //! of its repository run for a week (grant.rs), each released at once,
 //! without a row. A yes taken leaves a mark
 //! beside the ask until it's answered, so an ask a restart cut off while
 //! it ran is ended rather than released twice.
+//!
+//! An answer says one of four states, which an asker reads by name:
+//! `ran`, with what came of the command; `failed`, after a yes and with
+//! nothing run, where the value wasn't read, the command couldn't be
+//! made or run, or the ask may no longer be served; `refused`, by
+//! Joel's own no, which says so, or else unseen, before any line
+//! reached him; and `ended`, unanswered in its ten minutes or cut off
+//! by a restart. So an ask found unservable at its yes is answered
+//! `failed`: answered `refused`, its session was told he saw nothing
+//! of an ask he had said yes to (a council, 2026-12-13).
 //!
 //! An ask from another machine has no tree here, so no yes to it lasts
 //! and none standing covers it: each is put to Joel, and only by a
@@ -36,6 +50,7 @@ use std::io::{Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -232,10 +247,9 @@ pub struct Setting {
 enum Unserved {
     /// Its file was taken away, as an asker that wants no answer does.
     Gone,
-    /// It may not be served any more, and why, in the session's words;
-    /// with it the ask that was judged, or none where its file is no
-    /// ask.
-    Withheld(Option<Box<Ask>>, String),
+    /// It may not be served any more, or its file is no ask, and why,
+    /// in the session's words.
+    Withheld(String),
 }
 
 /// The asks held, by id, and what to tell when they change.
@@ -243,6 +257,13 @@ pub struct Engine {
     setting: Setting,
     releaser: Box<dyn Releaser>,
     asks: Mutex<BTreeMap<String, Held>>,
+    /// How many asks were taken in, which each ask held is told as its
+    /// own count ([`Held::put`]). An ask taken away and another put
+    /// under its id is held anew, under another count; one written over
+    /// where it stands keeps its own. Two asks read alike can't say
+    /// which is the newer, and a yes that read one while the other was
+    /// put there has to know (a council, 2026-12-13).
+    puts: AtomicU64,
     /// The grants Joel's yeses made, where this engine makes them; each
     /// lock of them is taken after the asks', never before.
     grants: Option<Mutex<Grants>>,
@@ -267,6 +288,7 @@ impl Engine {
             setting,
             releaser,
             asks: Mutex::new(BTreeMap::new()),
+            puts: AtomicU64::new(0),
             grants: None,
             forge,
             changed: Mutex::new(changed),
@@ -329,10 +351,10 @@ impl Engine {
         let ask = match self.read(id) {
             Ok(ask) => ask,
             Err(_) if !self.ask_path(id).exists() => return Err(Unserved::Gone),
-            Err(why) => return Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
+            Err(why) => return Err(Unserved::Withheld(format!("not an ask: {why}"))),
         };
         if let Some(why) = self.refused(&ask) {
-            return Err(Unserved::Withheld(Some(Box::new(ask)), why));
+            return Err(Unserved::Withheld(why));
         }
         let tree = self.tree_of(&ask, self.now());
         Ok((ask, tree))
@@ -542,6 +564,7 @@ impl Engine {
                 tree,
                 state: State::Waiting,
                 since_ms: now,
+                put: self.puts.fetch_add(1, Ordering::Relaxed),
             };
             if one.tree.landed == Some(true) && self.mark(&id) {
                 self.release_by_grant(&mut one, now);
@@ -704,8 +727,15 @@ impl Engine {
         let id = id.to_owned();
         // The ask as it stands, and its tree, are read before the asks
         // are held, since its forge may be asked, and a slow one would
-        // hold every other answer up.
+        // hold every other answer up. Which ask is held is noted first,
+        // so that one put under the id since is known by its count.
+        let Some(before) = self.held().get(&id).map(|one| one.put) else {
+            return self.refusal("refused", "no such ask", "gone");
+        };
         let stands = self.stands(&id);
+        // The clock is read before the asks are held too, so that
+        // nothing it does is done under the hold.
+        let now_ms = self.now();
         let mut held = self.held();
         let Some(one) = held.get_mut(&id) else {
             return self.refusal("refused", "no such ask", "gone");
@@ -716,7 +746,6 @@ impl Engine {
         // An ask past its ten minutes is ended here, though tidy may not
         // have marked it yet: it runs when the daemon next wakes, on a
         // clock that stands still while the lid is shut.
-        let now_ms = self.now();
         if !one.ask.waits_at(now_ms) {
             one.state = State::Ended;
             one.since_ms = now_ms;
@@ -731,19 +760,27 @@ impl Engine {
             self.reading(&one.ask, Outcome::Locked, said);
             return self.refusal("refused", "the screen is locked", "locked");
         }
+        // The ask held was put under the id since the file was read, so
+        // nothing read is of it, whatever was read: it is the newer,
+        // and waits on, drawn again. Told by what was read alone, a
+        // file that was no ask ended it, one taken away had it told
+        // gone, and a stale digest wrote the older ask over it (a
+        // council, 2026-12-13).
+        if one.put != before {
+            let ask = one.ask.clone();
+            drop(held);
+            return self.moved(&ask, said);
+        }
+        // From here the ask held is the one held as the file was read,
+        // so what was read is how it stands now.
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
-            // The ask judged is no longer the one held, which nothing
-            // judged: it waits on, drawn again.
-            Err(Unserved::Withheld(Some(read), _)) if *read != one.ask => {
-                let ask = one.ask.clone();
-                drop(held);
-                return self.moved(&ask, said);
-            }
-            // Left waiting, it was told gone at each yes and its asker
-            // nothing until its ten minutes ended.
-            Err(Unserved::Withheld(_, why)) => {
+            // Left waiting, it was told gone or changed at each yes and
+            // its asker nothing until its ten minutes ended: so too an
+            // ask written over, where it stands, with one that may not
+            // be served.
+            Err(Unserved::Withheld(why)) => {
                 one.state = State::Failed {
                     why: WITHHELD.to_owned(),
                 };
@@ -753,20 +790,16 @@ impl Engine {
                 return self.withheld(&ask, &why, said);
             }
         };
+        // The yes is for another line than the ask as it stands draws,
+        // or the ask drawn was written over since, where it stood, in
+        // what no line shows: released, it ran a command and read an
+        // item no line he read had named. What was read is the newer,
+        // so it is held from here and drawn again.
         let digest = row::digest_lasting(&now, &tree, self.lasts(&now, &tree).as_deref());
-        if Some(digest.as_str()) != said["digest"].as_str() {
+        if Some(digest.as_str()) != said["digest"].as_str() || one.ask != now {
             let ask = one.ask.clone();
             one.ask = now;
             one.tree = tree;
-            drop(held);
-            return self.moved(&ask, said);
-        }
-        // The yes is for what was read, and the ask held is another,
-        // put under its id since: released, it ran a command and read
-        // an item no line he read had named. It is the newer of the
-        // two, so it stays held.
-        if one.ask != now {
-            let ask = one.ask.clone();
             drop(held);
             return self.moved(&ask, said);
         }

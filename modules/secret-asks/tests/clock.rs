@@ -3,7 +3,9 @@
 //! an ask's ten minutes and the tidy that would mark it ended, once what
 //! the releaser serves has changed under an ask already drawn, at a
 //! locked screen, and while another ask is put under the id of the one
-//! the yes is for.
+//! the yes is for (swapped/mod.rs).
+
+mod swapped;
 
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
@@ -45,6 +47,17 @@ const UNRUN: &str =
 /// asks are held.
 type Meanwhile = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
 
+/// Has what is set to happen `meanwhile` happen, once.
+fn happens(meanwhile: &Meanwhile) {
+    let meanwhile = meanwhile
+        .lock()
+        .expect("what happens meanwhile is held by a thread that failed")
+        .take();
+    if let Some(meanwhile) = meanwhile {
+        meanwhile();
+    }
+}
+
 /// A releaser that serves every ask until it's turned, and counts each
 /// value it reads.
 struct Counting {
@@ -59,14 +72,7 @@ impl Releaser for Counting {
     fn refused(&self, _: &Ask) -> Option<String> {
         // A yes asks this of the ask it read, with the asks not yet
         // held, so what is set to happen meanwhile happens here, once.
-        let meanwhile = self
-            .meanwhile
-            .lock()
-            .expect("what happens meanwhile is held by a thread that failed")
-            .take();
-        if let Some(meanwhile) = meanwhile {
-            meanwhile();
-        }
+        happens(&self.meanwhile);
         self.turned
             .load(Ordering::SeqCst)
             .then(|| TURNED.to_owned())
@@ -136,6 +142,9 @@ struct Stood {
     unmade: Arc<AtomicBool>,
     /// What happens once while the next yes reads its ask.
     meanwhile: Meanwhile,
+    /// What happens once as the clock is next read, which a yes does
+    /// with the asks not yet held, whatever its ask read as.
+    at_clock: Meanwhile,
 }
 
 impl Stood {
@@ -154,9 +163,11 @@ impl Stood {
         let locked = Arc::new(AtomicBool::new(false));
         let unmade = Arc::new(AtomicBool::new(false));
         let meanwhile: Meanwhile = Arc::new(Mutex::new(None));
+        let at_clock: Meanwhile = Arc::new(Mutex::new(None));
         let now = Arc::new(AtomicI64::new(engine::now_ms()));
         let (changed, heard) = mpsc::channel();
         let clock = Arc::clone(&now);
+        let read_at = Arc::clone(&at_clock);
         let engine = Arc::new(
             Engine::new(
                 Setting {
@@ -179,7 +190,10 @@ impl Stood {
                 }),
                 changed,
             )
-            .with_clock(move || clock.load(Ordering::SeqCst)),
+            .with_clock(move || {
+                happens(&read_at);
+                clock.load(Ordering::SeqCst)
+            }),
         );
         let id = put_up(&folder);
         // Now on the clock is after the ask was put up, as it is for a daemon.
@@ -198,38 +212,8 @@ impl Stood {
             locked,
             unmade,
             meanwhile,
+            at_clock,
         }
-    }
-
-    /// Has another ask put under this one's id while the next yes reads
-    /// it: the file taken away and seen gone, then one written there
-    /// that asks for another reason, and seen; and only then, where
-    /// `turning`, the releaser turned, so the ask the yes read is the
-    /// one it serves no more. Answers the second ask's reason.
-    fn swapped_meanwhile(&self, turning: bool) -> &'static str {
-        let other = "To try another.";
-        let file = self.file();
-        let first = std::fs::read_to_string(&file).expect("the ask reads");
-        let second = first.replace("To try the line.", other);
-        assert_ne!(
-            first, second,
-            "the ask's file doesn't hold its why as it was written"
-        );
-        let engine = Arc::clone(&self.engine);
-        let turned = Arc::clone(&self.turned);
-        let swap = move || {
-            std::fs::remove_file(&file).expect("the first ask is taken away");
-            engine.look();
-            std::fs::write(&file, second).expect("another ask is written under its id");
-            engine.look();
-            turned.store(turning, Ordering::SeqCst);
-        };
-        *self
-            .meanwhile
-            .lock()
-            .expect("what happens meanwhile is held by a thread that failed") =
-            Some(Box::new(swap));
-        other
     }
 
     /// The ask's row as it stands.
@@ -548,11 +532,12 @@ fn a_yes_whose_mark_cant_be_left_says_it_failed_and_the_ask_waits_on() {
 }
 
 #[test]
-fn a_yes_at_a_locked_screen_ends_no_ask_whatever_it_would_have_come_to() {
+fn a_yes_at_a_locked_screen_ends_no_ask_still_in_its_ten_minutes() {
     // No yes is taken at a locked screen: one that ended an ask there
     // wrote its asker an answer on a key nobody at the desk pressed.
     // Only the order release asks in holds that, and no case held the
-    // order (a council, 2026-12-13).
+    // order (a council, 2026-12-13). An ask past its ten minutes is
+    // another matter: the clock ends it before the lock is asked.
     let stood = Stood::with_an_ask("locked");
     let yes = stood.yes();
     stood.turned.store(true, Ordering::SeqCst);
@@ -628,64 +613,6 @@ fn a_yes_whose_command_cant_be_made_says_fixed_words_on_his_row() {
     assert!(
         !answered.contains(VALUE),
         "the value reached the answer: {answered}"
-    );
-}
-
-#[test]
-fn a_yes_for_one_ask_releases_no_other_put_under_its_id_meanwhile() {
-    // A yes's ask is read before the asks are held, since its tree may
-    // be slow to read, and its asker writes the folder. An ask taken
-    // away and another written under its id in that while was the one
-    // held when the yes was taken, and was released on a yes given to
-    // the first's line (a council, 2026-12-13).
-    let stood = Stood::with_an_ask("swapped");
-    let yes = stood.yes();
-    let other = stood.swapped_meanwhile(false);
-    let answer = stood.engine.release(&yes);
-    assert_eq!(
-        answer["error"]["code"], "changed",
-        "a yes for an ask, with another put under its id as it was read: {answer}"
-    );
-    let row = stood.row();
-    assert!(
-        row["state"] == "waiting" && row.to_string().contains(other),
-        "the row doesn't draw the ask now held, waiting: {row}"
-    );
-    let told = stood.read_nothing();
-    assert!(
-        told.contains("ASK_OUTCOME=changed\n"),
-        "the journal isn't told the yes met a changed ask: {told}"
-    );
-    assert_eq!(
-        stood.answered(),
-        "",
-        "an answer was written for an ask nobody said yes to"
-    );
-}
-
-#[test]
-fn a_yes_ends_no_other_ask_put_under_its_id_for_what_the_first_was_refused() {
-    // The same while, with the ask the yes read one that may no longer
-    // be served: the ask then held is another, which nothing judged.
-    let stood = Stood::with_an_ask("swapped-turned");
-    let yes = stood.yes();
-    let other = stood.swapped_meanwhile(true);
-    let answer = stood.engine.release(&yes);
-    assert_eq!(
-        answer["error"]["code"], "changed",
-        "a yes for an ask no longer served, with another put under its id as it was read: \
-         {answer}"
-    );
-    let row = stood.row();
-    assert!(
-        row["state"] == "waiting" && row.to_string().contains(other),
-        "the row doesn't draw the ask now held, waiting: {row}"
-    );
-    stood.read_nothing();
-    assert_eq!(
-        stood.answered(),
-        "",
-        "an answer was written for an ask nobody judged"
     );
 }
 
