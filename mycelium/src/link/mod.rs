@@ -41513,7 +41513,7 @@ mod tests {
         assert_eq!(
             answers,
             BTreeMap::from([
-                (1, Err(UNPROVEN_SIBLING.to_owned())),
+                (1, Err(unproven_sibling(KEYLESS))),
                 (2, refused("takes no steers from")),
                 (3, refused("updates nothing for")),
                 (5, refused("carries nothing for")),
@@ -41594,10 +41594,27 @@ mod tests {
         );
     }
 
-    /// What skiff, a room, answers a start asked by tern, a room no
-    /// pinned key proved to it.
-    const UNPROVEN_SIBLING: &str =
-        "skiff starts nothing for tern, a worker no pinned key proved to it";
+    /// What skiff answers a start asked by tern, a worker beside it
+    /// that no pinned key proved, where `wants` is the proof wanting:
+    /// it closes by what a session that meets it tells, as a run
+    /// refused for want of that proof does.
+    fn unproven_sibling(wants: &str) -> String {
+        format!(
+            "skiff starts nothing for tern, a worker no pinned key proved to it: {wants}: \
+             {NO_WORKERS}skiff holds nothing that proves tern"
+        )
+    }
+
+    /// The proof wanting of tern where no key pinned to its name let
+    /// its link in, and skiff's dial of it, where skiff dialled, is
+    /// neither a line of its SSH file's nor over a way a program keeps.
+    const KEYLESS: &str = "no key skiff's key file pins to tern's name let this link in, and \
+        it is no link skiff dialled by a line of its SSH file";
+
+    /// The proof wanting of tern where skiff dialled it by a
+    /// provider's program.
+    const BY_A_PROGRAM: &str = "skiff dialled tern by a provider's program, which proves no \
+        worker beside it, as a link tern dials by a key skiff's key file pins to its name would";
 
     /// What skiff, a room, answers a start tern asks it marked as the
     /// person's carry, and what skiff's node was asked to start, if it
@@ -43753,7 +43770,7 @@ mod tests {
             a_start_asked_of_a_room(member("skiff"), |end| end, (true, false)).await;
         assert_eq!(
             reply,
-            Err(UNPROVEN_SIBLING.to_owned()),
+            Err(unproven_sibling(KEYLESS)),
             "a sibling no pinned key proved is refused, and told why"
         );
         assert!(relayed.is_none(), "and its node is asked nothing");
@@ -43776,11 +43793,12 @@ mod tests {
         // the SSH file: by the way it keeps, by the machine it releases,
         // or by both.
         let a_programs = [
-            (false, Some("a provider's")),
-            (true, None),
-            (true, Some("a provider's")),
+            (false, Some("a provider's"), BY_A_PROGRAM),
+            (true, None, KEYLESS),
+            (true, Some("a provider's"), BY_A_PROGRAM),
+            (false, Some("provider tern"), BY_A_PROGRAM),
         ];
-        for (releases, way) in a_programs {
+        for (releases, way, wants) in a_programs {
             let made = move |end| Connection {
                 releases,
                 way: way.map(str::to_owned),
@@ -43790,7 +43808,7 @@ mod tests {
                 a_start_asked_of_a_room(member("skiff"), made, (true, false)).await;
             assert_eq!(
                 reply,
-                Err(UNPROVEN_SIBLING.to_owned()),
+                Err(unproven_sibling(wants)),
                 "a way that is no line of the SSH file proves no sibling \
                  (releases: {releases}, over: {way:?})"
             );
