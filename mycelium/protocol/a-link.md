@@ -4505,8 +4505,12 @@ Three seams shape a link:
   sayer lived, where its link was told of the line before the
   presence. One is not said again where, of the worker's living sessions
   as it last read them, only ones it leaves this end untold of answer to
-  its sender's name: those past the most it tells another worker. Lines
-  said again go at most 200 between two keeps, and the
+  its sender's name: those past the most it tells another worker. That
+  holds once the worker has heard this end a worker. One said while
+  this end had yet to say its machine, or was held by its reach, is
+  said again whoever answers to its name: the end's next word says
+  which of them it is told. Lines said again go at most 200 between
+  two keeps, and the
   worker's log says how many went so. Each goes as it did the first
   time, and the worker judges it no more. This end judges it
   afresh, so one let go here at its two minutes is taken then. One
