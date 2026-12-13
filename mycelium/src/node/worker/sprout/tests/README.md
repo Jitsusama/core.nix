@@ -180,7 +180,11 @@ to an area, each a module of `tests.rs` that shares its helpers:
   start whose work tolerates it; and a sprout that says every key no
   toleration lifts is refused in the words of one that says none.
   The log's line of each says the keys it said, each in quotes,
-  taken or refused, and no word of that for one that said none.
+  taken or refused, and no word of that for one that said none. A
+  sprout naming 33 taints, or one in 65 characters, is refused in
+  words that end on the call, the count judged first, asking no
+  machine and saying no line; one naming 32, the first in 64
+  characters, is taken and its start tolerates each whole.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the
