@@ -500,16 +500,28 @@ since, so a command named for either could start within less than
 the hold's session runs in. And it is refused unless the command is
 pi reopening a session and nothing more: `pi`, named bare,
 `--session` and the session's bare id, of letters, digits, `-` and
-`_` and opening with no `-`, then any number of `--model`,
+`_` and opening with no `-`, or its record's whole path, a word
+that opens with `/`, ends `.jsonl` after a name, and is of letters,
+digits and `-_./` with neither `..` nor `//`, then any number of
+`--model`,
 `--models`, `--provider` and `--thinking`, each with one word: a
 name of letters, digits and `._-/:` that opens with none of `-`,
 `/` and `.` and holds neither `..` nor `//`, or after `--models`
 such names parted by `,`, each of which may hold `*`. What the
 hold starts within was chosen for pi, and the node can't hold the
 asker to the hold's own pi, so a named `sh -c`, an `env` before it,
-pi by a path, a session by its log's path, a prompt, `-e` and `-a`
+pi by a path, a prompt, `-e` and `-a`
 are each refused, whatever the hold's record says it runs: a
-sprout's or a harness's spawn opens with `sh` or `env`. Which
+sprout's or a harness's spawn opens with `sh` or `env`. A record's
+whole path is taken from 13 December 2026 for what pi does with one
+today, and by no promise of the node's: pi 1.5.2, given the id of a
+session whose record lies under another folder than the one it
+begins in, asks at its terminal whether to fork it there, which a
+hold nobody is at never answers, and given a path it asks nothing
+and opens that file. The node reads nothing at the path: neither
+that a file stands there, that it is a record, nor whose, so two
+programs may be begun on one record. Whether a pi so begun works in
+the record's folder or in the hold's is not read here. Which
 session and which model it names are its asker's choice: the node
 holds neither to the hold's own, though what is named decides
 whether the hold is marked (`StartedOwn`, below).
@@ -649,8 +661,15 @@ became of the naming after: refused as no command of pi's, written, or taken bac
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
-session's bare id, then each of `--model`, `--models`, `--provider`
-and `--thinking` at most once, each with one word. It is what a
+session's bare id or its record's whole path, then each of
+`--model`, `--models`, `--provider`
+and `--thinking` at most once, each with one word. A path names the
+session its file's name ends in after its last `_`, as pi writes
+`<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
+the command a hold keeps is read so too: the hold's own session
+named by its id or by its record's path is one session, whichever
+the hold began by. Until 13 December 2026 a hold begun by a path
+had no session of its own to a naming by id. It is what a
 room's seat names as its harness starts it again, and until
 9 December 2026 it marked the hold as any naming did, so every seat
 started again so was told of no asker for good. A hold's own
