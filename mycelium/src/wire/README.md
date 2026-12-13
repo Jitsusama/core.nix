@@ -4,6 +4,8 @@ What `../wire.rs` keeps apart from itself for its length:
 
 - `acts.rs`: a named act as it is asked at the socket, and the act a
   run is between nodes.
+- `agent_machines.rs`: the machines made for agents to share, as a
+  socket is asked of them and answers by the word they are to have.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
