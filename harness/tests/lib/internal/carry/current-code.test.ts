@@ -88,6 +88,23 @@ describe("a carry from code its install has left", () => {
 		expect(why).toBe(refusal(OLD, 16, LATEST));
 	});
 
+	// A marker is swept with its version, and can be while it is read.
+	it("dates the leaving by the markers it can read, past one that leads nowhere", () => {
+		const root = install({
+			versions: {
+				[`versions/${OLD}`]: minutes(3000),
+				[`versions/${LATEST}`]: minutes(1000),
+			},
+			current: `versions/${LATEST}`,
+			retired: { [OLD]: BEHIND_FOR_MS + minutes(1) },
+		});
+		symlinkSync(join(root, "swept"), join(root, "retired", `${OLD}+1`));
+
+		const why = behindItsInstall(join(root, "versions", OLD), NOW);
+
+		expect(why).toBe(refusal(OLD, 16, LATEST));
+	});
+
 	// Review of #2355, F4 and its kin: a version is made long before it is
 	// made current, and a copy can keep its times, so only the install's
 	// own record of the move says when it left the one a session runs.

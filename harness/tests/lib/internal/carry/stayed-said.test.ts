@@ -119,4 +119,34 @@ describe("a carry's trees that stayed, said on standard error", () => {
 			"carry: s-1: Carried to skiff, but this tree stays here: /home/joel/src/a: the done file of odd carry: s-2: forged couldn't be read\n",
 		]);
 	});
+
+	// A machine's name is whatever a carry was asked to go to.
+	it("write the machine's name on one line, so it forges no line", () => {
+		const lines: string[] = [];
+		vi.spyOn(process.stderr, "write").mockImplementation((text) => {
+			lines.push(String(text));
+			return true;
+		});
+
+		saidUnseen("carry", "s-1", "skiff\ncarry: s-2: forged", [
+			{ path: "/home/joel/src/a", why: "it is gone" },
+		]);
+
+		expect(lines).toEqual([
+			"carry: s-1: Carried to skiff carry: s-2: forged, but this tree stays here: /home/joel/src/a: it is gone\n",
+		]);
+	});
+
+	// The carry went: a write that throws is no reason to say it
+	// didn't, and the trees after the first are still tried.
+	it("go on where a write to standard error throws, trying each tree", () => {
+		let tried = 0;
+		vi.spyOn(process.stderr, "write").mockImplementation(() => {
+			tried += 1;
+			throw new Error("write EPIPE");
+		});
+
+		expect(() => saidUnseen("carry", "s-1", "skiff", STAYED)).not.toThrow();
+		expect(tried, "a line a tree was tried").toBe(2);
+	});
 });
