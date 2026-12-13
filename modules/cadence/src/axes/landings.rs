@@ -38,7 +38,7 @@ use crate::records::{self, Look};
 use crate::{DAY, command};
 pub use mirror::{
     IN_CORE, commit_of, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at,
-    installed_from,
+    installed_from, is_rev,
 };
 
 /// How many days back the changes and the bill are read: the newest
@@ -97,7 +97,8 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     let ((main, beside), reverts, journal) = side_by_side(
         || {
             let main = core_main(folder, now);
-            let beside = mirror::by_install_alone(folder, &harness_mirror(), now);
+            let first = || mirror::first_move(now);
+            let beside = mirror::by_install_alone(folder, &harness_mirror(), now, first);
             (main, beside)
         },
         || {

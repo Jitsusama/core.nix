@@ -7,7 +7,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
-use super::super::running::{NOT_FETCHED, NOT_TURNED};
+use super::super::running::{LASTING, NOT_FETCHED, NOT_TURNED, UNSEEN};
 use super::super::{Named, named_in};
 use super::*;
 
@@ -2078,6 +2078,15 @@ fn a_hold_no_reading_mends_lasts_and_one_a_reading_mends_passes() {
         assert!(
             held_for_good(&lasting) && held_unseen(&lasting),
             "a hold no reading mends passed: {lasting}"
+        );
+    }
+    // A hold that lasts closes its owner's ask, and only one said as
+    // the hour's own blindness is never put to them again, so one worded
+    // otherwise would be closed and filed anew every hour.
+    for lasting in LASTING {
+        assert!(
+            lasting.starts_with(UNSEEN),
+            "a hold that lasts isn't said as the hour's own: {lasting}"
         );
     }
     for passing in [

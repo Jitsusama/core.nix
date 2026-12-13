@@ -59,10 +59,11 @@ fn held(
 
 /// Why a judging holds each of `changes`, as [`held`] judges them, on
 /// a machine running the pi `hosts` and no conversation, and
-/// the first installs it keeps: the judging is given the hosts, so it
-/// reads none of this machine's.
+/// the first installs it keeps, having kept `firsts` from the hour
+/// before: the judging is given the hosts, so it reads none of this
+/// machine's.
 fn held_with(
-    hosts: &[Host],
+    (hosts, firsts): (&[Host], &[(&str, i64)]),
     changes: &[Named],
     core: (&Path, Option<&str>),
     mirror: (&Path, &str),
@@ -74,7 +75,10 @@ fn held_with(
         switches: "",
         revs: &revs,
         folder: kept.path(),
-        firsts: BTreeMap::new(),
+        firsts: firsts
+            .iter()
+            .map(|(key, at)| ((*key).to_owned(), *at))
+            .collect(),
         now_firsts: std::cell::RefCell::default(),
         in_core: std::cell::OnceCell::new(),
         installed_in_core: std::cell::OnceCell::new(),
@@ -136,6 +140,15 @@ fn a_core_change_to_the_harness_runs_by_the_install_whatever_the_switch_carries(
         "a change to the harness alone waited on a switch, or one to the rest of core ran \
          by the install"
     );
+    // An install git can't say whose it is, is asked nothing more of.
+    assert_eq!(
+        held(&all, (&core, head), (&root.path().join("nowhere"), head)),
+        BTreeMap::from([
+            (change("core", 1), REV_UNREAD),
+            (change("core", 3), REV_UNREAD),
+        ]),
+        "a core change to the harness was judged on by a mirror git couldn't read"
+    );
 }
 
 /// The program's path, which no test drove whole: a core change to a
@@ -175,7 +188,7 @@ fn a_core_change_to_the_hosts_program_waits_on_the_hosts_by_the_install() {
     let all = [change("core", 1), change("core", 2), change("core", 3)];
     let at = (core.as_path(), Some(merges[2].as_str()));
     let (whys, firsts) = held_with(
-        &[host(None, Some(now - 3600))],
+        (&[host(None, Some(now - 3600))], &[]),
         &all,
         at,
         (&mirror, installed),
@@ -196,7 +209,7 @@ fn a_core_change_to_the_hosts_program_waits_on_the_hosts_by_the_install() {
         "the install that first carried a core change wasn't kept as core's: {firsts:?}"
     );
     let (whys, _) = held_with(
-        &[host(None, Some(now + 3600))],
+        (&[host(None, Some(now + 3600))], &[]),
         &all[..1],
         at,
         (&mirror, installed),
@@ -225,7 +238,7 @@ fn a_core_change_to_the_harness_alone_runs_by_the_install_with_no_switch_read() 
         ],
     );
     let all = [change("core", 1), change("core", 2), change("core", 3)];
-    let (whys, _) = held_with(&[], &all, (&core, None), (&core, &merges[2]));
+    let (whys, _) = held_with((&[], &[]), &all, (&core, None), (&core, &merges[2]));
     let unseen = Some("cadence can't see what runs here");
     assert_eq!(
         whys,
@@ -323,7 +336,7 @@ fn an_old_harness_change_runs_once_the_install_is_cores() {
     let old = [change("harness", 1)];
     let at = (core.as_path(), Some(installed));
     let (whys, firsts) = held_with(
-        &[host(None, Some(now - 3600))],
+        (&[host(None, Some(now - 3600))], &[]),
         &old,
         at,
         (&mirror, installed),
@@ -341,7 +354,7 @@ fn an_old_harness_change_runs_once_the_install_is_cores() {
         "the install that first carried an old harness change wasn't kept: {firsts:?}"
     );
     let (whys, _) = held_with(
-        &[host(None, Some(now + 3600))],
+        (&[host(None, Some(now + 3600))], &[]),
         &old,
         at,
         (&mirror, installed),
@@ -351,5 +364,74 @@ fn an_old_harness_change_runs_once_the_install_is_cores() {
         [None],
         "an old harness change was held for good where the install, a commit of core's, \
          carries it"
+    );
+}
+
+/// The time an hour kept for an old harness change's first install holds
+/// through a move from one of core's commits to another, each carrying
+/// it, and is let go where his install left a version of the old
+/// repository since, which can't be asked whether it carried it.
+#[test]
+fn an_old_harness_changes_first_install_is_kept_only_through_cores_versions() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let (core, merges) = merged(
+        root.path(),
+        "core",
+        &PROGRAM,
+        &[&["harness/docs/a.md"], &["harness/docs/b.md"]],
+    );
+    let (own, olds) = merged(root.path(), "own", &[("docs/x.md", "")], &[&["docs/y.md"]]);
+    let mirror = root.path().join("pi/mirror.git");
+    std::fs::create_dir_all(root.path().join("pi/retired")).expect("the marks' folder");
+    std::fs::create_dir_all(&mirror).expect("the mirror's folder");
+    git(&mirror, &["init", "-q", "--bare", "-b", "main"]);
+    git(
+        &mirror,
+        &["fetch", "-q", &core.to_string_lossy(), "main:main"],
+    );
+    git(
+        &mirror,
+        &["fetch", "-q", &own.to_string_lossy(), "main:old"],
+    );
+    let installed = merges[1].as_str();
+    std::os::unix::fs::symlink(
+        format!("versions/{installed}"),
+        root.path().join("pi/current"),
+    )
+    .expect("the install's link");
+    let now = jiff::Timestamp::now().as_second();
+    let old = [change("harness", 1)];
+    // A host started an hour ago, since the first install kept, two
+    // hours ago, and before his install's last move, as the test runs.
+    let judged = || {
+        held_with(
+            (
+                &[host(None, Some(now - 3600))],
+                &[("harness #1", now - 7200)],
+            ),
+            &old,
+            (core.as_path(), Some(installed)),
+            (&mirror, installed),
+        )
+    };
+    let left = |commit: &str| {
+        std::fs::write(root.path().join("pi/retired").join(commit), "").expect("a mark laid");
+    };
+    left(&merges[0]);
+    let (whys, firsts) = judged();
+    assert_eq!(
+        (whys, firsts.get("harness #1")),
+        (vec![None], Some(&(now - 7200))),
+        "a first install kept was let go at a move between two of core's commits, so a \
+         host started since it was held"
+    );
+    left(&olds[0]);
+    let (whys, firsts) = judged();
+    assert!(
+        whys == [Some(
+            "a pi host or conversation runs the harness from before it"
+        )] && firsts.get("harness #1").is_some_and(|at| *at > now - 60),
+        "a first install kept through a version of the old repository, which can't be \
+         asked whether it carried the change, was trusted: {whys:?}, {firsts:?}"
     );
 }

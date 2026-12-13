@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::{Checkouts, Named, main_of, merged_numbers};
-use crate::axes::landings;
+use crate::axes::landings::{self, is_rev};
 use crate::{command, unasked, write_whole};
 pub use resumed::{hosts_resumed, hosts_started};
 
@@ -56,7 +56,10 @@ const LOADS_UNSEEN: &str = "cadence can't tell what a pi host loads";
 /// which no fetch of this mirror and no owner of the change brings
 /// about. It is read from the revision installed, not the mirror's main,
 /// which turns at a fetch while a version from core may wait hours to
-/// build, or fail to.
+/// build, or fail to. It is said only while the mirror still holds the
+/// commit installed: pi-packages' fetch prunes the old repository's
+/// refs, and once git drops that commit the hold is `REV_UNREAD`, the
+/// hour's own still, and passing.
 pub(super) const NOT_TURNED: &str =
     "cadence can't see it installed until the harness installs from core";
 
@@ -339,8 +342,12 @@ impl Judging<'_> {
         // Neither is the owner's to mend, so neither is asked of them: an
         // install that isn't core's can hold no merge of core's, and a
         // mirror that lacks this one holds it at its next fetch.
-        if self.installs_core() == Some(false) {
-            return Some(NOT_TURNED);
+        // Nor is a revision git can't say whose it is: asked on, an old
+        // one would read as one that doesn't carry the merge, its owner's.
+        match self.installs_core() {
+            Some(false) => return Some(NOT_TURNED),
+            None if self.harness_rev().is_some() => return Some(REV_UNREAD),
+            _ => {}
         }
         if self.harness_rev().is_some() && !at.is_some_and(|at| holds(at, sha)) {
             return Some(NOT_FETCHED);
@@ -359,18 +366,28 @@ impl Judging<'_> {
     /// Why `change`, of the harness's own repository, doesn't run yet, if
     /// it doesn't, once the mirror's main is core's, where its merge can
     /// be found no more. Core's folder was brought in as that repository's
-    /// last main, tree for tree (core #10398), so an install that is a
-    /// commit of core's carries the change, whichever it was. What it
-    /// changed can't be read, so it may have reached the hosts' program,
-    /// and waits on each host and conversation started before the
-    /// harness first installed from core, as a change to a program cadence
-    /// can't follow does.
+    /// last main, tree for tree (core #10398 holds the tree of its
+    /// 793d6d2e, its main still at 11:24Z on 13 December), so an install
+    /// that is a commit of core's carries the change, whichever it was;
+    /// a merge that repository took after would read as carried too,
+    /// though core's folder lacks it.
+    ///
+    /// What it changed can't be read, so it may have reached the hosts'
+    /// program, and waits on each host and conversation started before
+    /// an install from core, as a change to a program cadence can't
+    /// follow does: the one standing when an hour first judges it so,
+    /// kept from then. A time kept from before the turn is let go, since
+    /// no version of the old repository can be asked whether it carried
+    /// a merge that can't be found, so a host that started on one that
+    /// did is held until it next starts. Until the install is core's the
+    /// change is held as the hour's own, though the install may carry
+    /// it: the old history is read no more once main isn't its.
     fn brought_in(&self, change: &Named) -> Option<&'static str> {
         let (Some(mirror), Some(rev)) = (self.mirror(), self.harness_rev()) else {
             return Some("cadence can't see what runs here");
         };
         match self.installs_core() {
-            None => return Some("cadence can't find the revision running here"),
+            None => return Some(REV_UNREAD),
             Some(false) => return Some(NOT_TURNED),
             Some(true) => {}
         }
@@ -491,6 +508,11 @@ fn keep_changed<T: serde::Serialize + PartialEq>(at: &Path, was: &T, now: &T, wh
         eprintln!("cadence: keeping {what} in {}: {error}", at.display());
     }
 }
+
+/// Why a change is held open when git can't read the revision running
+/// here, or say whose it is: a fetch or a quieter hour mends it, not the
+/// change's owner.
+const REV_UNREAD: &str = "cadence can't find the revision running here";
 
 /// Why a change merged here is held open when no merge of it is on main.
 const UNFOUND: &str = "cadence can't find its merge";
@@ -625,7 +647,7 @@ fn judge(
         return Some(UNFOUND);
     };
     match carries(sha, rev) {
-        None => return Some("cadence can't find the revision running here"),
+        None => return Some(REV_UNREAD),
         Some(false) if repo == "harness" => return Some(NOT_CARRIED),
         Some(false) => return Some("the last switch doesn't carry it"),
         Some(true) => {}
@@ -745,12 +767,6 @@ fn hosts_lack(
     None
 }
 
-/// Whether `text` is a commit's name git can only read as one: hex, at
-/// least seven long, so nothing from a state file reaches git as an option.
-fn is_rev(text: &str) -> bool {
-    (7..=40).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
 /// The revision running here of each repository cadence follows: the last
 /// switch's, while the system it built still runs, each that core pins, and
 /// the harness installed.
@@ -841,7 +857,7 @@ fn first_switched(switches: &str, carries: impl Fn(&str) -> bool) -> Option<i64>
 /// `current` points at, less the `+<seconds>` a rebuild of the same commit
 /// adds.
 fn installed() -> Option<String> {
-    landings::installed_from(&landings::harness_mirror()).filter(|name| is_rev(name))
+    landings::installed_from(&landings::harness_mirror())
 }
 
 /// `merge_of`, only where `judge` reads it, since a merge that isn't found

@@ -55,6 +55,14 @@ pub fn in_core_at(mirror: &Path, rev: &str) -> Option<bool> {
     Some(held.split_whitespace().nth(1) == Some("tree"))
 }
 
+/// Whether `text` is a commit's name git can only read as one: hex, at
+/// least seven long, so nothing from a link or a state file reaches git
+/// as an option, or as the name of a branch or of another revision.
+#[must_use]
+pub fn is_rev(text: &str) -> bool {
+    (7..=40).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The commit a version's folder, or its mark, is named by: pi-packages
 /// names a rebuild of the same commit `<commit>+<seconds>`.
 #[must_use]
@@ -63,11 +71,13 @@ pub fn commit_of(folder: &str) -> &str {
 }
 
 /// The harness's commit installed from the mirror at `mirror`, as the
-/// name of the version pi-packages' `current`, beside it, points at.
+/// name of the version pi-packages' `current`, beside it, points at,
+/// where that names a commit ([`is_rev`]).
 #[must_use]
 pub fn installed_from(mirror: &Path) -> Option<String> {
     let current = std::fs::read_link(mirror.parent()?.join("current")).ok()?;
-    Some(commit_of(&current.file_name()?.to_string_lossy()).to_owned())
+    let name = commit_of(&current.file_name()?.to_string_lossy()).to_owned();
+    is_rev(&name).then_some(name)
 }
 
 /// What of the main at `mirror` is the harness's, as [`main_of`] takes
@@ -97,18 +107,42 @@ pub fn harness_of_core(folder: &Path, now: i64) -> String {
 /// as long as the first version from core fails to build, so each stays
 /// a core change an update brought, as it was counted before, rather
 /// than being counted by neither; the mirror's main says nothing of it,
-/// turning to core's at a fetch, before the install moves. Where git
-/// can't say which merges they are, each stays core's too, and the
-/// hour's log says so, since his install's move may then count it again.
-pub(super) fn by_install_alone(folder: &Path, harness: &Path, now: i64) -> BTreeSet<String> {
-    let installed = installed_from(harness);
-    if installed.and_then(|rev| in_core_at(harness, &rev)) != Some(true) {
+/// turning to core's at a fetch, before the install moves. Nor is one
+/// merged before `first`, his install's first move in the days read,
+/// which the harness's side counts nothing before ([`super::reached`]):
+/// that move is often the turn itself, the old repository taking no more
+/// merges, and each merge to the folder before it was counted as core's
+/// on its day. Where git can't say whose commit his install is, or which
+/// merges moved the folder alone, each stays core's too, and the hour's
+/// log says so, since his install's move may then count it again.
+pub(super) fn by_install_alone(
+    folder: &Path,
+    harness: &Path,
+    now: i64,
+    first: impl FnOnce() -> Option<i64>,
+) -> BTreeSet<String> {
+    let Some(installed) = installed_from(harness) else {
         return BTreeSet::new();
+    };
+    match in_core_at(harness, &installed) {
+        Some(true) => {}
+        Some(false) => return BTreeSet::new(),
+        None => {
+            eprintln!(
+                "cadence: can't tell whether his install, {installed}, is a commit of \
+                 core's, so each of core's merges to the harness alone counts as a core \
+                 change, and again when his install moves past it"
+            );
+            return BTreeSet::new();
+        }
     }
+    let Some(first) = first() else {
+        return BTreeSet::new();
+    };
     let core = folder.join("core.git");
     let inside = main_read(&core, now, &[IN_CORE]);
     let outside = main_read(&core, now, &[&outside()]);
-    harness_alone(inside.as_deref(), outside.as_deref()).unwrap_or_else(|| {
+    harness_alone(inside.as_deref(), outside.as_deref(), first).unwrap_or_else(|| {
         eprintln!(
             "cadence: can't read which of core's merges moved the harness alone, so each \
              counts as a core change, and again when his install moves past it"
@@ -125,21 +159,52 @@ fn commits(log: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The merges that moved the harness's folder alone: those of the log
-/// `inside` it that the log `outside` it lacks. An update brings a
-/// session none of the folder, so each reaches him as a harness change,
-/// at his install's move, and is no core change an update brought. A
-/// merge that moved nothing is in neither log, and so stays core's.
-/// `None` where git couldn't give either log: with one alone, every merge
-/// to the folder, or none, would read as the harness's alone.
-fn harness_alone(inside: Option<&str>, outside: Option<&str>) -> Option<BTreeSet<String>> {
+/// The merges that moved the harness's folder alone, at or after
+/// `first`: those of the log `inside` it that the log `outside` it
+/// lacks. An update brings a session none of the folder, so each reaches
+/// him as a harness change, at his install's move, and is no core change
+/// an update brought. A merge that moved nothing is in neither log, and
+/// so stays core's. `None` where git couldn't give either log: with one
+/// alone, every merge to the folder, or none, would read as the
+/// harness's alone.
+fn harness_alone(
+    inside: Option<&str>,
+    outside: Option<&str>,
+    first: i64,
+) -> Option<BTreeSet<String>> {
     let outside = commits(outside?);
-    Some(
-        commits(inside?)
-            .into_iter()
-            .filter(|sha| !outside.contains(sha))
-            .collect(),
+    let alone = inside?.lines().filter_map(|line| {
+        let mut words = line.splitn(3, ' ');
+        let sha = words.next()?;
+        let at: i64 = words.next()?.parse().ok()?;
+        (at >= first && !outside.contains(sha)).then(|| sha.to_owned())
+    });
+    Some(alone.collect())
+}
+
+/// pi-packages' journal of the moves of his install over the days read
+/// to `now`, as [`moves`] reads it.
+fn moved(now: i64) -> String {
+    let since = format!("--since=@{}", now - DAYS * DAY);
+    command(
+        "journalctl",
+        &[
+            "--user",
+            "-t",
+            "pi-packages",
+            &since,
+            "-o",
+            "short-unix",
+            "--no-pager",
+            "--grep=agentic-harness.pi: moved from",
+        ],
     )
+    .unwrap_or_default()
+}
+
+/// When his install first moved in the days read to `now`, if it did.
+pub(super) fn first_move(now: i64) -> Option<i64> {
+    moves(&moved(now)).iter().map(|look| look.at).min()
 }
 
 /// The merges that moved the harness's folder and the rest of core too:
@@ -213,26 +278,8 @@ fn gathered(mirror: &Path, now: i64) -> Sources {
         }
         command("git", &args).unwrap_or_default()
     };
-    let (merges, reverts, journal) = side_by_side(
-        || merges_of(mirror, now, only),
-        reverts,
-        || {
-            command(
-                "journalctl",
-                &[
-                    "--user",
-                    "-t",
-                    "pi-packages",
-                    &since,
-                    "-o",
-                    "short-unix",
-                    "--no-pager",
-                    "--grep=agentic-harness.pi: moved from",
-                ],
-            )
-            .unwrap_or_default()
-        },
-    );
+    let (merges, reverts, journal) =
+        side_by_side(|| merges_of(mirror, now, only), reverts, || moved(now));
     let Some((main, beside)) = merges else {
         return unread("which of main's merges moved the harness");
     };
@@ -478,16 +525,17 @@ pub(crate) mod tests {
             std::os::unix::fs::symlink(format!("versions/{commit}+1794478400"), link)
                 .expect("the install's link");
         };
+        let always = || Some(0);
         install(&olds[0]);
         assert_eq!(
-            by_install_alone(root.path(), &core, now()),
+            by_install_alone(root.path(), &core, now(), always),
             BTreeSet::new(),
             "a core merge to the harness alone was left for an install that isn't core's \
              yet to count, so nothing counted it"
         );
         // A merge that moved nothing is in neither log, so stays core's.
         install(&merges[3]);
-        let alone = by_install_alone(root.path(), &core, now());
+        let alone = by_install_alone(root.path(), &core, now(), always);
         assert_eq!(
             merges
                 .iter()
@@ -504,17 +552,96 @@ pub(crate) mod tests {
         // One log read and the other not would make every merge to the
         // folder the harness's alone, or none of them an update's.
         assert_eq!(
-            by_install_alone(&root.path().join("nowhere"), &core, now()),
+            by_install_alone(&root.path().join("nowhere"), &core, now(), always),
             BTreeSet::new(),
             "logs git couldn't give made a merge the harness's alone"
         );
         let inside = harness_of_core(root.path(), now());
         let outside = main_of(&core, now(), &[&outside()]);
         assert!(
-            harness_alone(Some(&inside), None).is_none()
-                && harness_alone(None, Some(&outside)).is_none()
+            harness_alone(Some(&inside), None, 0).is_none()
+                && harness_alone(None, Some(&outside), 0).is_none()
                 && core_too(&inside, None).is_none(),
             "a log git couldn't give read as a log that holds no merge"
+        );
+        // A link that names no commit names nothing to ask git of.
+        std::fs::remove_file(root.path().join("current")).expect("the link gone");
+        std::os::unix::fs::symlink("versions/main", root.path().join("current"))
+            .expect("the install's link");
+        assert_eq!(
+            (
+                installed_from(&core),
+                by_install_alone(root.path(), &core, now(), always)
+            ),
+            (None, BTreeSet::new()),
+            "a link naming a branch was asked of git as his install"
+        );
+    }
+
+    /// The harness's side counts no merge from before his install's first
+    /// move in the days read, often the turn itself, so core's side must
+    /// keep each such merge: whenever that move was, every commit counts
+    /// once between the two.
+    #[test]
+    fn a_merge_to_the_folder_alone_counts_once_whenever_the_install_first_moved() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (core, merges) = merged(
+            root.path(),
+            "core.git",
+            &[("harness/scripts/first.mjs", "")],
+            &[&["harness/extensions/a.ts"], &["modules/cadence/b.rs"]],
+        );
+        std::os::unix::fs::symlink(
+            format!("versions/{}", merges[0]),
+            root.path().join("current"),
+        )
+        .expect("the install's link");
+        let look = |at: i64, core: &str| Look {
+            at,
+            core: core.to_owned(),
+            switched: true,
+        };
+        let kept = |s: &Sources| {
+            super::super::reached(s, &jiff::tz::TimeZone::UTC)
+                .values()
+                .map(|day| day.kept)
+                .sum::<usize>()
+        };
+        // An update built core's newest an hour before the merges, as the
+        // test reads it, and his install's one move was `first`.
+        let counted = |first: i64| {
+            let cores = Sources {
+                main: super::super::core_main(root.path(), now()),
+                beside: by_install_alone(root.path(), &core, now(), || Some(first)),
+                looks: vec![look(now() - 3600, &merges[1])],
+                ..Sources::default()
+            };
+            let (main, beside) = merges_of(&core, now(), &[IN_CORE]).expect("a main that reads");
+            let harnesss = Sources {
+                main,
+                beside,
+                looks: vec![look(first, &merges[0])],
+                ..Sources::default()
+            };
+            (kept(&cores), kept(&harnesss))
+        };
+        // The first commit and the first merge moved the folder alone.
+        assert_eq!(
+            counted(now() - 60),
+            (1, 2),
+            "a merge to the folder alone, since his install first moved, wasn't the \
+             harness's side's to count, once"
+        );
+        assert_eq!(
+            counted(now() + 60),
+            (3, 0),
+            "a merge to the folder alone from before his install first moved, which the \
+             harness's side leaves out, was counted by neither side"
+        );
+        assert_eq!(
+            by_install_alone(root.path(), &core, now(), || None),
+            BTreeSet::new(),
+            "with no move of his install read, a merge was left for it to count"
         );
     }
 
