@@ -22,6 +22,7 @@ mod nix_store;
 mod obtaining;
 mod pinning;
 mod probing;
+mod rooting;
 mod turning_away;
 
 use std::fs;
@@ -228,6 +229,10 @@ case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
   build)
     shift
+    case " $* " in *" --out-link "*) echo "$2" > "$STAND_IN/link"; u="$STAND_IN/unheld"
+      echo "$(grep -c . "$STAND_IN/built" 2>/dev/null) $*" >> "$STAND_IN/held"
+      [ -e "$u" ] || : > "$2"; [ -s "$u" ] || exit 0; cat "$u" >&2; exit 1 ;; esac
+    [ -e "$(cat "$STAND_IN/link" 2>/dev/null)" ] && echo "$*" >> "$STAND_IN/stood"
     if [ -e "$STAND_IN/turned-away" ]; then
       while read -r check; do
         case " $* " in *".$check "*) echo "$check began nowhere" >&2; exit 75 ;; esac
@@ -256,8 +261,7 @@ case "$1" in
       done
       rmdir "$STAND_IN/building.$$"
     fi
-    lost=
-    json=
+    lost= json=
     entry() { json="$json${json:+,}{\"drvPath\":\"$1\",\"outputs\":{\"out\":\"${1%.drv}\"}}"; }
     for word in "$@"; do
       case "$word" in
