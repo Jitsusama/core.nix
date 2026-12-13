@@ -22,9 +22,13 @@ let
     && lib.hasInfix "const HARNESS_STATE: &str = \"${word}\";\n" (builtins.readFile source);
 in
 {
-  # The name and the one folder are mycelium's lead's (KP0L6A,
-  # 2026-12-13 [565eab26]); the value is each machine's own, and no
-  # machine's folder is written here beyond the example's made-up one.
+  # The name and the one folder are mycelium's own to choose
+  # (`mycelium/src/place/harness.rs`); the value is each machine's own,
+  # and no machine's folder is written here beyond the example's
+  # made-up one. How many records a node reads under a folder told is
+  # bounded by nothing yet (`mycelium/RETRIES.md`), so the account
+  # that writes them can slow or end the node: no machine sets this
+  # while that stands.
   options.harnessState = lib.mkOption {
     # A whole path of plain words, as `viasTaints` is: none a unit
     # would rewrite (`%`) or read as more than one word, and none a
@@ -43,7 +47,15 @@ in
       further realm's, is told it in its environment, as
       `${word}`, and a node that knows the word judges by it whether
       a folder another machine's agent asks to run in is some
-      session's work tree. Left unset, a unit names the variable
+      session's work tree. Told a folder, the node reads the work
+      trees, their records and pi's records of its sessions' quests
+      there and none of the three under its own state home, so a
+      folder may be told only on a machine whose node's own account
+      holds no work tree of a session. Records under a folder told
+      are another account's to write, so by them a run is refused
+      and none is spared, and they are no boundary against the
+      account that writes them (`mycelium/protocol/the-socket.md`).
+      Left unset, a unit names the variable
       nowhere, and a node told nothing by its service manager's own
       environment either reads its own account's state home, which
       is right wherever the node and the sessions run as one
@@ -51,13 +63,11 @@ in
       sessions sets it, since that node's own state home holds none
       of their work and it would judge every folder as in no work
       tree; the node's account must be able to read the folder. A
-      node told a folder whose work trees' records it can't read,
-      for a cause other than their not being there yet, says so once
-      in its log where it starts, naming the variable. While they
-      can't be read, a run another machine's agent asks under that
-      folder's `work/trees` is refused, no session being recorded as
-      holding its tree, and one asked in a tree cut anywhere else is
-      judged as in no work tree. A source that doesn't name the word
+      node told a folder that isn't there, or one whose work trees'
+      records it can't list for a cause other than their not being
+      there yet, says so once in its log as it is made, naming the
+      variable, and seeks the trees under that folder all the same.
+      A source that doesn't name the word
       reads past it and the switch warns: its node judges by its own
       account's state home still. On Linux,
       where no switch restarts a node, it takes hold at each node's

@@ -2097,7 +2097,7 @@ onLinux {
         && named unread "mycelium" == [ "${word}=${folder}" ]
         && map (lib.hasInfix "(stand-in-flagless)") (warns unread) == [ true ]
         && warns (wordless both) == [ ]
-        && lib.elem "const HARNESS_STATE: &str = \"${word}\";" (lockedLines "place/harness.rs")
+        && lib.elem "pub const HARNESS_STATE: &str = \"${word}\";" (lockedLines "place/harness.rs")
         && lib.all taken [
           folder
           "/home/some.one/.local/state/pi/a-harness.pi"
