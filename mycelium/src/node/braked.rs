@@ -184,7 +184,9 @@ struct Word {
     realm: String,
     /// The room, as the command names it ([`typed`]).
     room: String,
-    /// The name the machine goes by, which what stands names it by.
+    /// The name the machine's node goes by, which what stands names it
+    /// by. It is kept beside the name as the command names it, which
+    /// is `MACHINE` wherever a command can't type the name as it is.
     here: String,
 }
 
