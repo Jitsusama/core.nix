@@ -91,7 +91,8 @@ let
       # own update reaches it; where it isn't there, every ask is refused.
       hidden = "${config.jitsusama.pi-packages.harness.install}/current/data/fence-hidden.json";
       # What this machine hides of its own beside that list, held here in
-      # the store, where no agent writes it.
+      # the store, where no agent writes it, though any reads it: this
+      # names the places, never what they hold.
       inherit (config.jitsusama.passwords) alsoHidden;
     }
   );
@@ -104,6 +105,23 @@ let
   answersAsks =
     config.jitsusama.passwords.releases != [ ]
     && !(config.jitsusama.quickshell.launcher.providers.passwords.off or false);
+  # Whether a row this machine hides of its own is a path under home, by
+  # the daemon's rule (src/asks/own.rs's under): parts between strokes,
+  # none of them empty, `.` or `..`, a last stroke allowed, and no `~` or
+  # `$` first, which nothing here reads as home.
+  underHome =
+    row:
+    !lib.hasPrefix "~" row
+    && !lib.hasPrefix "$" row
+    && lib.all (
+      part:
+      !lib.elem part [
+        ""
+        "."
+        ".."
+      ]
+    ) (lib.splitString "/" (lib.removeSuffix "/" row));
+  misHidden = lib.filter (row: !underHome row) config.jitsusama.passwords.alsoHidden;
 in
 {
   imports = [
@@ -133,9 +151,14 @@ in
     description = ''
       Paths from home an ask's command is kept from, beside those the agent
       fence's list names, for what only this machine holds and a list
-      published for every machine can't name. A folder's ends in `/` and
-      is made empty; a file is read as empty. One that is no path under
-      home, as an absolute path or one with `..` isn't, refuses every ask.
+      published for every machine can't name. A folder is made empty and
+      anything else is read as empty, by what is there, and a row under
+      another's folder adds nothing. One that is no path under home, as
+      an absolute path, one with `..` or one opening `~/` isn't, fails
+      the build, and refuses every ask where it reaches the daemon all
+      the same. One that names nothing there hides nothing, which the
+      daemon's journal says at each release. A row added is in force once
+      the daemon next starts, its journal then naming the rows it holds.
     '';
   };
 
@@ -231,6 +254,17 @@ in
           jitsusama.passwords.releases turns on the passwords daemon's own
           secret asks, so the secret-asks experiment, which watches the same
           folder, can't be imported beside it.
+        '';
+      }
+      # The daemon refuses every ask while such a row stands, which would
+      # first be seen at an ask after the switch that carried it.
+      {
+        assertion = misHidden == [ ];
+        message = ''
+          jitsusama.passwords.alsoHidden names what is no path under home:
+          ${lib.concatMapStringsSep ", " builtins.toJSON misHidden}. A row is a path
+          from home, as `.config/tool/` or `.config/tool/token`: no stroke first
+          or doubled, no `.` or `..` part, no `~` or `$` first, and not empty.
         '';
       }
     ];
