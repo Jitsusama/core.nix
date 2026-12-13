@@ -1782,17 +1782,15 @@ def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     shell.close(closed)
     heard(shell, walking, since)
     sits_over(shell, left, since)
-    walked = steps(shell, since)
-    way = walked[0]["walk"]["beats"]
+    said, _ = shell.said_since(since)
+    told = told_briefly(said)
     # Set off by the close in the turn niri said it, as the shell says, not by the keys resting
     # after it nor by a later change of its column.
-    walk = walked[0]["walk"]
-    assert walk["closed"], f"the cat hung where its row was, then went: {way}"
-    assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}"
-    said, _ = shell.said_since(since)
-    told = [report[len(SITS) :][:400] for report in said if report.startswith(SITS)][:6]
+    walk = from_the_close(steps(shell, since), told)[0]["walk"]
+    way = walk["beats"]
+    assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}: {told}"
     assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"
-    assert "shoved" not in way, f"the cat was shoved across a window: {way}"
+    assert "shoved" not in way, f"the cat was shoved across a window: {way}: {told}"
 
 
 def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shell) -> None:
@@ -1837,6 +1835,28 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     # it shows is margin-cat-rides.qml's to prove, at 120 Hz.
     falling = {step["walk"]["pose"] for step in walked if step["walk"]["beat"] == "rides"}
     assert falling <= {"falling"}, f"the cat fell as {falling}: {told}"
+
+
+def from_the_close(walked: list[Json], told: list[str]) -> list[Json]:
+    """Give a walk's steps from the first one the shell says the close set going.
+
+    niri moves a closing window's tile before it says the window is gone, which sets a ride
+    going first, and how many frames fall between the two is the machine's: none on a quiet
+    one, so the close's step is the first said, and one or more on a loaded one (the net's
+    round of 2026-12-13, its load 43: a step of a ride, turn and landing was said first, the
+    close's fall after it). So the close's walk is known by what the shell says of it, never
+    by its place among the steps, and a step before it is held only to be such a ride: begun
+    riding, and never set off by the keys' rest.
+    """
+    first = next((at for at, step in enumerate(walked) if step["walk"]["closed"]), None)
+    way = walked[0]["walk"]["beats"]
+    assert first is not None, f"the cat hung where its row was, then went: {way}: {told}"
+    for step in walked[:first]:
+        walk = step["walk"]
+        went = f"before the close reached it the cat went {walk['beats']}: {told}"
+        assert walk["beats"][:1] == ["rides"], went
+        assert not walk["rested"], f"the keys' rest set it off: {went}"
+    return walked[first:]
 
 
 def told_briefly(said: list[str]) -> list[str]:
