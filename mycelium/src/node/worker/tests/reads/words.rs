@@ -17,9 +17,9 @@ use crate::node::Shared;
 use crate::store::memory::Memory;
 use crate::wire::Request;
 
-/// Puts a question to the lane beside this one through `room`'s node,
+/// Puts a question to the lane beside this one through `machine`'s node,
 /// as a peer on another machine would; the question's id.
-fn asked(room: &Shared<Memory>) -> String {
+fn asked(machine: &Shared<Memory>) -> String {
     let now = jiff::Timestamp::now();
     let id = format!("{}-KESTRL-1-00000001", now.as_millisecond());
     let body = json!({
@@ -27,8 +27,8 @@ fn asked(room: &Shared<Memory>) -> String {
         "to": ["@OTHER1"], "intent": "question", "text": "which build is yours?",
         "pid": 1,
     });
-    room.store.send_here(&id, body);
-    room.read_message(&id);
+    machine.store.send_here(&id, body);
+    machine.read_message(&id);
     id
 }
 

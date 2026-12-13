@@ -16,17 +16,17 @@ use crate::node::tests::carried::{carried, handed, heard, said};
 use crate::store::memory::Memory;
 use crate::wire::{Answer, NO_SUCH_ASK, Request};
 
-/// What `room` answers this process `ask`, a connection's first line,
+/// What `machine` answers this process `ask`, a connection's first line,
 /// once it does: asked on a thread of its own, as a seat's command
 /// waits on its answer.
-pub(super) fn asked(room: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
-    let mut session = client_of(room);
+pub(super) fn asked(machine: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
+    let mut session = client_of(machine);
     tokio::task::spawn_blocking(move || session.ask(&ask))
 }
 
-/// Why `room` refuses this process `ask`, a connection's first line.
-pub(super) async fn refused(room: &Shared<Memory>, ask: &Value) -> String {
-    let answer = asked(room, ask.clone()).await.expect("the seat's run");
+/// Why `machine` refuses this process `ask`, a connection's first line.
+pub(super) async fn refused(machine: &Shared<Memory>, ask: &Value) -> String {
+    let answer = asked(machine, ask.clone()).await.expect("the seat's run");
     answer["Err"]
         .as_str()
         .unwrap_or_else(|| panic!("{ask} is refused: {answer}"))
