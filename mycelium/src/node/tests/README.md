@@ -598,7 +598,13 @@ areas sharing one would hide one from a reader:
   beside hands on, refused the scratch its launcher's account can't
   enter, is told what mends it and no folder to ask with. A refusal
   that holds a line break, a quote and a backslash is one line of
-  the node's log, its break escaped.
+  the node's log, its break escaped. An agent's run taken strictly
+  fenced that names no folder and is told no scratch is refused
+  before it runs, in words that name the call and that the log keeps,
+  whichever account its launcher runs it as; one of the agent's own
+  program named bare is begun all the same, one that only reads as
+  that program is refused as any other, and one that names its folder
+  begins in it.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a

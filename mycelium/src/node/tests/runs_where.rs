@@ -12,6 +12,11 @@
 //! before anything runs. And of a run a machine beside hands on,
 //! which may name no folder: refused the scratch its launcher's
 //! account can't enter in words that name no folder to ask with.
+//! And of an agent's run taken strictly fenced that names no folder
+//! and is told no scratch, so would begin at home, where its fence
+//! lets no command write: refused before anything runs, in words
+//! that name the call, unless it runs the agent's own program named
+//! bare; one that names its folder begins in it.
 
 use super::runs_beside::{QUEST, a_machine_sharing, handed_on, heard, refused};
 use super::*;
@@ -294,6 +299,67 @@ async fn a_strict_run_that_names_its_folder_begins_in_it() {
         work.canonicalize().expect("it resolves"),
         "in the folder it named"
     );
+}
+
+/// What skiff answers an agent's run it takes strictly fenced that
+/// names no folder and is told no scratch.
+const AT_HOME: &str = "skiff would begin this run at home, which its strict fence won't let it \
+     write, so the run must name the folder of the work it's for: \
+     `mycelium run --folder DIR -- COMMAND`";
+
+// A strictly fenced run that names no folder and is told no scratch
+// began at home, where the strict fence starts no command: it ended
+// 126 in its launcher's words, which name no call that works. It is
+// refused before anything runs, in words that name the call, whether
+// its launcher runs it as another account or as the node's own, and
+// the log keeps the refusal as it keeps a run refused its folder.
+#[tokio::test]
+async fn a_strict_run_naming_no_folder_and_told_no_scratch_is_refused_before_it_runs() {
+    for another in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let theirs = dir.path().join("theirs");
+        let mut link = a_machine_launching_under(dir.path(), &theirs);
+        if !another {
+            link.launches_as = None;
+            link.launches_home = None;
+        }
+        let ran = dir.path().join("ran");
+        let marks = format!("touch {}", ran.display());
+        let kept = || crate::lines::said_holding(&format!("a run is refused: {AT_HOME}"));
+        let before = kept().len();
+        let why = refused(&link, a_strict_run(None, &["/bin/sh", "-c", &marks])).await;
+        assert_eq!(
+            why, AT_HOME,
+            "launched as another account, {another}: it is told other words"
+        );
+        assert!(
+            !ran.exists(),
+            "launched as another account, {another}: its command ran"
+        );
+        assert!(
+            kept().len() > before,
+            "launched as another account, {another}: the log keeps no line of the refusal"
+        );
+    }
+}
+
+// Only the agent's program named bare is passed over, as a worker
+// machine's launcher reads it. One named by a path, behind `env` or
+// inside a shell's script goes into the fence as any command does,
+// so it begins at home no more than another.
+#[tokio::test]
+async fn a_strict_run_that_only_reads_as_the_agents_program_is_refused_as_any_other() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let theirs = dir.path().join("theirs");
+    let link = a_machine_launching_under(dir.path(), &theirs);
+    for command in [
+        &["/usr/bin/pi", "--review"][..],
+        &["env", "PI_SANDBOX=strict", "pi"],
+        &["/bin/sh", "-c", "pi --review"],
+    ] {
+        let why = refused(&link, a_strict_run(None, command)).await;
+        assert_eq!(why, AT_HOME, "{command:?}: it is told other words");
+    }
 }
 
 /// An account no machine's records hold, so what a launcher running
