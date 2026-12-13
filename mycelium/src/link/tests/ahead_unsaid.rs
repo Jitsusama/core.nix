@@ -18,6 +18,10 @@
 //! and goes again behind that one's presence; and a reading of
 //! presence that says nothing of some session judges no name, so
 //! a line that went by one goes again as well.
+//!
+//! And a line of a session a worker's link leaves the other end
+//! untold of, past the most it tells another worker: it goes once,
+//! since no presence of that session is said while it is left so.
 
 use super::*;
 
@@ -276,4 +280,62 @@ async fn a_line_judged_by_a_reading_that_came_up_short_goes_again_behind_its_say
 #[tokio::test(start_paused = true)]
 async fn a_line_judged_by_a_reading_that_left_one_out_goes_again_behind_its_sayer() {
     goes_again_once_ebb999_is_read(Memory::give_up_presences, "left one out").await;
+}
+
+// A worker tells another worker no more of its sessions than that
+// one keeps, and leaves each past them untold. No presence of such
+// a session is said while it is left so, and each line remembered
+// of it would hold, an hour long, a place of those kept for the
+// lines that are owed. So its line goes once, also where the
+// session comes to be told as the others end, and though a session
+// of another machine answers to its name, as a lane of the same
+// quest there does, and one of its own machine that has ended:
+// only this machine's living sessions are told over its link.
+// Skiff has 65 sessions and tide01 is the last by its id; a lane
+// on tern answers to TIDE01 too, and so does tide00, which ended.
+#[tokio::test(start_paused = true)]
+async fn a_line_of_a_session_left_untold_goes_once_though_it_is_told_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_among_machines();
+    for n in 0..stubs::MOST_FROM {
+        skiff.start_here(&ebb(n), lane(n), true);
+    }
+    let beside = json!({"session": "lane-7", "addresses": ["TIDE01"]});
+    skiff
+        .put_presence("lane-7", "tern", &beside)
+        .expect("a memory store puts");
+    let ended = json!({"session": "tide00", "addresses": ["TIDE01"]});
+    skiff.start_here("tide00", ended, false);
+    let (_end, mut lines, _writing) = skiff_linking_an_older_wren(&skiff, dir.path()).await;
+    let (own, said) = line_to(0, "TIDE01", "@WREN09");
+    skiff.send_here(&own, said);
+    let heard = keeps_until(&mut lines, |heard| times(heard, &own) >= 1).await;
+    assert!(
+        !heard.iter().any(|frame| presence_of(frame, "tide01")),
+        "wren is told 64 of skiff's 65 sessions, so nothing of the last by its id: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, &own),
+        1,
+        "the line of a session left untold went {} times, where it is owed once, being for \
+         a session of wren's: {heard:?}",
+        times(&heard, &own)
+    );
+
+    for n in 0..stubs::MOST_FROM {
+        skiff.start_here(&ebb(n), lane(n), false);
+    }
+    let told = |heard: &[Frame]| heard.iter().any(|frame| presence_of(frame, "tide01"));
+    let mut after = keeps_until(&mut lines, told).await;
+    assert!(
+        told(&after),
+        "tide01 was told in none of sixty rounds, the 64 ahead of it ended: {after:?}"
+    );
+    after.extend(through_keeps(&mut lines, 2).await);
+    assert_eq!(
+        times(&after, &own),
+        0,
+        "a line that went while its sayer was left untold was said again behind that \
+         sayer's presence, told after: {after:?}"
+    );
 }
