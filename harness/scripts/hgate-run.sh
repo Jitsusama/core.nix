@@ -33,8 +33,9 @@
 # main's copy of scripts/merged-rules.sh in the package: the rules
 # that read it whole. It runs no gate, tells judged-main.sh nothing
 # and leaves no pass. At an end of 0 it leaves out/merged-HEAD8.log,
-# `head SHA main SHA merged TREE` and then `rc=0`, the tree being
-# the package's in what git made: a line of its own shape, which no
+# `head SHA main SHA merged TREE`, `rules ID` and then `rc=0`, the
+# tree being the package's in what git made and the id the one git
+# gives main's copy of the rules: a line of its own shape, which no
 # reader of a gate's pass takes for one. It ends 96, weighing
 # nothing, where the two both moved a path of the package, where git
 # makes no one tree of them, where main holds the package as the
@@ -319,7 +320,7 @@ fi
 # judged the file that lands is then no longer said by its path.
 stands=$HEAD_SHA
 if [[ -n $MERGED ]]; then
-  git cat-file -e "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log || {
+  ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
     say "stopped: main's ${from} holds no scripts/merged-rules.sh among its gate's scripts, so it has no rules to run over a merged tree: the head is made again on main and run whole"
     ended 96
   }
@@ -523,8 +524,8 @@ if [[ -n $MERGED ]]; then
     worst=97
   fi
   if [[ $worst == 0 ]]; then
-    printf 'head %s main %s merged %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" > "../out/merged-${HEAD_SHA:0:8}.log"
-    say "merged-${HEAD_SHA:0:8}.log: head $HEAD_SHA main $main merged $judging"
+    printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "../out/merged-${HEAD_SHA:0:8}.log"
+    say "merged-${HEAD_SHA:0:8}.log: head $HEAD_SHA main $main merged $judging rules $ruled_by"
   else
     say "merged: no line left in out/, since the run ends $worst; out/rules.log says what the rules found"
   fi
