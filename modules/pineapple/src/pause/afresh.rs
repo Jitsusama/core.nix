@@ -155,8 +155,9 @@ impl Unkept {
     /// is unread, and the answer is whether any is: the look didn't
     /// read that record, whatever it read of the stop through
     /// another, so it says no end of what couldn't be kept, or of a
-    /// record told unread, which wait on that record, named by a
-    /// line at this look or not, as every other thing told does. One
+    /// record told unread: those two wait on that record whether a
+    /// line at this look names it or not, where every other thing
+    /// told waits only on a record a line at this look names. One
     /// whose record the look read, standing or resumed, or found gone
     /// is minded no longer. Each of `left`, those this look left
     /// with nothing kept, is minded from now, a look that tried none
@@ -378,6 +379,19 @@ mod tests {
              may be the stop's: each said here is answered as left with nothing \
              kept, untried, and no stop said elsewhere, carried or heard is"
         );
+        let one_read = json!({"id": "stop-all-1", "undone": null});
+        let beside = [("stop-all-1.json", one_read), unread[0].clone()];
+        let (tended, read, left) = looked("unread-beside", &stops, &beside);
+        assert_eq!(
+            (tended, read, left),
+            (
+                Tended::default(),
+                vec!["stop-all-1".to_owned()],
+                vec!["stop-all-3".to_owned()]
+            ),
+            "a stop whose pause was read beside the one that gave none isn't \
+             answered as left with nothing kept, untried as it is"
+        );
     }
 
     #[test]
@@ -513,11 +527,12 @@ mod tests {
         let (_, unread) = crate::resume::read(&stops);
         fs::write(state.join("listless"), "").expect("a file in a folder's place");
         let (_, unlisted) = crate::resume::read(&state.join("listless"));
-        let (_, gone) = crate::resume::read(&state.join(PAUSED));
-        let one = |stem: &str| Left {
-            id: "stop-all-1".to_owned(),
+        let gone = Unread::default();
+        let of = |id: &str, stem: &str| Left {
+            id: id.to_owned(),
             stem: stem.to_owned(),
         };
+        let one = |stem: &str| of("stop-all-1", stem);
         let whole = Unpaused::default();
         let mut minded = Unkept::default();
         // What a look tells of the stop, and whether any minded is
@@ -547,6 +562,10 @@ mod tests {
             look(vec![one("stop-all-1")], &gone, none),
             look(Vec::new(), &unlisted, none),
             look(Vec::new(), &gone, none),
+            look(vec![one("stop-all-1")], &unread, none),
+            look(Vec::new(), &unread, [&["stop-all-2"], &[]]),
+            look(Vec::new(), &unread, [&[], &["stop-all-2"]]),
+            look(vec![of("stop-all-2", "other")], &unread, none),
         ];
         assert_eq!(
             said,
@@ -563,14 +582,20 @@ mod tests {
                 (0, false),
                 (1, true),
                 (0, false),
+                (0, false),
+                (1, true),
+                (1, true),
+                (1, true),
             ],
             "a stop left with nothing kept is minded from that look; while its file \
              is unread each look after answers that one is, and tells of it but \
              where the look told it unread as any stop's, held by it, or left it \
              unkept through another file, after any of which it is told again; a \
-             look that reads its file's place, a record or none, minds it no \
-             longer, so one unread after says nothing; and one minded whose folder \
-             won't list is told and minded as one whose record won't read"
+             look that finds nothing unread in its file's place minds it no \
+             longer, so one unread after says nothing; one minded whose folder \
+             won't list is told and minded as one whose record won't read; and \
+             another stop told unread, held by or left unkept keeps no word of \
+             this one back"
         );
         let _ = fs::remove_dir_all(&state);
     }

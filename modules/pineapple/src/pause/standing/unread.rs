@@ -18,13 +18,11 @@ use crate::resume::Missed;
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     let told = missing(id, &file_of(id), missed);
     let until = match missed {
-        Missed::Record(_) => {
+        Missed::Record(_) => format!(
             "a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here alone: what it holds on each machine it reached holds \
-             on until its record there is resumed, or dropped where the machine's own \
-             node keeps its stops, and any starts the stop itself refused there are let go"
-        }
-        Missed::Folder(_) => LISTED,
+             which undoes it here alone: {REACHED}"
+        ),
+        Missed::Folder(_) => LISTED.to_owned(),
     };
     Unheld {
         what: UNREAD.to_owned(),
@@ -37,6 +35,12 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
         ),
     }
 }
+
+/// What a stop whose record is taken away here goes on holding on
+/// each machine it reached, and until when.
+const REACHED: &str = "what it holds on each machine it reached holds on until its record \
+    there is resumed, or dropped where the machine's own node keeps its stops, and any \
+    starts the stop itself refused there are let go";
 
 /// What ends the wait on a folder of stops that didn't list.
 const LISTED: &str = "a look lists the folder, which taking the record away meanwhile doesn't \
@@ -74,10 +78,13 @@ fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
 /// what that look couldn't hold. It is worded apart from [`unread`]:
 /// with nothing kept there is nothing a look leaves as it is for
 /// this stop or a typed resume undoes for it, and no other stop's
-/// undo waits on it. A look that didn't read `whole` what stops
-/// paused here read nothing kept for this stop among what it did
-/// read, so it says that too: a record left unread may be the stop's
-/// own, and nothing is kept afresh while any is.
+/// undo waits on it. Its record taken away, nothing is undone
+/// here, and what it holds on a machine it reached holds on as
+/// [`unread`] says, so the line says what stays. A look that didn't
+/// read `whole` what stops paused here read nothing kept for this
+/// stop among what it did read, so it says that too: a record left
+/// unread may be the stop's own, and nothing is kept afresh while
+/// any is.
 pub(in super::super) fn unread_unkept(
     id: &str,
     stem: &str,
@@ -85,10 +92,12 @@ pub(in super::super) fn unread_unkept(
     whole: bool,
 ) -> Unheld {
     let until = match missed {
-        Missed::Record(_) => {
-            "a look reads it, or finds it taken away, as one that will never read has to be"
-        }
-        Missed::Folder(_) => LISTED,
+        Missed::Record(_) => format!(
+            "a look reads it, or finds it taken away, as one that will never read has to be, \
+             which undoes nothing here: whatever its press paused here stays so until each \
+             is let go by hand, and {REACHED}"
+        ),
+        Missed::Folder(_) => LISTED.to_owned(),
     };
     Unheld {
         what: UNREAD.to_owned(),

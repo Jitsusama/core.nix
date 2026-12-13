@@ -89,6 +89,11 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
     let stands = "; whether it stands is not known, and the look that last read it read \
                   nothing kept of what it pauses here, so no look holds anything for it, \
                   or keeps that afresh, until a look ";
+    let away = ", which undoes nothing here: whatever its press paused here stays so until \
+                each is let go by hand, and what it holds on each machine it reached \
+                holds on until its record there is resumed, or dropped where the \
+                machine's own node keeps its stops, and any starts the stop itself \
+                refused there are let go";
     assert_eq!(
         (
             unkept(Missed::Record(&why)).why,
@@ -98,7 +103,7 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
             format!(
                 "couldn't read the record of the stop stop all-1, stops/un named.json in \
                  pineapple's state folder: no{stands}reads it, or finds it taken away, \
-                 as one that will never read has to be"
+                 as one that will never read has to be{away}"
             ),
             format!(
                 "couldn't list the folder the record of the stop stop all-1 is kept in, \
@@ -108,7 +113,8 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
         ),
         "a record unread and a folder unlisted each say, on one line and by the \
          record's own file, what ends the wait, and promise nothing left as it is \
-         or undone for a stop with nothing kept"
+         or undone for a stop with nothing kept; the way out of a record that \
+         will never read says what taking it away leaves as it is"
     );
     let beside = told("", "un\u{ad}named", Missed::Record(&why), false).why;
     assert_eq!(
@@ -116,7 +122,7 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
         format!(
             "couldn't read the record of a stop with no id to go by, stops/un named.json \
              in pineapple's state folder: no{stands}reads it, or finds it taken away, \
-             as one that will never read has to be; what stops paused here wasn't read \
+             as one that will never read has to be{away}; what stops paused here wasn't read \
              whole at this look either, and a record left unread may be this stop's \
              own, so nothing is kept afresh for it until those read too"
         ),

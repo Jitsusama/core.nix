@@ -101,15 +101,15 @@ mod tests {
             let read = There::at(&path).expect("it reads");
             let record = there(&path).expect("it reads");
             let weighed = match &want {
-                There::Record(record) => Some(record),
+                There::Record(wanted) => Some(wanted),
                 There::Nothing | There::NoRecord => None,
             };
             assert!(
                 read == want && record.as_ref() == weighed,
-                "{name}, {:?}: only a JSON object is a record, and any other \
+                "{name}, \"{}\": only a JSON object is a record, and any other \
                  file, bytes that are no text among them, is no record, which \
                  is none to whoever weighs records: {read:?} {record:?}",
-                String::from_utf8_lossy(kept)
+                kept.escape_ascii()
             );
         }
         for name in ["absent", "link"] {

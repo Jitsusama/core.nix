@@ -35,8 +35,11 @@ const UNREAD: &str = "<4>couldn't read the record of the stop stop-all-1, ";
 const NONE_KEPT: &str = "; whether it stands is not known, and the look that last read it \
     read nothing kept of what it pauses here, so no look holds anything for it, or keeps \
     that afresh, until a look reads it, or finds it taken away, as one that will never \
-    read has to be; told again hourly while it fails the same way, line 1 of at most 4 in \
-    the last hour";
+    read has to be, which undoes nothing here: whatever its press paused here stays so until \
+    each is let go by hand, and what it holds on each machine it reached holds on until \
+    its record there is resumed, or dropped where the machine's own node keeps its stops, \
+    and any starts the stop itself refused there are let go; told again hourly while it \
+    fails the same way, line 1 of at most 4 in the last hour";
 
 /// What a look says of a stop whose record it couldn't read while
 /// something is kept of what it pauses, after why its record went
@@ -214,21 +217,33 @@ fn a_stop_minded_with_nothing_kept_whose_record_is_taken_away_has_each_end_said(
     fs::remove_file(&record).expect("the record taken away");
     fs::create_dir(&record).expect("a folder in its place");
     let unread = look(3, &mut here);
-    // The way out its line names for a record that will never read.
+    // The way out its line names for a record that will never read,
+    // with nothing in the way of keeping afresh any longer.
     fs::remove_dir(&record).expect("and the folder taken away");
+    fs::remove_dir(&way).expect("the record's way is cleared");
     here.asked.clear();
     let gone = look(4, &mut here);
+    let frozen = |unit: &str, here: &mut Machine| here.unit(unit).is_some_and(|unit| unit.frozen);
+    let stays = [
+        frozen("jobs.service", &mut here),
+        frozen("work-9-9.scope", &mut here),
+    ];
     assert!(
         unkept.len() == 1
             && unread.len() == 1
             && unread[0].ends_with(NONE_KEPT)
-            && gone == [KEPT, READ]
+            && gone.len() == 2
+            && gone.iter().any(|line| line == KEPT)
+            && gone.iter().any(|line| line == READ)
             && here.asked.is_empty()
-            && !state.join(PAUSED).exists(),
+            && !state.join(PAUSED).exists()
+            && stays == [true, false],
         "a stop told unread with nothing kept, whose record a hand then takes \
          away, stands no longer: the look that finds it gone says each end, of \
-         what couldn't be kept and of the record unread, keeps nothing and asks \
-         nothing of the machine: {unkept:#?} {unread:#?} {gone:#?} {:?}",
+         what couldn't be kept and of the record unread; able to keep afresh \
+         now, it keeps nothing and asks nothing of the machine, so, as the line \
+         said, what the press froze is frozen still, and work started since \
+         runs: {unkept:#?} {unread:#?} {gone:#?} {stays:?} {:?}",
         here.asked
     );
     let _ = fs::remove_dir_all(&state);
