@@ -419,15 +419,22 @@ Programs run beside the repository rather than built into the command:
   rustfmt lays it out, the library and the command by the modules
   they name and each file under tests and benches by itself. Every
   file is asked before it ends, 1 where rustfmt would lay any out
-  otherwise. The check `rust-is-formatted` runs it
+  otherwise. Given `--lay` it lays each out where it lies, in place
+  of asking. The check `rust-is-formatted` runs it, and so does the
+  writers' gate, ahead of a build
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step it judges the address the head's commits bear, as
   THE ADDRESS says below. Then, where the
   head's `red-first.sh` has the word, `red-first.sh --pins`: a no ends
   the run, nothing built, in a line that opens `AHEAD IS RED`, with
-  red-first's words above it. Then, beside one another and each at
-  the head:
+  red-first's words above it. Then, where the head moves Rust in the
+  crate and its tree holds `rust-is-formatted.sh`, that script: a no
+  ends the run, nothing built, in a line that opens `FORMAT IS RED`
+  and says the call that lays the Rust out, with each place rustfmt
+  names above it; a head that moves no Rust in the crate isn't asked,
+  and a line that opens `format: not asked` says so. Then, beside one
+  another and each at the head:
   `red-first.sh`, the library's tests, and the rest of the tests with
   the doc tests after them. Its log holds
   a line of the head, its merge base with main and `tip none`, and
