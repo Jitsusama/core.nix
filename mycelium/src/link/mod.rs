@@ -5498,17 +5498,17 @@ impl<S: Store> End<S> {
     /// Looks for changes in the quests shared and the talks followed,
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        // A stub that stood through its session's link being down ends
-        // once its time is spent, which no change in presence says. Nor
-        // does any say that a machine said linked still has stayed out
-        // its time, or that its link dropped with no session left, or
-        // that one held here as linked by the other end is held so no
-        // longer.
+        // A stub that stood through its session's link being down ends once its time
+        // is spent, which no change in presence says. Nor does any say that a machine
+        // said linked still has stayed out its time, that its link dropped with no
+        // session left, that one held here as linked by the other end is held so no
+        // longer, or that the hold a park naming no wake waits on ended.
         let back = self.says_links_back();
         let stands = |machine: &str| back || link_stands(&self.store, machine);
         if self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
             || self.linked.spared.due(tokio::time::Instant::now())
+            || self.parks_ended.moved(self.held.as_deref())
         {
             self.send_presence(writing).await?;
         }
