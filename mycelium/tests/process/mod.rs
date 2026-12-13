@@ -61,6 +61,10 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         // Nor its word that a key came from a way, which set at all
         // makes every link a test lets in a way's (council 000172).
         .env_remove("MYCELIUM_FROM_A_WAY")
+        // Nor where a worker machine's node is told its sessions'
+        // harness keeps its state, which a node started here would
+        // then judge runs by and say so in its log.
+        .env_remove("MYCELIUM_HARNESS_STATE")
         .stdin(Stdio::null());
     command
 }

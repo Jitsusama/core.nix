@@ -379,6 +379,8 @@ mod tests {
     use super::records::named;
     use super::*;
 
+    mod told;
+
     const CACHE: &str = "/var/folders/xb/C/";
     const TEMPORARY: &str = "/var/folders/xb/T/";
 

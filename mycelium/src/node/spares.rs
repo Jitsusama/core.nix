@@ -315,6 +315,7 @@ mod tests {
 
     use super::*;
 
+    mod harness;
     mod passed;
     mod unread;
 

@@ -137,6 +137,13 @@ reader.
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
   isn't there, is no plain file or holds any other word
+- `harness_told.rs`: a node told where its sessions' harness keeps
+  its state, by `--harness-state` or its unit's
+  `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
+  the folder; started again by the flag where its unit said it,
+  which a node that kept the variable would never end doing; the
+  flag's folder taken over the one its unit said; and a name not
+  whole from the root said once and left out
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
