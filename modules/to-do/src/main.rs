@@ -32,9 +32,10 @@
 //! waiting on him it says in its presence, which the mycelium node
 //! hands on: given the node's socket (NODE), the daemon follows its
 //! sessions and holds each such to-do beside the folder's, judging a
-//! boot, a switch or a sign-in one waits on as this machine gives it,
-//! running no check of one, and keeping what it finds of one in memory
-//! alone, apart from the folder's (far.rs).
+//! boot, a switch or a sign-in one waits on as this machine gives it
+//! where the item names this machine, running no check of one, and
+//! keeping what it finds of one in memory alone, apart from the
+//! folder's (far.rs).
 //!
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
@@ -1188,6 +1189,9 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
             let woke = match woke {
                 Woken::Far(answer) => {
                     judge |= daemon.far.heard(&answer);
+                    for line in daemon.far.told() {
+                        eprintln!("<4>{line}");
+                    }
                     continue;
                 }
                 other => other,

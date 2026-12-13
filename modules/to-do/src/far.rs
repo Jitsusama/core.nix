@@ -7,14 +7,19 @@
 //! whole in its record (its `session` watch). Only a session on another
 //! machine is read here: this machine's sessions write `mission/waiting`,
 //! which the daemon reads itself, and a key that folder says is the
-//! folder's ([`beside`]).
+//! folder's ([`beside`]). A session says only what it raised for the
+//! quest it has loaded, so an item that names another quest is passed
+//! over, and so are those past the first [`MOST`] one presence says.
 //!
 //! An item says how it will be known done, and ready, in one word each
 //! (`done`, `readyBy`): `person`, `check`, or `signal:` and a signal's
 //! name. They are laid as `doneWhen` and `readyWhen`. A signal is one
 //! this machine gives, judged here as a file's item's is, and only one
 //! of the three that are something Joel does at it: a boot, a switch
-//! or a sign-in here. A file, a device and a switch to a commit are
+//! or a sign-in here, and only of an item that names this machine as
+//! where he does it, by the name the node gives it: one that names
+//! another machine, or none, waits on that machine's boot, not this
+//! one's. A file, a device and a switch to a commit are
 //! not among them: a path is its sayer's machine's, and judged here
 //! each would tell a session elsewhere what this machine holds (a file
 //! at a path, a device by part of its name, a commit in its core) and
@@ -31,7 +36,7 @@
 //! starts (main.rs's `tick`). Its session isn't told yet, nor of Joel's
 //! word on it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
@@ -56,12 +61,21 @@ const AS_SAID: [&str; 12] = [
     "said",
 ];
 
+/// The most to-dos read of one session's presence, the most its harness
+/// says there: those past them are passed over, so a presence can't
+/// have this machine weigh a list without end at each tick.
+const MOST: usize = 16;
+
 /// The node's sessions as its watch last said them, and the to-dos
 /// those on other machines say.
 #[derive(Default)]
 pub struct Said {
     sessions: Held,
     todos: Vec<ToDo>,
+    /// The addresses of the sessions saying more than [`MOST`].
+    over: BTreeSet<String>,
+    /// What is to be told the journal of them, not yet taken.
+    lines: Vec<String>,
 }
 
 impl Said {
@@ -75,10 +89,25 @@ impl Said {
         if !self.sessions.took_moving(answer) {
             return false;
         }
-        let todos = todos(self.sessions.records().map(|(_, session)| session));
+        let sessions: Vec<&Value> = self.sessions.records().map(|(_, one)| one).collect();
+        let (todos, over) = todos(&sessions);
+        for address in over.difference(&self.over) {
+            self.lines.push(format!(
+                "the session {address} on another machine says more than {MOST} to-dos, and \
+                 those past its first {MOST} aren't listed"
+            ));
+        }
+        self.over = over;
         let changed = todos != self.todos;
         self.todos = todos;
         changed
+    }
+
+    /// What there is to tell the journal since this was last asked: a
+    /// line for each session newly saying more than are listed, said
+    /// once while it does.
+    pub fn told(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.lines)
     }
 
     /// The to-dos as last heard.
@@ -91,19 +120,36 @@ impl Said {
 /// where two say one key, as two sessions of one quest do, a session
 /// that still runs is heard over one that ended, and otherwise the first
 /// by its record's key, the order [`Said`] holds them in, so whose is
-/// heard never moves with the order a node says its sessions in.
-fn todos<'a>(sessions: impl Iterator<Item = &'a Value>) -> Vec<ToDo> {
+/// heard never moves with the order a node says its sessions in. With
+/// them, the addresses of the sessions that said more than [`MOST`].
+fn todos(sessions: &[&Value]) -> (Vec<ToDo>, BTreeSet<String>) {
+    let here = |session: &&&Value| session.get("here") == Some(&Value::Bool(true));
+    // This machine's name as the node says it, of any session here.
+    let home = (sessions.iter().filter(here))
+        .find_map(|session| session.get("machine")?.as_str())
+        .filter(|name| !name.is_empty());
     let mut said: BTreeMap<String, (bool, ToDo)> = BTreeMap::new();
-    for session in sessions.filter(|session| session.get("here") == Some(&Value::Bool(false))) {
+    let mut over = BTreeSet::new();
+    let far = |session: &&&Value| session.get("here") == Some(&Value::Bool(false));
+    for session in sessions.iter().filter(far) {
         let gone = ended(session);
-        for todo in said_by(session, gone) {
+        let (todos, more) = said_by(session, gone, home);
+        if more {
+            over.insert(text_at(session, "/address").to_owned());
+        }
+        for todo in todos {
             let stands = said.get(&todo.key).is_some_and(|(ended, _)| !ended || gone);
             if !stands {
                 said.insert(todo.key.clone(), (gone, todo));
             }
         }
     }
-    said.into_values().map(|(_, todo)| todo).collect()
+    (said.into_values().map(|(_, todo)| todo).collect(), over)
+}
+
+/// The words at `at` in a session's record, or none.
+fn text_at<'a>(session: &'a Value, at: &str) -> &'a str {
+    session.pointer(at).and_then(Value::as_str).unwrap_or("")
 }
 
 /// Those of `far` that no to-do of this machine's folder is keyed as.
@@ -125,29 +171,60 @@ fn ended(session: &Value) -> bool {
         || (text("/state") == Some("ended") && text("/presence/state") != Some("parked"))
 }
 
-/// The to-dos one session's presence says, each owned by that session.
-fn said_by(session: &Value, gone: bool) -> Vec<ToDo> {
+/// Who says an item: its session as the item's owner, the quest that
+/// session has loaded, and this machine's name as the node says it.
+struct Sayer<'a> {
+    owner: Value,
+    quest: &'a str,
+    home: Option<&'a str>,
+}
+
+/// The first [`MOST`] to-dos one session's presence says, each owned by
+/// that session, and whether it says more. Its quest is the one its
+/// presence says it has loaded, as the agents daemon reads it: its
+/// questInfo's id, else the older `quest`.
+fn said_by(session: &Value, gone: bool, home: Option<&str>) -> (Vec<ToDo>, bool) {
     let Some(items) = session.pointer("/presence/toDos").and_then(Value::as_array) else {
-        return Vec::new();
+        return (Vec::new(), false);
     };
-    let text = |at: &str| session.pointer(at).and_then(Value::as_str).unwrap_or("");
+    let text = |at: &str| text_at(session, at);
     let mut owner = json!({"session": text("/presence/session"), "address": text("/address")});
+    if !text("/machine").is_empty() {
+        owner["machine"] = json!(text("/machine"));
+    }
     if gone {
         owner["state"] = json!("ended");
     }
-    items.iter().filter_map(|item| laid(item, &owner)).collect()
+    let loaded = text("/presence/questInfo/id");
+    let quest = if loaded.is_empty() {
+        text("/presence/quest")
+    } else {
+        loaded
+    };
+    let sayer = Sayer { owner, quest, home };
+    let todos = (items.iter().take(MOST))
+        .filter_map(|item| laid(item, &sayer))
+        .collect();
+    (todos, items.len() > MOST)
 }
 
-/// One item laid as a waiting file's is, owned by `owner`; none where it
-/// names no quest, or neither an id nor a title.
-fn laid(item: &Value, owner: &Value) -> Option<ToDo> {
+/// One item laid as a waiting file's is, owned by its sayer's session;
+/// none where it names another quest than that session has loaded, or
+/// neither an id nor a title. Its signals are laid only where it names
+/// this machine as where Joel acts on it.
+fn laid(item: &Value, sayer: &Sayer<'_>) -> Option<ToDo> {
     let said = item.as_object()?;
     let text = |name: &str| {
         said.get(name)
             .and_then(Value::as_str)
             .filter(|text| !text.is_empty())
     };
-    let quest = text("quest")?;
+    let quest = text("quest").filter(|quest| *quest == sayer.quest)?;
+    let owner = &sayer.owner;
+    let at_home = text("machine")
+        .zip(sayer.home)
+        .is_some_and(|(named, home)| named.eq_ignore_ascii_case(home));
+    let known = |word: &str| known(word, at_home);
     let mut whole: Map<String, Value> = AS_SAID
         .iter()
         .filter_map(|name| Some(((*name).to_owned(), said.get(*name)?.clone())))
@@ -170,13 +247,15 @@ fn laid(item: &Value, owner: &Value) -> Option<ToDo> {
 /// item says it: only Joel's word, a boot, a switch or a sign-in here,
 /// or its own session's check, which [`todo::knowing`] reads as nothing
 /// to judge. Any other word says nothing, a file, a device and a switch
-/// to a commit among them, which would say what this machine holds.
-fn known(said: &str) -> Option<Value> {
+/// to a commit among them, which would say what this machine holds; and
+/// a signal says nothing unless the item is `at_home`, naming this
+/// machine as where he acts.
+fn known(said: &str, at_home: bool) -> Option<Value> {
     match said {
         "person" => Some(json!({"by": "person"})),
         "check" => Some(json!({"by": "session"})),
         _ => {
-            let signal = said.strip_prefix("signal:")?;
+            let signal = said.strip_prefix("signal:").filter(|_| at_home)?;
             match signal_of(signal)? {
                 Signal::Boot | Signal::Switch(None) | Signal::Signin(_) => {
                     Some(json!({"signal": signal}))
@@ -197,8 +276,23 @@ mod tests {
         json!({
             "key": format!("session:s-{address}"), "address": address, "here": false,
             "machine": "harbour", "state": "running",
-            "presence": {"session": format!("s-{address}"), "toDos": items},
+            "presence": {"session": format!("s-{address}"), "quest": "QEST-1-REEF",
+                "toDos": items},
         })
+    }
+
+    /// A session on this machine, which the node names laptop.
+    fn home() -> Value {
+        json!({"key": "session:s-HOME01", "address": "HOME01", "here": true,
+            "machine": "laptop", "state": "running", "presence": {"session": "s-HOME01"}})
+    }
+
+    /// The to-dos `sessions` say, heard beside a session of this machine's.
+    fn listed(sessions: &[Value]) -> Vec<ToDo> {
+        let home = home();
+        let mut heard: Vec<&Value> = sessions.iter().collect();
+        heard.push(&home);
+        todos(&heard).0
     }
 
     fn sign_in() -> Value {
@@ -215,7 +309,7 @@ mod tests {
     #[test]
     fn a_far_sessions_to_do_is_laid_as_a_waiting_files_item() {
         let sessions = [far("SKIFF1", &json!([sign_in()]))];
-        let todos = todos(sessions.iter());
+        let todos = listed(&sessions);
         assert_eq!(todos.len(), 1, "the one it says: {todos:?}");
         let todo = &todos[0];
         assert_eq!(
@@ -238,7 +332,7 @@ mod tests {
             laid.as_object_mut().unwrap().remove(flat);
         }
         laid["v"] = json!(2);
-        laid["owner"] = json!({"session": "s-SKIFF1", "address": "SKIFF1"});
+        laid["owner"] = json!({"session": "s-SKIFF1", "address": "SKIFF1", "machine": "harbour"});
         laid["where"] = json!({"machine": "laptop"});
         laid["doneWhen"] = json!({"signal": "signin:google"});
         laid["readyWhen"] = json!({"signal": "boot"});
@@ -255,6 +349,13 @@ mod tests {
             ),
             "and its signals are this machine's to hear"
         );
+        let mut nowhere = far("SKIFF1", &json!([sign_in()]));
+        nowhere.as_object_mut().unwrap().remove("machine");
+        assert_eq!(
+            listed(&[nowhere])[0].item["owner"],
+            json!({"session": "s-SKIFF1", "address": "SKIFF1"}),
+            "and one whose record names no machine says none for its owner"
+        );
     }
 
     #[test]
@@ -265,7 +366,7 @@ mod tests {
         item["doneWhen"] = json!({"check": "rm -rf ~"});
         item["owner"] = json!({"sandbox": "none", "address": "JOEL"});
         let sessions = [far("SKIFF1", &json!([item]))];
-        let todo = &todos(sessions.iter())[0];
+        let todo = &listed(&sessions)[0];
         assert_eq!(
             (&todo.item["doneWhen"], &todo.item["readyWhen"]),
             (&json!({"by": "session"}), &json!({"by": "person"})),
@@ -279,7 +380,7 @@ mod tests {
                 todo.judged()
             ),
             (
-                &json!({"session": "s-SKIFF1", "address": "SKIFF1"}),
+                &json!({"session": "s-SKIFF1", "address": "SKIFF1", "machine": "harbour"}),
                 Sandbox::Unsaid,
                 &None,
                 false
@@ -296,7 +397,7 @@ mod tests {
         item["doneWhen"] = json!({"check": "rm -rf ~"});
         item["readyWhen"] = json!({"signal": "boot"});
         let sessions = [far("SKIFF1", &json!([item]))];
-        let todo = &todos(sessions.iter())[0];
+        let todo = &listed(&sessions)[0];
         assert_eq!(
             (
                 todo.item.get("doneWhen"),
@@ -314,7 +415,7 @@ mod tests {
             let mut item = sign_in();
             (item["done"], item["readyBy"]) = (json!(word), json!(word));
             let sessions = [far("SKIFF1", &json!([item]))];
-            let todo = &todos(sessions.iter())[0];
+            let todo = &listed(&sessions)[0];
             (
                 todo.item.get("doneWhen").cloned(),
                 todo.item.get("readyWhen").cloned(),
@@ -343,6 +444,107 @@ mod tests {
     }
 
     #[test]
+    fn a_signal_is_laid_only_of_an_item_that_names_this_machine() {
+        let judged = |machine: Option<&str>, heard: fn(&[Value]) -> Vec<ToDo>| {
+            let mut item = sign_in();
+            match machine {
+                Some(name) => item["machine"] = json!(name),
+                None => drop(item.as_object_mut().unwrap().remove("machine")),
+            }
+            let sessions = [far("SKIFF1", &json!([item]))];
+            let todo = &heard(&sessions)[0];
+            (todo.item.get("doneWhen").is_some(), todo.judged())
+        };
+        let alone = |sessions: &[Value]| todos(&sessions.iter().collect::<Vec<_>>()).0;
+        assert_eq!(
+            [Some("laptop"), Some("LapTop")].map(|name| judged(name, listed)),
+            [(true, true); 2],
+            "one naming this machine, in any case, waits on what this machine gives"
+        );
+        assert_eq!(
+            [Some("harbour"), Some("lap"), None].map(|name| judged(name, listed)),
+            [(false, false); 3],
+            "one naming its own machine, another or none waits on no boot or sign-in here"
+        );
+        assert_eq!(
+            judged(Some("laptop"), alone),
+            (false, false),
+            "nor does any while the node names no session of this machine's"
+        );
+    }
+
+    #[test]
+    fn an_item_of_another_quest_than_its_session_has_loaded_is_passed_over() {
+        let mut other = sign_in();
+        other["quest"] = json!("QEST-2-SHOAL");
+        let mut session = far("SKIFF1", &json!([other, sign_in()]));
+        let keys = |session: &Value| -> Vec<String> {
+            let said = listed(std::slice::from_ref(session));
+            said.into_iter().map(|todo| todo.key).collect()
+        };
+        assert_eq!(
+            keys(&session),
+            ["QEST-1-REEF:sign-in"],
+            "only the one of the quest its presence says it has loaded"
+        );
+        session["presence"]["questInfo"] = json!({"id": "QEST-2-SHOAL"});
+        assert_eq!(
+            keys(&session),
+            ["QEST-2-SHOAL:sign-in"],
+            "which is its questInfo's where it says one"
+        );
+        for said in ["questInfo", "quest"] {
+            session["presence"].as_object_mut().unwrap().remove(said);
+        }
+        assert_eq!(
+            keys(&session),
+            Vec::<String>::new(),
+            "and one that says no quest has none taken"
+        );
+    }
+
+    #[test]
+    fn only_the_first_sixteen_one_presence_says_are_listed_and_the_journal_told_once() {
+        let items = |count: usize| -> Value {
+            let numbered = |at: usize| {
+                let mut item = sign_in();
+                item["id"] = json!(format!("item-{at:02}"));
+                item
+            };
+            (0..count).map(numbered).collect()
+        };
+        let session = far("SKIFF1", &items(17));
+        let mut said = Said::default();
+        assert!(said.heard(&whole(&session)), "its to-dos are judged");
+        let keys: Vec<&str> = said.todos().iter().map(|todo| todo.key.as_str()).collect();
+        assert_eq!(
+            (keys.len(), keys.first(), keys.last()),
+            (
+                16,
+                Some(&"QEST-1-REEF:item-00"),
+                Some(&"QEST-1-REEF:item-15")
+            ),
+            "the first sixteen as it says them, and not the seventeenth"
+        );
+        let line = "the session SKIFF1 on another machine says more than 16 to-dos, and those \
+                    past its first 16 aren't listed";
+        assert_eq!(said.told(), [line], "the journal is told of it");
+        let mut again = session["presence"].clone();
+        again["toDos"][16]["title"] = json!("Moved");
+        let _ = said.heard(&change(&session, &json!({"presence": again})));
+        assert_eq!(said.told(), Vec::<String>::new(), "once while it says more");
+        let fewer = json!({"session": "s-SKIFF1", "quest": "QEST-1-REEF", "toDos": items(16)});
+        let _ = said.heard(&change(&session, &json!({"presence": fewer})));
+        assert_eq!(
+            said.told(),
+            Vec::<String>::new(),
+            "nothing of one that says sixteen"
+        );
+        let _ = said.heard(&whole(&session));
+        assert_eq!(said.told(), [line], "and again once it says more anew");
+    }
+
+    #[test]
     fn only_a_session_on_another_machine_is_read() {
         let mut here = far("SKIFF1", &json!([sign_in()]));
         here["here"] = json!(true);
@@ -350,7 +552,7 @@ mod tests {
         unsaid.as_object_mut().unwrap().remove("here");
         let sessions = [here, unsaid];
         assert_eq!(
-            todos(sessions.iter()),
+            listed(&sessions),
             Vec::new(),
             "this machine's are its folder's to say"
         );
@@ -368,13 +570,13 @@ mod tests {
             far("SKIFF1", &json!([questless, nameless, "words", 7])),
             far("SKIFF2", &json!({"not": "a list"})),
         ];
-        assert_eq!(todos(sessions.iter()), Vec::new(), "none of them is one");
+        assert_eq!(listed(&sessions), Vec::new(), "none of them is one");
     }
 
     #[test]
     fn a_key_said_twice_is_heard_from_the_session_that_still_runs() {
         let owner = |sessions: &[Value]| {
-            let todos = todos(sessions.iter());
+            let todos = listed(sessions);
             assert_eq!(todos.len(), 1, "one key is one to-do: {todos:?}");
             todos[0].item["owner"].clone()
         };
@@ -406,7 +608,8 @@ mod tests {
         );
         assert_eq!(
             owner(&[ended("SKIFF1")]),
-            json!({"session": "s-SKIFF1", "address": "SKIFF1", "state": "ended"}),
+            json!({"session": "s-SKIFF1", "address": "SKIFF1", "machine": "harbour",
+                "state": "ended"}),
             "and one whose session ended says so, as a file's item does"
         );
         let mut stamped = live("SKIFF1");
@@ -484,7 +687,7 @@ mod tests {
     #[test]
     fn a_key_this_machines_folder_says_is_the_folders() {
         let sessions = [far("SKIFF1", &json!([sign_in()]))];
-        let far = todos(sessions.iter());
+        let far = listed(&sessions);
         let home = todo::in_file(
             r#"{"quest": "QEST-1-REEF", "items": [{"id": "sign-in", "title": "Here"}]}"#,
         );

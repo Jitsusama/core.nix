@@ -11,8 +11,10 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Sender};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use daemon_client::Daemon;
 use serde_json::{Value, json};
@@ -50,12 +52,16 @@ fn node(socket: &Path) -> Sender<Value> {
     says
 }
 
-/// A session on another machine whose presence says `items`.
+/// A session on another machine, with QEST-F loaded, whose presence says
+/// `items`, beside one on this machine, which the node names laptop.
 fn elsewhere(items: &Value) -> Value {
     json!([{
         "key": "session:s-skiff", "kind": "session", "address": "SKIFF1", "here": false,
         "machine": "harbour", "state": "running",
-        "presence": {"session": "s-skiff", "toDos": items},
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "toDos": items},
+    }, {
+        "key": "session:s-home", "kind": "session", "address": "HOME01", "here": true,
+        "machine": "laptop", "state": "running", "presence": {"session": "s-home"},
     }])
 }
 
@@ -68,18 +74,42 @@ fn said(id: &str, more: &Value) -> Value {
     item
 }
 
-/// The daemon over `dir`, following the stand-in node there, its folder
-/// holding QEST-F's file with `items`.
-fn following(dir: PathBuf, items: &Value) -> Daemon {
-    let mut command = command(&dir, Path::new("none"));
+/// The daemon's command over `dir`, to follow the stand-in node there,
+/// and the socket it serves, its folder holding QEST-F's file with
+/// `items`.
+fn to_follow(dir: &Path, items: &Value) -> (Command, PathBuf) {
+    let mut command = command(dir, Path::new("none"));
     let socket = dir.join("daemons/to-do.sock");
     command.arg("--node").arg(dir.join("node.sock"));
     command.arg("--settled").arg(dir.join("settled.json"));
     command.arg("--words");
     command.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
     command.arg("--socket").arg(&socket);
-    folder_says(&dir, items);
+    folder_says(dir, items);
+    (command, socket)
+}
+
+/// The daemon over `dir`, following the stand-in node there, its folder
+/// holding QEST-F's file with `items`.
+fn following(dir: PathBuf, items: &Value) -> Daemon {
+    let (mut command, socket) = to_follow(&dir, items);
     Daemon::served(begun(&mut command), socket, dir)
+}
+
+/// The same, with what it says to its journal heard a line at a time.
+/// The lines are read to the daemon's end, heard or not, so it never
+/// writes to a journal nobody reads.
+fn following_heard(dir: PathBuf, items: &Value) -> (Daemon, Receiver<String>) {
+    let (mut command, socket) = to_follow(&dir, items);
+    let mut child = begun(command.stderr(Stdio::piped()));
+    let said = BufReader::new(child.stderr.take().expect("its journal is piped"));
+    let (tell, told) = mpsc::channel();
+    thread::spawn(move || {
+        for line in said.lines().map_while(Result::ok) {
+            let _ = tell.send(line);
+        }
+    });
+    (Daemon::served(child, socket, dir), told)
 }
 
 /// Writes QEST-F's file in the folder under `dir`, holding `items`.
@@ -127,7 +157,7 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
     assert_eq!(
         (&booted["item"]["owner"], &booted["item"]["where"]),
         (
-            &json!({"session": "s-skiff", "address": "SKIFF1"}),
+            &json!({"session": "s-skiff", "address": "SKIFF1", "machine": "harbour"}),
             &json!({"machine": "laptop"})
         ),
         "owned by the session that said it, for the machine it names"
@@ -191,7 +221,7 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
     let booted = json!({"raisedAt": "2026-11-09T04:00:00Z", "doneWhen": {"signal": "boot"}});
     let named = said(
         "named",
-        &json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "signal:boot"}),
+        &json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "signal:boot", "machine": "laptop"}),
     );
     says.send(elsewhere(&json!([named])))
         .expect("the stand-in node runs");
@@ -230,5 +260,55 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
     assert!(
         kept.contains("QEST-F:named"),
         "and what is found of it, the folder's now, is written: {kept}"
+    );
+}
+
+// A presence may say any number of to-dos, and each is weighed at each
+// tick: only its first sixteen are, and the journal is told the rest
+// aren't listed.
+#[test]
+fn only_the_first_sixteen_a_presence_says_are_told_and_the_journal_is_told_so() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let items: Vec<Value> = (0..17)
+        .map(|at| said(&format!("item-{at:02}"), &json!({"done": "person"})))
+        .collect();
+    says.send(elsewhere(&json!(items)))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:item-15")
+    });
+    let listed = (held.keys().filter(|key| key.starts_with("to-do:QEST-F:"))).count();
+    assert_eq!(
+        (listed, held.contains_key("to-do:QEST-F:item-16")),
+        (16, false),
+        "the first sixteen it says, and not the seventeenth: {:?}",
+        held.keys()
+    );
+    // The line was said before the sixteen were told; the wait only
+    // bounds how long a daemon that never says it is waited on.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut lines = Vec::new();
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+        match journal.recv_timeout(left) {
+            Ok(line) if line.contains("to-dos") => {
+                lines.push(line);
+                break;
+            }
+            Ok(line) => lines.push(line),
+            Err(_) => break,
+        }
+    }
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some(
+            "<4>the session SKIFF1 on another machine says more than 16 to-dos, and those \
+             past its first 16 aren't listed"
+        ),
+        "the journal is told, at warning: {lines:?}"
     );
 }

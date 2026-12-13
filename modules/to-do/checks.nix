@@ -63,9 +63,11 @@ onLinux {
   # never with a place of the file's own; and a repository's owner and
   # name are held as the node holds each; and following a stand-in node,
   # a to-do a session on another machine says in its presence is told
-  # beside the folder's, laid and worded as one, a boot, a switch or a
-  # sign-in it waits on judged as this machine gives it and a file, a
-  # device or a switch to a commit never looked for here, what is found
+  # beside the folder's, laid and worded as one, its first sixteen and
+  # the journal told of more, a boot, a switch or a sign-in it waits on
+  # judged as this machine gives it where it names this machine and a
+  # file, a device or a switch to a commit never looked for here, what
+  # is found
   # of one in no file and never standing for the folder's to-do that
   # takes its key, its check worded as its session's with no
   # command read whatever the item says, a key the folder says left the
