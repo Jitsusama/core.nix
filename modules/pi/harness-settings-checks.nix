@@ -93,7 +93,8 @@
       "Nix and the harness part on whether a workplace section's hidden places are read, where the section is: ${
         lib.concatMapStringsSep "; " (case: case.what) parted
       }.";
-    assert lib.assertMsg (cases != [ ] && lib.any (case: case.read) cases && lib.any (case: !case.read) cases)
+    assert lib.assertMsg
+      (cases != [ ] && lib.any (case: case.read) cases && lib.any (case: !case.read) cases)
       "The harness's cases of hidden places hold none read, or none refused, so they hold Nix to nothing.";
     holds "pi-harness-hides-only-rows-it-reads"
       "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one declaring its places in shape, or none, is refused."
