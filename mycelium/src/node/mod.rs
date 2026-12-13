@@ -5576,8 +5576,8 @@ fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
          alone, so it isn't linked again and nothing kept under the name is changed: {ends}",
         made.machine
     );
-    if book.agent_rooms().contains(&made.machine) {
-        match book.unname_room(&made.machine) {
+    if book.agent_machines().contains(&made.machine) {
+        match book.unname_agent_machine(&made.machine) {
             Ok(_) => said!(
                 "{} is a room no longer, since it was made under the name of the machine \
                  that keeps copies of the quests this machine shares",
@@ -6638,7 +6638,7 @@ struct BroughtBack {
 /// name does: letters, digits, `.`, `-` and `_` alone, so what is
 /// written in `agent-rooms` is the machine judged and no other, never a
 /// `#` or a line's end that would read as something else.
-fn room_named(machine: Option<&str>) -> Result<String, String> {
+fn agent_machine_named(machine: Option<&str>) -> Result<String, String> {
     let name = machine
         .map(str::trim)
         .filter(|name| !name.is_empty())
@@ -6655,23 +6655,23 @@ fn room_named(machine: Option<&str>) -> Result<String, String> {
 }
 
 /// Names `machine` a room in `book`'s rooms file for `who`, where
-/// [`may_name_room`] lets it, saying whether that changed the file, or
+/// [`may_name_agent_machine`] lets it, saying whether that changed the file, or
 /// why not. It is judged again once written, so a release whose book
 /// line landed meanwhile, which takes the name out only after it, never
 /// leaves the name behind it.
-fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> {
+fn name_agent_machine_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> {
     let refused = |why: String| {
         said!("{who} asked to name {machine} a room, refused: {why}");
         why
     };
-    may_name_room(book, machine, who).map_err(refused)?;
+    may_name_agent_machine(book, machine, who).map_err(refused)?;
     let named = book
-        .name_room(machine)
+        .name_agent_machine(machine)
         .map_err(|error| format!("{machine} isn't named a room: {error}"))?;
     // Only a name this ask wrote is taken back: one there before it is
     // left to its own release or remove.
-    if let Err(why) = may_name_room(book, machine, who) {
-        return Err(match named.then(|| book.unname_room(machine)) {
+    if let Err(why) = may_name_agent_machine(book, machine, who) {
+        return Err(match named.then(|| book.unname_agent_machine(machine)) {
             None | Some(Ok(_)) => refused(why),
             Some(Err(error)) => refused(format!("{why}; and it stays named one: {error}")),
         });
@@ -6751,9 +6751,9 @@ fn eases_said(daily: usize, carries: bool) -> String {
 /// provider's cap of twelve while a spot machine an agent had made held
 /// 39 places free, since its booking kept it for that agent alone. One
 /// made for the person, or for no agent proven, stays as booked, as
-/// [`may_name_room`] judges, and is said on the log only where naming
+/// [`may_name_agent_machine`] judges, and is said on the log only where naming
 /// one fails for another reason. Its name is its provider's word, so it
-/// is held to what a rooms ask's is, [`room_named`]: a line's end or a
+/// is held to what a rooms ask's is, [`agent_machine_named`]: a line's end or a
 /// `#` in it would write some other machine into `agent-rooms`.
 fn name_made_room(book: &Book, made: &Made) {
     let Some(asker) = made.asker.as_deref() else {
@@ -6763,7 +6763,7 @@ fn name_made_room(book: &Book, made: &Made) {
         return;
     }
     // Trimmed, it would be another machine's name than the one booked.
-    let plain = match room_named(Some(&made.machine)) {
+    let plain = match agent_machine_named(Some(&made.machine)) {
         Ok(name) if name == made.machine => Ok(()),
         Ok(name) => Err(format!("\"{name}\" has spaces about it")),
         Err(why) => Err(why),
@@ -6772,16 +6772,16 @@ fn name_made_room(book: &Book, made: &Made) {
         said!("a machine made for {asker} stays theirs alone: {why}");
         return;
     }
-    match name_room_for(book, &made.machine, asker) {
+    match name_agent_machine_for(book, &made.machine, asker) {
         Ok(true) => said!("{} is named a room, made for {asker}", made.machine),
         Ok(false) => {}
         Err(why) => said!("{} stays {asker}'s alone: {why}", made.machine),
     }
 }
 
-/// Whether `who` may name `machine` a room, as `rooms_asked_by` says, by
+/// Whether `who` may name `machine` a room, as `machines_asked_by` says, by
 /// what `book` holds standing now, or why not.
-fn may_name_room(book: &Book, machine: &str, who: &str) -> Result<(), String> {
+fn may_name_agent_machine(book: &Book, machine: &str, who: &str) -> Result<(), String> {
     let standing = book
         .standing()
         .map_err(|error| format!("the book can't be read: {error}"))?;
@@ -9208,7 +9208,7 @@ enum Admits {
 impl Admits {
     /// Whether a machine booked for `booked` is one this placement may
     /// choose, for work that names it or not (`named`). A room made for
-    /// agents to share (`room`, [`made::Book::agent_rooms`]) is every
+    /// agents to share (`room`, [`made::Book::agent_machines`]) is every
     /// agent's, granted or not, since its booking says who pays for it and
     /// may let it go, not who may use it; the person's own starts are held
     /// to the person's machines all the same, never where an agent's make
@@ -9336,7 +9336,7 @@ fn made_for_another(to: &str, address: &str) -> String {
     format!(
         "{to} was made for another asker and isn't named in {}, so {address} isn't carried \
          there",
-        made::AGENT_ROOMS
+        made::AGENTS
     )
 }
 
@@ -14682,7 +14682,7 @@ impl<S: Store> Shared<S> {
 
     /// Each other machine of the realm that hasn't left, as its links last
     /// carried it, held for agents where this node names it a room
-    /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
+    /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
     /// marked it ([`demand::Demand::mark`]), and refusing too what the
     /// taints file gives it ([`demand::Demand::tainted`]). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
@@ -14693,7 +14693,7 @@ impl<S: Store> Shared<S> {
     /// it a room.
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
-        let rooms = self.book.agent_rooms();
+        let rooms = self.book.agent_machines();
         let made::Ends { until, doubt } = self.book.ends();
         let booked =
             |name: &String| rooms.contains(name) || until.contains_key(name) || doubt.of(name);
@@ -15266,7 +15266,7 @@ impl<S: Store> Shared<S> {
         // Rooms made for agents to share take agents' work naming none of
         // their workers; a granted session's starts go to one of the
         // person's own machines only where they name it.
-        let rooms = self.book.agent_rooms();
+        let rooms = self.book.agent_machines();
         // Set both ways, so nothing a machine says of itself counts.
         for one in &mut machines {
             one.held_for = if rooms.contains(&one.name) {
@@ -19991,20 +19991,20 @@ impl<S: Store> Shared<S> {
     /// machine released is taken out ([`Book::released`]), so a name never
     /// outlives what it was judged on. Taking one out sends work back to
     /// the machines it would go to anyway, so anyone may.
-    async fn rooms_asked_by(
+    async fn machines_asked_by(
         &self,
-        act: crate::wire::RoomsAct,
+        act: crate::wire::AgentMachinesAct,
         machine: Option<String>,
         who: &str,
     ) -> Reply {
-        use crate::wire::RoomsAct;
+        use crate::wire::AgentMachinesAct;
         let naming = match act {
-            RoomsAct::List => None,
-            RoomsAct::Add => Some(true),
-            RoomsAct::Remove => Some(false),
+            AgentMachinesAct::List => None,
+            AgentMachinesAct::Add => Some(true),
+            AgentMachinesAct::Remove => Some(false),
         };
         if let Some(naming) = naming {
-            let machine = room_named(machine.as_deref())?;
+            let machine = agent_machine_named(machine.as_deref())?;
             // A make left standing under that name, its release
             // failed, is in the book, and the name is another
             // machine's. Read in whatever letters, where the ledgers
@@ -20021,9 +20021,9 @@ impl<S: Store> Shared<S> {
             let (book, name, asker) = (self.book.clone(), machine.clone(), who.to_owned());
             let changed = tokio::task::spawn_blocking(move || {
                 if naming {
-                    name_room_for(&book, &name, &asker)
+                    name_agent_machine_for(&book, &name, &asker)
                 } else {
-                    book.unname_room(&name)
+                    book.unname_agent_machine(&name)
                         .map_err(|error| format!("{name} stays a room: {error}"))
                 }
             })
@@ -20036,7 +20036,7 @@ impl<S: Store> Shared<S> {
             }
         }
         Ok(Response::Rooms {
-            rooms: self.book.agent_rooms().into_iter().collect(),
+            rooms: self.book.agent_machines().into_iter().collect(),
         })
     }
 
@@ -22536,7 +22536,7 @@ impl<S: Store> Shared<S> {
         };
         let (session, address) = by.carried.as_ref()?;
         // Read ahead of the lock, as a file is.
-        let room = self.book.agent_rooms().contains(to);
+        let room = self.book.agent_machines().contains(to);
         let lends = {
             let inner = self.lock();
             let (_, booked) = inner.booked.get(to)?;
@@ -25273,7 +25273,7 @@ impl<S: Store> Shared<S> {
             Some(false) => return None,
             None => self.store.is_worker(room).then_some(Recast::NoBooking)?,
         };
-        self.book.agent_rooms().contains(room).then_some(recast)
+        self.book.agent_machines().contains(room).then_some(recast)
     }
 
     /// Where a machine made is kept: this node's book and store, and its
@@ -25299,7 +25299,7 @@ impl<S: Store> Shared<S> {
     /// way, as [`demand::Seen::room_use`] judges what this node sees
     /// `now`.
     fn used(&self, machine: &str, now: jiff::Timestamp) -> demand::Use {
-        if !self.book.agent_rooms().contains(machine) {
+        if !self.book.agent_machines().contains(machine) {
             return demand::Use::NoRoom;
         }
         let holds = self
@@ -25336,7 +25336,7 @@ impl<S: Store> Shared<S> {
     fn kept_past_handover(&self, made: &Made) -> impl Fn() -> bool + Clone + Send + 'static {
         let (book, machine, until) = (self.book.clone(), made.machine.clone(), made.until);
         move || {
-            let room = book.agent_rooms().contains(&machine);
+            let room = book.agent_machines().contains(&machine);
             demand::kept_past_handover(room, jiff::Timestamp::now(), until)
         }
     }
@@ -25485,7 +25485,7 @@ impl<S: Store> Shared<S> {
         let rooms = std::collections::BTreeSet::new();
         if self.admitted_among(to, &asker, &rooms, true) {
             Some(crate::declared::Kind::None)
-        } else if self.book.agent_rooms().contains(to) {
+        } else if self.book.agent_machines().contains(to) {
             Some(crate::declared::Kind::Fence)
         } else {
             None
@@ -36692,7 +36692,7 @@ esac
         let mut made = made_by("/usr/bin/lend", "tern", a_day_out());
         made.asker = Some("P9R1KI".to_owned());
         shared.book_for(&made);
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
         let eased = shared
             .carry_to_ease(&chose("s-harbour", "tern"), None)
             .await;
@@ -36707,7 +36707,7 @@ esac
         let shared = easing_unfenced_to(&socket, Attended::ByNone).await;
         made.asker = Some("HARBOR".to_owned());
         shared.book_for(&made);
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
         let own = shared
             .carry_to_ease(&chose("s-harbour", "tern"), None)
             .await;
@@ -39051,7 +39051,7 @@ esac
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("QUAY")).await;
             let _stops = Stops(shared.stopped.clone());
             let socket = dir.path().join("skiff").join("work.sock");
-            fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+            fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
             keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
             let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
             assert!(
@@ -39102,7 +39102,7 @@ esac
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
             let _stops = Stops(shared.stopped.clone());
             let socket = dir.path().join("skiff").join("work.sock");
-            fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+            fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
             keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
             let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
             assert!(
@@ -39185,7 +39185,7 @@ esac
             ),
             "{none}"
         );
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
         let chose = last_look_beside(&shared, &[], paid).await;
         assert_eq!(
             (&chose["choice"], &chose["to"]),
@@ -50868,7 +50868,7 @@ exec sleep 30 >/dev/null 2>&1
         let mut kestrel = placement::tests::machine("kestrel", "linux", 32, &[]);
         kestrel.worker = true;
         store.put_machine(&kestrel).expect("kept");
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "kestrel\nskiff\n").expect("named");
+        fs::write(socket.with_file_name(made::AGENTS), "kestrel\nskiff\n").expect("named");
         let recast = run_through(socket.clone(), run_of("kestrel", "true")).await;
         assert!(
             recast.as_ref().is_err_and(|why| why
@@ -59531,7 +59531,7 @@ exec sleep 30 >/dev/null 2>&1
 
     #[tokio::test]
     async fn only_a_machine_this_node_made_for_an_agent_is_named_a_room() {
-        use crate::wire::RoomsAct;
+        use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
         for (name, asker) in [
@@ -59563,7 +59563,7 @@ exec sleep 30 >/dev/null 2>&1
             ("tern\nwren", "ASKER1", "isn't a machine's name"),
         ] {
             let refused = shared
-                .rooms_asked_by(RoomsAct::Add, Some(machine.to_owned()), who)
+                .machines_asked_by(AgentMachinesAct::Add, Some(machine.to_owned()), who)
                 .await;
             assert!(
                 refused.as_ref().is_err_and(|said| said.contains(why)),
@@ -59575,16 +59575,20 @@ exec sleep 30 >/dev/null 2>&1
             other => panic!("no rooms: {other:?}"),
         };
         let added = shared
-            .rooms_asked_by(RoomsAct::Add, Some(" tern ".to_owned()), "asker1")
+            .machines_asked_by(AgentMachinesAct::Add, Some(" tern ".to_owned()), "asker1")
             .await;
         assert_eq!(rooms(added), ["tern"], "its asker's is named one, trimmed");
         assert_eq!(
-            shared.book.agent_rooms(),
+            shared.book.agent_machines(),
             std::collections::BTreeSet::from(["tern".to_owned()]),
             "in the file placement reads"
         );
         let removed = shared
-            .rooms_asked_by(RoomsAct::Remove, Some("osprey".to_owned()), "ASKER2")
+            .machines_asked_by(
+                AgentMachinesAct::Remove,
+                Some("osprey".to_owned()),
+                "ASKER2",
+            )
             .await;
         assert_eq!(
             rooms(removed),
@@ -59592,12 +59596,12 @@ exec sleep 30 >/dev/null 2>&1
             "taking out one never named changes nothing"
         );
         let removed = shared
-            .rooms_asked_by(RoomsAct::Remove, Some("tern".to_owned()), "ASKER2")
+            .machines_asked_by(AgentMachinesAct::Remove, Some("tern".to_owned()), "ASKER2")
             .await;
         assert!(rooms(removed).is_empty(), "and anyone takes it out again");
         assert!(
             shared
-                .rooms_asked_by(RoomsAct::Add, None, "ASKER1")
+                .machines_asked_by(AgentMachinesAct::Add, None, "ASKER1")
                 .await
                 .is_err(),
             "an add names its machine"
@@ -59621,7 +59625,7 @@ exec sleep 30 >/dev/null 2>&1
             name_made_room(&book, &made);
         }
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             std::collections::BTreeSet::from(["tern".to_owned()]),
             "only the agent's, once, though named twice: the person's stay theirs"
         );
@@ -59630,7 +59634,7 @@ exec sleep 30 >/dev/null 2>&1
         unkept.asker = Some("ASKER1".to_owned());
         name_made_room(&book, &unkept);
         assert!(
-            !book.agent_rooms().contains("skiff"),
+            !book.agent_machines().contains("skiff"),
             "one the book holds no make of is never named"
         );
         // Its name is its provider's word, held to a rooms ask's.
@@ -59641,7 +59645,7 @@ exec sleep 30 >/dev/null 2>&1
             name_made_room(&book, &made);
         }
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             std::collections::BTreeSet::from(["tern".to_owned()]),
             "a name that would write another machine into the file is never named"
         );
@@ -59666,7 +59670,7 @@ exec sleep 30 >/dev/null 2>&1
         );
 
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             std::collections::BTreeSet::from(["skiff".to_owned()]),
             "the agent's make, whose start ended with the node, is every agent's room; \
              the person's stays theirs"
@@ -59675,14 +59679,14 @@ exec sleep 30 >/dev/null 2>&1
 
     #[tokio::test]
     async fn a_room_released_is_a_room_no_longer() {
-        use crate::wire::RoomsAct;
+        use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
         let mut tern = made_by("/usr/bin/lend", "tern", a_day_out());
         tern.asker = Some("ASKER1".to_owned());
         shared.book.made(&tern).expect("the make is kept");
         let added = shared
-            .rooms_asked_by(RoomsAct::Add, Some("tern".to_owned()), made::PERSON)
+            .machines_asked_by(AgentMachinesAct::Add, Some("tern".to_owned()), made::PERSON)
             .await;
         assert!(
             matches!(added, Ok(Response::Rooms { ref rooms }) if rooms == &["tern"]),
@@ -59693,11 +59697,11 @@ exec sleep 30 >/dev/null 2>&1
             .released(&tern, "its work ended")
             .expect("the release is kept");
         assert!(
-            shared.book.agent_rooms().is_empty(),
+            shared.book.agent_machines().is_empty(),
             "released, it is a room no longer"
         );
         let refused = shared
-            .rooms_asked_by(RoomsAct::Add, Some("tern".to_owned()), "ASKER1")
+            .machines_asked_by(AgentMachinesAct::Add, Some("tern".to_owned()), "ASKER1")
             .await;
         assert!(
             refused
@@ -59709,7 +59713,7 @@ exec sleep 30 >/dev/null 2>&1
 
     #[tokio::test]
     async fn a_granted_session_names_a_room_only_as_itself() {
-        use crate::wire::RoomsAct;
+        use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         fs::create_dir_all(dir.path().join("skiff")).expect("the machine's folder");
@@ -59739,7 +59743,7 @@ exec sleep 30 >/dev/null 2>&1
         )
         .expect("the grant is written");
         let add = |machine: &str| Request::Rooms {
-            act: RoomsAct::Add,
+            act: AgentMachinesAct::Add,
             machine: Some(machine.to_owned()),
         };
         let refused = ask(socket.clone(), add("tern")).await;
@@ -60019,7 +60023,7 @@ exec sleep 30 >/dev/null 2>&1
             (None, None),
             "with no room named, neither an agent's nor a granted start goes to the person's"
         );
-        fs::write(dir.path().join(made::AGENT_ROOMS), "wren\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "wren\n").expect("named");
         assert_eq!(
             (
                 placed(basin(), &agent).as_deref(),
@@ -60895,7 +60899,7 @@ exec sleep 30 >/dev/null 2>&1
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("placements");
         let mut skiff = made_for(dir.path(), &[("osprey", "P9R1KI")]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "osprey\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "osprey\n").expect("named");
         skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
         // Here and the room fence agents alike, so the room an agent
         // booked misses the person's run, recast, for its cores alone.
@@ -61146,7 +61150,7 @@ exec sleep 30 >/dev/null 2>&1
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON), ("reef", "P9R1KI")]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "reef\nwren\ntern\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "reef\nwren\ntern\n").expect("named");
         // tern is booked nowhere here, a worker this node's link reached.
         let mut tern = placement::tests::machine("tern", "linux", 32, &["basin"]);
         tern.worker = true;
@@ -61196,11 +61200,7 @@ exec sleep 30 >/dev/null 2>&1
             Some("tern"),
             "so the person's run recast for tern reaches tern"
         );
-        fs::write(
-            dir.path().join(made::AGENT_ROOMS),
-            "reef\nwren\ntern\nskiff\n",
-        )
-        .expect("named");
+        fs::write(dir.path().join(made::AGENTS), "reef\nwren\ntern\nskiff\n").expect("named");
         for (by, work, why) in [
             (
                 By::Person,
@@ -61226,7 +61226,7 @@ exec sleep 30 >/dev/null 2>&1
                 "{why} is held to who asks, as before"
             );
         }
-        fs::write(dir.path().join(made::AGENT_ROOMS), "wren\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "wren\n").expect("named");
         assert_eq!(
             shared.as_a_room_takes(By::Person, &reef, person()),
             (By::Person, person()),
@@ -61247,7 +61247,7 @@ exec sleep 30 >/dev/null 2>&1
         use crate::declared::{Declared, Kind};
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut shared = made_for(dir.path(), &[("osprey", "P9R1KI")]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "osprey\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "osprey\n").expect("named");
         // Here and the room fence agents alike, so the room stands on
         // ground as firm as here, with a launcher that runs a command.
         let fencing = || {
@@ -61321,7 +61321,7 @@ exec sleep 30 >/dev/null 2>&1
     async fn the_persons_run_naming_this_machine_kept_as_a_worker_stays_the_persons() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "skiff\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "skiff\n").expect("named");
         let mut skiff = placement::tests::machine("skiff", "linux", 32, &["basin"]);
         skiff.worker = true;
         shared.store.put_machine(&skiff).expect("kept");
@@ -61345,7 +61345,7 @@ exec sleep 30 >/dev/null 2>&1
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "osprey\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "osprey\n").expect("named");
         // No link has said it is a worker, so only its booking marks it.
         let osprey = placement::tests::machine("osprey", "linux", 32, &["basin"]);
         shared.store.put_machine(&osprey).expect("kept");
@@ -61476,7 +61476,7 @@ exec sleep 30 >/dev/null 2>&1
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "tern\nosprey\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "tern\nosprey\n").expect("named");
         // Neither is booked here: tern a worker this node's link reached,
         // osprey the person's own machine, which any session may list.
         let mut tern = placement::tests::machine("tern", "linux", 32, &["basin"]);
@@ -61509,7 +61509,7 @@ exec sleep 30 >/dev/null 2>&1
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "tern\n").expect("named");
         let mut tern = placement::tests::machine("tern", "linux", 32, &["basin"]);
         tern.worker = true;
         shared.store.put_machine(&tern).expect("its link keeps it");
@@ -61537,7 +61537,7 @@ exec sleep 30 >/dev/null 2>&1
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON), ("reef", "P9R1KI")]);
-        fs::write(dir.path().join(made::AGENT_ROOMS), "reef\nwren\ntern\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "reef\nwren\ntern\n").expect("named");
         // tern is booked nowhere here, a worker this node's link reached.
         let mut tern = placement::tests::machine("tern", "linux", 32, &["basin"]);
         tern.worker = true;
@@ -61760,7 +61760,7 @@ exec sleep 30 >/dev/null 2>&1
             chosen.as_deref() != Some("tern") && refused.get("tern") == Some(&true),
             "a machine saying it is a room is lent all the same"
         );
-        fs::write(dir.path().join(made::AGENT_ROOMS), "wren\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "wren\n").expect("named");
         let (chosen, refused) = weighed(Vec::new(), &agent);
         assert!(
             (chosen.as_deref() == Some("wren") || refused.get("wren") == Some(&false))
@@ -61798,7 +61798,7 @@ exec sleep 30 >/dev/null 2>&1
             (None, Some(Kind::None)),
             "unnamed as a room, it takes only its asker's carry, as it runs"
         );
-        fs::write(dir.path().join(made::AGENT_ROOMS), "wren\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "wren\n").expect("named");
         assert_eq!(
             (floors("wren"), floors("osprey")),
             (
@@ -61837,7 +61837,7 @@ exec sleep 30 >/dev/null 2>&1
             Some(Lent::TakesNone),
             "a machine saying it is a room is a worker all the same"
         );
-        fs::write(dir.path().join(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(dir.path().join(made::AGENTS), "tern\n").expect("named");
         assert_eq!(
             lent(),
             Some(Lent::Not),
@@ -72689,7 +72689,7 @@ esac
         let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
         book.made(&made_by(&provider, "osprey", later))
             .expect("the make is booked");
-        fs::write(dir.join(made::AGENT_ROOMS), "osprey\n").expect("it is named a room");
+        fs::write(dir.join(made::AGENTS), "osprey\n").expect("it is named a room");
         skiff.book = book;
         skiff.providers = Arc::from(vec![provider]);
         let (to_dial, dials) = mpsc::unbounded_channel();
