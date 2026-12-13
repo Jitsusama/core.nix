@@ -58,7 +58,7 @@ fn passed(left_for_sessions: Option<SessionKept>) -> Line {
 // The log says what a pass left only for sessions as the count changes,
 // so passes that left three builds and passes that left none read alike
 // there until the next line: each pass's row says it, and a pass with
-// nothing to say of it, a producers' or one that stopped, says none.
+// nothing to say of it, a producers' or a reach that stopped, says none.
 #[test]
 fn a_pass_s_line_says_what_it_left_only_for_sessions_or_that_it_cant_say() {
     use serde_json::json;

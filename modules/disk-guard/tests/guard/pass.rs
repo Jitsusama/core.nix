@@ -31,8 +31,9 @@ pub(crate) struct FakeDisk {
     pub(crate) each: f64,
     /// Seconds each settle takes, as a commit waited for does.
     pub(crate) settling: f64,
-    /// Why every settle fails, where it does, as one a stop cut short.
-    pub(crate) unsettled: Option<&'static str>,
+    /// Which settle fails, counted from one, and every one after it,
+    /// with why, where any does, as one a stop cut short.
+    pub(crate) unsettled: Option<(usize, &'static str)>,
 }
 
 impl FakeDisk {
@@ -63,7 +64,7 @@ impl Disk for FakeDisk {
         let fill = self.fills.get(self.settles).copied().unwrap_or(0);
         self.settles += 1;
         self.clock += self.settling;
-        if let Some(why) = self.unsettled {
+        if let Some((_, why)) = self.unsettled.filter(|(from, _)| self.settles >= *from) {
             return Err(io::Error::other(why));
         }
         self.free = (self.free + std::mem::take(&mut self.pending)).saturating_sub(fill);

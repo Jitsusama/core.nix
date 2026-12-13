@@ -12,15 +12,16 @@ use std::path::PathBuf;
 
 const GIB: u64 = 1 << 30;
 
-/// A finished pass's report, with what came of each path it tried.
+/// A finished pass's report, with what came of each path it tried: one
+/// that settled no batch, as one whose tries all failed does.
 fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
     Report {
         end: End::Reached,
         band: Band::Filling,
         freed,
         unmeasured: 0,
-        batches: 1,
-        settled: 0.25,
+        batches: 0,
+        settled: 0.0,
         actions: outcomes
             .into_iter()
             .enumerate()
@@ -48,7 +49,7 @@ fn a_pass_that_took_something_says_when_how_many_and_how_much_it_freed() {
         told(&report, &took(12.34), "2026-11-09 10:33:05").as_deref(),
         Some(
             "disk-guard: at 2026-11-09 10:33:05 a pass while filling took 2 of the 3 it \
-             tried, freeing 8.2 GiB in 12.3 s: 0.0 s resting, 0.2 s settling 1 batch"
+             tried, freeing 8.2 GiB in 12.3 s"
         )
     );
 }
@@ -91,8 +92,40 @@ fn a_pass_whose_tries_all_failed_says_so_too() {
         told(&report, &took(0.5), "2026-11-09 10:33:05").as_deref(),
         Some(
             "disk-guard: at 2026-11-09 10:33:05 a pass while filling took 0 of the 1 it \
-             tried, freeing 0 B in 0.5 s: 0.0 s resting, 0.2 s settling 1 batch"
+             tried, freeing 0 B in 0.5 s"
         )
+    );
+}
+
+// A nearly full disk passes every few minutes and its pacer never
+// rests: under a second of rest and settling the line says neither, as
+// the pass's row does, and from a second it says both, one batch as
+// one. What it took and never measured is said either way.
+#[test]
+fn a_pass_in_a_hurry_says_nothing_of_rest_and_settling_under_a_second() {
+    let mut report = report(0, vec![Outcome::Reclaimed]);
+    report.unmeasured = GIB;
+    report.batches = 1;
+    report.settled = 0.5;
+    let spent = |rested| Spent {
+        seconds: 2.0,
+        rested,
+    };
+    let ends = |rested| {
+        let line = told(&report, &spent(rested), "then").unwrap();
+        line.split_once(" in 2.0 s").map(|(_, end)| end.to_owned())
+    };
+    assert_eq!(
+        [ends(0.25), ends(0.5)],
+        [
+            Some(", and 1.0 GiB as listed taken and never measured".to_owned()),
+            Some(
+                ": 0.5 s resting, 0.5 s settling 1 batch, and 1.0 GiB as listed taken and never \
+                 measured"
+                    .to_owned()
+            ),
+        ],
+        "a pass's line said other than nothing of 0.75 s resting and settling, and both of 1 s"
     );
 }
 

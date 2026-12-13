@@ -731,8 +731,12 @@ or launchd, and [`home.nix`][2] the account's.
   seconds and nothing said which held them. What a pass freed is what
   it measured, so the listed size of a last batch it took and ended
   before measuring, stopped or failing as it settled, is `unmeasured`:
-  that pass was stopped as it settled and said it freed nothing. Its
-  line in the log and its row in `disk-guard journal` say the same.
+  that pass was stopped as it settled and said it freed nothing. Only
+  takes that finished count there: one a stop cut part way is kept, and
+  no size is listed for what it had taken. Its line in the log and its
+  row in `disk-guard journal` say the same, the rest and the settling
+  once the two come to a second, and the row what went unmeasured
+  first, since a terminal cuts a row at its end.
   A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
@@ -2836,8 +2840,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
+| `src/pass/lines.rs`       | the lines a pass leaves in the log, and how its seconds were spent  |
 | `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
 | `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
+| `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
 | `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |

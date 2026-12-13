@@ -271,12 +271,12 @@ fn a_pass_counts_what_it_left_only_for_a_session_and_says_it_in_a_line() {
 
 // Only a pass over a survey of every source judged every build, and
 // only one that ran out short of its room left any for a session
-// alone. A healthy disk's upkeep and a reach that got its room left
-// none, and say so, which ends what was said. A collect's reach, a
-// producers' pass and a clear's judge their own offers, and a pass
-// that stopped, stalled, waited or ran out of time judged part:
-// each says nothing, or it would end what a whole pass said and
-// have it said anew at the next.
+// alone. A healthy disk's upkeep, however it ended, and a reach that
+// got its room left none, and say so, which ends what was said. A
+// collect's reach, a producers' pass and a clear's judge their own
+// offers, and a reach that stopped, stalled, waited or ran out of
+// time judged part: each says nothing, or it would end what a whole
+// pass said and have it said anew at the next.
 #[test]
 fn only_a_whole_pass_that_ran_its_course_says_what_it_left_for_sessions() {
     let candidates = [kept(Class::Target, 3.0, Some(24.0))];
@@ -296,6 +296,9 @@ fn only_a_whole_pass_that_ran_its_course_says_what_it_left_for_sessions() {
         (Goal::Reach, End::Exhausted, true, Some(1)),
         (Goal::Reach, End::Reached, true, Some(0)),
         (Goal::Upkeep, End::Exhausted, true, Some(0)),
+        (Goal::Upkeep, End::Stopped, true, Some(0)),
+        (Goal::Upkeep, End::Failed("no".to_owned()), true, Some(0)),
+        (Goal::Upkeep, End::Stopped, false, None),
         (Goal::Reach, End::Exhausted, false, None),
         (Goal::Produce, End::Exhausted, false, None),
         (Goal::Clear, End::Exhausted, false, None),

@@ -3271,10 +3271,26 @@ fn a_routine_pass_rests_after_each_batch_it_unlinks() {
     // Its row says the rests, which its seconds hold beside its takes.
     let journal = home.journal();
     let pass = journal.iter().rfind(|line| line["event"] == "pass");
-    let rested = pass.and_then(|pass| pass["rested"].as_f64());
+    let said = |key: &str| pass.and_then(|pass| pass[key].as_f64());
+    let (rested, settled, seconds) = (said("rested"), said("settled"), said("seconds"));
     assert!(
-        rested >= Some(2.0) && rested <= pass.and_then(|pass| pass["seconds"].as_f64()),
+        rested >= Some(2.0) && rested < seconds,
         "a pass that rested a second after each of two files didn't say so: {pass:?}"
+    );
+    // And what its pass settled, which the rest holds none of: two takes
+    // are a batch or two, each measured, in seconds the pass's own hold.
+    let counted = |key: &str| pass.and_then(|pass| pass[key].as_u64());
+    assert!(
+        matches!(counted("batches"), Some(1 | 2)) && counted("unmeasured") == Some(0),
+        "a pass of two takes said other than a batch or two, each measured: {pass:?}"
+    );
+    assert!(
+        settled >= Some(0.0)
+            && rested
+                .zip(settled)
+                .map(|(rested, settled)| rested + settled)
+                <= seconds,
+        "a pass's rest and its settling came to more than its seconds: {pass:?}"
     );
 }
 

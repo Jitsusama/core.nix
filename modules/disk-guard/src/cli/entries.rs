@@ -84,7 +84,7 @@ fn left(entry: &Value) -> String {
         1 => format!("1 {one}"),
         count => format!("{count} {one}s"),
     };
-    if many("builds") + many("roots") == 0 {
+    if many("builds").saturating_add(many("roots")) == 0 {
         return String::new();
     }
     format!(
@@ -123,21 +123,24 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
                 "{}{}{}{}{}",
+                // What it freed is what it measured, so what it took and
+                // ended before measuring is said beside it: first, since
+                // a terminal cuts a row at its end, and a pass stopped
+                // as it settles ends in more words than most rows have
+                // room for.
+                entry["unmeasured"]
+                    .as_u64()
+                    .filter(|unmeasured| *unmeasured > 0)
+                    .map_or_else(String::new, |unmeasured| format!(
+                        "{} taken unmeasured; ",
+                        size(unmeasured)
+                    )),
                 entry["end"].as_str().unwrap_or("?"),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]
                     .as_f64()
                     .map_or_else(String::new, |seconds| format!(" in {}", span(seconds))),
                 waited(entry),
-                // What it freed is what it measured, so what it took and
-                // ended before measuring is said beside it.
-                entry["unmeasured"]
-                    .as_u64()
-                    .filter(|unmeasured| *unmeasured > 0)
-                    .map_or_else(String::new, |unmeasured| format!(
-                        ", {} taken and never measured",
-                        size(unmeasured)
-                    )),
                 left(entry),
             ),
         ],

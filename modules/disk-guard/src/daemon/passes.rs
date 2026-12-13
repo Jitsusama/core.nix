@@ -14,7 +14,7 @@ use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
-use crate::journal::{Journal, Journaled, Line, Passed};
+use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
 use crate::pass::{End, Goal, Learned, pass};
 use crate::pool::pool;
@@ -690,25 +690,18 @@ impl Guard {
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.
-        let line = Line::Pass(Passed {
+        let beside = Beside {
             at: tick.wall,
-            band: report.band,
             end: end.clone(),
-            freed: report.freed,
-            unmeasured: report.unmeasured,
-            seconds: spent.seconds,
-            rested: spent.rested,
-            settled: report.settled,
-            batches: report.batches,
             why: why.word(),
             offered: here.len(),
-            judged: report.actions.len(),
             surveyed: surveyed.map(|walked| walked.seconds),
             read: walk.end().read,
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
-        });
+        };
+        let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }

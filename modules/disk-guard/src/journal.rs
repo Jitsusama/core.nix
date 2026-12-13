@@ -5,7 +5,7 @@
 
 use crate::band::Band;
 use crate::holders::Taken;
-use crate::pass::{Outcome, SessionKept};
+use crate::pass::Outcome;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
@@ -16,7 +16,9 @@ use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 mod journaled;
+mod passed;
 pub use journaled::Journaled;
+pub use passed::{Beside, Passed};
 
 /// Where a journal starts again, and keeps one earlier file.
 pub const LIMIT: u64 = 16 << 20;
@@ -128,51 +130,6 @@ pub struct Cleared {
     pub kind: String,
     pub path: PathBuf,
     pub bytes: u64,
-}
-
-/// A pass, how it ended, and how long it took; what set it going, how
-/// many things it was handed, how many of those its windows made due
-/// and it judged, each once, taken, kept or failed, and how long the
-/// survey that offered them took, or none when no survey did. One that
-/// ended exhausted having judged none had nothing due, so it can be
-/// told from one that kept all it judged; a reach that ended reached
-/// having judged none was at its target already. Every pass one survey
-/// served carries its seconds, so passes of one step at the same
-/// seconds shared one walk. Each says too what it read from disk, and
-/// what its survey did, where that can be told, so the walk that costs
-/// the disk most is named; and what the whole guard read while it ran,
-/// the commands it ran and waited for among them, which its own count
-/// leaves out: on 9 December three passes collecting Nix's garbage
-/// said they read 6 MB while their deletes read 8 GB. And where its
-/// seconds went beside its takes: how long its pacer `rested`, and
-/// how long it waited for how many `batches` to settle before each
-/// was measured, since a pass on 11 December took one install in 568
-/// seconds and nothing said which held them. What it freed is what
-/// it measured: the listed size of a last batch it took and ended
-/// before measuring is `unmeasured`. And what it left only for a
-/// session that lives, or none where it has nothing to say of that
-/// (`pass::left_for_sessions`): the log says so only as the count
-/// changes, so passes that left three and passes that left none read
-/// alike there until the next line.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Passed {
-    pub at: f64,
-    pub band: Band,
-    pub end: String,
-    pub freed: u64,
-    pub unmeasured: u64,
-    pub seconds: f64,
-    pub rested: f64,
-    pub settled: f64,
-    pub batches: usize,
-    pub why: &'static str,
-    pub offered: usize,
-    pub judged: usize,
-    pub surveyed: Option<f64>,
-    pub read: Option<u64>,
-    pub survey_read: Option<u64>,
-    pub whole_read: Option<u64>,
-    pub left_for_sessions: Option<SessionKept>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -305,22 +262,6 @@ pub enum Line {
         count: u64,
         bytes: u64,
     },
-}
-
-impl Passed {
-    fn json(&self) -> Value {
-        let left = self
-            .left_for_sessions
-            .map(|left| json!({ "builds": left.builds, "bytes": left.bytes, "roots": left.roots }));
-        json!({
-            "event": "pass", "at": self.at, "band": self.band, "end": self.end,
-            "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
-            "rested": self.rested, "settled": self.settled, "batches": self.batches,
-            "why": self.why, "offered": self.offered, "judged": self.judged,
-            "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
-            "whole_read": self.whole_read, "left_for_sessions": left,
-        })
-    }
 }
 
 impl Line {
