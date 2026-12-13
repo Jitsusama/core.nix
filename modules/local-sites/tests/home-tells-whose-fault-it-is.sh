@@ -62,13 +62,16 @@ laid() {
 # program the builder runs in. How it ended is kept in $ended, what it said
 # on standard output in $said and on standard error in $told. A build that
 # waits on a pipe is stopped after a minute, and one that reads a device
-# with no end runs out of the memory it is let.
+# with no end runs out of the memory it is let, where the system lets a
+# program's memory be bounded: one that doesn't, as a Mac, refuses the
+# bound aloud, which is kept off the build's standard error, and such a
+# build is stopped by the minute alone.
 build() {
   local name=$1
   shift
   ended=0
   (
-    ulimit -v 1000000
+    ulimit -v 1000000 2> /dev/null || true
     exec timeout 60 "$python" "$@" "$sources/home.py" "$sources" "$work/$name" "$theme"
   ) > "$work/$name.out" 2> "$work/$name.said" || ended=$?
   said=$(< "$work/$name.out")
