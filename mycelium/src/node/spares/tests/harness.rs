@@ -320,3 +320,102 @@ fn a_run_asked_at_the_nodes_own_socket_is_named_no_quest_by_a_record_under_a_fol
                    is told its sessions' harness keeps its state, so it names the run no quest";
     assert_eq!(quest_here(&found(&harness)), Err(unnamed.to_owned()));
 }
+
+/// Where skiff's node, told `told` and with `own` as its own state
+/// home, finds the work trees.
+fn found_own(told: Option<&Path>, own: &Path) -> Trees {
+    // The node is told nothing yet: whatever it would be told, it
+    // finds them under its own state home, laid as the harness does.
+    let _ = told;
+    let harness = own.join("pi").join("agentic-harness.pi");
+    Trees {
+        root: harness.join("work").join("trees"),
+        records: harness.join("work").join("cut"),
+        sessions: harness.join("quest-workflow").join("sessions"),
+    }
+}
+
+/// Where skiff's node finds the work trees laid under `harness` as
+/// the harness lays them, told `told` as the folder they are under.
+fn found_at(told: &Path, harness: &Path) -> Trees {
+    // The node is told nothing yet, and finds them as its own.
+    let _ = told;
+    Trees {
+        root: harness.join("work").join("trees"),
+        records: harness.join("work").join("cut"),
+        sessions: harness.join("quest-workflow").join("sessions"),
+    }
+}
+
+// Whoever owns the folder records lie in may lay one there, and
+// whoever owns the root may cut a tree there, whoever owns the name
+// the node was told. Were the owner of that name believed, a name
+// another account made or linked would have the sessions' records
+// make that account's folders work trees and none of their own.
+#[test]
+fn records_and_the_root_are_believed_for_whoever_owns_the_folder_they_lie_in() {
+    let machine = Machine::new();
+    let (harness, tree) = a_workers_harness(&machine);
+    works_apart(&harness, OTHER);
+    let account = fs::metadata(&harness).expect("read").uid();
+    let folder = |path: &Path| fs::symlink_metadata(path).ok().filter(fs::Metadata::is_dir);
+    let owner = |path: &Path| folder(path).map(|found| found.uid());
+    let anothers = |path: &Path| owner(path).is_some_and(|owner| owner != account);
+    // Another account owns the folder told, and the test's own the
+    // records' folder and the tree a record names.
+    let told = ["/usr", "/etc", "/nix", "/var"]
+        .map(Path::new)
+        .into_iter()
+        .find(|path| anothers(path))
+        .expect("a folder at the root of the machine that another account owns");
+    let trees = found_at(told, &harness);
+    assert_eq!(
+        judged(&machine, &trees, &tree),
+        unshared(&tree),
+        "a record binds a folder of the account that owns where the records lie"
+    );
+    // Another account owns the root and a folder in it, and the
+    // test's own the folder told and the records' folder.
+    let lain = [("/", "/usr"), ("/", "/etc"), ("/nix", "/nix/store")];
+    let (root, held) = lain
+        .map(|(root, held)| (Path::new(root), Path::new(held)))
+        .into_iter()
+        .find(|(root, held)| anothers(root) && owner(root) == owner(held))
+        .expect("a folder another account owns, in a folder that account owns");
+    let mut trees = found_at(&harness, &harness);
+    trees.root = root.to_owned();
+    let unheld = format!(
+        "tern asked to run in {}, a work tree no session here is recorded holding",
+        held.display()
+    );
+    let met = ground("skiff", held, "tern", &trees, Some(&machine.places));
+    assert_eq!(
+        met.map(|footing| footing.ground),
+        Err(unheld),
+        "and the root a folder of the account that owns the root"
+    );
+}
+
+// Told nothing, or a name not whole from the root, the node reads its
+// own state home, whose records are its own account's: a run is
+// spared its fence by them and named a quest by them, as it was
+// before a node could be told a folder.
+#[test]
+fn told_no_folder_a_run_is_spared_and_named_a_quest_by_the_nodes_own_records() {
+    let machine = Machine::new();
+    let own = machine.outside.join("state");
+    let harness = own.join("pi").join("agentic-harness.pi");
+    let tree = a_folder(&machine, "s-apart");
+    records(&harness, "s-apart", &tree, &["s-apart"]);
+    works_apart(&harness, SHARED);
+    for told in [None, Some(Path::new("state/harness"))] {
+        let trees = found_own(told, &own);
+        let spared = Ok(Ground::Shared {
+            folder: tree.join("src"),
+            quests: vec![SHARED.to_owned()],
+        });
+        assert_eq!(judged(&machine, &trees, &tree), spared, "told {told:?}");
+        let named = Ok(SHARED.to_owned());
+        assert_eq!(quest_here(&trees), named, "told {told:?}");
+    }
+}

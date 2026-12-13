@@ -111,3 +111,15 @@ fn a_unit_that_names_a_folder_not_whole_from_the_root_is_said_once() {
     assert_eq!(said(home, unwhole), 1, "said once, with its name as given");
     drop(node);
 }
+
+// A unit that says the variable as nothing says nothing of a folder:
+// the node serves, told of none, and its journal holds no line of one.
+#[test]
+fn a_unit_that_says_the_harnesss_folder_as_nothing_tells_the_node_of_none() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let node = started(home, &[], Some(""));
+    let of_a_folder = "its sessions' harness keeps its state";
+    assert_eq!(said(home, of_a_folder), 0, "no line of a folder told");
+    drop(node);
+}
