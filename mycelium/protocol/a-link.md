@@ -1762,10 +1762,13 @@ The lines are:
     doesn't send this while it holds something of them it can't say:
     a path its look passed over because its node may not read it
     (A Shared Quest, below), which may be a file no other machine
-    holds, or all its last look would have said, where that failed.
+    holds, or all its last look would have said, where that failed,
+    or what it holds of a quest its looks pass by, its ledger there
+    and unread (A Shared Quest, below).
     The end told it had handed over would let the machine go with
     that. It says why in its log, naming the end not told and each
-    quest by one path and how many more, once for as long as the
+    quest by one path and how many more, or the first quest passed
+    by and how many more, once for as long as the
     same stands, and says once when nothing is held back for that
     any longer; the lines of a machine dialled through a provider's
     program are said in the dialling node's own log, as
