@@ -120,18 +120,27 @@ describe("a look that judges a session's own checks", () => {
 				{ ready: false, readyWhen: { check: "ready-3" } },
 			),
 		);
+		addWaiting(
+			folder,
+			item(
+				"both",
+				{ check: "done-4" },
+				{ ready: false, readyWhen: { check: "ready-4" } },
+			),
+		);
 		const ran: string[] = [];
 		const changed = await judgingOwn(waitingOn()).look(async (check) => {
 			ran.push(check);
-			return check === "done-1" || check === "ready-3";
+			return check === "done-1" || check === "ready-3" || check === "done-4";
 		});
 
 		expect(changed, "it changed what waits").toBe(true);
-		expect(ran, "each run, in the file's order").toEqual([
+		expect(ran, "each run, in the file's order; one done isn't asked").toEqual([
 			"done-1",
 			"done-2",
 			"done-3",
 			"ready-3",
+			"done-4",
 		]);
 		expect(idsNow(), "the one done has gone").toEqual(["not-yet", "plugged"]);
 		expect(
@@ -221,12 +230,12 @@ describe("a check run as a command of its session's", () => {
 });
 
 describe("a session with something waiting on its person", () => {
-	it("judges its own check as each run of it ends, and the item leaves its file", async () => {
+	it("judges its own check as each run of it ends and as it starts, and the item leaves its file", async () => {
 		fixture.paths = {
 			...fixture.paths,
 			waiting: join(fixture.root, "waiting"),
 		};
-		const { tools, fire } = await startSession(noNode());
+		const { tools, fire, reload } = await startSession(noNode());
 		const mark = join(fixture.root, "he-did-it");
 		const kept = await tools.get("mesh_wait")?.execute("call-w", {
 			id: "signed-in",
@@ -250,6 +259,19 @@ describe("a session with something waiting on its person", () => {
 		writeFileSync(mark, "");
 		await fire("agent_end");
 		await vi.waitFor(() => expect(waits(), "found done").toEqual([]), {
+			timeout: 5000,
+		});
+
+		await tools.get("mesh_wait")?.execute("call-x", {
+			id: "again",
+			title: "Sign in to the registry again",
+			why: "Only the person has the account",
+			minutes: 2,
+			steps: ["Open the page", "Sign in"],
+			doneWhen: { check: `test -e ${mark}` },
+		});
+		await reload();
+		await vi.waitFor(() => expect(waits(), "done at a start").toEqual([]), {
 			timeout: 5000,
 		});
 	});
