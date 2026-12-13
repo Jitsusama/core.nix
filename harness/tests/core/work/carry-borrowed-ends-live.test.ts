@@ -30,15 +30,16 @@ describe("bundling a tree that borrows its history and views a remote, at its en
 	// so the store is asked nothing and the tree's own view names it:
 	// the tree gives up the store's say on what to leave out. With work
 	// of its own the walk is asked again for what its bundle stands on,
-	// and a second failure refuses it, so only a tree with none shows
-	// this end.
+	// and this stand-in stops every walk, which refuses such a tree: so
+	// here only a tree with none shows this end. A walk that failed once
+	// and then answered would show it with work too, which no case holds.
 	it("goes by its own views, with nothing to bundle, where git couldn't walk what no remote holds", async () => {
 		const { store, tree, main } = await borrowing();
 		await git(tree, "update-ref", "refs/remotes/origin/topic", main);
 		const into = folder("handover");
 		let asked = 0;
 		const stopped = (command: string, args: readonly string[]) => {
-			if (args[0]?.startsWith("--git-dir=") === true) asked += 1;
+			if (args.some((arg) => arg.includes(store))) asked += 1;
 			return args.includes("--boundary")
 				? Promise.resolve(STOPPED)
 				: exec(command, args);
@@ -56,8 +57,9 @@ describe("bundling a tree that borrows its history and views a remote, at its en
 	});
 
 	// A remote's HEAD names no branch to fetch. Here it is a plain ref
-	// where no branch stands, as a fetch of HEAD by name leaves it, and
-	// the store holds its commit under no ref. Such a need goes under no
+	// where no branch stands, made by hand as a fetch of HEAD into that
+	// ref would leave it, the store holding its commit under no ref, as
+	// after a fetch of its own that named none. Such a need goes under no
 	// branch, as it did before any store was asked: the store was not
 	// what left it out, so the tree is not refused for it here. It may
 	// still be refused where it arrives, by a store that lacks it.
@@ -151,9 +153,10 @@ describe("bundling a tree git didn't finish reading, at its ends", () => {
 describe("bundling a tree that views no remote, at its ends", () => {
 	// With nothing to bundle its head is the need, and the store is the
 	// only word for it. A store that stood still would name the branch
-	// it had just said holds the head; one whose branch moved between
-	// the two readings names none, and the tree would arrive needing a
-	// commit under no name.
+	// it had just said holds the head; one whose branch moved off that
+	// head between the two readings, set back or deleted, names none,
+	// and the tree would arrive needing a commit under no name. A branch
+	// that moved ahead still holds the head and is named.
 	it("refuses one with nothing to bundle whose store named no branch holding its head", async () => {
 		const { store, tree, main } = await borrowing();
 		const into = folder("handover");

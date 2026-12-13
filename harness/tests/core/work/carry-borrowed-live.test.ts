@@ -560,7 +560,7 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 	});
 
 	// Silence is on both streams: words where its answer goes are words.
-	// The reason says only how git ended, so its end is held only to be one.
+	// The reason says how git ended, and none of what it printed there.
 	it("refuses one whose store's git ended as one on no branch does, but with words where its answer goes", async () => {
 		const { store, outcome, written } = await refusedFor(
 			storeEndingAt("symbolic-ref", {
@@ -570,13 +570,10 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 			}),
 		);
 
-		const head = `git couldn't say which branch the store at ${store} is on, so what a bundle of topic may leave out isn't known: `;
-		const reason = outcome.kind === "refused" ? outcome.reason : "";
-		expect(
-			reason.slice(0, head.length),
-			"it said something, so it is not on no branch",
-		).toBe(head);
-		expect(reason.slice(head.length).trim(), "and it says why").not.toBe("");
+		expect(outcome, "it said something, so it is not on no branch").toEqual({
+			kind: "refused",
+			reason: `git couldn't say which branch the store at ${store} is on, so what a bundle of topic may leave out isn't known: git exited 1`,
+		});
 		expect(written, "and no bundle is written").toBe(false);
 	});
 
