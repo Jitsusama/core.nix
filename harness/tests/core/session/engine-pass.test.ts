@@ -138,6 +138,20 @@ function onDisk(folder: string): number {
 	return blocks * 512;
 }
 
+/**
+ * The folder a host stages a file in before it replaces one whole,
+ * left standing in `made` as the host leaves it, both dated `ago`
+ * before the pass.
+ */
+async function wroteIn(made: string, ago: number): Promise<string> {
+	const staging = join(made, ".writing");
+	await mkdir(staging);
+	const then = new Date(NOW - ago);
+	await utimes(staging, then, then);
+	await utimes(made, then, then);
+	return staging;
+}
+
 /** When a mark says its folder was first seen unheld. */
 function since(id: string): number {
 	return lstatSync(markOf(id)).mtimeMs;
@@ -696,6 +710,79 @@ describe("takeEngineFolders", () => {
 		expect(took).toEqual({ taken: 0, bytes: 0, ...LEFT, odd: 2 });
 		expect(existsSync(join(at(A), "inside")), "the folder inside").toBe(true);
 		expect(existsSync("/etc"), "what the link leads to").toBe(true);
+	});
+
+	// A host replaces each file it keeps beside a store whole, through
+	// a `.writing` folder it leaves standing, so nearly every folder
+	// that held a store holds one: 237 on one machine, 13 December.
+	it("takes a folder its host wrote a file whole in, the staging folder with it", async () => {
+		await roster();
+		const made = await ready(A);
+		await wroteIn(made, 8 * DAY);
+		const bytes = onDisk(made);
+
+		const took = await takeEngineFolders(from);
+
+		expect(took).toEqual({ taken: 1, bytes, ...LEFT });
+		expect(existsSync(made), "the folder").toBe(false);
+	});
+
+	it("weighs what a cut-off write left staged, and takes it with the folder", async () => {
+		await roster();
+		const made = await ready(A, 9);
+		const staging = await wroteIn(made, 9 * DAY);
+		await writeFile(join(staging, "left.json.1.tmp"), "x".repeat(9000));
+		const old = new Date(NOW - 9 * DAY);
+		await utimes(join(staging, "left.json.1.tmp"), old, old);
+		await utimes(staging, old, old);
+		const bytes =
+			onDisk(made) + lstatSync(join(staging, "left.json.1.tmp")).blocks * 512;
+
+		const took = await takeEngineFolders(from);
+
+		expect(took).toEqual({ taken: 1, bytes, ...LEFT });
+		expect(existsSync(made), "the folder").toBe(false);
+	});
+
+	it("counts a file staged, or the staging folder's own date, as a write", async () => {
+		await roster();
+		const staged = await wroteIn(await ready(A, 9), 9 * DAY);
+		await writeFile(join(staged, "left.json.1.tmp"), "{}");
+		const old = new Date(NOW - 9 * DAY);
+		await utimes(staged, old, old);
+		const dated = await wroteIn(await ready(B, 9), 9 * DAY);
+		await utimes(dated, new Date(NOW - HOUR), new Date(NOW - HOUR));
+
+		const took = await takeEngineFolders(from);
+
+		expect(took).toMatchObject({ taken: 0, recent: 2, odd: 0 });
+	});
+
+	it("leaves as odd one whose staging folder is a link, or holds a folder", async () => {
+		await roster();
+		const elsewhere = join(root, "elsewhere");
+		await mkdir(elsewhere);
+		await writeFile(join(elsewhere, "kept"), "x");
+		await symlink(elsewhere, join(await ready(A), ".writing"));
+		await utimes(at(A), new Date(NOW - 8 * DAY), new Date(NOW - 8 * DAY));
+		const staging = await wroteIn(await ready(B), 8 * DAY);
+		await mkdir(join(staging, "deeper"));
+		await utimes(staging, new Date(NOW - 8 * DAY), new Date(NOW - 8 * DAY));
+
+		const took = await takeEngineFolders(from);
+
+		expect(took).toEqual({ taken: 0, bytes: 0, ...LEFT, odd: 2 });
+		expect(existsSync(join(elsewhere, "kept")), "past the link").toBe(true);
+		expect(existsSync(join(staging, "deeper")), "the deeper one").toBe(true);
+	});
+
+	it("dates a first sighting of a folder its host wrote in at its last write", async () => {
+		await roster();
+		await wroteIn(await folder(A, 9 * DAY), 9 * DAY);
+
+		await sightEngineFolders(from);
+
+		expect(since(A)).toBe(NOW - 9 * DAY);
 	});
 
 	it("touches nothing a link at a conversation's name or at a key's leads to", async () => {
