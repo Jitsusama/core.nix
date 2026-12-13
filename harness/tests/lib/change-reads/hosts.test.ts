@@ -269,6 +269,34 @@ describe("what the reader takes of what a host answers", () => {
 		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
 	});
 
+	// What a host answers is its code too: a field or a list may run it.
+	it("is nothing from a host whose answer throws as it is read", () => {
+		const thrown = () => {
+			throw new Error("kestrel");
+		};
+		const throwing = {
+			unit: skiff("13").unit,
+			get label() {
+				return thrown();
+			},
+		};
+		const list = new Proxy([skiff("13")], { get: thrown });
+		const hosts = holding({
+			id: "kestrel",
+			reads: () => [throwing as ChangeRead],
+			readOf: () => throwing as ChangeRead,
+		});
+		hosts.register({
+			id: "osprey",
+			reads: () => list,
+			readOf: () => undefined,
+		});
+		hosts.register(SHOAL);
+
+		expect(hosts.reads("shoal_change", numbered(12))).toEqual([skiff("12")]);
+		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
+	});
+
 	// A refusal nothing catches ends pi.
 	it("is nothing from a host that answers a promise, its refusal caught", async () => {
 		const refused: unknown[] = [];

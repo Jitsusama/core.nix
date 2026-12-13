@@ -95,14 +95,18 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 }
 
 /**
- * What `asked` answers at once: nothing where the host's code throws,
- * and nothing where it answers a promise, whose refusal is caught so
- * that it never ends pi unhandled.
+ * What `asked` answers at once, as `shaped` reads it: nothing where
+ * the host's code throws, in answering or as its answer is read, and
+ * nothing where it answers a promise, whose refusal is caught so that
+ * it never ends pi unhandled.
  */
-function answered(asked: () => unknown): unknown {
+function answered<T>(
+	asked: () => unknown,
+	shaped: (answer: unknown) => T,
+): T | undefined {
 	try {
 		const answer = asked();
-		if (!isThenable(answer)) return answer;
+		if (!isThenable(answer)) return shaped(answer);
 		// A host's refusal reads nothing, as its throw does.
 		Promise.resolve(answer).catch(() => {});
 		return undefined;
@@ -113,7 +117,7 @@ function answered(asked: () => unknown): unknown {
 
 /** The read `host` names at `unit`, where it names one in the shape taken. */
 function namedBy(host: ChangeReadHost, unit: string): ChangeRead | undefined {
-	const read = taken(answered(() => host.readOf(unit)));
+	const read = answered(() => host.readOf(unit), taken);
 	return read?.unit === unit ? read : undefined;
 }
 
@@ -126,11 +130,12 @@ function toldBy(
 	tool: string,
 	input: Readonly<Record<string, unknown>>,
 ): string[] {
-	const told = answered(() => host.reads(tool, input));
-	if (!Array.isArray(told)) return [];
+	const told = answered(
+		() => host.reads(tool, input),
+		(answer) => (Array.isArray(answer) ? answer.map((one) => taken(one)) : []),
+	);
 	const units = new Set<string>();
-	for (const one of told) {
-		const read = taken(one);
+	for (const read of told ?? []) {
 		if (read === undefined) continue;
 		if (namedBy(host, read.unit)?.label === read.label) units.add(read.unit);
 	}
