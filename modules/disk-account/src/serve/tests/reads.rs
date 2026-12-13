@@ -151,17 +151,20 @@ fn a_disk_that_is_no_mount_now_has_no_record_until_it_is_mounted_again() {
 // any account that may mount a folder of its own could name one so.
 // The second disk's name holds a space, which the kernel lists as
 // `\040`: a disk a person plugs in and names is the likeliest to.
+// The third is named as a mount whose name is no text reads once it
+// is taken for text, which is how such a mount stood in for it.
 #[test]
 fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_read() {
-    let served = Served::saying(&["more disk"], &json!({"used_bytes": 1}));
+    let served = Served::saying(&["more disk", "more\u{fffd}"], &json!({"used_bytes": 1}));
     let here = served.root.path().to_owned();
-    let more = here.join("more disk");
+    let (more, lossy) = (here.join("more disk"), here.join("more\u{fffd}"));
     std::fs::create_dir(&more).expect("the second disk is there");
+    std::fs::create_dir(&lossy).expect("the third disk is there");
     served.set(|set| set.own_list = Some(served.env.clone()));
     let sources = || {
         let said = served.health()["sources"].clone();
         let of = |disk: &Path| said[disk.display().to_string()].clone();
-        [of(&here), of(&more)]
+        [of(&here), of(&more), of(&lossy)]
     };
     assert!(
         served.listed().is_empty(),
@@ -171,30 +174,37 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
     let unchecked = json!({"state": "not answering", "reason": unlisted});
     assert_eq!(
         (sources(), locked(&served.set).listed),
-        ([unchecked.clone(), unchecked], 2),
+        ([unchecked.clone(), unchecked.clone(), unchecked], 4),
         "a list that isn't there should be said of each disk, by its kind and the \
-         kernel's number, and read once for the glance and once for the whole read"
+         kernel's number, and read once for the glance and once for each disk of the \
+         whole read"
     );
     assert_eq!(
         (served.looked(130.0), locked(&served.set).listed),
-        (false, 3),
+        (false, 5),
         "a look with the list still unread should glance once and read no disk whole: \
          one that can't be checked is asked nothing, or each look would read whole"
     );
     let list = served.env.processes.join("self/mountinfo");
     std::fs::create_dir_all(served.env.processes.join("self")).expect("the list has a folder");
     let mut lines = [listing(&here), listing(&more)].concat().into_bytes();
-    lines.extend_from_slice(b"1 1 0:1 / /mnt/\xff rw - tmpfs tmpfs rw\n");
+    let unspoken = listing(&here.join("more"));
+    let (place, rest) = unspoken
+        .split_once(" rw - ")
+        .expect("a mount's line says where it is");
+    lines.extend_from_slice(&[place.as_bytes(), b"\xff rw - ", rest.as_bytes()].concat());
     std::fs::write(&list, lines).expect("the kernel lists the mounts");
     assert!(
         served.looked(160.0),
         "disks the list came to name weren't read at the next look"
     );
     let answering = json!({"state": "answering", "reason": ""});
+    let unmounted = json!({"state": "not answering", "reason": "is no mount now"});
     assert_eq!(
         sources(),
-        [answering.clone(), answering.clone()],
-        "a mount elsewhere whose name is no text had the list say nothing"
+        [answering.clone(), answering.clone(), unmounted.clone()],
+        "a mount whose name is no text should leave the list read, and be no mount \
+         of a disk named in text"
     );
     std::fs::write(&list, listing(&here)).expect("the kernel lists the one");
     assert!(
@@ -203,10 +213,7 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
     );
     assert_eq!(
         sources(),
-        [
-            answering,
-            json!({"state": "not answering", "reason": "is no mount now"})
-        ],
+        [answering, unmounted.clone(), unmounted],
         "a folder of a mount the kernel lists is served as a mount"
     );
 }
@@ -224,9 +231,34 @@ fn a_daemon_of_the_root_alone_reads_no_list_of_mounts() {
     let looked = holder.look();
     let set = locked(&set);
     assert_eq!(
-        (set.reads, looked, set.listed),
-        (1, false, 0),
-        "it should read the root whole once, see nothing moved, and ask for no list"
+        (set.reads, looked, set.listed, set.reached),
+        (1, false, 0, 0),
+        "it should read the root whole once, see nothing moved, and ask for no list \
+         and no path's mount"
+    );
+}
+
+// What holding a disk named by hand to its mount costs, as the guide
+// says it: a list and one ask of its path a look, and a list and two
+// asks more a whole read, before it and after.
+#[test]
+fn a_disk_named_by_hand_is_held_by_one_list_a_look_and_one_more_a_whole_read() {
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
+    let asked = || {
+        let set = locked(&served.set);
+        (set.listed, set.reached)
+    };
+    served.listed();
+    assert_eq!(
+        asked(),
+        (2, 3),
+        "a whole read should read the list for its glance and once more, and ask the \
+         path's mount at the glance, before the read and after it"
+    );
+    assert_eq!(
+        (served.looked(160.0), asked()),
+        (false, (3, 4)),
+        "a look that sees nothing moved should read the list and ask the path's mount once"
     );
 }
 
@@ -244,12 +276,12 @@ fn a_list_that_wont_read_leaves_the_root_read_beside_a_mount_named_by_hand() {
     let (_shared, holder, _wakes) = serving(env, disks, reads(&set));
     holder.read();
     let looked = holder.look();
-    let seen = |set: &Set| (set.reads, set.listed);
+    let seen = |set: &Set| (set.reads, set.listed, set.reached);
     assert_eq!(
         (seen(&locked(&set)), looked),
-        ((1, 3), false),
-        "the root alone should be read whole, nothing seen to move, and the list asked \
-         for at each glance and at the whole read"
+        ((1, 3, 0), false),
+        "the root alone should be read whole, nothing seen to move, the list asked \
+         for at each glance and at the whole read, and no path's mount with no list"
     );
     locked(&set).used = Some(HELD + MOVED);
     assert_eq!(
@@ -310,8 +342,9 @@ fn health_says_since_when_its_disks_are_being_read_and_nothing_once_they_were() 
     );
     assert_eq!(
         locked(&served.set).mid_for,
-        [true; 5],
-        "health asked as the disks were read didn't say for how many seconds each time"
+        [0.25, 0.5, 0.25, 0.25, 0.5].map(Some),
+        "health asked as the disks were read should say for how long the read under \
+         way has run, by the clock that only runs on, begun anew at each"
     );
     served.set(|set| set.fails = true);
     served.at(250.0);

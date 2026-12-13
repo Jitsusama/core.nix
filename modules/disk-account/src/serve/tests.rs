@@ -9,9 +9,11 @@
 
 use std::collections::BTreeSet;
 use std::sync::Weak;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 
 use daemon_client::Client;
+use disk_guard::linux::Reached;
 use tempfile::TempDir;
 
 use super::*;
@@ -73,6 +75,12 @@ struct Set {
     /// there, and one that comes to as it's next read whole.
     elsewhere: Vec<PathBuf>,
     goes: Option<PathBuf>,
+    /// The disks mounted again since, each given its old number in the
+    /// list, and one that comes to be as it's next read whole.
+    again: Vec<PathBuf>,
+    returns: Option<PathBuf>,
+    /// How many times a path was asked which mount it reaches.
+    reached: usize,
     /// What the daemon logged.
     logged: Vec<String>,
     /// The socket a case has health asked at as a disk is glanced at
@@ -80,8 +88,8 @@ struct Set {
     /// being read.
     asks_health: Option<PathBuf>,
     mid: Vec<Value>,
-    /// Whether each of those answers said for how long, too.
-    mid_for: Vec<bool>,
+    /// For how many seconds each of those answers said, too.
+    mid_for: Vec<Option<f64>>,
     /// Whether a whole read unwinds.
     panics: bool,
     /// How many disks were read whole.
@@ -108,6 +116,9 @@ impl Set {
             listed: 0,
             elsewhere: Vec::new(),
             goes: None,
+            again: Vec::new(),
+            returns: None,
+            reached: 0,
             logged: Vec::new(),
             asks_health: None,
             mid: Vec::new(),
@@ -146,9 +157,7 @@ fn mid(set: &mut Set) {
     if let Some(socket) = &set.asks_health {
         let health = Client::connect(socket).ask(&json!({"id": 1, "ask": "health"}));
         set.mid.push(health["reading_since"].clone());
-        let under_way = health["reading_for"].as_f64();
-        set.mid_for
-            .push(under_way.is_some_and(|seconds| seconds >= 0.0));
+        set.mid_for.push(health["reading_for"].as_f64());
     }
 }
 
@@ -157,6 +166,7 @@ fn mid(set: &mut Set) {
 fn reads(set: &Arc<Mutex<Set>>) -> Reads {
     let (whole, used, clock) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
     let (mounts, reaches, says) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
+    let ticks = AtomicU64::new(0);
     Reads {
         whole: Box::new(move |env, disk| {
             let answer = {
@@ -172,6 +182,9 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                 }
                 if let Some(gone) = set.goes.take_if(|gone| gone == disk) {
                     set.elsewhere.push(gone);
+                }
+                if let Some(back) = set.returns.take_if(|back| back == disk) {
+                    set.again.push(back);
                 }
                 set.answer.clone()
             };
@@ -200,11 +213,27 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                     .collect()),
             }
         }),
-        // Each line of a case's list is the mount numbered 1.
+        // Each line of a case's list is the mount numbered 1, and
+        // each mount is the first to bear its number until it's
+        // mounted again.
         reaches: Box::new(move |disk| {
-            let elsewhere = locked(&reaches).elsewhere.iter().any(|other| other == disk);
-            Ok(if elsewhere { 2 } else { 1 })
+            let mut set = locked(&reaches);
+            set.reached += 1;
+            let of = |those: &[PathBuf]| {
+                if those.iter().any(|one| one == disk) {
+                    2
+                } else {
+                    1
+                }
+            };
+            Ok(Reached {
+                listed: of(&set.elsewhere),
+                lasting: Some(of(&set.again)),
+            })
         }),
+        // A quarter of a second on at each reading, and never by the
+        // set: health reads this while a read holds the set's lock.
+        awake: Box::new(move || Duration::from_millis(ticks.fetch_add(250, Ordering::SeqCst))),
         says: Box::new(move |line| locked(&says).logged.push(line.to_owned())),
         clock: Box::new(move || {
             let mut set = locked(&clock);

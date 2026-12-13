@@ -1,8 +1,9 @@
 //! The daemon as its unit runs it: started by its own command line, it
 //! says on its error stream that it is ready. The cases inside the
 //! crate start what `serve::run` starts and never `run` itself, which
-//! doesn't return, so only this one holds what `run` hands the start:
-//! its error stream for the log.
+//! doesn't return, so only these hold what `run` hands the start: its
+//! error stream for the log, and the kernel's own list of mounts for
+//! the words that name a disk.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
@@ -51,4 +52,34 @@ fn the_program_says_it_is_ready_on_its_error_stream_and_answers() {
     );
     let health = daemon.client().ask(&json!({"id": 1, "ask": "health"}));
     assert_eq!(health["disks"], json!(["/"]), "it serves the root's disk");
+}
+
+// A word after the socket names a disk by the kernel's own list, which
+// the program reads where its cases hand it one: `/proc`, which that
+// list is read from, is a mount wherever the list reads, and a folder
+// the case made is none.
+#[test]
+fn the_program_serves_a_mount_the_kernel_lists_and_refuses_a_folder_of_one() {
+    let folder = tempfile::tempdir().expect("the case has a folder").keep();
+    let socket = folder.join("disk-account.sock");
+    let started = |disk: &std::path::Path| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_disk-account"));
+        command.arg("serve").arg("--socket").arg(&socket).arg(disk);
+        command
+    };
+    let refused = started(&folder).output().expect("the daemon runs");
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert_eq!(
+        (refused.status.code(), said.contains("is no mount")),
+        (Some(64), true),
+        "a folder named as a disk should be refused as usage: {said}"
+    );
+    let mut serving = started(std::path::Path::new("/proc"));
+    let daemon = Daemon::start(serving.stderr(Stdio::null()), socket.clone(), folder);
+    let health = daemon.client().ask(&json!({"id": 1, "ask": "health"}));
+    assert_eq!(
+        health["disks"],
+        json!(["/proc"]),
+        "it should serve the mount named, and nothing beside it"
+    );
 }

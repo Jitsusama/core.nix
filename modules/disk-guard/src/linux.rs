@@ -60,24 +60,51 @@ pub fn space(path: &Path) -> io::Result<Space> {
     })
 }
 
-/// The kernel's number of the mount `path` reaches, links followed, as
-/// the first field of that mount's line in its list of them: for
-/// whoever holds a path to the mount a line names, since the path of a
-/// mount hidden under another, or of one that went, reaches a folder
-/// of another disk.
+/// The mount a path reaches, as the kernel numbers it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reached {
+    /// Its number in the kernel's list of mounts, the first field of
+    /// its line there, which the kernel gives again once it has gone.
+    pub listed: u64,
+    /// The number the kernel gives no mount twice
+    /// (`STATX_MNT_ID_UNIQUE`, from Linux 6.8), none where it says
+    /// none: by it a mount is told from one that took its number
+    /// since.
+    pub lasting: Option<u64>,
+}
+
+/// The mount `path` reaches, links followed: for whoever holds a path
+/// to the mount a line of the kernel's list names, since the path of
+/// a mount hidden under another, or of one that went, reaches a
+/// folder of another disk.
 ///
 /// # Errors
 ///
 /// When the path isn't there, or the kernel doesn't say which mount a
 /// path is on.
-pub fn mount_reached(path: &Path) -> io::Result<u64> {
-    use rustix::fs::{AtFlags, StatxFlags};
-    let wanted = StatxFlags::MNT_ID;
-    let found = rustix::fs::statx(rustix::fs::CWD, path, AtFlags::empty(), wanted)?;
-    if found.stx_mask & wanted.bits() == 0 {
-        return Err(io::ErrorKind::Unsupported.into());
-    }
-    Ok(found.stx_mnt_id)
+pub fn mount_reached(path: &Path) -> io::Result<Reached> {
+    use rustix::fs::{AtFlags, Mode, OFlags, StatxFlags};
+    // Opened once and asked twice, so both numbers are one mount's:
+    // the kernel answers an ask with one number or the other, and a
+    // path asked twice may reach another mount the second time.
+    let reached = rustix::fs::open(path, OFlags::PATH | OFlags::CLOEXEC, Mode::empty())?;
+    // A mount's numbers are the kernel's own, so the filesystem is
+    // asked for nothing: one served over a network would be waited
+    // on for what it has no part in.
+    let how = AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC;
+    let number = |wanted: StatxFlags| -> io::Result<Option<u64>> {
+        let found = rustix::fs::statx(&reached, "", how, wanted)?;
+        Ok((found.stx_mask & wanted.bits() != 0).then_some(found.stx_mnt_id))
+    };
+    let listed = number(StatxFlags::MNT_ID)?.ok_or(io::ErrorKind::Unsupported)?;
+    // A kernel before Linux 6.8 answers without it, or refuses the
+    // ask: either way the mount has no lasting number to say, and the
+    // one its line says is all it's held by.
+    let lasting = number(StatxFlags::from_bits_retain(libc::STATX_MNT_ID_UNIQUE));
+    Ok(Reached {
+        listed,
+        lasting: lasting.ok().flatten(),
+    })
 }
 
 /// `BTRFS_IOC_START_SYNC`, `_IOR(0x94, 24, __u64)`: starts committing the

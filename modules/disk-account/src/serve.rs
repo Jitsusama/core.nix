@@ -119,6 +119,9 @@ struct Reads {
     reaches: Box<mounts::Reaches>,
     /// The time, in seconds since the epoch.
     clock: Box<dyn Fn() -> f64 + Send + Sync>,
+    /// How long it has run, by a clock that only runs on and stops
+    /// while the machine sleeps: what a read under way is timed by.
+    awake: Box<dyn Fn() -> Duration + Send + Sync>,
     /// A line of its log.
     says: Box<dyn Fn(&str) + Send + Sync>,
 }
@@ -129,12 +132,14 @@ impl Reads {
     /// logged where its unit's journal reads.
     fn own(env: &Env) -> Reads {
         let mounts = env.processes.join("self/mountinfo");
+        let began = Instant::now();
         Reads {
             whole: Box::new(cli::account_answer),
             used: Box::new(cli::used_at_a_glance),
             mounts: Box::new(move || std::fs::read(&mounts)),
             reaches: Box::new(disk_guard::linux::mount_reached),
             clock: Box::new(wall),
+            awake: Box::new(move || began.elapsed()),
             says: Box::new(|line| disk_guard::tell(&mut io::stderr(), format_args!("{line}"))),
         }
     }
@@ -153,14 +158,14 @@ struct Mark {
 }
 
 /// What one look takes: each kept file's mark, none where it isn't
-/// there; what each disk holds at a glance, none where it won't say;
-/// how much swapped memory the swap files hold; and since when the
-/// guard's memory says a measure is owed, as the bits of its seconds,
-/// none where none is.
+/// there; what each disk holds at a glance, or what kind of nothing
+/// it gives, as health would say it; how much swapped memory the swap
+/// files hold; and since when the guard's memory says a measure is
+/// owed, as the bits of its seconds, none where none is.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Glance {
     files: Vec<Option<Mark>>,
-    used: Vec<Option<u64>>,
+    used: Vec<Result<u64, String>>,
     swapped: u64,
     owed: Option<u64>,
 }
@@ -168,12 +173,16 @@ struct Glance {
 impl Glance {
     /// Whether a whole read made at `self` no longer says what `now`
     /// shows: a kept file moved, a measure came to be owed or no
-    /// longer is, a disk began or stopped answering, or a disk or swap
-    /// holds a tenth of a GiB more or less.
+    /// longer is, a disk began or stopped answering or gives nothing
+    /// for another reason, or a disk or swap holds a tenth of a GiB
+    /// more or less.
     fn moved_to(&self, now: &Glance) -> bool {
-        let moved = |(then, now): (&Option<u64>, &Option<u64>)| match (then, now) {
-            (Some(then), Some(now)) => then.abs_diff(*now) >= MOVED,
-            (None, None) => false,
+        type Held = Result<u64, String>;
+        let moved = |(then, now): (&Held, &Held)| match (then, now) {
+            (Ok(then), Ok(now)) => then.abs_diff(*now) >= MOVED,
+            // The whole read says why a disk gives nothing, on health
+            // and in the log, so another why is read whole to be said.
+            (Err(then), Err(now)) => then != now,
             _ => true,
         };
         self.files != now.files
@@ -185,8 +194,9 @@ impl Glance {
     /// Whether a disk that says what it holds here is one of those that
     /// `silent` says the last whole read got no account from.
     fn answers_past(&self, silent: &[Option<String>]) -> bool {
-        let unread =
-            |(used, silent): (&Option<u64>, &Option<String>)| used.is_some() && silent.is_some();
+        let unread = |(used, silent): (&Result<u64, String>, &Option<String>)| {
+            used.is_ok() && silent.is_some()
+        };
         self.used.iter().zip(silent).any(unread)
     }
 }
@@ -219,9 +229,11 @@ struct Stamps {
     /// read stuck on a disk that went shows here as a read minutes
     /// old, where a daemon nobody asks says none.
     reading_since: Option<f64>,
-    /// The same by a clock that only runs on, for how long it has
+    /// The same by the clock that only runs on, for how long it has
     /// been under way: the wall may say no time, or be set meanwhile.
-    reading_from: Option<Instant>,
+    /// It stops while the machine sleeps, so a read a night's sleep
+    /// fell into is timed by the seconds it had to run in.
+    reading_from: Option<Duration>,
 }
 
 /// Says on health that the disks are being read, from when it's made
@@ -254,7 +266,7 @@ struct Holder {
 impl Holder {
     /// What a look shows now.
     fn glance(&self) -> Glance {
-        let mounts = self.mounts_now();
+        let mounts = self.mounts_now(&self.disks);
         let marked = |file: PathBuf| {
             // A file that isn't there, as a guard that never ran keeps
             // none, is marked as none: this is a look, and the whole
@@ -272,18 +284,20 @@ impl Holder {
                 .into_iter()
                 .map(marked)
                 .collect(),
-            // A disk that won't say is none here, and the whole read
-            // says why. One that is no mount now would say the disk
-            // beneath it, so it's asked nothing and is none too, as is
-            // one hidden under another mount and one whose mount can't
-            // be checked: mounted again, it answers past the read that
-            // gave it no account.
+            // A disk that won't say gives nothing here, and the whole
+            // read says why. One that is no mount now would say the
+            // disk beneath it, so it's asked nothing and gives nothing
+            // too, as does one hidden under another mount and one
+            // whose mount can't be checked: mounted again, it answers
+            // past the read that gave it no account. Which kind of
+            // nothing is kept, so one that turns into another is seen.
             used: self
                 .disks
                 .iter()
                 .map(|disk| {
-                    let mounted = mounts::held(&mounts, &*self.reads.reaches, disk).is_ok();
-                    mounted.then(|| (self.reads.used)(disk).ok()).flatten()
+                    let held = mounts::held(&mounts, &*self.reads.reaches, disk);
+                    held.map_err(|silent| silent.said)?;
+                    (self.reads.used)(disk).map_err(|why| unread(&why))
                 })
                 .collect(),
             swapped: cli::swapped_at_a_glance(&self.env),
@@ -291,12 +305,14 @@ impl Holder {
         }
     }
 
-    /// The kernel's list of mounts as it is now, read once for every
-    /// disk of a glance or of a whole read, so each is held to the one
-    /// list. The root is a mount wherever it is, so a daemon that
-    /// serves it alone, as the unit's does, reads no list.
-    fn mounts_now(&self) -> io::Result<Vec<u8>> {
-        if self.disks.iter().all(|disk| disk == Path::new("/")) {
+    /// The kernel's list of mounts as it is now, for holding `disks`
+    /// to: a glance reads it once for every disk, and a whole read
+    /// once for each, since by the time a disk is held the ones
+    /// before it were read whole, which takes as long as they do. The
+    /// root is a mount wherever it is, so a daemon that serves it
+    /// alone, as the unit's does, reads no list.
+    fn mounts_now(&self, disks: &[PathBuf]) -> io::Result<Vec<u8>> {
+        if disks.iter().all(|disk| disk == Path::new("/")) {
             return Ok(Vec::new());
         }
         (self.reads.mounts)()
@@ -306,7 +322,7 @@ impl Holder {
     /// it answers is dropped.
     fn reading(&self, now: f64) -> Reading<'_> {
         let mut stamps = locked(&self.stamps);
-        (stamps.reading_since, stamps.reading_from) = (Some(now), Some(Instant::now()));
+        (stamps.reading_since, stamps.reading_from) = (Some(now), Some((self.reads.awake)()));
         Reading(&self.stamps)
     }
 
@@ -368,15 +384,16 @@ impl Holder {
     /// `seen` is a glance taken before it: a file that moves while the
     /// disks are read then shows as moved at the next look.
     fn read_whole(&self, last: &mut Last, now: f64, seen: Glance) {
-        let mounts = self.mounts_now();
         let reaches = &*self.reads.reaches;
         let mut records = Vec::new();
         let mut sources = Map::new();
         let mut silent = Vec::new();
+        last.silent.resize(self.disks.len(), None);
         for (index, disk) in self.disks.iter().enumerate() {
             let name = disk.display().to_string();
             let key = key(disk);
             let before = last.records.iter().find(|record| record["key"] == *key);
+            let mounts = self.mounts_now(std::slice::from_ref(disk));
             // Held to its mount before it's read and after: one that
             // went between the two was read as the disk beneath.
             let read = mounts::held(&mounts, reaches, disk).and_then(|mount| {
@@ -411,6 +428,10 @@ impl Holder {
                 Err(Silent { said, logged }) => {
                     if was != Some(&logged) {
                         says(&logged);
+                        // Kept as it's said: a read of a later disk
+                        // that unwinds leaves this one's line said,
+                        // and it isn't said again at each read after.
+                        last.silent[index] = Some(logged.clone());
                     }
                     sources.insert(name, json!({"state": "not answering", "reason": said}));
                     silent.push(Some(logged));
@@ -482,7 +503,8 @@ impl Holder {
     /// is open and the disks it serves.
     fn health(&self) -> Value {
         let stamps = *locked(&self.stamps);
-        let reading_for = stamps.reading_from.map(|from| from.elapsed().as_secs_f64());
+        let run = |from: Duration| (self.reads.awake)().saturating_sub(from).as_secs_f64();
+        let reading_for = stamps.reading_from.map(run);
         json!({
             "read_at": stamps.read_at,
             "reading_since": stamps.reading_since,
@@ -566,8 +588,7 @@ pub fn run(args: &[String]) -> Result<(), Failure> {
     let started = Instant::now();
     let env = Env::from_environment();
     let reads = Reads::own(&env);
-    let (socket, named) = asked(args)?;
-    let disks = mounts::served(named, &*reads.mounts)?;
+    let (socket, disks) = named(args, &*reads.mounts)?;
     let (shared, holder, wakes) = serving(env, disks, reads);
     listening(shared, &socket, || started.elapsed(), &mut io::stderr())?;
     looking(&holder, &wakes, PACE);
@@ -599,6 +620,13 @@ fn looking(holder: &Holder, wakes: &Receiver<()>, pace: Duration) {
             Err(RecvTimeoutError::Disconnected) => return,
         }
     }
+}
+
+/// Where `args` have it serve and the disks they name, each a mount
+/// as `mounts` lists them.
+fn named(args: &[String], mounts: &mounts::Mounts) -> Result<(PathBuf, Vec<PathBuf>), Failure> {
+    let (socket, words) = asked(args)?;
+    Ok((socket, mounts::served(words, mounts)?))
 }
 
 /// Where it serves and the words after that, each to name a mount it

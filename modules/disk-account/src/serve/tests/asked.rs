@@ -22,10 +22,7 @@ fn words(line: &[&str]) -> Vec<String> {
 /// The socket and the disks `line` has it serve where the kernel lists
 /// `MOUNTS`.
 fn asked_of(line: &[&str]) -> Result<(PathBuf, Vec<PathBuf>), Failure> {
-    let words = words(line);
-    let (socket, named) = asked(&words)?;
-    let disks = mounts::served(named, &|| Ok(MOUNTS.as_bytes().to_vec()))?;
-    Ok((socket, disks))
+    named(&words(line), &|| Ok(MOUNTS.as_bytes().to_vec()))
 }
 
 #[test]

@@ -82,11 +82,22 @@ fn a_disk_that_goes_as_it_is_read_has_no_record_of_that_read() {
     assert_eq!(logged, [went], "the log should say the disk went, once");
 }
 
-// A mount on top of another at one path is listed after it, and the
-// path reaches the one on top. A kernel that won't say which mount a
-// path reaches leaves nothing to hold the disk to.
+/// The mount numbered `listed`, the first to bear its number.
+fn mount(listed: u64) -> Reached {
+    Reached {
+        listed,
+        lasting: Some(1),
+    }
+}
+
+// Of two mounts listed at one path the path reaches the one on top,
+// whichever was made first, so the path says which and the list's
+// order doesn't. The path of a mount hidden under another reaches a
+// folder of that one, or nothing where that one holds no such folder.
+// A kernel that won't say which mount a path reaches leaves nothing
+// to hold the disk to.
 #[test]
-fn a_disk_is_held_to_the_last_mount_listed_at_its_path_by_the_number_its_path_reaches() {
+fn a_disk_is_held_to_a_mount_listed_at_its_path_by_the_number_its_path_reaches() {
     let list = Ok(b"\
 5 1 0:1 / /mnt/data rw - ext4 /dev/sda1 rw
 7 1 0:2 / /mnt/other rw - ext4 /dev/sdb1 rw
@@ -94,7 +105,7 @@ fn a_disk_is_held_to_the_last_mount_listed_at_its_path_by_the_number_its_path_re
 "
     .to_vec());
     let (data, root) = (Path::new("/mnt/data"), Path::new("/"));
-    let held = |reached: io::Result<u64>, disk: &Path| {
+    let held = |reached: io::Result<Reached>, disk: &Path| {
         let reaches = move |_: &Path| match &reached {
             Ok(mount) => Ok(*mount),
             Err(why) => Err(io::Error::from(why.kind())),
@@ -103,44 +114,191 @@ fn a_disk_is_held_to_the_last_mount_listed_at_its_path_by_the_number_its_path_re
     };
     let parted = "isn't the mount at its path now".to_owned();
     let unchecked = "mount couldn't be checked".to_owned();
-    let unsaid = || Err(io::ErrorKind::Unsupported.into());
+    let failed = |kind: io::ErrorKind| Err(kind.into());
+    let unsaid = || failed(io::ErrorKind::Unsupported);
     assert_eq!(
         [
-            held(Ok(9), data),
-            held(Ok(5), data),
-            held(Ok(7), data),
+            held(Ok(mount(9)), data),
+            held(Ok(mount(5)), data),
+            held(Ok(mount(7)), data),
+            held(failed(io::ErrorKind::NotFound), data),
+            held(failed(io::ErrorKind::NotADirectory), data),
             held(unsaid(), data),
-            held(Ok(9), Path::new("/mnt")),
+            held(failed(io::ErrorKind::PermissionDenied), data),
+            held(Ok(mount(9)), Path::new("/mnt")),
             held(unsaid(), root),
         ],
         [
-            Ok(Some(9)),
+            Ok(Some(mount(9))),
+            Ok(Some(mount(5))),
             Err(parted.clone()),
             Err(parted.clone()),
-            Err(unchecked),
+            Err(parted.clone()),
+            Err(unchecked.clone()),
+            Err(unchecked.clone()),
             Err("is no mount now".to_owned()),
             Ok(None),
         ],
-        "a disk should be the mount listed last at its path where its path reaches \
-         that one, and the root a mount with no number asked"
+        "a disk should be a mount listed at its path where its path reaches that one, \
+         hidden where it reaches another or nothing, and the root a mount with no \
+         number asked"
     );
-    let kept = |reached: io::Result<u64>, mount: Option<u64>| {
+    let kept = |reached: io::Result<Reached>, mount: Option<Reached>| {
         let reaches = move |_: &Path| match &reached {
             Ok(mount) => Ok(*mount),
             Err(why) => Err(io::Error::from(why.kind())),
         };
         mounts::kept(&reaches, data, mount).map_err(|silent| silent.said)
     };
+    // A mount given the number of one that went, where the kernel
+    // says which it is, and where it's one that says no such thing.
+    let (again, old) = (
+        Reached {
+            lasting: Some(2),
+            ..mount(9)
+        },
+        Reached {
+            lasting: None,
+            ..mount(9)
+        },
+    );
     assert_eq!(
         [
-            kept(Ok(9), Some(9)),
-            kept(Ok(5), Some(9)),
-            kept(unsaid(), Some(9)),
+            kept(Ok(mount(9)), Some(mount(9))),
+            kept(Ok(old), Some(old)),
+            kept(Ok(mount(5)), Some(mount(9))),
+            kept(Ok(again), Some(mount(9))),
+            kept(failed(io::ErrorKind::NotFound), Some(mount(9))),
+            kept(unsaid(), Some(mount(9))),
             kept(unsaid(), None),
         ],
-        [Ok(()), Err(parted.clone()), Err(parted), Ok(())],
-        "a disk read whole is kept where its path reaches the same mount after, and \
-         the root with nothing asked"
+        [
+            Ok(()),
+            Ok(()),
+            Err(parted.clone()),
+            Err(parted.clone()),
+            Err(parted),
+            Err(unchecked),
+            Ok(()),
+        ],
+        "a disk read whole is kept where its path reaches the same mount after, by \
+         the number no mount is given twice where the kernel says one, and the root \
+         with nothing asked"
+    );
+}
+
+// A drive unplugged and plugged back, or a mount's unit restarted, is
+// given its old number in the list. One that did so while it was read
+// was read, between the two, as the disk beneath.
+#[test]
+fn a_disk_mounted_again_as_it_is_read_has_no_record_of_that_read_and_one_of_the_next() {
+    let served = Served::saying(&["more"], &json!({"used_bytes": 1}));
+    let more = served.root.path().join("more");
+    std::fs::create_dir(&more).expect("the second disk is there");
+    served.set(|set| set.returns = Some(more.clone()));
+    assert_eq!(
+        (
+            served.listed().len(),
+            served.reads(),
+            source(&served, &more)
+        ),
+        (1, 2, parted()),
+        "a disk mounted again as it was read should be read, and leave no record"
+    );
+    let line = |what: &str| format!("disk-account: {}: {what}", disk_guard::quoted(&more));
+    let went = line(
+        "isn't the mount at its path now: it went and was mounted again as it was read, \
+         so what was read isn't kept",
+    );
+    assert!(
+        served.looked(160.0),
+        "a disk that answers past a read that kept nothing of it wasn't read at the next look"
+    );
+    assert_eq!(
+        (served.listed().len(), locked(&served.set).logged.clone()),
+        (2, vec![went, line("answers again")]),
+        "the mount it is now should be read as the disk, and the log say both"
+    );
+}
+
+// The one equality every disk named by hand stands on, by the kernel's
+// own list and its own answer: the number a mount's path reaches is
+// the first field of a line whose fifth is that path.
+#[test]
+fn the_kernels_own_list_and_its_own_answer_agree_on_a_mount_and_on_a_folder_of_one() {
+    let list = std::fs::read("/proc/self/mountinfo");
+    let reaches = disk_guard::linux::mount_reached;
+    let held = |disk: &Path| mounts::held(&list, &reaches, disk).map_err(|silent| silent.said);
+    let folder = tempfile::tempdir().expect("the case has a folder");
+    let folder = folder.path().canonicalize().expect("its folder is there");
+    let proc = Path::new("/proc");
+    assert_eq!(
+        (held(proc), held(&folder)),
+        (
+            reaches(proc).map(Some).map_err(|why| why.to_string()),
+            Err("is no mount now".to_owned())
+        ),
+        "the mount the list is read from should be held as the one its path reaches, \
+         and a folder made within a mount as no mount"
+    );
+    // The mount the case's folder is on, where it isn't the root,
+    // which is held to no line.
+    let on = reaches(&folder).expect("the folder reaches a mount");
+    let listed = list.as_ref().expect("the list reads");
+    let point = listed
+        .split(|byte| *byte == b'\n')
+        .filter(|line| {
+            line.split(|byte| *byte == b' ').next() == Some(on.listed.to_string().as_bytes())
+        })
+        .filter_map(|line| line.split(|byte| *byte == b' ').nth(4))
+        .map(|point| PathBuf::from(disk_guard::accounting::unescaped(point)))
+        .find(|point| folder.starts_with(point))
+        .expect("the mount the folder is on is listed above it");
+    if point != Path::new("/") {
+        assert_eq!(
+            held(&point),
+            Ok(Some(on)),
+            "the mount the case's folder is on, {point:?}, isn't held as that mount"
+        );
+    }
+}
+
+// Under a watch alone nothing asks, so only a look sees a disk: one
+// that gave nothing for one reason and now gives nothing for another
+// kept the first on health, and the log said no second.
+#[test]
+fn a_disk_that_gives_nothing_for_another_reason_is_read_whole_at_the_next_look() {
+    let (served, more, _watching) = Served::of_two_watched();
+    served.set(|set| set.mounts.retain(|disk| *disk != more));
+    let unmounted = json!({"state": "not answering", "reason": "is no mount now"});
+    assert_eq!(
+        (served.looked(160.0), source(&served, &more)),
+        (true, unmounted),
+        "a disk unmounted wasn't seen at the next look"
+    );
+    served.set(|set| set.mounts.push(more.clone()));
+    served.set(|set| set.elsewhere.push(more.clone()));
+    assert_eq!(
+        (served.looked(220.0), source(&served, &more)),
+        (true, parted()),
+        "a disk mounted again and hidden should be read whole at the next look, and \
+         said as hidden"
+    );
+    let line = |what: &str| format!("disk-account: {}: {what}", disk_guard::quoted(&more));
+    assert_eq!(
+        (served.looked(280.0), locked(&served.set).logged.clone()),
+        (
+            false,
+            vec![
+                line("is no mount now: what's read there is the disk beneath"),
+                line(
+                    "isn't the mount at its path now: what's read there is a folder of \
+                     another mount"
+                ),
+            ]
+        ),
+        "each reason should be logged as a look found it, and a disk that gives \
+         nothing for the same reason not read again"
     );
 }
 
@@ -157,7 +315,7 @@ fn a_mount_whose_name_is_no_text_is_no_mount_named_in_text() {
         None,
         "a mount at bytes that are no text was taken for one named in text"
     );
-    let reaches = |_: &Path| Ok(4);
+    let reaches = |_: &Path| Ok(mount(4));
     let held = mounts::held(&Ok(list), &reaches, Path::new(named));
     assert_eq!(
         held.map_err(|silent| silent.said),
@@ -249,5 +407,47 @@ fn why_a_disk_gives_nothing_is_logged_when_it_moves_and_not_at_each_read() {
         (read_at(310.0), logged()),
         (2, Vec::new()),
         "a disk that goes on answering was logged again"
+    );
+    // The guard's own words, which may name a file, are a reason as
+    // one of the mount's is: said once, however often it's read.
+    served.set(|set| set.fails = true);
+    let failed = |disk: &Path| {
+        let why = "/hidden/kept.json: the case has it fail";
+        format!("disk-account: {}: {why}", disk_guard::quoted(disk))
+    };
+    assert_eq!(
+        (read_at(340.0), read_at(370.0), read_at(400.0), logged()),
+        (0, 0, 0, vec![failed(served.root.path()), failed(&more)]),
+        "a disk the guard's code fails to read should be logged in its words, once"
+    );
+}
+
+// A whole read that unwinds at a later disk has said the lines of the
+// disks before it: kept only once it ended, they were said again at
+// each read until one did.
+#[test]
+fn a_reason_said_in_a_read_that_unwinds_isnt_said_again_at_the_next() {
+    let served = Served::saying(&["more"], &json!({"used_bytes": 1}));
+    let here = served.root.path().to_owned();
+    std::fs::create_dir(here.join("more")).expect("the second disk is there");
+    served.set(|set| set.mounts.retain(|disk| *disk != here));
+    served.set(|set| set.panics = true);
+    let unwinds = |now: f64| {
+        served.at(now);
+        let holder = Arc::clone(&served.holder);
+        std::thread::spawn(move || holder.read()).join().is_err()
+    };
+    let unmounted = format!(
+        "disk-account: {}: is no mount now: what's read there is the disk beneath",
+        disk_guard::quoted(&here)
+    );
+    assert_eq!(
+        (
+            unwinds(130.0),
+            unwinds(160.0),
+            locked(&served.set).logged.clone()
+        ),
+        (true, true, vec![unmounted]),
+        "two reads that unwound at the second disk should say the first's reason once"
     );
 }

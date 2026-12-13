@@ -6,10 +6,16 @@
 //! under a folder something was mounted over is a folder of that. So a
 //! disk is held to its line of the list by the kernel's number for the
 //! mount, which the line says and the path's own `statx` says too.
+//!
+//! What that holds is the two ends of a read: the mount the path
+//! reaches just before the disk is read and just after. The read
+//! between them goes by the path again, so a mount put over a folder
+//! above it and taken off again within the one read isn't seen.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
+use disk_guard::linux::Reached;
 use terminal_kit::{Exit, Failure};
 
 use super::{Silent, numbered};
@@ -26,9 +32,19 @@ const UNMOUNTED: &str = "is no mount now";
 const UNLISTED: &str = "mount couldn't be checked";
 
 /// Why it has none where the list names a mount at its path and the
-/// path reaches another: one is mounted over a folder above it, or it
-/// went as it was read.
+/// path reaches another, or nothing: one is mounted over a folder
+/// above it, or it went as it was read.
 const PARTED: &str = "isn't the mount at its path now";
+
+/// Whether `why` says a path reaches nothing, as the path of a mount
+/// does where what is mounted over a folder above it holds no such
+/// folder. Any other failure says nothing of where the path leads.
+fn nowhere(why: &io::Error) -> bool {
+    matches!(
+        why.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
+}
 
 /// What reads the kernel's list of mounts, as the bytes it is. A
 /// mount's path is bytes, which the kernel writes as they are but for
@@ -36,8 +52,8 @@ const PARTED: &str = "isn't the mount at its path now";
 /// another name, which a mount named in text could then be taken for.
 pub(super) type Mounts = dyn Fn() -> io::Result<Vec<u8>> + Send + Sync;
 
-/// What reads the kernel's number of the mount a path reaches.
-pub(super) type Reaches = dyn Fn(&Path) -> io::Result<u64> + Send + Sync;
+/// What reads which mount a path reaches, as the kernel numbers it.
+pub(super) type Reaches = dyn Fn(&Path) -> io::Result<Reached> + Send + Sync;
 
 /// Each mount `list` names: the kernel's number for it, a line's first
 /// field, and where it is, its fifth, read back as the bytes it is.
@@ -109,18 +125,18 @@ pub(super) fn served(named: &[String], mounts: &Mounts) -> Result<Vec<PathBuf>, 
     Ok(disks)
 }
 
-/// The kernel's number of the mount `disk` is, where it's one still:
-/// `list`, the kernel's list as it was just read, names a mount at its
-/// path, and the path `reaches` that one. The last line at a path is
-/// the mount on top there, and a line the path doesn't reach is one
-/// hidden, so a pick that is wrong fails here. The root is a mount
-/// wherever it is, whatever the list says, and has no number to hold
-/// it to.
+/// The mount `disk` is, where it's one still: `list`, the kernel's
+/// list as it was just read, names a mount at its path, and the path
+/// `reaches` one the list names there. Which line at a path is the
+/// mount on top isn't read from the list's order, which is the order
+/// the mounts were made in: the path says which it reaches, and a
+/// line it doesn't reach is one hidden. The root is a mount wherever
+/// it is, whatever the list says, and has no number to hold it to.
 pub(super) fn held(
     list: &io::Result<Vec<u8>>,
     reaches: &Reaches,
     disk: &Path,
-) -> Result<Option<u64>, Silent> {
+) -> Result<Option<Reached>, Silent> {
     if disk == Path::new("/") {
         return Ok(None);
     }
@@ -131,18 +147,22 @@ pub(super) fn held(
     let list = list
         .as_ref()
         .map_err(|why| unlisted("the kernel's list of mounts won't read", why))?;
-    let at = lines(list).filter(|(_, point)| point == disk).last();
-    let Some((listed, _)) = at else {
+    let mut at = lines(list).filter(|(_, point)| point == disk).peekable();
+    if at.peek().is_none() {
         return Err(Silent {
             said: UNMOUNTED.to_owned(),
             logged: format!("{UNMOUNTED}: what's read there is the disk beneath"),
         });
-    };
+    }
     match reaches(disk) {
-        Ok(found) if found == listed => Ok(Some(listed)),
+        Ok(found) if at.any(|(number, _)| number == found.listed) => Ok(Some(found)),
         Ok(_) => Err(Silent {
             said: PARTED.to_owned(),
             logged: format!("{PARTED}: what's read there is a folder of another mount"),
+        }),
+        Err(why) if nowhere(&why) => Err(Silent {
+            said: PARTED.to_owned(),
+            logged: format!("{PARTED}: its path reaches nothing under another mount"),
         }),
         Err(why) => Err(unlisted("the mount its path reaches isn't said", &why)),
     }
@@ -150,18 +170,30 @@ pub(super) fn held(
 
 /// Whether `disk`, read whole since `held` answered `mount` for it, is
 /// that mount still: one that went while it was read was read, from
-/// then on, as the disk beneath.
-pub(super) fn kept(reaches: &Reaches, disk: &Path, mount: Option<u64>) -> Result<(), Silent> {
+/// then on, as the disk beneath. One that went and was mounted again
+/// meanwhile is given its old number in the list, and is told by the
+/// number the kernel gives no mount twice, where it says one.
+pub(super) fn kept(reaches: &Reaches, disk: &Path, mount: Option<Reached>) -> Result<(), Silent> {
     let Some(mount) = mount else {
         return Ok(());
     };
-    // A path that reaches nothing now is no more that mount than one
-    // that reaches another.
-    if reaches(disk).is_ok_and(|found| found == mount) {
-        return Ok(());
-    }
-    Err(Silent {
+    let went = |how: &str| Silent {
         said: PARTED.to_owned(),
-        logged: format!("{PARTED}: it went as it was read, so what was read isn't kept"),
-    })
+        logged: format!("{PARTED}: {how} as it was read, so what was read isn't kept"),
+    };
+    match reaches(disk) {
+        Ok(found) if found == mount => Ok(()),
+        Ok(found) if found.listed == mount.listed => Err(went("it went and was mounted again")),
+        Ok(_) => Err(went("it went")),
+        // A path that reaches nothing now is no more that mount than
+        // one that reaches another.
+        Err(why) if nowhere(&why) => Err(went("it went")),
+        Err(why) => Err(Silent {
+            said: numbered(UNLISTED, &why),
+            logged: format!(
+                "the mount its path reaches isn't said once it was read, so what was read \
+                 isn't kept: {why}"
+            ),
+        }),
+    }
 }

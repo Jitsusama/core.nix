@@ -126,27 +126,53 @@ fn space_reads_the_filesystem_a_path_is_on() {
 }
 
 // A path is held to the mount a line of the kernel's list names by the
-// number both say: a folder of a mount reaches that mount, by a link
-// too, and a path that isn't there reaches none.
+// number both say: a folder of a mount reaches that mount, a link
+// reaches the mount of what it names, and a path that isn't there
+// reaches none.
 #[test]
 fn a_path_reaches_the_mount_the_kernels_list_numbers() {
     let made = tempfile::tempdir().unwrap();
-    let (folder, link) = (made.path().join("folder"), made.path().join("link"));
+    let here = made.path().canonicalize().unwrap();
+    let (folder, link) = (here.join("folder"), here.join("link"));
     fs::create_dir(&folder).unwrap();
     std::os::unix::fs::symlink(&folder, &link).unwrap();
-    let mount = mount_reached(made.path()).unwrap();
+    let mount = mount_reached(&here).unwrap();
     assert_eq!(
         (mount_reached(&folder).ok(), mount_reached(&link).ok()),
         (Some(mount), Some(mount)),
         "a folder of a mount, and a link to it, reach another mount than it"
     );
-    // A sandbox with no `/proc` lists nothing to hold the number to.
+    // A sandbox with no `/proc` lists nothing to hold the number to,
+    // and has no other mount for a link to name.
     if let Ok(list) = fs::read_to_string("/proc/self/mountinfo") {
-        let numbers = |line: &str| line.split(' ').next().and_then(|first| first.parse().ok());
-        let listed: Vec<u64> = list.lines().filter_map(numbers).collect();
+        let numbered = |row: &str| {
+            let mut fields = row.split(' ');
+            let number: u64 = fields.next()?.parse().ok()?;
+            Some((number, fields.nth(3)?.to_owned()))
+        };
+        let at: Vec<String> = list
+            .lines()
+            .filter_map(numbered)
+            .filter(|(number, _)| *number == mount.listed)
+            .map(|(_, point)| point)
+            .collect();
+        // A point the kernel wrote with an escape is no prefix as text.
+        let above = |point: &String| point.contains('\\') || here.starts_with(point);
         assert!(
-            listed.contains(&mount),
-            "the mount a path reaches, {mount}, is no line of the kernel's list: {listed:?}"
+            !at.is_empty() && at.iter().all(above),
+            "the mount {here:?} reaches, {mount:?}, should be a line of the kernel's list \
+             at a folder above it: {at:?}"
+        );
+        let elsewhere = here.join("elsewhere");
+        std::os::unix::fs::symlink("/proc", &elsewhere).unwrap();
+        let (linked, named) = (mount_reached(&elsewhere), mount_reached(Path::new("/proc")));
+        assert_eq!(
+            (
+                linked.ok(),
+                named.as_ref().is_ok_and(|named| *named != mount)
+            ),
+            (named.ok(), true),
+            "a link to another mount should reach that mount, and not the one it lies on"
         );
     }
     let absent = mount_reached(&made.path().join("absent")).unwrap_err();
