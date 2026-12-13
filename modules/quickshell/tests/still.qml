@@ -17,7 +17,9 @@
 // first thing it hears after. For `tick` that is the line said as the
 // minute's tick says it, which unweighed would close the gap a sleep is
 // read from; for `lock` it is the lock asked for, which weighed before
-// the sleep would have the stillness begin at the lock's asking.
+// the sleep would have the stillness begin at the lock's asking; for
+// `key` it is a key, told as the compositor tells one, which weighed
+// before the sleep found him here from before it and changed nothing.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -47,6 +49,8 @@ ShellRoot {
         console.info(`still check: asleep, the line last said at ${Still.said}`);
         if (heard === "lock") {
             Still.locked = true;
+        } else if (heard === "key") {
+            Still.stilled(false);
         } else {
             Still.say();
         }
@@ -82,7 +86,7 @@ ShellRoot {
             if (isIdle) {
                 console.info("still check: two seconds with no key");
                 const heard = Quickshell.env("STILL_CHECK_SLEPT");
-                if (heard === "tick" || heard === "lock") {
+                if (["tick", "lock", "key"].includes(heard)) {
                     root.slept(heard);
                 }
             }

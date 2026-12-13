@@ -9,7 +9,8 @@
   marked at the machine as at the locked screen, so still from when the shell before said;
   still from the line's last saying, or from the lock's asking where one stands, once ten
   minutes or more have passed with the line unsaid, and unchanged by a line said inside ten
-  minutes, one never said, a clock gone back or a stillness already said; a shell starting
+  minutes, one never said, a clock gone back or a stillness already said; a key, ten still minutes, a look and ten minutes under a lock each weighed over
+  the stillness a gap was, never before it; a shell starting
   from the word the one before kept, owing a look where that was still, and with none kept
   saying him here from its start; an
   hour gone only once a stillness is an hour old; and its line holds

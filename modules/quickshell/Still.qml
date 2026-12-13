@@ -138,13 +138,13 @@ Singleton {
     // Everything heard comes through here, so that none is weighed
     // before a sleep is: `what` answers what the thing heard gives, from
     // what is kept and the time, once a line that went unsaid ten minutes
-    // or more has been taken as the stillness it was (Stillness.js's
-    // slept). Weighed after, his first key on waking found him here from
-    // before the lid closed and changed nothing.
+    // or more has been taken as the stillness it was. The order is
+    // Stillness.js's (`heard`), which its cases hold; each of its steps
+    // is taken here as it comes.
     function heard(what: var): void {
-        const now = Date.now();
-        take(Stillness.slept(all, said, now));
-        take(what(all, now));
+        for (const step of Stillness.heard(all, said, Date.now(), what)) {
+            take(step);
+        }
     }
 
     // A second with no key, or a key after one. The first second without

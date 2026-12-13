@@ -13,7 +13,12 @@
 // are never heard to pass: a lid closed inside them left him read as
 // here from before it, through the night and the next day's keys. The
 // line is said each minute, so ten or more since its last saying are
-// taken as a sleep, and his keys as still from then (`slept`).
+// taken as a sleep, and his keys as still from then (`slept`). A clock
+// set on leaves the same gap with him at his keys, and reads the same
+// until a key that follows a second's rest: whether his keys are in
+// use is known only from before the gap, where a lid closed on his
+// last touch leaves them read as in use with nobody there, so it says
+// nothing of who is there after it.
 //
 // A key at a locked screen is a password being typed, by him or not, so
 // it moves neither the word nor its times: a stillness lasts through it,
@@ -215,6 +220,19 @@ function slept(all, last, now) {
     return { all: given(all, { state: { word: "still", since, stillFrom: 0 } }),
         said: "the line went unsaid ten minutes or more, as a machine asleep leaves it, so his"
             + ` keys are still from when ${from}` };
+}
+
+// Everything the shell hears, in the order it is taken: what the time
+// since the line's last saying, `last`, makes of what is kept (`slept`),
+// then what the thing heard gives of that (`what`, one of the functions
+// above, given what is kept and the time). It stands here, where a case
+// reaches it: weighed in the shell, the order was held for the minute's
+// saying and the lock alone, and a key weighed before the sleep found
+// him here from before the lid closed and changed nothing (a council,
+// 2026-12-13).
+function heard(all, last, now, what) {
+    const woke = slept(all, last, now);
+    return [woke, what(woke.all, now)];
 }
 
 // Ten minutes have passed with no key or pointer, as heard at `now`.
