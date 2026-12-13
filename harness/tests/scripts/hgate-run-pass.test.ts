@@ -57,6 +57,10 @@ const passNames = (on: Kept): string[] =>
 		/^(rc\.txt|gate-.*\.log)/.test(name),
 	);
 
+/** What a run that ended 0 says where the gate left it no log to read. */
+const NONE_LEFT =
+	"pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why\n";
+
 /** What a run says of the log it left for `sha` whose run ended as `end`. */
 const endedAs = (sha: string, end: string): string =>
 	`pass: none, since gate-${sha.slice(0, 8)}.log in out/ ends its run with ${end}, not rc=0; out/gate.log may say why\n`;
@@ -116,9 +120,7 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		const { code, result } = await ran(on, sha, IN);
 
 		expect(code).toBe(0);
-		expect(result).toContain(
-			"pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why\n",
-		);
+		expect(result).toContain(NONE_LEFT);
 	});
 
 	it("says no pass was left where the check failed", async () => {
@@ -243,6 +245,33 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		);
 		expect(result).not.toContain("\npass gate-");
 		expect(result).not.toContain("pass: none left");
+	});
+
+	it("says no pass was left where the log the gate left can't be read", async () => {
+		const on = await holding();
+		const sha = await pushed(on, { ...CHANGE, unread: "\n" });
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(NONE_LEFT);
+		expect(result).not.toContain("pass: none, since");
+	});
+
+	// The end is judged as it was written and only said plain: one that
+	// reads rc=0 once a character that isn't shown is gone is no pass.
+	it("says no pass where the log's rc=0 holds a character that isn't shown", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: "head of a log\nrc=0\u0007\n",
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain("pass: none, since gate-");
+		expect(result).not.toContain("\npass gate-");
 	});
 
 	it("says how the log ends with no control character of the head's, cut at 40 characters", async () => {
