@@ -46,8 +46,9 @@
 /* What it asks of him, or what is wrong with it: the line under its name,
    at the reading size and upright, since it is read and acted on, in the
    ink of who must act, and whole, in as many lines as it takes. Since when
-   follows it, small and soft, and is never parted. A cell that asks
-   nothing has no such line. */
+   follows it, small and soft, and is never parted: a word's space after
+   what is asked and no more, so where it goes to a line of its own it
+   starts on that line's edge. A cell that asks nothing has no such line. */
 .ask {
   margin: 0;
   font-family: var(--serif);
@@ -65,7 +66,6 @@
 }
 
 .since {
-  margin-inline-start: var(--tie);
   font-size: var(--step-small);
   font-style: italic;
   white-space: nowrap;
@@ -196,11 +196,25 @@
   color: var(--text);
 }
 
-/* How far a plan has come: a bar a step, the ticked ones in the page's
-   colour and the rest a rail, as a meter's is on the other pages, then the
-   count in the mono, since it is a figure. They stay whole on the row's
-   line, which is cut in the plan's title and never in these. The line is
-   as tall as any row's phrase, so a plan's row keeps the rows' pitch. */
+/* A cell a receptor fed, or one a husk made, is a row as a cell's is at
+   rest in the list, since it is one: its name in the names' weight at the
+   reading size, and what is said of it aside, in the words' ink. */
+.kid.cell .what {
+  font-weight: 480;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0;
+}
+
+.kid.cell .says {
+  color: var(--text);
+}
+
+/* How far a plan has come: a bar a step, the ticked ones filled and the
+   rest a rail, as a meter's is on the other pages, then the count in the
+   mono, since it is a figure. They stay whole on the row's line, which is
+   cut in the plan's title and never in these. The line is as tall as any
+   row's phrase, so a plan's row keeps the rows' pitch. */
 .kid .says.steps {
   display: inline-flex;
   align-items: baseline;
@@ -210,24 +224,31 @@
   min-block-size: 1lh;
 }
 
+/* The count is a figure, so it is upright, in the mono. It is set part by
+   part, since the shorthand would reset its weight to the browser's own,
+   heavier than the page's words; and a little under the row's size, since
+   the mono draws larger than the serif. */
 .steps .count {
-  font: var(--step-small) / 1.5 var(--mono);
+  font-family: var(--mono);
   font-feature-settings: var(--mono-features);
+  font-size: max(12px, 0.9375em);
+  font-style: normal;
 }
 
 /* The bars stand on the count's line, a little under it, as tall as its
-   capitals and their room. The ticked ones are the page's colour let
-   through a little, as a way out's underline is: a strip is a block of
-   one hue, and at the tint's full strength it drew the eye before the
-   cell's name and what it asks. */
+   capitals and their room. They are drawn in the soft ink the count is
+   said in, let through, the rest a rail fainter than the ticked: a strip
+   in the page's colour is the one block of hue in the cell, and one in
+   the soft ink at its full strength the one block of ink, and either
+   draws the eye before what the cell is for. */
 .bars {
   flex: none;
   translate: 0 1.5px;
-  fill: color-mix(in oklab, var(--muted) 35%, transparent);
+  fill: color-mix(in oklab, var(--muted) 22%, transparent);
 }
 
 .bars .ticked {
-  fill: color-mix(in oklab, var(--tint) 70%, transparent);
+  fill: color-mix(in oklab, var(--muted) 60%, transparent);
 }
 
 /* What is said aside, last and quiet: who made the cell, who it talks
@@ -331,6 +352,13 @@
   font-size: max(12px, 0.9375em);
 }
 
+/* A place is pressed as a name is, but it is plumbing and no one's name,
+   and the mono in the words' ink is the brightest line here: so it keeps
+   the soft ink every line said aside is set in. */
+.place a {
+  color: inherit;
+}
+
 /* The folder a cell works in, tied under its place: the quietest line
    here, and one line. A path's end is what tells, so the line is set from
    the right and the layout cuts it at its start; the folder's own letters
@@ -397,17 +425,21 @@
 }
 
 /* The ways out stand on one line under what the cell asks, on its name's
-   edge, before all it holds: they are what he does next. Where a narrow
-   window can't hold them a whole way goes to the next line, its key with
-   it. */
+   edge, before all it holds: they are what he does next. They are set as
+   words are, the room between two a space's, so where a narrow window
+   can't hold them a whole way goes to the next line, its key with it, and
+   the lines are balanced: no way stands alone under the rest. */
 .ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--items);
   margin: 0;
   font-family: var(--serif);
   font-size: var(--step-body);
+  word-spacing: calc(var(--items) - 0.25em);
+}
+
+@supports (text-wrap: balance) {
+  .ways {
+    text-wrap: balance;
+  }
 }
 
 .ways a {
@@ -426,6 +458,10 @@
   color: var(--muted);
 }
 
+.ways :is(a, i) {
+  word-spacing: normal;
+}
+
 /* An opened cell's name's line: the name across its outline, and its age
    at the line's end, on the name's first line, as on a row of the list. */
 .opened > .line {
@@ -438,10 +474,12 @@
 }
 
 /* The name is whole, in as many lines as it takes: this is the step in
-   where what a row cut is read, so nothing of it is cut here. */
+   where what a row cut is read, so nothing of it is cut here. It is the
+   size it is as a row opened in the list (outline.css), at every width:
+   one cell, one title. */
 .opened .name {
   overflow-wrap: anywhere;
-  font-size: 1.5rem;
+  font-size: var(--step-large);
   font-weight: 520;
   line-height: 1.25;
   font-variation-settings:
@@ -496,9 +534,5 @@
   .aside.place .w {
     display: inline;
     white-space: normal;
-  }
-
-  .opened .name {
-    font-size: 1.25rem;
   }
 }
