@@ -12,7 +12,9 @@
 //! each read, since a node reads its declaration at every ask and
 //! one row's fault would fill its log for as long as cells ask any
 //! act there. And to whoever asks that act, in place of «declares no
-//! act named», which is false of a name the machine declares.
+//! act named», which is false of a name the machine declares. An
+//! ask for a name it doesn't declare is told these rows' names too,
+//! apart from the acts it may ask (`refused.rs`).
 //!
 //! A row left out for any other cause, as one whose `runs` are no
 //! list of words, has nothing said of it here: its asker is told the
@@ -124,6 +126,13 @@ impl Rows {
             cause.why(),
             cause.mends(machine)
         ))
+    }
+
+    /// The names of the rows left out for a cause the node says, as
+    /// they sort: what an ask for a name the machine doesn't declare
+    /// is told it declares beside the acts read.
+    pub(super) fn left_out(&self) -> Vec<&str> {
+        self.unread.keys().map(String::as_str).collect()
     }
 }
 

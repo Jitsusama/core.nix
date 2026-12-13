@@ -9257,7 +9257,14 @@ names none or several: ask it as `mycelium act NAME --on MACHINE` ``,
 for one needing no machine or more than one; as ``<machine> declares
 no act named <name>; it declares: <names>; ask one of those by its
 name, as `mycelium act NAME --on MACHINE` ``, the names the first 16
-as they sort then `, and <n> more`; as `<machine> declares an act
+as they sort then `, and <n> more`; where it declares others in rows
+its node leaves out for a cause it says, below, as ``<machine>
+declares no act named <name>; it declares: <names>. It declares these
+too, in rows its node doesn't read, so none of them is run, and an
+ask for one says what its row holds: <names>. Ask one its node reads
+by its name, as `mycelium act NAME --on MACHINE` ``, the rows left
+out said before the call, which the refusal still ends by, and
+counted the same; as `<machine> declares an act
 named <name> that its node doesn't read, so it isn't run: <why>. What
 mends it is <what>, which is for whoever keeps <machine> to bring
 about. No ask runs <name> there until then:` then the telling, where
@@ -9270,7 +9277,14 @@ build of mycelium there that reads that one` for a key; as
 so none named <name>. What mends it is <machine>'s configuration
 declaring one, which is for whoever keeps <machine> to bring about.
 No ask runs an act there until then:` then the telling, where it
-declares none; as `what <file> declares can't name an act: <why>.
+declares none; as `<machine> declares no act named <name>, and its
+node reads none of the acts it does declare: <names>. What mends it
+is <machine>'s configuration declaring each as its node reads it,
+which is for whoever keeps <machine> to bring about; an ask for one
+of those by its name says what its row holds. No ask runs an act
+there until then:` then the telling, where its node reads no row and
+leaves at least one out so, the names counted the same; as `what
+<file> declares can't name an act: <why>.
 What mends it is <machine>'s configuration, which lays that file,
 and that is for whoever keeps <machine> to bring about. No ask runs
 an act there until then:` then the telling, where the declaration

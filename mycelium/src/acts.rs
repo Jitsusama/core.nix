@@ -148,9 +148,9 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// # Errors
 ///
 /// When the name is none an act goes by, the file isn't sealed, it
-/// declares no act of that name, saying those it does, it declares
-/// one in a row the node leaves out for a cause it says, saying that
-/// cause, or the act's
+/// declares no act of that name, saying those it does and the rows
+/// its node leaves out, it declares one in a row the node leaves out
+/// for a cause it says, saying that cause, or the act's
 /// first word is no whole path, which would be found by where the
 /// node happens to stand. Each that no ask mends says what would,
 /// that it is for whoever keeps `machine` to bring about, never "this
@@ -164,7 +164,7 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     let Some(act) = rows.acts.get(name) else {
         return Err(rows
             .refuses(machine, name)
-            .unwrap_or_else(|| undeclared(machine, name, &rows.acts)));
+            .unwrap_or_else(|| undeclared(machine, name, &rows.acts, &rows.left_out())));
     };
     let program = act.runs.first().map_or("", String::as_str);
     if !Path::new(program).is_absolute() {
