@@ -83,13 +83,13 @@ pub(super) fn kept(asks: &Path) -> PathBuf {
 }
 
 /// Puts a file where the folder at `asks` stood.
-fn taken_away(asks: &Path) {
+pub(super) fn taken_away(asks: &Path) {
     std::fs::rename(asks, kept(asks)).expect("the asks' folder is moved away");
     std::fs::write(asks, "no folder").expect("a file stands where the folder did");
 }
 
 /// Puts the folder at `asks` back where a file stood for it.
-fn put_back(asks: &Path) {
+pub(super) fn put_back(asks: &Path) {
     std::fs::remove_file(asks).expect("the file where the folder stood is taken away");
     std::fs::rename(kept(asks), asks).expect("the asks' folder is put back");
 }

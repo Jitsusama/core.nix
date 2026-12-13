@@ -168,6 +168,9 @@ struct Stood {
     id: String,
     /// The time the engine goes by.
     now: Arc<AtomicI64>,
+    /// How far each reading of the time moves it on: nothing, unless
+    /// a case has the clock run while the engine works.
+    ticks: Arc<AtomicI64>,
     /// Each telling of the watches.
     heard: mpsc::Receiver<()>,
     journal: UnixDatagram,
@@ -189,6 +192,9 @@ struct Stood {
     /// What happens once as the next yes has read its ask, with the
     /// asks not yet held, whatever its ask read as.
     once_read: Meanwhile,
+    /// What happens once as the next look has listed the asks'
+    /// folder, before it tries what is owed.
+    once_listed: Meanwhile,
 }
 
 impl Stood {
@@ -215,6 +221,10 @@ impl Stood {
         let (changed, heard) = mpsc::channel();
         let clock = Arc::clone(&now);
         let read_then = Arc::clone(&once_read);
+        let once_listed: Meanwhile = Arc::new(Mutex::new(None));
+        let listed_then = Arc::clone(&once_listed);
+        let ticks = Arc::new(AtomicI64::new(0));
+        let ticking = Arc::clone(&ticks);
         let engine = Arc::new(
             Engine::new(
                 Setting {
@@ -243,8 +253,9 @@ impl Stood {
                     .expect("the lines told are held by a thread that failed")
                     .push(line.to_owned());
             })
-            .with_clock(move || clock.load(Ordering::SeqCst))
-            .with_once_read(move || happens(&read_then)),
+            .with_clock(move || clock.fetch_add(ticking.load(Ordering::SeqCst), Ordering::SeqCst))
+            .with_once_read(move || happens(&read_then))
+            .with_once_listed(move || happens(&listed_then)),
         );
         let id = put_up(&folder);
         // Now on the clock is after the ask was put up, as it is for a daemon.
@@ -255,6 +266,7 @@ impl Stood {
             engine,
             id,
             now,
+            ticks,
             heard,
             journal,
             words: Words::from_vocabulary(&text).expect("the vocabulary is JSON"),
@@ -266,6 +278,7 @@ impl Stood {
             told,
             meanwhile,
             once_read,
+            once_listed,
         }
     }
 
@@ -340,6 +353,16 @@ impl Stood {
     /// 2026-12-13).
     fn told_of_file(&self) -> Vec<String> {
         self.told_holding(&format!("{}'s file ", self.id))
+    }
+
+    /// Has `then` happen once, as the next look has listed the asks'
+    /// folder.
+    fn once_listed(&self, then: impl FnOnce() + Send + 'static) {
+        *self
+            .once_listed
+            .lock()
+            .expect("what happens once the folder is listed is held by a thread that failed") =
+            Some(Box::new(then));
     }
 
     /// Has `then` happen once, as the next yes has read its ask.

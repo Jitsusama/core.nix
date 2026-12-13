@@ -18,11 +18,10 @@
 //! folder the daemon watches, and tried at every look it woke the
 //! next look itself, with no pause (a council, 2026-12-13).
 //!
-//! Not laid: a try that fails twice with the folder listing and
-//! nothing in its way, as a full folder fails it. No case can
-//! make such a fault, so that the second failure is held to the
-//! same pause, and says no line where its words are the first's,
-//! is read from the source alone.
+//! What a folder failing before the look can't lay of an answer
+//! owed is in owed.rs: a try that fails again in a look that
+//! listed, an ask put up again once listed, and the clock running
+//! or set back.
 //!
 //! Not held here: that the daemon is woken after the yes has said
 //! its own lines. A case sees the lines and the wake by two roads,
@@ -36,6 +35,8 @@ use secret_asks::row::STAYS_MS;
 
 use super::Stood;
 use super::unread::{UNREADABLE, kept, no_folder_said};
+
+mod owed;
 
 /// The longest the daemon may leave before it looks again while a
 /// fault of the folder's stands. The engine's own time is shorter;
@@ -351,7 +352,12 @@ fn an_answer_owed_to_an_ask_taken_away_since_is_forgotten() {
     // The mark of an ask that ran goes with it: left, the next
     // daemon to start said of an ask that had run to its end that
     // a restart ended it. One is laid by hand here, since an ask
-    // can't be marked where its folder is no folder.
+    // can't be marked where its folder is no folder. The journal
+    // is told the answer is let go: its last word on the ask was
+    // that it couldn't be answered, with nothing to say that ended.
+    // And the daemon next looks as the ended row's time is up,
+    // which is held to the moment: held only to be no time soon,
+    // a time a millisecond away passed.
     let stood = Stood::with_an_ask("owed-taken-away");
     let past = stood.past_its_wait();
     let back = stood.no_folder();
@@ -366,14 +372,23 @@ fn an_answer_owed_to_an_ask_taken_away_since_is_forgotten() {
     let next = stood.woken();
     assert_eq!(
         (
-            stood.soon(next),
+            next,
             stood.told_asker(&stood.id).0,
-            stood.left(&format!("{}.releasing", stood.id)).exists()
+            stood.left(&format!("{}.releasing", stood.id)).exists(),
+            stood.told_holding("is gone")
         ),
-        (false, None, false),
-        "whether the daemon would look again soon once an ask with an answer owed was \
-         taken away (it would look at {next:?}, and it is {}), what was written for \
-         its asker, and whether its mark still stands",
+        (
+            Some(past + STAYS_MS),
+            None,
+            false,
+            vec![format!(
+                "<6>secret-asks: {}'s ask is gone, so the answer owed it is let go",
+                stood.id
+            )]
+        ),
+        "when the daemon would look again once an ask with an answer owed was taken away \
+         (it is {}), what was written for its asker, whether its mark still stands, and \
+         each line the journal was told of the ask being gone",
         stood.at()
     );
 }
@@ -411,7 +426,10 @@ fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
     // the daemon's own watch. Both places are laid, and the
     // journal is told as what is owed ends, in the first failure's
     // words or not: at the place the answer is written from they
-    // are the same.
+    // are the same. The line of that end says it is one: counted
+    // only, two lines alike passed, and read in the journal the
+    // last try looked like one more.
+    const LET_GO: &str = "; a folder stands in its way, so the answer is let go";
     for (name, place) in [
         ("owed-then-put", "{id}.answer.json"),
         ("owed-then-written", ".{id}.answer.json.writing"),
@@ -429,19 +447,20 @@ fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
         stood.now.fetch_add(STAYS_MS + 1, Ordering::SeqCst);
         let next = stood.woken();
         let told = stood.told_holding("can't answer");
+        let lets_go: Vec<bool> = told.iter().map(|line| line.ends_with(LET_GO)).collect();
         assert_eq!(
             (
                 next,
                 stood.drawn(),
                 stood.file().exists(),
-                told.len(),
+                lets_go,
                 in_the_way.join("held").exists()
             ),
-            (None, 0, false, 2, true),
+            (None, 0, false, vec![false, true], true),
             "when the daemon would look again with something put in the way of an answer \
              owed and its row gone, the asks drawn, whether the ask's file still stands, \
-             how many times the journal was told it couldn't be answered, and whether \
-             what was put there stands ({name}): {told:?}"
+             whether each line the journal was told of it not being answered says the \
+             answer is let go, and whether what was put there stands ({name}): {told:?}"
         );
     }
 }
@@ -468,12 +487,14 @@ fn an_answer_its_asker_left_something_in_the_way_of_is_not_owed() {
             stood.drawn(),
             stood.file().exists(),
             stood.told_holding("can't answer").len(),
+            stood.told_holding("so the answer is let go").len(),
             in_the_way.join("held").exists()
         ),
-        (None, 0, false, 1, true),
+        (None, 0, false, 1, 1, true),
         "when the daemon would look again with something left in an answer's way and its \
          row gone, the asks drawn, whether the ask's file still stands, how many times \
-         the journal was told it couldn't be answered, and whether what was left stands"
+         the journal was told it couldn't be answered, how many of those say the answer \
+         is let go, and whether what was left stands"
     );
 }
 
