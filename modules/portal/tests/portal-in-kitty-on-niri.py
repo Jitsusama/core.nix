@@ -117,7 +117,7 @@ by its deadline:
   time and held to nothing else here, the crate's own tests holding it to
   its moment; once the stand-in node is told the cell that needs him wants
   its page seen again, Space and n have the window titled by that cell and
-  the row under the line say its session is told he saw it and that g and x
+  the row under the line say its session is being told he saw it and that g and x
   open that page, by its address whole, nothing handed to the desktop's
   opener until g and x hand it that page once, and Ctrl and 6 go back,
   which takes the portal telling a look seen as the key to the next cell
@@ -203,7 +203,7 @@ telling the session he saw it as that cell is shown;
 unless `:Looks` and Return list the page the cell that needs him points at,
 Return on its row hands that page's address, once, to the desktop's opener,
 here a stand-in that keeps what it is handed and opens nothing, the row
-under the line then says that cell is told he saw it, and the list, no key
+under the line then says that cell is being told he saw it, and the list, no key
 pressed, keeps the one other look alone, a file in his home that a session
 needing nothing of him says in its presence with no want raised, which
 takes the portal asking the node for each session's want, running the
@@ -216,7 +216,7 @@ look off a presence, opening a file of a session here, and answering by
 the look's own id; unless Return on that last row hands the opener a copy
 of that file, made in the login's runtime folder and named by the sum of
 its bytes, that says what the quest's folder here holds of it, the row
-under the line says that session is told he saw it, and the list, no key
+under the line says that session is being told he saw it, and the list, no key
 pressed, keeps one look alone, a page whose session asks him to pick one
 of two answers, which takes the portal running the program that copies a
 look's whole file out of its quest's folder, here the one his launcher
@@ -229,7 +229,7 @@ look still in it, Return again has its side, which says more than its
 rows hold, count the lines under them and say nothing yet of what Return does, Shift+Down pages it
 on to where it says that with the lines above counted, Shift+Up pages it
 back to its top, `jj` and Shift+Down have it say Return picks the second
-answer, and Return has the row under the line say its session is told he
+answer, and Return has the row under the line say its session is being told he
 picked that answer by its label, nothing more handed to the opener, and
 the list, no key pressed, says no look has come, which takes the portal
 going a level in from a look that offers answers, sending nothing as he
@@ -482,12 +482,12 @@ CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What `:Looks` lists of the cell that needs him, which is the title of the
 # page its session wants seen; the address Return on that row hands the
 # desktop's opener, and the file the stand-in for the opener keeps each
-# address in; what the row under the line says once the session is told he
-# saw it; and what the list says once no session points him at anything.
+# address in; what the row under the line says as the session is being told he saw it,
+# the stand-in keeping no record of that; and what the list says once no session points at anything.
 POINTED_AT = "The mirror's plan for the hour"
 ITS_PAGE = "https://tern.example/mirror/plan"
 PAGES = "pages-opened"
-SAW_IT = "The Mirror Builds Every Hour is told you saw it"
+SAW_IT = "telling The Mirror Builds Every Hour you saw it"
 # What the stand-in node is told so that cell wants its page seen once
 # more, by an ask no node has; the key after Space that goes to the next
 # cell that needs him; the keys that open what the look he came to points
@@ -500,28 +500,28 @@ OPENED_BY = f"g x opens {ITS_PAGE}"
 # What `:Looks` lists of a session that needs nothing of him and says a look
 # in its presence alone, which is the title of a file in his home; that
 # file's name and what it says, words a desktop opens and runs none of; and
-# what the row under the line says once that session is told he saw it.
+# what the row under the line says as that session is being told he saw it.
 NOTED = "Notes on linking the rooms"
 NOTES = "notes-on-the-rooms.md"
 NOTES_SAY = "The first pair of rooms links. The second waits on its keys.\n"
-SAW_THEM = "Rooms Link to Rooms is told you saw it"
+SAW_THEM = "telling Rooms Link to Rooms you saw it"
 # What `:Looks` lists of the session that runs on another machine, which is
 # the title of a file there; the quest whose folder holds a copy of it on
 # every machine, the file's place in that folder and what it says, as the
 # stand-in node sums it; where the harness keeps each quest's folder under
 # his home, and the portal its copies under the login's runtime folder;
-# and what the row under the line says once that session is told he saw it.
+# and what the row under the line says as that session is being told he saw it.
 FROM_AFAR = "How the gate ran on its room"
 ITS_QUEST = "QEST-20261204-RM5LNK"
 ITS_PLACE = "attachments/the-gate-s-run.md"
 AFAR_SAYS = "The gate ran on the room it built. Every check it names went green.\n"
 QUEST_FOLDERS = ".local/share/pi/agentic-harness.pi/quest-workflow/quests"
 COPIES = "portal/looks"
-SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
+SAW_AFAR = "telling Gate on a Room, Run in the Sandbox It Builds you saw it"
 # What `:Looks` lists of the session whose page asks him to pick an answer,
 # which is that page's title; the row Return on it lists over its answers,
-# which no other list holds; and what the row under the line says once
-# that session is told he picked the second.
+# which no other list holds; and what the row under the line says as
+# that session is being told he picked the second.
 ASKED = "Which room is keyed first"
 OPENS_IT = "Open it"
 # What its side says Return does on the row that opens it and on its second
@@ -539,7 +539,7 @@ DEEP_STEPS = [f"step-{step:02}" for step in range(1, 41)]
 DEEP = "https://tern.example/keys/" + "/".join(DEEP_STEPS)
 BROKEN_IN = 4
 LINES_ABOVE = "lines above"
-PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
+PICKED_IT = 'telling Keys for Rooms, Cut by the Node you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
 # name as the portal says it over a cell it has just opened;
