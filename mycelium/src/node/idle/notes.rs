@@ -3,14 +3,15 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use rustix::fs::{Mode, OFlags};
 use serde_json::Value;
 
-use super::{quoted, why_unread};
-use crate::forage;
+use super::quoted;
+use crate::node::recall::plain;
 
 /// The most a harness's note of a session's jobs may hold and be read:
 /// a mebibyte. The harness is not in this tree; where its notes were
@@ -22,10 +23,9 @@ const NOTE_MOST: u64 = 1 << 20;
 /// are counted, and named at the reads after.
 const SAID_MOST: usize = 8;
 
-/// The notes, and the notes' folder, that the log was told are unread
-/// and that the last read still found so, each by its path, kept for
-/// the node's life so the log says each as it is first found unread
-/// and not at every read.
+/// The notes that the log was told are unread and that the last read
+/// still found so, each by its path, kept for the node's life so the
+/// log says each as it is first found unread and not at every read.
 #[derive(Debug, Default)]
 pub struct Unreads {
     said: Mutex<HashSet<PathBuf>>,
@@ -36,17 +36,15 @@ impl Unreads {
     /// `running` just found unread ([`with_jobs`]): one for each not
     /// said since it was last read, in the order of their paths,
     /// [`SAID_MOST`] at most and then how many more, which the reads
-    /// after name. One read since and unread once more is said again.
-    /// A folder that can't be listed tells nothing of its notes, so
-    /// what was said of them stands. Two reads at once are taken in
-    /// the order they end, so the one begun first may forget what the
-    /// other said, which the read after then says once more, or say
-    /// a note mended since.
+    /// after name. One read since and unread once more is said again,
+    /// as is one whose session left the node's book and came back.
+    /// Two reads at once are taken in the order they end, so the one
+    /// begun first may forget what the other said, which the read
+    /// after then says once more, or say a note mended since.
     pub fn newly(&self, running: &Path, unread: &[(PathBuf, String)]) -> Vec<String> {
         let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
         let found: HashSet<&PathBuf> = unread.iter().map(|(path, _)| path).collect();
-        let listed = !found.iter().any(|path| *path == running);
-        said.retain(|path| found.contains(&path) || !listed);
+        said.retain(|path| found.contains(&path));
         let mut new: Vec<_> = unread
             .iter()
             .filter(|(path, _)| !said.contains(path))
@@ -69,75 +67,122 @@ impl Unreads {
     }
 }
 
-/// Why the note at `path` wasn't read, as the log says it: looked at
-/// again once the read failed, which gives no reason. None where it
-/// is gone since the folder listed it, as the harness takes a note
-/// away when its session's jobs end, which is no fault to say.
-pub(super) fn unread_why(path: &Path) -> Option<String> {
-    why_unread(path, (NOTE_MOST, "a mebibyte"))
+/// How a note is opened: to read, with no link followed at its name
+/// and without waiting on a pipe's writer.
+const OPENED_AS: OFlags = OFlags::RDONLY
+    .union(OFlags::NOFOLLOW)
+    .union(OFlags::NONBLOCK)
+    .union(OFlags::CLOEXEC);
+
+/// What the note at `path` holds: none where no note is there, or no
+/// folder for one to lie in, as the harness takes a note away when
+/// its session's jobs end. What was opened is what is judged, so a
+/// note swapped in meanwhile can neither hold nor flood its reader.
+/// The folders above the note are followed by name.
+///
+/// # Errors
+///
+/// Why a note there wasn't read, as the log says it, with the
+/// system's own words wherever it gave any ([`unopened`]).
+fn held(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    let note = match rustix::fs::open(path, OPENED_AS, Mode::empty()) {
+        Ok(opened) => fs::File::from(opened),
+        Err(fault) => return unopened(path, &fault.into()).map_or(Ok(None), Err),
+    };
+    let looked = note
+        .metadata()
+        .map_err(|error| format!("is there and can't be looked at once opened ({error})"))?;
+    if !looked.is_file() {
+        return Err("is no plain file".to_owned());
+    }
+    let mut bytes = Vec::new();
+    note.take(NOTE_MOST + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("is there and can't be read ({error})"))?;
+    if u64::try_from(bytes.len()).is_ok_and(|held| held <= NOTE_MOST) {
+        Ok(Some(bytes))
+    } else {
+        Err("holds over a mebibyte".to_owned())
+    }
 }
 
-/// The sessions of this machine with jobs out, by id: each whose note in
-/// `running`, the folder where the harness notes the jobs each session has
-/// out, lists one and names as its owner a pi that `runs` says still runs
-/// as started at the second the note says. A note covers what no lease
-/// does, as a plain wait, a fleet or a review round, and it outlives no
-/// pi, as a pid reused started at another second. A note that can't be
-/// read counts as waiting, and a folder that can't be read, though there,
-/// is none at all, so a lane at work is never told idle for want of a
-/// read; a machine whose harness notes nothing has no jobs out. A note
-/// is read only where it is a plain file of at most [`NOTE_MOST`],
-/// never through a link and never waiting on a pipe's writer, since a
-/// session's harness writes the folder and no one note there may hold
-/// its reader or flood it: any other is unread. The notes are not
-/// counted, so a folder of very many still costs a read of each. Each
-/// note unread, and a folder that can't be listed, is added to `unread`
-/// by its path with the line the log says of it ([`Unreads`]), its
-/// path within quotes ([`quoted`]); but not a note gone since it was
-/// listed ([`unread_why`]).
-pub fn with_jobs(
+/// Why the note at `path` didn't open, the system having said
+/// `fault`: none where it isn't there. The fault alone doesn't say
+/// whether the note shut the node out or a folder above it did, so
+/// the name is looked at once more: one that can't so much as be
+/// looked at is shut by what lies above it, and one that can is
+/// shut itself.
+fn unopened(path: &Path, fault: &io::Error) -> Option<String> {
+    if fault.kind() == io::ErrorKind::NotFound {
+        return None;
+    }
+    let why = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => {
+            format!("can't be looked at ({error}), the fault being of a folder above it")
+        }
+        Ok(found) if found.file_type().is_symlink() => "is a link".to_owned(),
+        Ok(_) => format!("is there and can't be opened ({fault}), the fault being its own"),
+    };
+    Some(why)
+}
+
+/// The sessions among `sessions` with jobs out, by id: each whose note
+/// in `running`, the folder where the harness notes the jobs each
+/// session has out, lists one and names as its owner a pi that `runs`
+/// says still runs as started at the second the note says. A note
+/// covers what no lease does, as a plain wait, a fleet or a review
+/// round, and it outlives no pi, as a pid reused started at another
+/// second.
+///
+/// The folder is never listed. One note is sought for each of
+/// `sessions`, at its id and `.json`, and no other file there is
+/// opened: what a read costs is set by how many sessions it is asked
+/// of, [`NOTE_MOST`] a note at most, and by nothing the notes' writer
+/// lays there. A note that isn't there is no job out, and so is a
+/// folder that isn't. One there and unread counts its session as
+/// waiting, so a lane at work is never told idle for want of a read,
+/// and so does a session whose id is no plain name ([`plain`]),
+/// which names no note. A note is read only where it is a plain file
+/// of that size, never through a link at its name and never waiting
+/// on a pipe's writer ([`held`]), since a session's harness writes
+/// the folder and no one note there may hold its reader or flood it.
+/// Each note unread, and each session that names none, is added to
+/// `unread` by the note's path with the line the log says of it
+/// ([`Unreads`]), its path or id within quotes ([`quoted`]).
+pub fn with_jobs<'a>(
     running: &Path,
+    sessions: impl IntoIterator<Item = &'a str>,
     runs: impl Fn(i64, Option<i64>) -> bool,
     unread: &mut Vec<(PathBuf, String)>,
-) -> Option<HashSet<String>> {
-    let folder = match fs::read_dir(running) {
-        Ok(folder) => folder,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(HashSet::new()),
-        Err(error) => {
-            let said = format!(
-                "the job notes' folder {} can't be listed ({error}), so no lane is told idle \
-                 and no orphan still standing is ended",
-                quoted(running)
-            );
-            unread.push((running.to_owned(), said));
-            return None;
-        }
-    };
+) -> HashSet<String> {
+    let follows = "so its session counts as waiting on a job";
     let mut waiting = HashSet::new();
-    // An entry the folder can't list names no session to count.
-    for entry in folder.flatten() {
-        let path = entry.path();
-        if path.extension().is_none_or(|extension| extension != "json") {
+    for session in sessions {
+        let path = running.join(format!("{session}.json"));
+        if !plain(session) {
+            waiting.insert(session.to_owned());
+            let said = format!(
+                "the session {} has an id that is no plain name, so no job note is sought \
+                 for it and it counts as waiting on a job",
+                quoted(Path::new(session))
+            );
+            unread.push((path, said));
             continue;
         }
-        let Some(session) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            continue;
-        };
-        let note = match forage::read_at_most(&path, NOTE_MOST) {
-            Some(text) => {
-                serde_json::from_slice::<Value>(&text).map_err(|_| Some("isn't JSON".to_owned()))
+        let note = match held(&path) {
+            Ok(None) => continue,
+            Ok(Some(text)) => {
+                serde_json::from_slice::<Value>(&text).map_err(|_| "isn't JSON".to_owned())
             }
-            None => Err(unread_why(&path)),
+            Err(why) => Err(why),
         };
         let note = match note {
             Ok(note) => note,
             Err(why) => {
                 waiting.insert(session.to_owned());
-                if let Some(why) = why {
-                    let follows = "so its session counts as waiting on a job";
-                    let said = format!("the job note {} {why}, {follows}", quoted(&path));
-                    unread.push((path, said));
-                }
+                let said = format!("the job note {} {why}, {follows}", quoted(&path));
+                unread.push((path, said));
                 continue;
             }
         };
@@ -147,5 +192,5 @@ pub fn with_jobs(
             waiting.insert(session.to_owned());
         }
     }
-    Some(waiting)
+    waiting
 }

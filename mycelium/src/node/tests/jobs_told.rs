@@ -30,9 +30,14 @@ fn notes_a_job(harness: &Path, session: &str) {
 /// its book holding each of `book`: a session's id and the machine
 /// it runs on.
 pub(super) fn waiting(skiff: &Shared<Memory>, book: &[(&str, &str)]) -> HashSet<String> {
-    let _ = book;
-    let read = skiff.waiting_here(jiff::Timestamp::now());
-    read.unwrap_or_default()
+    let at = jiff::Timestamp::now();
+    let session = |(id, machine): &(&str, &str)| {
+        let says = json!({"id": id, "address": id.to_ascii_uppercase(), "machine": machine,
+                          "groups": [], "state": "idle", "at": at.to_string()});
+        serde_json::from_value::<Session>(says).expect("a session as a presence says it")
+    };
+    let book: Vec<Session> = book.iter().map(session).collect();
+    skiff.waiting_here(at, &book)
 }
 
 /// The one session a case notes a job for.

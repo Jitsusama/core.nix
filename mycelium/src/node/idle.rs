@@ -66,8 +66,6 @@ use crate::record::{Session, State};
 mod notes;
 mod pi_runs;
 
-#[cfg(test)]
-use notes::unread_why;
 pub use notes::{Unreads, with_jobs};
 pub use pi_runs::pi_runs;
 
@@ -774,8 +772,7 @@ mod tests {
         runs: impl Fn(i64, Option<i64>) -> bool,
         unread: &mut Vec<(PathBuf, String)>,
     ) -> HashSet<String> {
-        let _ = sessions;
-        with_jobs(running, runs, unread).unwrap_or_default()
+        with_jobs(running, sessions.iter().copied(), runs, unread)
     }
 
     #[test]

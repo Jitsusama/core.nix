@@ -11669,11 +11669,7 @@ impl<S: Store> Shared<S> {
         self.note_ends(&sessions, now);
         self.keep_holds(&sessions, now);
         self.returns_read(true);
-        // A notes folder there but unread could hide any lane's jobs, so
-        // none is told this minute.
-        let Some(waiting) = self.waiting_here(now) else {
-            return;
-        };
+        let waiting = self.waiting_here(now, &sessions);
         // A lane here ends from here; one elsewhere only where this book
         // started it there, as its machine's own book then takes the end
         // ([`Self::end_start`]). The hold one elsewhere is held as is
@@ -17350,7 +17346,9 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         let (machine, ender) = (&self.machine[..], &orphaned.ender);
         let before = self.lock().state.sessions();
-        let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
+        let working = self
+            .waiting_here_apart(jiff::Timestamp::now(), &before)
+            .await;
         if !self.judged_anew(ORPHAN_JUDGED_WITHIN).await {
             return Err(format!(
                 "{ORPHAN_UNREACHABLE} the sessions on {machine} weren't judged again within \
