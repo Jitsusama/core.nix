@@ -180,10 +180,11 @@
   # one case is run and a walk after it: the piece says its own words at the
   # row and in the drawer, and the vocabulary's for the press's sentence and
   # the walk. Each stage holds first that the vocabulary is the one it is
-  # for. What the script says of a test its bound ends is held over a log
-  # stood in: that the bound ended it, said after the log, with the last
-  # wait the log names, which each test that waits says as it takes one
-  # up. The press's cases are not run over that vocabulary.
+  # for. What the script says of a test that didn't pass is held whole over
+  # a log stood in, and once through the script's own run of a test: the
+  # log, and after it that the bound ended it, with the last wait the log
+  # names, which each test that waits says as it takes one up, or the exit
+  # of one that neither a case nor the bound ended. The press's cases are not run over that vocabulary.
   marked-away-says-its-day =
     let
       shipped = import ../launcher/words.nix;
