@@ -3731,10 +3731,18 @@ home, as `src/reef`, is found under that account's home as
 `/etc/passwd` gives it, where the checkouts it works in are, not the
 node's own, which is closed to it; with no home recorded, the node's
 own is used. An agent's `"Run"` there reads the same home: a folder
-it names from home is found under it, and one naming no folder, and
-told no scratch of its quest, begins in it. The person's run sent to
-a room not booked here for him is run there as an agent's, so his
-plain run naming no folder begins in that home too.
+it names from home is found under it. One naming no folder, and told
+no scratch of its quest, begins in it where it is taken at the plain
+fence, or where its command's first word names the realm's agent or
+`pi` bare. Taken strict with any other command it is refused by the
+machine that would run it, before anything runs, since that fence
+won't let a command write home, as `` tern would begin this run at
+home, which its strict fence won't let it write, so the run must
+name the folder of the work it's for: `mycelium run --folder DIR --
+COMMAND` ``; the log keeps it after `a run is refused:`. The
+person's run sent to a worker machine not booked here for him is run
+there as an agent's, so his plain run naming no folder begins in
+that home too.
 A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
