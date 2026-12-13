@@ -168,7 +168,7 @@ The last two rows exist only until no machine repository imports them;
 | ---------------------------------- | -------------------------------------------------------- |
 | `jitsusama.disk.device`            | the disk to install onto, set per machine                |
 | `jitsusama.disk.swapSize`          | the swap file's size, at least the memory's              |
-| `jitsusama.disk.metadataPacked`    | the empty room a night packs metadata chunks over and to |
+| `jitsusama.disk.metadataPacked`    | when a night packs metadata chunks, how far and how full |
 | `jitsusama.disk.chunksShort`       | where a night keeps its word of a disk it left short     |
 | `jitsusama.git.programIncludes`    | files programs include from git's global file themselves |
 | `jitsusama.identity.name`          | the name Joel's work is attributed to                    |

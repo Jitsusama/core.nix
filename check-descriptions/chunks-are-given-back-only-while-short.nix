@@ -40,7 +40,19 @@
   wait alone; that timeout stays until a step it has killed is gone is shown by no case,
   since no stand-in outlives a kill, only that it is asked to stay in the foreground; and
   packing
-  that ran no step, or whose first had nowhere to keep its words, saying nothing; and
+  that ran no step, or whose first had nowhere to keep its words, saying nothing; each
+  step of packing's whose btrfs started says the same of itself, in whole MiB, one that
+  failed, one ended for someone and the one run after them too, a count that can't be
+  read said so with no figure, and a step that never started saying nothing; where its
+  unit names the GiB in no chunk under which the chunks over 40% full are packed too,
+  a night with as many or more in no chunk as packing begins stops at chunks 40% full,
+  saying the room and that it stops there as it begins and how far it went as it ends,
+  ending well and failing by that step as another night does by the one at 70%, one with
+  fewer packs to 70% and says so, one whose unit names none packs to 70% whatever is in
+  no chunk and says nothing of it, none at all named never packs the fuller chunks, and
+  a name that isn't one whole number of six digits at the most with no zero before it,
+  nothing and a line break after it too, is refused by day as by night, before anything
+  is read, with what it was read as and a command to try; and
   neither is balanced while someone is at the
   machine, by the mark an account's session keeps, a link or not, a folder that can't be
   looked in for one taken for someone there and failing the night, and a machine with no

@@ -473,4 +473,147 @@ for lost in stat-gone stat-garbled unnamed deviceless went came-again; do
   expect_said "its steps couldn't be read from" \
     "a night whose device's sectors are lost ($lost) says so"
   expect_unsaid "GiB during" "a night whose device's sectors are lost ($lost) gives no figure"
+  expect_said "up to 10% full left them taking 6144 MiB less a copy, and what the device" \
+    "a night whose device's sectors are lost ($lost) says what its first step handed back"
+  expect_said "under / was written during it couldn't be read" \
+    "a night whose device's sectors are lost ($lost) says so of its first step"
+  expect_unsaid "10% full left them taking 6144 MiB less a copy, and the device" \
+    "a night whose device's sectors are lost ($lost) gives its first step no figure"
 done
+
+# Each step of packing's that started says what it handed back and
+# what the device was written as it ran, in MiB, so what a GiB handed
+# back costs in writes is known for each fullness: a step that
+# failed, one ended for someone and the one run again after them
+# too, and a step that left the chunks taking more says more.
+disk 950 50 "m10 6" "m25 15" "m40 5"
+metadata 48 22
+give
+of_step="the step of metadata chunks up to"
+expect_said_once "$of_step 10% full left them taking 6144 MiB less a copy, and the device under /" \
+  "a step of packing's says what it handed back"
+expect_said_once "$of_step 25% full left them taking 15360 MiB less a copy, and the device under" \
+  "each step of packing's says what it handed back"
+expect_said_times 2 "and the device under / was written 1124 MiB during it" \
+  "each step of packing's says what the device was written as it ran"
+expect_unsaid "$of_step 40% full" "a step packing never reached says nothing"
+
+disk 950 50 "m10 fails" "m25 -1" "m40 22"
+metadata 48 22
+give
+expect_said_once "$of_step 10% full left them taking 0 MiB less a copy, and the device under /" \
+  "a step of packing's that failed says it handed nothing back"
+expect_said_once "$of_step 25% full left them taking 1024 MiB more a copy, and the device under" \
+  "a step of packing's that left the chunks taking more says more"
+expect_said_times 3 "was written 1124 MiB during it" \
+  "a step of packing's that failed says what the device was written all the same"
+
+disk 950 50 "m10 21"
+metadata 48 22
+hold 2
+give
+expect_said_times 2 "$of_step 10% full left them taking" \
+  "a step ended for someone and the one run after them each say what they handed back"
+
+disk 950 50 "m10 20"
+metadata 48 22
+chmod 555 "$work/kept"
+give
+expect_unsaid "$of_step" "a step of packing's that never started says nothing of itself"
+
+# A unit may name the GiB in no chunk under which the fuller metadata
+# chunks are packed too, those past 40% full, whose packing writes
+# many times what it hands back: with that much or more in no chunk
+# as packing begins a night packs up to 40% full, says why it goes no
+# further and ends as a night at 70% does. With less it packs as far
+# as any, and a unit that names none packs so whatever is in no
+# chunk, saying nothing of it.
+disk 950 136 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 "with the room its unit names in no chunk, packing stops at chunks 40% full"
+expect_said_once "136 GiB is in no chunk, not under the 100 below which" \
+  "packing that stops at chunks 40% full says the room that stops it"
+expect_said_once "metadata chunks over 40% full are packed too, so packing stops at those" \
+  "packing that stops at chunks 40% full says so as it begins"
+expect_said_once "25 GiB is empty in metadata chunks after chunks up to 40% full, which is as" \
+  "packing that stops at chunks 40% full says how far it went"
+expect_said_once "far as they're packed with 100 GiB or more in no chunk" \
+  "packing that stops at chunks 40% full says why that is as far as it goes"
+expect_unsaid "70% full" "packing that stops at chunks 40% full says nothing of 70%"
+
+disk 950 100 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 "with just the room its unit names in no chunk, packing stops at 40% too"
+
+disk 950 99 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "with under the room its unit names in no chunk, packing goes to 70%"
+expect_said_once "99 GiB is in no chunk, under the 100 below which metadata chunks over 40%" \
+  "packing that goes on to the fuller chunks says the room that has it do so"
+expect_said "which is as far as they're packed" \
+  "packing that goes on to the fuller chunks ends as one whose unit names no room"
+expect_unsaid "or more in no chunk" "packing that went to 70% says no room kept it from more"
+
+disk 950 136 "m10 1"
+metadata 48 22
+give
+expect "m10 m25 m40 m55 m70 " 0 "a unit that names no room packs to 70% whatever is in no chunk"
+expect_unsaid "below which" "a unit that names no room says nothing of one"
+
+disk 950 50 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=0 give
+expect "m10 m25 m40 " 0 "a unit that names no GiB at all never packs the fuller chunks"
+
+# A night that stops at 40% ends and fails by its last step as one at
+# 70% does by its own: the step at 40% says no next is tried, and one
+# that didn't finish, or none that did, fails the night.
+disk 950 136 "m10 1" "m25 1" "m40 fails"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 1 "a night that stops at 40% whose last step fails fails"
+expect_said "balancing metadata chunks up to 40% full didn't finish" \
+  "a night that stops at 40% whose last step fails says which didn't finish"
+expect_said "balancing metadata chunks up to 25% full moved" \
+  "a night that stops at 40% says its earlier steps as any night does"
+expect_unsaid "up to 40% full failed, so the next step is tried" \
+  "a last step at 40% says no next step is tried"
+
+disk 950 136 "m10 fails" "m25 fails" "m40 fails"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 1 "a night that stops at 40% whose every step fails fails"
+expect_said "no balance step finished, so metadata chunks still hold 26 GiB empty" \
+  "a night that stops at 40% whose every step fails says none finished"
+
+disk 950 136 "m10 1" "m40 0xmost"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 "a last step at 40% that moved its most for nothing ends well"
+expect_said "25 GiB is empty in metadata chunks after a step of chunks up to 40% full that moved" \
+  "a last step at 40% that moved its most for nothing says chunks as full may be left"
+
+# The room named is GiB, one whole number: anything else is refused
+# before anything is read or balanced, by day as by night, with what
+# it was read as and a command to try that names one.
+for named in ten "100 4" 0100 -1 1.5 1000000 " " "" $'100\n'; do
+  disk 950 136 "m10 1"
+  metadata 48 22
+  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=$named CLOCK=09:00:00 give
+  expect "" 64 "fuller chunks packed under '$named' GiB is refused"
+  expect_said "packs the fuller metadata chunks under a whole number of GiB in no chunk" \
+    "fuller chunks packed under '$named' GiB says what the room is named by"
+done
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=ten give
+expect_said "  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER was 'ten', not GiB up to 999999, written" \
+  "fuller chunks packed under a word says what it was read as and what is taken"
+expect_said "  try  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 chunks-given-back /" \
+  "fuller chunks packed under a word says a command to try"
+disk 950 136 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=999999 give
+expect "m10 m25 m40 m55 m70 " 0 "the longest number a setting holds is taken"
