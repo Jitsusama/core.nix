@@ -55,6 +55,8 @@ src/sprout.rs roomy of a machine: with space for more work
 src/stand_in.rs ROOMY of a folder's path: short enough for a socket's
 src/within.rs Room how much more a machine can take
 src/within.rs room how much more a machine can take
+tests/asked.rs room an old form of a machine's name, written so a case refuses it in help
+tests/asked.rs rooms an old form of a machine's name, written so a case refuses it in help
 tests/featured.rs ROOMY of a folder's path: short enough for a socket's
 tests/gone.rs ROOMY of a folder's path: short enough for a socket's
 tests/held.rs ROOMY of a folder's path: short enough for a socket's

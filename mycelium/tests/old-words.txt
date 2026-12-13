@@ -372,7 +372,6 @@ src/take/tests/telling.rs 5
 src/take/vouched.rs 2
 src/take/word.rs 24
 src/wire.rs 34
-tests/asked.rs 1
 tests/claims.rs 11
 tests/dialled.rs 49
 tests/fed.rs 2
