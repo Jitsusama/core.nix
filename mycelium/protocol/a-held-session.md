@@ -161,7 +161,7 @@ hold's id nor a host and its conversation is a usage error, 64.
 
 `mycelium attach --through ROOM <name>` joins a cell's session held
 on a machine no link of this node's reaches, through ROOM, a machine
-one does reach that is beside it: the person names the room, and
+one does reach that is beside it: the person names that machine, and
 nothing picks one for them yet. The session is found as `attach
 <name>` finds it, and is opened so only where it is held, on a
 machine that is neither this one nor ROOM, by a hold's id on a name
@@ -195,7 +195,7 @@ link to MACHINE is down its node says none, ROOM says so, and the
 join ends there. A MACHINE that refuses ROOM's login ends the same
 way, so it shows as reconnecting, SSH's own error above each try,
 until Ctrl+C between tries. A ROOM of a build from before this
-ask refuses it as no ask a key makes, so rooms take the build
+ask refuses it as no ask a key makes, so worker machines take the build
 before the machine that asks through them.
 
 A provider's program names no code for a way that dropped, as SSH's
@@ -273,9 +273,9 @@ on MACHINE is opened through it now`, with `its machine` for `its
 sessions` where the second of the two connections the words come
 by is the one refused. An end the system says no account of is
 said in each as `what answers there runs as no account the system
-says (WHY), so it isn't asked`. On a room a key's command runs as
-its node's own account, so nothing a room served is refused by
-this. A link, and a hold laid on one, read where their node keeps
+says (WHY), so it isn't asked`. On a worker machine a key's command runs
+as its node's own account, so nothing such a machine served is refused
+by this. A link, and a hold laid on one, read where their node keeps
 its folders the same way, of what runs as their own account alone:
 a link so refused ends saying the refusal bare, and the word that
 holds a machine off says it after `nothing is held off, as this
@@ -342,8 +342,8 @@ socket asked. `--through-here` is said with `--on` and a hold's
 id, and with no words after `--`, no `--host` and no
 `--first-wait`; any other use is a usage error, 64, as it is on a
 ROOM of a build from before the word, which runs nothing. It is a
-room's word and no person's, so `attach --help` doesn't list it,
-and under a pinned key it is refused as no ask a key makes.
+worker machine's word and no person's, so `attach --help` doesn't list
+it, and under a pinned key it is refused as no ask a key makes.
 
 ROOM opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
@@ -369,11 +369,11 @@ it. A ROOM whose node doesn't say its folders, one of a build from
 before it said them or one that answers nothing within 4 seconds,
 reads no record: it says that plainly to any key, the maker's among them,
 and keeps no refusal, since it refused no key for what it is and
-it passes once the node is started or answers. So no room beside
-ROOM is given a road through it,
+it passes once the node is started or answers. So no worker machine
+beside ROOM is given a road through it,
 but for one case no build can tell apart: a record kept on a first
 word by a build from before the mark (6 December 2026) bears none
-and reads as laid, so a room made before then has its record
+and reads as laid, so a worker machine made before then has its record
 checked against its maker's own record of making it before it
 takes a build that serves this ask, as before its node runs
 `--unattended`. The other two are told to the maker's key alone
@@ -514,9 +514,9 @@ too, runs in no one hold as far as its forebears can be read, or
 shares that hold with another session's proved process not below
 it. The person's carry reads it so too where it proves that owner
 and that process runs in one hold of its own. Where it proves no
-such hold, as of a room's seat, whose presence names its node as
-its owner, the carry is not refused for it and reads that hold as
-the session's presence names it, as a room's seat's carry of
+such hold, as of a worker machine's seat, whose presence names its node
+as its owner, the carry is not refused for it and reads that hold as
+the session's presence names it, as a worker machine's seat's carry of
 itself does. Its look reads the files of that one session's
 process and of no other's, and no fence: the sessions beside it
 are counted by what the kernel and their hosts say of their
@@ -559,10 +559,10 @@ no starter. A machine that takes the relay as the person's, as one
 from the machine that made it, books it naming none; one that
 takes it as an agent's names whichever cell it counts the start
 toward, which is none where its own end of the link asks the
-relay and no session's claim marks that end. So a room whose
+relay and no session's claim marks that end. So a worker machine whose
 node writes its seats' presences, naming itself their owner,
-names nobody the starter of such an arrival a room beside relays
-to it.
+names nobody the starter of such an arrival a worker machine beside
+relays to it.
 The arrival is the person's carry's where the
 person asks it, and an ordered carry's where its command is word
 for word what that carry gives its session, whoever asks it; the
@@ -637,13 +637,13 @@ person works takes such an end only from its node's own process or an
 asker it judges the person's, so it refuses those an agent asks there.
 The end goes only over a link whose far key proved it, as one this
 machine dials to that machine by ssh is, never over one that machine
-dialled; but between two rooms it goes over the link either dialled,
-where something proved the sibling (see what a worker is asked,
-above). A room's session reaches no node's own socket, so there
-`mycelium holds <id> end` asks the worker socket
+dialled; but between two worker machines it goes over the link either
+dialled, where something proved the sibling (see what a worker is asked,
+above). A worker machine's session reaches no node's own socket, so
+there `mycelium holds <id> end` asks the worker socket
 `{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
-lane that session's cell sprouted on a room beside its own, from
-the hold it sprouted it from.
+lane that session's cell sprouted on a worker machine beside its own,
+from the hold it sprouted it from.
 
 Once the cell the book names as a hold's starter has ended, no
 session on any machine standing at any address it goes by, nor as a
@@ -1006,9 +1006,9 @@ unasked too, as a pi does when a name lookup it can't cut short holds
 its exit, and is started again the same way; it warns too, its
 journal line naming the signal. So does one that exits with 128 and
 that signal's number, 140 on Linux and 159 on a Mac: a session a
-room runs is the child of a first process of its own, which ends so
-where the signal ended its pi, and its holder sees no signal. It is
-started again the same way, its journal line naming the code and
+worker machine runs is the child of a first process of its own, which
+ends so where the signal ended its pi, and its holder sees no signal. It
+is started again the same way, its journal line naming the code and
 the signal a first process says by it; a program exiting so of its
 own accord is too. On Linux, where a holder keeps the child end of
 its terminal open from one start to the next, it sets that end's
@@ -1189,8 +1189,8 @@ whose quit hangs, as one on a Mac did on a name lookup, is ended by a
 signal, which says no code, and its holder would otherwise end its
 window. The file is taken away after each run, so a later run's end is
 judged on its own word. A run ended by a signal with no such file
-written ends its holder, as before 21 November 2026. A room's session
-may not write in the folder of holds, so it runs
+written ends its holder, as before 21 November 2026. A worker machine's
+session may not write in the folder of holds, so it runs
 `mycelium holds self park`, which asks its node to write the file,
 `{"ParkOwn": {}}` of the worker socket (The Worker Socket), prints
 its answer and fails where it is refused or answered neither; told
@@ -1530,8 +1530,8 @@ wasn't entered too. No count ends it: a session
 whose program dies at every start is begun once each time that
 wait is over for as long as the boot lasts. Until 11 December 2026
 a line with no tree was never looked at again once begun: on a
-room booted that day three sessions were each begun in a hold that
-exited within a second, and each read `asked` for the rest of the
+worker machine booted that day three sessions were each begun in a hold
+that exited within a second, and each read `asked` for the rest of the
 boot, with nothing said.
 
 A line whose session was carried from here since its hold began,
@@ -1602,35 +1602,35 @@ folder once the wait before it is over, and asked only where it is
 still kept and still to be asked. Until 11 December 2026 the next
 was asked the moment the holder of the one before answered, and a
 laptop that held twenty-six would have had twenty-six pis starting
-inside a few seconds. KNOWN: a pi a room's node began that day said
-its first presence 24 seconds after its begin, so at that cost
+inside a few seconds. KNOWN: a pi a worker machine's node began that day
+said its first presence 24 seconds after its begin, so at that cost
 three are starting at once; and a node started again while a look
 waits asks for its next line at its own first look, whatever was
 begun a moment before.
 
 A session begun again is no new seat: it stood on this machine when
 the boot took it. So its start tolerates every mark the machine
-declares to keep new work off itself, as a room kept for runs does,
-and none of them refuses it. What says the machine could run no
-session now is another matter. Where its room says a session there
+declares to keep new work off itself, as a worker machine kept for runs
+does, and none of them refuses it. What says the machine could run no
+session now is another matter. Where its own record says a session there
 would lack a thing, or a condition of the machine refuses every
 start, the node begins none at that look, marks no line, and says
 once in the log `no session the boot before this one ended is begun
 again at this look, since this machine would run none now: WHY;
-each waits for the look that finds it so no longer`. A room is
+each waits for the look that finds it so no longer`. A worker machine is
 handed what its sessions need some seconds after its node starts,
 so a boot's first look is such a look. The node watches nothing for
-it: the minute's look that reads the room's record saying nothing
+it: the minute's look that reads the machine's record saying nothing
 is lacked begins them.
 
 A record that doesn't say is no word that nothing is lacked. A boot
-empties the folder a room's record is kept in, and nothing orders
-its keeper's first write ahead of the node's first look. So where
+empties the folder a worker machine's record is kept in, and nothing
+orders its keeper's first write ahead of the node's first look. So where
 the node is told of a record and it isn't there, can't be read as
 one, or wasn't kept within two minutes of now, the node begins none
 and marks no line, as for a lack, and WHY says which of the three
 it is: `its room's record doesn't say what a session there would
-lack, since FAULT`. A room whose keeper never writes begins no
+lack, since FAULT`. A worker machine whose keeper never writes begins no
 return until it does, and that one line in the node's log is where
 a hand reads why. A node told of no record asks nothing of one.
 
@@ -1646,9 +1646,9 @@ first: no machine takes it now, as on a machine that holds as many
 sessions as it may; the hour's limits on agents' starts hold it; a
 start of it is still going; or the node couldn't start what holds
 it. It is asked at the first look that
-finds what the machine declares or its room lacks changed since the
-refusal (`"state"` is one word made of both), and else after a wait
-of a minute that doubles with each refusal (`"waits"` counts them)
+finds what the machine declares or its own record says it lacks changed
+since the refusal (`"state"` is one word made of both), and else after a
+wait of a minute that doubles with each refusal (`"waits"` counts them)
 to sixteen minutes, and no count ends it. The log says it once for
 a session and a cause, `SESSION, which the boot before this one
 ended in the hold ID, isn't begun again yet, and is asked again
@@ -1678,8 +1678,8 @@ look that finds agents' starts resumed`. The look after `mycelium
 starts resume` begins them. A session that ran in no fence is begun
 as the person's own start, which no stop holds.
 
-A node's own state does not outlive every boot: a room's is on its
-boot disk, which an image swap replaces. A node told a folder, by
+A node's own state does not outlive every boot: a worker machine's is on
+its boot disk, which an image swap replaces. A node told a folder, by
 `--holds-kept DIR` or by `MYCELIUM_HOLDS_KEPT` in its unit's
 environment, which a build from before the flag reads past, keeps the
 lines there instead, and says so as it starts. The name is whole from
@@ -1687,11 +1687,11 @@ the root; one that isn't is said and left out. The node makes that
 folder and none above it, since a disk that isn't there yet must not
 have a folder made in its place, and reads or writes it only while it
 is a folder of its own account's that no other may enter: another
-account may write beside it, as a room's worker may. Where it can't
-make it, or what stands there is another's or open to others, it
-keeps no line and says why, once, and keeps none in its state either:
-lines in two places would have a later boot begin sessions from
-both.
+account may write beside it, as the account a worker machine's sessions
+run as may. Where it can't make it, or what stands there is another's or
+open to others, it keeps no line and says why, once, and keeps none in
+its state either: lines in two places would have a later boot begin
+sessions from both.
 
 A node started with `--boot-begins-none`, or with
 `MYCELIUM_BOOT_BEGINS_NONE` in its unit's environment set to any
@@ -1729,9 +1729,9 @@ every earlier boot that still wait, not the last boot's alone, and
 begins each, one after another: sessions nobody brought back across
 several boots are all begun at once. So before the word comes off a
 machine, `mycelium holds kept` is read there and the lines of boots
-before the last are judged by a hand. No room takes the word: a
-room has no shell, so nothing else would begin its sessions, and no
-line of the program refuses it there.
+before the last are judged by a hand. No worker machine takes the word:
+one has no shell, so nothing else would begin its sessions, and no line
+of the program refuses it there.
 
 Wherever the lines lie, the node opens their folder once for each
 thing it does there, as a folder and never through a link, and it is
@@ -1802,8 +1802,8 @@ other two say what mends them: the folder made again, or held, as
 its node's account's alone, which the node judges anew at each ask.
 All three say that no call of mycelium's mends them and that a
 session that meets it tells its orchestrator, as a finding.
-A session on a room reaches only its worker socket, which doesn't
-answer the ask, and is told so.
+A session on a worker machine reaches only its worker socket, which
+doesn't answer the ask, and is told so.
 It ends 0 with a line for each session told, and with none where
 nothing is kept or unkept; 69 where no node answers at the socket it
 looked for, which it names on stderr; 77, with nothing asked, where
