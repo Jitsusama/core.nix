@@ -3163,6 +3163,7 @@ mod tests {
 
     mod framed;
     mod handed;
+    mod node_stopped;
     mod refused_later;
     mod told;
 
@@ -5525,8 +5526,8 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(
-                "NAPS02 started on tern, but this machine's node stopped before it could see \
-                 them run"
+                "NAPS02 started on tern, but skiff's node stopped before it could see them \
+                 run"
             ),
             "the stop said, not a start that never ran: {said}"
         );
@@ -7664,7 +7665,7 @@ mod tests {
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let said = last_said(&lines);
         assert!(
-            said.contains("this machine's node stopped before it could see them run")
+            said.contains("skiff's node stopped before it could see them run")
                 && said.contains("tern hasn't said it holds the done file of "),
             "a node that stops says what was never held too: {said}"
         );
@@ -7736,9 +7737,9 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.starts_with(
-                "this machine's node stopped before tern said it holds the done file of \
-                 NAPS02 as it stands here, so no session was started there; each waits in \
-                 the handover here. Carry again once this machine's node is back, or "
+                "skiff's node stopped before tern said it holds the done file of NAPS02 as \
+                 it stands here, so no session was started there; each waits in the \
+                 handover here. Carry again once skiff's node is back, or "
             ),
             "the stop is this machine's, and so is what to wait for: {said}"
         );
