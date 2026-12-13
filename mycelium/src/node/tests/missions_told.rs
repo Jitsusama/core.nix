@@ -115,45 +115,45 @@ fn listed_with(skiff: &Shared<Memory>, id: &str) -> Option<Value> {
 async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_the_same_way() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    stands(&store, "wren", &two_keys());
-    stands(&store, "tern", &whole());
+    stands(&store, "s-reef", &two_keys());
+    stands(&store, "s-kelp", &whole());
     let before = crate::lines::said_holding(UNKEPT).len();
     let skiff = started(dir.path(), &store);
     assert_eq!(
         told_since(before),
-        [line_of("wren", ENDS)],
+        [line_of("s-reef", ENDS)],
         "the log is told why once, and nothing of a mission that is kept"
     );
     assert_eq!(
-        (listed_with(&skiff, "wren"), listed_with(&skiff, "tern")),
+        (listed_with(&skiff, "s-reef"), listed_with(&skiff, "s-kelp")),
         (None, Some(whole())),
         "the one is listed with none and the other with its own"
     );
     assert_eq!(judged(&skiff), [""; 0], "nothing moved, nothing more");
     for _ in 0..3 {
-        stands(&store, "wren", &two_keys());
+        stands(&store, "s-reef", &two_keys());
         assert_eq!(
             judged(&skiff),
             [""; 0],
             "written again failing the same way, it says nothing more"
         );
     }
-    stands(&store, "wren", &by_a_person());
+    stands(&store, "s-reef", &by_a_person());
     assert_eq!(
         judged(&skiff),
-        [line_of("wren", BY)],
+        [line_of("s-reef", BY)],
         "failing another way says that way once"
     );
-    stands(&store, "wren", &two_keys());
+    stands(&store, "s-reef", &two_keys());
     assert_eq!(judged(&skiff), [""; 0], "and the first way no more");
-    stands(&store, "wren", &whole());
+    stands(&store, "s-reef", &whole());
     assert_eq!(judged(&skiff), [""; 0], "mended, nothing is said of it");
     assert_eq!(
-        listed_with(&skiff, "wren"),
+        listed_with(&skiff, "s-reef"),
         Some(whole()),
         "and it is listed with its mission"
     );
-    stands(&store, "wren", &two_keys());
+    stands(&store, "s-reef", &two_keys());
     assert_eq!(
         judged(&skiff),
         [""; 0],
@@ -163,7 +163,7 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
     // A reading that came up short says nothing of the presence it
     // leaves out: the session may stand as it did, so it is kept as
     // told of.
-    store.refuse_presences(&["wren"]);
+    store.refuse_presences(&["s-reef"]);
     assert_eq!(judged(&skiff), [""; 0], "a short reading tells nothing");
     store.refuse_presences(&[]);
     assert_eq!(
@@ -175,34 +175,34 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
     // Its session ends and its presence is let go; then it comes back
     // as it was.
     store
-        .remove_own_presence("wren")
+        .remove_own_presence("s-reef")
         .expect("its presence is let go");
     assert_eq!(judged(&skiff), [""; 0], "a presence that goes says nothing");
-    stands(&store, "wren", &two_keys());
+    stands(&store, "s-reef", &two_keys());
     assert_eq!(
         judged(&skiff),
-        [line_of("wren", ENDS)],
+        [line_of("s-reef", ENDS)],
         "back failing the same way, it is told of anew"
     );
     assert_eq!(judged(&skiff), [""; 0], "and once");
 
     // Another machine's session, as a link carries it, is told of the
     // same; the link drops its presence, and carries it again.
-    let far = says("gull", &by_a_person());
-    store.start_elsewhere("gull", "kestrel", far.clone());
+    let far = says("s-jetty", &by_a_person());
+    store.start_elsewhere("s-jetty", "kestrel", far.clone());
     assert_eq!(
         judged(&skiff),
-        [line_of("gull", BY)],
+        [line_of("s-jetty", BY)],
         "a far session's is told of once too"
     );
     store
-        .remove_presence("gull", "kestrel")
+        .remove_presence("s-jetty", "kestrel")
         .expect("the link lets its presence go");
     assert_eq!(judged(&skiff), [""; 0], "dropped, it says nothing");
-    store.start_elsewhere("gull", "kestrel", far);
+    store.start_elsewhere("s-jetty", "kestrel", far);
     assert_eq!(
         judged(&skiff),
-        [line_of("gull", BY)],
+        [line_of("s-jetty", BY)],
         "and carried again failing the same way, it is told of anew"
     );
 }
@@ -217,20 +217,20 @@ async fn the_log_is_told_the_way_a_mission_failed_and_nothing_the_mission_held()
     let long = format!("OSPREY-{}", "z".repeat(400));
     let turned = "GULL-\u{1b}]0;heron\u{7}";
     let hidden = "FINCH-\u{202e}nerw";
-    stands(&store, "gull", &mission(&long, &stowed(), "starter"));
+    stands(&store, "s-jetty", &mission(&long, &stowed(), "starter"));
     let turns = json!({"when": turned});
-    stands(&store, "tern", &mission(PURPOSE, &turns, "starter"));
-    stands(&store, "wren", &mission(hidden, &stowed(), "starter"));
+    stands(&store, "s-kelp", &mission(PURPOSE, &turns, "starter"));
+    stands(&store, "s-reef", &mission(hidden, &stowed(), "starter"));
     let before = crate::lines::said_holding(UNKEPT).len();
     let _skiff = started(dir.path(), &store);
     let said = told_since(before);
     assert_eq!(
         said,
         [
-            line_of("gull", "mission.purpose is longer than 240 bytes"),
-            line_of("tern", "mission.end.when holds a control character"),
+            line_of("s-jetty", "mission.purpose is longer than 240 bytes"),
+            line_of("s-kelp", "mission.end.when holds a control character"),
             line_of(
-                "wren",
+                "s-reef",
                 "mission.purpose holds a character that hides or turns its line"
             ),
         ],
@@ -333,13 +333,13 @@ async fn a_full_table_says_so_once_and_again_only_after_one_left_and_it_filled()
 
     // One more fails: it has had room and filled again, so it says
     // so once more, and no oftener.
-    stands(&store, "gull", &two_keys());
+    stands(&store, "s-jetty", &two_keys());
     assert_eq!(
         judged(&skiff),
         [FULL],
         "filled again after it had room, the log says once more that it is full"
     );
-    stands(&store, "heron", &two_keys());
+    stands(&store, "s-tide", &two_keys());
     assert_eq!(judged(&skiff), [""; 0], "and not again while it stays full");
 
     // The presences that filled it go, every one: it is mute of
@@ -351,13 +351,13 @@ async fn a_full_table_says_so_once_and_again_only_after_one_left_and_it_filled()
     }
     assert_eq!(
         judged(&skiff),
-        [line_of("gull", ENDS), line_of("heron", ENDS)],
+        [line_of("s-jetty", ENDS), line_of("s-tide", ENDS)],
         "once those are gone, the sessions that went unsaid are told of"
     );
-    stands(&store, "finch", &by_a_person());
+    stands(&store, "s-quay", &by_a_person());
     assert_eq!(
         judged(&skiff),
-        [line_of("finch", BY)],
+        [line_of("s-quay", BY)],
         "and so is the next that fails"
     );
 }
