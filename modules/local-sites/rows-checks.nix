@@ -1,6 +1,7 @@
 # The checks of what a switch does with the home's rows, which local-sites'
 # checks.nix gathers beside its own: what it refuses of the rows a machine
-# declares for its live sites, and that the home's own step never ends it.
+# declares for its live sites, and that the home's own step ends it only
+# for a fault of the machine's own, never for what sessions write.
 # The first is apart since it evaluates a machine of its own, one whose rows
 # are wrong, where the rest share the machines checks.nix evaluates.
 {
@@ -77,11 +78,14 @@
       );
 
   # The home's step at a switch, run as home-manager runs its steps, under
-  # `set -eu`, on a record that can't be opened: the builder says the last
-  # build stays, and the step after it still runs. The step is the one a
-  # machine in a realm switches by, its documents moved into the build's
-  # own folder, where a record can be planted
-  # (tests/home-lets-a-switch-go-on.sh).
+  # `set -eu`. On a record that can't be opened, which is what sessions
+  # write, the builder says whether the last build stays or a first home
+  # is built without the record, the step says the same in a line of its
+  # own with when the home builds again, and the step after it still runs.
+  # On a builder that ends 1, which is the machine's own fault, the switch
+  # ends there. The step is the one a machine in a realm switches by, its
+  # documents moved into the build's own folder, where a record can be
+  # planted (tests/home-lets-a-switch-go-on.sh).
   local-sites-home-lets-a-switch-go-on =
     pkgs.runCommandLocal "local-sites-home-lets-a-switch-go-on"
       {
