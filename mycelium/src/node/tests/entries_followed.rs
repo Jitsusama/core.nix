@@ -127,7 +127,7 @@ async fn left_a_line_for_30_seconds(said: &mut Said) -> usize {
 /// Skiff as a machine that reads tern as the one that made it, its
 /// reader the one [`reader_saying`] left in `dir`, and this process
 /// read as its end of a link.
-fn afar(dir: &Path) -> Shared<Memory> {
+pub(super) fn afar(dir: &Path) -> Shared<Memory> {
     let mut node = made_by_tern(dir);
     asks_as(dir, false);
     node.entries = entries_with(&socket_in(dir)).into();
@@ -137,7 +137,7 @@ fn afar(dir: &Path) -> Shared<Memory> {
 /// What `node` says of the entries `asked` names, which its link's
 /// end says tern asked over a link its key proved, once it has said
 /// that skiff's reader reads them.
-async fn entering_afar(node: &Shared<Memory>, asked: Value) -> Said {
+pub(super) async fn entering_afar(node: &Shared<Memory>, asked: Value) -> Said {
     let mut said = asks_afar(node, (MAKER, true, true), asked).await;
     assert_eq!(
         next(&mut said).await,

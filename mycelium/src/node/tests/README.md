@@ -954,7 +954,10 @@ areas sharing one would hide one from a reader:
   says how the reader ended, by its status or its signal, and none
   of its words, though they name a session and quote an entry. The
   words are the last 256 bytes of the reader's last line, after
-  `...` where the line was longer, though it wrote a mebibyte. A
+  `...` where the line was longer, though it wrote a mebibyte. The
+  same second holds a read made over a link; an asker that left
+  within it leaves the log saying the failure; a reader that ended
+  well is said to have at once, whatever holds its error stream. A
   follow that stands is cut at the beat after the record shows its
   session on another machine, once that beat was said: after the
   last entry said whole, after the entry it named or naming none,

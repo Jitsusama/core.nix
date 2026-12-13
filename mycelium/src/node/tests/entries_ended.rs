@@ -13,7 +13,7 @@
 //! an answer ends is read past each beat said before its end
 //! ([`past_each_quiet`]).
 
-use super::entries_followed::{QUIET_EVERY, follows};
+use super::entries_followed::{QUIET_EVERY, afar, entering_afar, follows};
 use super::entries_said::{
     Said, as_far_as, asks, entering, entries_of, entry, next, passes, reader_saying, rest,
     said_its_reader_failed, skiff, skiff_keeping,
@@ -441,6 +441,83 @@ async fn a_readers_last_words_are_the_last_256_bytes_of_its_line_and_say_where_t
         why.ends_with(&format!(" ended as exit status: 1: ...{kept}")),
         "failed in the mark of a line cut and that line's last 256 bytes: {ended}"
     );
+}
+
+// The second holds every ask for entries, not a follow that stands
+// alone: a read made over a link whose reader ended badly, with
+// its error stream held open, waited for that stream until its
+// 300 seconds. It is failed within a case's patience.
+#[tokio::test]
+async fn a_read_over_a_link_whose_reader_ended_badly_is_failed_though_its_error_stream_stays_open()
+{
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = entry("e1", 5);
+    let then = format!("echo '{LAST_WORDS}' >&2; sleep 300 > /dev/null & exit 1");
+    reader_saying(dir.path(), &first, &then);
+    let link = afar(dir.path());
+
+    let mut said = entering_afar(&link, json!({"session": "s-a", "after": "e0"})).await;
+    let (text, ended) = rest(&mut said).await;
+    assert_eq!(text, first, "the entry it said before it ended");
+    let why = ended["Failed"].as_str().unwrap_or_default();
+    assert!(
+        why.ends_with(&format!(" ended as exit status: 1: {LAST_WORDS}")),
+        "failed in the reader's own last words: {ended}"
+    );
+}
+
+// An asker that leaves within that second is told nothing, having
+// gone. The log says the failure all the same once the second has
+// passed: that a reader failed is the machine's to know, whoever
+// stayed to hear it.
+#[tokio::test]
+async fn a_reader_that_ended_badly_is_said_to_have_in_the_log_though_its_asker_left_meanwhile() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = entry("e1", 5);
+    let then = format!("echo '{LAST_WORDS}' >&2; sleep 300 > /dev/null & exit 1");
+    let number = numbered_reader_saying(dir.path(), &first, &then);
+    let _node = skiff(dir.path());
+
+    let mut said = entering(dir.path(), &follows("s-a")).await;
+    assert_eq!(
+        as_far_as(&mut said, &first).await,
+        first,
+        "the entry it said before it ended"
+    );
+    let taken = async {
+        while reader_is_there(&number) {
+            refused_at_once(dir.path()).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, taken)
+        .await
+        .expect("the reader's end is taken");
+    drop(said);
+    passes(WHY_WITHIN + Duration::from_millis(1)).await;
+    refused_at_once(dir.path()).await;
+    assert_eq!(
+        crate::lines::said_holding("a reader of entries failed").len(),
+        1,
+        "a second past its end the log says so, its asker gone"
+    );
+}
+
+// Only a bad end is waited on: a reader that ended well is said to
+// have, at once, whatever it left holding its error stream.
+#[tokio::test]
+async fn a_reader_that_ended_well_is_said_to_have_though_its_error_stream_stays_open() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = entry("e1", 5);
+    reader_saying(dir.path(), &first, "sleep 300 > /dev/null &");
+    let _node = skiff(dir.path());
+
+    let (text, ended) = rest(&mut entering(dir.path(), &follows("s-a")).await).await;
+    assert_eq!(
+        (text, ended),
+        (first, json!("Ended")),
+        "what it said, and that it ended well"
+    );
+    assert!(!said_its_reader_failed(), "and the log says no failure");
 }
 
 // A node learns that a line was not taken only as its own write of
