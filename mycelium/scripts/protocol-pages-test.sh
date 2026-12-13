@@ -10,9 +10,10 @@
 # that holds pages, of a page whose heading has no blank line before
 # it, or of two headings or two parts that name one page, is refused,
 # the last before a file is laid; two headings named alike under two
-# parts cut again are each a page; and neither a heading in a fence
-# of code that bears a part's name nor two named alike under a part
-# that isn't cut again names a page twice.
+# parts cut again are each a page; neither a heading in a fence of
+# code that bears a part's name nor two named alike under a part that
+# isn't cut again names a page twice; and the refusal says a control
+# byte of a heading as «?».
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -325,6 +326,28 @@ elif grep -qxF "### A Part of Its Own" "${made}/uncut/protocol/lasts-part.md" \
   echo "PASS two headings named alike under a part not cut again stay on its page"
 else
   fail "two headings named alike under a part not cut again aren't both on its page"
+fi
+
+# A refusal says each control byte of both its headings as «?», so no
+# page's words drive the terminal of whoever cuts it. The earlier
+# heading holds every such byte a line can: each below a space but
+# the line's own end and the byte no text holds, and the one after
+# the last letter.
+bytes=$(printf '\001\002\003\004\005\006\007\010\011\013\014\015\016\017\020')
+bytes+=$(printf '\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037\177')
+{
+  cat "${made}/one.md"
+  printf '\n### Odd%s Part\n\nWith every byte that drives a terminal.\n' "${bytes}"
+  printf '\n### Odd Part\007\n\nNamed as the one above is.\n'
+} > "${made}/bytes.md"
+want='line 48, "### Odd Part?", opens protocol/coming-next/odd-part.md, '
+want+="which line 44, \"### Odd${bytes//?/?} Part\", opened"
+if said=$(bash "${pages}" cut "${made}/bytes.md" "${made}/bytes" 2>&1); then
+  fail "two headings that name one page, one with control bytes, were cut"
+elif [[ ${said} == *"${want}"* && ${said} != *[[:cntrl:]]* ]]; then
+  echo "PASS a refusal says a heading's control bytes as «?»"
+else
+  fail "a refusal says a heading's control bytes as: $(printf '%q' "${said}")"
 fi
 
 exit "${failed}"
