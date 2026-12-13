@@ -313,7 +313,7 @@ describe("the person's look list, from show_person", () => {
 		const show = async (over: object) =>
 			(await tools.get("show_person")?.execute("call-s", { ...pr, ...over }))
 				?.content[0]?.text ?? "";
-		const over = "so this one stands over the look raised before it";
+		const over = "so this one stands over the";
 		try {
 			const first = await show({ title: "The note to send" });
 			const second = await show({
@@ -326,7 +326,22 @@ describe("the person's look list, from show_person", () => {
 			);
 			expect(second).toContain("On the person's look list: What was ruled.");
 			expect(second).toContain(
-				`${over}, shown again once it is answered or taken back: The note to send.`,
+				`${over} look raised before it: The note to send. It shows again once every look over it is answered or taken back.`,
+			);
+			const third = await show({
+				target: "https://example.com/the-third",
+				title: "A third",
+			});
+			expect(third).toContain(
+				`${over} 2 looks raised before it: The note to send; What was ruled. They show again one at a time, as each look over them is answered or taken back.`,
+			);
+			sessionWants().end("approval");
+			const fresh = await show({
+				target: "https://example.com/afresh",
+				title: "Afresh",
+			});
+			expect(fresh, "wants ended whole are beneath nothing").not.toContain(
+				over,
 			);
 		} finally {
 			sessionWants().end("approval");
