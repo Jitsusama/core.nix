@@ -112,8 +112,10 @@ onLinux {
   # meaning on one line in two columns at a desk and a phone, its name and
   # its groups' headings quiet and apart, its way out the Esc key in its
   # corner, a button still and a whole target, its rows scrolling inside it
-  # and never the page behind, and a press outside it closing it. Chromium
-  # builds only on Linux.
+  # and never the page behind, a press outside it closing it, the list
+  # itself holding focus while it is open and ringing nothing, however it
+  # was opened, and a row fading into the ground as it goes under the
+  # list's name. Chromium builds only on Linux.
   system-site-reads-live =
     let
       page = sites.localSite {

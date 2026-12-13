@@ -1,5 +1,6 @@
 // Which press a page answers, and with what: its list of keys wherever focus
-// is, its own keys only bare and never while Joel types.
+// is, its own keys only bare and never while Joel types; and where focus
+// rests once that list is open.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -69,7 +70,13 @@ it("the list's sheet is the redrawn pages', and the home's own list is left as i
   // live test's to measure.
   const panel = readFileSync(new URL("../panel.css", import.meta.url), "utf8");
   const redrawn = readFileSync(new URL("../quiet-head.css", import.meta.url), "utf8");
-  for (const rule of [".keypanel[open] {", ".keypanel::backdrop {", ".keypanel .close {"]) {
+  const rules = [
+    ".keypanel[open] {",
+    ".keypanel::backdrop {",
+    ".keypanel .close {",
+    ".keypanel > form::after {",
+  ];
+  for (const rule of rules) {
     assert.ok(redrawn.includes(`\n${rule}`), `quiet-head.css has no rule ${rule}`);
     assert.equal(panel.includes(rule), false, `panel.css, the home's too, has a rule ${rule}`);
   }
@@ -86,8 +93,13 @@ class Stood {
   }
 }
 
-/** A list of keys named `keys`, and what the page listens for once it's answered. */
-function answered(commanded: boolean) {
+/**
+ * A list of keys named `keys`, and what the page listens for once it's
+ * answered. It `asks` to hold focus itself or doesn't, as its markup's
+ * autofocus says, and opens as a browser opens one: scrolled to its first
+ * control, where the browser puts focus.
+ */
+function answered(commanded: boolean, asks = false) {
   const heard = new Map<string, (tap: unknown) => void>();
   Object.assign(globalThis, {
     Element: Stood,
@@ -99,11 +111,18 @@ function answered(commanded: boolean) {
   const list = {
     id: "keys",
     open: false,
+    autofocus: asks,
+    scrollTop: 0,
+    focused: 0,
     showModal(): void {
       this.open = true;
+      this.scrollTop = 320;
     },
     close(): void {
       this.open = false;
+    },
+    focus(): void {
+      this.focused += 1;
     },
   };
   const end = answerControl(list as unknown as HTMLDialogElement, commanded);
@@ -135,13 +154,31 @@ it("nothing answers the control where the browser does, or the list would open a
   assert.equal(list.open, false, "the script opened a list the browser opens");
 });
 
+it("a list that asks for focus holds it once the page opens it, at its top", () => {
+  const { list, tap } = answered(false, true);
+  tap("keys");
+  assert.equal(list.focused, 1, "a list asking for focus was left with it on its first control");
+  assert.equal(list.scrollTop, 0, "the list stayed scrolled to where the browser put focus first");
+  tap("keys");
+  assert.equal(list.focused, 1, "closing the list put focus on it again");
+});
+
+it("a list that doesn't ask keeps the focus the browser gave it, as the home's does", () => {
+  const { list, tap } = answered(false);
+  tap("keys");
+  assert.equal(list.focused, 0, "the page took focus for a list that never asked");
+  assert.equal(list.scrollTop, 320, "the page scrolled a list that never asked");
+});
+
 /** Where a press lands in the window, and on what. */
 type Landing = readonly [across: number, down: number, on?: unknown];
 
 /**
  * A page listening with an open list of keys whose sheet stands from 100 to
  * 500 across and 50 to 450 down, and a press told to the list as a browser
- * tells one: where a pointer went down, then the click it ends as.
+ * tells one: where a pointer went down, then the click it ends as. The list
+ * asks to hold focus itself, and stands as a browser opens one, scrolled to
+ * its first control.
  */
 function listening() {
   const heard = new Map<string, (press: unknown) => void>();
@@ -154,8 +191,14 @@ function listening() {
   const list = {
     id: "keys",
     open: true,
+    autofocus: true,
+    scrollTop: 320,
+    focused: 0,
     close(): void {
       this.open = false;
+    },
+    focus(): void {
+      this.focused += 1;
     },
     getBoundingClientRect: () => ({ left: 100, right: 500, top: 50, bottom: 450 }),
     addEventListener: (kind: string, listener: (press: unknown) => void) => {
@@ -202,6 +245,20 @@ it("a press on the list's sheet leaves it open, on its edge, on a row, or dragge
   assert.equal(heard.size, 0, "the list is still listened on once the page has ended");
   land([20, 200]);
   assert.equal(list.open, true, "a press outside closed the list once the page had ended");
+});
+
+it("a list the browser opens itself holds focus too, once the browser says it opened", () => {
+  // The head's control opens the list by the browser's own command, with none
+  // of the page's script run, and the browser tells the list it toggled.
+  const { list, tell, heard, end } = listening();
+  tell("toggle", [0, 0]);
+  assert.equal(list.focused, 1, "a list the browser opened was left with focus on a control");
+  assert.equal(list.scrollTop, 0, "a list the browser opened stayed scrolled to that control");
+  list.open = false;
+  tell("toggle", [0, 0]);
+  assert.equal(list.focused, 1, "a list the browser closed was given focus");
+  end();
+  assert.equal(heard.size, 0, "the list is still listened on once the page has ended");
 });
 
 it("a key the page doesn't name is nothing, even one every object answers to", () => {
