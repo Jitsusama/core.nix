@@ -478,10 +478,20 @@ mod tests {
         let older = "{\"Refused\":{\"code\":\"no_such_place\",\"why\":\"none is named so\"}}";
         let older = answer(older, "").expect_err("no place is named so");
         assert_eq!(older, [unnamed, kept], "with no word of what is near");
-        let near = ["//system/reef", " //areas/reef\nflat ", "", "//deep/reef", "//x/reef"];
+        let near = [
+            "//system/reef",
+            " //areas/reef\nflat ",
+            "",
+            "//deep/reef",
+            "//x/reef",
+        ];
         let near = answer(&refusal(&near), "").expect_err("no place is named so");
         let nearest = "the nearest: //system/reef, //areas/reef flat, //deep/reef";
-        assert_eq!(near, [unnamed, nearest, kept], "three at most, each on a line");
+        assert_eq!(
+            near,
+            [unnamed, nearest, kept],
+            "three at most, each on a line"
+        );
         let typed = |why: &[String]| why.iter().any(|part| part.contains("mycelium"));
         assert!(!typed(&none) && !typed(&near), "a command he is to type");
         // It is no want of a place, which the window asks him for.
