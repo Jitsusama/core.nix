@@ -16268,6 +16268,7 @@ mod tests {
 
     mod ended_unread;
     mod made_here;
+    mod made_here_aside;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;
