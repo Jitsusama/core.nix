@@ -107,9 +107,10 @@ export const session = (
 	window: object = WINDOW,
 ) => {
 	const stub = activate({
+		// A case may have the host answer who is signed in otherwise.
+		"api user": { stdout: JSON.stringify({ login: "joel", name: "Joel" }) },
 		...more,
 		...Object.assign({}, ...pulls.map((pull) => answered(pull))),
-		"api user": { stdout: JSON.stringify({ login: "joel", name: "Joel" }) },
 		// No other change is open beside those a case lists itself.
 		"pr list": { stdout: "[]" },
 	});
@@ -147,10 +148,18 @@ export const session = (
 		await drafts(pull, verdict);
 		return publishes(pull);
 	};
-	const posts = () =>
-		stub.commands.filter((command) => command.includes("POST")).length;
+	const posts = () => stub.commands.filter(isPost).length;
 	return { stub, hears, call, reads, drafts, publishes, reviews, posts };
 };
+
+/**
+ * Whether a command sent to the host posts something there: by its
+ * method, or as an answer in a thread, which goes as a mutation and
+ * names no method.
+ */
+export const isPost = (command: readonly string[]): boolean =>
+	command.includes("POST") ||
+	command.some((part) => part.includes("addPullRequestReviewThreadReply"));
 
 export const REFUSED = /^⊘ morgan wrote this change/;
 
@@ -170,11 +179,12 @@ export const windowHolding = (...lines: string[]) => {
 /**
  * A session over morgan's change `pull`, its host answering `more`
  * beside the change, and what a case drives it with from the window
- * `ctx`: a review read, drafted and published under `verdict`, and a
- * remark.
+ * `ctx`: a review read, drafted and published under `verdict`, and an
+ * answer in the one thread its host holds, since a comment under
+ * another's change is refused.
  */
 export const drivenOver = (pull: number, ctx: object, more: object = {}) => {
-	const made = session([pull], more);
+	const made = session([pull], { ...THREADS, ...more });
 	return {
 		...made,
 		reviewsAs: async (verdict: string) => {
@@ -191,7 +201,7 @@ export const drivenOver = (pull: number, ctx: object, more: object = {}) => {
 			made.call(
 				"review_say",
 				pull,
-				{ action: "comment", body: "Rebased onto main." },
+				{ action: "reply", thread: 1, body: "It does, in both." },
 				ctx,
 			),
 	};

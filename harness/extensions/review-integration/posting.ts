@@ -21,8 +21,9 @@
  *
  * Where the list refuses, one thing is asked: whether the person is
  * behind the session (lib/internal/session/person-behind.ts). Where
- * they are, a review, a remark, a reply and a reaction all go, on any
- * author's change: what they asked for is the session's to read, as
+ * they are, a review, a remark on a line, a reply and a reaction all
+ * go, on any author's change, though no comment under it
+ * (tools/say.ts): what they asked for is the session's to read, as
  * it reads everything else they say, and no line of theirs is read
  * here for a phrase. Where nobody is, the session is held to the list
  * and told to say so to its orchestrator; it is never told to have
@@ -72,6 +73,8 @@ export type PostingHere =
 			readonly own?: true;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
+			/** Why the change can't be told from the person's own, where it can't. */
+			readonly untold?: string;
 			/** The change's page, where its host gave one. */
 			readonly page?: string;
 	  }
@@ -301,7 +304,8 @@ export async function postingFor(
 				why: `The person took back this session's approval of this change at ${back} and has written nothing here since, so it is not approved again. Say so in your reply, and approve it only once they ask.`,
 			};
 		}
-		return { may: true, behind, author, ...page };
+		const untold = listed.untold === undefined ? {} : { untold: listed.untold };
+		return { may: true, behind, author, ...page, ...untold };
 	}
 	return { may: false, why: `${listed.why} ${NOBODY_BEHIND}` };
 }
@@ -342,9 +346,19 @@ async function byTheList(
 	);
 	if (posting.may || unread.length === 0) return posting;
 	return {
-		may: false,
+		...posting,
 		why: `${posting.why} The list didn't read whole: ${unread.join(" ")}`,
 	};
+}
+
+/**
+ * What the config says of the person's list of their own accounts
+ * where it didn't read: why a change one of them wrote reads as
+ * another's, for a refusal that turns on whose the change is.
+ */
+export async function ownAccountsUnread(): Promise<readonly string[]> {
+	const { problems } = await loadReviewConfig();
+	return problems.filter((problem) => problem.startsWith("review.posting.own"));
 }
 
 /** The accounts the config calls the person's own, as a change's facts carry them. */

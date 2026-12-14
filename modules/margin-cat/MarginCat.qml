@@ -15,10 +15,11 @@
 // the screen unlocks it stretches, then sits. Between, it's livelier the
 // less Joel is engaged (MarginCat.js's level): while he types, one small
 // move held a moment, a quiet lick or scratch, or a stroll along its
-// window's top and back, about twice a minute;
+// window's top and back, one in three over the gap onto the top next
+// door, about twice a minute;
 // ten seconds with no keys, gentle plays in place every few seconds, at
 // random; a minute, as often a move: hops, a dash, a string to chase, a
-// wander and back, on the same walk. Each wait is one
+// wander and back or a trip next door, on the same walk. Each wait is one
 // timer, never a poll, a key ends any play at once but a wander, which
 // walks on there and back whether he types or stops, and it keeps still in
 // Do Not Disturb, on a call, locked, and where no screen draws it; while
@@ -243,7 +244,7 @@ Scope {
             posed = "";
             strollTaken = false;
             if (next.to === "wander")
-                wandering = { cells: next.cells, way: next.way };
+                wandering = { cells: next.cells, way: next.way, across: next.across === true };
             if (next.play !== undefined)
                 playing = { kind: next.play, pause: next.pause };
             strollTo = next.play !== undefined ? "play" : next.to;

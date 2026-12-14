@@ -144,6 +144,48 @@ QtObject {
         expect("nowhere where neither way fits",
             wanders({ seat: { x: 10, y: 3 }, across: 30 }), null);
         expect("nor with no seat", wanders({ seat: null }), null);
+
+        // A trip next door: over the gap onto the top of the column beside
+        // its own (Joel, 2026-12-14: "she needs to jump over window
+        // bridges"), its cells in from that top's near end. Its own column
+        // is 100 to 500, and a cat is 8 across.
+        const top = (left, right, level) => ({ left, right, top: level ?? 12 });
+        const mine = top(100, 500);
+        const across = more => wanders(Object.assign({ tops: [mine, top(520, 900)] }, more));
+        expect("next door, it goes over the gap onto the top beside its own, its cells in",
+            [across(), across({ cells: 48 })], [{ x: 540, y: 3 }, { x: 568, y: 3 }]);
+        expect("the way drawn where a top lies each side, in from the end nearest its own",
+            wanders({ way: -1, tops: [top(0, 80), mine, top(520, 900)] }), { x: 52, y: 3 });
+        expect("the other way where none lies the way drawn",
+            across({ way: -1 }), { x: 540, y: 3 });
+        expect("the nearest where two lie that way",
+            wanders({ tops: [mine, top(520, 700), top(720, 900)] }), { x: 540, y: 3 });
+        expect("only onto a top level with its own: a higher or a lower is a climb",
+            [wanders({ tops: [mine, top(520, 900, 40)] }),
+                wanders({ tops: [mine, top(520, 900, 4)] })],
+            [{ x: 316, y: 3 }, { x: 316, y: 3 }]);
+        expect("with no top beside its own it wanders along its own",
+            wanders({ tops: [mine] }), { x: 316, y: 3 });
+        expect("onto a narrow top, its fewest cells in, or at its end",
+            [wanders({ cells: 40, tops: [mine, top(520, 548)] }),
+                wanders({ cells: 40, tops: [mine, top(520, 530)] })],
+            [{ x: 536, y: 3 }, { x: 520, y: 3 }]);
+        expect("never onto one too narrow to hold it, nor past the screen's end",
+            [wanders({ tops: [mine, top(520, 526)] }),
+                wanders({ across: 525, tops: [mine, top(520, 900)] })],
+            [{ x: 316, y: 3 }, { x: 316, y: 3 }]);
+        expect("nor across its letters or the corner's things, wandering short of them instead",
+            across({ keeps: [{ from: 400, to: 440 }] }), { x: 316, y: 3 });
+        // And whether a top still holds it, asked as niri lays the windows out again.
+        const stands = (x, tops) => Plays.stands({ x, y: 3 },
+            { wide: 8, column: column(100, 12, 400), tops });
+        expect("next door it stands while that top is under all of it, as on its own",
+            [stands(540, [mine, top(520, 900)]), stands(316, [])], [true, true]);
+        expect("and no longer once that top has moved, shrunk, risen, fallen or gone",
+            [stands(540, [mine, top(560, 940)]), stands(540, [mine, top(520, 545)]),
+                stands(540, [mine, top(520, 900, 2)]), stands(540, [mine, top(520, 900, 30)]),
+                stands(540, [mine])],
+            [false, false, false, false, false]);
     }
 
     // Each scene, drawn from a run of chances (`draws`), as Math.random
@@ -167,9 +209,22 @@ QtObject {
         // And the third a stroll: a short wander that his keys don't end.
         const strolled = chance => Plays.scene("typing", draws(chance, 0, 0.4, 0.5), "");
         expect("one in three it strolls: off along its window's top, a sit, and back",
-            [strolled(0.34), strolled(0.66)].map(played => [played.name,
+            [strolled(0.34), strolled(0.55)].map(played => [played.name,
                 ...played.beats.map(beat => beat.to ?? beat.pose)]),
             [["wander", "wander", "sitting", "column"], ["wander", "wander", "sitting", "column"]]);
+        // One stroll in three is a trip next door, the top third of the
+        // strolls' own draws.
+        expect("one stroll in three goes next door: over the gap, a sit, and back",
+            [strolled(0.56), strolled(0.66)].map(played => [played.name,
+                ...played.beats.map(beat => beat.to ?? beat.pose), played.beats[0].across]),
+            [["across", "wander", "sitting", "column", true],
+                ["across", "wander", "sitting", "column", true]]);
+        const trips = chance => Plays.scene("typing", draws(0.6, chance, 0.6, 0.5), "").beats;
+        expect("one to three of its lengths onto that top, sitting about three seconds there",
+            [trips(0)[0].cells, trips(1)[0].cells, trips(0)[1].ms], [16, 48, 3000]);
+        expect("never a trip next door just after a stroll, nor a stroll after one",
+            [Plays.scene("typing", draws(0.6, 0), "wander").beats.length,
+                Plays.scene("typing", draws(0.5, 0), "across").beats.length], [1, 1]);
         const strolls = chance => Plays.scene("typing", draws(0.5, chance, 0.6, 0.5), "").beats;
         expect("one to four of its lengths, either way, sitting about four seconds there",
             [strolls(0)[0].cells, strolls(1)[0].cells, strolls(0)[0].way, strolls(0)[1].ms],
@@ -182,6 +237,10 @@ QtObject {
         expect("a stroll runs on as he types, stops typing or leaves the keys",
             ["typing", "paused", "idle"].map(level => Plays.runsOn("wander", level)),
             [true, true, true]);
+        expect("as a trip next door does",
+            ["typing", "paused", "idle", "asleep", "still"]
+                .map(level => Plays.runsOn("across", level)),
+            [true, true, true, false, false]);
         expect("and ends as every scene does asleep or kept still",
             ["asleep", "still"].map(level => Plays.runsOn("wander", level)), [false, false]);
         expect("any other scene ends at a key, and none runs on from a rest",
@@ -234,6 +293,17 @@ QtObject {
         const wandered = chance => Plays.scene("idle", draws(0.5, 0.51, chance), "").beats[0];
         expect("24 to 128 cells, either way",
             [wandered(0).cells, wandered(1).cells, Math.abs(wander[0].way)], [24, 128, 1]);
+        // Half its wanders away go next door, by the draw of their way: its
+        // lower half goes left and its upper right, the upper half of each
+        // a trip next door.
+        const away = turn => Plays.scene("idle", draws(0.5, 0.51, 0, turn), "");
+        expect("away, half its wanders go next door, either way",
+            [0.1, 0.3, 0.6, 0.8].map(turn => [away(turn).name, away(turn).beats[0].way,
+                away(turn).beats[0].cells]),
+            [["wander", -1, 24], ["across", -1, 16], ["wander", 1, 24], ["across", 1, 16]]);
+        expect("never a wander just after a trip next door",
+            chances.map(chance => Plays.scene("idle", draws(0.5, chance), "across").name)
+                .some(name => name === "wander" || name === "across"), false);
 
         // Each beat drawn a quarter shorter or longer than its own.
         const low = Plays.scene("paused", draws(0.1, 0, 0, 0, 0, 0, 0), "").beats;
@@ -256,6 +326,11 @@ QtObject {
             [asked("hop").name, asked("wander").name, asked("yarn").name, asked("pounce").name,
                 asked("puppy").name, asked("grooming").name],
             ["hop", "wander", "yarn", "pounce", "puppy", "grooming"]);
+        const sure = (name, turn) => Plays.scene("idle", draws(0.5, 0, 0, turn), "",
+            { asked: name }).name;
+        expect("a trip next door asked for is one, and a wander asked for a wander, whatever the draw",
+            [sure("across", 0.1), sure("across", 0.3), sure("wander", 0.1), sure("wander", 0.3)],
+            ["across", "across", "wander", "wander"]);
         expect("even just after the same one",
             Plays.scene("idle", draws(0), "hop", { asked: "hop" }).name, "hop");
         expect("but never a move while he reads",

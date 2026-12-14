@@ -307,12 +307,14 @@ function fromHand(holding, dropping, stepped) {
 // while it's on its way to another column or workspace, `going` (unless a scene's walk
 // `handsBack`), `moving` or `resting` before it sets off, and while it's `holding` in Joel's hand,
 // since it falls onto whichever is under where he lets go (the GPU rig, 2026-11-16: knowing only
-// its own, it fell past a lower top to the floor). At rest, and on a scene's wander, which stays
-// over its own window, only the tile under it is, so the shut shell hears no other (2026-11-12:
-// watching every tile made it hear each of 20 resizes).
+// its own, it fell past a lower top to the floor); and while a trip next door has it `ranging`,
+// from its asking where the tops beside its own are until it's home again, since the top it
+// crosses to and sits on is another window's to move or close. At rest, and on a scene's wander,
+// which stays over its own window, only the tile under it is, so the shut shell hears no other
+// (2026-11-12: watching every tile made it hear each of 20 resizes).
 function travels(cat) {
     return (!!cat.going && !cat.handsBack) || !!cat.moving || !!cat.resting
-        || !!cat.holding;
+        || !!cat.holding || !!cat.ranging;
 }
 
 // A drawing given a quarter turn, clockwise for `turn` 1 and back for -1,

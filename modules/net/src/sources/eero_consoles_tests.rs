@@ -147,20 +147,39 @@ fn a_docked_console_takes_the_wifi_address_last_on_latest_before_it_joined() {
 }
 
 #[test]
-fn a_dock_off_goes_whenever_to_a_console_on_wifi_of_its_name() {
+fn a_dock_off_goes_whenever_to_a_console_on_wifi_of_its_name_and_to_nothing_else_on() {
     // A Steam Deck's Wi-Fi may stay joined while it's docked, so its dock
     // is last on days after its Wi-Fi joined; only its name and kind tie
-    // the dock to it, which eero_tests holds for a phone and another name.
-    let dock = json!([dock_off_at("1e", "2026-11-07T21:38:27.775Z")]);
-    assert_eq!(
-        on_since(
-            ("Switch", "game_console", false),
-            Some("2026-11-02T21:40:00Z"),
-            dock
+    // the dock to it. eero_tests holds the other way round, a phone or
+    // another name on a wire beside a Wi-Fi row off.
+    let kept_off = vec![(format!("mac:{}", switch_mac("1e")), Some(LATER))];
+    for (case, name, kind, want) in [
+        (
+            "a console of its name",
+            "Switch",
+            "game_console",
+            (vec![], vec![switch_mac("01"), switch_mac("1e")]),
         ),
-        (vec![], vec![switch_mac("01"), switch_mac("1e")]),
-        "a console on Wi-Fi left its own dock listed"
-    );
+        (
+            "a phone of its name",
+            "Switch",
+            "phone",
+            (kept_off.clone(), vec![switch_mac("01")]),
+        ),
+        (
+            "a console of another name",
+            "Switch 2",
+            "game_console",
+            (kept_off.clone(), vec![switch_mac("01")]),
+        ),
+    ] {
+        let dock = json!([dock_off_at("1e", "2026-11-07T21:38:27.775Z")]);
+        assert_eq!(
+            on_since((name, kind, false), Some("2026-11-02T21:40:00Z"), dock),
+            want,
+            "{case} on Wi-Fi took a dock off that isn't its, or left its own listed"
+        );
+    }
 }
 
 #[test]

@@ -232,6 +232,18 @@ fn an_act_goes_on_only_where_the_tvs_own_page_gives_its_hardware_address_and_say
             vec!["page"],
         ),
         (
+            "a page saying another power",
+            vec![page("\"PowerState\": \"on\"", "\"PowerState\": \"off\"")],
+            Unacted::Unpowered,
+            vec!["page"],
+        ),
+        (
+            "a page itself, then unanswered twice before the act",
+            vec![the_tv(), silent("timed out"), silent("timed out again")],
+            Unacted::Silent("timed out again".to_owned()),
+            vec!["page", "sweep", "page", "page"],
+        ),
+        (
             "a page itself, then another box's before the act",
             vec![the_tv(), page(tv::MAC, "02:00:00:00:00:91")],
             Unacted::Stranger(None),
@@ -318,6 +330,21 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
             Unacted::Unnamed(0),
         ),
         (
+            "a name net doesn't list, as the TV's own may be, beside one unanswered",
+            "Tubi",
+            unsure(),
+            Unacted::Unnamed(1),
+        ),
+        (
+            "an app's id left unasked",
+            DISNEY,
+            Sweep {
+                unasked: vec![DISNEY.to_owned()],
+                ..sweep_of(apps())
+            },
+            Unacted::Unnamed(1),
+        ),
+        (
             "a list unanswered",
             "Netflix",
             Sweep {
@@ -378,6 +405,40 @@ fn one_apps_ids_of_one_name_are_one_app_and_the_one_standing_is_taken() {
 }
 
 #[test]
+fn an_app_found_idle_while_another_of_its_ids_went_unanswered_is_sent_nothing() {
+    let unsure = |running: bool| Sweep {
+        unsure: vec![(NETFLIX.to_owned(), "timed out".to_owned())],
+        missing: 1,
+        ..sweep_of(vec![app(OLD_NETFLIX, "Netflix", running, false)])
+    };
+    let untold = || Err(Unacted::Unsure("Netflix".to_owned(), 1));
+    for (case, act, running, want, sent) in [
+        ("a close of one idle", Act::Close, false, untold(), 0),
+        ("an open of one idle", Act::Open, false, untold(), 0),
+        (
+            "a close of one running",
+            Act::Close,
+            true,
+            Ok(Ended::Settled),
+            1,
+        ),
+    ] {
+        let acted = acting(
+            &asking(act, "netflix"),
+            vec![],
+            unsure(running),
+            Ok(()),
+            Stood::Yes,
+        );
+        assert_eq!(
+            (acted.ended.map(|(_, ended)| ended), acted.sends.len()),
+            (want, sent),
+            "{case}: an act was sent otherwise, or ended otherwise"
+        );
+    }
+}
+
+#[test]
 fn two_apps_of_one_name_are_sent_nothing_and_said_by_their_ids() {
     for (case, other) in [
         ("an app listed under another name", "111299001912"),
@@ -425,7 +486,13 @@ fn an_app_already_as_asked_is_sent_nothing() {
 
 #[test]
 fn an_act_is_sent_once_by_the_listed_id_and_settled_on_by_how_the_tv_answers() {
-    let unsettled = |taken: bool, heard: bool| Ok(Ended::Unsettled { taken, heard });
+    let unsettled = |unanswered: Option<&str>, heard: bool| {
+        Ok(Ended::Unsettled {
+            unanswered: unanswered.map(str::to_owned),
+            heard,
+        })
+    };
+    let unanswered = || Err(Missed::Unanswered("timed out".to_owned()));
     for (case, act, word, send, stood, want) in [
         (
             "an open taken and settled",
@@ -449,7 +516,7 @@ fn an_act_is_sent_once_by_the_listed_id_and_settled_on_by_how_the_tv_answers() {
             "netflix",
             Ok(()),
             Stood::No,
-            unsettled(true, true),
+            unsettled(None, true),
         ),
         (
             "an open taken, then unheard",
@@ -457,13 +524,13 @@ fn an_act_is_sent_once_by_the_listed_id_and_settled_on_by_how_the_tv_answers() {
             "netflix",
             Ok(()),
             Stood::Unheard,
-            unsettled(true, false),
+            unsettled(None, false),
         ),
         (
             "an open unanswered, then settled",
             Act::Open,
             "netflix",
-            Err(Missed::Unanswered),
+            unanswered(),
             Stood::Yes,
             Ok(Ended::Settled),
         ),
@@ -471,17 +538,17 @@ fn an_act_is_sent_once_by_the_listed_id_and_settled_on_by_how_the_tv_answers() {
             "an open unanswered, then never on screen",
             Act::Open,
             "netflix",
-            Err(Missed::Unanswered),
+            unanswered(),
             Stood::No,
-            unsettled(false, true),
+            unsettled(Some("timed out"), true),
         ),
         (
             "an open unanswered, then unheard",
             Act::Open,
             "netflix",
-            Err(Missed::Unanswered),
+            unanswered(),
             Stood::Unheard,
-            unsettled(false, false),
+            unsettled(Some("timed out"), false),
         ),
         (
             "an open refused",
@@ -567,7 +634,8 @@ fn any_ask_answered_while_an_app_settles_is_the_tv_heard_though_later_ones_fail(
         ("no such app", Ok(None)),
     ] {
         let asks = RefCell::new(0);
-        let until = Instant::now() + Duration::from_millis(30);
+        // A second leaves room for a second ask on a loaded builder.
+        let until = Instant::now() + Duration::from_secs(1);
         let stood = settled(Act::Open, until, Duration::from_millis(5), || {
             *asks.borrow_mut() += 1;
             if *asks.borrow() == 1 {
