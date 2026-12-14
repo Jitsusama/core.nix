@@ -89,9 +89,9 @@ fn a_machine_of_whose_name_nothing_is_drawn_is_said_in_words() {
     assert_eq!(
         ["", " ", "\u{200b}", "room", "it's"].map(machine),
         [
-            "a machine with no name to go by",
-            "a machine with no name to go by",
-            "a machine with no name to go by",
+            "a machine with no usable name",
+            "a machine with no usable name",
+            "a machine with no usable name",
             "room",
             r"(perhaps not to the letter) 'it'\''s'"
         ],

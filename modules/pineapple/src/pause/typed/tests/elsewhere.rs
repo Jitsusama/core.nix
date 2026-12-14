@@ -212,25 +212,24 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     assert_eq!(
         alike,
         vec![format!(
-            "{not} 'room' is still owed the end of a stop kept here no longer, which \
-             the daemon gives, trying until it takes it{}",
+            "{not} 'room' (2 named so) are {owed}{}",
             under(&state)
         )],
-        "two machines said alike, neither shown to the letter, are named once and \
-         told as one machine where they are all that is named"
+        "two machines said alike, neither shown to the letter, are named once with \
+         how many are named so and told as the two they are, each owed its own"
     );
     assert_eq!(
         (one, few, most),
         (
             vec![format!("room and {not} 'room' are {owed}{}", under(&state))],
             vec![format!(
-                "a machine with no name to go by, {not} {cut}, {fits}, {not} {far}, {far}, \
-                 room and {not} 'room' are {owed}{}",
+                "a machine with no usable name (4 named so), {not} {cut}, {fits}, {not} \
+                 {far}, {far}, room and {not} 'room' (2 named so) are {owed}{}",
                 under(&state)
             )],
             vec![format!(
-                "a machine with no name to go by, {not} {cut}, {fits}, {not} {far}, {far}, \
-                 m0, m1, m2 and 9 more are {owed}{}",
+                "a machine with no usable name (4 named so), {not} {cut}, {fits}, {not} \
+                 {far}, {far}, m0, m1, m2 and 10 more are {owed}{}",
                 under(&state)
             )]
         ),
@@ -242,9 +241,10 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
          one of more than a word, as one cut is, is said in quotes, so \
          it can't pass for the line's own words, and one shown other than as it \
          is, cut, closed or without what is never drawn, is marked, so it reads as \
-         no machine whose name is what is shown; two marked and shown alike, a run \
-         of blanks apart or a character never drawn, are named once; past eight \
-         names the rest are counted"
+         no machine whose name is what is shown; those said alike, a run of blanks \
+         apart, a character never drawn or nothing drawn of any, are named once \
+         with how many are named so; past eight names the rest are counted, each \
+         of them, the two named alike as two"
     );
     let _ = fs::remove_dir_all(&state);
 }

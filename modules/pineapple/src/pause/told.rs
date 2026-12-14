@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::words::{CUT, LINE_MOST, and, cut, listed, named, one_line, says};
+use super::words::{self, CUT, LINE_MOST, and, cut, listed, named, near, one_line, says};
 use super::{Took, file_of, undoing};
 
 /// What a stop whose id says nothing, once made plain, is called, so
@@ -41,12 +41,14 @@ impl Owed<'_> {
     /// The machine as the line names it: its realm and the stops whose
     /// records are owed back in brackets by its name, each stop's id
     /// as [`stops_named`] says them, so one can't write a line of its
-    /// own.
+    /// own. The machine and its realm are each said as a give's line
+    /// that names no words to type says a name ([`words::machine`],
+    /// [`near`]), so neither passes for the brackets beside it.
     fn said(&self) -> String {
-        let machine = one_line(self.machine, " ");
+        let machine = words::machine(self.machine);
         let stops = stops_named(&self.stops);
         match self.realm {
-            Some(realm) => format!("{machine} (in {}, for {stops})", one_line(realm, " ")),
+            Some(realm) => format!("{machine} (in {}, for {stops})", near(realm)),
             None => format!("{machine} (for {stops})"),
         }
     }
@@ -172,7 +174,10 @@ fn said_after(act: &str, noted: bool) -> &'static str {
 /// As [`said_held`], and whether the line holds its steps whole,
 /// which a cut among them says it doesn't. With `once`, the plan a
 /// try must read is said whole of the first machine that waits on it
-/// and by a few words of the rest, and without, whole of each.
+/// and by a few words of the rest, and without, whole of each. A
+/// machine whose sessions park and one ahead of the steps it
+/// couldn't take are said as one owed a record is ([`Owed::said`]),
+/// and a realm beside one so too.
 fn said_as(
     act: &str,
     took: &[Took],
@@ -189,7 +194,8 @@ fn said_as(
     let mut line = if reached.is_empty() {
         format!("{act} nothing fully")
     } else {
-        format!("{act} {count} on {}", and(&reached))
+        let on: Vec<String> = reached.iter().map(|one| words::machine(one)).collect();
+        format!("{act} {count} on {}", listed(&on))
     };
     // A look undoes nothing while one stop's record is unread or
     // reads as standing, so no step of another stop is tried either.
@@ -220,9 +226,9 @@ fn said_as(
             }
             continue;
         }
-        let machine = one_line(&one.machine, " ");
+        let machine = words::machine(&one.machine);
         let at = match &one.realm {
-            Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
+            Some(realm) => format!("{machine} in {}", near(realm)),
             None => machine,
         };
         let noted = notes_a_try(took, &one.stop);
@@ -280,12 +286,16 @@ fn said_as(
 /// record is owed and what ends the wait are said whole. What half a
 /// line leaves beside those words has room for the first machine
 /// owed, with its stops and a bare count of the rest, however long
-/// its name, its realm and its stops' ids are said. It gives way, and
-/// every machine is counted, only where the stops the rest alone are
-/// owed, said beside their count, leave it no room, as a name, a
-/// realm and ids of forty characters or fewer each never do, however
-/// many the stops: by under a hundred characters while those words
-/// are as long as they are, which a case holds. There is always room
+/// its name, its realm and its stops' ids, while the name and the
+/// realm hold few quotes: a quote is the one character said in
+/// more than itself ([`near`] spells each in four), and a name and
+/// a realm of hundreds, beside ids as long as are kept, pass that
+/// room. It gives way there, and every machine is counted; and
+/// where the stops the rest alone are owed, said beside their
+/// count, leave it no room, as a name, a realm and ids of forty
+/// characters or fewer each never do, however many the stops: by
+/// under a hundred characters while those words are as long as
+/// they are, which a case holds. There is always room
 /// for every machine counted with their stops, since those are told
 /// in a quarter of a line (`NAMES_MOST`) and a count of the rest at
 /// most.
@@ -589,6 +599,54 @@ mod tests {
              them may take the first saying of the plan, so the last machine that \
              waits on it says the plan itself, as far as the cut keeps its part, and \
              not by the words that point back: {line}"
+        );
+    }
+
+    #[test]
+    fn a_machine_and_its_realm_are_said_by_the_rule_for_a_name_wherever_the_line_names_them() {
+        let took = |machine: &str, realm: Option<&str>, failed: &[&str]| Took {
+            machine: machine.to_owned(),
+            failed: failed.iter().map(|step| (*step).to_owned()).collect(),
+            recorded: failed.is_empty(),
+            reached: true,
+            realm: realm.map(str::to_owned),
+            stop: "s1".to_owned(),
+        };
+        let no = "couldn't resume there: no";
+        let line = said(
+            "resuming",
+            &[
+                took("my room", None, &[]),
+                took("\u{200b}", None, &[]),
+                took("it's", Some("wo'rk"), &[no]),
+                took(" ", Some("a realm"), &[no]),
+                took(
+                    "room (for s2) and mac",
+                    Some("work\t"),
+                    &[undoing::NO_RECORD],
+                ),
+                took("", None, &[undoing::NO_RECORD]),
+            ],
+            Some(2),
+        );
+        assert_eq!(
+            line,
+            format!(
+                "resuming 2 sessions on 'my room' and a machine with no usable name; \
+                 (perhaps not to the letter) 'it'\\''s' in (perhaps not to the letter) \
+                 'wo'\\''rk' {no}, tried again each minute; a machine with no usable name \
+                 in 'a realm' {no}, tried again each minute; 'room (for s2) and mac' \
+                 (in (not to the letter) 'work', for s1) and a machine with no usable name \
+                 (for s1) {}",
+                undoing::NO_RECORD
+            ),
+            "a machine whose sessions park, one ahead of the steps it couldn't take \
+             and one owed a record are each said as a give's line that names no words \
+             to type says a machine, and a realm beside one as it says a realm: in \
+             quotes where it is more than a bare word, so a name holding the line's \
+             own brackets or its `and` reads as one name, marked where it isn't shown \
+             to the letter or an eye may misread it, and in words where nothing of it \
+             is drawn"
         );
     }
 

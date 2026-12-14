@@ -70,8 +70,11 @@ impl LeftOut {
     /// that stands the drop is named for after its resume, since the
     /// machine is asked the stop again in an hour and the drop would
     /// end a copy that stands rightly. Where a name isn't [`whole`],
-    /// the words typed would name another machine or stop, so the
-    /// drop is named without them, with the realm it was asked in
+    /// the words typed would name another machine or stop, or an
+    /// eye would take them from the line as another's, as it may
+    /// one holding a quote or a backtick that each shell reads
+    /// rightly, so the drop is named without them, with the realm
+    /// it was asked in
     /// where that is whole, since a drop typed without it is asked of
     /// mycelium's own. A machine's name or a stop's that isn't whole
     /// is marked ahead of where it is said, whether or not a copy is

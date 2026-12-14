@@ -52,8 +52,11 @@ impl Reached {
     /// name's, though two marked and shown alike are said alike. A
     /// marked name is spelled as each shell reads it back, a quote
     /// or a backslash of its own standing outside its quotes, on
-    /// every line; the daemon's notes, which a list points to,
-    /// hold the name as it is.
+    /// every line. A list that says it points to the daemon's
+    /// notes, which hold the name as it is; the journal's line of
+    /// a machine let go has no such place, its note being written
+    /// without the machine first, nor has the line of one a press
+    /// is unsure of where the press's record is gone.
     pub fn said(&self) -> String {
         self.in_realm(words::machine(&self.machine), words::near)
     }
