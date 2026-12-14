@@ -28,10 +28,10 @@ QtObject {
             if (JSON.stringify(got) !== JSON.stringify(want))
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
-        // A screen 1,000 across, with no marks lit, and a cat 8 square
-        // standing a cell of 1 clear of its column's border.
+        // A screen 1,000 across, with nothing in its corner, and a cat 8
+        // square standing a cell of 1 clear of its column's border.
         const at = (column, more) => Object.assign({
-            column, across: 1000, marks: 0, cell: 12, wide: 8, tall: 8, air: 1
+            column, across: 1000, corner: null, wide: 8, tall: 8, air: 1
         }, more ?? {});
         const column = (left, top, width) => ({ left, top, width });
 
@@ -50,14 +50,18 @@ QtObject {
             MarginCat.sits(at(column(-200, 12, 400))), { x: 96, y: 3 });
         expect("and never past the screen's edge",
             MarginCat.sits(at(column(996, 12, 400))), { x: 992, y: 3 });
-        // Three marks of 12 centred on 500 span 482 to 518, and half a cell
-        // either side keeps it off them: 476 to 524.
-        expect("over the marks it sits beside them, on its column's side",
-            MarginCat.sits(at(column(200, 12, 560), { marks: 3 })), { x: 468, y: 3 });
-        expect("a column centred under them has it to their right",
-            MarginCat.sits(at(column(250, 12, 500), { marks: 3 })), { x: 524, y: 3 });
-        expect("marks far off leave it over its column",
-            MarginCat.sits(at(column(0, 12, 200), { marks: 3 })), { x: 96, y: 3 });
+        // The corner's things stand from 900 across, in a gap 12 deep
+        // (MarginCatLetters.js's corner, whose cases are
+        // margin-cat-letters.qml's).
+        const corner = { from: 900, below: 12 };
+        expect("its room ends before the corner: a seat that would reach it is just short",
+            MarginCat.sits(at(column(800, 12, 200), { corner })), { x: 892, y: 3 });
+        expect("a corner far off leaves it over its column",
+            MarginCat.sits(at(column(0, 12, 200), { corner })), { x: 96, y: 3 });
+        expect("on a window under the gap the corner is nothing to it",
+            MarginCat.sits(at(column(800, 300, 200), { corner })), { x: 896, y: 291 });
+        expect("a column all under the corner has it at its near end, never off it",
+            MarginCat.sits(at(column(950, 12, 40), { corner })), { x: 950, y: 3 });
 
         // Its drawing is finer than its steps (Joel, 2026-12-14: "higher
         // fidelity pixel art"): 24 pixels across its 12 cells, each a whole
@@ -167,7 +171,8 @@ QtObject {
 
         // Where a short wander goes: along the margin from its seat, the
         // way it was drawn, or the other where that one's off its window,
-        // off the screen or on the marks; nowhere where neither fits.
+        // off the screen or on what it keeps off, the corner's things and
+        // the letters beside it; nowhere where neither fits.
         const seat = { x: 296, y: 3 };
         const wanders = more => Plays.wander(at(column(100, 12, 400),
             Object.assign({ seat, step: 1, cells: 20, way: 1 }, more)));
@@ -180,8 +185,10 @@ QtObject {
             wanders({ seat: { x: 110, y: 3 }, column: column(100, 12, 30) }), null);
         expect("the other way where the screen ends",
             wanders({ seat: { x: 980, y: 3 }, column: column(700, 12, 300) }), { x: 960, y: 3 });
-        expect("the other way where the marks are",
-            wanders({ seat: { x: 460, y: 3 }, marks: 3 }), { x: 440, y: 3 });
+        expect("the other way where its letters lie, or the corner's things stand",
+            [wanders({ keeps: [{ from: 306, to: 340 }] }),
+                wanders({ seat: { x: 460, y: 3 }, keeps: [{ from: 485, to: 1000 }] })],
+            [{ x: 276, y: 3 }, { x: 440, y: 3 }]);
         expect("a long wander on a narrow window is its shortest rather than none",
             wanders({ cells: 90, column: column(250, 12, 100) }), { x: 312, y: 3 });
         expect("nowhere where neither way fits",
@@ -619,42 +626,15 @@ QtObject {
             Paths.walk(seat(100), seat(400), world({ pause: 0 })).beats
                 .some(beat => beat.name === "leaps"), false);
 
-        // Three marks of 16 centred on 624, from 600 to 648, each inked
-        // from 4 to 12 down, and the cat stops half a mark's cell before
-        // them (VKCF3Z 3d799798).
-        const lit = Paths.marks(3, 1248, 16);
-        expect("the marks, centred", [lit.from, lit.to], [600, 648]);
+        // The row of marks at the top centre is gone (Joel, 2026-12-14:
+        // "I am not a fan of the icons on the top of my screen"), so a
+        // walk across the top's middle is a walk and nothing else.
         const one = [{ left: 16, top: 16, width: 1216, height: 768, column: 0 }];
-        const hopping = Paths.walk(seat(300), seat(900),
-            world({ pause: 0, cols: Paths.columns(one, 0), marks: lit }));
-        const crossing = hopping.beats.slice(hopping.beats.findIndex(beat => beat.name === "bats"));
-        expect("past the marks it bats the first, then hops onto each, perching, and off",
-            crossing.slice(0, 10).map(beat => beat.name), ["bats", "crouches", "hops", "perches",
-                "hops", "perches", "hops", "perches", "hops", "lands"]);
-        expect("batting from half a mark's cell before them",
-            [crossing[0].from.x, crossing[0].pose], [584, "battingLeft"]);
-        const perched = crossing.filter(beat => beat.name === "perches");
-        expect("one mark a hop, on the middle of each",
-            perched.map(beat => beat.to.x + 4), [608, 624, 640]);
-        expect("its paws on a mark's ink, only its head off the screen",
-            perched.every(beat => beat.to.y + 8 > 4 && beat.to.y + 8 <= 12 && beat.to.y >= -4),
-            true);
-        const perching = perched.map(beat => beat.ends - beat.begins);
-        expect("crouched there about 300 ms, never the same twice running",
-            perching.every((ms, i) => ms >= 225 && ms <= 375 && (i === 0
-                || Math.abs(ms - perching[i - 1]) > 1)), true);
-        expect("crouched as it perches",
-            Array.from(new Set(perched.map(beat => beat.pose))), ["pouncing"]);
-        const off = crossing[9];
-        expect("and off past them onto the top, crouched",
-            [off.from.x, off.from.y, off.pose], [656, 7, "pouncing"]);
-        const pace = (from, to) => Math.abs(to.to.x - from.from.x) / (to.ends - from.begins);
-        const walked = hopping.beats.find(beat => beat.name === "goes");
-        expect("across them no quicker than it walks, never a dash",
-            pace(crossing[0], off) <= pace(walked, walked), true);
-        expect("a walk that doesn't pass them hops onto none",
-            Paths.walk(seat(100), seat(400), world({ pause: 0, marks: lit })).beats
-                .some(beat => beat.name === "perches" || beat.name === "bats"), false);
+        expect("across the top's middle it only walks, with nothing there to hop",
+            Array.from(new Set(Paths.walk(seat(300), seat(900),
+                world({ pause: 0, cols: Paths.columns(one, 0) })).beats
+                .map(beat => beat.name))),
+            ["turns", "crouches", "goes", "lands"]);
 
         // A move between workspaces holds its ground through niri's slide,
         // on the glass as the bar is, and walks only once the slide

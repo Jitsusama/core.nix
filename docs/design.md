@@ -1097,13 +1097,18 @@ so a look that changes the voice changes all of it. Each of its pixels is
 a whole device pixel, one at 1.5 and at 2 in the gap of 24, where it
 stands 24 of the gap's 36 device pixels and of its 48, so it's as sharp
 at 1.5 as at 2; it still steps by cells of two, so it walks no faster
-for being finer. It keeps beside the marks rather than on
-them, since they say what's true. It takes no keys, and the pointer only
+for being finer. Its room ends before the made things standing in the
+gap's corner, since they say what's true: a seat that would reach them
+is just short of them instead, and nothing it plays with goes among them.
+It hopped across the row of marks at the top centre until that row went
+(Joel, 2026-12-14: "I am not a fan of the icons on the top of my
+screen"). It takes no keys, and the pointer only
 over its own cells: moved onto it as it sits and resting there 300 ms, it
 leans into it, eyes shut, toward the pointer's side, until 600 ms after it
 goes, and a click on it does nothing. It's gone wherever the gap can't
 hold it (fullscreen, the overview) and while a call shares the screen; a
-screenshot shows it, as it shows the marks. At rest it draws no frame.
+screenshot shows it, as it shows the corner's things. At rest it draws no
+frame.
 Once the keys rest a third of a second on another column it goes there,
 never for keys passing through, so h and l tapped along the columns leave
 it sitting. A walk is animated, moved a
@@ -1146,15 +1151,17 @@ stuff"; 2026-12-14: "licking herself, scratching, hopping around,
 chasing string, dashing around"). The dash rests one to three minutes
 before it comes again and the string three to six, so the fastest things
 it does stay rare at the edge of his eye. A move leaps and lands as its walks do, in whole cells, each
-drawing held two frames at 60 Hz, and keeps to its window's column and
-off the marks; a pounce or the yarn thinks a moment first and walks back
-after. It bats with the paw on the side it faces, and lands with its
+drawing held two frames at 60 Hz, and keeps to its window's column, off
+the corner's things and off the letters beside it; a pounce or the yarn
+thinks a moment first and walks back after. It bats with the paw on the
+side it faces, and lands with its
 front paws on the ball, drawn over it. The yarn is drawn in the cat's
 pixels and shades, a ball with wound
 lines across it and its loose end lying flat behind, never a strand
 standing up, which beside the bar's music reads as a note. It rolls out
-from behind its window's column's edge (or the marks', where they're
-nearer) and is sent back behind it, drawn only within that room, so it
+from behind its window's column's edge (or from short of what it keeps
+off, where that's nearer) and is sent back behind it, drawn only within
+that room, so it
 never appears or goes in open space; faster from further off, slowing as
 a rolling ball does, and turning a drawing for each two cells it rolls,
 or more where two would show a drawing under two frames. A key cutting
@@ -1167,6 +1174,33 @@ away, it curls up asleep
 in a pose of its own, a z above it, one frame and then none; a key wakes
 it at once, with no animation in the way. As the lock lets the screens go
 it stretches, one pose held half a second, then sits.
+
+**The letters and the puppy on duty** lie on the cat's ledge (Joel,
+2026-12-14: "I love the idea of integrating the kitty into this, maybe
+even introducing the puppy more for certain things"). Each thing that's
+for Joel and has no picture of its own is a letter, an envelope seen
+flat in shades of the text with its seal in the voice, lying on her
+ground line beside her seat in her own pixels: up to four, each whole
+with a pixel of air before the next, so the row counts at a glance, on
+her right, or on her left where only that side has the room. While
+somebody waits on his answer to one, the puppy stands for it: it comes up
+with a letter in its mouth, bows to set it down nearest her, and is up on
+its hind legs with its forepaws on that letter, the rest whole past it,
+until he answers or sends it off, when it bows and goes. The ledge has
+one motion: a thing comes up from behind the windows' edge where it lies
+and goes back down behind it, as the corner's things do, in the same
+time. Nothing slides along, fades or blinks, and the puppy never walks in
+or out (Joel, 2026-12-14: "the puppy while walking looks like shit"), so
+where the row must lie differently, as the puppy comes or goes, what
+moves goes down and comes up in its new place. They lie where she sits:
+as she leaves for another window they go down, and they come up beside
+her new seat once she has sat, the puppy leaning already, since it brings
+a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
+want to disable the animals playing"): nothing she plays with lands on a
+letter, and the puppy's visit at play waits while the puppy is on duty,
+since there is one puppy. The margin holds both back while he types, so
+nothing comes up beside his keys. Where she's gone, in fullscreen, the
+overview or a shared screen, they're gone with her.
 
 What takes the keys appears on the next frame, a notice slides in from its
 corner, and a prompt's scrim fades in.
@@ -3638,6 +3672,30 @@ What each studio round settled, newest first, with the reason.
   every window's resizing, so "not so confined" is met by the length of
   its own top, a dash of twenty lengths and a wander of 96 cells where
   it had 40.
+
+- **Letters lie whole beside the cat, and the puppy comes up where it
+  stands** (2026-12-14, at Joel's word on the page he picked from: "i
+  actually like that quite a bit more than what i have now", and before
+  it: "the puppy while walking looks like shit", "i don't want to disable
+  the animals playing"). The letters were first drawn overlapped, which
+  two readers of the page took for one envelope and slivers, so each lies
+  whole, 19 of her pixels from the last, the first 14 past her middle. The
+  page stood the letter after the puppy 30 pixels past the first, where
+  the puppy's tail touches its outline; it lies 32 past, with the pixel of
+  air the letters keep between themselves. Bowing with its forepaws where
+  they lean hid the letter's flap and seal under its head, so the letter
+  read as a blank card: on all fours it stands ten pixels further back,
+  its nose at the letter's edge, and steps up onto it to lean. Everything
+  on the ledge comes up from behind the windows' edge and goes back down
+  behind it, the one motion the corner's things have, rather than sliding
+  along to make room or fading: a row that slid would be motion at the
+  edge of his eye each time something came, and the puppy would walk. The
+  carrying is played once for each time somebody waits, not each time the
+  row comes up beside a new seat, since he changes windows all day. The
+  row lies at her seat, not where she's drawn, so her plays leave it
+  lying, and her room for play ends short of it. Up to four letters are
+  drawn whatever the count: past four a row isn't counted at a glance, and
+  more is the launcher's to say.
 
 - **The margin's animals are pixel art 24 pixels square, in shades of the
   voice** (2026-12-14, at Joel's word: "i want to have my kitty cat in

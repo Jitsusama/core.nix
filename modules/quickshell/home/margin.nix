@@ -2,7 +2,6 @@
 # place's list; README.md says which list a file goes in.
 [
   "Margin.qml"
-  "MarginMarks.qml"
   "MarginSays.qml"
   "Facts.js"
   "Volume.qml"

@@ -412,7 +412,9 @@ screens themselves are the machine's, in Machine.
 | mark | one drawn symbol, such as each one in the margin | glyph, icon | `glyphs.nix` |
 | margin | the row of marks at the top of the screen saying what's true now | corner | `Margin.qml`, `margin.pieces`, `Pieces.qml` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
-| margin's puppy | a second small animal for the margin beside the cat, drawn in the theme but not yet shown | | `glyphs.nix`'s `puppySitting`, `puppyBowing` and `puppyWalkingA` to `D` |
+| margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |

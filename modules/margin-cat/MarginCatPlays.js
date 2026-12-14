@@ -133,10 +133,15 @@ function restsFor(play, chance) {
 
 // What's left of each play's rest at `now`, from `until`, when each ends
 // by the clock, as a scene is drawn with them (scene's `more.restsIn`).
-function restsLeft(until, now) {
+// The puppy's visit rests on while the puppy is `onDuty` beside the cat,
+// a letter under its paws (MarginCatLetters.js), since there is one puppy.
+function restsLeft(until, now, onDuty) {
     const left = {};
     for (const play of Object.keys(until)) {
         left[play] = until[play] - now;
+    }
+    if (onDuty) {
+        left.puppy = Math.max(left.puppy ?? 0, 1);
     }
     return left;
 }
@@ -291,8 +296,9 @@ function ipcLock(reports, said, read) {
 // Where a wander goes, from `at` as sits takes it with the `seat` it
 // sits at: its `cells`, each `step` across, along the margin the `way` it
 // was drawn, or the other where that one's off its window's `column`,
-// off the screen or on the margin's marks, since there it would cover
-// what's true or be nowhere; and where neither fits, as far as the
+// off the screen or on what it `keeps` off (Games.room), the corner's
+// things and the letters beside it, since there it would cover what's
+// true or be nowhere; and where neither fits, as far as the
 // shortest wander (WANDERS) each way, so a long one drawn on a narrow
 // window is a short one rather than none; null where that fits neither. Kept over its own
 // window, a wander needs no tile but the one under it, so the shut shell
@@ -302,12 +308,10 @@ function wander(at) {
     if (!seat) {
         return null;
     }
-    const reach = (at.marks * at.cell) / 2 + at.cell / 2;
     const over = left => !at.column
         || (left >= at.column.left && left + at.wide <= at.column.left + at.column.width);
     const fits = left => over(left) && left >= 0 && left + at.wide <= at.across
-        && (at.marks === 0 || left + at.wide <= at.across / 2 - reach
-            || left >= at.across / 2 + reach);
+        && (at.keeps ?? []).every(kept => left + at.wide <= kept.from || left >= kept.to);
     // Qt's engine has no flatMap.
     const spots = [];
     for (const cells of [at.cells, Math.min(at.cells, WANDERS[0])]) {

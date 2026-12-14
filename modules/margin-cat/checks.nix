@@ -9,8 +9,8 @@
 # The cat lives in the shell, only on Linux, so a Mac doesn't evaluate
 # these.
 onLinux {
-  # Where the cat sits, over its column and off the margin's marks, how big
-  # it's drawn, and its ways about the windows, as tests/margin-cat.qml holds
+  # Where the cat sits, over its column and short of the corner's things,
+  # how big it's drawn, and its ways about the windows, as tests/margin-cat.qml holds
   # them, its ways on and off floating windows, as
   # tests/margin-cat-floats.qml holds them, the rules its journeys over
   # generated layouts keep, as tests/margin-cat-journeys.qml holds them, how
@@ -21,8 +21,9 @@ onLinux {
   # its frames were shown, as tests/margin-cat-shown.qml holds it, the
   # plays that move it, as tests/margin-cat-games.qml holds them, its runs
   # and the plays that cover ground, as tests/margin-cat-chases.qml holds
-  # them, and the puppy's visit, as tests/margin-cat-puppy.qml holds it, in
-  # Qt's own engine.
+  # them, the puppy's visit, as tests/margin-cat-puppy.qml holds it, and
+  # the letters beside it and the puppy on duty, as
+  # tests/margin-cat-letters.qml holds them, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -36,6 +37,7 @@ onLinux {
           ./MarginCatFloats.js
           ./MarginCatGames.js
           ./MarginCatLedges.js
+          ./MarginCatLetters.js
           ./MarginCatPaths.js
           ./MarginCatPlays.js
           ./MarginCatPuppy.js
@@ -51,6 +53,7 @@ onLinux {
           ./tests/margin-cat-floats.qml
           ./tests/margin-cat-games.qml
           ./tests/margin-cat-journeys.qml
+          ./tests/margin-cat-letters.qml
           ./tests/margin-cat-one-screen.qml
           ./tests/margin-cat-pets.qml
           ./tests/margin-cat-puppy.qml
@@ -66,7 +69,8 @@ onLinux {
       # batting either way, whose pixels margin-cat-pets.qml holds a lean
       # and a swat to, and held by the scruff, which it holds whole; and the
       # puppy's, each of which margin-cat-puppy.qml holds its visit to
-      # drawing.
+      # drawing; and the made things' (modules/theme/things.nix), whose
+      # letter margin-cat-letters.qml lays the puppy's forepaws on.
       glyphs = import ../theme/glyphs.nix { inherit (pkgs) lib; };
       drawings = pkgs.writeText "MarginCatDrawings.js" ''
         .pragma library
@@ -85,6 +89,7 @@ onLinux {
           )
         };
         var poses = ${builtins.toJSON (import ../theme/animals.nix)};
+        var things = ${builtins.toJSON (import ../theme/things.nix)};
       '';
     in
     pkgs.runCommandLocal "the-margin-cat-sits-above-its-column" { } ''

@@ -173,9 +173,10 @@ Scope {
     }
 
     // What a scene is drawn with besides its level and last play: the play
-    // `asked` for, and how long each play that rests rests yet.
+    // `asked` for, and how long each play that rests rests yet, the
+    // puppy's visit for as long as the puppy is on duty beside the cat.
     function drawsWith(asked: string): var {
-        return { asked, restsIn: Plays.restsLeft(restsUntil, Date.now()) };
+        return { asked, restsIn: Plays.restsLeft(restsUntil, Date.now(), MarginSays.waited) };
     }
 
     // Each level a fresh rest, so a key ends whatever scene was under way,
