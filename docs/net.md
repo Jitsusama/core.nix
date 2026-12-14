@@ -258,11 +258,14 @@ the two with no conflict and each shared file's change reads the same
 over that merge as at the head, as the road reads it; (2) in each file
 both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
-both lines, the old-words list aside, which the first term holds;
-(3) no name a line the head takes out of a file of Rust
-defines, and no quoted string a line it takes out holds, is in a line
-main added since, and where one is, the name or the string, the file it
-left and main's first line with it; (4) `cargo check --all-targets
+both lines, the old-words list aside, which the first term holds, and
+the folder's pages (`PROTOCOL.md`, `RETRIES.md` and each under
+`protocol/`), no line of which is compiled with those about it;
+(3) no name a line the head takes out of a file of Rust under
+`mycelium/` defines, and no quoted string a line it takes out there
+holds, is in a line main added under `mycelium/` since, and where one
+is, the name or the string, the file it left and main's first line with
+it; (4) `cargo check --all-targets
 --locked` in `mycelium/` of the merge's tree, which `ready` runs itself
 where a run is named, main moved a file of the head's since and the
 three before it passed.

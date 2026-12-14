@@ -20,9 +20,10 @@
 //! moved since the run, no line main changed lies ten lines or fewer
 //! from one the head changed, in the merged file: the old-words list
 //! aside, whose lines each stand alone and which the first term
-//! holds, by its own lines where its id moved (`list.rs`). (3) No
-//! name and no
-//! quoted string the head takes out is in a line main added since.
+//! holds, by its own lines where its id moved (`list.rs`), and the
+//! folder's pages aside, no line of which is compiled with those
+//! about it. (3) No name and no quoted string the head takes out
+//! under the folder is in a line main added there since.
 //! (4) `cargo check --all-targets` ends 0 on the merge's tree: run
 //! here, in that tree's own shell (`past/check.rs`), where a run is
 //! named, main moved a file of the head's since and the three
@@ -38,6 +39,14 @@
 //! and no line it lays does, counted as it is written. So a method
 //! named as a hundred others are fails the term where main lays a
 //! line with that word, and the run is made again as it was before.
+//!
+//! On 14 December a head's runs on a merge's tree were told twice
+//! that none stood, by rows it and main each laid in one table of
+//! `RETRIES.md`, seven and then eight lines apart, which cost it
+//! 57 min 50 s and two runs of the crate whole. A row of a table
+//! reads the same whatever row lies near it. And the crate is
+//! compiled alone, so a name it loses that a line outside the
+//! folder holds is another thing of that name.
 //!
 //! Where main moved the old-words list under a head that moves it,
 //! the road asks the list's program on the merge with the main read,
@@ -203,6 +212,25 @@ fn span((first, last): (usize, usize)) -> String {
     }
 }
 
+/// What is said of the old-words list, passed over by the second
+/// term.
+const LIST_ASIDE: &str = "the old-words list aside, which the first term holds";
+
+/// Why a page is passed over by the second term.
+const PAGES_ASIDE: &str = "no line of which is compiled with those about it,";
+
+/// What the second term says it passes over: the old-words list
+/// where `list`, and `pages` of the folder's pages.
+fn aside(list: bool, pages: usize) -> String {
+    let said = counted(pages, "page");
+    match (list, pages) {
+        (false, 0) => String::new(),
+        (true, 0) => format!(" {LIST_ASIDE},"),
+        (false, _) => format!(" the {said} aside, {PAGES_ASIDE}"),
+        (true, _) => format!(" {LIST_ASIDE}, and the {said}, {PAGES_ASIDE}"),
+    }
+}
+
 /// How many lines lie from one span to the other: none where they
 /// share a line.
 fn apart(one: (usize, usize), other: (usize, usize)) -> usize {
@@ -353,7 +381,8 @@ fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>
     let failed: Vec<String> = names.chain(strings).collect();
     if failed.is_empty() {
         Ok(format!(
-            "none of the {} and {} the head takes out is in one of the {} main added since",
+            "none of the {} and {} the head takes out under {JUDGED} is in one of the {} \
+             main added there since",
             counted(taken.names.len(), "name"),
             counted(taken.strings.len(), "quoted string"),
             counted(mains.iter().map(|change| change.laid.len()).sum(), "line")
@@ -544,19 +573,20 @@ fn read(
         )
     })?;
     // The list's lines each stand alone, and the first term held
-    // them by their own: no nearness in it fails a run.
+    // them by their own; a page's lines are compiled with none about
+    // them: no nearness in either fails a run.
+    let pages = both.iter().filter(|file| super::page(file)).count();
     let others: Vec<&str> = (both.iter().copied())
-        .filter(|file| !super::list::is(file))
+        .filter(|file| !super::list::is(file) && !super::page(file))
         .collect();
-    let aside = if others.len() == both.len() {
-        ""
-    } else {
-        " the old-words list aside, which the first term holds,"
-    };
+    let aside = aside(others.len() + pages < both.len(), pages);
     let second = near(&met, tree, &ran, &others)?;
+    // The crate is compiled alone: what a line outside the folder
+    // names is no name of its own.
+    let folder = Some(JUDGED.trim_end_matches('/'));
     let third = unnamed(
-        &taken(&lines::between(&met.repo, &met.base, commit, None)?),
-        &lines::between(&met.repo, &since.at, &met.main, None)?,
+        &taken(&lines::between(&met.repo, &met.base, commit, folder)?),
+        &lines::between(&met.repo, &since.at, &met.main, folder)?,
     );
     let stands = second.is_empty() && third.is_ok();
     let second = if second.is_empty() {
