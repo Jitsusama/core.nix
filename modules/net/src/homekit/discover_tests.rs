@@ -522,7 +522,8 @@ fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
     // The accessory answers every instance each round with its SRV and
     // never its TXT, from round `first`, for more rounds than any ask.
     let srv = Some((srv_of("Living Room", 37995), HALL));
-    for first in 0..ROUNDS {
+    let held: [usize; ROUNDS] = [4, 4, 5, 6];
+    for (first, sends) in held.into_iter().enumerate() {
         let mut script = vec![None; first];
         for _ in first..ROUNDS + TXT_ROUNDS + 4 {
             script.extend([srv.clone(), None]);
@@ -533,7 +534,7 @@ fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
                 answer.map(|advertised| advertised.pairable).ok(),
                 sent.len()
             ),
-            (Some(Pairable::Untold), [4, 4, 5, 6][first]),
+            (Some(Pairable::Untold), sends),
             "an SRV first in round {first} and sent again held the ask otherwise"
         );
     }
@@ -587,15 +588,17 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
     // it stopped, ten seconds on; an ask on time ends after its rounds,
     // which take their whole time under junk, given two rounds more for
     // the reads and wake-ups between them. A socket's read timeout may
-    // wake a few milliseconds short of its deadline, so the floor allows
-    // as much.
+    // wake a few milliseconds short of its deadline, and each round's
+    // last read ends its round so, the next taking its deadline afresh,
+    // so the floor allows as much for each round.
     const FLOOD: Duration = Duration::from_secs(10);
     const SHORT: Duration = Duration::from_millis(5);
-    // A datagram a millisecond through the rounds' two seconds, even
-    // with every sleep stretched tenfold by a loaded machine.
-    const FLOODED: usize = 100;
     let rounds = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
     let idle = rounds + AGAIN * 2;
+    let short = SHORT * u32::try_from(ROUNDS).expect("a few rounds");
+    // A datagram a millisecond through the rounds, even with every sleep
+    // stretched twentyfold by a loaded machine.
+    let flooded = usize::try_from(rounds.as_millis() / 20).expect("a count");
     let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
     responder
         .set_read_timeout(Some(FLOOD))
@@ -630,19 +633,21 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
         Some(io::ErrorKind::TimedOut),
         "a flood of junk ended the ask otherwise than unanswered: {answer:?}"
     );
-    assert!(
-        sent >= FLOODED && outlasted,
-        "the flood sent {sent} datagrams and outlasted the ask: {outlasted}, \
-         so the case didn't flood the whole ask"
-    );
-    assert!(
-        took + SHORT >= rounds,
-        "the ask ended in {took:?}, short of its rounds' time, so it didn't wait them out"
-    );
+    // Judged before the flood's own figures: a flood that ran its whole
+    // ten seconds and ended first is what a stretched ask looks like.
     assert!(
         on_time,
         "a flood stretched the ask's rounds: {}",
         timed.said(idle)
+    );
+    assert!(
+        sent >= flooded && outlasted,
+        "the flood sent {sent} datagrams and outlasted the ask: {outlasted}, \
+         so the case didn't flood the whole ask"
+    );
+    assert!(
+        took + short >= rounds,
+        "the ask ended in {took:?}, short of its rounds' time, so it didn't wait them out"
     );
 }
 

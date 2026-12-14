@@ -963,7 +963,13 @@ short disk. Its mark keeps its kind's hue, or it stops saying what it is, and
 its note in the foot stays plain, since the words already say it. A row's graph sits
 between its words and what it says at the right, and the graphs in a list
 stand in one column, clear of the widest of those, the name giving way to
-it before anything else does.
+it before anything else does. A side of several items beside a graph gives
+way first, though, by whole items in the order it keeps them, to a column
+of at most three tenths of the row, so a row's name reads whole and the
+items left read on in its drawer. A name too long for that keeps its graph
+beside the items that still fit, out of the column; the graph goes only
+where not one item fits beside it, and only then is the name cut (B3QV1X,
+2026-12-14, of a machine's name cut to four letters by its own figures).
 
 **The space from text to its frame is the same on every side, and on every
 surface:** the inset rung, measured to the ink, so letters start the same
@@ -1023,7 +1029,8 @@ the one Return goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
 puppy, are settled with what reaches him and how much it needs of him, not
 here. Where no card is drawn as a notice comes, the puppy comes up for
-a meeting he made or answered too, from its start until its call opens
+a meeting he's in with others too (one he said he'd come to, or might, or
+holds with somebody else asked), from its start until its call opens
 or five minutes on:
 the people in it are waiting on him, and nothing else then says it has
 begun (2026-12-14: "maybe even introducing the puppy more for certain
@@ -1531,8 +1538,11 @@ works the same way everywhere.
   Ending the session asks once more, saying what it closes ("Reboot now,
   closing 14 windows").
 - **Things hold their parts.** A thing is one place for all of it, and
-  what's part of it is inside: Agents holds the agents, then their
-  Quests, Runs and AI spend; the Keyboard holds its layout and keys, the
+  what's part of it is inside: Agents holds the mycelium whole, as eight
+  parts that never grow or change places (Cells, Networks, Machines, AI
+  Spend, Footprint, Health, Landed, Start New Work), and Quests, Runs
+  and the Queue are found from the cell, the spend or the check they
+  belong to, and by typing; the Keyboard holds its layout and keys, the
   keyboards plugged in and every shortcut; Slack holds its theme, so
   "slack" is Slack and "slack theme" the theme. A part is still found
   from anywhere by its own name. A program holds what controls it, the
@@ -1572,7 +1582,7 @@ works the same way everywhere.
   onto it. A program found by its name lists what it holds under it, a
   few of each in its page's order: Chrome's open tabs and recent sites,
   kitty's folders, Calendar's next meetings, Mail's newest. Each sits one
-  depth in under the program, as a session sits under its orchestration,
+  depth in under the program,
   so the program stays first and Return still switches to it in one press
   (Joel, 2026-11-07: "keep"). Its say counts what it holds by kind ("1 tab
   · 2 recent", "3 today") and names one ("next 14:00 · Design Review") only
@@ -1647,7 +1657,7 @@ works the same way everywhere.
   | A fixed set        | the order it was designed in                  | home, a thing's parts, its acts   |
   | Things returned to | open or favourite first, his last act, A to Z | Programs, People, Code            |
   | A stream           | newest first                                  | Recent, Notices, Clipboard, mail  |
-  | Live states        | how each stands, then when it started         | Sessions, Windows, devices, Wi-Fi |
+  | Live states        | how each stands, then when it started         | Cells, Windows, devices, Wi-Fi    |
   | Amounts            | the worst first                               | Processor, Memory, Traffic, disks |
   | Choices            | their natural order, the chosen one said so   | Scale, Refresh, sound's devices   |
   | A search           | the same letters land on the same row         | everywhere typed                  |
@@ -1657,19 +1667,59 @@ works the same way everywhere.
   the programs daemon serves, an agent's window opens no program of his,
   and Code goes by the folder he was in last, as zoxide heard it, never
   by git's last write.
-- **Under what it belongs to, a step in.** A session orchestrated by
-  another sits right under it, its mark and its name a mark's column
-  in, so its mark stands where the name above it starts, and two steps
-  at most. No line, box or fold says so, and the selection keeps the
-  whole row. An orchestration stands where its most urgent row would,
-  and every list of sessions keeps one order of how they stand: needs
-  you, working, in line, listening, paused; one idle is listening, never
-  waiting. Only typing ranks, so a search's rows, and a row that arrives
-  while the list is open, stand at no depth, whom each is under leading
-  its note ("under QX7RTA · ..."). An orchestrator's figure is its
-  whole orchestration's ("$14 today in all"), its own and its sessions'
-  inside it. A live session past 80% of its context says how full first
-  ("84% full · working · $4.20"), its mark in the warning's hue, the
+- **A level's page is the same parts.** The mycelium is one thing at four
+  levels: the whole, a network, a machine, a cell. Each answers with the
+  same parts in the same order, only those it has, and never one more
+  for a new need: Standing, Work, Cells, Networks, Machines, AI Spend,
+  Footprint, Health, Landed, then its names to copy, then its acts. The
+  whole is the eight rows Agents opens on; a cell's page leads with how
+  it stands and what it works on, and its Cells are those it talks with,
+  was started by and started; a part that applies and holds nothing says
+  "none" and keeps its place, and only one that doesn't apply to the
+  level is left out. A new fact joins the
+  part it is a fact of, at every level that has it, so a figure learned
+  of a cell is asked of its machine, its network and the whole in the
+  same breath (Joel, 2026-12-14: "get fucking nerdy on any part of my
+  ai, whether at a cell, network, computer or entire mycelium level").
+  Nothing sits under anything: no cell is drawn a step in beneath
+  another, since the mycelium has no middle (Joel, 2026-12-10: "we are a
+  fucking mycelium ffs"), and who started a cell is a fact on its page.
+- **No list holds every cell.** Joel, 2026-12-14: "we have so many
+  sessions now that giving me a list of them is not helpful". Cells
+  answers with the ones that need him, his favourites, the ones he was
+  with lately (twenty at the most, a week at the longest), and then a
+  count for each way a cell can stand, each a step in. Every other list
+  of cells, a network's, a machine's, a count's, is one lens: one order
+  (needs you, stuck, paused, moving, quiet, dormant, out of reach,
+  ended; inside one, last spoke first), twelve rows and then one row
+  that counts the rest and opens them. Typing finds any cell from
+  anywhere, fifty at the most. The top's Cells row is where the cursor
+  rests, and its drawer names up to three that need him and the three
+  he was with last, so the place opens on his work and not on a census.
+- **A cell stands one of eight ways,** said by one rule everywhere a
+  cell is drawn (its row, a count, a strip, For You, the foot): needs
+  you, stuck, paused, moving, quiet, dormant, out of reach, ended. The
+  first that holds wins, but out of reach wins over dormant, and a cell
+  out of reach never counts as needing him: its ask is shown as last
+  asked, and its Return is Peek. Colour marks only what is wrong: the
+  alert's hue for needs you, the warning's for stuck and for a limit
+  near, the muted for paused, dormant, out of reach and ended; every
+  other row wears its kind's hue, the program's for a cell and what is
+  the agents', the machine's for a machine and what is measured of one.
+- **Every figure is a door.** A row that names another thing goes to
+  that thing in its own place, by Return or Tab, and Ctrl+O comes back:
+  a cell to its machine, its networks, its quest, its tree in Code and
+  its budget; a machine to the cells it holds and the networks it feeds;
+  a budget to the cells that draw on it; a check of Health to the place
+  that holds what it judges, which is why a check goes by that place's
+  name. A thing is drawn the same wherever it is met, so a cell's row in
+  a network's list is its row in Cells. Return on a cell is its ask
+  where it asks, answered where it is; else Go To, which raises its own
+  window on this desk, else has the ostiole he used last show it, else
+  opens one. The Void's Return opens the talk line.
+- **A cell's row says what is wrong first.** One past 80% of its context
+  says how full first ("84% full · moving · $4.20"), its mark in the
+  warning's hue, the
   figure kept longest while room runs short and the money giving way
   before how it stands, since its drawer says the spend. One waiting on
   Joel, parked with his want still open as much as at work, since For
@@ -1677,12 +1727,10 @@ works the same way everywhere.
   hue, in place of the agent's mark or its network's shape and ahead of
   the warning's, since the word saying so is the first a narrow row cuts
   (Joel, 2026-11-20: "no clue how to see from that view that a thing is
-  waiting"). An orchestration's row wears it while any session in it
-  waits, and so does a session a step in while any under it waits, so
-  the map's shape gives way only then. A want Joel put off keeps the
-  person with a clock on its own row, but in the session's own hue, and
-  lights nothing above it until its hour is up, since he chose to leave
-  it for now. For You keeps each session's own
+  waiting"). Agents' own row at home wears it while any cell waits on
+  him. A want Joel put off keeps the
+  person with a clock on its own row, but in the cell's own hue, until
+  its hour is up, since he chose to leave it for now. For You keeps each session's own
   mark and hue, the warning's as its limit nears, since every row there
   waits and the person with a clock is a to-do's. Its drawer's
   first screen holds what matters of it, never only its title (Joel,
@@ -1771,7 +1819,7 @@ works the same way everywhere.
   written as it's typed, in lowercase; every other row's name, and every
   step of the path, is in Title Case as the glossary sets it, and what an
   empty list says is a sentence, above the one act that fills it where
-  there is one ("No sessions running.", then Start a Session), or above
+  there is one ("No cells running.", then Start New Work), or above
   the one way elsewhere when that is all it holds ("Nothing unread from
   the desktop.", then History). The sentence is never a row the cursor
   lands on.

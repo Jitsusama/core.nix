@@ -95,8 +95,10 @@ Singleton {
     // the hour, or from its first reminder, until five minutes after its
     // start, whose call isn't open in a window of its own, when it's on air
     // instead (Call.qml). A call joined through Tuple isn't seen here.
-    readonly property var wanting: Said.wanting(meetings.filter(meeting => !calls.some(
-        call => call.meeting !== null && call.meeting.id === meeting.id)), now)
+    readonly property var wanting: Said.wanting(root.uncalled, now)
+    // The meetings whose call isn't open in a window of its own.
+    readonly property var uncalled: meetings.filter(meeting => !calls.some(
+        call => call.meeting !== null && call.meeting.id === meeting.id))
     // Whether its mark is in the margin, from ten minutes before it starts.
     readonly property bool marked: Said.marked(wanting, now)
     // Whether its letter lies, given whether cards are drawn: as its mark
@@ -104,10 +106,11 @@ Singleton {
     function lies(cards) {
         return Said.lies(wanting, now, cards);
     }
-    // Whether the people in it are waiting on him: from its start, where
-    // no card says it, for one he made or answered.
+    // Whether the people in a meeting are waiting on him: from its start
+    // until five minutes on or its call opens, where no card says it, for
+    // any he's in with others, not the one told alone.
     function awaited(cards) {
-        return Said.awaited(wanting, now, cards);
+        return Said.anyAwaited(root.uncalled, now, cards);
     }
     // What its notice tells by now: its last reminder come, or its start.
     readonly property string telling: Said.telling(wanting, now)

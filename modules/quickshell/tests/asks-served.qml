@@ -137,6 +137,16 @@ PlaceCase {
             "releases");
         same("r refuses, and Release It is Return's alone",
             row.verbs().map(one => one.actKey), ["", "r"]);
+        // What a walk from outside reads before every other ground
+        // (launcher/Reached.js's hisAlone): the ask's own row does on Return the
+        // yes its Release It does, so each says it refuses a walk itself, and is
+        // run and withheld rather than offered on his screen; a no says nothing
+        // of the kind. The row was left unmarked, and so offered (a council,
+        // 2026-12-14).
+        same("the ask's row and its Release It refuse a walk themselves, and Refuse It doesn't",
+            [(row.returns ?? row).refusesWalks === true].concat(
+                row.verbs().map(one => one.refusesWalks === true)),
+            [true, true, false]);
         root.launcher.cataloguing = true;
         row.run();
         root.launcher.cataloguing = false;

@@ -10,7 +10,7 @@ import { leanEntry } from "../../../../lib/internal/logs/record-lean.ts";
 const AT = { timestamp: "2026-12-11T20:04:00.000Z" };
 
 describe("an entry said lean", () => {
-	it("keeps what a person typed whole, as a string or as parts, and no image", () => {
+	it("keeps what a person typed whole, as a string or as parts, and a picture's place", () => {
 		expect(
 			leanEntry({
 				type: "message",
@@ -45,12 +45,146 @@ describe("an entry said lean", () => {
 			parentId: "e1",
 			message: {
 				role: "user",
-				content: [{ type: "text", text: "Look at this" }],
+				content: [
+					{ type: "text", text: "Look at this" },
+					{ type: "image", mimeType: "image/png" },
+				],
 			},
 		});
 	});
 
-	it("keeps what a model wrote whole, a call's name and the start of each of its words, and no thinking", () => {
+	// A picture is megabytes of a log, and a page draws only that one
+	// stood there.
+	it("never keeps a picture itself, whatever else its part holds", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			message: {
+				role: "user",
+				content: [
+					{ type: "image", data: "AAAA", mimeType: "image/png", url: "u" },
+					{ type: "image", data: "BBBB", mimeType: 7 },
+				],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "user",
+			content: [{ type: "image", mimeType: "image/png" }, { type: "image" }],
+		});
+		expect(JSON.stringify(lean)).not.toMatch(/AAAA|BBBB/u);
+	});
+
+	// A kind is a word a log's writer chose, so only one shaped as a
+	// kind is kept: any other is megabytes a record must not carry.
+	it("keeps a picture's kind only where it is shaped as one", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			message: {
+				role: "user",
+				content: [
+					{ type: "image", mimeType: `image/png;${"A".repeat(4000)}` },
+					{ type: "image", mimeType: "image/png\nsaid" },
+					{ type: "image", mimeType: "IMAGE/PNG" },
+					{ type: "image", mimeType: "image/svg+xml" },
+				],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "user",
+			content: [
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image", mimeType: "image/svg+xml" },
+			],
+		});
+	});
+
+	// The bound is what holds a megabyte out: each side at its longest
+	// is kept, and one letter more on either, or anything ahead, is not.
+	it("holds a kind to its two lengths and to the whole string", () => {
+		const longest = `${"a".repeat(16)}/${"b".repeat(48)}`;
+		const kinds = [
+			longest,
+			`${"a".repeat(17)}/png`,
+			`image/${"b".repeat(49)}`,
+			"!image/png",
+			"image/png/more",
+		];
+		const lean = leanEntry({
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			message: {
+				role: "user",
+				content: kinds.map((mimeType) => ({ type: "image", mimeType })),
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "user",
+			content: [
+				{ type: "image", mimeType: longest },
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image" },
+			],
+		});
+	});
+
+	it("keeps a thought and a picture where each stood between other parts", () => {
+		const turn = leanEntry({
+			type: "message",
+			id: "e3",
+			parentId: "e2",
+			message: {
+				role: "assistant",
+				content: [
+					{ type: "text", text: "first" },
+					{ type: "thinking", thinking: "a thought", thinkingSignature: "s" },
+					{ type: "text", text: "last" },
+				],
+			},
+		});
+		const line = leanEntry({
+			type: "message",
+			id: "e4",
+			parentId: "e3",
+			message: {
+				role: "user",
+				content: [
+					{ type: "text", text: "before" },
+					{ type: "image", data: "AAAA", mimeType: "image/png" },
+					{ type: "text", text: "after" },
+				],
+			},
+		});
+
+		expect(turn.message).toEqual({
+			role: "assistant",
+			content: [
+				{ type: "text", text: "first" },
+				{ type: "thinking", thinking: "a thought" },
+				{ type: "text", text: "last" },
+			],
+		});
+		expect(line.message).toEqual({
+			role: "user",
+			content: [
+				{ type: "text", text: "before" },
+				{ type: "image", mimeType: "image/png" },
+				{ type: "text", text: "after" },
+			],
+		});
+	});
+
+	it("keeps what a model wrote and thought whole, a call's name and the start of each of its words", () => {
 		expect(
 			leanEntry({
 				type: "message",
@@ -64,7 +198,11 @@ describe("an entry said lean", () => {
 					stopReason: "toolUse",
 					responseId: "r",
 					content: [
-						{ type: "thinking", thinking: "hm", thinkingSignature: "s" },
+						{
+							type: "thinking",
+							thinking: "h".repeat(3000),
+							thinkingSignature: "s",
+						},
 						{ type: "text", text: "y".repeat(2000), textSignature: "t" },
 						{
 							type: "toolCall",
@@ -87,6 +225,7 @@ describe("an entry said lean", () => {
 			message: {
 				role: "assistant",
 				content: [
+					{ type: "thinking", thinking: "h".repeat(3000) },
 					{ type: "text", text: "y".repeat(2000) },
 					{
 						type: "toolCall",
@@ -100,7 +239,56 @@ describe("an entry said lean", () => {
 		});
 	});
 
-	it("keeps of a tool's answer its name and whether it failed, and its start only where it did", () => {
+	// A thought its provider withheld holds no words of the model's,
+	// only what the provider reads back; one with no words holds nothing.
+	it("keeps no thought that was withheld, that has no words or that is no text", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e3",
+			parentId: "e2",
+			message: {
+				role: "assistant",
+				content: [
+					{
+						type: "thinking",
+						thinking: "withheld",
+						thinkingSignature: "sealed",
+						redacted: true,
+					},
+					{ type: "thinking", thinking: "", thinkingSignature: "s" },
+					{ type: "thinking", thinking: 7 },
+					{ type: "text", text: "said" },
+				],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "assistant",
+			content: [{ type: "text", text: "said" }],
+		});
+	});
+
+	it("keeps no thought a person's line holds", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			message: {
+				role: "user",
+				content: [
+					{ type: "thinking", thinking: "not a model's" },
+					{ type: "text", text: "typed" },
+				],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "user",
+			content: [{ type: "text", text: "typed" }],
+		});
+	});
+
+	it("keeps of a tool's answer its name, whether it failed and each picture's place, and its start only where it failed", () => {
 		const answer = (isError: boolean) => ({
 			type: "message",
 			id: "e4",
@@ -128,6 +316,7 @@ describe("an entry said lean", () => {
 				toolCallId: "call-1",
 				toolName: "bash",
 				isError: false,
+				content: [{ type: "image", mimeType: "image/png" }],
 			},
 		});
 		expect(leanEntry(answer(true))).toEqual({
@@ -139,8 +328,33 @@ describe("an entry said lean", () => {
 				toolCallId: "call-1",
 				toolName: "bash",
 				isError: true,
-				content: [{ type: "text", text: "a".repeat(1000) + "b".repeat(24) }],
+				content: [
+					{ type: "text", text: "a".repeat(1000) + "b".repeat(24) },
+					{ type: "image", mimeType: "image/png" },
+				],
 			},
+		});
+	});
+
+	it("says no content of a tool's answer that passed and held no picture", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e4",
+			parentId: "e3",
+			message: {
+				role: "toolResult",
+				toolCallId: "call-1",
+				toolName: "read",
+				isError: false,
+				content: [{ type: "text", text: "a file" }],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "toolResult",
+			toolCallId: "call-1",
+			toolName: "read",
+			isError: false,
 		});
 	});
 

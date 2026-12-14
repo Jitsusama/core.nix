@@ -69,6 +69,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
+| `{"MadeSaid": {"place", "said", "by"}}` | `{"MadeSaid": {"kept", "words"}}`, what the program that made a machine did to it, `stopped`, `started` or `released`, said once at the node's own socket between its dials: whether the node kept the word and one line of why, as a maker's word below says |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
@@ -4717,6 +4718,79 @@ naming no realm, kept before lines named one, is never linked again.
 A start whose providers make nothing says why: each machine's and each
 offer's reasons, and each program that couldn't say what it offers.
 
+A node learns that a machine it made is stopped or gone from the way
+in to it, as it dials. Between dials the program that made the machine
+says what it did, once, at the node's own socket, a maker's word:
+`{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
+stopped|started|released --by WORDS` asks it. `place` is the place the
+make's line gave, one line of at most 200 characters. `said` is
+`stopped`, `started` or `released`. `by` is who or what did it, in the
+maker's own words: one line of at most 200 characters once the blanks
+at its ends are gone, holding no character a log line writes as an
+escape (a control character, a line or paragraph separator, a format
+character), refused where it is empty and where it ends as the words a
+node says itself of a machine that runs still, `(mycelium hold-off)`
+and `its link is let rest`. The node answers `{"MadeSaid": {"kept",
+"words"}}`: `kept` says whether it kept the word, and `words` is one
+line a person reads of what it did with it. It keeps the word in the
+records the way in's words are kept in, and in no other. `stopped` is
+the stop a machine's record reads, `by` its words, and the node lets
+go of what it held of the machine's sessions, as at a way in's word,
+where no link holds the machine. `started` clears a stop kept and has
+the make dialled: at once where nothing keeps it linked, and once
+however often it is said before that dial has the make kept linked;
+where this node is itself asking the make's provider to start it, the
+word dials nothing, that asking dialling the make once it ends, well
+or not; where this node is itself letting the make go, the word dials
+nothing; where what keeps the make linked runs still, that dials it as
+its wait ends, 60 s at the most where the machine linked ever and 600
+s where it never has, and where one of its dials says the machine
+stopped within 60 s of the word, the make is dialled once more, and
+once only. `released` has the book keep the make released, its why
+`its maker says it is released (BY)`, and the machine leave the
+realm's machines, where nothing keeps the make linked. `kept` is
+false, and nothing is refused or lost, since the way in says the same
+at its next dial: for `stopped` of a machine a link holds, which reads
+as that link says, of one that declared nothing, which reads out of
+reach, and of one whose record isn't there or can't be written; for
+`released` while what keeps the make linked runs or a dial of the make
+is on its way, which writes the book itself once a dial says the
+machine gone, and while this node is itself letting the make go, which
+writes the book as the make's provider answers; for `started` while
+this node is itself letting the make go; for `stopped` and `started`
+where a later make of the machine's name stands at another place, in
+the book or booked, a release of such a make being kept in the book
+alone, the later make's machine as it was; and for `stopped` of a make
+that stands under the name of the machine that keeps copies of the
+quests this machine shares, a release of such a make being kept in the
+book alone. A word is refused, in words that end on what its asker can
+do: where the place or `by` doesn't read as above; where the book
+holds no make standing at the place, or can't be read; `started` of a
+make whose time is up, whose provider the node is not declared to ask,
+or that stands under the name of the machine that keeps copies of the
+quests this machine shares; and `released`, where it would be kept,
+from any but the person or the session the make was made for. Who asks
+is judged as a make's asker is, above: by the session the kernel and
+pi's records prove the asking process runs under, never by what the
+asker says of itself, and an agent they prove no session for is
+refused. `stopped` and `started` are taken from any asker at the
+node's own socket, whom its log names: a stop said of a machine that
+runs still stands until its next link, which puts the machine back as
+it says itself and its sessions as it tells them, and a start only
+clears a stop and dials. The node asks for no such word and waits on
+none. A maker's program says each act once, a start or a release this
+node asked of it among them, which moves nothing a second time; the
+command gives the node 2 s to take its connection, then what is left
+of them to take the word and the same again to answer it, 4 s at the
+most. It ends 0 where the node answered, kept or not, 1 where it
+refused, and 75 where it answered nothing in that time: its program
+may then say the word once more, at once, so twice at the most, and a
+word left unsaid is said by the machine's way in when this node next
+dials the make, which is at this node's next start where it keeps no
+link to it. A worker socket takes it as it takes any ask it doesn't
+know, and no link carries it. What a way in says its machine stopped
+by, at a dial, is kept to its first 200 characters too.
+
 A machine made reaches `world` and carries its taints as its make's
 line marks it, from the node's own book, whatever the machine says
 later, since a machine may say anything of itself and only its maker
@@ -7344,10 +7418,20 @@ by, naming that one, since carries are kept and told together by it.
 A session on another machine is steered through the link reaching it. A
 parked session counts as running on its machine, since it reads its
 inbox as it wakes, so what is said is there before it is woken. The node
-there then wakes it, when it parked this boot, by writing its holder's
+of that machine, where it is the one that was asked, then wakes it,
+when it parked this boot, by writing its holder's
 `<id>.wake`: the holder's it knows, else the one the session's presence
 names as `wake`, taken only as a holder's in a realm's `.held` folder
-beside its own. For a `park` whose `at` reads as a time no later
+beside its own. The far end of a link writes the inbox and no wake:
+there the session's holder wakes it as the steer lands, where the
+hold's `<id>.steers` names it as one that wakes (see A Held Session);
+as the harness writes that file, a `pause`, a `stop` or a `park` a
+link carried wakes none and is read at the session's next start.
+Until 14 December 2026 this page said the node there wakes it, which
+was so of no link's far end, and a session parked on a machine whose
+sessions run as an account of their own had no `<id>.steers`, so a
+steer a link carried to it woke nothing (see The Worker Socket,
+`ParkOwn`). For a `park` whose `at` reads as a time no later
 than its own clock the node writes no wake, since it asks what is
 already so, and the park is put in its inbox as any steer is and
 waits there; one dated ahead wakes as any steer does, since it would

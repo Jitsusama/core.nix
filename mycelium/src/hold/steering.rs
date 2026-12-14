@@ -7,7 +7,9 @@
 //! parking program says in `<id>.steers` which folders its steers land
 //! in and which steers wake it ([`Steers`]); its holder watches those
 //! folders while it is parked and wakes it as one lands. The rule is the
-//! mesh's, said as data, so the holder never keeps a copy of its own.
+//! mesh's, said as data, so the holder never keeps a copy of its own;
+//! the one said here ([`WAKING`]) is what a node writes in that file
+//! for a session that can't write it.
 //!
 //! Each inbox is watched alone, not recursively, and only while the
 //! program is parked, so a hundred parked sessions cost a few hundred
@@ -19,12 +21,28 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use notify::{EventKind, RecommendedWatcher, RecursiveMode};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
+
+use crate::carry::ordered;
+
+/// The acts of a steer that wake a parked session where its harness
+/// writes this file itself: the harness's own list, said a second
+/// time here for a session that may write no file beside its hold
+/// ([`Steers::said_for`]), so it moves only as the harness's does.
+pub const WAKING: [&str; 7] = [
+    "close",
+    "carry",
+    ordered::ACT,
+    "move",
+    "fill",
+    "answer",
+    "resume",
+];
 
 /// What a parking program says of its steers: the folders they land in,
 /// and which of them wake it.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Steers {
     inboxes: Vec<PathBuf>,
     wakes: Wakes,
@@ -32,7 +50,7 @@ pub struct Steers {
 
 /// Which steers wake a parked program: one whose act it names, a resume
 /// with words when `resume_with_words`, and words with no act when `talk`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Wakes {
     #[serde(default)]
@@ -44,6 +62,33 @@ struct Wakes {
 }
 
 impl Steers {
+    /// What a node says for a session that parks where its program may
+    /// write no file beside its hold: its steers land in `inboxes`, and
+    /// the ones that wake it are those its harness names where it
+    /// writes this itself ([`WAKING`], words, and a resume with words),
+    /// so a session wakes for the same steers on either kind of machine.
+    #[must_use]
+    pub fn said_for(inboxes: Vec<PathBuf>) -> Self {
+        let wakes = Wakes {
+            acts: WAKING.map(str::to_owned).to_vec(),
+            talk: true,
+            resume_with_words: true,
+        };
+        Self { inboxes, wakes }
+    }
+
+    /// Writes it as `file`, under another name first, so a holder reads
+    /// it whole or not at all ([`Self::read`]).
+    ///
+    /// # Errors
+    ///
+    /// When it can't be written beside `file` or put in its place.
+    pub fn write(&self, file: &Path) -> std::io::Result<()> {
+        let writing = file.with_extension("steers.tmp");
+        fs::write(&writing, serde_json::to_vec(self)?)?;
+        fs::rename(&writing, file)
+    }
+
     /// What the program wrote in `file` as it parked, if it wrote one this
     /// holder can read. Without one it wakes as it always has: at a key,
     /// or as its wake file appears.

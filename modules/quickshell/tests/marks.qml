@@ -186,13 +186,16 @@ QtObject {
             order: 1, tone: "strong", app: "", piece: piece }, null, true);
         const out = held({ now: true, arrives: true, letters: 1 });
         const asking = held({ arrives: true, letters: 2, waited: true, noticed: ["mail"] });
+        const drawn = Marks.heldAs({ mark: "moon", kind: "wants", piece: {} }, ["ab"], true);
         expect("a piece that needs him now lies through his typing, as the margin hands it on",
-            [[out.as, out.now, out.arrives], shows(Marks.settled(nothing, [out], false)),
-                [asking.now, asking.waited, asking.noticed],
+            [[out.as, out.now, out.arrives, out.letters],
+                shows(Marks.settled(nothing, [out], false)),
+                [asking.now, asking.waited, asking.noticed, asking.letters],
                 shows(Marks.settled(nothing, [asking], false)),
-                Marks.heldAs({ kind: "wants", piece: {} }, null, false).as],
-            [["letter", true, true], [[], [], 1, false], [false, true, ["mail"]],
-                [[], [], 1, false], ""]);
+                Marks.heldAs({ kind: "wants", piece: {} }, null, false).as,
+                [drawn.as, drawn.rows, drawn.now]],
+            [["letter", true, true, 1], [[], [], 1, false], [false, true, ["mail"], 2],
+                [[], [], 1, false], "", ["thing", ["ab"], false]]);
         const rung = fact("tokens", "letter", { now: true });
         const eased = fact("tokens", "letter");
         expect("one that stops pressing and is a letter still stays where it lies",

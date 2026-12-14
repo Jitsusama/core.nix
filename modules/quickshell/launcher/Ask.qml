@@ -191,7 +191,6 @@ Provider {
         if (first === null)
             return [];
         const session = first.session;
-        const row = agents.made(session);
         return [thing({
             key: "verb:ask:talk",
             verb: Words.verb("verb:ask:talk"),
@@ -202,9 +201,9 @@ Provider {
             stays: true,
             run: () => {
                 Sessions.talk(session.address, carried(question, answered));
-                // By the id the launcher holds it by, its session's.
-                launcher.goTo({ trail: ["collection:agents"].concat(row
-                    ? [launcher.steadyId(row)] : []), spot: "" });
+                // To its page in Agents, which holds its Talk and what it said back.
+                launcher.goTo({ trail: ["collection:agents"].concat(agents.pageWalk(session)
+                    .map(row => launcher.steadyId(row))), spot: "" });
             }
         })];
     }

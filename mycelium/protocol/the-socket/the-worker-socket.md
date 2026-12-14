@@ -595,6 +595,21 @@ run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+As it marks the hold the node writes that hold's `<id>.steers` too
+(see A Held Session), which the session can't write either, so its
+holder wakes it as a steer lands, one a link carried as one asked of
+this node. It names the steer inbox of each address the presence
+the node named that hold's wake to is judged by, of those it lists,
+each of letters and digits and sixty-four at most, and the steers
+the harness names where it writes the file itself: an `act` of
+`close`, `carry`, `ordered-carry`, `move`, `fill`, `answer` or
+`resume`, words with no act, and a resume with words. Where no
+session presents in that hold, or it lists no such address, a file
+left there is taken away. One that can't be written or taken
+away is said in the node's log and refuses nothing. A node from
+before this word (14 December 2026) writes none: a steer a link
+carries to a session parked on its machine wakes nothing and is
+read at the session's next start.
 `{"StoodOwn": {}}` marks the hold its asker runs in as one whose run
 began with no tree, found as `EndOwn` finds it and naming none: the
 node writes `<id>.stood` (see A Held Session), empty, over nothing,

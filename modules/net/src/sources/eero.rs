@@ -98,42 +98,74 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
         devices.push(client_device(client, read_at));
         links.extend(join(client, &nodes));
     }
-    // One on the network isn't also off it. eero's reader splits one
-    // answer in two, so its address can't be in both; but a console
-    // docked on a wire joins by the dock's address while eero keeps its
-    // Wi-Fi one off, or the other way about, and one put away from both
-    // leaves both off. So a console off is the one of its roles and name
-    // on now, or off and last on first, by the other of a wire and Wi-Fi,
-    // and its address is that one's too; two of one name both on Wi-Fi
-    // are two consoles.
-    let mut kept: Vec<(Offline, bool)> = Vec::new();
-    for (off, wired) in offline(&record) {
-        if devices.iter().any(|device| device.id == off.id) {
-            continue;
-        }
-        let docked = devices.iter_mut().find(|device| {
-            device.radios.is_empty() != wired && same_console(&device.roles, &device.name, &off)
-        });
-        if let Some(device) = docked {
-            device.macs.extend(off.macs);
-            continue;
-        }
-        let twin = kept.iter_mut().find(|(each, each_wired)| {
-            *each_wired != wired && same_console(&each.roles, &each.name, &off)
-        });
-        if let Some((each, _)) = twin {
-            each.macs.extend(off.macs);
-            continue;
-        }
-        kept.push((off, wired));
-    }
+    let off = folded(&mut devices, offline(&record));
     Read {
         source,
         devices,
         links,
         internet: internet(&record),
-        offline: kept.into_iter().map(|(off, _)| off).collect(),
+        offline: off,
     }
+}
+
+/// The consoles `off`, each with whether eero last saw it by a wire, less
+/// those that are one of `devices` or of each other.
+///
+/// One on the network isn't also off it. eero's reader splits one answer
+/// in two, so its address can't be in both; but a console docked on a
+/// wire joins by the dock's address while eero keeps its Wi-Fi one off,
+/// or the other way about, and one put away from both leaves both off. So
+/// a console off is the one of its roles and name on now, or off and last
+/// on first, by the other of a wire and Wi-Fi, and its address is that
+/// one's too; two of one name both on Wi-Fi are two consoles. A console
+/// has one dock and one Wi-Fi address, so each takes one of the other: a
+/// second of its name off stays listed.
+fn folded(devices: &mut [Device], off: Vec<(Offline, bool)>) -> Vec<Offline> {
+    let mut docked: Vec<usize> = Vec::new();
+    let mut kept: Vec<Kept> = Vec::new();
+    for (off, wired) in off {
+        if devices.iter().any(|device| device.id == off.id) {
+            continue;
+        }
+        let dock = devices
+            .iter()
+            .enumerate()
+            .find(|(at, device)| {
+                !docked.contains(at)
+                    && device.radios.is_empty() != wired
+                    && same_console(&device.roles, &device.name, &off)
+            })
+            .map(|(at, _)| at);
+        if let Some(at) = dock {
+            devices[at].macs.extend(off.macs);
+            docked.push(at);
+            continue;
+        }
+        let twin = kept.iter_mut().find(|each| {
+            !each.twinned
+                && each.wired != wired
+                && same_console(&each.off.roles, &each.off.name, &off)
+        });
+        if let Some(each) = twin {
+            each.off.macs.extend(off.macs);
+            each.twinned = true;
+            continue;
+        }
+        kept.push(Kept {
+            off,
+            wired,
+            twinned: false,
+        });
+    }
+    kept.into_iter().map(|each| each.off).collect()
+}
+
+/// A console off as `read` keeps it: whether eero last saw it by a wire,
+/// and whether it has taken its twin's address by the other already.
+struct Kept {
+    off: Offline,
+    wired: bool,
+    twinned: bool,
 }
 
 /// Whether a device of `roles` and `name` is the console `off` by them:

@@ -300,15 +300,24 @@ feed speaks.
   moving when the watch stops passing and when the samples stop
   coming. A stamp up to five minutes ahead of the reader's clock is
   current, that being the watch's own allowance for a clock, and one
-  over an hour old is stale. Past that hour a watch still passing says
-  no `rate` for the account, yet goes on saying each machine's own
-  `rate` as that last sample had it, so for a machine's rate the stamp
-  is the only handle. An empty `seen` is no handle at all: rent that
-  can't be dated, never rent that is fresh. It is empty in three
-  states, which the notes tell apart: before a first sample; under
-  rent unread; and while the last sample kept is ahead of the clock,
-  where `today`, `month` and the twenty `hours` still say the hours
-  kept, under a heartbeat that reads current, and `rate` is null.
+  over an hour old is stale. One further ahead than five minutes is
+  no handle: the watch writes none such by its own clock, so a reader
+  meets one only where its clock and the watch's differ, as after a
+  pass under a clock since put right. Past the hour a watch still
+  passing says no `rate` for the account, yet goes on saying each
+  machine as that last sample had it, its own `rate` and whether it
+  is `running`, and `loose` with them; so of a machine the stamp is
+  the one handle, where the account has its null `rate` and the note
+  of when the machines were last listed too. An empty `seen` is no
+  handle at all: rent that can't be dated, never rent that is fresh.
+  It is empty in four states, which the notes tell apart: before a
+  first sample; under rent unread; while the last sample kept is
+  ahead of the clock; and where the last sample kept doesn't read,
+  which no pass of this watch leaves and a history written by other
+  hands, or by a build whose sample is shaped otherwise, does. In the
+  last two `today`, `month` and the twenty `hours` still say the
+  hours kept, under a heartbeat that reads current, and `rate` is
+  null.
   Rent joins no budget, cap, forecast or finding. The agents
   daemon reads `rent` from the collection for a machine's page, and
   reads neither handle, so that page goes on saying the last rate.

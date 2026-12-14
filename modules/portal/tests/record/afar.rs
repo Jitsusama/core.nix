@@ -409,6 +409,27 @@ fn a_talk_the_node_says_none_of_is_said_so_until_the_node_says_any() {
     assert_eq!(ran.stdout, b"", "it wrote a page of no talk");
 }
 
+#[test]
+fn a_node_that_stops_under_the_words_for_no_talk_is_why_until_it_answers_again() {
+    let folder = Folder::of("nothing-stopped");
+    // It says none of the talk and follows nothing; the link is
+    // down at the next ask, said in another machine's words of
+    // two lines; then it says none again, and then some.
+    let down = NO_LINK.replace(": ", ":\n");
+    let answers = Answers {
+        asked: vec![saying(&[]), refusing(&down), saying(&[]), saying(&[TYPED])],
+        before: Vec::new(),
+        followed: vec![saying(&[])],
+    };
+    let mut running = Running::on_a_terminal(afar(&folder, answers), 139);
+    running.until("the node says none of its talk");
+    running.until(NO_LINK);
+    running.until("Run the gate");
+    let none = running.written.iter();
+    let none = none.filter(|row| row.contains("the node says none of its talk"));
+    assert_eq!(none.count(), 2, "said again: {:?}", running.written);
+}
+
 /// What the model thought after e1, e2 as the node says it: an
 /// entry a record's page has no line of.
 const THOUGHT: &str = "\
