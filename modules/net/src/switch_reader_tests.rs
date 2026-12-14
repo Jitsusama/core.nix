@@ -14,23 +14,14 @@ const PASSWORD: &str = "a test password & more";
 /// The hardware address the stand-in switch answers from.
 const MAC: &str = "02:00:00:00:00:30";
 
-fn the_switch(_: &str) -> Option<String> {
-    Some(MAC.to_owned())
-}
-
-fn another_box(_: &str) -> Option<String> {
-    Some("02:00:00:00:00:99".to_owned())
-}
-
-fn none_listed(_: &str) -> Option<String> {
-    None
-}
+/// The hardware address of a box at the switch's address that isn't it.
+const ANOTHER: &str = "02:00:00:00:00:99";
 
 /// At home: the switch's address answers from the hardware address the
 /// switch last served its status from.
 const HOME: Here<'static> = Here {
     known: Some(MAC),
-    there: the_switch,
+    there: |_| Some(MAC.to_owned()),
 };
 
 /// A stand-in switch on a loopback port: it serves the contract's pages
@@ -528,12 +519,12 @@ fn the_password_is_in_no_report() {
 fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
     for (there, why) in [
         (
-            another_box as fn(&str) -> Option<String>,
+            (|_: &str| Some(ANOTHER.to_owned())) as fn(&str) -> Option<String>,
             "its address answers from 02:00:00:00:00:99, not the switch's \
              02:00:00:00:00:30, so its password wasn't sent",
         ),
         (
-            none_listed,
+            |_| None,
             "no hardware address is listed for its address, so its password wasn't sent",
         ),
     ] {
@@ -567,7 +558,7 @@ fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
         let (address, heard) = switch_on_loopback(false);
         let here = Here {
             known: known.as_deref(),
-            there: the_switch,
+            there: |_| Some(MAC.to_owned()),
         };
         let report = super::round(&agent(), &address, Some(PASSWORD), 10, &PATIENCE, &here);
         assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
@@ -580,7 +571,7 @@ fn a_live_session_is_read_whatever_box_the_address_answers_from() {
     let (address, heard) = switch_on_loopback(true);
     let elsewhere = Here {
         known: Some(MAC),
-        there: another_box,
+        there: |_| Some(ANOTHER.to_owned()),
     };
     let report = super::round(
         &agent(),
