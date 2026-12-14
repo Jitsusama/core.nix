@@ -1479,27 +1479,30 @@ def test_return_on_starts_stopped_under_healths_starts_lets_agents_start_again(
         said = json.loads(desktop.as_account(f"mycelium --realm harbour starts {act}"))
         return bool(said["Ok"]["Starts"]["stopped"])
 
-    def at_starts(side: str) -> None:
-        """Open Agents on Health's Starts, once it says how starts stand."""
+    assert stopped("stop"), "the node took no stop on agents' starts"
+    try:
         desktop.in_agents()
         desktop.down_to("Health")
         desktop.step_in()
         desktop.launcher_until(lambda shown: "Starts" in shown["rows"])
         desktop.down_to("Starts")
         # The daemon asks the node how starts stand every few seconds.
-        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == side)
-
-    assert stopped("stop"), "the node took no stop on agents' starts"
-    try:
-        at_starts("stopped")
+        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == "stopped")
         desktop.step_in()
         desktop.launcher_until(
             lambda shown: (shown["selected"] or {}).get("name") == "Starts Stopped"
         )
         desktop.machine.send_key("ret")
         retry(lambda _: not stopped("list"), timeout=dt.timedelta(seconds=30))
-        desktop.close_launcher()
-        at_starts("starting")
+        # The row he pressed is no more, so he stands a step out, on Health, where he came in.
+        desktop.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["agents", "Health"]
+                and (shown["selected"] or {}).get("name") == "Starts"
+                and (shown["selected"] or {}).get("side") == "starting"
+            )
+        )
     finally:
         stopped("resume")
 
