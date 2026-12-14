@@ -204,9 +204,11 @@ describe("a run that lays a look he can answer and ends asking him", () => {
 			ends(`The look says the rest.\n\n${PICK}`, second(67));
 			const before = rang();
 			expect(picks("Not Yet"), "his pick was refused").toBe(true);
+			const picked = rang();
 			ends(`You said not yet, and it still waits.\n\n${PICK}`, second(300));
 
 			expect(before).toEqual([LOOK]);
+			expect(picked).toEqual([LOOK]);
 			expect(rang()).toEqual([LOOK, ask(PICK)]);
 		});
 	});
@@ -242,6 +244,17 @@ describe("a line a look carries", () => {
 			ends(RODE, second(67));
 			ends("Waiting: on the fix, which a peer builds.", second(120));
 			ends(`The fix is in.\n\n${PICK}`, second(180));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("rides no further than a stopped run", () => {
+		session("stopped-riding", ({ lays, ends, stops, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			stops(second(120));
+			ends(`A peer wrote; nothing changes.\n\n${PICK}`, second(180));
 
 			expect(rang()).toEqual([LOOK, ask(PICK)]);
 		});
