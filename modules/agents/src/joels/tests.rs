@@ -343,15 +343,27 @@ fn a_to_do_said_elsewhere_counts_by_a_sessions_own_address_and_none_it_lists_aft
         (json!([7, "SKIFF1"]), "", false),
         (json!(["A_B", "SKIFF1"]), "", false),
         (json!(["P", "GANNET"]), "P", true),
+        // What reads as a first and is none: a record's key "0", a bare
+        // text, an empty list and no list at all.
+        (json!({"0": "SKIFF1"}), "", false),
+        (json!("SKIFF1"), "", false),
+        (json!([]), "", false),
+        (Value::Null, "", false),
     ];
-    for (addresses, own, wanted) in listings {
+    for (addresses, first, wanted) in listings {
         let record = json!({"presence": {"wants": {"kind": "action"},
             "addresses": addresses}});
         let presence = &record["presence"];
         assert_eq!(
             Session(&record).address(),
-            own,
+            first,
             "the case itself: the address {presence} goes by as its own"
+        );
+        assert_eq!(
+            own(presence),
+            Session(&record).address(),
+            "a presence's own address is read here as its session's is, which \
+             {presence} was read otherwise than"
         );
         assert_eq!(
             asks_joel(Some(presence), &can),
@@ -540,9 +552,9 @@ fn a_secret_asked_for_is_never_joels_here_whoever_asks_it() {
     let wants = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
         "since": "2026-12-04T21:00:00Z", "said": "a secret for gh",
         "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
-    let own = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
+    let leading = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
     assert!(
-        !asks_joel(Some(&own), &can(&["P", "QEST-A"])),
+        !asks_joel(Some(&leading), &can(&["P", "QEST-A"])),
         "an orchestrator's own, with something he can do now, still isn't asked here"
     );
     let led = json!({"wants": wants, "addresses": ["P"], "orchestratedBy": "O"});
