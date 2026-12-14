@@ -19,7 +19,7 @@ const STRICT: &str = "that hold was started strict";
 
 /// A start asked now by `by`, as the book keeps one, with `more` of
 /// its keys.
-fn asked_now(by: &Value, more: &Value) -> Value {
+pub(super) fn asked_now(by: &Value, more: &Value) -> Value {
     asked_at(jiff::Timestamp::now().as_millisecond(), by, more)
 }
 

@@ -5071,7 +5071,23 @@ holds a presence of, by its id, and the machine and hold that
 session names. A session is kept on the newest start of the hold it
 names, where the book holds one, as that start's `session`: a list
 of ids, the newest named first, eight at the most, since a program
-held may begin a session anew without leaving its hold. Where the
+held may begin a session anew without leaving its hold. The hold a
+session named first is the one it is kept on: a start of another
+hold it names later keeps it only where that start says `carried`,
+`resumes` or `reopens` of it, since a presence is its writer's word
+and those three are the book's own. A later naming no start keeps
+is said in the log once of each session while the node holds its
+presence, SESSION being its id in quotes with each control
+character escaped: `the session SESSION names MACHINE's hold HELD,
+and this node's book of starts keeps it on a start of MACHINE's hold
+HELD, which it named before, and on no start of MACHINE's hold HELD,
+whose newest start doesn't say it brought SESSION in or back.
+Nothing was changed: SESSION is found by the starts that keep it
+and by those of the hold it is asked in. This is said once of each
+session while this node holds its presence.` A presence whose
+process has gone, and that doesn't say it is parked, names no hold
+to the book, since whatever has its number by then is another's.
+Where the
 start keeps eight, the session takes the place of one of them the
 node holds no presence of at that judgement, the one named longest
 ago among those. A start that began strict lets go of none, in the

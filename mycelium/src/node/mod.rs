@@ -11162,7 +11162,7 @@ impl<S: Store> Shared<S> {
         let claims = || first.iter().filter_map(First::claim);
         // Before the book names them, so a line it kept past its bound
         // for a hold that has since gone names nothing.
-        self.tell_book(&first, &held);
+        self.tell_book(&first, &reading.presences, &held);
         // A hold two sessions claim is named by neither, since the book
         // can't say which of them it started.
         let book = (
