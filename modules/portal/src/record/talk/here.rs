@@ -14,11 +14,16 @@
 //! stretch is those found in the piece of the log before it.
 //!
 //! A long session's log holds only what its model still saw when
-//! pi started it, and names the log it carried on from, so the
-//! walk goes on into that one from its end, as far back as the
-//! search across cells follows them (`wrote::ROLLED`).
+//! the harness rolled it over: the entries it carried from the
+//! log before, each made to follow the one before it and the
+//! first to follow none, then a record that names that log and
+//! the entry its talk had come to. So where the walk comes to a
+//! first entry in a log whose record it has met, it goes on in
+//! the log before from the entry the record names, and passes
+//! over what was carried, which it has given. It follows logs as
+//! far back as the search across cells does (`wrote::ROLLED`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -90,11 +95,13 @@ pub struct Here {
     /// The logs walked back through before it.
     walked: Vec<PathBuf>,
     /// The session whose log the one walked says it carried on
-    /// from, once the walk has come by where it says so.
-    rolled: Option<String>,
+    /// from, and the entry that log's talk had come to, once the
+    /// walk has come by where it says so.
+    rolled: Option<(String, String)>,
+    /// The entries walked that a log carried from the one before,
+    /// which holds each again.
+    carried: HashSet<String>,
     owed: Owed,
-    /// Whether a log the walk was owed couldn't be had.
-    missing: bool,
     /// The session's newest log, and where it was read to.
     newest: PathBuf,
     end: u64,
@@ -135,8 +142,8 @@ impl Here {
             to,
             walked: Vec::new(),
             rolled: None,
+            carried: HashSet::new(),
             owed: Owed::Before,
-            missing: false,
             newest,
             end: from + lines.len() as u64,
             last: None,
@@ -171,7 +178,10 @@ impl Here {
     ///
     /// # Errors
     ///
-    /// The newest log can't be read on or was cut short.
+    /// The newest log can't be read on or was cut short. A read
+    /// that fails partway mends itself: the next finds an entry
+    /// that doesn't follow the last it kept, and gives the talk
+    /// anew.
     pub fn gained(&mut self) -> io::Result<Gained> {
         let (mut entries, mut anew) = (Vec::new(), false);
         let last = &mut self.last;
@@ -198,9 +208,9 @@ impl Here {
         let more = self.to > 0 || self.rolled.is_some();
         match self.owed {
             Owed::Nothing => Before::Nothing,
-            _ if self.missing => Before::Missing,
             _ if more => Before::More,
-            // An entry named that no log holds is talk it lacks.
+            // An entry named that no log here holds, or none that
+            // is followed so far back, is talk it lacks.
             Owed::Entry(_) => Before::Missing,
             Owed::Before => Before::Nothing,
         }
@@ -208,22 +218,23 @@ impl Here {
 
     /// Goes on into the log the one walked carried on from, and
     /// says whether it did. One met before is a ring of logs,
-    /// followed once round; one that isn't here, can't be opened
-    /// or is further back than logs are followed holds talk that
-    /// is missing.
+    /// followed once round, where the talk is taken to start; one
+    /// that isn't here, can't be opened or is further back than
+    /// logs are followed leaves the entry owed in no log.
     fn older(&mut self) -> bool {
-        let Some(older) = self.rolled.take().map(|session| self.by.get(&session)) else {
+        let Some((session, _)) = self.rolled.take() else {
             return false;
         };
+        let older = self.by.get(&session);
         let met = |older: &&PathBuf| **older == self.log || self.walked.contains(older);
         if older.is_some_and(|older| met(&older)) {
+            self.owed = Owed::Nothing;
             return false;
         }
         let older = older.filter(|_| self.walked.len() < wrote::ROLLED);
         let length = |older: &PathBuf| wrote::opened(older).and_then(|log| log.metadata());
         let Some((older, length)) = older.and_then(|older| Some((older, length(older).ok()?)))
         else {
-            self.missing = true;
             return false;
         };
         let walked = std::mem::replace(&mut self.log, older.clone());
@@ -241,7 +252,7 @@ impl Here {
         let (mut newest, mut held, mut rolled) = (None, Vec::new(), None);
         for line in lines.split(|byte| *byte == b'\n') {
             let line = String::from_utf8_lossy(line);
-            rolled = wrote::rolled_from(&line).or(rolled);
+            rolled = rolled_at(&line).or(rolled);
             if let Some(entry) = Entry::of(&line, newest.as_deref()) {
                 newest = Some(entry.id.clone());
                 // The first of them was given none to follow:
@@ -264,18 +275,36 @@ impl Here {
             if !owed {
                 continue;
             }
-            self.owed = match &entry.follows {
-                Some(follows) => Owed::Entry(follows.clone()),
-                None if unsaid => Owed::Before,
-                None => Owed::Nothing,
+            self.owed = match (&entry.follows, &self.rolled) {
+                (Some(follows), _) => Owed::Entry(follows.clone()),
+                (None, _) if unsaid => Owed::Before,
+                // The first a log carried: the talk goes on in the
+                // log before, from the entry it had come to.
+                (None, Some((_, leaf))) => Owed::Entry(leaf.clone()),
+                (None, None) => Owed::Nothing,
             };
-            if !entry.parts.is_empty() {
+            // An entry carried is met again in the log before.
+            let given = self.carried.contains(&entry.id);
+            if self.rolled.is_some() {
+                self.carried.insert(entry.id.clone());
+            }
+            if !given && !entry.parts.is_empty() {
                 entries.push(entry);
             }
         }
         entries.reverse();
         (newest, entries)
     }
+}
+
+/// The session a rollover's record says its log carried on from,
+/// and the entry that log's talk had come to, where `line` is such
+/// a record: the harness takes one that names no entry for none.
+fn rolled_at(line: &str) -> Option<(String, String)> {
+    let session = wrote::rolled_from(line)?;
+    let record: Value = serde_json::from_str(line).ok()?;
+    let leaf = record["data"]["parentLeaf"].as_str()?;
+    Some((session, leaf.to_owned()))
 }
 
 /// Whether the entry `line` is says nothing of what it follows.
@@ -323,7 +352,7 @@ mod tests {
 
     use super::*;
     use crate::record::talk::Part;
-    use crate::wrote::{Folder, add, replied, rolled, typed};
+    use crate::wrote::{Folder, add, replied, typed};
 
     const LOG: &str = "--src--/2026-12-09T10-00-00-000Z_s1.jsonl";
 
@@ -338,6 +367,33 @@ mod tests {
         let mut entry = typed(id, &words(id));
         entry["parentId"] = json!(follows);
         entry
+    }
+
+    /// The record of a rollover from the log at `parent`, whose
+    /// talk had come to the entry `leaf`, said after `follows`.
+    fn record(id: &str, follows: &str, parent: &str, leaf: &str) -> Value {
+        let data = json!({"parentSession": parent, "parentLeaf": leaf, "dropped": 1});
+        json!({"type": "custom", "id": id, "parentId": follows,
+            "customType": "session-rollover", "data": data})
+    }
+
+    /// Writes the log `named` as the harness does one it rolled
+    /// over to from the log at `parent`: what it `carried`, each
+    /// made to follow the one before and the first none, then the
+    /// rollover's record, which names the last carried as the
+    /// entry the talk had come to and is `r` and that entry's id.
+    fn rolled_over(folder: &Folder, named: &str, parent: &str, carried: &[Value]) -> PathBuf {
+        let mut before = Value::Null;
+        let mut wrote = Vec::new();
+        for entry in carried {
+            let mut entry = entry.clone();
+            entry["parentId"] = before;
+            before = entry["id"].clone();
+            wrote.push(entry);
+        }
+        let leaf = before.as_str().expect("a log carries an entry");
+        wrote.push(record(&format!("r{leaf}"), leaf, parent, leaf));
+        folder.fork(named, Some(parent), &wrote)
     }
 
     /// Every stretch of the talk of `session` under `folder`, as
@@ -476,24 +532,40 @@ mod tests {
             format!("--src--/2026-12-{day:02}T10-00-00-000Z_{session}.jsonl")
         };
         let at = |named: &str| folder.0.join(named).to_string_lossy().into_owned();
+        let state = |id: &str| json!({"type": "custom", "id": id, "customType": "standing"});
+        let said = |id: &str| typed(id, &words(id));
         let (first, second, third) = (log(8, "s1"), log(9, "s2"), log(10, "s3"));
-        folder.log(&first, None, &[typed("e1", "One"), after("e1", "e2")]);
-        // A log rolled over to starts with what the model still saw
-        // of the one before, each entry by the id it had there.
-        let path = folder.log(&second, Some(&at(&first)), &[after("e1", "e2")]);
-        add(&path, &[after("e2", "e3")]);
-        let path = folder.log(&third, Some(&at(&second)), &[after("e2", "e3")]);
+        let mut began = state("m1");
+        began["parentId"] = Value::Null;
+        let talk = [after("m1", "e1"), after("e1", "e2"), after("e2", "e3")];
+        let path = folder.log(&first, None, &[began]);
+        add(&path, &talk);
         add(&path, &[after("e3", "e4")]);
+        // A log rolled over to carries the state and what the model
+        // still saw of the one before, each by the id it had there.
+        let carried = [state("m1"), said("e3"), said("e4")];
+        let path = rolled_over(&folder, &second, &at(&first), &carried);
+        add(&path, &[after("re4", "e5"), after("e5", "e6")]);
+        let carried = [state("m1"), said("e5"), said("e6")];
+        let path = rolled_over(&folder, &third, &at(&second), &carried);
+        add(&path, &[after("re6", "e7")]);
         let all = |session: &str| all(&folder, session);
-        let whole = ("e1 e2 e3 e4".to_owned(), Before::Nothing);
+        let whole = ("e1 e2 e3 e4 e5 e6 e7".to_owned(), Before::Nothing);
         assert_eq!(all("s3"), whole, "each entry once, the oldest first");
+        let (mut here, newest) = Here::of(&folder.0, "s3").expect("the log is read");
+        assert_eq!(ids(&newest), (vec!["e5", "e6", "e7"], Before::More));
+        assert_eq!(ids(&earlier(&mut here)), (vec!["e3", "e4"], Before::More));
+        assert_eq!(
+            ids(&earlier(&mut here)),
+            (vec!["e1", "e2"], Before::Nothing)
+        );
         // A log before it that is gone is talk that is missing,
-        // after what the next one kept of it.
+        // after what the next one carried of it.
         fs::remove_file(folder.0.join(&second)).expect("a log is swept");
-        assert_eq!(all("s3"), ("e3 e4".to_owned(), Before::Missing));
+        assert_eq!(all("s3"), ("e5 e6 e7".to_owned(), Before::Missing));
         // One that says it rolled over from itself is read once.
         let own = log(11, "s4");
-        folder.log(&own, Some(&at(&own)), &[typed("e1", "Round")]);
+        rolled_over(&folder, &own, &at(&own), &[said("e1")]);
         assert_eq!(all("s4"), ("e1".to_owned(), Before::Nothing), "a ring");
         // A log that records two rollovers carried on by the last,
         // read a piece at a time or whole.
@@ -501,14 +573,28 @@ mod tests {
         let from = folder.log(&log(13, "s6"), None, &[typed("e1", "One")]);
         add(&from, &[after("e1", "e2")]);
         let twice = log(14, "s7");
-        let path = folder.log(&twice, Some(&at(&log(12, "s5"))), &[after("e2", "e3")]);
-        let last = rolled("r2", &at(&log(13, "s6")));
-        add(&path, &[after("e3", "e4"), last, after("e4", "e5")]);
-        let whole = ("e1 e2 e3 e4 e5".to_owned(), Before::Nothing);
+        let path = rolled_over(&folder, &twice, &at(&log(12, "s5")), &[said("a1")]);
+        let last = record("r2", "e4", &at(&log(13, "s6")), "e2");
+        let talk = [
+            after("ra1", "e3"),
+            after("e3", "e4"),
+            last,
+            after("r2", "e5"),
+        ];
+        add(&path, &talk);
+        let whole = ("e1 e2 a1 e3 e4 e5".to_owned(), Before::Nothing);
         assert_eq!(all("s7"), whole, "the last rollover, by pieces");
         let (mut here, _) = Here::of(&folder.0, "s7").expect("the log is read");
         let before = earlier(&mut here);
         assert_eq!(ids(&before), (vec!["e1", "e2"], Before::Nothing), "whole");
+        // A record that names no entry is none, as the harness has
+        // it, and a log's first entry then starts its talk.
+        let mut bare = record("r1", "e1", &at(&log(13, "s6")), "e2");
+        bare["data"] = json!({"parentSession": at(&log(13, "s6"))});
+        let mut began = said("e1");
+        began["parentId"] = Value::Null;
+        folder.log(&log(18, "s9"), None, &[began, bare]);
+        assert_eq!(all("s9"), ("e1".to_owned(), Before::Nothing), "no record");
         // An entry that follows one no log holds lacks that talk.
         folder.log(&log(15, "s8"), None, &[after("x1", "e1")]);
         assert_eq!(
@@ -516,21 +602,19 @@ mod tests {
             ("e1".to_owned(), Before::Missing),
             "none holds it"
         );
-        // So does one that names none, rolled over from a log gone.
-        let gone = at(&log(17, "s0"));
-        folder.log(&log(16, "s9"), Some(&gone), &[typed("e1", "One")]);
-        assert_eq!(all("s9"), ("e1".to_owned(), Before::Missing), "a log gone");
         // Logs further back than are followed are talk it lacks.
-        let mut parent = None;
-        for day in 0..=wrote::ROLLED + 1 {
-            let named = format!("--src--/2026-11-{:02}T10-00-00-000Z_f{day}.jsonl", day + 1);
-            let wrote = [after(&format!("e{day}"), &format!("e{}", day + 1))];
-            folder.log(&named, parent.as_deref(), &wrote);
-            parent = Some(at(&named));
+        let named =
+            |day: usize| format!("--src--/2026-11-{:02}T10-00-00-000Z_f{day}.jsonl", day + 1);
+        folder.log(&named(0), None, &[said("e0")]);
+        for day in 1..=wrote::ROLLED + 1 {
+            let carried = [said(&format!("e{}", day - 1))];
+            let path = rolled_over(&folder, &named(day), &at(&named(day - 1)), &carried);
+            let follows = format!("re{}", day - 1);
+            add(&path, &[after(&follows, &format!("e{day}"))]);
         }
         let (ids, before) = all(&format!("f{}", wrote::ROLLED + 1));
         assert_eq!(before, Before::Missing, "a tenth log back");
-        assert_eq!(ids.split(' ').count(), wrote::ROLLED + 1, "those followed");
+        assert_eq!(ids.split(' ').count(), wrote::ROLLED + 2, "those followed");
     }
 
     #[test]
