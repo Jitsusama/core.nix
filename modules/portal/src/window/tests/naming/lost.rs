@@ -10,8 +10,11 @@ const AGAIN: &str = "joining it again";
 
 /// Has the join shown be one that has run a while, as one lost has.
 fn ran_a_while(opened: &mut Opened) {
-    let long = Instant::now() - Duration::from_secs(10);
-    opened.window.rejoins.made(long);
+    let long = Instant::now().checked_sub(Duration::from_secs(10));
+    opened
+        .window
+        .rejoins
+        .made(long.expect("a clock ten seconds old"));
 }
 
 /// A window on the gate alone, whose join has run a while and ends
@@ -48,9 +51,9 @@ fn lets_the_gate_go() -> Heard {
 
 /// Holds the window to having ended as a join that ended with
 /// `code` ends one.
-fn went_with(ended: Option<Ended>, code: i32) {
+fn went_with(ended: Option<&Ended>, code: i32) {
     assert!(
-        matches!(ended, Some(Ended::Went { code: Some(ended), .. }) if ended == code),
+        matches!(ended, Some(Ended::Went { code: Some(ended), .. }) if *ended == code),
         "the window didn't end as its join did: {ended:?}"
     );
 }
@@ -135,7 +138,7 @@ fn a_join_that_had_run_and_failed_is_made_again_for_a_minute_before_the_window_e
     // The while has passed with no join that lasted: the window
     // ends as the join lost did, and not as the last one tried.
     let passed = Instant::now() + Duration::from_secs(60);
-    went_with(woken_at(&mut opened, passed), 69);
+    went_with(woken_at(&mut opened, passed).as_ref(), 69);
     let never = journalled(&heard);
     assert!(
         never.contains(" its join wasn't made again after ")
@@ -198,7 +201,7 @@ fn a_join_lost_whose_cell_the_node_holds_no_more_ends_the_window_as_it_did() {
     its_join_is_lost(&mut opened, "Gate on a Room");
     node_tells(&mut opened, lets_the_gate_go());
     let soon = Instant::now() + Duration::from_secs(1);
-    went_with(woken_at(&mut opened, soon), 0);
+    went_with(woken_at(&mut opened, soon).as_ref(), 0);
     assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
     let (lost, never) = (journalled(&heard), journalled(&heard));
     assert!(
@@ -216,5 +219,6 @@ fn a_join_lost_whose_cell_the_node_holds_no_more_ends_the_window_as_it_did() {
     let ended = woken_at(&mut opened, soon);
     assert_eq!(ended, None, "the wait ran out as the node came back");
     opened.window.clock = || NOW + 300;
-    went_with(woken_at(&mut opened, soon + Duration::from_secs(1)), 1);
+    let late = soon + Duration::from_secs(1);
+    went_with(woken_at(&mut opened, late).as_ref(), 1);
 }
