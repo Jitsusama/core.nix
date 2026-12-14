@@ -3394,7 +3394,7 @@ the one with the least headroom and each within 0.05 above it, so the
 machine chosen may be the one with the least headroom of those and its
 `chance` one in as many as that draw was among. A machine has room of
 every kind while it is neither over nor saturated, no taint it carries
-would rather not have the work, its headroom before this start is 1.0
+would rather not have the work, its headroom before this start is 2.0
 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is available
 and of its processors idle (`KEEPS_PART`), and fewer than four starts
 this node placed on it are ones its room doesn't yet show
