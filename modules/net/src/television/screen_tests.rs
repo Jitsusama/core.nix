@@ -128,9 +128,10 @@ fn an_ask_that_breaks_leaves_its_shares_apps_unsaid() {
         Ok(Some(app(id, "An App", false, false)))
     });
     let broke = |id: &str| (id.to_owned(), "an ask broke off".to_owned());
+    // Each share takes every fourth id, so the one that broke at 3 held 7.
     assert_eq!(
         (sweep.apps.len(), sweep.unsure),
-        (6, vec![broke("3"), broke("4")]),
+        (6, vec![broke("3"), broke("7")]),
         "a share whose ask broke wasn't said as unsaid"
     );
 }
@@ -398,55 +399,56 @@ fn a_look_failing_whole_at_a_doubling_spends_none_of_its_sweeps() {
         })
     });
     let mut swept = Vec::new();
-    for minute in 1..=RESWEEP + 1 {
+    let mut failing = 0;
+    for minute in 1..=RESWEEP + 3 {
         // How many asks a silent minute starts depends on which share
         // fails first, so it's held to what follows it, not counted.
-        let silent_now = minute == 4;
+        let silent_now = (4..=6).contains(&minute);
         silent.store(silent_now, Ordering::Relaxed);
-        screens.look(&mut [on()], false, |_, last| looked(&ids, last, AMPLE, ask));
+        let said = screens.look(&mut [on()], false, |_, last| looked(&ids, last, AMPLE, ask));
+        failing += said
+            .iter()
+            .filter(|line| line.contains("couldn't be"))
+            .count();
         if taken(&asked).len() == ids.len() && !silent_now {
             swept.push(minute);
         }
     }
+    // Three silent minutes at a doubling neither spend that sweep nor move
+    // the count, and the failure is said once, not each minute.
     assert_eq!(
-        swept,
-        [1, 2, 5, 9, 17, 33, RESWEEP + 1],
-        "a look failing whole at a doubling spent that sweep"
+        (swept.as_slice(), failing),
+        (&[1, 2, 7, 11, 19, 35, RESWEEP + 3][..], 1),
+        "looks failing whole at a doubling spent that sweep, or said so each minute"
     );
 }
 
 #[test]
-fn a_doubling_sweep_asks_what_it_held_first() {
-    // Eight asks go two to a share, each share in turn, so the asks held
-    // going first share one: `b` then `h`, where in the TV's own order
-    // `b` would follow `a` and `h` follow `g`.
+fn a_slow_tv_carries_a_cut_short_sweep_on_at_the_next_doubling() {
+    // A TV so slow each share starts one ask before the bound: the first
+    // sweep reaches a to d and holds e to h, and the doubling sweep the
+    // next minute asks those first in time, so two looks ask every app.
     let ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
     let asked = Mutex::new(Vec::new());
-    let last = Screen {
-        installed: Some(vec!["b".to_owned(), "h".to_owned()]),
-        ..Screen::default()
-    };
-    let screen = looked(&ids, &last, AMPLE, |id| {
-        asked
-            .lock()
-            .expect("held")
-            .push((thread::current().id(), id));
+    let ask = |id: &'static str| -> Result<Option<App>, String> {
+        asked.lock().expect("held").push(id);
+        thread::sleep(Duration::from_millis(500));
         Ok((id == "h").then(|| app(id, "H", false, false)))
-    });
-    let asked = asked.into_inner().expect("held");
-    let by_b: Vec<&str> = asked
-        .iter()
-        .filter(|(by, _)| asked.iter().any(|(one, id)| one == by && *id == "b"))
-        .map(|(_, id)| *id)
-        .collect();
+    };
+    let within = Duration::from_millis(250);
+    let first = looked(&ids, &Screen::default(), within, ask).expect("the TV answered");
+    let first_asked = taken(&asked);
+    let then = looked(&ids, &first, within, ask).expect("the TV answered");
     assert_eq!(
-        by_b,
-        ["b", "h"],
-        "a doubling sweep didn't ask what it held first: {asked:?}"
+        (first_asked, taken(&asked)),
+        (vec!["a", "b", "c", "d"], vec!["e", "f", "g", "h"]),
+        "the doubling sweep didn't ask what the first left first"
     );
+    // What it keeps is in the TV's order, though h was asked before a.
+    let kept: Vec<String> = ["a", "b", "c", "d", "h"].map(str::to_owned).into();
     assert_eq!(
-        screen.map(|screen| screen.installed),
-        Ok(Some(vec!["h".to_owned()])),
+        then.installed,
+        Some(kept),
         "what the sweep found wasn't kept in the TV's order"
     );
 }
