@@ -386,15 +386,22 @@ passes M1 and M2 through could still forge it: that costs pairing anew
 with the code on the accessory's screen, and reaches nothing. Every
 other miss keeps the pairing and fails by what kept it, offering what
 could change the outcome. `forget`, asked again, is offered where the
-accessory was busy or backing off, or its answer to forgetting was
-lost, which the next ask settles. `forget here`, which forgets it here
-alone, is offered where the accessory couldn't be asked, wouldn't be
-asked, refused to forget (by HAP's error or an HTTP status), or
-couldn't prove itself, since one reset on its own screen signs with a
-new key; withholding it there would stop no impostor, which is offered
-it by going silent. Nothing is offered where what answered isn't
-HomeKit, or net's own keys failed. A pairing that merely can't be
-opened now, systemd-creds not answering, is never deleted.
+accessory broke off, put the ask off (HAP's busy or back-off, or HTTP
+429 or a 5xx, at verify or at remove-pairing), or its answer to
+forgetting was lost, which the next ask settles. `forget here`, which
+forgets it here alone, is offered where the accessory couldn't be
+asked, wouldn't be asked (HAP's too many tries among them, since it
+takes none until it's reset), refused to forget (by HAP's error or an
+HTTP status), or couldn't prove itself, since one reset on its own
+screen signs with a new key; withholding it there would stop no
+impostor, which is offered it by going silent. It's offered too where
+the key net keeps won't open, which pairing anew mends. Nothing is
+offered where what answered isn't HomeKit, or a key net draws afresh
+failed. An HTTP status other than 200 is read for HAP's error in its
+body first, and said with the path it answered. A refusal at
+remove-pairing comes after the accessory proved itself, and is said
+so. A pairing that merely can't be opened now, systemd-creds not
+answering, is never deleted.
 They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 (`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
 (`device`, `temperature_c`,

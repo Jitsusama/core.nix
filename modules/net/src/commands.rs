@@ -97,16 +97,13 @@ fn pair() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,
-        "the code isn't its own, or it's paired with an Apple home",
+        "the code isn't its own, it's paired elsewhere, or it takes no more tries",
     )
     .exit(
         Exit::Unavailable,
         "it didn't answer as a HomeKit accessory, or there's no record yet",
     )
-    .exit(
-        Exit::TryAgain,
-        "it broke off, or waits after too many tries",
-    )
+    .exit(Exit::TryAgain, "it broke off, or put the ask off")
     .exit(Exit::Failed, "the pairing couldn't be kept")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
