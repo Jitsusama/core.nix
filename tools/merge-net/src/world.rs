@@ -2350,6 +2350,50 @@ mod tests {
     }
 
     #[test]
+    fn only_a_check_that_passes_inside_a_minute_asks_for_fewer_cores() {
+        assert_eq!(cores_asked(Some(59)), Some("2"));
+        assert_eq!(cores_asked(Some(0)), Some("2"));
+        assert_eq!(
+            cores_asked(Some(60)),
+            None,
+            "a minute's check keeps the door's count"
+        );
+        assert_eq!(cores_asked(Some(2275)), None);
+        assert_eq!(
+            cores_asked(None),
+            None,
+            "no pass kept says nothing of how long it takes"
+        );
+    }
+
+    #[test]
+    fn how_long_a_check_took_is_read_once_for_each_commit() {
+        let (net, root) = a_net("took", &json!([]));
+        let state = crate::state::State::at(net.state.clone());
+        let log = state.log("aaaa", "vm-a", 1);
+        let passed = |seconds| {
+            state
+                .record("aaaa", "vm-a", crate::state::Ran::Passed, Some(0), &log, seconds)
+                .unwrap();
+        };
+        passed(40);
+        assert_eq!(net.took("bbbb", "vm-a"), Some(40));
+        assert_eq!(net.took("bbbb", "vm-b"), None, "vm-b never passed");
+        passed(900);
+        assert_eq!(
+            net.took("bbbb", "vm-a"),
+            Some(40),
+            "a round reads its checks' lengths once, not for each of them"
+        );
+        assert_eq!(
+            net.took("cccc", "vm-a"),
+            Some(900),
+            "the next commit's round reads them again"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_search_builds_only_the_subtests_it_was_narrowed_to() {
         let flake = "github:o/core/abc";
         assert_eq!(
