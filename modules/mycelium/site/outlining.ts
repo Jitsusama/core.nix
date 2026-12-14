@@ -107,16 +107,27 @@ class Outlining {
 
   /**
    * The cell picked by its mark while it stands alone under its group's line: none once its
-   * group is opened, which lists it with the rest, nor while a name is found, nor once it
-   * stands for it no more.
+   * group is opened, which lists it with the rest, nor while a name is found.
    */
   #lone(): { readonly id: string; readonly fold: string } | null {
     const [picked, drawn] = [this.#picked, this.#drawn];
     if (picked === null || drawn === undefined || drawn.query.trim() !== "") {
       return null;
     }
-    const held = foldOf(drawn.web, picked.id.slice(2))?.fold === picked.fold;
-    return held && !this.#unfolded.has(picked.fold) ? picked : null;
+    return this.#unfolded.has(picked.fold) ? null : picked;
+  }
+
+  /**
+   * The picked cell in the group `drawn` lists it in, which a reading may have moved it to,
+   * so what lets it go follows it there; none once no group lists it.
+   */
+  #followed(drawn: Drawn): { readonly id: string; readonly fold: string } | null {
+    const picked = this.#picked;
+    if (picked === null) {
+      return null;
+    }
+    const at = foldOf(drawn.web, picked.id.slice(2));
+    return at === undefined ? null : { id: picked.id, fold: at.fold };
   }
 
   /**
@@ -174,6 +185,7 @@ class Outlining {
    */
   draw(drawn: Drawn, marking: Marking = AS_IT_STANDS): void {
     this.#drawn = drawn;
+    this.#picked = this.#followed(drawn);
     this.walk.redraw(marking);
   }
 
