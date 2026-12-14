@@ -24,8 +24,13 @@ session's own words as the node hands them on, so `of` tells apart
 sessions that say different ones and no more: one that says another's
 address and name is read as that one. A record that says it is of a
 to-do a session on another machine said, and each of its acts' asks says
-the same `of`. A record without it is the folder's own, and so is an ask
-without it; an ask whose `of` is empty or no text is refused `changed`.
+the same `of`, beside `said`: what the to-do says as the record is told.
+
+A record without `of` is the folder's own, or is of a to-do whose session
+gives no address of an address's shape (at most twelve letters and
+digits, which a session that goes by its id alone doesn't give) or no
+name. That one is listed and has no `acts`: his word on it could be
+bound to nobody.
 
 ## Acts
 
@@ -35,16 +40,30 @@ error ([`src/acts.rs`][acts]).
 
 - With no `of`, the act is on the folder's to-do and is kept in
   `mission/settled.json`, whatever the key is told as at that moment.
-- With `of`, the act is on the to-do that one says. It is kept in the
-  daemon's memory alone, never in a file, and told only of that one's
-  to-do, until the daemon starts again. Its session is told nothing yet.
-- `changed` refuses an act whose `of` is no longer who says the to-do
-  under its key, as when the folder took the key since the row was drawn:
-  nothing is kept, and the act wants pressing again on the row as it
-  reads now.
-- `unknown-item` is a key the daemon tells no to-do of, `bad-act` an act
-  that is neither, and `refused` nowhere to keep his word or a file
-  that couldn't be written, in the system's words.
+  Where a session on another machine says that key just then, the
+  journal is told, once a run.
+- With `of` and `said`, as the record's ask gives both, the act is on
+  the to-do that one says, as it says it now. It is kept in the daemon's
+  memory alone, never in a file, until the daemon starts again, and told
+  only of that one's to-do and only of that saying of it: its session
+  counts each time it says the to-do anew (`item.said`), and one said
+  anew waits on him again. Its session is told nothing yet.
+
+An act that can't be kept keeps nothing and is refused, by the first of
+these that holds:
+
+1. `unknown-item`: the daemon tells no to-do under the key by now.
+2. `bad-ask`, of an act with `of`: its `of` or its `said` is missing,
+   empty or no text. No press mends it, so the journal is told too, once
+   a run: what sends an act sends both as the record gives them.
+3. `changed`, of an act with `of`: another says the to-do under the key
+   by now, the folder among them, or the to-do says something else than
+   the row did. The act wants pressing again on the row as it reads now.
+4. `refused`, of an act with no `of`: the daemon was given no file to
+   keep his word in.
+5. `bad-act`: the act is neither `done` nor `notNow`.
+6. `refused`, of an act with no `of`: `settled.json` holds no object, or
+   couldn't be read or written, the latter two in the system's words.
 
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.

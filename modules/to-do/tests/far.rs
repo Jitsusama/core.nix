@@ -5,7 +5,9 @@
 //! key the folder says left the folder's, each gone once its session
 //! says it no more, and what is found of one and his word on one in no
 //! file and never standing for a to-do of the folder's that takes its
-//! key, an act on the far one he was shown refused once it has.
+//! key, an act on the far one he was shown refused once it has, his
+//! done on one holding for that saying of it alone, and one whose
+//! session goes by no address offered no act.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -387,5 +389,64 @@ fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
              its first 16 aren't listed"
         ),
         "the journal is told, at warning: {lines:?}"
+    );
+}
+
+// His done is on one saying of a to-do: its session counts each time it
+// says the to-do anew, and one raised again waits on him again. A to-do
+// of a session that goes by no address of an address's shape is listed,
+// but his word on it could be bound to nobody, so it offers no act.
+#[test]
+fn his_done_is_on_one_saying_and_a_session_nobody_can_name_offers_no_act() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let again = |count: u64| {
+        let more = json!({"done": "person", "ready": true, "said": count});
+        elsewhere(&json!([said("again", &more)]))
+    };
+    says.send(again(1)).expect("the stand-in node runs");
+    let daemon = following(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let state = |held: &BTreeMap<String, Value>| {
+        let record = held.get("to-do:QEST-F:again");
+        record.map_or(Value::Null, |record| record["state"].clone())
+    };
+    told(&mut client, &mut held, |held| state(held) == "now");
+    let done = ask_of(&held, "again", "done", 2);
+    assert_eq!(
+        done["said"].as_str().map(|said| said.contains("again")),
+        Some(true),
+        "its act's ask says what the to-do says: {done}"
+    );
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(
+        answer["done"], true,
+        "his done on its first saying: {answer}"
+    );
+    told(&mut client, &mut held, |held| state(held) == "done");
+    says.send(again(2)).expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| state(held) == "now");
+    assert_eq!(
+        held["to-do:QEST-F:again"].get("joel"),
+        None,
+        "said anew by its session, it waits on him again"
+    );
+    let mut nameless = again(2);
+    nameless[0]["address"] = json!("a-session-id-and-no-address");
+    says.send(nameless).expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:again"].get("of").is_none()
+    });
+    let record = &held["to-do:QEST-F:again"];
+    assert_eq!(
+        (
+            record.get("acts"),
+            &record["item"]["owner"]["address"],
+            &record["state"]
+        ),
+        (None, &json!(""), &json!("now")),
+        "one whose session goes by no address is listed and offers no act: {record}"
     );
 }
