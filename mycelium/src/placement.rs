@@ -5638,21 +5638,26 @@ pub(crate) mod tests {
             Some("wren"),
             "and take the machine with the most room, as placing did then"
         );
+        assert!(
+            Weights::STARTING.keeps > Some(CPU_WEIGHT + MEMORY_WEIGHT + DISK_WEIGHT),
+            "the starting weights keep more than an idle machine weighs, so they fill none"
+        );
         assert_eq!(
             chosen(&Weights::STARTING).as_deref(),
-            Some("tern"),
-            "where the starting weights take the tightest that keeps 2.0, and pass skiff, \
-             which keeps less"
-        );
-        let asking = Weights {
-            keeps: Some(2.1),
-            ..Weights::STARTING
-        };
-        assert_eq!(
-            chosen(&asking).as_deref(),
             Some("wren"),
-            "and weights that ask more kept pass over a machine keeping less"
+            "so they take the machine with the most headroom too, though each costs money"
         );
+        for (keeps, takes) in [(2.0, "tern"), (2.1, "wren")] {
+            let asking = Weights {
+                keeps: Some(keeps),
+                ..Weights::STARTING
+            };
+            assert_eq!(
+                chosen(&asking).as_deref(),
+                Some(takes),
+                "weights keeping {keeps} take the tightest that keeps it, and pass one keeping less"
+            );
+        }
         let unsaid = serde_json::json!({"placement": {"refused": {"misses": []}}, "judged": []});
         let decision: Decision = serde_json::from_value(unsaid).expect("a decision");
         assert_eq!(
@@ -6028,9 +6033,9 @@ pub(crate) mod tests {
             &Guarded::of(&[]),
         );
         assert_eq!(
-            placed(&start.placement),
-            Some("tern"),
-            "a start fills the tightest room"
+            (placed(&start.placement), start.weights.keeps),
+            (Some("wren"), Some(KEEPS_WEIGHT)),
+            "a start fills none either, and its record says what a machine filled would keep"
         );
         let now = jiff::Timestamp::now();
         let run = decide_run_as_of(
