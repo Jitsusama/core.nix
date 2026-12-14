@@ -87,7 +87,9 @@
   each found cell's row, by its name before what names it before what it works on, its
   late answer dropped once its asker gave up, waking the loop as nobody's doing and
   answered as the loop weighs what it heard, ahead of the making it owes, and at five
-  thousand cells costing under half of one making of the rows; and the top
+  thousand cells costing under half of one making of the rows, Cells' headline saying
+  when something heard last moved what it is made from, and not when a time came due,
+  so a search that stands is asked again; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
   nothing reads yet, which say so and keep their rows, a part's drawer served only
@@ -141,7 +143,9 @@
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, with open
+  headlines say, watched only while Health or Agents' top is on screen, the row
+  that lets starts begin again standing under Starts with its drawer while they are
+  stopped and at no other time, a look its first act, with open
   work's count of what should be moving summed into Asked For, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
@@ -167,7 +171,10 @@
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
   count out at none, a cell in line says its place where another says it is
-  moving, one at or past four-fifths of its context says how full first, and the
+  moving, one at or past four-fifths of its context says how full first, each
+  ends with what it spent today where spend-watch says so and the screen isn't shared,
+  the costliest lens saying it once and the heaviest after what the cell holds, a cell's
+  drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

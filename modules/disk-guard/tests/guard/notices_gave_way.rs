@@ -1,15 +1,20 @@
 //! The notice of a pass that gave way goes by how full its disk
 //! measures, in its summary, its urgency and its words alike.
 
+use crate::daemon::{CALM, Home, wall};
 use crate::giving_way::{BANDS, space};
+use crate::giving_way_steps::{marking, resting, room};
 use crate::notices::{pass, refused, status};
+use crate::producers::runs;
+use crate::surveying::after;
 use disk_guard::band::Band;
-use disk_guard::daemon::LastPass;
-use disk_guard::daemon::Status;
+use disk_guard::daemon::{LastPass, Senses, Status};
 use disk_guard::giving_way::{GivingWay, Way, beside};
-use disk_guard::notices::{Change, Notice, Urgency, change, standing};
+use disk_guard::notices::{Change, Notice, Urgency, change, standing, to_tell};
 use disk_guard::writers::Frozen;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The status as `gave`, a pass that gave way to a writers' hold, ends
 /// its step on a disk the status holds as `disks` say.
@@ -174,20 +179,21 @@ fn a_pass_s_own_measure_stands_only_until_a_step_measures_its_disk_again() {
         measured: Some(Band::CriticallyFull),
         ..pass(3.0, Band::CriticallyFull, "stopped", 0)
     };
-    let eased = [("/", Band::Filling, 250)];
+    let eased = [("/", Band::Filling, 250), ("/data", Band::Filling, 100)];
     let before = ended(&eased, filled.clone());
     let after = Status {
         remeasured: true,
         ..before.clone()
     };
-    // A status that moved in nothing a step's measure of the disk
-    // moves: what else the step wrote of it takes nothing back.
-    let unmeasured = ended(&[("/", Band::Filling, 240)], filled.clone());
+    // A step's measure of another disk takes nothing back, whatever
+    // it found there.
+    let elsewhere = [("/", Band::Filling, 250), ("/data", Band::Healthy, 400)];
+    let unmeasured = ended(&elsewhere, filled.clone());
     assert_eq!(
         (change(&before, &unmeasured), change(&before, &after)),
         (None, Some(Change::Withdraw)),
         "the notice of a disk its pass found critically full stayed up once a step measured \
-         it filling, or went before one did"
+         it filling, or went by a measure of another disk"
     );
     assert_eq!(
         whole(&standing(&after).expect("a pass that gave way on a filling disk")),
@@ -292,6 +298,21 @@ fn a_pass_s_measure_stands_across_a_step_that_holds_none_of_its_disk() {
         "a disk its pass found critically full was taken back by a step that couldn't \
          measure it, or not by the step that next measured it filling"
     );
+    // A step that has looked since holds none of the disk where it is
+    // watched no longer, or where a later step couldn't measure it:
+    // the pass's measure is the older by then, and its aim is no
+    // measure, so nothing is told of the disk. An image unmounted
+    // nearly full kept its notice until some other pass ended.
+    let looked = Status {
+        remeasured: true,
+        ..unlisted.clone()
+    };
+    assert_eq!(
+        (change(&unlisted, &looked), standing(&looked)),
+        (Some(Change::Withdraw), None),
+        "a disk a step has looked at since its pass, and holds none of, was told by the \
+         pass's older measure or by its aim"
+    );
 }
 
 // «Clearing the disk is failing» is told once and stands until a pass
@@ -320,5 +341,281 @@ fn a_failed_pass_s_notice_stays_once_a_step_measures_its_disk_as_less() {
         change(&before, &after),
         None,
         "a failing still standing was taken back by a step's measure of its disk"
+    );
+}
+
+// The same notice went by another road: a pass that failed on a disk
+// the step itself measured nearly full was taken back once the disk
+// eased, its clearing failing still. A notice of a disk nearly full
+// may have stood in its place since, so what is failing is told as
+// the disk is now, once, and the desktop is left saying what stands.
+#[test]
+fn a_failing_that_stands_is_told_in_place_of_a_disk_no_longer_nearly_full() {
+    let short = [("/", Band::NearlyFull, 20)];
+    let before = status(&short, Some(refused(3.0)));
+    let after = status(&[("/", Band::Filling, 250)], Some(refused(3.0)));
+    assert!(
+        matches!(change(&before, &after), Some(Change::Show(told))
+            if told.summary == "Clearing the disk is failing"
+                && told.urgency == Urgency::Normal
+                && told.body.starts_with("Nothing cleared, with 250.0 GiB free:")),
+        "a disk that eased from nearly full took back what was told of its clearing \
+         failing, or left a notice of a disk nearly full: {:?}",
+        change(&before, &after)
+    );
+    // A later pass elsewhere is the last, and the failing stands: it
+    // is told by the disk as a step has measured it since, not by what
+    // the failed pass's own measure found.
+    let failed = LastPass {
+        measured: Some(Band::CriticallyFull),
+        ..refused(3.0)
+    };
+    let elsewhere = LastPass {
+        path: PathBuf::from("/data"),
+        ..pass(4.0, Band::Filling, "reached", 1)
+    };
+    let both = |root: Band| {
+        let disks = [("/", root, 250), ("/data", Band::Healthy, 400)];
+        Status {
+            failed: Some(failed.clone()),
+            ..status(&disks, Some(elsewhere.clone()))
+        }
+    };
+    assert!(
+        matches!(change(&both(Band::NearlyFull), &both(Band::Filling)),
+            Some(Change::Show(told)) if told.summary == "Clearing the disk is failing"
+                && told.urgency == Urgency::Normal),
+        "a failing that stands behind a later pass was taken back, or told by its own older \
+         measure: {:?}",
+        change(&both(Band::NearlyFull), &both(Band::Filling))
+    );
+    // The status says it stands too, for whoever reads the file.
+    let stands = standing(&both(Band::Filling)).map(|told| told.summary);
+    assert_eq!(
+        stands.as_deref(),
+        Some("Clearing the disk is failing"),
+        "a failing told on the desktop behind a later pass isn't what the status says stands"
+    );
+}
+
+// A failing ends only at a pass on its own disk. Told wherever no disk
+// pressed, one on a disk since unmounted, or healthy again by
+// somebody's hand, was shown at every withdrawal after with nothing
+// left to take it back, while the status said nothing stood.
+#[test]
+fn a_failing_on_a_disk_gone_or_healthy_again_is_told_no_more_and_goes() {
+    let pressing = status(&[("/", Band::NearlyFull, 20)], Some(refused(3.0)));
+    let filling = status(&[("/", Band::Filling, 250)], Some(refused(3.0)));
+    let gone = status(&[], Some(refused(3.0)));
+    let healthy = status(&[("/", Band::Healthy, 400)], Some(refused(3.0)));
+    for (after, how) in [(&gone, "gone"), (&healthy, "healthy again")] {
+        assert_eq!(
+            (change(&pressing, after), change(&filling, after)),
+            (Some(Change::Withdraw), Some(Change::Withdraw)),
+            "a failing on a disk {how} was told, or what was told of it stayed"
+        );
+        assert_eq!(
+            (standing(after), change(after, after)),
+            (None, None),
+            "a failing on a disk {how} stands in the status, or is told again"
+        );
+    }
+    assert_eq!(
+        change(&filling, &filling),
+        None,
+        "a failing that stands on a filling disk was told again or taken back"
+    );
+    // A writer still frozen stops somebody's work, so it is told
+    // before a failing as before anything.
+    let frozen = |status: &Status| Status {
+        frozen: vec![Frozen {
+            unit: "app.scope".to_owned(),
+            pid: 7,
+            start: 1,
+            name: "dd".to_owned(),
+            path: PathBuf::from("/"),
+            at: 0.0,
+        }],
+        ..status.clone()
+    };
+    let told = change(&frozen(&pressing), &frozen(&filling));
+    assert!(
+        matches!(&told, Some(Change::Show(told)) if told.summary.starts_with("Froze \"dd\"")),
+        "a disk that eased with a writer still frozen told its failing, or nothing, over the \
+         writer: {told:?}"
+    );
+}
+
+// A freeze is told only at the step that makes it. A notice the
+// desktop missed gives way to a newer change, so a freeze it missed
+// was dropped for good by any change after: the one notice that says
+// how to let the writer go on.
+#[test]
+fn a_newer_change_takes_a_missed_notices_place_but_for_a_writer_still_frozen() {
+    let short = status(&[("/", Band::CriticallyFull, 2)], None);
+    let frozen = Status {
+        frozen: vec![Frozen {
+            unit: "app.scope".to_owned(),
+            pid: 7,
+            start: 1,
+            name: "dd".to_owned(),
+            path: PathBuf::from("/"),
+            at: 0.0,
+        }],
+        ..short.clone()
+    };
+    let freeze = change(&short, &frozen);
+    let newer = Some(Change::Withdraw);
+    assert_eq!(
+        to_tell(newer.clone(), freeze.clone(), &frozen),
+        freeze,
+        "a freeze the desktop missed was dropped for a newer change, its writer frozen still"
+    );
+    assert_eq!(
+        to_tell(newer.clone(), freeze.clone(), &short),
+        newer,
+        "a missed notice was told over a newer change with no writer frozen"
+    );
+    assert_eq!(
+        [
+            to_tell(None, freeze.clone(), &frozen),
+            to_tell(freeze.clone(), None, &frozen),
+            to_tell(newer.clone(), None, &frozen),
+        ],
+        [freeze.clone(), freeze, newer],
+        "with no notice missed, or no newer change, another was told than the one there is"
+    );
+    assert_eq!(
+        to_tell(None, None, &frozen),
+        None,
+        "something was told of no change"
+    );
+}
+
+// The status holds a disk as its step measured it, before the pass.
+// A reach begun on a filling disk heeds a hold, and a writer can take
+// the disk to critically full under it: the pass that then gives way
+// says what its own measure found, and is told by that, not as one
+// the hold keeps the next off with nothing needed meanwhile.
+#[test]
+fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_measure() {
+    let home = Home::new();
+    let (ran, mark) = (home.root.join("ran"), home.root.join("holds/build"));
+    let mut config = marking(&home, &home.root, (&ran, 0), &mark);
+    config.bands = resting(&home).bands;
+    let mut guard = home.guard(config);
+    // What the next read finds free, and what each read after it does
+    // where that isn't nothing: a step measures its disk before a pass
+    // of it does.
+    let (free, then) = (Arc::new(AtomicU64::new(35)), Arc::new(AtomicU64::new(0)));
+    let (read, after_it) = (Arc::clone(&free), Arc::clone(&then));
+    guard.measure_with(Arc::new(move |_| {
+        let found = read.load(Ordering::Relaxed);
+        let next = after_it.swap(0, Ordering::Relaxed);
+        if next != 0 {
+            read.store(next, Ordering::Relaxed);
+        }
+        // Nothing free stands here for a disk that can't be measured.
+        if found == 0 {
+            return Err(std::io::Error::other("no room read"));
+        }
+        Ok(room(found))
+    }));
+    let start = wall();
+    let saving = Senses {
+        saver: true,
+        ..CALM
+    };
+    guard.step(&after(start, 0.0), &saving).unwrap();
+    free.store(25, Ordering::Relaxed);
+    then.store(3, Ordering::Relaxed);
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    let status = home.status();
+    let hold = format!("the writers' hold {} keeps", mark.display());
+    assert_eq!(
+        (
+            status["filesystems"][0]["band"].as_str(),
+            status["last"]["measured"].as_str(),
+            status["last"]["gave_way"].as_str(),
+            runs(&ran)
+        ),
+        (
+            Some("filling"),
+            Some("critically-full"),
+            Some(hold.as_str()),
+            1
+        ),
+        "the step didn't measure filling and its pass critically full, or it didn't give way: \
+         {status}"
+    );
+    let notice = &status["notice"];
+    let ends = |key: &str, with: &str| {
+        notice[key]
+            .as_str()
+            .is_some_and(|said| said.ends_with(with))
+    };
+    let next = format!(
+        "Its pass gave way to {hold}. The guard takes this disk up again at its next pass. \
+         Delete something you don't need meanwhile; disk-guard plan lists what's left."
+    );
+    assert!(
+        ends("summary", " is still critically full")
+            && notice["urgency"] == "critical"
+            && ends("body", &next),
+        "a pass that gave way on a disk it measured critically full was told by the step's \
+         measure: {status}"
+    );
+    // The pass's measure stands until a step measures the disk again,
+    // which finds it filling still.
+    assert!(status["remeasured"].is_null(), "{status}");
+    free.store(25, Ordering::Relaxed);
+    guard.step(&after(start, 10.0), &saving).unwrap();
+    let status = home.status();
+    let notice = &status["notice"];
+    let filling =
+        (notice["summary"].as_str()).is_some_and(|said| said.ends_with(" is still filling"));
+    assert!(
+        status["remeasured"] == true && filling && notice["urgency"] == "normal",
+        "a disk a step measured filling after its pass is told as the pass found it: {status}"
+    );
+    // A later step that can't measure the disk leaves the pass's
+    // measure the older: taken as the newer again, a disk told as
+    // filling was pressed on as critically full, and taken back twice.
+    free.store(0, Ordering::Relaxed);
+    guard.step(&after(start, 15.0), &saving).unwrap();
+    let status = home.status();
+    assert!(
+        status["remeasured"] == true,
+        "a step that couldn't measure a disk measured since its pass took the pass's \
+         measure for the newer again: {status}"
+    );
+}
+
+// What the desktop is told across such a step: nothing. Its disk
+// measured filling since the pass, the status then holds none of it,
+// and by the pass's own measure the step pressed a critically full
+// disk on a desktop told it was filling.
+#[test]
+fn a_step_that_cant_measure_a_disk_measured_since_its_pass_presses_nothing() {
+    let gave = LastPass {
+        measured: Some(Band::CriticallyFull),
+        ..pass(3.0, Band::NearlyFull, "stopped", 0)
+    };
+    let measured = Status {
+        remeasured: true,
+        ..ended(&[("/", Band::Filling, 250)], gave.clone())
+    };
+    let unmeasured = Status {
+        remeasured: true,
+        ..ended(&[], gave)
+    };
+    assert_eq!(
+        (
+            change(&measured, &unmeasured),
+            change(&unmeasured, &measured)
+        ),
+        (None, None),
+        "a step that couldn't measure a disk measured filling since its pass, or the next \
+         that could, told the desktop something"
     );
 }

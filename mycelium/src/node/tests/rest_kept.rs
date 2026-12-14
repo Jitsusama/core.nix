@@ -2,7 +2,9 @@
 //! that waited on it, none is taken while something is asked of its
 //! machine, and a start that names a machine at rest dials it though
 //! its link also ended lately. VTE40Q's rows on the head that lets
-//! links rest (b3aa3ba7).
+//! links rest (b3aa3ba7). And what a way in said its machine rests
+//! by goes with the way as it is taken out, though the way's words
+//! have moved since it began.
 
 use super::rests_more::{MACHINES, linking};
 use super::*;
@@ -173,5 +175,90 @@ async fn a_start_dials_a_machine_at_rest_though_its_link_also_ended_lately() {
         shared.start_awaits("gull", since),
         None,
         "and one that neither rested nor dropped isn't waited for"
+    );
+}
+
+/// A way in to wren that says its machine is stopped ([`stopped`]),
+/// whose words for a terminal there are others once `moved` is set,
+/// as a provider's are once a links file names its program by
+/// another path.
+struct Moving {
+    /// The way it stands in for.
+    way: Saying,
+    /// Set once its words are others.
+    moved: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Dial for Moving {
+    fn describe(&self) -> String {
+        self.way.describe()
+    }
+
+    fn machine(&self) -> Option<String> {
+        self.way.machine()
+    }
+
+    fn lasting(&self) -> Option<String> {
+        self.way.lasting()
+    }
+
+    fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+        self.way.dial(realm)
+    }
+
+    fn there(&self, words: &[String]) -> Vec<String> {
+        if self.moved.load(std::sync::atomic::Ordering::SeqCst) {
+            let mut there = vec!["into-wren-by-another-path".to_owned()];
+            there.extend_from_slice(words);
+            return there;
+        }
+        self.way.there(words)
+    }
+}
+
+// What a way in said its machine rests by is kept under the words the
+// way began with, for a node that starts again to read. A provider's
+// words follow its links file, so a way taken out after they moved
+// forgets the rest by the words it began with: under the words it has
+// then nothing is kept, and the rest would stay for a line put back
+// by the first path to wait behind.
+#[tokio::test(start_paused = true)]
+async fn a_way_taken_out_as_its_machine_rests_forgets_the_rest_though_its_words_moved_since() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let refusals = || Refusals::kept_in(dir.path().join("refused"));
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let moved = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let way = Moving {
+        way: stopped(dialled),
+        moved: Arc::clone(&moved),
+    };
+    let (naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        Memory::default(),
+        membership,
+        (None, starting_in(dir.path()), refusals()),
+        Whose::Given(named),
+        || false,
+    ));
+    dials.recv().await.expect("the link is dialled");
+    rest_kept(&refusals()).await;
+
+    moved.store(true, std::sync::atomic::Ordering::SeqCst);
+    naming.unname();
+    let ended = tokio::time::timeout(PATIENCE, keeping)
+        .await
+        .expect("named no more, its link ends")
+        .expect("the link's task ends well");
+
+    assert!(matches!(ended, Linked::Unnamed), "as one nothing names");
+    assert_eq!(
+        refusals().rested(&["into-wren".to_owned()]),
+        None,
+        "the rest kept under the words the way began with is forgotten"
     );
 }

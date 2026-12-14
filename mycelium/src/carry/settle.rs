@@ -221,16 +221,17 @@ pub fn to_look_at<S: std::hash::BuildHasher>(
 }
 
 /// What to tell `carry`'s session, where it went, once settling it came
-/// to `outcome`, kept after `before`: that its trees stay where it left
-/// them, and why, as `pi-carry` said it, so it takes what's in them or
-/// lets them go; or, where they had stayed, that they are let go since.
+/// to `outcome`, kept after `before`: that its trees stay on the machine
+/// it was carried from, by name, and why, as `pi-carry` said it, so it
+/// takes what's in them or lets them go; or, where they had stayed, that
+/// they are let go since.
 /// Nothing where they were let go at first, where its session came back
 /// to them, or where `before` said the same.
 #[must_use]
 pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Option<String> {
     let from = shown(carry.said("from"));
     let to = shown(carry.said("to"));
-    let (why, after) =
+    let (why, stays, when) =
         match outcome {
             Outcome::Settled { let_go } => {
                 return before.is_some_and(|before| before["did"] == "kept").then(|| {
@@ -243,13 +244,10 @@ pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Optio
             _ if *outcome == came_back(carry.said("from")) => return None,
             Outcome::Held(why) => (
                 why,
-                "pi-carry is asked again a day after, until a week has passed since the carry; \
-             take what's in them, or let them go there, before then.",
+                "pi-carry is asked again a day after, until a week has passed since the carry;",
+                ", before then",
             ),
-            Outcome::Kept(why) => (
-                why,
-                "They stay for good: take what's in them, or let them go there by hand.",
-            ),
+            Outcome::Kept(why) => (why, "They stay for good:", " by hand"),
         };
     let said = outcome.said();
     let same = |field: &str| before.is_some_and(|before| before[field] == said[field]);
@@ -258,7 +256,7 @@ pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Optio
     }
     Some(format!(
         "The trees your carry from {from} to {to} left on {from} weren't let go; pi-carry \
-         said: {}. {after}",
+         said: {}. {stays} take what's in them, or let them go on {from}{when}.",
         shown(why)
     ))
 }
@@ -914,6 +912,7 @@ mod tests {
     use crate::carry::kept::{Kept, State};
 
     mod back;
+    mod told;
 
     /// How long a test waits on a settling before it fails.
     const PATIENCE: Duration = Duration::from_secs(30);
@@ -2093,42 +2092,7 @@ mod tests {
 
     #[test]
     fn a_held_answer_kept_once_its_session_came_back_is_kept_for_good() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let gate = dir.path().join("gate");
-        let made = std::process::Command::new("mkfifo")
-            .arg(&gate)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success(), "the gate is made");
-        // It answers only once the test opens the gate, so its session is
-        // seen back here while it is asked.
-        let (program, _given) = stand_in(
-            dir.path(),
-            &format!(
-                "cat {} > /dev/null\necho '{{\"kind\":\"failed\",\"why\":\"a tree holds work\"}}'\nexit 1",
-                gate.display()
-            ),
-        );
-        let settler = settler(dir.path(), program, PATIENCE);
-        let carry = carried(25);
-        let (told, kept) = mpsc::channel();
-        assert!(
-            settler.settle(&carry, move |_| told.send(()).expect("the test waits")),
-            "it begins"
-        );
-        assert_eq!(settler.stands(&carry, State::Back, None), State::Back);
-        // Opened off the test's thread, so a pi-carry that never reads the
-        // gate fails the test in time rather than hanging it.
-        std::thread::spawn(move || {
-            drop(fs::OpenOptions::new().write(true).open(&gate));
-        });
-        // The settler waits on past its patience, so waiting no longer
-        // than it would fail a loaded machine just as the answer comes
-        // (a Mac's build, 21 November); ten times it fails only one that
-        // never answers.
-        kept.recv_timeout(PATIENCE * 10)
-            .expect("it is kept in time");
-        let said = settler.settled().expect("it reads")[&carry.id].clone();
+        let said = back::held_while_seen_back(&carried(25));
         assert_eq!(
             (&said["did"], &said["why"], &said["again"]),
             (

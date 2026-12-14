@@ -27,11 +27,7 @@ async fn steward_orders(socket: &Path) -> Reply {
     let proven = false;
     ask(
         socket.to_path_buf(),
-        Request::Steer {
-            address,
-            steer,
-            proven,
-        },
+        Request::Steer(Tell::to(address, steer).proven(proven)),
     )
     .await
 }

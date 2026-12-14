@@ -1773,9 +1773,11 @@ Scope {
     }
 
     // Does what an id names, as asked from outside, saying what it did: a
-    // place opens, an action is done, and one that ends something is shown
-    // ready, selected, for Joel's own Return. Said in the journal too, as
-    // the launcher's picks are.
+    // place opens, an action is done, and one that is his own Return's
+    // alone is shown ready, selected, for it, only where the launcher is
+    // shut (inUse), its answer saying what Return then asks and that any
+    // words given were not kept (launcher/Reached.js's offeredSaid). Said
+    // in the journal too, as the launcher's picks are.
     function catalogueRun(id, words) {
         cataloguing = true;
         // A walk from outside is an ask from outside, so no key of Joel's
@@ -2133,6 +2135,13 @@ Scope {
     function inUse() {
         return open || opening || talkLine.up;
     }
+    // Whether his own Ask is asked and not yet answered (launcher/Ask.qml's
+    // stage): what a walk offers then he asked for, from the launcher he
+    // waits in (launcher/Reached.js).
+    function askAwaited() {
+        const ask = sources.find(one => one.settings.name === "ask");
+        return Reached.awaited(ask?.stage ?? "");
+    }
     readonly property var inUseSaid: ({
             done: false,
             said: "the launcher is in use, so the link opened nothing"
@@ -2465,9 +2474,25 @@ Scope {
             return { done: true, said: `opened ${said}` };
         }
         if (onlyHis(target)) {
+            // Offered only from shut, as a link opens (inUse): over a launcher he was in,
+            // the offer took his place and stood under a Return he meant for the row he
+            // had selected (a council, 2026-12-14). Save while his own Ask answers: its
+            // tool makes the run he asked for, from the launcher he waits in.
+            if (inUse() && !askAwaited()) {
+                console.info(`launcher: ${asked}, asked from outside, wasn't offered over a `
+                    + "launcher in use");
+                return { done: false, said: Reached.offeredInUse(said) };
+            }
+            const trail = ids.slice(0, -1);
             open = true;
-            goTo({ trail: ids.slice(0, -1), spot: ids[ids.length - 1] });
-            return { done: false, offered: true, said: `${said}, ready for Return` };
+            goTo({ trail: trail, spot: ids[ids.length - 1] });
+            // His keys on their way as it opened are dropped, as a link's are.
+            prompt.quieted();
+            // Said offered only where the walk got (launcher/Reached.js).
+            if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
+                return { done: false, said: `${said} didn't open` };
+            return { done: false, offered: true, said: Reached.offeredSaid(said,
+                typeof returnOf(target).given === "function", (words ?? "") !== "") };
         }
         // What Return does with it, as it does from the rows.
         const act = returnOf(target);
@@ -5054,9 +5079,13 @@ Scope {
         talkPicked = -1;
         noteKeys();
     }
+    // How many times the line's mode has turned, for the check that a fill
+    // landing in normal turns it no more than the landing its card made.
+    property int modeTurned: 0
     Connections {
         target: prompt
         function onModeChanged() {
+            root.modeTurned += 1;
             root.readSelectedActions();
             // The foot's room starts again for each mode, which changes
             // what it draws, so the glance never gives way to keys a mode
@@ -12378,6 +12407,8 @@ Scope {
             // The line's mode, find, insert or normal, and where its caret
             // is, between letters on a line and on one in normal.
             mode: prompt.mode,
+            // How many times that mode has turned since the shell started.
+            turned: root.modeTurned,
             // What leads the line, the find's / at every depth, and its hue
             // by the theme's role, and a held thing's glyph after it.
             sigil: prompt.cellMark,
@@ -12602,6 +12633,10 @@ Scope {
             // How many keys a link's quiet dropped since it opened the field
             // (Prompt.qml), so a check knows which of its keys came inside it.
             quietDropped: prompt.quietDropped,
+            // Whether a quiet set as the field opened still stands, which it
+            // does until the first key past it, so a check sees that an
+            // opening set one without typing against its clock.
+            quietStands: prompt.quietClock !== null,
             // What the list says in place of rows, where it has none.
             nothing: nothingShown.visible ? nothingShown.name : "",
             // The cat drawn beside it, if any: which mark's, a cell in the
@@ -13737,7 +13772,11 @@ Scope {
         // spent: its own fill took the place and the landing before
         // opening, and any other way in never fills, so they would send a
         // later kept opening's fill into a place, or onto a row, it never
-        // asked for.
+        // asked for. The landing is read first, for the mode the keys are
+        // taken in further down (WakeTurns.takenIn): read there, it was
+        // spent already, and a fill that landed in normal took the find
+        // and turned back all the same (a council, 2026-12-14).
+        const landing = landsOnFill;
         openInto = "";
         landsOnFill = null;
         markOpen(open);
@@ -13928,8 +13967,9 @@ Scope {
             // holds and its rows fill it to the foot, none held under the
             // last.
             tall = sizedFor(homeFound ? matches : homeKept);
-            // Before niri hands over the keys, so the first one lands.
-            prompt.take();
+            // Before niri hands over the keys, so the first one lands. A
+            // fill that lands in normal takes them there (WakeTurns.takenIn).
+            prompt.take(WakeTurns.takenIn(fillOpening, landing, prompt.mode));
             lap("keys");
             // The gutter as wide as every place's.
             gutterDigits = leastDigits;
@@ -13940,7 +13980,8 @@ Scope {
             // walks every thing's verbs.
             openVerbsWeighed = footVerbsWeigh();
             lap("verbs");
-            // The foot's room once the line is back on the find: set
+            // The foot's room once the line is back on the find, or
+            // stays in the normal a kept card landed in (takenIn): set
             // before, the rows noted their keys while it was still in
             // the normal it closed in, and the find opened with normal's
             // room, cutting the glance's date and charge.

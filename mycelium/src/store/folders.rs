@@ -9997,7 +9997,7 @@ mod tests {
             Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
                 .expect("the store opens again")
         };
-        let way = "lent-link room-1";
+        let way = "lent-link made-1";
         let written = |way: &str| -> Value {
             read(&dir.path().join("claims").join(way_file(way))).expect("the way's file reads")
         };
@@ -10031,7 +10031,7 @@ mod tests {
         );
         // The file of a build that kept one name reads as that name,
         // and keeps it as another is said.
-        let old = "lent-link room-2";
+        let old = "lent-link made-2";
         fs::write(dir.path().join("claims").join(way_file(old)), "\"heron\"")
             .expect("the older file is written");
         assert_eq!(again.named_over(old).as_deref(), Some("heron"), "read");
@@ -10041,7 +10041,7 @@ mod tests {
             .expect("the name is kept");
         assert!(again.way_keeps("heron"), "heron went as gull was said");
         // A way keeps the eight said last, so its file is bounded.
-        let many = "lent-link room-3";
+        let many = "lent-link made-3";
         for count in 0..9 {
             again
                 .keep_named_over(many, &format!("made-{count}"))
@@ -10071,7 +10071,7 @@ mod tests {
         };
         // What no machine can be named by is left out, then the eight
         // said last are read.
-        let way = "lent-link room-4";
+        let way = "lent-link made-4";
         write(
             way,
             json!([
@@ -10101,7 +10101,7 @@ mod tests {
     #[test]
     fn a_ways_file_that_cant_be_read_is_left_and_keeps_no_name() {
         let (_dir, store) = store();
-        let way = "lent-link room-5";
+        let way = "lent-link made-5";
         let file = store.claims.join(way_file(way));
         let made = std::process::Command::new("mkfifo")
             .arg(&file)
@@ -10119,13 +10119,13 @@ mod tests {
         assert!(!store.way_keeps("tern"), "nor keeps one");
         // Another way's names are read all the same.
         store
-            .keep_named_over("lent-link room-6", "skiff")
+            .keep_named_over("lent-link made-6", "skiff")
             .expect("the name is kept");
         assert!(store.way_keeps("skiff"), "one file unread hid another's");
         // A hand mends it by its file, which is named by a hash of the
         // way's words, so what can't be read says which file it is: a
         // link that loops on itself fails with the bare error.
-        let way = "lent-link room-7";
+        let way = "lent-link made-7";
         let file = store.claims.join(way_file(way));
         std::os::unix::fs::symlink(&file, &file).expect("a link to itself");
         let unread = store
@@ -11273,11 +11273,11 @@ mod tests {
     }
 
     /// A room's store ([`worker_store`]) opened `ago`.
-    fn room_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+    fn worker_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
         OPENED_AGO.set(ago);
-        let room = worker_store();
+        let worker = worker_store();
         OPENED_AGO.set(Duration::ZERO);
-        room
+        worker
     }
 
     /// Whether `holdings` say `session` waits on a background command
@@ -11327,7 +11327,7 @@ mod tests {
     // node lets it go.
     #[test]
     fn a_holding_in_a_shared_folder_is_read_from_the_nodes_own_copy() {
-        let (dir, store, leases, own) = room_opened(TEN_MINUTES);
+        let (dir, store, leases, own) = worker_opened(TEN_MINUTES);
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
         (store.put_own_leases("s-own", std::slice::from_ref(&change))).expect("its leases kept");
@@ -11420,7 +11420,7 @@ mod tests {
     // takes it away.
     #[test]
     fn a_laid_holding_never_refuses_what_the_node_writes_under_its_name() {
-        let (_dir, store, leases, _own) = room_opened(TEN_MINUTES);
+        let (_dir, store, leases, _own) = worker_opened(TEN_MINUTES);
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
         let hands = json!({"session": "s-hand", "handOf": "s-own", "leases": [change]});
@@ -11938,7 +11938,7 @@ mod tests {
             (Vec::new(), true, "a holding let go"),
         ];
         let (_own, own, _) = own_leases();
-        let (_room, shared, _, _) = worker_store();
+        let (_dir, shared, _, _) = worker_store();
         for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
             let presence = store.presence_moved();
             for (list, moves, what) in &heard {
@@ -12022,7 +12022,7 @@ mod tests {
     async fn a_watched_store_tells_a_carried_holding_kept_and_leaves_the_count_of_presence() {
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let (_own, own, _) = own_leases();
-        let (_room, shared, _, _) = worker_store();
+        let (_dir, shared, _, _) = worker_store();
         for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
             let mut changes = store.changes().expect("the store tells its changes");
             let presence = store.presence_moved();

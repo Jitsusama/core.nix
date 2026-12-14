@@ -1823,6 +1823,10 @@ Provider {
     // parked no more, however it comes back, listening or at work.
     function wakeNow(session) {
         const key = `agent:${session.address}`;
+        // One already waking is waited for, a pi taking seconds to start: a Return more on
+        // Wake, which stands on its page until the daemon tells it again, asks no second.
+        if (provider.launcher?.becoming?.[key])
+            return;
         const id = String(session.presence?.session ?? "");
         const asleep = word("parked");
         const awake = word("listening");

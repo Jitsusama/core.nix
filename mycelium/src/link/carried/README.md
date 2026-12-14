@@ -12,5 +12,8 @@ What `../carried.rs` keeps apart from itself for its length:
   each run and each ask for a session's entries answers; and its
   taking, from its node, of the input of each fed run among them,
   one piece ahead of its end at most.
+- `said.rs`: what a link said it carries as it connected, each
+  kind of ask added since the first links among it, and which of
+  its node's asks a link that said so can read.
 - `says.rs`: what a link of this build says to its node as it
   connects, each kind of ask it carries among it.

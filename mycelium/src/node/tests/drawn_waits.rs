@@ -48,7 +48,7 @@ async fn a_window_asking_in_a_stretch_drawn_after_a_drop_has_its_link_dialled_tw
     let wren = Reached::at("wren", &node.tells);
     node.keep(wren.clone());
     for number in 0..54 {
-        let reached = Reached::at(&format!("room-{number:02}"), &node.tells);
+        let reached = Reached::at(&format!("rook-{number:02}"), &node.tells);
         node.keep(reached);
     }
     tokio::time::timeout(PATIENCE, async {
@@ -96,7 +96,7 @@ async fn a_node_of_many_ways_lays_its_window_on_two_seconds_and_not_on_half_the_
     wren.up.store(false, Ordering::Relaxed);
     node.keep(wren);
     for number in 0..54 {
-        let reached = Reached::at(&format!("room-{number:02}"), &node.tells);
+        let reached = Reached::at(&format!("rook-{number:02}"), &node.tells);
         node.keep(reached);
     }
     tokio::time::sleep(Duration::from_secs(110)).await;

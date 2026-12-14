@@ -17,7 +17,7 @@ use test_pace::Timed;
 
 use super::{
     AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, TXT_ROUNDS, ask, gather,
-    question, read_name,
+    question, read_name, read_until, waited_past,
 };
 
 /// The accessory's address in these cases.
@@ -760,5 +760,37 @@ fn a_name_is_read_as_written_up_to_dnss_255_bytes() {
         read_name(&long(62), 0),
         None,
         "a name of 256 bytes was read"
+    );
+}
+
+#[test]
+fn a_read_timed_out_or_broken_off_is_waited_past_and_any_other_failure_isnt() {
+    for (kind, past) in [
+        (io::ErrorKind::WouldBlock, true),
+        (io::ErrorKind::TimedOut, true),
+        (io::ErrorKind::Interrupted, true),
+        (io::ErrorKind::ConnectionRefused, false),
+    ] {
+        assert_eq!(
+            waited_past(kind),
+            past,
+            "a read failing with {kind:?} was read otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_round_whose_reads_are_each_woken_at_once_ends_at_its_deadline() {
+    // A socket that never waits stands for a kernel waking every read at
+    // once, so the round's loop, not one read, holds it to `until`.
+    let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a socket of ours binds");
+    socket
+        .set_nonblocking(true)
+        .expect("a socket of ours stops waiting");
+    let until = Instant::now() + Duration::from_millis(50);
+    let read = read_until(&socket, &mut [0; 64], until);
+    assert!(
+        matches!(read, Ok(None)) && Instant::now() >= until,
+        "a read woken short ended its round early, or heard something: {read:?}"
     );
 }

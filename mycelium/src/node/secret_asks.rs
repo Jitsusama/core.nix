@@ -1139,11 +1139,11 @@ mod tests {
     }
 
     /// Books `machine` as made by `node`, to stand a day.
-    fn made_room(node: &Shared<Memory>, machine: &str) -> crate::made::Made {
+    fn made_machine(node: &Shared<Memory>, machine: &str) -> crate::made::Made {
         let until = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24);
-        let room = crate::node::tests::made_by("/usr/bin/lend", machine, until);
-        node.book.made(&room).expect("its make is booked");
-        room
+        let make = crate::node::tests::made_by("/usr/bin/lend", machine, until);
+        node.book.made(&make).expect("its make is booked");
+        make
     }
 
     /// The first line the node says that holds `part`.
@@ -3121,7 +3121,7 @@ mod tests {
         };
         // Wren's make ends as a node ends one: it says the machine left,
         // which lets its sessions go, and books the release after.
-        let wren = made_room(&shared, "wren");
+        let wren = made_machine(&shared, "wren");
         let one = wanting("BBBBBB", "wren", KIND, Some("{}"));
         look(vec![one.clone()]);
         line_saying("from BBBBBB on wren (").await;
@@ -3152,7 +3152,7 @@ mod tests {
         drop(gate);
         // Tern's release is booked, yet this node never said it left,
         // as one started since doesn't: the book alone ends nothing.
-        let tern = made_room(&shared, "tern");
+        let tern = made_machine(&shared, "tern");
         look(vec![wanting("AAAAAA", "tern", KIND, Some("{}"))]);
         line_saying("from AAAAAA on tern (").await;
         let released = shared.book.released(&tern, "its work was done");

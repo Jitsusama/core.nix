@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::desk::Desk;
+use crate::heads::{Headline, Stands};
 use crate::inputs::Inputs;
 use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
@@ -77,6 +78,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
         budgets: realm.get("budgets").cloned(),
+        // Heard at the moment the contract's rows are made at.
+        heard_at: realm["now"].as_i64().unwrap_or(0),
         ..Inputs::default()
     };
     inputs.landings.took(&records(realm, "landing"));
@@ -99,9 +102,18 @@ fn inputs_of(realm: &Value) -> Inputs {
     let receptors = measured.receptors.get_or_insert_default();
     receptors.took(&records(realm, "receptor"));
     // Cadence's headlines as its watch serves them while Health shows,
-    // and open work's count as its file holds it.
-    measured.spec = realm["cadence"].get("spec").cloned();
-    measured.asked = realm["cadence"].get("asked").cloned();
+    // each standing through the second its reading says, and open
+    // work's count as its file holds it.
+    let headline = |place: &str| {
+        let stands = Stands::by(realm["cadence"]["read"].get(place));
+        let served = realm["cadence"].get(place).cloned()?;
+        Some(Headline {
+            head: served,
+            stands,
+        })
+    };
+    measured.spec = headline("spec");
+    measured.asked = headline("asked");
     measured.open_work = realm.get("open_work").cloned();
     measured.told_holds = held("hold");
     measured.told_slices = held("slice");

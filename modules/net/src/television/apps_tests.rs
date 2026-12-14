@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use std::io;
 use std::sync::Mutex;
 
+use terminal_kit::Exit;
+
 use super::super::tests::device;
 use super::*;
 use crate::sources::samsung::tests as tv;
@@ -145,14 +147,16 @@ fn each_known_app_is_asked_after_and_those_found_kept_in_order() {
     let asked = Mutex::new(Vec::new());
     let sweep = found(&ids, Instant::now() + AMPLE, |id| {
         asked.lock().expect("held").push(id.to_owned());
-        Ok(["3", "7"]
+        // In two shares, the first holding 4 and the second 1, so they're
+        // found 4 first and only the sort puts them back in order.
+        Ok(["1", "4"]
             .contains(&id)
             .then(|| app(id, &format!("App {id}"), false, false)))
     });
     let names: Vec<&str> = sweep.apps.iter().map(|app| app.name.as_str()).collect();
     assert_eq!(
         (names, sweep.missing),
-        (vec!["App 3", "App 7"], 8),
+        (vec!["App 1", "App 4"], 8),
         "the apps found aren't in order, or the rest aren't missing"
     );
     assert_eq!(

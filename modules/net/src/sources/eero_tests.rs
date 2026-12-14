@@ -15,7 +15,7 @@ fn laptop_at_home() -> Read {
 /// When the laptop's record says eero last answered.
 const LAPTOP_READ: u64 = 1_794_092_083;
 
-fn laptop_record() -> Value {
+pub(super) fn laptop_record() -> Value {
     json!({
         "cloud": {"state": "answering"},
         "read": "2026-11-07T22:54:43Z",
@@ -325,6 +325,11 @@ fn a_game_console_is_one_by_eeros_word_or_a_deck_name_eero_has_no_kind_for() {
             json!({"kind": "unknown_computer", "hostname": "steamdeck"}),
             Role::GameConsole,
         ),
+        // eero's daemon keeps an empty kind as eero sends it, which is none.
+        (
+            json!({"kind": "", "hostname": "steamdeck"}),
+            Role::GameConsole,
+        ),
         (json!({"kind": "unknown_computer"}), Role::Client),
         (json!({"hostname": "steam"}), Role::Client),
         (json!({"hostname": "my-steamdeck"}), Role::Client),
@@ -404,7 +409,7 @@ fn only_game_consoles_off_the_network_are_kept_with_when_they_were_last_on() {
 /// The laptop's record with its one device on made a console named
 /// `name` of eero's `kind`, by a wire where `wired`, beside a console off
 /// named `switch` last on Wi-Fi.
-fn beside_a_switch_off(name: &str, kind: &str, wired: bool) -> Value {
+pub(super) fn beside_a_switch_off(name: &str, kind: &str, wired: bool) -> Value {
     let mut record = laptop_record();
     record["devices"][0]["name"] = json!(name);
     record["devices"][0]["kind"] = json!(kind);
@@ -500,7 +505,7 @@ fn a_console_put_away_from_its_dock_is_one_off_by_both_addresses_last_on_first()
 }
 
 /// The hardware address `02:00:00:00:00:<last>`.
-fn switch_mac(last: &str) -> String {
+pub(super) fn switch_mac(last: &str) -> String {
     format!("02:00:00:00:00:{last}")
 }
 
@@ -612,72 +617,4 @@ fn a_console_takes_every_dock_and_one_wifi_address_so_a_second_stays_off() {
             "{case} was listed or folded otherwise"
         );
     }
-}
-
-/// A Wi-Fi row off of a console named `switch`, by its address's last
-/// part, last on at `at`.
-fn switch_off_at(last: &str, at: &str) -> Value {
-    json!({
-        "mac": switch_mac(last), "name": "switch", "kind": "game_console",
-        "ethernet": false, "last_active": at
-    })
-}
-
-#[test]
-fn a_docked_console_takes_the_wifi_address_last_on_longest_ago() {
-    // The docked console left Wi-Fi when it docked, five days ago; a
-    // second of its name was put away yesterday, and eero lists it first.
-    let mut record = beside_a_switch_off("Switch", "game_console", true);
-    record["devices_off"] = json!([
-        switch_off_at("1c", "2026-11-07T21:38:27.775Z"),
-        switch_off_at("1b", "2026-11-02T21:38:27.775Z"),
-    ]);
-    let heard = read(Ok(record), 1_794_092_100, Some(0));
-    let docked = heard.devices.iter().find(|device| device.name == "Switch");
-    let off: Vec<(&str, Option<u64>)> = heard
-        .offline
-        .iter()
-        .map(|off| (off.id.as_str(), off.since))
-        .collect();
-    assert_eq!(
-        (off, docked.map(|device| device.macs.clone())),
-        (
-            vec![("mac:02:00:00:00:00:1c", Some(1_794_087_507))],
-            Some(vec![switch_mac("01"), switch_mac("1b")])
-        ),
-        "the docked console took the Wi-Fi address put away latest, or the one off \
-         was said by another's time"
-    );
-}
-
-#[test]
-fn two_consoles_docked_of_one_name_each_take_a_wifi_address() {
-    let mut record = beside_a_switch_off("Switch", "game_console", true);
-    let mut second = record["devices"][0].clone();
-    second["mac"] = json!(switch_mac("02"));
-    if let Some(devices) = record["devices"].as_array_mut() {
-        devices.push(second);
-    }
-    record["devices_off"] = json!([
-        switch_off_at("1c", "2026-11-07T21:38:27.775Z"),
-        switch_off_at("1b", "2026-11-02T21:38:27.775Z"),
-    ]);
-    let heard = read(Ok(record), 1_794_092_100, Some(0));
-    let docked: Vec<&[String]> = heard
-        .devices
-        .iter()
-        .filter(|device| device.name == "Switch")
-        .map(|device| device.macs.as_slice())
-        .collect();
-    assert_eq!(
-        (heard.offline.len(), docked),
-        (
-            0,
-            vec![
-                &[switch_mac("01"), switch_mac("1b")][..],
-                &[switch_mac("02"), switch_mac("1c")][..]
-            ]
-        ),
-        "two consoles docked didn't each take one Wi-Fi address off"
-    );
 }

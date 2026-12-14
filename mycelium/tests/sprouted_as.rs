@@ -522,7 +522,7 @@ fn a_sprout_asked_for_no_repository_says_last_what_opens_it() {
 #[test]
 fn a_sprout_with_no_repository_begun_in_a_machines_home_is_told_so_plainly() {
     let (home, rows) = checkout_on_tern();
-    let socket = home.path().join("room.sock");
+    let socket = home.path().join("worker.sock");
 
     let said = said_of_none(home.path(), &rows, &socket, Path::new("/home/worker"));
 

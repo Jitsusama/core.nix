@@ -278,6 +278,31 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
         .map(|full| json!({"said": full, "keep": 4, "hue": "warning"}))
 }
 
+/// What a cell spent today, for its row's side to end with: how much,
+/// and spend-watch's own figure as the cell's drawer says it, at the
+/// lowest keep, so the money is the first to give way on a narrow row
+/// and how it stands the last. None where spend-watch says none of it
+/// or says a day under a cent, which it words as nothing; none of a
+/// cell that ended; and none while the screen is shared, when no
+/// amount is served.
+pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
+    let inputs = realm.inputs;
+    if cell.stands == Standing::Ended {
+        return None;
+    }
+    let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
+    let id = cell.session.id();
+    let today = &watch["sessionsOver"][id]["today"];
+    // A watch that says no spans says each session's day alone, which
+    // the cell's page reads in their stead, so the row does too. How
+    // much is then unread, and the costliest lens orders it last.
+    let day = || watch["sessions"][id].as_str();
+    let said = today["said"].as_str().or_else(day)?;
+    let said = Some(said).filter(|said| !said.is_empty())?;
+    let dollars = today["dollars"].as_f64().unwrap_or(0.0);
+    Some((dollars, json!({"said": said, "keep": 1})))
+}
+
 /// The role a cell's row wears: its standing's where that says something
 /// is wrong or it isn't live, the warning's for a live one whose context
 /// is four-fifths full, and else a program's.
@@ -404,6 +429,7 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
         .chain(answered)
         .chain(std::iter::once(stands))
         .chain(lasted)
+        .chain(spent(realm, cell).map(|(_, said)| said))
         .collect();
     let needs = cell.stands == Standing::Needs;
     let wears = if needs {

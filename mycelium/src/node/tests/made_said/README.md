@@ -20,4 +20,7 @@ a module of it that shares its helpers:
   left to its keeper, which writes the book once, and a release said
   once a keeper ended and left the make standing is kept; and a
   starting node answers the place of each make it sends to be
-  dialled.
+  dialled; and a make this node's own asking had started is left to
+  what keeps it linked, or to the dial of it on its way, so it has
+  one keeper, and one linked once more isn't said to wait for the
+  node's next start.

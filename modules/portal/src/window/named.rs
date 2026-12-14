@@ -21,17 +21,21 @@
 //! ask's words lead since a long one is cut at a whole word. As any
 //! note it is gone at his next key, which every cell opens with the
 //! window having, so the key that gives the cell the keys has read it.
-//! That key is named after the ask ([`TYPES`]): twice in a quarter of an hour he came to a cell that
-//! waited on him and typed his answer to the window, its first
-//! letters lost to chords that are not here (his journal of
-//! 2026-12-14). A cell the node holds no words for says nothing, as
+//! That key is named after the ask ([`TYPES`]): twice in a quarter
+//! of an hour he came to a cell that waited on him and typed his
+//! answer to the window, its first letters lost to chords that are
+//! not here (his journal of 2026-12-14). Both asks were longer than
+//! the row, so it is the ask that is cut to leave the key its room
+//! ([`LEAST`]), as the row is drawn and to the window of that frame
+//! ([`noted`]): the note keeps the ask whole, which is what the
+//! journal holds. A cell the node holds no words for says nothing, as
 //! it did, and what a key refused says stays as his editor says it,
 //! with nothing after it.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use terminal_kit::layout::{cut, one_line, width};
+use terminal_kit::layout::{cut, one_line, shortened, width};
 
 use super::{Ended, UNDER, Window};
 
@@ -51,6 +55,8 @@ fn which(name: &str, address: &str, line: usize, lines: usize) -> String {
 use crate::ascii;
 use crate::cells;
 use crate::frame::{Frame, Looks};
+use crate::line::{self, separator};
+use crate::theme::Theme;
 
 /// How long the name stands over a cell the window has just come to
 /// show, or he has just come back to: long enough to be read by an eye that wasn't looking for it,
@@ -61,6 +67,54 @@ const NAMED_FOR: Duration = Duration::from_millis(1500);
 /// the line names it after what a cell asks of him as he comes to
 /// the cell, the keys being the window's then.
 const TYPES: &str = "i types to the cell";
+
+/// The fewest squares of an ask worth saying beside the key's name.
+/// In a window with room for fewer the ask stands alone, as it did:
+/// what the cell wants of him came first, and so cut says nothing.
+const LEAST: usize = 16;
+
+/// The mark that more of an ask follows what the row says of it.
+const MORE: &str = "\u{2026}";
+
+/// A cell's ask on one line in `room` squares: whole where it fits,
+/// or cut at the last whole word with room and marked as going on.
+/// An ask is a sentence, so it is cut after a small word as after
+/// any, where a name never is. One that opens on a word too long
+/// for the room, as a link, says that word shortened as a path is,
+/// and the mark still: the word alone read as the whole ask.
+fn asked(asks: &str, room: usize) -> String {
+    if width(asks) <= room {
+        return asks.to_owned();
+    }
+    let most = room.saturating_sub(width(MORE));
+    let ends = asks.match_indices(' ').map(|(at, _)| at);
+    let fits = |at: &usize| width(&asks[..*at]) <= most;
+    let kept = ends.take_while(fits).last().map_or("", |at| &asks[..at]);
+    let kept = match kept.trim_end() {
+        "" => shortened(asks.split(' ').next().unwrap_or_default(), most),
+        kept => kept.to_owned(),
+    };
+    format!("{kept}{MORE}")
+}
+
+/// Says `note` on the row under the line, as the line says any
+/// ([`line::noted`]), but for one that ends in the key that types.
+/// There the ask before the key is cut to the room this frame has
+/// beside the key's name, so the key is named at whatever width the
+/// window comes to and the note itself keeps the ask whole. With
+/// room for under [`LEAST`] squares of the ask the note is said as
+/// any other is, which gives up the key.
+pub(super) fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
+    let named = width(&separator(theme)) + width(TYPES);
+    let room = usize::from(frame.columns).saturating_sub(named);
+    match note {
+        [asks, key] if key == TYPES && room >= LEAST => {
+            let fitted = [asked(one_line(asks).trim(), room), key.clone()];
+            line::noted(frame, row, &fitted, whole, theme);
+        }
+        _ => line::noted(frame, row, note, whole, theme),
+    }
+}
 
 /// A name with its letters set apart, its words further apart still,
 /// which is as large as a terminal's one size of letter reads.
@@ -84,9 +138,12 @@ impl<Out: Write> Window<Out> {
     /// to show it. A note that stands already is what a key of his
     /// wrote since, and stays, and under the finder the line says
     /// nothing of the cell beneath, which he hasn't chosen. After the
-    /// ask it names the key that types to the cell, which a long ask
-    /// leaves no room for: the keys are the window's wherever this
-    /// is said, as a cell opens, is turned to or first draws.
+    /// ask it names the key that types to the cell, the keys being
+    /// the window's wherever this is said, as a cell opens, is
+    /// turned to or first draws. A note too long for the row gives
+    /// up its last part first, which is the key, so the row cuts an
+    /// ask that leaves it no room ([`noted`]); the note holds the
+    /// cell's words as they are.
     pub(super) fn says_its_ask(&mut self) {
         if self.modes.note.is_some() || self.sought().is_some() {
             return;

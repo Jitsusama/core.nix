@@ -315,6 +315,13 @@ Item {
         returnWaits = true;
         endWaits = offered === true;
     }
+    // A line opened on a row offered for his own Return (the launcher's catalogueRunWalked)
+    // drops the keys on their way as it opened, as a link's does, and holds no Return after:
+    // the row is there for his Return, which no walk presses.
+    function quieted() {
+        linked();
+        returnWaits = false;
+    }
     // A line opened any other way, or put away, holds nothing back.
     function unlinked() {
         quietClock = null;
@@ -526,12 +533,16 @@ Item {
     // Takes the keys back from whatever else in its window had them, as it
     // opens, with no change or half-pressed key left from before, and a
     // modal line opens on the find, so typing finds at once. That find is
-    // a fresh /, going down, whatever way the last one opened went.
-    function take() {
+    // a fresh /, going down, whatever way the last one opened went. Given
+    // `staying`, the mode it stands in, it stays there, as a card that landed
+    // in normal does when it's filled (WakeTurns.takenIn); given any other,
+    // or none, it opens on the find.
+    function take(staying) {
         changes = [];
         findsBack = false;
         standing = QueryKeys.rest();
-        mode = typingMode;
+        if (staying !== mode)
+            mode = typingMode;
         input.forceActiveFocus();
         woken();
     }

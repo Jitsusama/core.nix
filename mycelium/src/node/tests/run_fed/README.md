@@ -12,9 +12,8 @@ it that shares its helpers:
   that name which machine dialled which, and that link is handed
   nothing. A piece that waits at the node, the far end of a link it
   dialled having said no word that it takes one, is none of the
-  count its record ends with; one that end said it takes is
-  counted as it goes on to the link, though no command there reads
-  it.
+  count its record ends with; each that end said it takes is
+  counted as it goes on to the link, a second as the first.
 - `waited.rs`: the wait that holds a fed run's asker, with what an
   asker says of how far it came, and the cases of that wait by
   itself, each of an asker that is a task under a paused clock. One

@@ -31,14 +31,14 @@ const QUIET: Duration = Duration::from_millis(400);
 
 /// The reads of a store's messages, held as a busy disk holds them,
 /// until this lets them go or is dropped.
-struct Held {
+pub(super) struct Held {
     letting_go: std::sync::mpsc::Sender<()>,
     holding: std::thread::JoinHandle<()>,
 }
 
 impl Held {
     /// Lets the reads go, so the node's read of its store ends.
-    fn let_go(self) {
+    pub(super) fn let_go(self) {
         let _ = self.letting_go.send(());
         self.holding.join().expect("the reads are let go");
     }
@@ -48,7 +48,7 @@ impl Held {
 /// what comes with it lets go: a node started on it reads its store
 /// for as long. A test that fails first drops that, which lets the
 /// reads go too, so no node's read outlives its test.
-fn read_for_long() -> (Memory, Held) {
+pub(super) fn read_for_long() -> (Memory, Held) {
     let store = Memory::default();
     let (id, body) = read_abreast::written_held();
     store.send_here(&id, body);
@@ -426,7 +426,7 @@ async fn a_read_that_ended_badly_holds_no_ask_back() {
 /// log a case reads is its own thread's: these cases run their node
 /// on the one thread their runtime has, and a case on a runtime of
 /// many threads would read a log its node never wrote to.
-async fn logged(before: usize, what: &str) -> String {
+pub(super) async fn logged(before: usize, what: &str) -> String {
     let said = async {
         loop {
             let said = crate::lines::said();
@@ -538,7 +538,7 @@ async fn the_first_word_that_waits_is_said_in_the_log() {
 /// What the log says of the first ask it lets go: read by the
 /// cases of a hang-up, which only Linux tells.
 #[cfg(target_os = "linux")]
-const LET_GO: &str = "is let go unanswered, since its asker hung up";
+pub(super) const LET_GO: &str = "is let go unanswered, since its asker hung up";
 
 // A seat that gave up while what it sent waited leaves at once: its
 // row goes from the store while the node still reads its messages,

@@ -1658,7 +1658,7 @@ fn maker(home: &Path) -> Running {
     Running(
         mycelium(home, &["node"])
             .args(["--machine", "kestrel", "--via"])
-            .arg(format!("{}:skiff.rooms.example", program.display()))
+            .arg(format!("{}:skiff.workers.example", program.display()))
             .current_dir(home)
             .stderr(Stdio::null())
             .spawn()
@@ -1912,7 +1912,7 @@ fn keeping(home: &Path, own: &[(&str, &str)]) -> Running {
             .args(["--machine", "kestrel", "--via"])
             .arg(format!("{}:skiff", program.display()))
             .arg("--via")
-            .arg(format!("{}:tern.rooms.example", program.display()))
+            .arg(format!("{}:tern.workers.example", program.display()))
             .current_dir(home)
             .stderr(Stdio::null())
             .spawn()

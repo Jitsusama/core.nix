@@ -50,12 +50,12 @@ fn a_take_asked_is_logged_with_who_asked_as_the_kernel_says() {
 fn a_take_asked_to_go_onward_is_logged_as_asked_so() {
     let asker = told::Asker::of((Some(412), Some(1000)), None, None);
     // And to which machines, since the word names them.
-    let machines: Vec<String> = (0..10).map(|number| format!("room{number}")).collect();
+    let machines: Vec<String> = (0..10).map(|number| format!("rook{number}")).collect();
     for (word, said) in [
         (json!({"to": ["wren", "osprey"]}), " to osprey, wren"),
         (
             json!({"to": machines}),
-            " to room0, room1, room2, room3, room4, room5, room6, room7 and 2 more",
+            " to rook0, rook1, rook2, rook3, rook4, rook5, rook6, rook7 and 2 more",
         ),
         (
             json!({"onward": true, "to_all": true}),

@@ -248,7 +248,7 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
 async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = booted(dir.path());
-    let far = placement::tests::machine("far-room", "linux", 8, &[]);
+    let far = placement::tests::machine("far-rook", "linux", 8, &[]);
     skiff.store.put_machine(&far).expect("a machine is kept");
     declares(&skiff, |said| said.sessions_at_most = Some(0));
     let before = crate::lines::said().len();

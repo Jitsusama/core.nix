@@ -4,12 +4,13 @@ modules/quickshell/checks/margin.nix runs this through pytest in tests/lib/neste
 account's whole shell, its cat counting Joel paused after 3 s with no keys and away after 8 s,
 and its scenes coming fifteen times sooner than its own rests, so each is seen in seconds.
 Which play comes at each level, how long each pose holds and where a wander goes are held in
-Qt's engine (modules/margin-cat/tests/margin-cat.qml); here, only that niri's idle timers and
-real columns reach it: a single pose held a moment while the keys come, which moves it none
-and draws a frame each way (a quiet play may come between, in poses no glance is), plays in
-place once they stop, and once they've been gone a while
-a hop that rises and lands where it sat, a wander a few cells along the margin, a key
-ending it at once, the cat walking back, and a ball of yarn batted off and a pounce on
+Qt's engine (modules/margin-cat/tests/margin-cat-scenes.qml); here, only that niri's idle
+timers and real columns reach it (its strolls while he types turned off, so a cat that keeps
+its seat as keys come can be counted on): a single pose held a moment while the keys come,
+which moves it none and draws a frame each way (a quiet play may come between, in poses no glance
+is), plays in place once they stop, and once they've been gone a while
+a hop that rises and lands where it sat, a wander along the margin that a key doesn't
+end, the cat walking back by itself, and a ball of yarn batted off and a pounce on
 nothing, each gone through whole and each walking it back after, and the puppy's visit, the cat
 hopping where it sits, and riding its window as a column moved past it after the keys' going
 ended the visit. How a hop, the yarn, a
@@ -68,7 +69,7 @@ GLANCED = 2
 # play under way as it's asked, with room to spare.
 STROLLS = timedelta(seconds=60)
 # How far a wander goes, in the cat's cells, and the cell and a half its walk overshoots.
-WANDERS = (16, 96)
+WANDERS = (24, 128)
 # How long to wait on the walk back over its column: a gentle long walk, at most about 8 s,
 # and some for a loaded builder.
 HOME = timedelta(seconds=15)
@@ -625,8 +626,12 @@ def test_away_it_hops_and_lands_where_it_sat(shell: Shell) -> None:
     left_the_ground("hop", plays[-1][0], seat)
 
 
-def test_away_it_wanders_and_a_key_brings_it_back(shell: Shell) -> None:
-    """Gone from the keys, it wanders a few cells along the margin; a key walks it back.
+def test_away_it_wanders_and_walks_back_though_a_key_comes(shell: Shell) -> None:
+    """Gone from the keys, it wanders along the margin, and walks back over its column.
+
+    A key as it sits there no longer cuts it short: the wander runs on, its sit and its walk
+    back at its own pace (Joel, 2026-12-14: "she should feel free to move around even while i
+    am typing"), so the key here only says it comes home with the keys back too.
 
     A play already under way when it asks plays out first, and a play's walk rests away from
     the column too before it walks back, so it reads the wander by its own walk, one that is
@@ -662,7 +667,7 @@ def test_away_it_wanders_and_a_key_brings_it_back(shell: Shell) -> None:
     since = shell.mark()
     shell.send_key("F24")
     # How soon is a promise for a measure, not this gate (tests/README.md).
-    shell.reported(SITS, lambda said: not (placed(said) or {}).get("strolling"), since)
+    shell.reported(SITS, lambda said: not (placed(said) or {}).get("strolling"), since, HOME)
     shell.reported(
         SITS,
         lambda said: (

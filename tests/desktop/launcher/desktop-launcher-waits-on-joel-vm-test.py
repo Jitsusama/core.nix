@@ -1106,7 +1106,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     the agents to be top level"). Its Return steps in to the session, selected under its
     cell's heading, which says where it stands in the agents daemon's own words, and the
     session's Return steps into what it asks, whose first goes to its window. With the
-    launcher shut it lies as a letter beside the cat, the puppy's forepaws on it while it waits.
+    launcher shut it lies as a letter beside the cat, the puppy sitting by it while it waits.
     """
     machine = desktop.machine
     desktop.pi_session()
@@ -1122,7 +1122,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
-        puppy_stands = ledge_holds(1, "puppyPawsUp")
+        puppy_stands = ledge_holds(1, "puppyWaiting")
         desktop.reported("sits cat ", puppy_stands, asked)
         if desktop.values["shots"]:
             # The cat goes to its seat anew at each scale and the row comes up beside it

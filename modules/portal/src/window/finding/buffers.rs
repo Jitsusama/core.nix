@@ -22,7 +22,10 @@ use crate::window::{By, Ended, Window};
 
 mod ended;
 mod fits;
+mod looked;
 mod unlists;
+
+pub(super) use looked::Looked;
 
 /// What a cell's place among those that fit what was said goes by:
 /// its address, the address its session began as, its whole name,
@@ -119,6 +122,7 @@ impl<Out: Write> Window<Out> {
     /// became of it: his first `:ls` or `:b` may be his first key.
     pub(in crate::window) fn takes_up_buffers(&mut self) {
         self.buffers = Buffers::kept(self.where_he_was.beside("buffers"));
+        self.rejoins.looked = Looked::kept(self.where_he_was.beside("looked"));
         self.buffers.opened(&self.cell.address);
         self.buffer_opened();
         let left = self.where_he_was.beside("alternate");
@@ -491,7 +495,7 @@ impl<Out: Write> Window<Out> {
         // With none of the others up, the next of them is waited
         // for where it may only be yet to come up.
         let waited = waits.filter(|_| next.is_none() && self.coming_up());
-        if let Some(said) = waited.and_then(|address| self.no_cell(&address)) {
+        if let Some(said) = waited.and_then(|address| self.asked_for(&address)) {
             self.opens_none(&parts(&said));
             return;
         }
@@ -549,7 +553,7 @@ impl<Out: Write> Window<Out> {
             self.turns_to(cell);
             return;
         }
-        match self.no_cell(&address) {
+        match self.asked_for(&address) {
             Some(said) => self.opens_none(&parts(&said)),
             None => self.opens_none(&[&format!("gone: {address}")]),
         }
@@ -562,8 +566,10 @@ impl<Out: Write> Window<Out> {
     /// and said so, by its address where that is all that's known:
     /// the window opens it once the node holds it. Since it
     /// remembers, it is for a key of his that asks for the buffer
-    /// and never for drawing a row. One that isn't on its way is
-    /// said with what tells him which it was (`told_apart`).
+    /// (`asked_for`, which notes his look) or for the wait such a
+    /// key began, and never for drawing a row. One that isn't on
+    /// its way is said with what tells him which it was
+    /// (`told_apart`).
     pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<Vec<String>> {
         if let Some(said) = self.brought_back(address) {
             return Some(self.told_apart(address, said.into()));

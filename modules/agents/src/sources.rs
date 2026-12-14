@@ -370,6 +370,11 @@ impl Inputs {
             }
             moved |= heard;
         }
+        // Only what was heard changes what a place is made from: windows
+        // gone still and a time come due, weighed below, change none of it.
+        if moved {
+            self.heard_at = ms;
+        }
         moved |= self.keep_when_still(still, paths, now);
         // The wait's clock stops in a sleep, but the sessions said again
         // on waking weigh the wall's.

@@ -278,9 +278,9 @@ feed speaks.
   rent unread too, whatever the mark says: rent that is read always
   says twenty hours, and a watch built after unread rent was first
   written and before the mark writes unread rent without the mark.
-  The one reader in this repository, the agents daemon's, reads the
-  machines alone and so holds neither; the rent places' reader, in no
-  tree here yet, is the one that must. No `rent` at all is an account
+  The reader in this repository, the agents daemon's
+  (`modules/agents/src/rent.rs`), holds both: it says rent unread
+  where the mark is set or no hour is said. No `rent` at all is an account
   that rents nothing, with four exceptions a reader holds itself: a
   watch built before unread rent was written at all writes none on
   hold, so the held row is rent unread too; that build writes none
@@ -320,9 +320,25 @@ feed speaks.
   null.
   Rent joins no budget, cap, forecast or finding. The agents
   daemon reads `rent` from the collection for a machine's page, and
-  reads neither handle, so that page goes on saying the last rate.
+  reads the second handle alone: it holds `rent.seen` against its own
+  clock, by the same five minutes ahead and hour behind, and says no
+  figure of rent marked unread or stamped outside them. It doesn't
+  read the heartbeat, so under a watch that has stopped its page says
+  the last figures until that stamp is an hour old.
   `src/rent.rs` prices a span,
-  `src/rent_kept.rs` reads the file and keeps the hours.
+  `src/rent_kept.rs` reads the file and keeps the hours, and
+  `src/rent_kept/place.rs` keeps where the reading stopped and what
+  the file is known by. A file not known is read again from its
+  start, and what keeps it from counting twice is the last sample
+  counted, which every sample no later than is passed over: under a
+  last sample that doesn't read, what was counted before is counted
+  again. The pass that forgets where a reading stopped says so in the
+  journal, once, with what of the last sample stands: of a file begun
+  again, of one emptied and of one gone, under `the machines'
+  samples:`, where a pass that failed says `taking in the machines'
+  samples:`. It says nothing where the place kept was no number, as
+  only other hands leave it, so a quiet journal isn't proof of that
+  history. The file's writer only adds lines, so the line is rare.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

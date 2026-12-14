@@ -8,7 +8,7 @@
 use super::*;
 
 /// The line a room's laying program prints of what it takes.
-const ROOMS_LINE: &str = r#"{"takes":1,"roomTrees":true}"#;
+const TAKES_LINE: &str = r#"{"takes":1,"roomTrees":true}"#;
 
 /// `machine` as it says, in the word that crosses the wire, that the
 /// program laying carried work down there takes `line`.
@@ -27,7 +27,7 @@ async fn a_session_told_to_carry_is_told_what_its_machine_takes() {
     let shared = easing_skiff(&socket, &["remote"]).await;
     shared
         .store
-        .put_machine(&taking(fenced("tern", &["remote"]), ROOMS_LINE))
+        .put_machine(&taking(fenced("tern", &["remote"]), TAKES_LINE))
         .expect("what tern said is kept");
 
     assert_eq!(
@@ -41,7 +41,7 @@ async fn a_session_told_to_carry_is_told_what_its_machine_takes() {
     let told = held_in(&inboxes(&socket).join("HARBOR"));
     assert_eq!(
         told.iter().map(|steer| &steer["takes"]).collect::<Vec<_>>(),
-        [&json!(ROOMS_LINE)],
+        [&json!(TAKES_LINE)],
         "the one steer says tern's own line, as tern's record declares it"
     );
 }
@@ -55,12 +55,11 @@ async fn a_machine_declaring_no_line_reads_unsaid_whatever_the_asker_says() {
     asks_below(&socket, P7001);
     // The orchestrator's own command says a line for tern, which
     // says none itself.
-    let ordered = Request::Steer {
-        address: "harbor".to_owned(),
-        steer: json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
-                      "takes": ROOMS_LINE}),
-        proven: false,
-    };
+    let ordered = Request::Steer(Tell::to(
+        "harbor",
+        json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+                      "takes": TAKES_LINE}),
+    ));
 
     assert!(
         matches!(
@@ -87,12 +86,11 @@ async fn an_askers_word_of_another_shape_is_passed_over_and_its_carry_made() {
     asks_below(&socket, P7001);
     // The word is the node's to lay, so whatever shape the
     // orchestrator's command gave it, it refuses no carry.
-    let ordered = Request::Steer {
-        address: "harbor".to_owned(),
-        steer: json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+    let ordered = Request::Steer(Tell::to(
+        "harbor",
+        json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
                       "takes": 7}),
-        proven: false,
-    };
+    ));
 
     assert!(
         matches!(

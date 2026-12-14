@@ -23,28 +23,48 @@ const UNLISTED: &str = "taken off the list";
 impl<Out: Write> Window<Out> {
     /// The buffers whose sessions the node says ended, by their
     /// addresses. One whose cell the node holds again is none: what
-    /// became of it is forgotten as it is seen held.
+    /// became of it is forgotten as it is seen held. Nor is one the
+    /// node says is to come: a machine that starts again ends every
+    /// session it ran, and its node says of each it brings back
+    /// both that it ended and that it waits or was asked for.
     pub(in crate::window::finding) fn ended(&self) -> Vec<String> {
         let ended = |address: &&str| {
             let became = self.buffers.was(address).and_then(|was| was.became);
-            matches!(became, Some(Became::Ended(_)))
+            matches!(became, Some(Became::Ended(_))) && !self.comes_back(address)
         };
         let listed = self.buffers.addresses().filter(ended);
         listed.map(str::to_owned).collect()
     }
 
+    /// Whether he watched the session of the buffer at `address`
+    /// end: its join ended under this window, which turned from it
+    /// since or shows it still, waiting for it to begin again. The
+    /// node's word of the end comes on either side of that turn.
+    fn watched(&self, address: &str) -> bool {
+        let turned = &self.rejoins.lapsed;
+        self.cell.address == address || turned.iter().any(|from| from == address)
+    }
+
     /// Says the buffers that ended since those `before` did: each
     /// to the journal, and on the row under the line where no note
     /// stands there, one by its name and the number that says what
-    /// it was, more by how many. One whose join ended under this
-    /// window was said as the window turned from it.
+    /// it was, more by how many. One he watched end ([`watched`])
+    /// was said as its join ended, which was his look at it; a
+    /// look at one that ended `before` and stands so no more is
+    /// forgotten.
+    ///
+    /// [`watched`]: Self::watched
     pub(in crate::window::finding) fn says_ended(&mut self, before: &[String]) {
+        self.rejoins.looked.keeps(before);
         let since = |address: &String| !before.contains(address);
         let ended: Vec<String> = self.ended().into_iter().filter(since).collect();
         for address in &ended {
             self.tells_of_buffer(address, ENDED);
+            if self.watched(address) {
+                self.rejoins.looked.looks(address);
+            }
         }
-        let unsaid = |address: &&String| !self.rejoins.lapsed.contains(address);
+        let unsaid = |address: &&String| !self.watched(address);
         let unsaid: Vec<&String> = ended.iter().filter(unsaid).collect();
         if self.modes.note.is_some() {
             return;

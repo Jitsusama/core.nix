@@ -20,7 +20,7 @@ async fn ways_that_hang_hold_a_turn_three_seconds_and_those_that_answer_are_up_a
     let hangs = Fails::Dialling(Duration::from_secs(240));
     let mut node = keeping(27, hangs, Bringing::default());
     for number in 27..56 {
-        node.keep_reached(&format!("room-{number:02}"));
+        node.keep_reached(&format!("rook-{number:02}"));
     }
     tokio::time::sleep(Duration::from_secs(60)).await;
     let dialled = node.dialled(began);

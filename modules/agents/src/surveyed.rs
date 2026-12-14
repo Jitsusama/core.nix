@@ -24,7 +24,7 @@ use crate::ready::Made;
 use crate::realm::Realm;
 use crate::rent::Rent;
 use crate::session::Session;
-use crate::survey::{Cell, Hold, NO_TREES, Survey};
+use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
 use crate::{
     cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place, signs,
 };
@@ -135,14 +135,18 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
     let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
+    // A headline cadence stopped renewing is no reading of now, its
+    // watch still held: judged at each making, by this daemon's clock.
+    let [spec, asked] = [&measured.spec, &measured.asked]
+        .map(|told| told.as_ref().and_then(|told| told.of_now(realm.now_ms)));
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
         receptors,
         budgets,
-        spec: signs::spec(spoken, measured.spec.as_ref()),
-        asked: signs::asked(spoken, measured.asked.as_ref(), open_work),
+        spec: signs::spec(spoken, spec),
+        asked: signs::asked(spoken, asked, open_work),
     };
     let survey = Survey {
         spoken,
@@ -162,6 +166,11 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
         rent_lapsed: Rent::lapsed(spend, realm.now_ms),
+        spend_seen: match (&inputs.spend, inputs.sharing) {
+            (None, _) => SpendSeen::Unread,
+            (Some(_), true) => SpendSeen::Hidden,
+            (Some(_), false) => SpendSeen::Read,
+        },
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
@@ -397,7 +406,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::contract;
-    use crate::heads::Said;
+    use crate::heads::{Headline, Said, Stands};
     use crate::holds::Wanted;
     use crate::measured::{SHOWN, Told};
     use crate::ready::{Ready, Watched};
@@ -527,6 +536,65 @@ mod tests {
     }
 
     #[test]
+    fn a_headline_is_read_only_within_the_seconds_cadence_says_its_reading_stands() {
+        let mut inputs = contract::inputs();
+        // Open work unread, so Asked For says what cadence counts alone.
+        inputs.measured.open_work = None;
+        let said = |inputs: &crate::inputs::Inputs| {
+            let records = made(inputs, &["health"]);
+            ["spec", "asked"].map(|check| {
+                let key = format!("row:health:{check}");
+                let mut rows = records.iter();
+                let row = rows.find(|record| record["key"] == key.as_str());
+                row.expect("the check has its row")["row"]["side"][0]["said"].clone()
+            })
+        };
+        let this_second = u64::try_from(contract::now_ms() / 1000);
+        let this_second = this_second.expect("the realm's moment is past the epoch");
+        let span = |made: u64, until: u64| Stands::Span { made, until };
+        let heads = [
+            (
+                "spec",
+                json!({"key": "head:spec", "said": "2 out", "out": 2, "unread": false}),
+            ),
+            (
+                "asked",
+                json!({"key": "head:asked", "open": 7, "off": 4, "unread": false}),
+            ),
+        ];
+        let read = ["2 out of spec", "4 with no one on it"];
+        for (stands, reads, why) in [
+            (span(this_second - 60, this_second), true, "its last second"),
+            (
+                span(this_second, this_second + 60),
+                true,
+                "its first second",
+            ),
+            (
+                span(this_second - 60, this_second - 1),
+                false,
+                "a second past",
+            ),
+            (span(this_second + 1, this_second + 60), false, "made ahead"),
+            (Stands::Never, false, "served with no reading"),
+            (Stands::Watched, true, "an older cadence's"),
+        ] {
+            for (place, head) in &heads {
+                let head = head.clone();
+                let told = Said::Head(place, Some(Headline { head, stands }));
+                inputs.measured.hear(Told::Cadence(told), Instant::now());
+            }
+            assert_eq!(
+                said(&inputs),
+                read.map(|read| json!(if reads { read } else { "\u{2026}" })),
+                "a headline is a reading of now, its watch held, only from the second its \
+                 reading was made through the second it stands until, Spec's and Asked \
+                 For's alike: {why}"
+            );
+        }
+    }
+
+    #[test]
     fn what_is_heard_of_receptors_cadence_and_open_work_is_what_health_reads() {
         let side = |inputs: &crate::inputs::Inputs, id: &str| {
             let records = made(inputs, &["health"]);
@@ -547,9 +615,16 @@ mod tests {
         let mut hear = |told: Told| inputs.measured.hear(told, now);
         let mail = json!({"key": "receptor:mail", "kind": "receptor", "state": "failing"});
         hear(Told::Receptors(json!({"records": [mail]})));
+        // Each as an older cadence's, read for as long as it is held.
+        let stands = Stands::Watched;
         let spec = json!({"key": "head:spec", "said": "2 out", "out": 2, "unread": false});
+        let spec = Headline { head: spec, stands };
         hear(Told::Cadence(Said::Head("spec", Some(spec))));
         let asked = json!({"key": "head:asked", "open": 7, "off": 1, "unread": false});
+        let asked = Headline {
+            head: asked,
+            stands,
+        };
         hear(Told::Cadence(Said::Head("asked", Some(asked))));
         let secs = contract::now_ms() / 1000 - 60;
         let count = json!({"heartbeat": secs, "items": 111, "active": 19, "stopped": false});

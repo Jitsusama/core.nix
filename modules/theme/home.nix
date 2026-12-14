@@ -233,12 +233,17 @@ in
       };
       gap = lib.mkOption {
         type = lib.types.ints.unsigned;
-        # Twice the twelve it was until 14 December 2026, at Joel's word
-        # that day: "i am convinced that i will want larger margins and
+        # Twelve until 14 December 2026, then twice that at Joel's word that
+        # day: "i am convinced that i will want larger margins and
         # in-between window padding to give my kitty some more room to be
-        # expressive and for things to feel not so tight".
-        default = cfg.space.xl;
-        defaultText = lib.literalMD "`space.xl`";
+        # expressive and for things to feel not so tight". The next step
+        # up the same day, once he'd seen her in it: at 24 she stood two
+        # and a half millimetres tall on his laptop, a pixel of the screen
+        # to each of hers, and at 32 each of hers is two ("i don't want
+        # her to completely take up the margin, but i don want her to take
+        # up a good portion of it").
+        default = cfg.space.xxl;
+        defaultText = lib.literalMD "`space.xxl`";
         description = "The space, in pixels, between windows.";
       };
       inset = lib.mkOption {

@@ -4,6 +4,8 @@ use crossterm::event::KeyEventKind;
 
 use super::*;
 
+mod asked;
+
 #[test]
 fn alt_n_inside_a_cell_opens_the_next_that_needs_him_with_the_keys_the_window_s() {
     let mut opened = opened_in(ONCE, (60, 15));

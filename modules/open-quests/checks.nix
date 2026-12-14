@@ -46,11 +46,19 @@ onLinux {
   # last to end first, however many, in no more parts than a pass lays,
   # with when it ended and every line it left unticked, an ended
   # document's among them;
-  # puts a quest's end at what a pass first found while its README names
-  # the day it named then, so one written again with no word changed
-  # ends none again, and one that names a later day ends anew; puts one
-  # dated ahead at the pass's own time, and one no pass kept or saw open
-  # no later than the day its README names; reads every open quest before
+  # puts a quest's end at what a pass first found while its README
+  # stands, or is written again saying what it said with no document of
+  # the quest written since, so one laid again, sat on, left, noted in
+  # or put under another ends none again, and one that leaves another
+  # line, or whose documents were written since, ends anew, on the day
+  # of a sitting as on another; puts one
+  # that names another day, or that no pass kept, no later than that day
+  # unless the last pass saw it open, with a status or with none; puts
+  # one dated ahead at when the system last changed its file, and keeps
+  # that, keeps no end found under a clock set behind its file's
+  # times, and lets go at the next write of one kept under a clock set
+  # ahead; lets go of the end of a quest whose folder is gone; reads the
+  # documents of every quest that ended lately; reads every open quest before
   # a dear document of one that ended; counts what a late pass didn't read
   # of one that ended;
   # names a quest by its folder whatever its README claims; says of
@@ -81,7 +89,9 @@ onLinux {
     pkgs.runCommandLocal "open-quests-lists-what-each-quest-leaves-open"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
-        python3 ${./tests/open-quests-test.py} ${pkgs.callPackage ./package.nix { }}/bin/open-quests
+        python3 ${./tests/open-quests-test.py} \
+          ${pkgs.callPackage ./package.nix { }}/bin/open-quests \
+          ${lib.getExe' pkgs.libfaketime "faketime"}
         touch $out
       '';
 

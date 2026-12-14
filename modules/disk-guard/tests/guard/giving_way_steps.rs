@@ -26,7 +26,12 @@ use std::time::Duration;
 /// their run in `ran` and then, once `ran` holds more than `spared`
 /// runs, make `mark` saying `on`, a writers' hold the guard heeds, as
 /// a build begun beside a pass does, or an account's word of a call.
-fn marking(home: &Home, folder: &Path, (ran, spared): (&Path, usize), mark: &Path) -> Config {
+pub(crate) fn marking(
+    home: &Home,
+    folder: &Path,
+    (ran, spared): (&Path, usize),
+    mark: &Path,
+) -> Config {
     fs::create_dir_all(mark.parent().unwrap()).unwrap();
     let stamp = home.root.join("stamp");
     fs::write(&stamp, "").unwrap();
@@ -143,90 +148,6 @@ fn a_guard_s_forecast_reach_on_a_filling_disk_gives_way_to_a_hold_begun_beside_i
             && ends("summary", " is still filling")
             && ends("body", &back),
         "a forecast's reach that gave way on a filling disk wasn't told by its measure: {status}"
-    );
-}
-
-// The status holds a disk as its step measured it, before the pass.
-// A reach begun on a filling disk heeds a hold, and a writer can take
-// the disk to critically full under it: the pass that then gives way
-// says what its own measure found, and is told by that, not as one
-// the hold keeps the next off with nothing needed meanwhile.
-#[test]
-fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_measure() {
-    let home = Home::new();
-    let (ran, mark) = (home.root.join("ran"), home.root.join("holds/build"));
-    let mut config = marking(&home, &home.root, (&ran, 0), &mark);
-    config.bands = resting(&home).bands;
-    let mut guard = home.guard(config);
-    // What the next read finds free, and what each read after it does
-    // where that isn't nothing: a step measures its disk before a pass
-    // of it does.
-    let (free, then) = (Arc::new(AtomicU64::new(35)), Arc::new(AtomicU64::new(0)));
-    let (read, after_it) = (Arc::clone(&free), Arc::clone(&then));
-    guard.measure_with(Arc::new(move |_| {
-        let found = read.load(Ordering::Relaxed);
-        let next = after_it.swap(0, Ordering::Relaxed);
-        if next != 0 {
-            read.store(next, Ordering::Relaxed);
-        }
-        Ok(room(found))
-    }));
-    let start = wall();
-    let saving = Senses {
-        saver: true,
-        ..CALM
-    };
-    guard.step(&after(start, 0.0), &saving).unwrap();
-    free.store(25, Ordering::Relaxed);
-    then.store(3, Ordering::Relaxed);
-    guard.step(&after(start, 5.0), &CALM).unwrap();
-    let status = home.status();
-    let hold = format!("the writers' hold {} keeps", mark.display());
-    assert_eq!(
-        (
-            status["filesystems"][0]["band"].as_str(),
-            status["last"]["measured"].as_str(),
-            status["last"]["gave_way"].as_str(),
-            runs(&ran)
-        ),
-        (
-            Some("filling"),
-            Some("critically-full"),
-            Some(hold.as_str()),
-            1
-        ),
-        "the step didn't measure filling and its pass critically full, or it didn't give way: \
-         {status}"
-    );
-    let notice = &status["notice"];
-    let ends = |key: &str, with: &str| {
-        notice[key]
-            .as_str()
-            .is_some_and(|said| said.ends_with(with))
-    };
-    let next = format!(
-        "Its pass gave way to {hold}. The guard takes this disk up again at its next pass. \
-         Delete something you don't need meanwhile; disk-guard plan lists what's left."
-    );
-    assert!(
-        ends("summary", " is still critically full")
-            && notice["urgency"] == "critical"
-            && ends("body", &next),
-        "a pass that gave way on a disk it measured critically full was told by the step's \
-         measure: {status}"
-    );
-    // The pass's measure stands until a step measures the disk again,
-    // which finds it filling still.
-    assert!(status["remeasured"].is_null(), "{status}");
-    free.store(25, Ordering::Relaxed);
-    guard.step(&after(start, 10.0), &saving).unwrap();
-    let status = home.status();
-    let notice = &status["notice"];
-    let filling =
-        (notice["summary"].as_str()).is_some_and(|said| said.ends_with(" is still filling"));
-    assert!(
-        status["remeasured"] == true && filling && notice["urgency"] == "normal",
-        "a disk a step measured filling after its pass is told as the pass found it: {status}"
     );
 }
 
@@ -493,7 +414,7 @@ fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2])
 /// one that found its reason to end at that look slept none and isn't
 /// counted in its pass's row, which is what each case reads: no case
 /// that passes waits a rest out.
-fn resting(home: &Home) -> Config {
+pub(crate) fn resting(home: &Home) -> Config {
     let mut config = home.config("30%", "40%");
     config.bands.nearly_full = Size::Percent(16.0);
     config.bands.critically_full = Size::Percent(5.0);
@@ -507,7 +428,7 @@ fn resting(home: &Home) -> Config {
 /// small that no real disk reads short against its bands, and a pass
 /// that asked the kernel in the stand-in's place would rest on any
 /// machine where these cases say it rests none.
-fn room(free: u64) -> Space {
+pub(crate) fn room(free: u64) -> Space {
     const MIB: u64 = 1 << 20;
     Space {
         total: 100 * MIB,

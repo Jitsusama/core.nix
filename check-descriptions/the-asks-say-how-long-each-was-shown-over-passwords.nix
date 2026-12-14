@@ -14,6 +14,7 @@
   niri has said, not knowing, a row held as it becomes from just before the share is held
   again hidden and as itself once the share ends, another source's hold left be, what's told
   and unread forgotten as the share begins, two asks hidden at once told apart by nothing but
-  their keys and when each was asked, and the shell's own recording of one window hides
-  nothing
+  their keys and when each was asked, the shell's own recording of one window hides
+  nothing, and a standing yes's row, told as the daemon serves one, says it refuses no walk
+  itself, so the rule a walk asks holds taking the yes away as his alone
 ''

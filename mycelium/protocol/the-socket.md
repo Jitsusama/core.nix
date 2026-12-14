@@ -62,7 +62,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
-| `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
+| `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
@@ -4273,10 +4273,12 @@ there once it links, as a booking below says: `PROGRAM start PLACE`,
 told who asks in `MYCELIUM_ASKER` as a make is, given five minutes.
 The program starts only a machine it stopped and still keeps, for
 whom it serves, and ends with a failure otherwise, saying why on its
-standard error. Once it ends well the node dials the machine again
-and the start waits for its link as one waits for a machine just
-made, so a machine that kept its lanes is used before another is made
-beside it. Linked, a machine made or started again is given 15
+standard error. Once it ends well the node dials the machine again,
+or leaves it to what keeps it linked still or to a dial of it on its
+way, as after a maker's word below, so one keeper keeps a make
+linked; and the start waits for its link as one waits for a machine
+just made, so a machine that kept its lanes is used before another is
+made beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its own record says a session there would
 lack, where that alone keeps the start off it: a made machine's tokens
 come to it from elsewhere, by a timer of ten minutes where this was
@@ -5287,7 +5289,11 @@ that only ended its own saying still reads its answer, so it is begun
 and answered. A start under `once` is begun as before, since its
 asker asks again under that name and is answered the one that landed;
 so is a start relayed from another node, a sprout's and the node's
-own, whose asker is no client waiting on this socket. One whose asker
+own, whose asker is no client waiting on this socket. While this
+node still reads the messages its store held as it started, a start
+under `once` whose asker hung up is let go unanswered as any ask is
+then (The Store): nothing is begun, and its asker's next ask under
+the name begins it. One whose asker
 hangs up once its holder is begun stands, and `holds` lists it. A
 machine made for a start whose asker hung up meanwhile stands as any
 machine made does. A node off Linux can't tell the hang-up and begins
@@ -5436,6 +5442,15 @@ there who asked and by which surface (`StartedOwn`, The Worker
 Socket). A node from before the key passes over it inside an `asked`
 it otherwise keeps, so a session there is told who asked and no
 surface.
+
+Where a cell's session asked a start and the node that counted it
+proved which session that is, `asked` says `"asker": ID` beside its
+other keys: that session's id, 1 to 64 lowercase letters, digits and
+`-`. A node keeps it only inside an `asked` it otherwise keeps, of a
+cell's ask and in that shape: said of the person's ask, in any other
+shape or twice, that key is left out and the `asked` stands without
+it. A node from before the key passes over it. The socket reads the
+key and writes it back; no node says it of a start it counts.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
@@ -7405,8 +7420,33 @@ nothing: the answer is written without it, and what its session makes of
 an answer naming no showing is its harness's.
 A node from before this word (13 December 2026) passes every `raised`
 over so, at a link's far end as where the steer was first asked, so
-nothing is refused for it and no order of nodes is owed. The
-session going by `address` is one listed by it, or where none
+nothing is refused for it and no order of nodes is owed.
+A steer's `surface`, beside its `address`, is which of the person's
+surfaces asks it, as its asker says it: one word as a sprout's is
+(`"Sprout"`'s `surface`, above), proved as a sprout's is, of the
+same program in the same unit. Where the node proves it and writes
+the steer into an inbox on this machine, the line bears who asked
+under a key of its own, `"asked": {"by": "person", "surface": WORD,
+"at": MS}`, MS the node's clock in milliseconds as it laid it, and
+the answer says `"surface": WORD`. The key is the node's alone to
+lay: an `asked` among a steer's own words is passed over as a field
+of no name is. A word the node can't prove is dropped and refuses
+nothing: the steer is told as one that named no surface, its line
+bearing no `asked` and its answer no `surface`. A `surface` said as
+no text, or twice, is no request at all, as any ill-typed field is.
+The log says one line of each steer that says a surface, before
+anything else of the steer is judged, so whether it is then told or
+refused: the sprout's three lines, opening `a steer` where those
+open `a sprout`, each WHY the sprout's own. A wake leaves no line,
+so it bears none; an ordered carry and a session's own carry, which
+the node writes itself, bear none; and a steer that goes through a
+link to a session on another machine bears none, since no link
+carries the word. Each of those is answered no `surface`, though
+the log says its line. A node from before `surface` passes it over
+as any field it doesn't know, tells the steer and answers no
+`surface`: an asker reads from the answer whether its surface was
+laid, and asks nothing again.
+The session going by `address` is one listed by it, or where none
 is, the one that says it and whose own address it is, the last eight
 characters of its id with the dashes aside; what is said lies in the
 inbox of the address asked either way, which that session reads as it

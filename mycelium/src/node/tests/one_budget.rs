@@ -38,7 +38,7 @@ struct PlayedWorker {
 
 impl PlayedWorker {
     fn name(&self) -> String {
-        format!("room-{:02}", self.number)
+        format!("rook-{:02}", self.number)
     }
 }
 
@@ -486,7 +486,7 @@ async fn dialled_again_after_a_drop(part: f64) -> Duration {
     let wren = Reached::at("wren", &node.tells);
     node.keep(wren.clone());
     for machine in 0..54 {
-        node.keep(Reached::at(&format!("room-{machine:02}"), &node.tells));
+        node.keep(Reached::at(&format!("rook-{machine:02}"), &node.tells));
     }
     tokio::time::timeout(PATIENCE, async {
         while node.store.admitted_at("wren").is_none() {

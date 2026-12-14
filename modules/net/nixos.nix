@@ -58,8 +58,9 @@ in
         RuntimeDirectoryMode = "0755";
         UMask = "0022";
         # The hardware address the switch first served its status from,
-        # kept across boots: the password goes to no other box at its
-        # address, as one on another network may hold it.
+        # kept across boots, so a box on another network holding its
+        # address isn't sent the password. Removing it at home learns the
+        # switch anew; removed elsewhere, the box there is sent it.
         StateDirectory = "net-switch";
         StateDirectoryMode = "0700";
         # It reaches the switch and nothing else: no other address, no name
