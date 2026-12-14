@@ -293,7 +293,7 @@ fn disk_facts(status: &Value, now: f64) -> Vec<(String, String)> {
                 last["path"].as_str().unwrap_or("?")
             ),
             last["band"].as_str().unwrap_or("?").to_owned(),
-            last["end"].as_str().unwrap_or("?").to_owned(),
+            last["end"].as_str().unwrap_or("?").to_owned() + &super::entries::gave_way(last),
             format!("freed {}", size(last["freed"].as_u64().unwrap_or(0))),
         ];
         // A pass stopped or failed before its measure took what it took:

@@ -9,7 +9,7 @@ use crate::surveying::{after, mount, two_disks};
 use disk_guard::band::Space;
 use disk_guard::clock::Tick;
 use disk_guard::config::{Config, Source};
-use disk_guard::daemon::Guard;
+use disk_guard::daemon::{Guard, Senses};
 use disk_guard::pool::pool;
 use disk_guard::units::{Size, Span};
 use disk_guard::writers::Frozen;
@@ -18,13 +18,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// A guard's configuration with two commands on `folder`, each due
 /// again once the home's stamp says something new, that each note
 /// their run in `ran` and then, once `ran` holds more than `spared`
-/// runs, make `mark`, a writers' hold the guard heeds, as a build
-/// begun beside a pass does.
+/// runs, make `mark` saying `on`, a writers' hold the guard heeds, as
+/// a build begun beside a pass does, or an account's word of a call.
 fn marking(home: &Home, folder: &Path, (ran, spared): (&Path, usize), mark: &Path) -> Config {
     fs::create_dir_all(mark.parent().unwrap()).unwrap();
     let stamp = home.root.join("stamp");
@@ -33,7 +34,7 @@ fn marking(home: &Home, folder: &Path, (ran, spared): (&Path, usize), mark: &Pat
     let mut marks = config.sources["gc"].clone();
     if let Source::Producer { command, path, .. } = &mut marks {
         command[2] = format!(
-            "{} && [ \"$(wc -l < {})\" -le {spared} ] || touch {}",
+            "{} && [ \"$(wc -l < {})\" -le {spared} ] || echo on > {}",
             command[2],
             ran.display(),
             mark.display()
@@ -71,6 +72,79 @@ fn a_guard_s_pass_gives_way_to_a_hold_begun_beside_it_and_its_row_names_the_mark
         (runs(&ran), row["end"].as_str(), row["gave_way"].as_str()),
         (1, Some("stopped"), Some(hold.as_str())),
         "a pass went on under a hold begun beside it, or its row didn't name the mark: {row}"
+    );
+    let last = &home.status()["last"];
+    assert_eq!(
+        (last["end"].as_str(), last["gave_way"].as_str()),
+        (Some("stopped"), Some(hold.as_str())),
+        "the status kept a pass that gave way as one the guard's own stop cut"
+    );
+}
+
+// A hold that stands keeps a reach off a filling disk whatever band a
+// forecast aims it at, since a step judges it by the disk as measured;
+// so a reach aimed at nearly full there gives way to a hold begun
+// since, as any pass a hold would have kept from starting does. Judged
+// by the worse of its aim and its disk, it ran both commands.
+#[test]
+fn a_guard_s_forecast_reach_on_a_filling_disk_gives_way_to_a_hold_begun_beside_it() {
+    let home = Home::new();
+    let (ran, mark) = (home.root.join("ran"), home.root.join("holds/build"));
+    let mut config = marking(&home, &home.root, (&ran, 0), &mark);
+    config.bands = resting(&home).bands;
+    let mut guard = home.guard(config);
+    let free = Arc::new(AtomicU64::new(35));
+    let read = Arc::clone(&free);
+    guard.measure_with(Arc::new(move |_| Ok(room(read.load(Ordering::Relaxed)))));
+    let start = wall();
+    // No moment to spare, so the healthy disk's upkeep runs neither.
+    let saving = Senses {
+        saver: true,
+        ..CALM
+    };
+    guard.step(&after(start, 0.0), &saving).unwrap();
+    assert_eq!(
+        runs(&ran),
+        0,
+        "a step with no moment to spare ran a command"
+    );
+    // Ten of the stand-in's hundred mebibytes gone in five seconds:
+    // nearly full within the pass.
+    free.store(25, Ordering::Relaxed);
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    let row = last_pass(&home, "reach");
+    let hold = format!("the writers' hold {} keeps", mark.display());
+    assert_eq!(
+        (row["band"].as_str(), runs(&ran)),
+        (Some("nearly-full"), 1),
+        "the reach wasn't a forecast's, or it went on under a hold begun beside it: {row}"
+    );
+    assert_eq!(
+        (row["end"].as_str(), row["gave_way"].as_str()),
+        (Some("stopped"), Some(hold.as_str())),
+        "a forecast's reach on a filling disk didn't end for the hold, or didn't name it: {row}"
+    );
+}
+
+// A pass is handed the accounts' word of a call as it is the marks: a
+// call an account's calls-heard says began beside the pass ends it,
+// and its row names that account's file.
+#[test]
+fn a_guard_s_pass_gives_way_to_a_call_an_account_says_began_beside_it() {
+    let home = Home::new();
+    let (ran, runtimes) = (home.root.join("ran"), home.root.join("run"));
+    let heard = runtimes.join("1000/calls-heard");
+    let mut config = marking(&home, &home.root, (&ran, 0), &heard);
+    config.writer_holds = Vec::new();
+    config.calls_heard = Some(runtimes);
+    let mut guard = home.guard(config);
+    guard.step(&tick(), &CALM).unwrap();
+    let row = last_pass(&home, "upkeep");
+    let hold = format!("the writers' hold {} keeps", heard.display());
+    assert_eq!(
+        (runs(&ran), row["end"].as_str(), row["gave_way"].as_str()),
+        (1, Some("stopped"), Some(hold.as_str())),
+        "a pass went on under a call begun beside it, or its row didn't name the file: {row}"
     );
 }
 
@@ -178,11 +252,14 @@ impl disk_guard::freeze::Freeze for Thaws {
 // thaw a pass gave way to is the next step's first work. It keeps the
 // thaw then too: a step saves as it ends, and a guard restarted in a
 // pass would find the writer frozen still and take its own thaw, on a
-// disk filled again, for one made by hand.
+// disk filled again, for one made by hand. The step's first pass here
+// is a clear somebody asked for, which comes before upkeep's and gives
+// way to nothing, so a thaw behind it would wait it out whole.
 #[test]
 fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
     let home = Home::new();
-    let ran = home.root.join("ran");
+    let (ran, cache) = (home.root.join("ran"), home.root.join("cache"));
+    fs::create_dir_all(cache.join("inner")).unwrap();
     let (kept, seen) = (home.root.join("state/memory.json"), home.root.join("seen"));
     let frozen = Frozen {
         unit: "disk-guard-freeze-700.scope".to_owned(),
@@ -198,26 +275,50 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
     };
     disk_guard::state::save(&kept, &memory).unwrap();
     let thawed_before = Rc::new(Cell::new(None));
-    // Its command copies what the guard has kept as the pass runs it.
+    // Its command copies what the guard has kept as the step's first
+    // pass runs it.
     let mut config = six_hourly(&home, &ran, Vec::new());
-    if let Some(Source::Producer { command, .. }) = config.sources.get_mut("gc") {
+    if let Some(Source::Producer { command, path, .. }) = config.sources.get_mut("gc") {
         command[2] = format!(
-            "{} && cat {} > {}",
+            "{} && [ -e {seen} ] || cat {} > {seen}",
             command[2],
             kept.display(),
-            seen.display()
+            seen = seen.display()
         );
+        cache.join("inner").clone_into(path);
     }
     let mut guard = home.guard(config);
+    disk_guard::clears::ask(&home.root.join("state"), &cache, 0.0).unwrap();
     guard.freeze_with(Box::new(Thaws {
         marker: ran.clone(),
         thawed_before: Rc::clone(&thawed_before),
     }));
     guard.step(&tick(), &CALM).unwrap();
+    let first = home
+        .journal()
+        .into_iter()
+        .find(|line| line["event"] == "pass");
     assert_eq!(
-        runs(&ran),
-        1,
-        "the step ran no pass for the thaw to come before"
+        first.map(|pass| pass["why"].clone()),
+        Some("clear".into()),
+        "the step's first pass wasn't the clear asked for, for the thaw to come before"
+    );
+    // The marker is the command's: run by the clear's own pass, whose
+    // row its action's line comes before, after the thaw's own, and by
+    // no pass after it.
+    let lines = home.journal();
+    let ran_by: Vec<_> = (lines.iter())
+        .take_while(|line| line["event"] != "pass")
+        .filter(|line| line["event"] == "action")
+        .map(|line| format!("{} {}", line["kind"], line["outcome"]))
+        .collect();
+    assert_eq!(
+        (ran_by.join(", "), runs(&ran)),
+        (
+            r#""thaw" "reclaimed", "producer" "reclaimed""#.to_owned(),
+            1
+        ),
+        "the clear's pass didn't run the command the thaw is told from"
     );
     assert_eq!(
         thawed_before.get(),
@@ -275,12 +376,15 @@ fn resting(home: &Home) -> Config {
     config
 }
 
-/// The room of a disk of 100 GiB with `free` GiB of them free.
+/// The room of a disk of 100 MiB with `free` MiB of them free: so
+/// small that no real disk reads short against its bands, and a pass
+/// that asked the kernel in the stand-in's place would rest on any
+/// machine where these cases say it rests none.
 fn room(free: u64) -> Space {
-    const GIB: u64 = 1 << 30;
+    const MIB: u64 = 1 << 20;
     Space {
-        total: 100 * GIB,
-        free: free * GIB,
+        total: 100 * MIB,
+        free: free * MIB,
         btrfs: None,
     }
 }
@@ -326,12 +430,15 @@ fn a_guard_s_pass_gives_way_to_a_second_disk_grown_short_whose_reach_comes_next(
         .filter(|line| line["event"] == "pass")
         .map(|line| line["why"].as_str().unwrap_or_default().to_owned())
         .collect();
-    // The second disk's upkeep, due as the step's own measure found it
-    // healthy, takes nothing cold: its reach is the next step's.
+    // A step decides its passes as it begins: the second disk's is the
+    // upkeep its measure then, healthy, made due, which takes nothing
+    // cold, and its reach is the next step's. Recorded so the next
+    // assertion reads a reach the next step ran, not as a rule that a
+    // step must not reach for a disk it gave way to.
     assert_eq!(
         (ran.join(" "), old.exists()),
         ("reach upkeep".to_owned(), true),
-        "the step of a pass that gave way ran the second disk's reach too"
+        "the step's passes weren't the two decided as it began, or its upkeep took cold scratch"
     );
     // Nothing is left for the first disk's next pass to rest after.
     for entry in &entries {
@@ -375,12 +482,44 @@ fn a_guard_s_clear_asked_for_finishes_beside_a_second_disk_grown_short() {
         "a clear asked for gave way to a second disk grown short, or said it did: {row}"
     );
     assert_eq!(
-        row["rests"], 0,
-        "a clear beside a second disk grown short went on resting: {row}"
+        (row["band"].as_str(), row["rests"].as_u64()),
+        (Some("filling"), Some(0)),
+        "a clear beside a second disk grown short went on resting, or began hurried: {row}"
     );
     assert_ne!(
         row["end"], "stopped",
         "a clear asked for was cut short: {row}"
+    );
+}
+
+// A clear whose disk's room refuses to read ends its step with the
+// error, and a step that ends so writes no status: the telling begun
+// before the clear's survey is ended first, or the disk would say it
+// clears until the next step's status.
+#[test]
+fn a_guard_s_clear_whose_disk_s_room_wont_read_stops_telling_of_it() {
+    let home = Home::new();
+    home.cold_scratch("one");
+    let mut guard = Guard::new(resting(&home), &home.places()).unwrap();
+    // Refuses once the status tells of the clear at work, which it does
+    // from before the clear's survey: so not to the step's own measure.
+    let status = home.root.join("status.json");
+    guard.measure_with(Arc::new(move |_| {
+        let told = fs::read_to_string(&status).unwrap_or_default();
+        let told: serde_json::Value = serde_json::from_str(&told).unwrap_or_default();
+        if told["passing"]["why"] == "clear" {
+            return Err(std::io::Error::other("no room read"));
+        }
+        Ok(room(25))
+    }));
+    disk_guard::clears::ask(&home.root.join("state"), &home.root.join("scratch"), 0.0).unwrap();
+    let ended = guard
+        .step(&tick(), &CALM)
+        .map_err(|error| error.to_string());
+    assert_eq!(
+        (ended.is_err(), home.status()["passing"].clone()),
+        (true, serde_json::Value::Null),
+        "a clear whose disk's room wouldn't read left its disk saying it clears: {ended:?}"
     );
 }
 
@@ -404,5 +543,16 @@ fn a_guard_s_resting_pass_hurries_once_its_own_disk_reads_nearly_full() {
         (left, row["rests"].as_u64()),
         (0, Some(0)),
         "a pass rested on a disk that became nearly full under it: {row}"
+    );
+    // A pass begun nearly full rests none either, and its row says the
+    // band it ended in: its actions' lines say the one it began in.
+    let began: Vec<_> = (home.journal().into_iter())
+        .filter(|line| line["event"] == "action")
+        .map(|line| line["band"].clone())
+        .collect();
+    assert_eq!(
+        began,
+        ["filling", "filling"],
+        "the pass began hurried, so it showed no rest cut short"
     );
 }
