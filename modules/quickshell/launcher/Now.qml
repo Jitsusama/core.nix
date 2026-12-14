@@ -5514,9 +5514,11 @@ Provider {
     function above(fact) {
         // What came for Joel is Lately's, whose rows stand after the
         // moment's or in For You (latelyInForYou), and the notices missed
-        // are among its Desktop row's (latelyRows). The margin's tray is
-        // For You's own.
-        if (fact.entry.mark === "forYou" || Lately.SOURCES.includes(fact.piece.lately))
+        // are among its Desktop row's (latelyRows), whose piece wears a
+        // mark only to lie as a letter where no card is drawn
+        // (pieces/Waiting.qml). The margin's tray is For You's own.
+        if (fact.entry.mark === "forYou" || fact.entry.mark === "waiting"
+            || Lately.SOURCES.includes(fact.piece.lately))
             return waiting.key;
         if (fact.entry.mark === "meeting" && meeting !== null
             && meeting.key === `calendar:meeting:${fact.piece.meeting?.id ?? ""}`)

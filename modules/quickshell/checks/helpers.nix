@@ -88,10 +88,10 @@ let
   # that hasn't chosen, for a check whose files say a line by it
   # (Presented.rowShown), that no card is drawn as a notice comes, as on
   # such a machine too (pieces/Waiting.qml reads it), and a name for the
-  # program that copies a look's whole file out, which no check here runs (Now.qml's wholeCopier; the
-  # real one is run through its doors by a check of its own, which also
-  # holds the account's Options to it). The table is given, so a check can
-  # give it another
+  # program that copies a look's whole file out, which no check here runs
+  # (Now.qml's wholeCopier; the real one is run through its doors by a
+  # check of its own, which also holds the account's Options to it). The
+  # table is given, so a check can give it another
   # (core.nix's a-check-copies-what-each-file-imports).
   copiedWith =
     table: files:
