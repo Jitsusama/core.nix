@@ -551,8 +551,10 @@ fn a_ledger_with_a_line_torn_is_unread_and_keeps_the_last_rows() {
                 "said": "can't read what you asked for now",
                 "glyph": "failed",
                 "unread": true,
+                "why": "failed",
             },
-        })
+        }),
+        "an unread ledger's headline didn't say that it is unread, and why, as data"
     );
 }
 

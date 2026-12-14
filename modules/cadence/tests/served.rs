@@ -66,6 +66,11 @@ fn spec_is_made_from_the_axes_with_its_headline_and_owners_named() {
         (&json!(1), &json!(false)),
         "the headline cadence prints didn't say its count, and that it was read, as data"
     );
+    let (read, of) = (made["head"]["read"].as_u64(), made["head"]["of"].as_u64());
+    assert!(
+        read.is_some_and(|read| read > 0) && read <= of,
+        "the headline didn't say how many of his were read, of how many, as data: {made}"
+    );
     let rows: BTreeMap<&str, &Value> = made["rows"]
         .as_array()
         .expect("rows")

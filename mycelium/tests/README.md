@@ -505,6 +505,14 @@ reader.
   for, with no word of a folder not asked, and both as the node
   said them with `-o json`; and a tree said of a start on another
   machine than the one asked on, said as asked for and not as cut
+- `sprouted_behind.rs`: `mycelium sprout --behind`, which says the
+  person is behind the session that asks. Said to the node's own
+  socket and to a worker socket, below its hold and on a machine
+  beside, and only where its asker said it; a node from before the
+  word asked once more without it, and one from before what was
+  typed too asked without each in turn, the command saying each
+  once; and any other refusal, or that one of an ask that never said
+  the word, asked no second time
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below

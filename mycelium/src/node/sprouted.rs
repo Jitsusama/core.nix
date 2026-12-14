@@ -122,7 +122,11 @@ impl<S: Store> Shared<S> {
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
-        let (held, typed) = (self.held.clone(), asked.typed.take());
+        let says = asking_hold::Words {
+            typed: asked.typed.take(),
+            behind: std::mem::take(&mut asked.behind),
+        };
+        let held = self.held.clone();
         // Its name is laid on the start it makes once that is judged,
         // and read as that start is counted, so an ask again is judged
         // as any sprout is before it is answered the first's start.
@@ -142,7 +146,7 @@ impl<S: Store> Shared<S> {
             let asking = client.map(|client| (client, started));
             (
                 judged,
-                asking_hold::of_client(&held, asking, (&processes, &among), typed),
+                asking_hold::of_client(&held, asking, (&processes, &among), says),
             )
         })
         .await;

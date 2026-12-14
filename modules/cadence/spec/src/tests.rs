@@ -25,29 +25,36 @@ fn what_cadence_prints_reads_as_rows_and_a_headline() {
     );
 }
 
+// Rows nobody watches are woken for until a look has said their
+// headline unread, and then left: as they go stale, and at once where
+// they went stale since the look, which a look and a wait that read the
+// clock apart would leave unsaid with no wake to come. Once said, stale
+// ones wake nothing, or it would wake at once again and again.
 #[test]
-fn unwatched_it_sleeps_until_a_watch_however_stale_the_rows() {
+fn unwatched_rows_are_woken_for_until_said_unread_and_then_left() {
     let fresh = Duration::from_mins(5);
     let stale = Some(fresh + Duration::from_secs(60));
+    let young = Some(Duration::from_mins(2));
+    let waits = [
+        waiting(false, stale, fresh, true),
+        waiting(false, None, fresh, true),
+        waiting(false, young, fresh, false),
+        waiting(false, Some(fresh), fresh, false),
+        waiting(false, stale, fresh, false),
+        waiting(true, young, fresh, false),
+    ];
+    let three = Some(Duration::from_mins(3));
     assert_eq!(
-        waiting(false, stale, fresh),
-        None,
-        "stale rows nobody watches must not wake it at once, again and again"
-    );
-    assert_eq!(
-        waiting(false, None, fresh),
-        None,
-        "never made, never watched"
-    );
-    assert_eq!(
-        waiting(true, Some(Duration::from_mins(2)), fresh),
-        Some(Duration::from_mins(3)),
-        "watched, it wakes as the rows go stale"
-    );
-    assert_eq!(
-        waiting(false, Some(Duration::from_mins(2)), fresh),
-        Some(Duration::from_mins(3)),
-        "unwatched rows still fresh are looked at once more, as they go stale"
+        waits,
+        [
+            None,
+            None,
+            three,
+            Some(Duration::ZERO),
+            Some(Duration::ZERO),
+            three
+        ],
+        "rows weren't woken for until their headline was said unread, or were after"
     );
 }
 
@@ -59,12 +66,15 @@ fn unwatched_it_sleeps_until_a_watch_however_stale_the_rows() {
 fn a_place_is_read_headed_unread_or_left_by_who_watches_and_how_old_it_is() {
     let fresh = Duration::from_mins(5);
     let (young, old) = (Some(Duration::from_mins(2)), Some(fresh));
+    let older = Some(fresh + Duration::from_secs(1));
     let looks = [
         (true, None),
         (true, old),
+        (true, older),
         (true, young),
         (false, young),
         (false, old),
+        (false, older),
         (false, None),
     ]
     .map(|(watched, since)| look(watched, since, fresh));
@@ -73,8 +83,10 @@ fn a_place_is_read_headed_unread_or_left_by_who_watches_and_how_old_it_is() {
         [
             Look::Read,
             Look::Read,
+            Look::Read,
             Look::Leave,
             Look::Leave,
+            Look::Unread,
             Look::Unread,
             Look::Unread
         ],
@@ -82,33 +94,99 @@ fn a_place_is_read_headed_unread_or_left_by_who_watches_and_how_old_it_is() {
     );
 }
 
-// A headline kept is headed unread as data and in no word: once, since
-// a second look finds it said, and never where no headline is kept.
+// A headline kept is headed unread as data and in no word, with why,
+// and loses the counts it carried, so what forgets to ask whether it is
+// unread finds no count to take as now: once, since a second look finds
+// it said, and never where no headline is kept. A read that failed says
+// so over one gone stale, and going stale says nothing over that.
 #[test]
-fn a_kept_headline_is_said_unread_once_and_its_words_are_left() {
+fn a_kept_headline_is_said_unread_once_with_why_and_loses_its_counts() {
     let mut kept = Kept::default();
-    let never = unread_kept(&mut kept);
+    let never = unread_kept(&mut kept, "stale");
     kept.take(
         vec![json!({"key": "row:spec:a"})],
         vec![json!({"key": "head:spec", "kind": "head",
-            "head": {"said": "all in spec", "out": 0}})],
+            "head": {"said": "all in spec", "out": 0, "read": 3, "of": 3, "unread": false}})],
     );
-    let (first, again) = (unread_kept(&mut kept), unread_kept(&mut kept));
+    let stale = [
+        unread_kept(&mut kept, "stale"),
+        unread_kept(&mut kept, "stale"),
+    ];
+    let head = |kept: &Kept| kept.get("head:spec").expect("its headline")["head"].clone();
+    let gone_stale = head(&kept);
+    let failed = [
+        unread_kept(&mut kept, "failed"),
+        unread_kept(&mut kept, "stale"),
+    ];
     assert_eq!(
-        (never, first, again),
-        (false, true, false),
-        "a kept headline wasn't said unread once, or one never kept was"
+        (never, stale, failed),
+        (false, [true, false], [true, false]),
+        "a kept headline wasn't said unread once for each why, or one never kept was"
     );
     assert_eq!(
-        kept.get("head:spec").expect("its headline")["head"],
-        json!({"said": "all in spec", "out": 0, "unread": true}),
-        "a kept headline said unread lost its words or didn't say so as data"
+        (gone_stale, head(&kept)),
+        (
+            json!({"said": "all in spec", "unread": true, "why": "stale"}),
+            json!({"said": "all in spec", "unread": true, "why": "failed"})
+        ),
+        "a kept headline said unread lost its words, kept a count, or didn't say why"
     );
     assert_eq!(last_rows(&kept).len(), 1, "its rows didn't stay beside it");
 }
 
+// The loop's own look at a place, stepped through a day by a clock made
+// up: read while watched, left while its rows are fresh, said unread
+// once as they go stale with nobody watching, read again when a watch
+// comes, and read too where the clock has gone back behind its making.
 #[test]
-fn it_sleeps_the_soonest_wait_of_the_places_watched() {
+fn a_look_reads_a_watched_place_and_says_an_unwatched_stale_one_unread_once() {
+    let fresh = Duration::from_mins(5);
+    let at = |seconds: u64| std::time::UNIX_EPOCH + Duration::from_secs(1_000_000 + seconds);
+    let (mut stood, mut reads) = (Stood::default(), 0);
+    let mut step = |watched: bool, seconds: u64| {
+        let did = looked(&mut stood, (watched, at(seconds)), fresh, |kept| {
+            reads += 1;
+            let head = json!({"key": "head:spec", "kind": "head",
+                "head": {"said": "1 due", "out": 1, "unread": false}});
+            let rows = Some(vec![json!({"key": "row:spec:a"})]);
+            took(kept, Some(Made { rows, head }), || None)
+        });
+        let head = stood.kept.get("head:spec").expect("its headline");
+        (
+            did,
+            head["head"]["unread"].clone(),
+            head["head"]["out"].clone(),
+        )
+    };
+    let day = [
+        step(true, 0),
+        step(false, 120),
+        step(false, 300),
+        step(false, 301),
+        step(true, 302),
+        step(true, 100),
+    ];
+    let read = |moved: bool| ((Look::Read, moved), json!(false), json!(1));
+    assert_eq!(
+        day,
+        [
+            read(true),
+            ((Look::Leave, false), json!(false), json!(1)),
+            ((Look::Unread, true), json!(true), Value::Null),
+            ((Look::Unread, false), json!(true), Value::Null),
+            read(true),
+            read(false),
+        ],
+        "a place wasn't read, left, said unread once and read again through its day"
+    );
+    assert_eq!(
+        reads, 3,
+        "cadence was asked for its rows other than at each read"
+    );
+}
+
+#[test]
+fn it_sleeps_the_soonest_of_the_places_waits() {
     let minute = Duration::from_mins(1);
     let four = Duration::from_mins(4);
     assert_eq!(soonest([Some(four), Some(minute)]), Some(minute));
@@ -116,12 +194,12 @@ fn it_sleeps_the_soonest_wait_of_the_places_watched() {
     assert_eq!(
         soonest([None, Some(four)]),
         Some(four),
-        "a place unwatched waits on nothing"
+        "a place that waits on nothing is left out"
     );
     assert_eq!(
         soonest([None, None]),
         None,
-        "nothing watched sleeps till a watch"
+        "no place waiting sleeps till a watch begins or ends"
     );
 }
 
@@ -249,7 +327,7 @@ fn a_place_cadence_made_nothing_of_is_headed_unread_beside_the_rows_it_served() 
     spec.take(
         vec![json!({"key": "row:spec:a"})],
         vec![json!({"key": "head:spec", "kind": "head",
-            "head": {"said": "1 due", "out": 1}})],
+            "head": {"said": "1 due", "out": 1, "unread": false}})],
     );
     let stopped = [
         took(&mut spec, None, || None),
@@ -262,10 +340,11 @@ fn a_place_cadence_made_nothing_of_is_headed_unread_beside_the_rows_it_served() 
     );
     assert_eq!(
         spec.get("head:spec").expect("its headline")["head"],
-        json!({"said": "1 due", "out": 1, "unread": true}),
+        json!({"said": "1 due", "unread": true, "why": "failed"}),
         "a read that stopped left the last count said as now, or took its words"
     );
-    let again = json!({"key": "head:spec", "kind": "head", "head": {"said": "1 due", "out": 1}});
+    let again = json!({"key": "head:spec", "kind": "head",
+        "head": {"said": "1 due", "out": 1, "unread": false}});
     let made = Made {
         rows: None,
         head: again.clone(),
@@ -294,8 +373,9 @@ fn the_unread_headline_is_the_launchers_words_for_it() {
     assert_eq!(head["head"]["said"], "can't read it");
     assert_eq!(head["head"]["glyph"], "failed");
     assert_eq!(
-        head["head"]["unread"], true,
-        "an unread headline doesn't say that it is unread as data"
+        (&head["head"]["unread"], &head["head"]["why"]),
+        (&json!(true), &json!("failed")),
+        "an unread headline doesn't say that it is unread, and why, as data"
     );
     assert_eq!(unread_head(&words, "spec"), None, "Spec's words say none");
     let torn = words.with_extension("torn");
@@ -333,7 +413,8 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     assert_eq!(
         asked_kept.get("head:asked").expect("Asked For's headline")["head"],
         json!({"key": "head:asked", "place": "asked",
-            "said": "can't read what you asked for now", "glyph": "failed", "unread": true}),
+            "said": "can't read what you asked for now", "glyph": "failed", "unread": true,
+            "why": "failed"}),
         "headed in Asked For's own words for what can't be read"
     );
     let mut spec_kept = Kept::default();
@@ -347,7 +428,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     );
     assert_eq!(
         spec_kept.get("head:spec").expect("Spec's headline")["head"],
-        json!({"said": "1 due", "unread": true}),
+        json!({"said": "1 due", "unread": true, "why": "failed"}),
         "Spec's words say no unread headline, so its own is kept, said unread as data"
     );
     let keys: Vec<Value> = spec_kept
