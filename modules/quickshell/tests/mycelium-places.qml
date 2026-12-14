@@ -343,12 +343,12 @@ ShellRoot {
             ["$612 today \u00b7 as usual \u00b7 Week 84%", true, ["verb:details"]]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
-            ["3 of 12 moving \u00b7 $612 today", true, 2]);
+            ["1 answer \u00b7 3 of 12 moving \u00b7 $612 today", true, 3]);
         const lays = places.homeLays("Agents");
         const drawer = lays.drawer();
         Expect.same("Home's row says its side as items, each giving way by what it keeps",
             places.homeItems().map(item => [item.said, item.keep]),
-            [["3 of 12 moving", 1], ["$612 today", 2]]);
+            [["1 answer", 3], ["3 of 12 moving", 1], ["$612 today", 2]]);
         Expect.same("and wears its strip and the waiting mark while a cell needs him",
             [lays.graph?.shape, lays.glyph === Theme.glyph.waitsOnJoel], ["strip", true]);
         Expect.same("its drawer is titled by its row, with the facts served and no eyebrow",
@@ -378,8 +378,8 @@ ShellRoot {
             ["row+head of cells", "row+head of mycelium", "summary of mycelium"]);
         Expect.same("a headline with no side leaves the field its ask", places.headSaid, "");
         Expect.same("its cells, then the counts, in the daemon's order", names(rows),
-            ["Chart the Reef", "Keep the Lamp Lit", "The Void", "Tide Tables", "Skiff Repairs",
-                "Reef Survey", "Kelp Count", "Stuck", "Paused", "Moving", "Quiet", "Dormant",
+            ["Chart the Reef", "Keep the Lamp Lit", "The Void", "Tide Tables", "Kelp Count",
+                "Skiff Repairs", "Reef Survey", "Stuck", "Paused", "Moving", "Quiet", "Dormant",
                 "Out of Reach", "Ended"]);
         const tide = named(rows, "Tide Tables");
         Expect.same("a cell's Return is Go To, made by Agents from the address served",
