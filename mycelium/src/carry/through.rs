@@ -3971,14 +3971,14 @@ mod tests {
         // A file where the folder of such marks would be made.
         fs::create_dir_all(&places.state).expect("its state");
         fs::write(places.state.join("siblings"), "no folder").expect("a file");
-        let room = facts::Machine {
+        let made = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("tern", &facts::Sources::nowhere())
         };
         let lasting = facts::measure("tern", &facts::Sources::nowhere());
 
-        let refused = super::takes_home(&places, (quest, "tern"), Some(&room), &Guarded::of(&[]))
+        let refused = super::takes_home(&places, (quest, "tern"), Some(&made), &Guarded::of(&[]))
             .expect_err("a worker isn't asked where nothing is marked");
         assert!(
             refused.contains("isn't asked back from tern")
@@ -5280,8 +5280,8 @@ mod tests {
                 other => Err(format!("asked {other:?}")),
             }))
         };
-        let mut room = sharing(vec![paid("skiff", Some("kestrel")), paid("kestrel", None)]);
-        room.share(quest, "kestrel")
+        let mut made = sharing(vec![paid("skiff", Some("kestrel")), paid("kestrel", None)]);
+        made.share(quest, "kestrel")
             .expect("shared with the machine that made this one, login and all");
         assert!(
             !places.given("kestrel", quest),
@@ -5332,7 +5332,7 @@ mod tests {
         places.offer(quest, &[]).expect("shared from here");
         let named = |name: &str| facts::measure(name, &facts::Sources::nowhere());
         // Lent by a provider's link, as a room is, and named by its node.
-        let room = |name: &str| facts::Machine {
+        let made = |name: &str| facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             declared: Some(Declared {
@@ -5343,7 +5343,7 @@ mod tests {
         };
         let asked = (quest, "tern");
 
-        session_for_asked(&places, asked, &room("osprey"), &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("seated");
         assert!(
             places.given_a_session("osprey", quest),
             "a room is served only what it was given, so it is given a seat on the quest \
@@ -5371,7 +5371,7 @@ mod tests {
         );
 
         places.give("heron", quest).expect("given to read");
-        session_for_asked(&places, asked, &room("heron"), &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("seated");
         assert!(
             places.given_a_session("heron", quest),
             "a room given the quest only to read is given the seat too"
@@ -5380,7 +5380,7 @@ mod tests {
         places
             .give_to_write("egret", quest)
             .expect("given to write");
-        session_for_asked(&places, asked, &room("egret"), &Guarded::of(&[]))
+        session_for_asked(&places, asked, &made("egret"), &Guarded::of(&[]))
             .expect("left as it stands");
         assert!(
             places.given_to_write("egret", quest),
@@ -5390,7 +5390,7 @@ mod tests {
         // No folder can be made under a file, so the mark can't be.
         fs::remove_dir_all(places.state.join("given")).expect("the gifts taken away");
         fs::write(places.state.join("given"), "").expect("a file where the gifts go");
-        let refused = session_for_asked(&places, asked, &room("osprey"), &Guarded::of(&[]))
+        let refused = session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[]))
             .expect_err("a seat that can't be marked refuses the carry");
         assert!(
             refused.starts_with(&format!(
@@ -5421,7 +5421,7 @@ mod tests {
             state: dir.path().join("state"),
         };
         let named = |name: &str| facts::measure(name, &facts::Sources::nowhere());
-        let room = facts::Machine {
+        let made = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..named("osprey")
@@ -5434,7 +5434,7 @@ mod tests {
         let beacon = "QEST-20261115-BEACON";
         let harbour = "QEST-20261115-HARBOR";
 
-        session_for_asked(&places, (anchor, "tern"), &room, &Guarded::of(&[]))
+        session_for_asked(&places, (anchor, "tern"), &made, &Guarded::of(&[]))
             .expect("nothing to give");
         assert!(
             !places.given("osprey", anchor),
@@ -5446,7 +5446,7 @@ mod tests {
         let begun = places.state.join("begun").join("plover");
         fs::create_dir_all(&begun).expect("what a worker began");
         fs::write(begun.join(beacon), "").expect("its mark");
-        session_for_asked(&places, (beacon, "tern"), &room, &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, (beacon, "tern"), &made, &Guarded::of(&[])).expect("seated");
         assert!(
             places.given_a_session("osprey", beacon) && places.began("osprey", beacon),
             "a quest a worker began is here by a worker's word alone, so the room its \
@@ -5458,7 +5458,7 @@ mod tests {
         fs::write(places.state.join("begun").join("heron"), "").expect("a file");
         let heron = facts::Machine {
             name: "heron".to_owned(),
-            ..room.clone()
+            ..made.clone()
         };
         let refused = session_for_asked(&places, (beacon, "tern"), &heron, &Guarded::of(&[]))
             .expect_err("a mark that can't be made refuses the carry");
