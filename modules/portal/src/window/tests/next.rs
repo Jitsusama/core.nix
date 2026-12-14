@@ -460,3 +460,29 @@ fn a_cell_that_waits_on_him_names_the_key_that_types_to_it_as_he_comes_to_it() {
     typed_at(&mut opened, "now", at + Duration::from_secs(1));
     opened.until("got [now]");
 }
+
+/// Both times the cell's ask was longer than his window had room
+/// for beside the key's name (56 squares and over 120, in a window
+/// of 74), so the row said the ask and named no key. It is the
+/// ask that is cut, at a whole word, and the key is named whatever
+/// the ask's length.
+#[test]
+fn an_ask_too_long_for_the_row_is_cut_and_the_key_that_types_still_named() {
+    let mut opened = opened_in(ONCE, (74, 15));
+    opened.until("ready");
+    opened.gives();
+    let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+    lanes["asks"] = json!(
+        "Shall I land the change that renames the three old words across the node, \
+         the launcher and the map, or hold it for your read?"
+    );
+    node_says(&mut opened, &[lanes]);
+    opened.waits(&[]);
+    let at = Instant::now() + Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+    opened.until("at NEARBY");
+    let cut = "Shall I land the change that renames the three old\u{2026}";
+    let asks = format!("{cut} \u{b7} i types to the cell");
+    assert_eq!(under(&opened), asks, "a long ask as he comes to its cell");
+}
