@@ -1823,12 +1823,21 @@ PanelWindow {
         air: window.air
         across: window.present?.width ?? 0
         // Her seat on her window, or on the floor of an empty workspace.
-        home: window.seat(window.seatedOn) ?? Letters.floor(window.place, {
-            emptied: window.emptied,
-            still: window.going === null && window.moving === null,
-            height: window.present?.height ?? 0,
-            tall: window.size
-        })
+        // Whether it's emptied is read before where she is: as a screen
+        // comes, the first read works it out, which sets her on its floor
+        // (follow()), at once under the launcher's card, and a place read
+        // before that would be worked out again inside its own change, a
+        // binding loop Qt warns of and leaves at the place she was
+        // (vm-screens-keep-the-launcher, 2026-12-14).
+        home: {
+            const emptied = window.emptied;
+            return window.seat(window.seatedOn) ?? Letters.floor(window.place, {
+                emptied,
+                still: window.going === null && window.moving === null,
+                height: window.present?.height ?? 0,
+                tall: window.size
+            });
+        }
         column: window.seatedOn
         doing: ({
             place: window.place,
