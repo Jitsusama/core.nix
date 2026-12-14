@@ -59,7 +59,7 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// whatever total it holds for the top: that cut is where a cell's
 /// figure is looked for and spend-watch writes it always, empty too,
 /// so without it none here would say of every cell what nothing read.
-fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
+pub(crate) fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
     let read = |spend: &&Value| spend["sessionsOver"].is_object() && !rent::on_hold(spend);
     match spend.filter(read) {
         _ if sharing => SpendSeen::Hidden,

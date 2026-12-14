@@ -5,10 +5,10 @@ the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/s
 which says each act it is asked in its log. A catalogue run never does such an act, and
 offers it only while his own Ask answers (served by tests/stand-in-held-ask.py) and he still
 stands on the question he put, as pi-ask's tool asks one: from a shut launcher, over one he is
-in, or once he has typed on or moved to another row, it offers nothing and opens nothing, and
-says which of the two kept it back. A terminal's `launcher do` asks before it. The rule is held
-case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
-named by the words its daemon's key has.
+in, once he has typed on or moved to another row, or under his talk line, it offers nothing
+and opens nothing, and says which of the two kept it back. A terminal's `launcher do` asks
+before it. The rule is held case by case in tests/walked.qml; this holds that the launcher's
+two walks ask it of a real row, named by the words its daemon's key has.
 """
 
 from __future__ import annotations
@@ -56,9 +56,13 @@ HELD_AGAIN = "would zzyx ever begin?"
 # A third, and what he types on from it: a question still, so Ask's row stays under Return.
 HELD_LEFT = "would zzyx stay put?"
 TYPED_ON = " or go?"
-# One the meaning daemon's stand-in is told means a thing too, which then stands below Ask's
+# One the meaning daemon's stand-in is told means things too, which then stand below Ask's
 # row for him to move to: a question's letters find nothing, so only a meaning puts a row there.
 HELD_BESIDE = "would zzyx sit beside?"
+# One asked under his talk line, which has his keys while it is up.
+HELD_UNDER = "would zzyx wait under?"
+# How many of the keys meant a failure names, the stand-in being told of every thing.
+NAMED = 8
 # What Ask's row is named while its question is asked and nothing is said yet (Ask.qml).
 ASKING = "\u2026"
 # Words a run gives with the speed test, which takes none.
@@ -142,30 +146,40 @@ def asked_and_waiting(shell: Shell, question: str) -> None:
     shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKING)
 
 
-def meant_thing() -> str:
-    """Give the key of a thing the launcher has told the meaning daemon's stand-in of."""
+def told_things() -> list[str]:
+    """Give the key of each thing the launcher has told the meaning daemon's stand-in of.
+
+    Every one but the spots, so which row comes to stand below Ask's is no matter of which
+    key sorts first: the first alone was the case's subject by alphabet, and one the list
+    folds away at home would have failed it for no fault of the rule (a council, 2026-12-14).
+    """
     known = Path(os.environ["XDG_RUNTIME_DIR"]) / "meaning-known"
     deadline = time.monotonic() + WITHIN
     while True:
         told = known.read_text().splitlines() if known.exists() else []
         things = [key for key in told if not key.startswith("spot:")]
         if things:
-            return things[0]
+            return things
         assert time.monotonic() < deadline, f"the launcher told the meaning daemon nothing: {told}"
         time.sleep(AGAIN)
 
 
-def row_beside_asks(shell: Shell) -> str:
-    """Wait for a row to stand below Ask's, and give its name."""
+def row_beside_asks(shell: Shell, meant: list[str]) -> str:
+    """Wait for a row that isn't the act's own to stand below Ask's, and give its name.
+
+    On the act's row he would stand on what the run names, a weaker case than moving off it.
+    """
     asked = Path(os.environ["XDG_RUNTIME_DIR"]) / "meaning-asked"
     deadline = time.monotonic() + WITHIN
     while True:
-        beside = [name for name in shell.showing()["rows"] if name != ASKING]
+        rows = shell.showing()["rows"]
+        beside = [name for name in rows if name not in (ASKING, SPEED_TEST)]
         if beside:
             return str(beside[0])
         searched = asked.read_text().splitlines() if asked.exists() else []
+        told = f"{len(meant)} keys were meant, the first {meant[:NAMED]}; it showed {rows}"
         waited = time.monotonic() < deadline
-        assert waited, f"no row came to stand beside Ask's; the stand-in was asked: {searched}"
+        assert waited, f"no row stood beside Ask's: {told}; the stand-in was asked: {searched}"
         time.sleep(AGAIN)
 
 
@@ -287,14 +301,17 @@ def test_a_run_once_he_has_moved_to_another_row_offers_nothing(shell: Shell) -> 
 
     Moving the selection changes neither the line nor the steps, so a rule that read only
     those offered still, and the act took his place under a Return he meant for the row he
-    had moved to (a council, 2026-12-14).
+    had moved to (a council, 2026-12-14). Back on Ask's reply, the rows below it standing
+    yet, the same run is offered: it was the row he had moved to that refused it, and a rule
+    that refused wherever a row stood below Ask's passed every case (the same council).
     """
     entry = speed_test(shell)
     means = Path(os.environ["XDG_RUNTIME_DIR"]) / "meaning-means.json"
-    means.write_text(json.dumps({HELD_BESIDE: [meant_thing()]}))
+    meant = told_things()
+    means.write_text(json.dumps({HELD_BESIDE: meant}))
     try:
         asked_and_waiting(shell, HELD_BESIDE)
-        beside = row_beside_asks(shell)
+        beside = row_beside_asks(shell, meant)
         shell.down_to(beside)
         before = acted(shell)
         ran = shell.ipc("run", shlex.quote(entry["id"]))
@@ -306,9 +323,50 @@ def test_a_run_once_he_has_moved_to_another_row_offers_nothing(shell: Shell) -> 
         selected = (now["selected"] or {}).get("name")
         assert selected == beside, f"the run moved him from {beside} to {selected}"
         assert now["typed"] == HELD_BESIDE, f"the run took what he typed: {now['typed']!r}"
+        shell.down_to(ASKING)
+        below = shell.showing()["rows"]
+        assert beside in below, f"the row below Ask's went before the run back on it: {below}"
+        back = cast("Json", json.loads(shell.as_account(ran)))
+        assert back.get("offered") is True, f"back on Ask's reply, the run wasn't offered: {back}"
         assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
     finally:
         means.unlink(missing_ok=True)
+
+
+def test_a_run_while_his_talk_line_is_up_over_his_question_offers_nothing(shell: Shell) -> None:
+    """A run from outside, while Ask answers under his talk line, is refused until it's away.
+
+    The talk line has his keys while it is up, so a Return he presses is the line's and an
+    offer under it would wait on a row he isn't at. No case held the term: with the launcher
+    read as never talking, every check passed (a hand fault, 2026-12-14). The line put away,
+    he is back on Ask's reply and the same run is offered.
+    """
+    entry = speed_test(shell)
+    asked_and_waiting(shell, HELD_UNDER)
+    before = acted(shell)
+    ran = shell.ipc("run", shlex.quote(entry["id"]))
+    line = shell.ipc("line")
+    shell.as_account(line)
+    try:
+        shell.launcher_until(lambda shown: shown["line"]["up"])
+        did = cast("Json", json.loads(shell.as_account(ran)))
+        assert "offered" not in did, f"the run was offered under his talk line: {did}"
+        assert GONE_ON in str(did.get("said", "")), f"the run didn't say he had gone on: {did}"
+        now = shell.showing()
+        selected = (now["selected"] or {}).get("name")
+        assert selected == ASKING, f"the run moved him from Ask's reply to {selected}"
+        assert now["line"]["up"], f"the run put his talk line away: {now['line']}"
+    finally:
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        shell.launcher_until(lambda shown: not shown["line"]["up"])
+    stood = shell.showing()
+    under = (stood["selected"] or {}).get("name")
+    assert stood["open"], f"the talk line took the launcher away with it: {stood['open']}"
+    assert under == ASKING, f"the talk line left him on {under}, off Ask's reply"
+    back = cast("Json", json.loads(shell.as_account(ran)))
+    assert back.get("offered") is True, f"his talk line away, the run wasn't offered: {back}"
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
 
 
 def test_a_run_once_his_ask_is_stopped_offers_nothing(shell: Shell) -> None:

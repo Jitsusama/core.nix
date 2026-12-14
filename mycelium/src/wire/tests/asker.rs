@@ -13,10 +13,26 @@ fn asked_by_osprey(more: &str) -> String {
     format!(r#"{{"by":{{"cell":"OSPREY"}},"at":1,"words":"{words}"{more}}}"#)
 }
 
-// An agent may read the entries of a session it started itself, so
-// a start carries, among who asked it, which session did: an id of
-// 1 to 64 lowercase letters, digits and dashes, written back as it
-// was read.
+/// The key `asker` said after the hash of a seed in each shape that
+/// is no id, and twice, with how each says it.
+fn no_ids() -> Vec<(&'static str, String)> {
+    let long = format!(r#","asker":"{}""#, "a".repeat(65));
+    let said = [
+        ("twice", r#","asker":"s-1","asker":"s-1""#),
+        ("as a number", r#","asker":7"#),
+        ("as nothing", r#","asker":null"#),
+        ("as no characters", r#","asker":"""#),
+        ("in capitals", r#","asker":"S-OSPREY""#),
+        ("with a blank", r#","asker":"s osprey""#),
+        ("in 65 characters", long.as_str()),
+    ];
+    said.map(|(how, more)| (how, more.to_owned())).to_vec()
+}
+
+// A node that judges which session may read another's entries has
+// to know which session started it, so a start carries, among who
+// asked it, which session did: an id of 1 to 64 lowercase letters,
+// digits and dashes, written back as it was read.
 #[test]
 fn a_start_says_which_session_asked_it_and_writes_it_back() {
     let longest = "a".repeat(64);
@@ -36,22 +52,26 @@ fn a_start_says_which_session_asked_it_and_writes_it_back() {
 }
 
 // The person's own login runs in no session, so a start the person
-// asked says none, whatever its line says.
+// asked says none, whatever its line says: an id, or any shape that
+// is none.
 #[test]
 fn a_start_the_person_asked_says_no_asking_session() {
     let words = words();
-    let persons = format!(r#"{{"by":"person","at":1,"words":"{words}","asker":"s-osprey-01"}}"#);
-    let written = written_of(&persons);
-    assert_eq!(
-        written.get("asker"),
-        None,
-        "wanted no asking session of the person's own ask: {written}"
-    );
-    assert_eq!(
-        written.get("by"),
-        Some(&json!("person")),
-        "wanted who asked to stand: {written}"
-    );
+    let an_id = ("as an id", r#","asker":"s-osprey-01""#.to_owned());
+    for (how, more) in no_ids().into_iter().chain([an_id]) {
+        let persons = format!(r#"{{"by":"person","at":1,"words":"{words}"{more}}}"#);
+        let written = written_of(&persons);
+        assert_eq!(
+            written.get("asker"),
+            None,
+            "said {how}, wanted no asking session of the person's own ask: {written}"
+        );
+        assert_eq!(
+            written.get("by"),
+            Some(&json!("person")),
+            "said {how}, wanted who asked to stand: {written}"
+        );
+    }
 }
 
 // A word a later build writes in another shape, or a line that says
@@ -59,17 +79,8 @@ fn a_start_the_person_asked_says_no_asking_session() {
 // the same, and no session is read as the one that asked.
 #[test]
 fn an_asking_session_said_as_no_id_or_twice_costs_a_start_that_word_alone() {
-    let long = format!(r#","asker":"{}""#, "a".repeat(65));
-    for (how, more) in [
-        ("twice", r#","asker":"s-1","asker":"s-1""#),
-        ("as a number", r#","asker":7"#),
-        ("as nothing", r#","asker":null"#),
-        ("as no characters", r#","asker":"""#),
-        ("in capitals", r#","asker":"S-OSPREY""#),
-        ("with a blank", r#","asker":"s osprey""#),
-        ("in 65 characters", long.as_str()),
-    ] {
-        let written = written_of(&asked_by_osprey(more));
+    for (how, more) in no_ids() {
+        let written = written_of(&asked_by_osprey(&more));
         assert_eq!(
             written.get("asker"),
             None,

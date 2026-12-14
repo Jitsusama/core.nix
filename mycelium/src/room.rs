@@ -1254,7 +1254,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_verdict_on_saturation_crosses_the_wire_only_when_said() {
+    fn a_machines_verdict_on_saturation_crosses_the_wire_only_when_said() {
         let mut room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
         let unsaid = serde_json::to_value(&room).expect("a room is json");
         assert!(
@@ -1270,7 +1270,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_minute_crosses_the_wire_only_when_said() {
+    fn a_machines_minute_crosses_the_wire_only_when_said() {
         let mut room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
         let unsaid = serde_json::to_value(&room).expect("a room is json");
         assert!(

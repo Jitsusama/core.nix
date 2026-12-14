@@ -6,7 +6,10 @@
 //! waiting, each said once. What was kept of the README outlasts a
 //! stop or an end of a ledger that names none. Any other record set
 //! to wait is said once, and a share of one that waits is refused
-//! with the finding to tell.
+//! with the finding to tell. A record found waiting whose README says
+//! the quest ended waits still; one shared for the quests under it
+//! starts its README alone; and the link that lifts a wait says the
+//! quest anew and whole.
 
 use super::*;
 
@@ -256,4 +259,94 @@ fn a_share_of_a_record_that_waits_is_refused_with_the_finding_to_tell() {
     let carried = skiff.places.shareable(QUEST);
     let refused = carried.expect_err("nor is it carried");
     assert_eq!(refused.to_string(), refusal, "and what asks before a carry");
+}
+
+/// Skiff's ledger of the quest as a look of `near` reads it, its wait
+/// lifted where that link finds the quest reopened at skiff.
+fn looked_past_a_wait(
+    skiff: &Machine,
+    near: &mut Exchange,
+) -> impl std::ops::Deref<Target = Ledger> {
+    let ledgers = skiff.places.ledgers();
+    let looked = ledgers.look(QUEST).expect("skiff's ledger is looked at");
+    let after = near.waits_no_longer(&ledgers, QUEST, looked);
+    after.expect("the look goes on")
+}
+
+#[test]
+fn an_ended_quests_record_found_waiting_waits_still() {
+    let (skiff, _kestrel, mut near, _far) = ended_at_skiff_alone();
+    let noted = "changed on kestrel\nended at skiff\nnoted since\n";
+    skiff.write("README.md", &readme("concluded", noted));
+    waits_by_hand(&skiff);
+    let ledger = looked_past_a_wait(&skiff, &mut near);
+    assert_eq!(
+        (ledger.aside, ledger.waits_for.as_deref()),
+        (true, Some("kestrel")),
+        "a quest whose README here says it ended is none reopened, so its record waits"
+    );
+    assert_eq!(
+        crate::lines::said_holding("is live here again"),
+        Vec::<String>::new(),
+        "and the log says nothing of a quest shared again"
+    );
+}
+
+#[test]
+fn a_reopened_quest_shared_for_those_under_it_starts_its_readme_alone() {
+    let (skiff, _kestrel, mut near, _far) = ended_at_skiff_alone();
+    reopens(&skiff);
+    waits_by_hand(&skiff);
+    let mut held = skiff.places.ledgers().hold(QUEST).expect("held");
+    held.ledger.above = true;
+    held.keep().expect("kept, shared for the quests under it");
+    drop(held);
+    let ledger = looked_past_a_wait(&skiff, &mut near);
+    assert_eq!(
+        (ledger.aside, ledger.above),
+        (false, true),
+        "the wait is lifted, and the quest is shared for those under it still"
+    );
+    assert_eq!(
+        ledger.files.keys().map(String::as_str).collect::<Vec<_>>(),
+        [README],
+        "a ledger shared for the quests under it names its README alone"
+    );
+}
+
+#[test]
+fn a_link_that_lifts_a_wait_at_a_look_walks_the_quest_and_says_it_whole() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    shared_with_a_map(&skiff);
+    let mut near = skiff.exchange(&kestrel);
+    near.watch.hear_anything();
+    near.look().expect("skiff looks");
+    let ended = skiff.places.ledgers().end(QUEST);
+    ended.expect("skiff stops sharing it, its README live");
+    waits_by_hand(&skiff);
+    near.watch.hear_anything();
+    near.look().expect("skiff looks at the record that waits");
+    skiff.write("README.md", &readme("active", "changed at skiff since\n"));
+    skiff.write("attachments/map.md", "the map, drawn again at skiff\n");
+    let says = near.look().expect("skiff looks, told of no change");
+    let drawn = content(b"the map, drawn again at skiff\n").hash;
+    let anew = |say: &Say| match say {
+        Say::Shares { quests, .. } => quests.iter().any(|quest| quest == QUEST),
+        _ => false,
+    };
+    let whole = |say: &Say| match say {
+        Say::Holds { quest, files } => {
+            let map = files.get("record/attachments/map.md");
+            quest == QUEST && map.is_some_and(|map| map.hash.as_ref() == Some(&drawn))
+        }
+        _ => false,
+    };
+    assert!(
+        says.iter().any(anew),
+        "the link says the quest anew: {says:?}"
+    );
+    assert!(
+        says.iter().any(whole),
+        "and walks it and says it whole, its map as it stands now: {says:?}"
+    );
 }

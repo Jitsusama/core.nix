@@ -71,7 +71,7 @@ fn one_word(key: &str) -> bool {
 /// started there would lack: one that opens as those do and isn't
 /// the node's own of a folder, which no name such a record says
 /// makes.
-fn rooms_lack(key: &str) -> bool {
+fn machines_lack(key: &str) -> bool {
     key.starts_with(LACKS) && key != LACKS_FOLDER
 }
 
@@ -86,7 +86,7 @@ pub(super) const LACK_SAID: &str = "its own record says a session there would la
 /// machine would lack: a taint a machine declares, or is given,
 /// under such a key is told as any taint is.
 fn lack_said(taint: &Taint) -> bool {
-    rooms_lack(&taint.key) && taint.why.starts_with(LACK_SAID)
+    machines_lack(&taint.key) && taint.why.starts_with(LACK_SAID)
 }
 
 /// Whether `taint` goes by a key that isn't one plain word
