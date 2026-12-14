@@ -2992,9 +2992,10 @@ or launchd, and [`home.nix`][2] the account's.
   begin an entity as `?`, and what the terminal kit keeps from a
   terminal (a control, a line separator, a mark that turns a run of
   text about) as a space. A writer's name is said between quotation
-  marks, so its own words don't read on as the guard's, and a mark
-  in it that would close the quotation to the eye (the plain one,
-  and the look-alikes `closes_a_quotation` lists) as an apostrophe;
+  marks, so its own words don't read on as the guard's, and a run of
+  marks in it that would close the quotation to the eye (the plain
+  one, the apostrophe, and the look-alikes `closes_a_quotation`
+  lists) as one apostrophe, since two apostrophes draw as the mark;
   nothing in it is escaped, since a person reads it. In a name a bare
   address is broken, so
   the desktop's own server, which links an address begun `http://`

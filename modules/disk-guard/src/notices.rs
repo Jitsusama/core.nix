@@ -228,40 +228,55 @@ fn with_no_address(name: &str) -> String {
 
 /// A writer's `name` as a notice says it: between quotation marks,
 /// since a name is fifteen bytes of any words, and said bare «x. All
-/// is well» read on as the guard's own. A mark in it that would close
-/// the quotation to the eye is said as an apostrophe: the plain one,
-/// and those of Unicode's drawn as two small strokes side by side
-/// that `closes_a_quotation` lists. A font may draw some other
-/// character alike, which this doesn't stop. Nothing is escaped, as a journal's line escapes it, since a
+/// is well» read on as the guard's own. A run of marks in it that
+/// would close the quotation to the eye is said as one apostrophe:
+/// those `closes_a_quotation` lists, the apostrophe and its like
+/// among them, since two of those side by side draw as the mark. A
+/// font may draw some other character alike, which this doesn't
+/// stop. Nothing is escaped, as a journal's line escapes it, since a
 /// person reads this and a name's own apostrophe or backslash told
 /// with a backslash before it reads as a fault of the guard's; what
 /// a name holds that isn't to be drawn, `plain` says as a space.
 fn named_by_itself(name: &str) -> String {
-    let within: String = name
-        .chars()
-        .map(|c| if closes_a_quotation(c) { '\'' } else { c })
-        .collect();
+    let mut within = String::with_capacity(name.len());
+    for c in name.chars() {
+        if !closes_a_quotation(c) {
+            within.push(c);
+        } else if !within.ends_with('\'') {
+            within.push('\'');
+        }
+    }
     with_no_address(&format!("\"{within}\""))
 }
 
-/// Whether `c` reads as the mark that ends a quotation begun `"`:
-/// that mark and its full-width form, the double quotation marks,
-/// the double primes, the double apostrophe, the double acute
-/// accents, gershayim and the ditto mark.
+/// Whether `c` reads as the mark that ends a quotation begun `"`, or
+/// as half of it: that mark, the apostrophe, the grave and the acute,
+/// the diaeresis, the modifier primes and apostrophes, the double
+/// acute accents, geresh and gershayim, the quotation marks single
+/// and double, the primes, the quotation ornaments, the ditto marks
+/// and the full-width forms.
 fn closes_a_quotation(c: char) -> bool {
     matches!(
         c,
-        '"' | '\u{ff02}'
-            | '\u{201c}'..='\u{201f}'
-            | '\u{301d}'..='\u{301f}'
-            | '\u{2ba}'
-            | '\u{2033}'
-            | '\u{2036}'
-            | '\u{2ee}'
+        '"' | '\''
+            | '`'
+            | '\u{a8}'
+            | '\u{b4}'
+            | '\u{2b9}'..='\u{2bc}'
+            | '\u{2c8}'
             | '\u{2dd}'
+            | '\u{2ee}'
             | '\u{2f6}'
-            | '\u{5f4}'
+            | '\u{5f3}'..='\u{5f4}'
+            | '\u{2018}'..='\u{201f}'
+            | '\u{2032}'..='\u{2037}'
+            | '\u{2057}'
+            | '\u{275b}'..='\u{275e}'
+            | '\u{2e42}'
             | '\u{3003}'
+            | '\u{301d}'..='\u{301f}'
+            | '\u{ff02}'
+            | '\u{ff07}'
     )
 }
 

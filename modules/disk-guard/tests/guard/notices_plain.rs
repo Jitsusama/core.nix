@@ -90,17 +90,39 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
         "Froze \"it's a\\b\", which was filling the disk",
         "a name's apostrophe or backslash was told with a backslash it never had"
     );
-    for mark in [
-        '"', '\u{2ba}', '\u{2dd}', '\u{2ee}', '\u{2f6}', '\u{201c}', '\u{201d}', '\u{201e}',
-        '\u{201f}', '\u{2033}', '\u{2036}', '\u{301d}', '\u{301e}', '\u{301f}', '\u{ff02}',
-        '\u{5f4}', '\u{3003}',
-    ] {
+    let closing = "\"'`\u{a8}\u{b4}\u{2b9}\u{2ba}\u{2bb}\u{2bc}\u{2c8}\u{2dd}\u{2ee}\u{2f6}\
+                   \u{5f3}\u{5f4}\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}\u{201d}\u{201e}\
+                   \u{201f}\u{2032}\u{2033}\u{2034}\u{2035}\u{2036}\u{2037}\u{2057}\u{275b}\
+                   \u{275c}\u{275d}\u{275e}\u{2e42}\u{3003}\u{301d}\u{301e}\u{301f}\u{ff02}\
+                   \u{ff07}";
+    for mark in closing.chars() {
         assert_eq!(
             told(&format!("dd{mark}. All well")),
             "Froze \"dd'. All well\", which was filling the disk",
             "a name's {mark:?} was told as it was written, closing the quotation to the eye"
         );
     }
+    // The characters on either side of each stretch of those marks
+    // are said as written: a stretch that reached too far would take
+    // a name's own letters.
+    let beside = "\u{a7}\u{a9}\u{b3}\u{b5}\u{2b8}\u{2bd}\u{2c7}\u{2c9}\u{2dc}\u{2de}\u{2ed}\
+                  \u{2ef}\u{2f5}\u{2f7}\u{5f2}\u{2017}\u{2020}\u{2031}\u{2038}\u{2056}\u{2058}\
+                  \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{ff01}\
+                  \u{ff03}\u{ff06}\u{ff08}";
+    for mark in beside.chars() {
+        assert_eq!(
+            told(&format!("dd{mark}b")),
+            format!("Froze \"dd{mark}b\", which was filling the disk"),
+            "a name's {mark:?}, which closes no quotation, wasn't told as written"
+        );
+    }
+    // Two apostrophes side by side draw as the mark they stand for,
+    // and two marks that close said as one each made that pair.
+    assert_eq!(
+        told("dd'', ''cargo\u{201d}\u{2033}"),
+        "Froze \"dd', 'cargo'\", which was filling the disk",
+        "a run of marks in a name was told mark by mark, closing its quotation to the eye"
+    );
 }
 
 // Left short, whoever writes most is named, and what a pass gave way
