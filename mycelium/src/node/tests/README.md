@@ -593,6 +593,17 @@ areas sharing one would hide one from a reader:
   node is asked of them by either of the request's two words. It
   answers each in the word it was asked in, key for key, and judges
   an ask alike whichever word brought it.
+- `made_said.rs`: what a maker's program says of a machine it made,
+  between the node's dials. A stop is kept where no link holds the
+  machine and answered unkept where one does; a start clears a stop
+  kept and has the make dialled once; a release is taken from the
+  person or the session the make was made for alone, and writes the
+  book where nothing keeps the make linked; words past two hundred
+  characters, of more lines than one or ending as a node's own are
+  refused naming the call, as is a place the book holds no make at;
+  and the node's socket takes the word as a line and judges a
+  release by who asks. `made_said/once.rs` holds that a maker's word
+  and the node's own acts move a make once between them.
 - `made_as_copies.rs`: a machine made under the name of the machine
   that keeps copies. A start whose make a provider names so is
   refused and the machine asked released, one the book holds from

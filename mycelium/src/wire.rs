@@ -2956,6 +2956,7 @@ mod tests {
 
     mod behind;
     mod folders;
+    mod made_said;
     mod senses;
     mod watch;
 

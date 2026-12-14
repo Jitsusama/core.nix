@@ -13,6 +13,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   read of the person's ask.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
+- `made_said.rs`: a maker's word of a machine it made and the
+  node's answer to it, as the socket reads each and writes it back,
+  and a word that is none of the three refused.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

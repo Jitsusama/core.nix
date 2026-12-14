@@ -1,0 +1,292 @@
+//! That a maker's word and a node's own acts move a make once
+//! between them. A start said beside what keeps a make linked is
+//! owed one dial, and only where that keeper's dial says the machine
+//! stopped within a minute; and the maker's program says each act it
+//! did, a start or a release the node asked of it among them, which
+//! must dial nothing more and write the book no second time.
+
+use super::*;
+
+/// What is sent to be dialled once what keeps `made` linked ends
+/// on a dial that says the machine stopped.
+async fn dialled_as_its_keeper_hears_stopped(
+    shared: &Shared<Memory>,
+    made: &Made,
+    dialled: &mut Dialled,
+) -> Vec<String> {
+    let (dial, keeping) = (shared.book_for(made), shared.keeping(made));
+    let said_stopped = async { Linked::Stopped("mycelium-stopped: it is TERMINATED".to_owned()) };
+    let unwanted = Arc::new(Notify::new());
+    let kept = keep_made(dial, made.clone(), keeping, unwanted, said_stopped);
+    tokio::time::timeout(PATIENCE, kept)
+        .await
+        .expect("its keeper ends");
+    sent_to_dial(dialled)
+}
+
+#[tokio::test]
+async fn a_start_said_beside_a_keeper_links_the_make_once_more_where_its_dial_says_stopped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, mut dialled) = made_and_heard(dir.path(), &[("tern", "ASKER1")]);
+    let tern = make_of("tern", "ASKER1");
+    let started = maker_says(&shared, ("tern-place", "started", BY), "").await;
+    assert_eq!(
+        started,
+        Ok((
+            true,
+            "tern has a link kept, which dials it as its wait ends, 60 s at the most where it \
+             linked ever and 600 s where it never has, and once more where a dial of its says \
+             it stopped within 60 s of this word"
+                .to_owned()
+        )),
+        "what keeps it linked dials it"
+    );
+    assert_eq!(
+        sent_to_dial(&mut dialled),
+        Vec::<String>::new(),
+        "so the word itself dials nothing"
+    );
+    // A dial of that keeper begun before the start ended says the
+    // machine stopped, which ends the keeper for good.
+    let (dial, keeping) = (shared.book_for(&tern), shared.keeping(&tern));
+    let said_stopped = async { Linked::Stopped("mycelium-stopped: tern is TERMINATED".to_owned()) };
+    let kept = keep_made(
+        dial,
+        tern.clone(),
+        keeping,
+        Arc::new(Notify::new()),
+        said_stopped,
+    );
+    tokio::time::timeout(PATIENCE, kept)
+        .await
+        .expect("its keeper ends");
+    assert_eq!(
+        sent_to_dial(&mut dialled),
+        ["tern"],
+        "the make is linked once more"
+    );
+    // The dial that brings says it stopped again: no word stands for it.
+    let (dial, keeping) = (shared.book_for(&tern), shared.keeping(&tern));
+    let said_stopped = async { Linked::Stopped("mycelium-stopped: tern is TERMINATED".to_owned()) };
+    let kept = keep_made(dial, tern, keeping, Arc::new(Notify::new()), said_stopped);
+    tokio::time::timeout(PATIENCE, kept)
+        .await
+        .expect("its keeper ends");
+    assert_eq!(
+        sent_to_dial(&mut dialled),
+        Vec::<String>::new(),
+        "once, and not again"
+    );
+}
+
+// A start said beside a keeper stands for the dial that keeper had
+// begun: a stop said after it, or a minute gone, and a dial that
+// says the machine stopped is the machine's own state.
+#[tokio::test(start_paused = true)]
+async fn a_start_said_beside_a_keeper_stands_a_minute_and_until_a_stop_is_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let made = [("tern", "ASKER1"), ("wren", "ASKER1"), ("gull", "ASKER1")];
+    let (shared, mut dialled) = made_and_heard(dir.path(), &made);
+    let started = |place: &'static str| maker_says(&shared, (place, "started", BY), "");
+    let beside = |answered: Result<(bool, String), String>| {
+        answered.is_ok_and(|(kept, words)| kept && words.contains(" has a link kept, "))
+    };
+    assert!(beside(started("tern-place").await), "tern's keeper runs");
+    let stopped = maker_says(&shared, ("tern-place", "stopped", BY), "").await;
+    assert!(
+        matches!(stopped, Ok((true, _))),
+        "then it is said stopped: {stopped:?}"
+    );
+    let tern = make_of("tern", "ASKER1");
+    assert_eq!(
+        dialled_as_its_keeper_hears_stopped(&shared, &tern, &mut dialled).await,
+        Vec::<String>::new(),
+        "a stop said after the start takes the start back"
+    );
+    assert!(beside(started("wren-place").await), "wren's keeper runs");
+    tokio::time::advance(REDIAL_MOST + Duration::from_secs(1)).await;
+    let wren = make_of("wren", "ASKER1");
+    assert_eq!(
+        dialled_as_its_keeper_hears_stopped(&shared, &wren, &mut dialled).await,
+        Vec::<String>::new(),
+        "a start said more than a minute before the dial's word stands for nothing"
+    );
+    assert!(beside(started("gull-place").await), "gull's keeper runs");
+    assert_eq!(starts_kept(&shared), 1, "its start is kept beside it");
+    // A later make of gull's name is booked at another place, and
+    // the older make's keeper then hears its machine stopped.
+    let gull = make_of("gull", "ASKER1");
+    let (dial, keeping) = (shared.book_for(&gull), shared.keeping(&gull));
+    let mut later = make_of("gull", "ASKER1");
+    later.place = "gull-later".to_owned();
+    shared.book_for(&later);
+    let said_stopped = async { Linked::Stopped("mycelium-stopped: it is TERMINATED".to_owned()) };
+    let kept = keep_made(dial, gull, keeping, Arc::new(Notify::new()), said_stopped);
+    tokio::time::timeout(PATIENCE, kept)
+        .await
+        .expect("its keeper ends");
+    assert!(
+        sent_to_dial(&mut dialled).is_empty(),
+        "a start said of a make that a later one stands over is owed no dial"
+    );
+    assert_eq!(
+        starts_kept(&shared),
+        0,
+        "and no start outlasts the keeper it was said beside"
+    );
+}
+
+// A node asks a make's provider to start it for a start that would
+// go there, and the provider's program says the start it did as any:
+// said while that asking is unanswered, or as its dial is on its
+// way, the word must dial nothing more.
+#[tokio::test]
+async fn a_start_said_of_a_make_this_node_is_itself_starting_dials_nothing_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, mut dialled) = made_and_heard(dir.path(), &[("tern", "ASKER1")]);
+    let tern = make_of("tern", "ASKER1");
+    shared.unbook(&tern);
+    let (answers, asking) = watch::channel(None);
+    (shared.lock().starting_again).insert("tern".to_owned(), asking);
+    let unanswered = maker_says(&shared, ("tern-place", "started", BY), "").await;
+    assert_eq!(
+        unanswered,
+        Ok((
+            true,
+            "tern is being started by an asking of this node's, which dials it once its \
+             provider answers, so it is dialled once and not twice"
+                .to_owned()
+        )),
+        "the asking dials it"
+    );
+    assert!(
+        sent_to_dial(&mut dialled).is_empty(),
+        "and the word doesn't"
+    );
+    // The asking ended well, its dial said the machine stopped again
+    // and what kept it linked ended: a start said now is a new one.
+    answers.send_replace(Some((Ok(()), tokio::time::Instant::now())));
+    let anew = maker_says(&shared, ("tern-place", "started", BY), "").await;
+    assert_eq!(
+        anew,
+        Ok((true, "tern is dialled now".to_owned())),
+        "an asking that ended stands for no word"
+    );
+    assert_eq!(sent_to_dial(&mut dialled), ["tern"], "so it is dialled");
+}
+
+#[tokio::test]
+async fn a_make_this_node_started_again_is_marked_as_dialled_until_it_is_booked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+    let standing = skiff.book.standing().expect("the book reads").made;
+    let osprey = standing.first().expect("osprey's make stands").clone();
+    let provider = osprey.provider.clone();
+    let mut asked = skiff.started_again(&osprey, provider, "ASKER1".to_owned());
+    let well = {
+        let answered = tokio::time::timeout(PATIENCE, asked.wait_for(Option::is_some)).await;
+        matches!(answered, Ok(Ok(ref ended)) if matches!(**ended, Some((Ok(()), _))))
+    };
+    assert!(well, "its provider started it");
+    let said = (osprey.place.as_str(), "started", BY);
+    assert_eq!(
+        maker_says(&skiff, said, "").await,
+        Ok((
+            true,
+            "osprey is being dialled already, so it is dialled once and not twice".to_owned()
+        )),
+        "the asking's own dial is on its way"
+    );
+    let dialled: Vec<String> = std::iter::from_fn(|| dials.try_recv().ok())
+        .map(|(made, _)| made.machine)
+        .collect();
+    assert_eq!(dialled, ["osprey"], "so it is dialled once");
+}
+
+// What keeps a make linked lets it go by asking its provider to
+// release it, then writes the book; the provider's program says the
+// release it did as any, while the keeper waits on it.
+#[tokio::test(start_paused = true)]
+async fn a_release_said_of_a_make_this_node_is_letting_go_is_left_to_its_keeper() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _dialled) = made_and_heard(dir.path(), &[("tern", "ASKER1")]);
+    let tern = make_of("tern", "ASKER1");
+    let (dial, keeping) = (shared.book_for(&tern), shared.keeping(&tern));
+    let gone = async { Linked::Gone("mycelium-gone: tern no longer exists".to_owned()) };
+    let unwanted = Arc::new(Notify::new());
+    let keeper = tokio::spawn(keep_made(dial, tern, keeping, unwanted, gone));
+    // Its provider is no program, so the keeper waits between its
+    // asks to release, the clock standing still while this case runs.
+    while shared.store.left_at("tern").is_none() {
+        tokio::task::yield_now().await;
+    }
+    let released = maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await;
+    assert_eq!(
+        released,
+        Ok((
+            false,
+            "this node is letting tern go itself and writes the book as its provider answers, \
+             so nothing more is kept now"
+                .to_owned()
+        )),
+        "the keeper writes the book"
+    );
+    tokio::time::timeout(PATIENCE, keeper)
+        .await
+        .expect("its keeper ends")
+        .expect("its keeper ends well");
+    let book = fs::read_to_string(dir.path().join("made.jsonl")).expect("the book reads");
+    assert_eq!(
+        book.matches("\"released\"").count(),
+        1,
+        "the book says it once, in the keeper's words: {book}"
+    );
+    assert!(
+        !book.contains("its maker says"),
+        "and not in the maker's: {book}"
+    );
+    let after = maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await;
+    assert!(
+        after.is_err_and(|why| why.contains("holds no make standing")),
+        "the keeper ended, a word finds the make released"
+    );
+}
+
+// What keeps a make linked ends too where nothing names its machine,
+// and the book keeps the make standing: no keeper writes the book's
+// line of it, so a release said after is the maker's to have kept.
+#[tokio::test]
+async fn a_release_said_once_a_keeper_ended_and_left_the_make_standing_is_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _dialled) = made_and_heard(dir.path(), &[("tern", "ASKER1")]);
+    let tern = make_of("tern", "ASKER1");
+    let (dial, keeping) = (shared.book_for(&tern), shared.keeping(&tern));
+    let unnamed = async { Linked::Unnamed };
+    let kept = keep_made(dial, tern, keeping, Arc::new(Notify::new()), unnamed);
+    tokio::time::timeout(PATIENCE, kept)
+        .await
+        .expect("its keeper ends");
+    assert_eq!(
+        maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await,
+        Ok((true, "tern was let go, and the book says so".to_owned())),
+        "the keeper gone, the word writes the book"
+    );
+}
+
+#[test]
+fn a_starting_node_answers_the_place_of_each_make_it_sends_to_be_dialled() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    book.made(&make_of("tern", "ASKER1"))
+        .expect("the make is kept");
+    let mut ended = make_of("wren", "ASKER1");
+    ended.until = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(1);
+    book.made(&ended).expect("the make is kept");
+    let (to_dial, mut dialled) = mpsc::unbounded_channel();
+    assert_eq!(
+        places_sent(&book, &to_dial),
+        ["tern-place"],
+        "the one it links again, and not the one whose time is up"
+    );
+    assert_eq!(sent_to_dial(&mut dialled), ["tern"], "which it sends");
+}
