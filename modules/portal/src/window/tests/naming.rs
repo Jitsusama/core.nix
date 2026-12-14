@@ -231,7 +231,7 @@ fn journalled(heard: &std::os::unix::net::UnixDatagram) -> String {
 }
 
 /// Hears what the window is told until the join shown has ended.
-fn until_its_join_ends(opened: &mut Opened) {
+pub(super) fn until_its_join_ends(opened: &mut Opened) {
     loop {
         let told = opened.told.recv_timeout(PATIENCE);
         let told = told.expect("the join shown never ended");
@@ -415,29 +415,35 @@ fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_d
     assert_eq!(opened.window.modes.note, None, "an end said twice");
 }
 
-#[test]
-fn a_session_that_falls_at_each_start_is_waited_for_three_times_and_then_turned_from() {
-    let (heard, journal, folder) = crate::journal::tests::listening("often");
-    let mut opened = on_rooms_that_end_with(0);
-    opened.window.journal = journal;
+/// Ends the rooms' join four times in as many minutes, its session
+/// begun again after each of three and waited for: the fourth end
+/// turns the window as an end did before any was waited for.
+pub(super) fn falls_a_fourth_time(opened: &mut Opened) {
     for round in 1..=3 {
-        its_join_ends(&mut opened);
+        its_join_ends(opened);
         let ended = Instant::now();
-        let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+        let asks = woken_at(opened, ended + Duration::from_secs(1));
         assert_eq!(asks, None, "wait {round} ended the window");
         assert_eq!(opened.asked(), ["join ROOMS1"], "wait {round} asked");
         let begins = format!("echo rooms round {round}; read -r go; exit 0");
         opened.hears_joined("ROOMS1", &begins);
         opened.until(&format!("rooms round {round}"));
         let lasted = Instant::now() + Duration::from_secs(3);
-        let began = woken_at(&mut opened, lasted);
+        let began = woken_at(opened, lasted);
         assert_eq!(began, None, "the join of wait {round} ended the window");
-        notes(&opened, &["Rooms Link to Rooms began again"]);
+        notes(opened, &["Rooms Link to Rooms began again"]);
     }
-    // Its fourth end in as many minutes turns the window as an end
-    // did before any was waited for, and the line says why.
     opened.window.joined.write(b"\n".to_vec());
     opened.until("opening Gate on a Room");
+}
+
+#[test]
+fn a_session_that_falls_at_each_start_is_waited_for_three_times_and_then_turned_from() {
+    let (heard, journal, folder) = crate::journal::tests::listening("often");
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.journal = journal;
+    // Its fourth end turns the window, and the line says why.
+    falls_a_fourth_time(&mut opened);
     assert_eq!(opened.asked(), ["join GATE01"], "a fourth wait began");
     // Three waits and what each came to, and then this.
     let said: Vec<String> = (0..7).map(|_| journalled(&heard)).collect();
