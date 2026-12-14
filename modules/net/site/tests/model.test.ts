@@ -56,6 +56,52 @@ it("a record that can't be read is left out and named, the rest still drawn", ()
   assert.deepEqual(networkFrom().unread, [], "the house as net tells it wasn't read whole");
 });
 
+it("a thermostat's and a TV's own figures are read from their devices, and no one else's", () => {
+  const network = networkFrom();
+  const of = (id: string) => network.devices.find((device) => device.id === id);
+  assert.deepEqual(of(IDS.office)?.thermostat, {
+    answering: true,
+    readAt: NOW,
+    temperatureC: 21.9,
+    humidity: 47,
+    running: "heating",
+    mode: "heat",
+    targetC: 22,
+    heatBelowC: 20,
+    coolAboveC: 25,
+    sensors: [
+      { name: "Bedroom", temperatureC: 20.5, occupied: false },
+      { name: "Kitchen", temperatureC: 22.4, occupied: true },
+    ],
+  });
+  assert.deepEqual(of(IDS.tv)?.television, { power: "on", answering: true });
+  assert.deepEqual(
+    [of(IDS.kestrel)?.thermostat, of(IDS.kestrel)?.television],
+    [undefined, undefined],
+    "a device net asks nothing of was read as a thermostat or a TV",
+  );
+});
+
+it("a thermostat net tells no answer from, nor its figures, is read as silent with none", () => {
+  const silent = changed(`device:${IDS.office}`, (record) => ({
+    ...record,
+    thermostat: { answering: false, read_at: null, temperature_c: null, sensors: [{ name: 7 }] },
+  }));
+  const office = networkFrom(silent).devices.find((device) => device.id === IDS.office);
+  assert.deepEqual(office?.thermostat, {
+    answering: false,
+    readAt: undefined,
+    temperatureC: undefined,
+    humidity: undefined,
+    running: undefined,
+    mode: undefined,
+    targetC: undefined,
+    heatBelowC: undefined,
+    coolAboveC: undefined,
+    sensors: [],
+  });
+});
+
 it("a field net tells as null, as it does each a source didn't give, is read as none", () => {
   const network = networkFrom();
   const tv = network.devices.find((device) => device.id === IDS.tv);

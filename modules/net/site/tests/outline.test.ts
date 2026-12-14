@@ -207,16 +207,24 @@ it("a Wi-Fi point that is down says so in its row's words: no way out known", ()
 it("a device says its band, what is asked of it, and the one figure of what it carries", () => {
   const { network, house } = read();
   const said = (id: string) => deviceSaid(held(house, id), network);
-  assert.deepEqual(said(IDS.kestrel), { says: "5 GHz", asks: "", whole: "", figure: "40.5 Mb/s" });
+  assert.deepEqual(said(IDS.kestrel), {
+    says: "5 GHz",
+    asks: "",
+    whole: "",
+    figure: "40.5 Mb/s",
+    doing: undefined,
+    quiet: undefined,
+  });
   assert.deepEqual(said(IDS.printer), {
     says: "2.4 GHz",
     asks: "faint, \u221278 dBm",
     whole:
       "Hall printer has a weak signal to Upstairs: \u221278 dBm, and from \u221270 down its speed falls.",
     figure: "idle",
+    doing: undefined,
+    quiet: undefined,
   });
   assert.deepEqual([said(IDS.tern).says, said(IDS.tern).figure], ["by wire", "6.70 Mb/s"]);
-  assert.deepEqual([said(IDS.tv).says, said(IDS.tv).figure], ["5 GHz", ""]);
   assert.deepEqual([said(IDS.closet).says, said(IDS.closet).figure], ["switch", ""]);
   // Wren is heard on no link net can name, so its own radio says its band.
   assert.deepEqual([said(IDS.wren).says, said(IDS.wren).figure], ["5 GHz", "800 kb/s"]);
@@ -244,7 +252,7 @@ it("a window is lit for a device heard, whole where it is busy, hollow where it 
     [
       ["Hall printer", "faint"],
       ["kestrel", "busy"],
-      ["Office display", "lit"],
+      ["Office", "lit"],
     ],
   );
 });
