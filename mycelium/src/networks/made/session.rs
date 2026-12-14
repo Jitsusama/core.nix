@@ -626,4 +626,6 @@ mod tests {
             "`paused` is a word a list is asked by, and it lists the paused one"
         );
     }
+
+    mod answered;
 }
