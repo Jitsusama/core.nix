@@ -862,13 +862,8 @@ impl<'a> Here<'a> {
     /// Whether a session in the fence `kind` may be carried from this
     /// machine to `machine`, as its node guards ([`ground::firm`]).
     fn firm_to(&self, kind: Option<Kind>, machine: &Machine) -> Result<(), String> {
-        ground::firm(
-            kind,
-            self.declared,
-            &machine.name,
-            Some(machine),
-            self.guarded,
-        )
+        let here = (self.name, self.declared);
+        ground::firm(kind, here, &machine.name, Some(machine), self.guarded)
     }
 }
 
@@ -1285,7 +1280,7 @@ fn carried(
     // are left out first, and the rest screened again for each cell.
     // A machine where a carry of this node's just failed is passed
     // over first, and said first, so the rest is judged without it.
-    let (peers, mut left_out) = taking_any(history, here.declared, peers, now);
+    let (peers, mut left_out) = taking_any(history, (here.name, here.declared), peers, now);
     // A room a run holds whole takes none of them either, nor does a
     // machine of the person's own outside the cloud, nor one that
     // hasn't said its room lately or is being emptied.
@@ -1346,7 +1341,7 @@ fn carried(
         if peers.is_empty() {
             continue;
         }
-        let (peers, mut refused) = bringing_back(here.declared, &peers, cell.fence);
+        let (peers, mut refused) = bringing_back((here.name, here.declared), &peers, cell.fence);
         let (peers, kept) = history.taking(&cell.session.id, peers);
         refused.extend(kept);
         let (peers, apart) = alike(here, &peers, cell.fence);
@@ -1554,11 +1549,11 @@ fn best_alone(
 /// node asks that start itself, and shows no session unfenced, so it
 /// starts none looser than the agent fence: one that ran unfenced is
 /// judged in that fence too, by ground no firmer than `here`, this
-/// machine as it declares itself, has for it
+/// machine by its name and as it declares itself, has for it
 /// ([`ground::looser_offered`]) and by the same look, as the carry
 /// judges it before it is kept.
 fn not_brought_back(
-    here: Option<&Declared>,
+    here: ground::Judge<'_>,
     machine: &Machine,
     kind: Option<Kind>,
 ) -> Option<String> {
@@ -1579,10 +1574,10 @@ fn not_brought_back(
 }
 
 /// Those of `peers` the start bringing back a session in the fence `kind`
-/// would run on, asked by this machine, which declares itself as `here`
-/// says, and why each other is left out.
+/// would run on, asked by this machine, which `here` names and says as
+/// it declares itself, and why each other is left out.
 fn bringing_back(
-    here: Option<&Declared>,
+    here: ground::Judge<'_>,
     peers: &[Machine],
     kind: Option<Kind>,
 ) -> (Vec<Machine>, Vec<String>) {
@@ -1608,7 +1603,7 @@ fn bringing_back(
 /// ([`bringing_any_back`]).
 fn taking_any(
     history: &History,
-    here: Option<&Declared>,
+    here: ground::Judge<'_>,
     peers: &[Machine],
     now: Timestamp,
 ) -> (Vec<Machine>, Vec<String>) {
@@ -1619,12 +1614,12 @@ fn taking_any(
 }
 
 /// Those of `peers` the start bringing back a session in some fence
-/// would run on, asked by this machine, which declares itself as `here`
-/// says, and why each other is left out: why an unfenced session isn't
-/// brought back there, the one most machines take. No one fence is the
-/// loosest ask, since a machine may take a session in one fence and none
-/// in another.
-fn bringing_any_back(here: Option<&Declared>, peers: &[Machine]) -> (Vec<Machine>, Vec<String>) {
+/// would run on, asked by this machine, which `here` names and says as
+/// it declares itself, and why each other is left out: why an unfenced
+/// session isn't brought back there, the one most machines take. No one
+/// fence is the loosest ask, since a machine may take a session in one
+/// fence and none in another.
+fn bringing_any_back(here: ground::Judge<'_>, peers: &[Machine]) -> (Vec<Machine>, Vec<String>) {
     let mut left_out = Vec::new();
     let taken = peers
         .iter()

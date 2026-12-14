@@ -138,6 +138,11 @@ fn tern(fence: Option<BTreeMap<Kind, Doors>>, state: Readiness) -> Machine {
     }
 }
 
+/// Skiff as the machine that judges, declaring `declared`.
+fn skiff(declared: &Declared) -> Judge<'_> {
+    ("skiff", Some(declared))
+}
+
 fn here() -> Declared {
     declaring(Some(strict(doors(&["remote"], &["github"], &["registry"]))))
 }
@@ -148,7 +153,7 @@ fn a_session_lands_where_its_fence_is_as_shut() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "tern",
             Some(&there),
             &Guarded::of(&[])
@@ -163,7 +168,7 @@ fn a_machine_not_of_this_realm_or_out_of_reach_takes_nothing() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "elsewhere",
             None,
             &Guarded::of(&[])
@@ -175,7 +180,7 @@ fn a_machine_not_of_this_realm_or_out_of_reach_takes_nothing() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "tern",
             Some(&away),
             &Guarded::of(&[])
@@ -187,7 +192,7 @@ fn a_machine_not_of_this_realm_or_out_of_reach_takes_nothing() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "tern",
             Some(&stopped),
             &Guarded::of(&[])
@@ -201,7 +206,13 @@ fn a_machine_not_of_this_realm_or_out_of_reach_takes_nothing() {
 fn a_fence_that_cant_be_told_refuses_the_carry() {
     let there = tern(Some(strict(doors(&[], &[], &[]))), Readiness::Ready);
     assert_eq!(
-        firm(None, Some(&here()), "tern", Some(&there), &Guarded::of(&[])),
+        firm(
+            None,
+            skiff(&here()),
+            "tern",
+            Some(&there),
+            &Guarded::of(&[])
+        ),
         Err(
             "the session doesn't say which fence it runs in, so where it lands can't be \
                  judged"
@@ -213,7 +224,7 @@ fn a_fence_that_cant_be_told_refuses_the_carry() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "tern",
             Some(&bare),
             &Guarded::of(&[])
@@ -228,7 +239,7 @@ fn a_fence_that_cant_be_told_refuses_the_carry() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&declaring(None)),
+            skiff(&declaring(None)),
             "tern",
             Some(&there),
             &Guarded::of(&[])
@@ -251,7 +262,7 @@ fn a_fenced_session_never_lands_looser() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "tern",
             Some(&fenced_only),
             &Guarded::of(&[])
@@ -274,7 +285,7 @@ fn a_fenced_session_never_lands_looser() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here()),
+            skiff(&here()),
             "tern",
             Some(&wide),
             &Guarded::of(&[])
@@ -315,7 +326,7 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
         assert_eq!(
             firm(
                 Some(kind),
-                Some(&here),
+                skiff(&here),
                 "tern",
                 Some(&worker(false)),
                 &Guarded::of(&[])
@@ -335,7 +346,7 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
     assert_eq!(
         firm(
             Some(Kind::Fence),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&worker(true)),
             &Guarded::of(&[])
@@ -346,7 +357,7 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
     assert_eq!(
         firm(
             Some(Kind::Strict),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&worker(true)),
             &Guarded::of(&[])
@@ -419,7 +430,7 @@ fn a_machine_of_the_persons_in_the_cloud_takes_any_carry_on_ground_as_firm() {
         assert_eq!(
             firm(
                 Some(kind),
-                Some(&here),
+                skiff(&here),
                 "tern",
                 Some(&cloud),
                 &Guarded::of(&[])
@@ -430,14 +441,14 @@ fn a_machine_of_the_persons_in_the_cloud_takes_any_carry_on_ground_as_firm() {
         );
     }
     assert!(
-        firm(None, Some(&here), "tern", Some(&cloud), &Guarded::of(&[])).is_err(),
+        firm(None, skiff(&here), "tern", Some(&cloud), &Guarded::of(&[])).is_err(),
         "one that doesn't say its fence is refused, as it is everywhere"
     );
     let looser = in_the_cloud(BTreeMap::from([(Kind::Fence, doors(&[], &[], &[]))]));
     assert!(
         firm(
             Some(Kind::Strict),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&looser),
             &Guarded::of(&[])
@@ -450,7 +461,7 @@ fn a_machine_of_the_persons_in_the_cloud_takes_any_carry_on_ground_as_firm() {
     assert!(
         firm(
             Some(Kind::Fence),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&gone),
             &Guarded::of(&[])
@@ -530,7 +541,7 @@ fn a_machine_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
         assert_eq!(
             firm(
                 Some(kind),
-                Some(&here),
+                skiff(&here),
                 "tern",
                 Some(&machine),
                 &Guarded::of(&[])

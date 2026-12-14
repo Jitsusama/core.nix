@@ -20119,8 +20119,9 @@ impl<S: Store> Shared<S> {
                 (kind, asks)
             }
         };
-        let here = crate::declared::kept(&self.declared);
-        ground::firm(kind, here.as_ref(), to, there.as_ref(), self.guarded.word())?;
+        let (this, here) = (self.machine.as_str(), crate::declared::kept(&self.declared));
+        let here = (this, here.as_ref());
+        ground::firm(kind, here, to, there.as_ref(), self.guarded.word())?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
         // whose node fences no held start unless the session is shown
@@ -20137,7 +20138,7 @@ impl<S: Store> Shared<S> {
         let refused = look(kind).or_else(|| {
             let raised = raised.filter(|raised| Some(*raised) != kind)?;
             // Placement judges that start's ground in its asker's fence.
-            ground::looser_offered(raised, here.as_ref(), to, declared)
+            ground::looser_offered(raised, here, to, declared)
                 .or_else(|| look(Some(raised)))
                 .map(|why| match for_whom {
                     ForWhom::Itself => format!(
@@ -20158,8 +20159,7 @@ impl<S: Store> Shared<S> {
         // Every carry a node makes is an agent's or its own to ease, never
         // the person's, so a strict session goes only within this machine's
         // system, judged again here whatever a look saw.
-        let here = (self.machine.as_str(), Some(facts::SYSTEM));
-        if let Some(why) = ground::alike(kind, here, (to, system)) {
+        if let Some(why) = ground::alike(kind, (this, Some(facts::SYSTEM)), (to, system)) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);

@@ -28,7 +28,7 @@ fn a_carry_gains_only_the_doors_here_accepts_for_that_machine() {
     assert_eq!(
         firm(
             Some(Kind::None),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&tokens),
             &Guarded::of(&[])
@@ -39,7 +39,7 @@ fn a_carry_gains_only_the_doors_here_accepts_for_that_machine() {
     assert_eq!(
         firm(
             Some(Kind::None),
-            Some(&here),
+            skiff(&here),
             "wren",
             Some(&named("wren", tokens.clone())),
             &Guarded::of(&[])
@@ -55,7 +55,7 @@ fn a_carry_gains_only_the_doors_here_accepts_for_that_machine() {
     assert_eq!(
         firm(
             Some(Kind::None),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&more),
             &Guarded::of(&[])
