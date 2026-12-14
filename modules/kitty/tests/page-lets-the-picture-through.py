@@ -5,8 +5,9 @@
 Starts a kitty on the niri in NIRI_SOCKET, whose backdrop the check has
 made white where the desktop's picture would be, with rows of full blocks
 in the page's own text colour and rows of blank cells coloured CELL, and
-pictures the screen with grim until both are drawn. Each colour is one the
-theme gives, as `#rrggbb`. It fails unless:
+pictures the screen with grim until it holds, since niri fades a window in
+as it opens. Each colour is one the theme gives, as `#rrggbb`. It fails
+unless, by its deadline:
 
 - the page, the most of the window, is THROUGH, the terminal's background
   with white let through it as far as the theme's `window.opacity` says,
@@ -101,20 +102,36 @@ def most(screen: Counter[Colour]) -> str:
     return ", ".join(f"{named(seen)} in {count}" for seen, count in screen.most_common(6))
 
 
-def drawn(kitty: subprocess.Popen[bytes], text: Colour, cell: Colour) -> Counter[Colour]:
-    """Give the screen once kitty has drawn its blocks and its coloured cells whole."""
+def wrong(screen: Counter[Colour], through: Colour, opaque: Colour, marks: list[Colour]) -> str:
+    """Say what the screen holds that it shouldn't, or nothing where it holds."""
+    if any(near(screen, mark) < MARKED for mark in marks):
+        return "kitty hasn't drawn its text and its coloured cells whole"
+    page, whole = near(screen, through), near(screen, opaque)
+    if page < PAGE or whole * 100 > page:
+        return (
+            f"the page isn't the picture let through as far as the theme says: {page} "
+            f"pixels are {named(through)} and {whole} are {named(opaque)}, the background whole"
+        )
+    return ""
+
+
+def held(
+    kitty: subprocess.Popen[bytes],
+    through: Colour,
+    opaque: Colour,
+    marks: list[Colour],
+) -> None:
+    """Look until the screen holds its page and its marks, or fail at the deadline."""
     deadline = time.monotonic() + DEADLINE
     while True:
         screen = pictured()
-        if near(screen, text) >= MARKED and near(screen, cell) >= MARKED:
-            return screen
+        said = wrong(screen, through, opaque, marks)
+        if not said:
+            return
         if kitty.poll() is not None:
             sys.exit(f"kitty ended with {kitty.returncode} before it drew")
         if time.monotonic() > deadline:
-            sys.exit(
-                f"after {DEADLINE} s, kitty hadn't drawn its text and its coloured cells "
-                f"whole: the screen held {most(screen)}",
-            )
+            sys.exit(f"after {DEADLINE} s, {said}: the screen held {most(screen)}")
         time.sleep(LOOK)
 
 
@@ -134,15 +151,8 @@ def main() -> None:
     )
     kitty = subprocess.Popen(["kitty", "sh", "-c", f"cat {rows}; sleep {4 * DEADLINE}"])
     try:
-        screen = drawn(kitty, text, cell)
+        held(kitty, through, opaque, [text, cell])
         asked("grim", str(picture))
-        page, whole = near(screen, through), near(screen, opaque)
-        if page < PAGE or whole * 100 > page:
-            sys.exit(
-                f"the page isn't the picture let through as far as the theme says: {page} "
-                f"pixels are {named(through)} and {whole} are {named(opaque)}, the background "
-                f"whole, and the screen held {most(screen)}",
-            )
     finally:
         kitty.terminate()
         kitty.wait()
