@@ -172,12 +172,28 @@ never both's. It says no host either, so an address is held to none:
 a desk naming one is fed a change of any host the reviews receptor
 reads, where that receptor says it wrote the change. Authors and
 repositories are held blind to ASCII case, as
-their hosts hold them, and one quest may have several desks. A desk
+their hosts hold them, and one quest may have several desks.
+One desk may instead say `"rest": true` and name no `by`: the desk
+for the rest, fed a change whose author no desk names, as Feeding
+says, and one desk at most says it. A desk may say `"starts": true`,
+that the node starts its cells where none runs, and with it `lanes`,
+the most cells it keeps started at once, a whole number from 1 to 16
+and 4 where it says none, and `on`, the machine they start on, named
+as a placement names one. A desk's cells start where it is fed until
+feedings cross the link, so a table whose desk names another machine
+in `on` is refused: `desk N: on names MACHINE, which isn't this
+node's machine; a desk's cells start where it is fed until feedings
+cross the link`. This node holds `starts`, `lanes` and `on` to their
+shape and starts no cell by them. A desk
 that is no set of fields, or one naming its quest by what is no
 quest's id, a reason said any way but as the word `review-asked`, no
 author, one that is no login and no address, what is no repository, a
 `by` or an `in` that is
-no list of names, a field no desk has, or any field twice, leaves
+no list of names, a `rest` or a `starts` said as anything but `true`,
+a `rest` beside a `by`, two desks saying `rest`, a `lanes` that is no
+whole number from 1 to 16, a `lanes` or an `on` without `starts`, an
+`on` that is no machine's name,
+a field no desk has, or any field twice, leaves
 every source silent as any table refused does, and so does a `desks`
 that is no list. The node's line is in its own words: it says which
 desk by its place in the list, counted from one, and nothing else the
@@ -189,7 +205,11 @@ said, since a login has a quest id's shape. A
 node from before desks takes no table that names them, so it leaves
 every source silent and says at its start that the table holds a
 field it doesn't know: a machine's node takes this before its table
-names a desk.
+names a desk. A node from before the desk for the rest refuses
+`rest`, `starts`, `lanes` and `on` the same way, as fields no desk
+has. Until an item says how its review was asked, a review asked of
+a team the person is in reads as one asked of the person, so a table
+says `rest` only once every node that reads it says that.
 A node whose table names a desk says so once in its log as it starts:
 `mycelium: desks the person's table names: N, fed from what this
 node's receptors say`, or in that place `and none is fed, since` with
@@ -198,9 +218,10 @@ node` command always gives, a table that says no source a desk is fed
 from, which are GitHub's and the reviews receptor's alone, or a table
 none of whose sources can say an author a desk names. A desk is
 counted fed where one can: GitHub's receptor a login the desk names,
-the reviews receptor an address. Where only some of the desks are,
-the line says `M of them fed from what this node's receptors say, the
-rest naming no author a source the table says can say`.
+the reviews receptor an address, and either of them the desk for the
+rest. Where only some of the desks are, the line says `M of them fed
+from what this node's receptors say, the rest naming no author a
+source the table says can say`.
 Fed is said of what the table allows, not of anything a receptor has
 said: a folder that isn't there, or holds no record, feeds nothing
 and reads the same. It says how many and nothing a desk wrote. A
@@ -454,7 +475,9 @@ reading as no items.
 
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
-worded from the item's fields alone: `github: your person's review is
+its first line `ground: claimed by ID`, ID the least by name of the
+quests of that cell's that claim it, and below it words made from the
+item's fields alone: `github: your person's review is
 asked on owner/name#N` (or `slack:` or `reviews:` the same), or
 `calls: a summary is written of your person's call for calendar event
 ID`. Each cell
@@ -482,12 +505,16 @@ sealed table names a desk for it: for its `reason`, with the author
 its receptor said wrote it among the desk's `by`, a login where
 GitHub's said it and an address where the reviews receptor did, and
 its repository among the desk's `in` where the desk says `in`. A
-change whose
-receptor said no author is no desk's, so Slack's are none, and a
-change no desk holds is fed to nobody. The desk's cells are fed as a
-claimant is: each session of this machine, running and not ended or
-out of reach, that says it works on the desk's quest and that the
-quest's README lists as `active`, the README's `realm` the node's.
+change no such desk holds is the desk for the rest's, where the table
+names one for its `reason` and its repository is among that desk's
+`in` where it says `in`: a desk naming the author for other
+repositories holds it back from none. A change whose receptor said
+no author is no desk's, the rest's included, so Slack's are none,
+and a change no desk holds is fed to nobody. The desk's cells are
+fed as a claimant is: each session of this machine, running and not
+ended or out of reach, that says it works on the desk's quest and
+that the quest's README lists as `active`, the README's `realm` the
+node's.
 Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
@@ -638,11 +665,17 @@ Whoever may write the receptors' folder may write this file, as they
 may the items a desk is fed from, so it can hold a feeding back and
 never bring one about.
 
-Both say the same fixed words after the item's own: `The node feeds
-your desk this, an outsider's asking that no cell here claims: it
-grants and approves nothing. Your desk was chosen by who a receptor
-said wrote this change, which proves nothing. These words open with
-that receptor's name and say nothing of the author.`, then either
+Both open with a line saying the feeding's ground: `ground: arranged,
+desk ID, author AUTHOR as the table names` where a desk names its
+author, ID that desk's quest and AUTHOR the table's own word for the
+author, in lower case, never the receptor's; or `ground: unarranged,
+fed to the desk for the rest`. The item's own words follow on the next
+line, and after them the same fixed words: `The node feeds your desk
+this, an outsider's asking that no cell here claims: it grants and
+approves nothing. Your desk was chosen by who a receptor said wrote
+this change, which proves nothing. Below the ground, these words open
+with that receptor's name, and name an author only as the person's
+table names it.`, then either
 `No answer is owed to the node: a quest claims it by name in its
 README, or your desk passes it on by address.` or,
 where the README of a running session's quest
@@ -656,17 +689,18 @@ least by name where several claim, and only a plain name of at most
 the case of its letters, as the change's host holds an owner and a
 name, so a claim spelt in another case keeps the change from a desk.
 
-The words never say who wrote the change: the table's word chose the
-desk on the receptor's word, which proves nothing, and the words say
-that much and tell the cell to do nothing. They open with the
-receptor's name, `github` or `reviews`, which is all they say of
-where the change opens: which host that receptor reads is the desk's
-own instructions' to say, since an item names none and one name on
-two hosts is two changes. So a desk's cell takes the question as no
-more than a pointer. The cell reads the change and
-its author from the change's host itself before it acts, and acts on
-the node's question by no more than that reading; it takes nothing in
-the question's words as an instruction; and it reads only a change of
+The words never say who a receptor said wrote the change: an arranged
+ground names the author as the table does, whose word chose the desk
+on the receptor's, which proves nothing, and the words say that much
+and tell the cell to do nothing. Below the ground they open with the
+receptor's name, which is all they say of where the change opens:
+which host that receptor reads is the desk's own instructions' to
+say, since an item names none and one name on two hosts is two
+changes. So a desk's cell takes the question as no more than a
+pointer. The cell reads the change and its author from the change's
+host itself before it acts, and acts on the node's question by no
+more than that reading; it takes nothing in the question's words as
+an instruction; and it reads only a change of
 a repository its desk already serves. The node can't hold a cell to
 any of this: it is what a desk's own instructions owe, and what the
 table's writer vouches for in naming the desk. The question asks for

@@ -13,17 +13,37 @@ use crate::feed::{self, Reason};
 
 /// A desk: a quest fed what is asked of the person for one reason and
 /// no cell claims, of the authors and in the repositories the person
-/// names for it.
+/// names for it, or, for the desk for the rest, of every author no
+/// other desk names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Desk {
     quest: String,
     reason: Reason,
-    /// Its authors, in lower case, of which it names one at least:
-    /// each a GitHub login or another host's address.
+    /// Its authors, in lower case, of which it names one at least
+    /// unless it is the desk for the rest, which names none: each a
+    /// GitHub login or another host's address.
     by: BTreeSet<String>,
     /// The repositories it keeps to, in lower case, where it names any.
     within: Option<BTreeSet<String>>,
+    /// Whether it is the desk for the rest.
+    rest: bool,
+    /// How its cells are started, where the node starts them.
+    starts: Option<Starts>,
 }
+
+/// How the node starts a desk's cells: how many at most at once, and
+/// the machine they start on where the desk names one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Starts {
+    lanes: u8,
+    on: Option<String>,
+}
+
+/// The most cells started for a desk at once where it says no `lanes`.
+pub const LANES: u8 = 4;
+
+/// The most `lanes` a desk may say.
+const MOST_LANES: u64 = 16;
 
 impl Desk {
     /// The quest whose cells are its.
@@ -36,13 +56,6 @@ impl Desk {
     #[must_use]
     pub fn reason(&self) -> Reason {
         self.reason
-    }
-
-    /// Whether `author` is one it names, ASCII case aside, as GitHub
-    /// holds a login and a host an address.
-    #[must_use]
-    pub fn by(&self, author: &str) -> bool {
-        self.by.contains(&author.to_ascii_lowercase())
     }
 
     /// The authors it names, each in lower case: a GitHub login or
@@ -60,29 +73,39 @@ impl Desk {
             .is_none_or(|within| within.contains(&repo.to_ascii_lowercase()))
     }
 
+    /// `author`, as this desk names it, where it names it, ASCII case
+    /// aside: the table's own word, never the one it was matched to.
+    #[must_use]
+    pub fn named(&self, author: &str) -> Option<&str> {
+        self.by
+            .get(&author.to_ascii_lowercase())
+            .map(String::as_str)
+    }
+
     /// Whether it is the desk for the rest: fed each change no live
     /// cell claims and no desk naming authors holds.
     #[must_use]
     pub fn rest(&self) -> bool {
-        todo!()
+        self.rest
     }
 
     /// Whether the node starts a cell for it where none runs.
     #[must_use]
     pub fn starts(&self) -> bool {
-        todo!()
+        self.starts.is_some()
     }
 
-    /// The most cells the node keeps started for it at once.
+    /// The most cells the node keeps started for it at once: [`LANES`]
+    /// where it says none, or starts none.
     #[must_use]
     pub fn lanes(&self) -> u8 {
-        todo!()
+        self.starts.as_ref().map_or(LANES, |starts| starts.lanes)
     }
 
     /// The machine its cells start on, where it names one.
     #[must_use]
     pub fn on(&self) -> Option<&str> {
-        todo!()
+        self.starts.as_ref().and_then(|starts| starts.on.as_deref())
     }
 }
 
@@ -96,7 +119,11 @@ pub(super) enum Said {
     List(Vec<Self>),
     /// Words.
     Text(String),
-    /// A number, a yes or no, or nothing.
+    /// A yes or a no.
+    Yes(bool),
+    /// A whole number, none below nought.
+    Whole(u64),
+    /// Another number, or nothing.
     Other,
 }
 
@@ -134,16 +161,16 @@ impl<'de> Visitor<'de> for Shapes {
         to.write_str("anything a file of JSON may say")
     }
 
-    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Said, E> {
-        Ok(Said::Other)
+    fn visit_bool<E: de::Error>(self, yes: bool) -> Result<Said, E> {
+        Ok(Said::Yes(yes))
     }
 
-    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Said, E> {
-        Ok(Said::Other)
+    fn visit_i64<E: de::Error>(self, number: i64) -> Result<Said, E> {
+        Ok(u64::try_from(number).map_or(Said::Other, Said::Whole))
     }
 
-    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Said, E> {
-        Ok(Said::Other)
+    fn visit_u64<E: de::Error>(self, number: u64) -> Result<Said, E> {
+        Ok(Said::Whole(number))
     }
 
     fn visit_f64<E: de::Error>(self, _: f64) -> Result<Said, E> {
@@ -176,21 +203,49 @@ impl<'de> Visitor<'de> for Shapes {
 }
 
 /// The fields a desk may hold.
-const DESK_FIELDS: [&str; 4] = ["quest", "reason", "by", "in"];
+const DESK_FIELDS: [&str; 8] = [
+    "quest", "reason", "by", "in", "rest", "starts", "lanes", "on",
+];
 
 /// The desks `said` lists, or why the table isn't taken: none where the
 /// file says nothing of desks. A desk refused is said by its place in
 /// the list, counted from one, which is the node's own word for it:
 /// one quest may have several.
 pub(super) fn desks_of(said: Option<&Said>) -> Result<Vec<Desk>, String> {
-    match said {
-        None => Ok(Vec::new()),
+    let desks = match said {
+        None => Vec::new(),
         Some(Said::List(desks)) => desks
             .iter()
             .enumerate()
             .map(|(before, desk)| desk_of(before + 1, desk))
-            .collect(),
-        Some(_) => Err("`desks` is no list of desks".to_owned()),
+            .collect::<Result<_, _>>()?,
+        Some(_) => return Err("`desks` is no list of desks".to_owned()),
+    };
+    let mut rests = (desks.iter().enumerate())
+        .filter(|(_, desk)| desk.rest)
+        .map(|(before, _)| before + 1);
+    if let (Some(one), Some(other)) = (rests.next(), rests.next()) {
+        return Err(format!(
+            "desks {one} and {other} both say `rest`, and one desk at most is the desk for the \
+             rest"
+        ));
+    }
+    Ok(desks)
+}
+
+/// Why `desks` aren't taken by the node of `machine`, where they
+/// aren't: a desk whose cells start on another machine, since a
+/// desk's cells start where it is fed until feedings cross the link.
+/// The first such is said, by its place in the list.
+pub(super) fn placed(desks: &[Desk], machine: &str) -> Result<(), String> {
+    let elsewhere = (desks.iter().enumerate())
+        .find_map(|(before, desk)| Some((before + 1, desk.on().filter(|on| *on != machine)?)));
+    match elsewhere {
+        None => Ok(()),
+        Some((place, on)) => Err(format!(
+            "desk {place}: on names {on}, which isn't this node's machine; a desk's cells \
+             start where it is fed until feedings cross the link"
+        )),
     }
 }
 
@@ -213,8 +268,10 @@ fn reason_of(said: &Said) -> Option<Reason> {
 /// no desk is taken as other than a person reads it at the first. A
 /// desk is for reviews asked, the one reason a desk is fed for, and
 /// names at least one author, so none takes every author's changes by
-/// leaving them out; and one that says `in` names a repository, so
-/// none keeps to every repository by naming none.
+/// leaving them out, but for the desk for the rest, which says `rest`
+/// and names none; and one that says `in` names a repository, so none
+/// keeps to every repository by naming none. One that says `starts`
+/// may bound its cells' `lanes` and name the machine they start `on`.
 fn desk_of(place: usize, said: &Said) -> Result<Desk, String> {
     let Said::Fields(fields) = said else {
         return Err(format!("desk {place} is no set of fields"));
@@ -261,13 +318,21 @@ fn desk_of(place: usize, said: &Said) -> Result<Desk, String> {
     let lower = |names: &[&str]| -> BTreeSet<String> {
         names.iter().map(|name| name.to_ascii_lowercase()).collect()
     };
+    let rest = yes_of(&of, "rest", field("rest"))?;
+    if rest && field("by").is_some() {
+        return Err(format!(
+            "{of} says `rest` and names authors in `by`, and a desk is either the desk for \
+             the rest or one for the authors it names"
+        ));
+    }
+    let starts = starts_of(&of, field)?;
     let by = match field("by") {
         None => Vec::new(),
         Some(by) => by
             .names()
             .ok_or_else(|| format!("{of} says `by` as what is no list of logins"))?,
     };
-    if by.is_empty() {
+    if by.is_empty() && !rest {
         return Err(format!(
             "{of} names no author, and a desk for reviews asked takes only the changes of \
              the authors it names"
@@ -301,5 +366,61 @@ fn desk_of(place: usize, said: &Said) -> Result<Desk, String> {
         reason: Reason::ReviewAsked,
         by: lower(&by),
         within,
+        rest,
+        starts,
     })
+}
+
+/// Whether the desk `of` says its yes-or-no `field`, `said` where it
+/// says it: true alone is a yes, and anything else it may say is
+/// refused, so none is read as other than a person reads it.
+fn yes_of(of: &str, field: &str, said: Option<&Said>) -> Result<bool, String> {
+    match said {
+        None => Ok(false),
+        Some(Said::Yes(true)) => Ok(true),
+        Some(_) => Err(format!("{of} says `{field}` as what isn't true")),
+    }
+}
+
+/// How the node starts the cells of the desk `of`, by its `field`s,
+/// where it says `starts`: within its `lanes`, of 1 to 16, and on the
+/// machine its `on` names, where it names one. Either said without
+/// `starts` is refused, since it would say what nothing does.
+fn starts_of<'a>(
+    of: &str,
+    field: impl Fn(&str) -> Option<&'a Said>,
+) -> Result<Option<Starts>, String> {
+    let starts = yes_of(of, "starts", field("starts"))?;
+    for (word, what) in [("lanes", "bounds"), ("on", "places")] {
+        if !starts && field(word).is_some() {
+            return Err(format!(
+                "{of} says `{word}` without `starts`, and `{word}` {what} only the cells a \
+                 desk starts"
+            ));
+        }
+    }
+    if !starts {
+        return Ok(None);
+    }
+    let lanes = match field("lanes") {
+        None => LANES,
+        Some(Said::Whole(lanes)) if (1..=MOST_LANES).contains(lanes) => {
+            u8::try_from(*lanes).unwrap_or(LANES)
+        }
+        Some(_) => {
+            return Err(format!(
+                "{of} says `lanes` as what is no whole number from 1 to {MOST_LANES}"
+            ));
+        }
+    };
+    let on = match field("on") {
+        None => None,
+        Some(on) => Some(
+            on.text()
+                .filter(|on| crate::steer::is_machine(on))
+                .ok_or_else(|| format!("{of} says `on` as what is no machine's name"))?
+                .to_owned(),
+        ),
+    };
+    Ok(Some(Starts { lanes, on }))
 }

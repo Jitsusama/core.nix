@@ -35,8 +35,8 @@ use crate::wire::Draft;
 
 mod desks;
 
-pub use desks::Desk;
-use desks::{Said, desks_of};
+pub use desks::{Desk, LANES};
+use desks::{Said, desks_of, placed};
 
 /// The least time between two things one source says: ten minutes, the
 /// budget of one interruption a control room allows its people.
@@ -81,7 +81,7 @@ impl Table {
     /// malformed, every source is silent, and why is said, for the node
     /// to say as it starts.
     #[must_use]
-    pub fn read(file: Option<&Path>, declarers: &[u32], _machine: &str) -> (Self, Option<String>) {
+    pub fn read(file: Option<&Path>, declarers: &[u32], machine: &str) -> (Self, Option<String>) {
         let Some(file) = file else {
             return (Self::silent(), None);
         };
@@ -105,6 +105,7 @@ impl Table {
             })
             .and_then(|written| {
                 let desks = desks_of(written.desks.as_ref())?;
+                placed(&desks, machine)?;
                 Ok(Self {
                     say: written.say,
                     desks,

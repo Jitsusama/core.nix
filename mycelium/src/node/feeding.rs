@@ -36,7 +36,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 
 use super::{Processes, Shared, asker};
-use crate::feed::{self, Claimant, Desked, Item};
+use crate::feed::{self, Claimant, Desked, Ground, Item};
 use crate::mesh;
 use crate::receptor::{self, Source};
 use crate::record::{Intent, Session, State as SessionState};
@@ -115,14 +115,13 @@ fn desks_said(desks: usize, folder: bool, asks: bool, fed: usize) -> Option<Stri
     Some(format!("desks the person's table names: {desks}, {fed}"))
 }
 
-/// Whether one of `sources` can say an author `desk` names, so the
-/// desk can be fed from it: GitHub's receptor a login and the reviews
-/// receptor an address, as an item of each may hold
-/// ([`feed::may_say_by`]), and no other source any author.
+/// Whether one of `sources` can feed `desk`: say an author it names
+/// ([`feed::may_say_by`]), or, for the desk for the rest, be a source
+/// that [`asks_itself`]; no other source says any author.
 fn can_feed(sources: &[Source], desk: &stimuli::Desk) -> bool {
     sources.iter().any(|source| {
-        desk.authors()
-            .any(|author| feed::may_say_by(*source, Some(author)))
+        let says = |author| feed::may_say_by(*source, Some(author));
+        (desk.rest() && asks_itself(*source)) || desk.authors().any(says)
     })
 }
 
@@ -408,10 +407,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             // be said is neither served nor marked fed, and is tried again.
             let feeding =
                 feeder.feed_beside(&items, &claimants, &self.realm, now, &beside, |each| {
-                    let Some(draft) = fed_draft(source, &self.machine, &each.cell, &each.item)
+                    let Some(mut draft) = fed_draft(source, &self.machine, &each.cell, &each.item)
                     else {
                         return false;
                     };
+                    draft.text = Ground::claimed(&claimants, each, &self.realm).heads(&draft.text);
                     self.speak(&draft)
                         .map_err(|why| {
                             said!("mycelium: {} couldn't be said: {why}", draft.from);

@@ -12,7 +12,7 @@
 
 use std::path::Path;
 
-use mycelium::feed::{Desked, Fed, Item, Named, Reason};
+use mycelium::feed::{Desked, Fed, Ground, Item, Named, Reason};
 use mycelium::link::too_old;
 use mycelium::node::CORES_TAKEN_NOW;
 use mycelium::node::Processes;
@@ -116,6 +116,7 @@ fn desked(quest: Option<&str>) -> Desked {
         fed,
         session: "s-kestrl".to_owned(),
         claimed_by: quest.map(str::to_owned),
+        ground: Ground::Unarranged,
         starts: true,
         beside: Vec::new(),
     }
@@ -130,7 +131,8 @@ fn what_is_written_of_a_desks_words_is_what_the_node_says() {
     let own = format!("{}. ", item().words(Source::Github));
     let fixed = |quest| {
         let words = desked(quest).words(Source::Github);
-        let after = words
+        let (_, below) = words.split_once('\n').expect("the ground first");
+        let after = below
             .strip_prefix(&own)
             .expect("the item's own words first");
         after.to_owned()
