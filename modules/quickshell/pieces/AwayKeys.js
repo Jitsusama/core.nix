@@ -330,7 +330,7 @@ function leftTo(ended, tries) {
 // later council, that day): a set back never makes the ask later.
 function releft(again, tries, last, now) {
     const setBack = [last, now].every(Number.isFinite) && now < last;
-    return again > 0 && setBack ? Math.min(again, leftTo(now, tries)) : again;
+    return setBack ? Math.min(again, leftTo(now, tries)) : again;
 }
 
 // How many asks in a row ended so (`tries`) as his keys, back in use
