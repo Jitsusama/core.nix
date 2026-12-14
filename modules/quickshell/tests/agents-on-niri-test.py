@@ -569,8 +569,9 @@ def test_minus_on_a_page_found_by_typing_goes_back_to_what_was_typed(shell: Shel
 
     A page is walked to under Cells wherever it's found, so - climbed to Cells' list and what
     was typed was gone, where a session found in the old tree went back to the search, it
-    selected (VKCF3Z, 2026-10-29: "\u2190 is where you came from"). It goes back in one,
-    from the page and from a step inside it.
+    selected (VKCF3Z, 2026-10-29: "\u2190 is where you came from"). It goes back in one
+    from the page, before and after its rows come; a step inside the page is climbed out
+    of a step at a time.
     """
     typed, name = "listening quest", "Listening Quest"
 
@@ -1481,8 +1482,9 @@ def test_arrows_between_two_cells_found_make_none_of_agents_rows(shell: Shell) -
         for key, name in (("down", names[1]), ("up", names[0])):
             shell.send_key(key)
             shell.launcher_until(rested_on(name))
-    made = made_by_agents(shell) - before
-    assert made == 0, f"arrows between two cells found made {made} of Agents' rows"
+    # Named, so a run that makes one says which: the count alone told nothing of why.
+    made = shell.rows_made_since("agents", before)
+    assert not made, f"arrows between two cells found made of Agents' rows: {', '.join(made)}"
 
 
 def test_a_found_cells_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
@@ -1542,6 +1544,84 @@ def test_every_act_a_sessions_row_held_stands_on_its_cells_page_by_how_it_stands
         # Each is worded, none a row drawn blank for want of its word.
         assert "" not in rows, (name, rows)
         shell.close_launcher()
+
+
+def held_page_follows_its_cell_to_work(shell: Shell, held: list[str]) -> None:
+    """Turn Listening Quest to work and wait for its page, held so, to offer Stop for Park.
+
+    An act no longer offered stands dimmed where it was while the page is held, as any row
+    gone does, so Park is read as gone, not as missing.
+    """
+    listening = laid_record("LISTEN")
+    try:
+        at = datetime.now(UTC).isoformat()
+        laid_whole("LISTEN", {**listening, "busy": True, "state": "busy", "at": at})
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == held
+                and "Stop" in shown["rows"]
+                and gone_from(shown, "row:cell/LISTEN:act:park")
+            )
+        )
+    finally:
+        laid_whole("LISTEN", {**listening, "at": datetime.now(UTC).isoformat()})
+        daemon_says("1 of ")
+        shell.close_launcher()
+
+
+def test_a_page_held_under_a_lens_follows_its_cell_out_of_the_lens(shell: Shell) -> None:
+    """A cell's page stepped into from a lens follows the cell once it has left the lens.
+
+    The launcher makes a held step again only from a row the step above offers now, and the
+    daemon drops a cell from a lens as its standing changes, so its page stood as last
+    listed, offering Park to a cell at work, until he stepped out (a council, 2026-12-14).
+    Agents offers the page he holds from the list he stepped from, so it follows the daemon.
+    """
+    name = "Listening Quest"
+    held = ["agents", "Cells", "Quiet", name]
+    opened(shell)
+    shell.step_in()
+    shell.down_to("Quiet")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == held[:3] and name in shown["rows"])
+    shell.down_to(name)
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["held"] == held and "Park" in shown["rows"])
+    held_page_follows_its_cell_to_work(shell, held)
+
+
+def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -> None:
+    """A cell's page come back to by Ctrl+O, past a door gone through from it, follows the cell.
+
+    A page found by typing is a door under Cells, which lists no such row, and Agents kept
+    one door a part, let go as the part was left: through a second door and back, the page
+    was offered by nothing, and stood as it was listed at the jump (the same council).
+    """
+    name = "Listening Quest"
+    held = ["agents", "Cells", name]
+    rows = into_page(shell, name)
+    assert "Park" in rows, rows
+    shell.down_to("Networks")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == [*held, "Networks"] and "harbour" in shown["rows"]
+    )
+    shell.down_to("harbour")
+    # A door: it leads under Networks, a shorter way than the one held, so the key is sent
+    # and the way waited for, where a step in waits for a longer one.
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks", "harbour"] and shown["rows"] == NETWORK_PAGE
+        )
+    )
+    shell.normal()
+    shell.send_key("ctrl-o")
+    shell.launcher_until(lambda shown: shown["held"] == [*held, "Networks"])
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(lambda shown: shown["held"] == held and "Park" in shown["rows"])
+    held_page_follows_its_cell_to_work(shell, held)
 
 
 def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_it(
@@ -3486,6 +3566,9 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
     too, since its miss opens Machines and says why, and must not do so over him either; so
     are a carry step's two misses, which open Agents to say why, and a go step for a session
     here and for one gone, whose word no longer asks what is up for itself (#9482's round).
+    A cell's page asked for makes no door of it under Cells either: the walk was made before
+    the launcher was asked whether it was in use, so the link refused left the cell's page as
+    a row of Cells, which lists it only behind its fold (a council, 2026-12-14).
     """
     in_use = {"done": False, "said": "the launcher is in use, so the link opened nothing"}
     links = (
@@ -3497,6 +3580,9 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
         ("network", "repo.core-nix"),
         ("machine", here()),
         ("machine", "skiff.gone"),
+        ("place", "health"),
+        ("place", "cell/LISTEN/page"),
+        ("place", "cell/GONE01/page"),
     )
     opened(shell)
     shell.type_in("listening")
@@ -3517,6 +3603,14 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
     finally:
         shell.as_account(shell.ipc("line"))
         shell.launcher_until(lambda shown: not shown["line"]["up"])
+    opened(shell)
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells"] and "Quiet" in shown["rows"]
+    )
+    listed = shell.showing()["rows"]
+    assert "Listening Quest" not in listed, f"a link refused left its page in Cells: {listed}"
+    shell.close_launcher()
 
 
 def test_what_a_link_opens_drops_keys_at_first_and_takes_no_return_before_a_key(
@@ -7108,6 +7202,11 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         shell.step_in()
         shell.launcher_until(lambda shown: "Asking Quest" in shown["rows"])
         shell.down_to("Asking Quest")
+        # The row is the daemon's and leads with its Answer until the shell's own record of
+        # the session comes, which on a loaded machine is after the row is listed: read at
+        # once, its foot said answer (VQWU3R's gate, 2026-12-14). A row never made again
+        # as its session comes ends this wait.
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "go to")
         listed = cast("Json", shell.showing()["selected"])
         assert (listed["verb"], listed["note"], listed["hue"]) == (
             "go to",

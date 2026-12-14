@@ -999,6 +999,17 @@ QtObject {
                 Found.same(stood, Found.foundOf("ce",
                     Object.assign(cell("moving"), { found: 60 })))],
             [true, false, false, false, false]);
+        // Every row made of what was found was let go as any answer differed, so one
+        // cell's change made each found row again (a council, 2026-12-14).
+        const two = (c, d) => Found.foundOf("ce", { keys: ["c", "d"],
+            rows: { c: { name: "Cell", side: c }, d: { name: "Dell", side: d } } });
+        Expect.same("an answer asked again lets go only the rows it writes otherwise or "
+            + "no longer holds, none where only their order or how many were found moved",
+            [Found.rewritten(two("moving", "quiet"), two("moving", "stuck")),
+                Found.rewritten(two("moving", "quiet"), stood),
+                Found.rewritten(two("moving", "quiet"), Object.assign(two("moving", "quiet"),
+                    { keys: ["d", "c"], found: 60 }))],
+            [["d"], ["d"], []]);
     }
 
     // The find's head counted the rows a steadying refresh kept dimmed
