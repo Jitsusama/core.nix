@@ -386,3 +386,68 @@ fn the_daemons_socket_holds_the_screen_shared_until_its_sayer_takes_it_back() {
         );
     }
 }
+
+/// Another program, running, that has said on the daemon's socket that
+/// the screen is shared and been answered: its child connects and says
+/// so before it becomes `sleep`, so the process the daemon holds is one
+/// that runs until the case ends it.
+fn sharer(socket: &Path) -> std::process::Child {
+    use std::io::Read;
+    use std::os::unix::process::CommandExt;
+    let at = socket.to_path_buf();
+    let mut other = std::process::Command::new("sleep");
+    other.arg("600");
+    // SAFETY: between the fork and the exec the child only connects a
+    // socket, writes bytes made before the fork and reads into its own
+    // stack, none of which allocates or takes a lock another thread held.
+    unsafe {
+        other.pre_exec(move || {
+            let mut says = UnixStream::connect(&at)?;
+            says.write_all(b"{\"id\":9,\"ask\":\"sharing\",\"sharing\":true}\n")?;
+            let mut answer = [0_u8; 64];
+            says.read(&mut answer).map(|_| ())
+        });
+    }
+    other
+        .spawn()
+        .expect("another program says the screen shared")
+}
+
+/// What one process said on the daemon's socket no other takes back: with
+/// another program holding the screen shared, this one's «not shared» is
+/// answered and told the loop as shared still, and once that program has
+/// ended, as not shared. The other is a real process, told from this one
+/// and known to have ended by the kernel (asker.rs's `Process`).
+#[test]
+fn what_another_program_said_shared_on_the_socket_stands_until_it_ends() {
+    let Stood {
+        folder,
+        socket,
+        heard,
+        ..
+    } = stood(
+        "sharing-two",
+        Some(|_| Err(agents::asker::REFUSED.to_string())),
+    );
+    let mut other = sharer(&socket);
+    let first = sharing_told(&heard);
+    let unshare = json!({"id": 1, "ask": "sharing", "sharing": false});
+    let kept = asked_alone(&socket, &unshare);
+    let still = sharing_told(&heard);
+    other.kill().expect("the other program is ended");
+    other.wait().expect("and has ended");
+    let gone = asked_alone(&socket, &unshare);
+    let last = sharing_told(&heard);
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        (first, &kept["sharing"], still, &gone["sharing"], last),
+        (
+            Some(true),
+            &json!(true),
+            Some(true),
+            &json!(false),
+            Some(false)
+        ),
+        "another's «shared» stands against this one's word until it ends: {kept} {gone}"
+    );
+}

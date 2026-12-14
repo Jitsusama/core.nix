@@ -53,7 +53,8 @@ impl Presses {
 }
 
 /// The asks answered by the connection each came on: what only the
-/// shell may ask, and each press of a row's (acts.rs's `PRESSED`).
+/// shell may ask, each press of a row's (acts.rs's `PRESSED`), and
+/// whether the screen is shared, held by who said it.
 pub const PEERED: [&str; 16] = [
     sprout::ASK,
     places::ASK,
@@ -309,11 +310,19 @@ pub fn sprouts_for_the_shell(
             }
             if said["ask"] == SHARING {
                 let who = asker::Process::of(stream).ok();
-                // A table nothing can read holds the screen shared.
-                let sharing = sharers
-                    .lock()
-                    .map_or(true, |mut sharers| sharers.said(who, says_shared(said)));
-                let _ = told.send(Heard::Sharing(sharing));
+                // The loop is told while the table is held, so two
+                // connections' words reach it in the order the table
+                // took them: told after, a «not shared» taken first
+                // could land last and unshare what the shell holds. A
+                // table nothing can read holds the screen shared.
+                let sharing = sharers.lock().map_or(true, |mut sharers| {
+                    let sharing = sharers.said(who, says_shared(said));
+                    let _ = told.send(Heard::Sharing(sharing));
+                    sharing
+                });
+                if sharers.is_poisoned() {
+                    let _ = told.send(Heard::Sharing(true));
+                }
                 return Some(json!({"sharing": sharing}));
             }
             if said["ask"] == places::ASK {
