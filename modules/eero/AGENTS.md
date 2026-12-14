@@ -102,11 +102,15 @@ read, so old figures never pass for now; so does every device while
 net's record has stood unwritten over three minutes, since net has
 stopped asking, and the map then says net has gone quiet rather than
 its all-clear, its mark warning and its foot saying so too. So does a
-record that was there and is gone, and one there that can't be read or
-isn't JSON, since what net finds is then unknown
-([`src/net/heard.rs`][heard]). The journal says once when it went quiet, when it's gone and
-when it's written again after either, and once a write why one can't
-be read. That age is counted while the machine is awake, as net counts
+record that was there and is gone, as when its folder is cleared under
+a live net, which writes it again within the minute; and one there that
+can't be read, isn't JSON or doesn't name net's schema, `net.network/1`,
+since what net finds is then unknown ([`src/net/heard.rs`][heard]). The
+journal says once when it went quiet, when it's gone, and when it's
+written again after any of these; why one can't be read it says once a
+write, and as that write goes old only that it stood unwritten, which
+says net may have stopped or can't write it, its own journal saying
+which. That age is counted while the machine is awake, as net counts
 eero's own record's (`src/served.rs`): net asks nothing in a
 suspend, so after a night's sleep its record is hours old by the wall
 clock yet written again within the minute, and a live net never reads

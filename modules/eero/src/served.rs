@@ -235,7 +235,8 @@ impl Vocabularies {
     /// heard on the next look rather than missed. Answers with what the
     /// journal says of it: once each way it comes to stand otherwise, so a
     /// net that stopped is found there beside the time its rows went
-    /// quiet, and once a write where it's there but can't be read.
+    /// quiet, and once a write where it's there but can't be read, the
+    /// write going old saying only that.
     fn hear(&mut self, now: SystemTime, awake: Instant) -> Vec<String> {
         let Some(map) = &self.map else {
             return Vec::new();
@@ -260,21 +261,28 @@ impl Vocabularies {
         };
         let unwritten = stood(aged, seen, awake);
         let was = self.heard.as_ref().map(|before| before.standing);
-        let standing = Standing {
-            old: written.is_some() && unwritten > net::STALE_AFTER,
-            lost: written.is_none()
-                && self
-                    .heard
-                    .as_ref()
-                    .is_some_and(|before| before.written.is_some() || before.standing.lost),
-        };
-        if self
+        let old = written.is_some() && unwritten > net::STALE_AFTER;
+        let lost = written.is_none()
+            && self
+                .heard
+                .as_ref()
+                .is_some_and(|before| before.written.is_some() || before.standing.lost);
+        // The same write standing as it did is heard as it was.
+        let same = self
             .heard
             .as_ref()
-            .is_some_and(|before| before.written == written && before.standing == standing)
-        {
+            .filter(|before| before.written == written);
+        if same.is_some_and(|before| before.standing.old == old && before.standing.lost == lost) {
             return Vec::new();
         }
+        let (net, unread) = heard(&map.record, old || lost, written.is_some());
+        let standing = Standing {
+            old,
+            lost,
+            unread: unread.is_some(),
+        };
+        // Why a write can't be read is said once, not again as it goes old.
+        let unread = unread.filter(|_| !same.is_some_and(|before| before.standing.unread));
         let record = map.record.display();
         let mut said: Vec<String> = flip(was.unwrap_or_default(), standing)
             .map(|flip| match flip {
@@ -286,7 +294,7 @@ impl Vocabularies {
                 ),
                 Flip::Old => format!(
                     "eero: net's record at {record} stood unwritten {unwritten} s, so it's \
-                     quiet; the net user service may have stopped"
+                     quiet; net may have stopped or can't write it, which its journal says"
                 ),
                 Flip::Gone => format!(
                     "eero: net's record at {record} is gone, so it's quiet until net writes it"
@@ -295,7 +303,6 @@ impl Vocabularies {
             })
             .into_iter()
             .collect();
-        let (net, unread) = heard(&map.record, standing.quiet());
         said.extend(unread.map(|why| {
             format!("eero: net's record at {record} can't be read, so it's quiet: {why}")
         }));
@@ -407,8 +414,8 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("eero-served-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("the test's folder is made");
         let path = folder.join(format!("{name}.json"));
-        std::fs::write(&path, json!({"concerns": concerns}).to_string())
-            .expect("the record is written");
+        let whole = json!({"schema": "net.network/1", "concerns": concerns});
+        std::fs::write(&path, whole.to_string()).expect("the record is written");
         path
     }
 
@@ -423,7 +430,7 @@ mod tests {
             ]),
         );
         assert_eq!(
-            heard(&path, false).0.worst.as_deref(),
+            heard(&path, false, true).0.worst.as_deref(),
             Some("The modem's downstream channel 16 has lost 878"),
             "a ceiling is the line's speed, not a fault, as net's own view says it apart"
         );
@@ -436,12 +443,12 @@ mod tests {
             &json!([{"kind": "ceiling", "says": "The internet is the narrowest point up"}]),
         );
         assert_eq!(
-            heard(&path, false).0.worst,
+            heard(&path, false, true).0.worst,
             None,
             "the line's speed alone is nothing to look at"
         );
         assert_eq!(
-            heard(Path::new("/nonexistent/net/network.json"), false),
+            heard(Path::new("/nonexistent/net/network.json"), false, false),
             (Net::default(), None),
             "with net not running, the map says what it is"
         );
@@ -595,9 +602,16 @@ mod tests {
             vocabularies.map_now().is_some_and(|map| !map.quiet),
             "a net with no record yet was said quiet"
         );
+        // Looked at again, past the bound, a record never there is no net
+        // still, not a net gone quiet.
+        let again = vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(400));
+        assert!(
+            again.is_empty() && vocabularies.map_now().is_some_and(|map| !map.quiet),
+            "a machine where net never wrote went quiet at a later look: {again:?}"
+        );
         // Written since the daemon looked, whatever its time says.
         written("late", 0);
-        vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(5));
+        vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(405));
         assert_eq!(
             drawn(&vocabularies),
             fresh(),
@@ -663,18 +677,24 @@ mod tests {
     }
 
     /// The first two words after the record's path of each line a look
-    /// `awake` seconds on tells the journal, the lines joined by "; ".
-    fn told(vocabularies: &mut Vocabularies, started: Instant, awake: u64) -> String {
+    /// `awake` seconds on tells the journal, with why where a line says
+    /// it, the lines joined by "; "; and whether the map is then quiet.
+    fn told(vocabularies: &mut Vocabularies, started: Instant, awake: u64) -> (String, bool) {
         let said = vocabularies.hear(wall(0), started + Duration::from_secs(awake));
         let lines: Vec<String> = said
             .iter()
             .map(|line| {
                 let after = line.split(".json ").nth(1).unwrap_or(line);
                 let words: Vec<&str> = after.split([' ', ',']).take(2).collect();
-                words.join(" ")
+                let why = after
+                    .split("quiet: ")
+                    .nth(1)
+                    .and_then(|why| why.split(':').next());
+                words.into_iter().chain(why).collect::<Vec<_>>().join(" ")
             })
             .collect();
-        lines.join("; ")
+        let quiet = vocabularies.map_now().is_some_and(|map| map.quiet);
+        (lines.join("; "), quiet)
     }
 
     #[test]
@@ -691,30 +711,34 @@ mod tests {
         looks.extend([look(390), look(400)]);
         written("journal", 20);
         looks.push(look(401));
-        // An ordinary write says nothing; one torn says why, once.
+        // An ordinary write says nothing; one torn says why, once, and
+        // only that it went old as it does; a good one is heard again.
         written("journal", 30);
         looks.push(look(402));
         std::fs::write(&path, "{").expect("a torn record is written");
-        looks.push(look(403));
+        looks.extend([look(403), look(404), look(584)]);
+        written("journal", 40);
+        looks.push(look(590));
+        let quiet = |says: &str| (says.to_owned(), true);
+        let heard = |says: &str| (says.to_owned(), false);
         assert_eq!(
             looks,
             [
-                "",
-                "stood unwritten",
-                "",
-                "is written",
-                "stood unwritten",
-                "is gone",
-                "",
-                "is written",
-                "",
-                "can't be",
+                heard(""),
+                quiet("stood unwritten"),
+                quiet(""),
+                heard("is written"),
+                quiet("stood unwritten"),
+                quiet("is gone"),
+                quiet(""),
+                heard("is written"),
+                heard(""),
+                quiet("can't be it isn't JSON"),
+                quiet(""),
+                quiet("stood unwritten"),
+                heard("is written"),
             ],
-            "each way net came to stand wasn't said once"
-        );
-        assert!(
-            ears.map_now().is_some_and(|map| map.quiet),
-            "a record that can't be read reads as the all-clear"
+            "each way net came to stand wasn't said once, or the map didn't follow"
         );
     }
 }
