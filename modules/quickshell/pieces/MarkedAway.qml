@@ -25,9 +25,9 @@
 // 2026-12-11: "we need to have logic to auto-discover when i am back,
 // and it can't be tied simply to agentic use"). Once his keys have been
 // back in use ten minutes, after a stillness that ended since the mark
-// was said, with a key heard in five of the last ten minutes or more
-// and in one of the two before the newest of them, a key at a screen
-// that isn't locked asks the door. That is
+// was said, with a key heard in five minutes that follow one another,
+// each within two of the next and the newest of them this minute or
+// the last, a key at a screen that isn't locked asks the door. That is
 // the shell's own reading of keys at this desk (Still.qml), which no
 // walk from outside moves; keys a program types are taken for his. A
 // sleep of ten minutes or more is such a stillness to the shell, and
@@ -196,6 +196,10 @@ Piece {
     // under the coming back from before the lid closed, a fifth
     // minute for one touch on waking (a council, 2026-12-14).
     property var keysTally: null
+    // The time `keyed` last read the clock at, which a clock since set
+    // back reads behind: the tally is dropped then (AwayKeys.js's
+    // clocked).
+    property real keysSeen: 0
     // Whether the row offers the press: while the mark stands, the door
     // is there, none is being asked and none has said him back, the mark
     // then only waiting for the node's word; and where the vocabulary
@@ -258,7 +262,7 @@ Piece {
     // second with none (Still.qml's `inUse`), at a screen that isn't
     // locked, once they have been back in use ten minutes after a
     // stillness that ended since the mark was said, a key heard in five
-    // of the last ten or more (AwayKeys.js's back). It is read, and
+    // minutes that follow one another (AwayKeys.js's back). It is read, and
     // the key counted, as a key comes and at each minute's tick
     // (`ticked`), since keys in use with no second's rest tell of no key
     // come. Which minute a tick counts, and whether a coming back
@@ -277,12 +281,17 @@ Piece {
     // shell weigh a line gone unsaid (Still.qml's `weigh`): after a
     // sleep the tick may be the first thing either hears, and keys in
     // use from before the lid closed were counted with nobody there.
+    // The clock is read at every call, a tick with no key in use among
+    // them, so one set back is seen within the minute and the minutes
+    // kept under its old reading are dropped (AwayKeys.js's clocked).
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
+        const now = keyedAt();
+        keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
+        keysSeen = now;
         if (Still.inUse !== true || Still.locked === true)
             return;
-        const now = keyedAt();
         const counted = AwayKeys.counts(ticked, keysFrom, now);
         if (counted > 0)
             keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);

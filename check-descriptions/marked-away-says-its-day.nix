@@ -49,13 +49,15 @@
   no launcher is written in the journal; and with what the shell keeps of his keys and the
   time a key is heard at stood in, a key asks the door with no press once his keys have
   been back in use ten minutes after a stillness that ended since the mark was said, a
-  key heard in five of the last ten minutes or more, the first of the five the oldest
-  those ten hold, the door told the time of the mark they were read over, which a press
+  key heard in five minutes that follow one another, the five here each two after the
+  last, the door told the time of the mark they were read over, which a press
   never tells it, the row saying it is asked and then
   that he is said back, and asks nothing while they are still, in use from before the mark,
   where a key came in only four minutes of twenty, in six minutes each nine after the last,
   in five and then one six minutes on or nine, in four of the last ten with a fifth one
-  minute before them, or in nine of ten at a locked screen, inside
+  minute before them, in three and then two touches five and seven minutes on, in five
+  that follow one another before the tenth minute back, in nine and one more after a
+  clock set back as a tick found it, or in nine of ten at a locked screen, inside
   those ten minutes, at a locked screen,
   with no key come, over a mark with no time, over a time no mark stands by, while the
   node that says the mark is unheard or while a
