@@ -321,3 +321,71 @@ fn how_it_ended_reads_after_it() {
         "an end asked for says nothing of the code it made"
     );
 }
+
+/// What the file kept of the hold `id` in `dir` says, key by key.
+fn said(dir: &Path, id: &str) -> serde_json::Value {
+    let kept = fs::read(path(dir, id)).expect("a kept end");
+    serde_json::from_slice(&kept).expect("a kept end is JSON")
+}
+
+// The key is the file's alone: what reads the file as an outcome
+// passes over it, so an end kept unread reads as the outcome it is.
+#[test]
+fn an_end_kept_unread_says_so_in_its_file_and_reads_as_the_outcome_it_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = ended("unread1");
+    write_unread(dir.path(), &first).expect("the first is kept");
+    assert_eq!(
+        said(dir.path(), "unread1").get("unread"),
+        Some(&serde_json::Value::Bool(true)),
+        "the file says its last output is unread"
+    );
+    assert_eq!(
+        read(dir.path(), "unread1").expect("it reads"),
+        Some(first),
+        "read as an outcome, the file is the outcome kept and nothing more"
+    );
+}
+
+// A file with no key reads as whole, so the end kept again says the
+// key no more even where the tail stands as it was.
+#[test]
+fn an_end_kept_again_says_unread_no_more_though_its_tail_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = ended("unread2");
+    write_unread(dir.path(), &first).expect("the first is kept");
+    rewrite(dir.path(), &first, &first).expect("it is kept again");
+    assert_eq!(
+        said(dir.path(), "unread2").get("unread"),
+        None,
+        "the file kept again says no such key"
+    );
+    assert_eq!(
+        read(dir.path(), "unread2").expect("it reads"),
+        Some(first),
+        "the outcome stands as it was kept"
+    );
+}
+
+// A hold started again as the id keeps its own end, unread until its
+// own holder has read its last output: the older holder's second
+// write leaves that file as it lay, key and all.
+#[test]
+fn an_end_kept_again_leaves_another_holds_unread_file_as_it_lay() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = ended("unread3");
+    let mut newer = ended("unread3");
+    newer.code = Some(0);
+    write_unread(dir.path(), &newer).expect("a new hold's is kept");
+    rewrite(dir.path(), &first, &first).expect("nothing is kept");
+    assert_eq!(
+        said(dir.path(), "unread3").get("unread"),
+        Some(&serde_json::Value::Bool(true)),
+        "the new hold's file still says its last output is unread"
+    );
+    assert_eq!(
+        read(dir.path(), "unread3").expect("it reads"),
+        Some(newer),
+        "the new hold's outcome stands"
+    );
+}
