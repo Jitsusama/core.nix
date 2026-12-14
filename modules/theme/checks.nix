@@ -497,10 +497,11 @@ in
   # and white on black 107.9, its own reference values; Osaka Jade's old
   # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text. A
   # terminal's page clear by a tenth draws Osaka Jade's words at Lc 74.9 over
-  # a white picture, where the 0.92 it ships with keeps 76.0, and with no
-  # picture it clears nothing and is refused nothing; dark words on a light
-  # page are dimmed by a black picture and not by a white one; and a page
-  # more than whole is refused by name.
+  # a picture that gets as light as white, where 0.92 keeps 76.0; over the
+  # lightest its own woods get, the 0.88 it ships with keeps 75.6 and 0.86
+  # falls to 74.7; and with no picture it clears nothing and is refused
+  # nothing. Dark words on a light page are dimmed by the picture's darkest
+  # and not by its lightest, and a page more than whole is refused by name.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
@@ -519,7 +520,11 @@ in
             ])).assertions
         );
       refused = colours: refusedOf { inherit colours; };
-      tooClear = refusedOf { window.opacity = "0.9"; };
+      tooClear = refusedOf {
+        window.opacity = "0.9";
+        wallpaper.lightest = "#ffffff";
+      };
+      tooClearOverWoods = refusedOf { window.opacity = "0.86"; };
       clearOverNothing = refusedOf {
         window.opacity = "0.9";
         wallpaper.desktop = null;
@@ -539,7 +544,7 @@ in
         window.opacity = "1";
         terminal.foreground = "#C1C497";
       };
-      words = "terminal foreground on a page";
+      words = "terminal foreground on a page letting the picture's";
       faint = refused { muted = "#53685B"; };
       dim = refused { text = "#C1C497"; };
       faintMark = refused { person = "#D2689C"; };
@@ -566,19 +571,65 @@ in
       && lib.any (lib.hasInfix "alert on background: Lc 42.5, under 45") faintAlert
       && lib.any (lib.hasInfix "alert on a selected row: Lc 39.2, under 45") faintAlert
       && lib.any (lib.hasInfix "warning on a selected row: Lc 39.2, under 45") faintWarning
-      && lib.any (lib.hasInfix "${words} letting white through: Lc 74.9, under 75") tooClear
-      && !lib.any (lib.hasInfix "letting black through") tooClear
+      && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 74.9, under 75") tooClear
+      && !lib.any (lib.hasInfix "${words} darkest") tooClear
       && lib.any (lib.hasInfix "says, 0.9 here: nearer 1 it clears less") tooClear
+      && lib.any (lib.hasInfix "${words} lightest (#dcc58a) through: Lc 74.7, under 75") tooClearOverWoods
       && !lib.any (lib.hasInfix "nearer 1") dim
-      && lib.any (lib.hasInfix "${words} letting white through") clearAndDim
+      && lib.any (lib.hasInfix "${words} lightest (#dcc58a) through") clearAndDim
       && wholeAndDim == [ ]
       && clearOverNothing == [ ]
-      && lib.any (lib.hasInfix "${words} letting black through") clearAndLight
-      && !lib.any (lib.hasInfix "letting white through") clearAndLight
+      && lib.any (lib.hasInfix "${words} darkest (#090f0d) through") clearAndLight
+      && !lib.any (lib.hasInfix "${words} lightest") clearAndLight
       && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
       && !lib.any (lib.hasInfix "letting") tooWhole
       && refused { } == [ ]
     );
+
+  # The picture behind the desktop holds nothing lighter or darker, in red,
+  # green or blue, than the theme says it does. A terminal's words are held
+  # through its page over those two colours (colour.nix), which holds them
+  # over every part of the picture only while that's so.
+  the-picture-is-within-its-ends =
+    let
+      check = "the-picture-is-within-its-ends";
+      inherit ((account workstation).jitsusama.theme) wallpaper;
+      picture =
+        if lib.hasPrefix "/" wallpaper.desktop then
+          wallpaper.desktop
+        else
+          "${self.inputs.wallpapers}/${wallpaper.desktop}";
+      channels =
+        colour:
+        lib.concatMapStringsSep " " (
+          index: toString (lib.fromHexString (builtins.substring (1 + index * 2) 2 colour))
+        ) (lib.range 0 2);
+      least = "%[fx:round(255*minima.r)] %[fx:round(255*minima.g)] %[fx:round(255*minima.b)]";
+      most = "%[fx:round(255*maxima.r)] %[fx:round(255*maxima.g)] %[fx:round(255*maxima.b)]";
+    in
+    if wallpaper.desktop == null then
+      holds check "" true
+    else
+      pkgs.runCommandLocal check { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+        read -r r g b R G B < <(magick ${picture} -alpha off -format '${least} ${most}\n' info:)
+        read -r dr dg db <<< '${channels wallpaper.darkest}'
+        read -r lr lg lb <<< '${channels wallpaper.lightest}'
+        past=
+        if [ "$R" -gt "$lr" ] || [ "$G" -gt "$lg" ] || [ "$B" -gt "$lb" ]; then
+          past+="its most red, green and blue are $R $G $B, past the $lr $lg $lb of "
+          past+="wallpaper.lightest, ${wallpaper.lightest}. "
+        fi
+        if [ "$r" -lt "$dr" ] || [ "$g" -lt "$dg" ] || [ "$b" -lt "$db" ]; then
+          past+="its least red, green and blue are $r $g $b, past the $dr $dg $db of "
+          past+="wallpaper.darkest, ${wallpaper.darkest}. "
+        fi
+        if [ -n "$past" ]; then
+          echo "The desktop's picture, ${wallpaper.desktop}, isn't within what the theme says: $past"
+          echo "A terminal's words are held through its page over those two, so say the picture's own."
+          exit 1
+        fi
+        touch $out
+      '';
 
   # A number the theme gives is one JSON reads, which is how every number
   # of it is read: a whole part with no zero leading it, then at most one

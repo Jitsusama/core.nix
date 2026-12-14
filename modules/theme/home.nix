@@ -18,6 +18,7 @@
 let
   cfg = config.jitsusama.theme;
   inherit (import ./shared.nix { inherit lib cfg; }) theme given number;
+  behind = import ./behind.nix;
 
   themes = {
     osaka-jade = ./osaka-jade.toml;
@@ -325,25 +326,30 @@ in
     window = {
       opacity = lib.mkOption {
         type = number;
-        # The least a page can clear and still hint (Joel, 2026-12-14: "the
-        # slightest amount of transparency, to just vaguely hint at my
-        # wallpaper"). At 0.92 the woods' sky and its trees stand 4 to 7
-        # levels of 255 apart through a page, a shape to notice and nothing
-        # to read round. A terminal's words keep Lc 75 through it over any
-        # picture, white included (76.0), and fall under at 0.90 (74.9).
-        # What's made to just hold on the page itself gives a little up
-        # where the picture is bright, and isn't held through it: muted, at
-        # Lc 60.8 there, reads 60.1 over the woods' sky and 58.7 inside the
-        # moon's disc; a program's blue, yellow and bright black, at 4.5:1
-        # to 4.8:1, read 3.8:1 to 4.1:1 there and 3.6:1 to 3.9:1 over white;
-        # and the page another machine is drawn on, lighter by its tint,
-        # keeps its words at Lc 75.0 there and 73.9 over white.
+        # How far a page clears is the theme's to say, with the picture it
+        # clears over (Joel, 2026-12-14: "the slightest amount of
+        # transparency, to just vaguely hint at my wallpaper"). A theme that
+        # says nothing clears by 8%, the most a page can and keep a
+        # terminal's words at Lc 75 over a picture nothing is said of, white
+        # included (76.0, and 74.9 at 0.90). One that says how light its
+        # picture gets (wallpaper.lightest) is held over that instead and
+        # can clear further: Osaka Jade's page is clear by 12% over its
+        # woods, which Joel picked on his own screen beside the 8% he had,
+        # and keeps 75.6 over the lightest they hold. What's made to just
+        # hold on the page itself gives a little up where the picture is
+        # bright, and isn't held through it. At Osaka Jade's 0.88, over the
+        # lightest its woods hold: muted, Lc 60.8 on the page, reads 57.4; a
+        # program's blue, yellow and bright black, 4.5:1 to 4.8:1, read
+        # 3.5:1 to 3.8:1; and the page another machine is drawn on, lighter
+        # by its tint, keeps its words at 73.2.
         default = given "window" "opacity" "0.92";
         description = ''
           How opaque the ground of a window that lets the desktop's picture
           through is, a terminal's page: clear enough to hint at the picture,
           with its text and marks drawn whole. Every other window is opaque,
-          and so is a terminal's where the theme has no picture.
+          and so is a terminal's where the theme has no picture. A terminal's
+          words are held to read through it over the lightest and the darkest
+          the picture gets (wallpaper.lightest, wallpaper.darkest).
         '';
       };
     };
@@ -362,9 +368,26 @@ in
               picture. Null draws the deepest colour instead.
             '';
           };
+        # An end of the desktop's picture. A theme that names none is held
+        # over the end of what a screen can show (behind.nix).
+        end =
+          key: most: unsaid:
+          lib.mkOption {
+            type = lib.types.strMatching "#[0-9A-Fa-f]{6}";
+            default = given "wallpaper" key unsaid.colour;
+            description = ''
+              The ${most} red, green and blue any part of the desktop's picture
+              holds, as one colour. A terminal's words are held to read through
+              its page over it (window.opacity), and a check reads the picture
+              to see that no part of it lies past it. A theme that doesn't say
+              is held over ${unsaid.name}.
+            '';
+          };
       in
       {
         desktop = picture "desktop" "every workspace, standing still while they move";
+        lightest = end "lightest" "most" behind.lightest;
+        darkest = end "darkest" "least" behind.darkest;
         lock = picture "lock" "the lock screen's time and field";
         shadows = lib.mkOption {
           type = lib.types.listOf (

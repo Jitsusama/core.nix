@@ -105,11 +105,24 @@ bright_white = "cream"
 string = "mint"
 type = "seafoam"
 
-# Behind the desktop, woods under a low moon, drawn in these pigments for
-# Joel's "a bit more foresty" (2026-12-14) and dark enough for a terminal
-# to let through; Omarchy's glowing city, which it replaced, is
+# Behind the desktop, woods under the moon, drawn in these pigments for
+# Joel's "a bit more foresty" (2026-12-14): tall spruce near at hand and a
+# cabin in a glade, which he picked that day over a drawing of them far
+# off. Its lightest and darkest are the most and the least red, green and
+# blue any part of it holds, the moon and the cabin's window at one end
+# and the night at the other, which a terminal's words are held over;
+# Omarchy's glowing city, which the woods replaced, is
 # landscapes/glowing-city-green.png. On the lock screen, Omarchy's green
 # woods and mountains, chosen by Joel.
 [wallpaper]
 desktop = "landscapes/moonlit-woods-green.png"
+lightest = "#dcc58a"
+darkest = "#090f0d"
 lock = "landscapes/mountain-woods-green.png"
+
+# A terminal's page, clear by 12% over the woods: what Joel picked on his
+# own screen (2026-12-14) beside the 8% he had, where the hint was easy to
+# miss, and the clearest it can be and keep his words at Lc 75 over the
+# lightest the woods hold.
+[window]
+opacity = "0.88"

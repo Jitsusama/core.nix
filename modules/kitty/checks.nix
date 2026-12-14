@@ -176,10 +176,11 @@ onLinux {
   # draws a border round a window rather than as a slab behind it, which
   # it does behind any window that keeps its own decorations, as kitty says
   # it does. The backdrop is white where the picture would be, the
-  # brightest a picture gets, so the page read is the one the theme's text
-  # is held to. The cell is the terminal's red, far enough from white that a
-  # window niri cleared whole would draw it a dozen levels off, and a colour
-  # niri draws nothing in itself, where its border is the accent.
+  # brightest a screen shows, so a page cleared too far or not at all reads
+  # furthest from the one the theme says. The cell is the terminal's red,
+  # far enough from white that a window niri cleared whole would draw it a
+  # dozen levels off, and a colour niri draws nothing in itself, where its
+  # border is the accent.
   kitty-page-lets-the-picture-through =
     let
       inherit (home.jitsusama) theme;

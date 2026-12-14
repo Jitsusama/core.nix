@@ -218,8 +218,13 @@ let
   # over what changes. A terminal's page lets the picture through, where the
   # theme has one behind the desktop, and draws its words on its ground
   # mixed with whatever the picture holds there, so the terminal's
-  # foreground is held through its background over white and over black,
-  # the lightest and the darkest a picture can be. Nothing else is: a
+  # foreground is held through its background over the lightest and the
+  # darkest the picture gets, as the theme says them (wallpaper.lightest
+  # and darkest, white and black where it doesn't). Each is the most or
+  # the least of red, green and blue anywhere in the picture, so a page
+  # over any part of it is no lighter than over the one and no darker than
+  # over the other, and a check reads the picture to see that it's so
+  # (checks.nix, the-picture-is-within-its-ends). Nothing else is: a
   # program's own colours and muted are made to just hold on the page
   # itself, and the page another machine is drawn on is lighter by its tint
   # (home.nix, window.opacity, says what each gives up).
@@ -244,13 +249,16 @@ let
       ];
       selected = mix (builtins.fromJSON cfg.floating.selection) cfg.colours.selection cfg.colours.deepest;
       through = behind: mix (1 - opacity) behind.colour cfg.terminal.background;
-      inherit (import ./behind.nix) lightest darkest;
+      end = which: {
+        name = "the picture's ${which} (${cfg.wallpaper.${which}})";
+        colour = cfg.wallpaper.${which};
+      };
       # With no picture, or at 1, the page is whole and nothing comes
       # through it, and one more than whole is refused by name below, where
       # mixing it would only fail.
       pictures = lib.optionals (cfg.wallpaper.desktop != null && opacity < 1) [
-        lightest
-        darkest
+        (end "lightest")
+        (end "darkest")
       ];
     in
     lib.filter (pair: apca.lightness pair.fg pair.bg < pair.least) (
@@ -371,7 +379,9 @@ in
           lib.optionalString (lib.any (pair: lib.hasInfix "letting" pair.name) dim) ''
 
             A page lets the picture through as far as jitsusama.theme.window.opacity
-            says, ${cfg.window.opacity} here: nearer 1 it clears less, and at 1 not at all.''
+            says, ${cfg.window.opacity} here: nearer 1 it clears less, and at 1 not at all. The
+            picture is as light and as dark as jitsusama.theme.wallpaper.lightest and
+            darkest say.''
         }
       '';
     }
