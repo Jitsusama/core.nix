@@ -150,6 +150,26 @@ pub struct Passing {
     pub why: String,
 }
 
+impl Status {
+    /// Takes what the beats since the last step's write left in
+    /// `beaten` of each disk this one says, as
+    /// [`FilesystemStatus::heeds`] does for a step that measured at
+    /// `stepped`, and answers whether any differs on whether it can be
+    /// measured. The machine's sentence follows its disks'.
+    fn heeds(&mut self, beaten: &Status, stepped: f64, home: Option<&Path>) -> bool {
+        let mut differs = false;
+        for filesystem in &mut self.filesystems {
+            let beat = (beaten.filesystems.iter()).find(|beat| beat.path == filesystem.path);
+            differs |= beat.is_some_and(|beat| filesystem.heeds(beat, stepped, home));
+        }
+        let rooms: Vec<_> = (self.filesystems.iter())
+            .map(|filesystem| filesystem.told(stepped))
+            .collect();
+        self.says = crate::words::machine(&rooms, home);
+        differs
+    }
+}
+
 /// Whether a status says something the one written didn't, beyond its
 /// beats: the heartbeat, each disk's fill rate, and its forecast and time
 /// until full or until Nix's floor while each is within `ESTIMATE_DRIFT`
@@ -623,17 +643,22 @@ impl Guard {
         // Stamped as it's written, not as its step began: a step can run
         // for minutes, and a status written old reads as a guard stopped.
         status.heartbeat = wall_now();
+        // One writer at a time, since a beat saves through the same file.
+        let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        // What a beat said since is in the file and not in `written`:
+        // judged by that alone, a step that measured a disk a beat
+        // couldn't left it said unmeasured until the next beat.
+        let home = self.home.as_deref();
+        let heeded = (beaten.as_ref()).is_some_and(|beaten| status.heeds(beaten, now, home));
         let unchanged = self.written.as_ref().is_some_and(|(at, written)| {
             now - at < HEARTBEAT_EVERY && !news(written, &status, now)
         });
-        if unchanged {
+        if unchanged && !heeded {
             return Ok(());
         }
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        // One writer at a time, since a beat saves through the same file.
-        let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
         state::share(&path, &status)?;
         *beaten = Some(status.clone());
         drop(beaten);

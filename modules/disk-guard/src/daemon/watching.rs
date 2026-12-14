@@ -86,8 +86,8 @@ impl Watched {
     /// failing, and one who reads the warnings would end on a disk
     /// that stays. It is named by where it was watched: another disk
     /// may answer there, and be watched there, by now. What failed is
-    /// said as what nothing said over, not as why it went: a folder
-    /// removed takes its disk as a device lost does.
+    /// said as still open, not as why it went: a folder removed takes
+    /// its disk as a device lost does.
     fn goes(&mut self) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
@@ -97,8 +97,8 @@ impl Watched {
         let said: Vec<String> = unfound.into_iter().chain(self.went_unmeasured()).collect();
         if !said.is_empty() {
             say!(
-                "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer; \
-                 its failures not said over: {}",
+                "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer, \
+                 with failures still open: {}",
                 self.path.display(),
                 said.join("; ")
             );

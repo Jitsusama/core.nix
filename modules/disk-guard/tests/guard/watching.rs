@@ -208,11 +208,17 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Ve
                 && line.contains(&format!("; {mount} stays watched"));
             let lasts = lasts.split(" since ").next().unwrap_or(lasts);
             Some(format!("held{lasts}, warned {warned}"))
-        } else if let Some((_, over)) = line.split_once(" fails no longer: ") {
-            Some(format!("again: {}, warned {warned}", counted(over)))
+        } else if let Some((disk, over)) = line.split_once(" fails no longer: ") {
+            let named = disk.ends_with(&format!("looking up the folders on {mount}"));
+            let over = counted(over);
+            Some(format!("again, named {named}: {over}, warned {warned}"))
         } else {
-            let gone = " is watched no longer; its failures not said over: ";
-            let (disk, over) = line.split_once(gone)?;
+            let gone = " is watched no longer, with failures still open: ";
+            let Some((disk, over)) = line.split_once(gone) else {
+                // A going said in any other words is one still.
+                let goes = line.contains("watched no longer");
+                return goes.then(|| format!("gone in other words: {line}"));
+            };
             let named = disk.ends_with(&format!("the disk watched at {mount}"));
             let over: Vec<_> = over.split("; ").map(counted).collect();
             Some(format!(
@@ -254,10 +260,11 @@ fn a_folder_that_cant_be_looked_up_is_said_as_it_begins_and_once_found_a_minute(
         said,
         [
             "held, warned true",
-            "again: 3 steps went unread, warned false"
+            "again, named true: 3 steps went unread, warned false"
         ],
         "the failing lookup isn't said once as a warning naming the folder, or its end \
-         once and plainly, after a minute found, with every step it failed"
+         once and plainly, naming the disk, after a minute found, with every step it \
+         failed"
     );
 }
 
@@ -367,6 +374,38 @@ fn a_folder_that_cant_be_looked_up_on_a_disk_another_is_found_on_is_said() {
         ["held, warned true"],
         "a folder that couldn't be looked up, on a disk watched for another, wasn't \
          said once as a warning naming it"
+    );
+}
+
+// A folder that went fails no lookup, so it ends the telling as one
+// found does where another folder keeps the disk watched: held open,
+// the journal said a lookup failed of a folder that is no longer there.
+#[test]
+fn a_folder_that_went_ends_its_failing_lookup_as_one_found_does() {
+    use Lies::{Found, Gone, Unfound};
+    let steps = [
+        (0.0, Found, 10),
+        (5.0, Unfound, 10),
+        (10.0, Gone, 10),
+        (15.0, Gone, 10),
+        (70.0, Gone, 10),
+        (75.0, Gone, 10),
+    ];
+    let Some(said) = said_over(
+        "a_folder_that_went_ends_its_failing_lookup_as_one_found_does",
+        "Trash",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        [
+            "held, warned true",
+            "again, named true: 1 step went unread, warned false"
+        ],
+        "a folder that went, on a disk watched for another, didn't end its failing \
+         lookup once and plainly after a minute, as one found does"
     );
 }
 

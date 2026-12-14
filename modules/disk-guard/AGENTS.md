@@ -2546,14 +2546,17 @@ or launchd, and [`home.nix`][2] the account's.
   (`unmeasured`) and with no fill or forecast, and its sentence
   says it can't be measured and what it was: dropped, a nearly full
   disk read to the bar and the page as one fewer and to the notices
-  as healthy. A beat whose measure fails says the same of it, since
-  through a pass only the beats write the status, and one whose
-  measure reads says it measured. No reach is due for it at such a step, and a writer
+  as healthy. No reach is due for it at such a step, and a writer
   is frozen for it, spared or thawed as it last stood, and stays
-  frozen for one nothing has measured yet. Its `since` is the first
-  failure after the last measure that read and its `why` the last
-  failure's; the room said is from before then, or as a pass asked
-  for since left it. The guard says the failure as a warning
+  frozen for one nothing has measured yet. A beat whose measure fails
+  says the same of it, since through a pass only the beats write the
+  status. A beat or a step whose measure reads says it measured at
+  once, a beat with the fill and forecasts a failed beat set aside;
+  a step that writes with a measure older than a beat's failure, as
+  one whose pass ends does, keeps the beat's word. Its `since` is the
+  first failure, a beat's or a step's, after the last measure that
+  read and its `why` the last failure's; the room said is from before
+  then, or as a pass asked for since left it. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
@@ -2565,8 +2568,8 @@ or launchd, and [`home.nix`][2] the account's.
   and plainly once no lookup has failed for a minute, whether the
   folder was found or went. A disk
   watched no longer while either telling stood is said to go in one
-  warning, named by where it was watched, with the failures nothing
-  said over, and unmeasured still only
+  warning, named by where it was watched, with the failures still
+  open, and unmeasured still only
   where its last measure failed. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
