@@ -83,8 +83,9 @@ a `side`, as a row's is: `[{"said": "<realm> not answering", "hue":
 launcher's own words of a realm gone silent and the moment the watch
 went away. The last figures are still what the place says, and the side
 says they are old. `side` is absent while the node answers. No row
-changes hue for it and no count is zeroed; only Health's Machines and
-Queue read "…", since they judge now. Every place's headline says it,
+changes hue for it and no count is zeroed; only Health's checks of what
+the node says, Cells, Machines, Queue, Receptors and Carried, read "…",
+since they judge now. Every place's headline says it,
 a lens's and a cell's page's too, and Home's row (`summary:mycelium`)
 leads its `side` with the same two items, its line as it last stood.
 
@@ -204,7 +205,8 @@ Every row has `key`, `place`, `kind`, `name`, `order`, `depth`, and where
 it has them `thing`, `note`, `side`, `graph`, `glyph`, `hue`, `drawer`,
 `acts`, `parent` and `held`. `side` and `note` are lists of
 `{said, hue?, keep?}`, or a time as `{as, at}` for the shell to word. The
-first act is Return's.
+first act is Return's. A row with no act serves `acts` as an empty list,
+never a row without the key: one shape for the shell to read.
 
 | `kind`    | Is                                           | Return                                    |
 | --------- | -------------------------------------------- | ----------------------------------------- |
@@ -1012,10 +1014,12 @@ and that is the place the top's Start opens, Carried the
 agents' own, since what is carried is a cell, and Budgets, Spec and
 Asked For their places' (`agents:budgets`, `agents:spec`,
 `agents:asked-for`). Machines is judged by `system status`'s own
-code over the node's machines. It and Queue are unread while the node's
-watch of its machines is away, or has said no machine yet, and Queue
-while no machine's queue is read: what a node last said is no reading
-of now. Cells is worth a look while a cell is
+code over the node's machines. It, Queue, Cells and Carried are unread
+while the node's watch of its machines is away, or has said no machine
+yet, and Queue while no machine's queue is read: what a node last said
+is no reading of now, and neither is the empty list of one that has
+yet to answer, which would say none stuck and none today. Cells is
+worth a look while a cell is
 stuck. Queue sums the heavy work the reached machines have in hand and
 is worth a look while work waits on a machine short of memory. Starts is
 worth a look while Joel has them stopped. Carried is bad while a carry

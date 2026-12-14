@@ -974,6 +974,25 @@ mod tests {
     }
 
     #[test]
+    fn every_row_the_contract_writes_serves_its_acts_as_a_list_though_it_has_none() {
+        let written = include_str!("../contract/places.json");
+        let written: Vec<Value> = serde_json::from_str(written).expect("the contract's places");
+        let rows = written.iter().filter(|record| record["kind"] == "row");
+        let (listed, bare): (Vec<&Value>, Vec<&Value>) =
+            rows.partition(|record| record["row"]["acts"].is_array());
+        let bare: Vec<&Value> = bare.iter().map(|record| &record["key"]).collect();
+        assert!(
+            bare.is_empty(),
+            "a row with no act serves an empty list, never no `acts` at all: {bare:?}"
+        );
+        let empty = |record: &&&Value| record["row"]["acts"] == json!([]);
+        assert!(
+            listed.iter().any(|record| empty(&record)),
+            "and the contract writes a row whose list is empty"
+        );
+    }
+
+    #[test]
     fn healths_starts_steps_in_exactly_while_the_row_that_lifts_a_stop_is_under_it() {
         let mut inputs = contract::inputs();
         let mut both = |stopped: Option<bool>| {
@@ -982,7 +1001,8 @@ mod tests {
                 newest: Vec::new(),
             });
             let records = made(&inputs, &["health"]);
-            let under = |record: &Value| record["key"] == "row:health:starts:stopped";
+            // Told as the step finds it: by the row it is under.
+            let under = |record: &Value| record["row"]["parent"] == "row:health:starts";
             let acts = keyed(&records, "row:health:starts")["row"]["acts"].clone();
             (acts, records.iter().any(under))
         };
