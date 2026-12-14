@@ -138,7 +138,7 @@ fn offline(record: &Value) -> Vec<Offline> {
 }
 
 /// What a client does, by eero's word for its kind: a game console where
-/// eero says so, or where it goes by SteamOS's own name, `steamdeck`,
+/// eero says so, or where it goes by the name a Deck gives itself, `steamdeck`,
 /// which an eero not knowing the Deck calls generic; otherwise it only
 /// joins.
 fn client_roles(client: &Value) -> Vec<Role> {
@@ -152,7 +152,7 @@ fn client_roles(client: &Value) -> Vec<Role> {
     }
 }
 
-/// The name SteamOS gives a Steam Deck, before any suffix it's given.
+/// The name a Steam Deck gives itself, before any suffix it's given.
 const STEAM_OS: &str = "steamdeck";
 
 /// A client's name: the one Joel gave it in eero's app, else its own,
