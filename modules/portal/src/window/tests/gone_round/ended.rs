@@ -391,11 +391,30 @@ fn a_join_made_again_that_falls_in_the_wait_is_watched_to_its_own_end() {
 /// minute past that, by this machine's clock.
 #[test]
 fn an_end_by_his_word_is_the_one_he_watched_up_to_thirty_seconds_past_it() {
+    let closes = |opened: &mut Opened| {
+        naming::closes_the_rooms_he_is_on(opened);
+    };
+    watched_for_thirty_seconds_past(closes, "his word");
+}
+
+/// A cell waited for too often of late is waited for no more:
+/// the window turns at its next end as by his word, and the end
+/// he watched is likewise the one the node puts no more than half
+/// a minute past that.
+#[test]
+fn an_end_waited_for_no_more_is_the_one_he_watched_up_to_thirty_seconds_past_it() {
+    watched_for_thirty_seconds_past(naming::falls_a_fourth_time, "its fourth end");
+}
+
+/// Holds that a window `turned` from the rooms with no wait, by a
+/// clock a minute into 2027, watched the end the node puts half a
+/// minute past that and no later one.
+fn watched_for_thirty_seconds_past(turned: fn(&mut Opened), how: &str) {
     for (second, counts) in [("30", ""), ("31", "# 1")] {
         let mut opened = on_rooms_that_end_with(0);
         opened.window.theme = marked();
         opened.window.clock = a_minute_in;
-        naming::closes_the_rooms_he_is_on(&mut opened);
+        turned(&mut opened);
         opened.hears_joined("GATE01", "echo the gate again; sleep 30");
         opened.until("the gate again");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -403,7 +422,7 @@ fn an_end_by_his_word_is_the_one_he_watched_up_to_thirty_seconds_past_it() {
         let at = format!("2027-01-01T00:01:{second}.000Z");
         says_ended_at(&mut opened, &["ROOMS1"], &at);
         let counted = counted(&mut opened);
-        assert_eq!(counted, counts, "an end {second} s past his word");
+        assert_eq!(counted, counts, "an end {second} s past {how}");
     }
 }
 
