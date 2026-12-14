@@ -291,6 +291,15 @@
   pointer-events: auto;
 }
 
+/* Under a finger a mark is too small to press and says no name before
+   it is pressed, so the press goes to the group's line, which opens the
+   group: there each cell is a row a target tall. */
+@media (pointer: coarse) {
+  .ol .cells a {
+    pointer-events: none;
+  }
+}
+
 /* A mark's own shape: a ring, in the strong ink. */
 .ol .cells a::before {
   content: "";
@@ -361,10 +370,6 @@
   color: var(--muted);
 }
 
-.ol .cells [hidden] {
-  display: none;
-}
-
 /* The name of the mark he is on, beside it and only while he is (strip.ts
    places it): in the page's colour, as the map says the name the keys are
    on, on the ground's own colour, so the marks it lies over give way to
@@ -384,6 +389,7 @@
   pointer-events: none;
 }
 
+.ol .cells [hidden],
 .beside[hidden] {
   display: none;
 }
@@ -460,17 +466,14 @@
   opacity: 0.45;
 }
 
-.ol.has-open > .node:is(.fold, :not(.open)) > .line > :is(.says, .when) {
+.ol.has-open > .node:is(.fold, :not(.open)) > .line > :is(.says, .when),
+.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line > .name {
   color: var(--muted);
 }
 
 .ol .node.here > :is(.line, .kid) > .name:not(.code),
 .ol .node.here > .line > .name.code ~ .says {
   color: var(--tint);
-}
-
-.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line > .name {
-  color: var(--muted);
 }
 
 /* The sprig is the kit's drawing, a file beside its sheets, cut out of the
