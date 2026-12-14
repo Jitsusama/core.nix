@@ -10,7 +10,9 @@
 // starts, each taking the last one back, unless another notice told him
 // the same already; notices held while Joel asked for quiet hold these
 // too. Its notice goes, read, once it no longer wants him: its call open,
-// or five minutes after its start.
+// or five minutes after its start. Once it starts it needs him now, so
+// its letter lies through his typing and its notice is critical: where
+// the machine draws no card, nothing else would say the start.
 import qs
 import QtQuick
 
@@ -24,6 +26,7 @@ Piece {
     active: meeting !== null
     kind: "wants"
     wants: true
+    now: Calendar.telling === "start"
     collected: !Calendar.marked
     arrives: Calendar.telling !== "" && !Calendar.toldElsewhere(meeting, Notices.history)
     telling: Calendar.telling

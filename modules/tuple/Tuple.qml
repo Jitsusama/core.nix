@@ -252,7 +252,9 @@ Singleton {
     // one at a time, offering the call's window while Tuple has one, where
     // the camera stops by hand, since his face may still be in the call,
     // until the call ends or his camera is said off; a picker that didn't
-    // open isn't kept, as nothing was shared, and one Tuple hasn't
+    // open is kept too, though nothing was shared, since where the
+    // machine draws no card one asked to pass would say it to nobody
+    // (modules/notices' held.rs), and one Tuple hasn't
     // answered in time is told as not yet said open, since it may be open
     // all the same. By the time Tuple answers, the call may be over or his
     // camera said off, and then nothing's told.
@@ -268,7 +270,7 @@ Singleton {
             if (on)
                 notify(answer?.error?.code === "unanswered"
                     ? "Tuple hasn't said its camera picker opened"
-                    : "Tuple's camera picker didn't open", plain(why), [], false);
+                    : "Tuple's camera picker didn't open", plain(why), [], true);
             else if (filming) {
                 withdraw("camera");
                 notify("Your camera may still be in the call", plain(why),

@@ -372,12 +372,12 @@ ShellRoot {
             () => /camera picker didn't open/.test(root.told), root.unpicked);
     }
 
-    // A picker Tuple didn't open is told with its reason and goes, since
-    // nothing was shared, offering nothing.
+    // A picker Tuple didn't open is told with its reason and kept, so it's
+    // read where no card is drawn, offering nothing.
     function unpicked() {
         const told = root.noticeSaying("camera picker didn't open");
-        expect("told why, not kept, offering nothing",
-            told.includes("no webcam to start") && told.includes("--transient")
+        expect("told why, kept, offering nothing",
+            told.includes("no webcam to start") && !told.includes("--transient")
             && !told.includes("--action"), told);
         root.camera()?.run();
         root.step("asked for a third picker", () => root.timesAsked("webcam start") === 3,
@@ -385,8 +385,8 @@ ShellRoot {
     }
 
     // A picker asked again while Tuple has yet to answer the last is
-    // answered at once as unanswered, and told as a passing notice that
-    // Tuple hasn't said it opened, since it may have.
+    // answered at once as unanswered, and told as a notice that Tuple
+    // hasn't said it opened, since it may have.
     function pickingAcrossTheEnd() {
         root.camera()?.run();
         root.step("told the picker hasn't been said open",
@@ -398,8 +398,8 @@ ShellRoot {
     // it's no news.
     function pickedAgain() {
         const told = root.noticeSaying("hasn't said its camera picker opened");
-        expect("told it hasn't answered the last, not kept, offering nothing",
-            told.includes("answered the last time it was asked") && told.includes("--transient")
+        expect("told it hasn't answered the last, kept, offering nothing",
+            told.includes("answered the last time it was asked") && !told.includes("--transient")
             && !told.includes("--action"), told);
         Tuple.mute(true);
         root.step("asked to mute", () => /^call mute$/m.test(root.asked), root.muting);
