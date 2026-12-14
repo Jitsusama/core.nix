@@ -3,6 +3,7 @@
 {
   account,
   graphical,
+  lib,
   onLinux,
   pkgs,
   shellFolderLint,
@@ -166,5 +167,73 @@ onLinux {
           done
         done
         touch $out
+      '';
+
+  # The account's kitty on the account's niri lets what's behind the
+  # desktop through its page as far as the theme says and no further, with
+  # its text and a cell a program coloured drawn whole. Two programs make
+  # it so and either can undo it: kitty clears its page alone, and niri
+  # draws a border round a window rather than as a slab behind it, which
+  # it does behind any window that keeps its own decorations, as kitty says
+  # it does. The backdrop is white where the picture would be, the
+  # brightest a picture gets, so the page read is the one the theme's text
+  # is held to.
+  kitty-page-lets-the-picture-through =
+    let
+      inherit (home.jitsusama) theme;
+      mix = import ../theme/mix.nix { inherit lib; };
+      behind = "#ffffff";
+      through = mix (1 - builtins.fromJSON theme.window.opacity) behind theme.terminal.background;
+      files =
+        lib.filterAttrs (
+          name: _:
+          lib.any (folder: lib.hasPrefix folder name) [
+            "kitty/"
+            "niri/"
+          ]
+        ) configFile
+        // {
+          # The last file niri's configuration includes, so what it says of
+          # the backdrop stands over the theme's.
+          "niri/keyboard.kdl".source = pkgs.writeText "keyboard.kdl" ''
+            overview {
+                backdrop-color "${behind}"
+            }
+          '';
+        };
+      inherit (pkgs) mesa;
+    in
+    pkgs.runCommand "kitty-page-lets-the-picture-through"
+      {
+        nativeBuildInputs = [
+          graphical.config.programs.niri.package
+          pkgs.dbus
+          pkgs.grim
+          pkgs.kitty
+          pkgs.python3
+          pkgs.sway-unwrapped
+        ];
+        # Everything draws in software, as the desktop's test machines do.
+        __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+        LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
+        GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
+        LIBGL_ALWAYS_SOFTWARE = 1;
+        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = graphical.config.fonts.packages; };
+      }
+      ''
+        export HOME=$PWD XDG_CONFIG_HOME=$PWD SHELL=${lib.getExe pkgs.bash}
+        ${lib.concatLines (
+          lib.mapAttrsToList (name: file: "install -D -m 644 ${file.source} ${lib.escapeShellArg name}") files
+        )}
+        mkdir $out
+        ${lib.getExe pkgs.bash} ${../../tests/lib/nested-niri.sh} niri/config.kdl logs \
+          python3 ${./tests/page-lets-the-picture-through.py} ${
+            lib.escapeShellArgs [
+              through
+              theme.terminal.background
+              theme.terminal.foreground
+              theme.colours.strong
+            ]
+          } $out/page.png
       '';
 }
