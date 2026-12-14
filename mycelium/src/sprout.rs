@@ -987,10 +987,8 @@ pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> Stri
     )
 }
 
-/// What a guard says, and ends with, where a session started elsewhere
-/// would begin in that machine's home, as a start does when the folder it
-/// asked for isn't there and a node too old to refuse it, or a link end
-/// between, drops its strictness.
+/// What an older build's guard says where it ends a session beginning in
+/// home: a command behind it is known a sprout's still ([`guards::known`]).
 const IN_HOME: &str = "mycelium sprout: that machine has no such folder, so this session would begin in its home; nothing was started";
 
 /// How long, in seconds, a guard that ends a session keeps it up, so the
