@@ -977,16 +977,42 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.sitting;
   };
-  # The margin's cat stretching as the screen unlocks, held about half a
-  # second before it sits (2RCBOJ, 0f55b755): head low, forearms flat
-  # out in front, rump high and tail up. Its head is in profile, one eye
-  # and two ears, since it faces along the ground. The paw is its glyph,
-  # as curled's, since both are only ever the margin's cat.
+  # The margin's cat stretching, as the screen unlocks, after a yawn or by
+  # itself while he reads (2RCBOJ, 0f55b755): a bow, her fore legs flat
+  # out along the ground and her chin on them, her chest low, her rump
+  # high over hind legs bent at the hock, her tail up and curled forward.
+  # She goes into it and comes out of it, never snapped to it (Joel,
+  # 2026-12-14: "the current cat will sometimes go into a cat stretch and
+  # it looks very unnatural"): from standing her fore paws step out (A),
+  # her chest sinks and her arms reach (B), she's down, she pushes a
+  # little deeper, eyes shut and claws out (Deep), and rises the way she
+  # came. She leans back as she bows, so her head draws back from her
+  # paws a pixel a drawing while her hind feet stay where they stood. The
+  # paw is its glyph, as curled's, since both are only ever the margin's
+  # cat.
   stretching = {
     glyph = nerd "f03e9";
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.stretching;
+  };
+  stretchingA = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.stretchingA;
+  };
+  stretchingB = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.stretchingB;
+  };
+  stretchingDeep = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.stretchingDeep;
   };
   # The margin's cat asleep after a minute with no keys: curled alone,
   # nose to tail, eye shut, a z above it as forYouEmpty's. No tray, since

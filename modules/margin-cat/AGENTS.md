@@ -725,6 +725,38 @@ no case can: a drawing he turns down is drawn again.
 - Owed since 2026-12-14: a top next door higher or lower than her own, climbed to at play;
   she leaps only to one level with hers, and climbs only on her way to his window.
 
+### A Stretch She Goes Into and Comes Out Of
+
+Joel, 2026-12-14 19:34Z, of the cat on his laptop: "the current cat will sometimes go
+into a cat stretch and it looks very unnatural." And 19:38Z, of her and the ledge: "we also
+need to make sure animation speeds feel right, transitions between frames are smooth. we
+need to this to feel insanely polished and joyous."
+
+Her stretch was one drawing she was snapped to from sitting and back: a head on the
+floor, no fore legs, a hind leg a straight post. It's drawn again as a bow, her fore legs
+flat out along the ground with her chin on them, her chest low, her rump high over hind
+legs bent at the hock, her tail up and curled forward, and she goes into it and comes out
+of it: from sitting she stands, her fore paws step out (`stretchingA`), her chest sinks
+and her arms reach (`stretchingB`), she's down (`stretching`), and she rises the way she
+came, each drawing between held an eighth of a second. By itself, while he reads, she
+pushes a little deeper before she rises, eyes shut and claws out (`stretchingDeep`); after
+a yawn and as the screen unlocks she's down and up, about a second in all. She leans back
+as she bows, her head drawing back from her paws a pixel a drawing while her hind feet
+stay where they stood, so no part of her is carried stiff. Whether it reads as a cat's
+stretch, and whether its pace feels right, his eye says on his own screen.
+
+- Held by `margin-cat-scenes.qml`: "a stretch is gone into and come out of, a drawing at a
+  time, pushed deeper between"
+- Held by `margin-cat-scenes.qml`: "after a yawn she bows into it and rises the way she came"
+- Held by `margin-cat-scenes.qml`: "as the screen unlocks she bows, holds it and rises, about a
+  second in all"
+- Held by `margin-cat-scenes.qml`: "each drawing between held an eighth of a second, never
+  snapped past"
+- Held by `margin-cat-on-niri-test.py`: "def test_the_cat_stretches_as_the_screen_unlocks"
+- Owed since 2026-12-14: on nested niri, the drawings of the unlock's stretch seen in their
+  order; the case there reads only that she stretches and then sits, since her report says
+  she's stretching and not which drawing she's at.
+
 ### Letters Beside the Kitty, the Puppy for What Waits
 
 Joel, 2026-12-14 00:21Z: "I love the idea of integrating the kitty into

@@ -104,19 +104,29 @@ const QUICKEST = 125;
 // stretch after (Joel, 2026-12-14: "licking herself, scratching"). None
 // of those four holds a pose a glance is (GLANCES), so while he types a
 // glance is still told from a play by its pose alone.
+// A stretch is gone into and come out of, never one pose snapped to and
+// from (Joel, 2026-12-14: "the current cat will sometimes go into a cat
+// stretch and it looks very unnatural"): she stands, her fore paws step
+// out, her chest sinks and her arms reach (BOWS), she's down in it, and
+// she rises the way she came (RISES), each drawing between held an eighth
+// of a second. By itself she pushes a little deeper before she rises;
+// after a yawn and as the screen unlocks (UNLOCKS) she's down and up.
 const STROKE = [["scratchingA", 140], ["scratchingB", 140]];
+const BOWS = [["standing", 125], ["stretchingA", 125], ["stretchingB", 125]];
+const RISES = BOWS.slice().reverse();
+const UNLOCKS = [...BOWS, ["stretching", 300], ...RISES];
 const IN_PLACE = {
     tailFlick: [["tailSwish", 300], ["sitting", 220], ["tailSwish", 300]],
     batting: [["batting", 260], ["sitting", 200], ["batting", 220], ["sitting", 240],
         ["batting", 260]],
-    stretch: [["stretching", 600]],
+    stretch: [...BOWS, ["stretching", 380], ["stretchingDeep", 320], ...RISES],
     lookingAbout: [["lookingAbout", 600], ["sitting", 350], ["lookingAbout", 450]],
     grooming: [["grooming", 300], ["licking", 260], ["grooming", 300], ["licking", 260],
         ["grooming", 300]],
     washing: [["washing", 400], ["sitting", 180], ["washing", 400], ["sitting", 180],
         ["washing", 380]],
     scratching: [...STROKE, ...STROKE, ...STROKE, ...STROKE, ...STROKE],
-    yawn: [["yawning", 700], ["stretching", 450]]
+    yawn: [["yawning", 520], ...UNLOCKS]
 };
 
 // Its moves, for once he's left the keys, half of its plays then, where
