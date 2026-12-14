@@ -209,41 +209,42 @@ arrives, and the reader's choice before the first paint:
 ```
 
 The look follows the reader's system, and the switch that overrides it is
-in the Keys list, under the keys, never drawn on the page (`rulings.md`,
-The First Screen). The switch: three real radios in a `role="radiogroup"`
-labelled "Theme",
-each in a label drawn as its mark, with its name for a screen reader in
-`.sr` and a visible name on hover (`title`). Real radios bring the
+in the Keys list, its last line, never drawn on the page (`rulings.md`,
+The First Screen). It is three words after the label Look: Light, System
+and Dark, the one worn in the strongest ink over a rule in the page's
+tint, the others in the words' ink, none of them a pill or a boxed
+button. Until 14 December 2026 it was three marks; a mark is a sign to
+learn, and the list is where words are read. Each word is the label of a
+real radio in a `role="radiogroup"` labelled "Theme", which brings the
 browser's own keys: one tab stop reaches the group and arrows choose
-between them. An icon names nothing to a screen reader, so every radio
-carries its name, or the switch reads as three blank radios:
+between them, and a screen reader hears three named radios:
 
 ```html
-<div class="switch" role="radiogroup" aria-label="Theme">
-  <label title="Light"><input type="radio" name="theme" value="light"><span
-    class="sr">Light</span><svg viewBox="0 0 24 24" aria-hidden="true">...</svg></label>
-  <label title="Match System"><input type="radio" name="theme" value="system"
-    checked><span class="sr">Match System</span><svg ...>...</svg></label>
-  <label title="Dark"><input type="radio" name="theme" value="dark"><span
-    class="sr">Dark</span><svg ...>...</svg></label>
+<div class="look">
+  <h3>Look</h3>
+  <div class="switch" role="radiogroup" aria-label="Theme">
+    <label><input type="radio" name="theme" value="light">Light</label>
+    <label><input type="radio" name="theme" value="system">System</label>
+    <label><input type="radio" name="theme" value="dark">Dark</label>
+  </div>
 </div>
 ```
 
-On a local site the kit draws and wires it, so a page writes only this
-markup, never a script or styles of its own for it: the styles are
-`/local-sites/kit/switch.css`, and `theme.ts` checks the kept choice and
-keeps what Joel turns it to, loaded by a document through
+On a local site the kit draws and wires it, so a page writes none of
+this, only its keys (the next section): `keylist.ts` writes the look as
+the list's last line, `keylist.css` draws it, and `theme.ts` checks the
+kept choice and keeps what Joel turns it to, loaded by a document through
 `/local-sites/kit/document.js` (`sites.md`, Where a Site Lives) and by
-a live site through its own build. Copy the three marks from the home's
-own switch, core's `modules/local-sites/home/index.html`. Choosing "Match
-System" removes the stored key and `data-theme`. The kit's switch keeps
-still: the chosen mark takes the strong ink and a rule, and focus rings
-the mark. The one Joel kept before it slid a thumb and swept the change
+a live site through its own build. Choosing System removes the stored key
+and `data-theme`. The kit's switch keeps still: the word worn takes the
+strong ink and a rule, and focus rings the word. Under a finger each word
+is a whole target that reaches no neighbour's. The one Joel kept before
+it slid a thumb and swept the change
 in (auto in the middle, the thumb on `cubic-bezier(0.3, 1.4, 0.5, 1)`,
 applied before paint, a sweep on change: "nope, this is good, thanks!",
 2026-10-02); motion like that belongs in the kit, never in one page. A
-page off the local sites, with no kit to load, carries the switch's
-styles and script itself.
+page off the local sites, with no kit to load, carries the list's sheet
+and script itself, the switch with them.
 
 ## The Keys, the "?" and the Keys List
 
@@ -256,7 +257,7 @@ one quiet control, the first thing in its head:
 ```html
 <header class="head">
   <button type="button" class="help" aria-label="? Keys and look"
-    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
+    popovertarget="keys">?</button>
   <!-- the mark, the eyebrow, the title, the lede, the standing line -->
 </header>
 ```
@@ -278,55 +279,78 @@ one quiet control, the first thing in its head:
   bare mark there not "pleasant and obvious" enough (2026-12-11;
   `interface.md`, The Look He Accepted). `help.js` and `first.js` take
   either as the one control.
-- **Its name starts with the mark it shows and says what it opens**, "?
-  Keys and look", which `names.js` allows for this control alone.
+- **Its name starts with the mark it shows and says what it shows**, "?
+  Keys and look", which `names.js` allows for this control alone. It is
+  where the list's own key is said, to a pointer and to a screen reader,
+  since the list spends no row on it.
 - **It is the touch way in.** A phone has no keys, so the page shows one
   nothing to press but this, and no line of keycaps to tap. The list it
-  opens there says the keys for a reader who adds a keyboard, and holds
+  shows there says the keys for a reader who adds a keyboard, and holds
   the switch, which is what a finger came for.
-- **It opens the list without script**: `commandfor` names the dialog and
-  `command="show-modal"` opens it, the browser's own doing, so a page whose
-  script doesn't run still reaches its switch. A browser from before the
-  invoker commands needs the page's script to open it on a press, and
-  only there, since a press answered twice opens the list and closes it;
-  the ? key is the script's either way.
+- **It shows the list without script**: `popovertarget` names the list,
+  the browser's own doing, so a page whose script doesn't run still lists
+  its keys. The ? key is the script's, and so is the switch: the script
+  that makes it act draws it, so none is shown that would do nothing.
 
-? opens the list and ? closes it; Escape closes it too, since it holds no
-work, and focus goes back where it was. A native `<dialog>`, opened with
-`showModal()`, gives the focus and the Escape for free. The switch sits
-under the keys, with a Close a finger can reach:
+The list is one design on every page, a page to read or an interface: a
+card low in the window and centred, as the desktop's map of the keyboard
+and Vim's list of keys sit, cloudy over the page it belongs to. He said
+of the list before it that it was "pretty crappy looking and often has
+graphical glitches and lacks refinement" (2026-12-13). A page writes its
+keys and nothing else:
 
 ```html
-<dialog class="keypanel" id="keys" aria-labelledby="keys-h">
-  <h2 id="keys-h">Keys</h2>
-  <dl>
-    <div><dt><kbd>j</kbd></dt><dd>Next part</dd></div>
-    <div><dt><kbd>k</kbd></dt><dd>Previous part</dd></div>
-    <div><dt><kbd>g</kbd> <kbd>g</kbd></dt><dd>Top</dd></div>
-    <div><dt><kbd>G</kbd></dt><dd>End</dd></div>
-    <div><dt><kbd>?</kbd></dt><dd>Show or hide this list; Escape closes it</dd></div>
-  </dl>
-  <h3 id="look-h">Look</h3>
-  <div class="switch" role="radiogroup" aria-label="Theme">...</div>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
+<div class="keylist" id="keys" popover>
+  <div class="groups">
+    <section>
+      <dl>
+        <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next part, previous part</dd></div>
+        <div><dt><kbd>gg</kbd> <kbd>G</kbd></dt><dd>Top, end</dd></div>
+      </dl>
+    </section>
+  </div>
+</div>
 ```
+
+- **The browser shows it, as a popover**, never a modal dialog: nothing
+  is dimmed, nothing behind it is laid out again, and focus stays where
+  it was with nothing ringed that nobody chose. A modal dialog made the
+  browser lay the whole page out again as it opened, which showed as a
+  twitch wherever a scrollbar took room.
+- **The page's keys carry on under it.** ? shows it and ? puts it away,
+  once for each press however long the key is held. A key the page
+  answers, pressed with the list up, puts it away and acts: it is the key
+  he looked up. A key the page doesn't answer leaves it up. Escape puts
+  it away and does nothing else; a press beside it puts it away.
+- **The look is two keys from anywhere**: Tab with the list up goes to
+  the look worn, the arrows wear another, and Tab from there puts the
+  list away with focus back where it was.
+- **It takes little room and says nothing obvious.** It is as wide as
+  its words and stands an em and a half above the window's foot, in the
+  reader's own size of type on every page. It has no name drawn, no way
+  out to press and no row for ?, F1 or what Escape does to the list. Each key and its meaning
+  take one line; groups, each under a quiet label where a page has more
+  than one, stand side by side while every meaning keeps one line, and
+  under one another once they wouldn't.
+- **A key is written one way.** A key pressed twice is one keycap,
+  `gg`. Two keys on a row are two things, their meanings in the same
+  order with a comma between, "Next part, previous part": write
+  "previous" where it is the previous one, never "last".
+- **No key in the list is a button.** The list is read, and the key is
+  pressed on the keyboard. A reader with only a finger acts on the page
+  itself.
 
 A part is each section under an h2; j and k scroll its heading
 to the top and move focus to it, so a screen reader follows. `gate.js`
-presses ? and asks that it open the list; `help.js` presses the control and
+presses ? and asks that it show the list; `help.js` presses the control and
 asks the same of it, that the list hold the switch, and that nothing else
 on the page names a key.
 On a local site the kit's `document.js` answers the
-keys, g only when pressed twice, and wires the switch wherever its radios
-sit, so a document writes the control, the list and the switch in it, and
-no script. It makes j and k in that list buttons too, each closing the
-list before it steps, for a finger that wants one, and it opens the list
-on a press of the control where the browser has no command for it. The live sites' head
-shows the same "?" and no more of its keys (`sites.md`).
-
-## Numbers on a Drawing
-
+keys, g only when pressed twice, and draws the card and the switch in it,
+so a document writes the control and its keys, and no script and no sheet
+of its own for them. A document placed with its list written by hand, a
+`<dialog id="keys">`, is shown the card in its place as it loads. The live
+sites' head shows the same "?" and no more of its keys (`sites.md`).
 A number on a drawing stands for something there was no room to name. It
 says what where it stands, and leads to more: "the numbers on the diagram
 should be clickable and on hover say what they mean instead of having the

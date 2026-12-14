@@ -243,7 +243,7 @@ counts who needs him, and the mark the keys or the pointer are on still
 says its one name, with no line of facts under it. The choice is kept
 between visits where the browser keeps anything, as the theme's is, and
 worn on the page's root as `data-bare`. No button stands for it: the
-list of keys says it, where a finger taps its key, and the foot says
+list of keys says it, and the foot says
 each change, "Names hidden." and "Names shown.". In the outline `m` does
 nothing.
 

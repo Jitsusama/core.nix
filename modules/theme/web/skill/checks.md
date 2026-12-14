@@ -271,8 +271,9 @@ Playwright's `has_touch` and `is_mobile`), and pass `gate.js` and `help.js`
 there too. A rule behind
 `(hover: none)` or `(pointer: coarse)` shows only then. There the page
 shows of its keys what it shows at a desk, the one "?" and nothing more:
-check that a tap on it opens the Keys list, that the switch in the list
-turns the look, that its Close shuts it, and that no line of keycaps
+check that a tap on it shows the Keys list, that the switch in the list
+turns the look, each word a whole target, that a tap beside the list puts
+it away, and that no line of keycaps
 stands on the page to be tapped. A number on a drawing has no hover there,
 so check that a tap on one says what it means or goes to the part that
 does.
@@ -360,13 +361,15 @@ does.
   never a drawer holding work or a field's words. On an interface, j, k, /,
   :, ?, Space ? and Ctrl+K (Cmd+K on a Mac) do what the skill says on every
   page, and single letters do nothing in a text field. On every page, j, k, g
-  and G step through its parts, ? opens and closes the Keys list, Escape
-  closes it and gives focus back, and nothing on the page says so but the
-  one "?", which opens the same list when pressed.
-- **The switch, as `craft.md` has it.** Light, Match System and Dark sit
-  in the Keys list, under the keys; a choice holds across a reload with no
-  flash of the other look, and Match System, the choice until a reader
-  makes one, follows the system when it changes.
+  and G step through its parts, ? shows the Keys list and puts it away,
+  Escape puts it away and does nothing else, and nothing on the page says
+  so but the one "?", which shows the same list when pressed. With the
+  list up focus is where it was, nothing behind the list has moved, a key
+  the page answers puts the list away and acts, and Tab reaches the look.
+- **The switch, as `craft.md` has it.** Light, System and Dark sit in
+  the Keys list, its last line; a choice holds across a reload with no
+  flash of the other look, and System, the choice until a reader makes
+  one, follows the system when it changes.
 - **A cold walk by keyboard alone** (2026-11-14), never touching the pointer,
   by a reader told nothing: reach every part and every thing a picture holds,
   open one, find one with /, step back out with -, pan and zoom where the
