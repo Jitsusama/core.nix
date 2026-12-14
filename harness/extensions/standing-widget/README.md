@@ -114,10 +114,11 @@ left Landed naming the change before.
   a Waiting on line said before the landing. A ticked plan item,
   which lands too, is never told.
 - A call that says what landed and nothing of a Waiting on line set
-  earlier is answered with that line and its time, to clear or say
-  anew: what was waited on most often came with the landing, and
-  nothing else ends the line. The tool never clears it, since a
-  session lands one thing while it waits on another.
+  earlier is answered with that line and its time, to clear, or to
+  leave where it still holds: what was waited on most often came
+  with the landing, and nothing else ends the line. The tool never
+  clears it, since a session lands one thing while it waits on
+  another.
 - A Now line the session's own work has passed says so on the strip,
   before its words: "31 turns ago: ...". Work has passed it once
   thirty turns have ended since it was said and those turns worked

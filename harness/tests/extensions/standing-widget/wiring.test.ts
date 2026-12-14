@@ -197,6 +197,10 @@ describe("the standing strip", () => {
 			"a later call over a Landed line that stands",
 		).not.toContain("as it was said");
 		expect(
+			await session.call({ landed: "" }),
+			"a Landed line cleared, which says nothing landed",
+		).not.toContain("as it was said");
+		expect(
 			await session.call({ landed: "a third", waitingOn: "the merge queue" }),
 			"a wait said in the same call",
 		).not.toContain("as it was said");

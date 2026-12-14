@@ -384,7 +384,7 @@ export function waitKept(
 	const line = standing.waitingOn;
 	if (line === undefined || line.at >= before) return undefined;
 	const said = timeOf(new Date(line.at), new Date(now));
-	return `The Waiting on line is as it was said at ${said} (${quoted(line.text)}). If that wait is over, clear it with waitingOn "", or say what you wait on now.`;
+	return `The Waiting on line is as it was said at ${said} (${quoted(line.text)}). If that wait is over, clear it with waitingOn ""; if it still holds, leave it as it is.`;
 }
 
 /** What the session is told when the Landed line is behind `landing`. */
