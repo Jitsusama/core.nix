@@ -535,8 +535,10 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
     // (a council, 2026-12-14). No time is in it: the other thread
     // asks again until the kernel says so, or the wait is over.
     // What went wrong is said from both threads: the wait's word and
-    // whether the other ever read this one asleep, with the last
-    // state it read. Left to the wait's own assert, a wait that
+    // whether the other ever read this one asleep, with each state
+    // it read of it: the last alone was the one after the wait, so
+    // a thread the kernel said waited by another letter read as one
+    // that ran. Left to the wait's own assert, a wait that
     // didn't wait and a thread never read asleep were both said as a
     // reader held or a wrong word asked (the council on that).
     let (from, to) = std::io::pipe().expect("a pipe is made");
@@ -550,22 +552,24 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
     let asker = unsafe { libc::gettid() };
     let flags = [(); 3].map(|()| AtomicBool::new(false));
     let [waiting, over, let_go] = &flags;
-    let (said, parked, last) = std::thread::scope(|scope| {
+    let (said, parked, states) = std::thread::scope(|scope| {
         let holder = scope.spawn(move || {
             // Said however this thread ends, so the one that waits
             // never waits on a holder that failed.
             let _went = Over(let_go);
-            let (mut parked, mut last) = (false, None);
+            let (mut parked, mut states) = (false, String::new());
             while !parked && !over.load(Ordering::SeqCst) {
                 if waiting.load(Ordering::SeqCst) {
                     let state = state_of(asker);
-                    last = Some(state);
+                    if !states.contains(state) {
+                        states.push(state);
+                    }
                     parked = state == 'S';
                 }
                 std::thread::yield_now();
             }
             drop(copy);
-            (parked, last)
+            (parked, states)
         });
         let ended = Over(over);
         // From here to the ask inside the wait nothing may sleep: the
@@ -579,16 +583,16 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
             std::thread::yield_now();
         }
         match holder.join() {
-            Ok((parked, last)) => (said, parked, last),
+            Ok((parked, states)) => (said, parked, states),
             Err(why) => std::panic::resume_unwind(why),
         }
     });
-    let seen = match (parked, last) {
-        (true, _) => "let its copy go once it read this thread asleep".to_owned(),
-        (false, Some(state)) => {
-            format!("never read this thread asleep, the last state it read {state:?}")
-        }
-        (false, None) => "read no state of this thread before the wait was over".to_owned(),
+    let seen = if parked {
+        "let its copy go once it read this thread asleep".to_owned()
+    } else if states.is_empty() {
+        "read no state of this thread before the wait was over".to_owned()
+    } else {
+        format!("never read this thread asleep, the states it read of it {states:?}")
     };
     assert!(
         gone(said) && parked,
