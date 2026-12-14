@@ -10,11 +10,13 @@ fn named(name: &str) -> Option<String> {
 }
 
 /// Each end of each range `hidden` refuses, alone or between letters,
-/// and the names made only of what's drawn onto a letter before it.
-const REFUSED: [&str; 35] = [
+/// a character `bare` holds between letters where it's in `hidden` too;
+/// and the names made only of what's drawn onto a letter before it, each
+/// end of each range `bare` holds.
+const REFUSED: &[&str] = &[
     "Bell\u{7}",
     "Soft\u{ad}",
-    "\u{34f}",
+    "Net\u{34f}flix",
     "Ar\u{61c}",
     "\u{115f}",
     "\u{1160}",
@@ -23,6 +25,7 @@ const REFUSED: [&str; 35] = [
     "Mn\u{180e}",
     "Net\u{200b}flix",
     "Net\u{200f}flix",
+    "Ar\u{202a}abic",
     "xilfteN\u{202e}",
     "\u{2060}",
     "\u{2065}",
@@ -47,16 +50,42 @@ const REFUSED: [&str; 35] = [
     "\u{301}",
     "\u{fe0f} \u{20e3}",
     "\u{e0100}",
+    "\u{300}",
+    "\u{36f}",
+    "\u{180b}",
+    "\u{180d}",
+    "\u{180f}",
+    "\u{1ab0}",
+    "\u{1aff}",
+    "\u{1dc0}",
+    "\u{1dff}",
+    "\u{20d0}",
+    "\u{20ff}",
+    "\u{fe00}",
+    "\u{fe20}",
+    "\u{fe2f}",
+    "\u{e01ef}",
 ];
 
-/// A letter just outside each range a name is refused for, and a mark
-/// or a selector drawn onto a letter, which a name keeps.
-const KEPT: [&str; 9] = [
+/// A letter just outside a range a name is refused for, where one sits
+/// beside it, and a mark or a selector drawn onto a letter, which a name
+/// keeps.
+const KEPT: &[&str] = &[
     "\u{115e}",
     "\u{1161}",
     "\u{17b3}",
     "\u{17b6}",
     "\u{2801}",
+    "\u{2070}",
+    "\u{fffc}",
+    "\u{1bc9f}",
+    "\u{370}",
+    "\u{1dbf}",
+    "\u{1e00}",
+    "\u{2100}",
+    "\u{fe10}",
+    "\u{fe30}",
+    "\u{1820}\u{180b}",
     "Ne\u{301}tflix",
     "\u{2764}\u{fe0f}",
     "1\u{20e3}",
@@ -65,14 +94,14 @@ const KEPT: [&str; 9] = [
 
 #[test]
 fn a_name_drawn_blank_or_hiding_the_words_by_it_is_no_apps() {
-    for name in REFUSED {
+    for &name in REFUSED {
         assert_eq!(named(name), None, "{name:?} is read as an app's name");
     }
 }
 
 #[test]
 fn a_name_with_a_letter_drawn_is_said_whole() {
-    for name in KEPT {
+    for &name in KEPT {
         assert_eq!(
             named(name).as_deref(),
             Some(name),

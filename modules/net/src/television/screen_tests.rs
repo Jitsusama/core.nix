@@ -305,6 +305,42 @@ fn a_tv_whose_own_apps_all_go_is_swept_from_the_next_look() {
 }
 
 #[test]
+fn a_tv_owning_apps_owns_them_through_asks_left_to_make_again() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let (shown, asked) = (Mutex::new("a"), Mutex::new(Vec::new()));
+    let last = Screen {
+        installed: Some(its_apps()),
+        since_swept: 39,
+        ..Screen::default()
+    };
+    // Watched on `a`, the look owns to the TV's apps itself.
+    let watched =
+        looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked)).expect("the TV answered");
+    // Then its apps go, but `a`'s ask breaks off at each round, so `a` is
+    // left to ask again; then `a` goes too.
+    let going = looked(&ids, &watched, AMPLE, |id| match id {
+        "a" => Err("an ask broke off".to_owned()),
+        _ => Ok(None),
+    })
+    .expect("an answer came");
+    let gone = looked(&ids, &going, AMPLE, |_| Ok(None)).expect("an answer came");
+    assert_eq!(
+        (
+            (watched.owned, watched.since_swept),
+            (going.owned, going.installed.clone()),
+            (gone.installed, gone.since_swept)
+        ),
+        (
+            (true, 40),
+            (true, Some(vec!["a".to_owned()])),
+            (Some(Vec::new()), 0)
+        ),
+        "a TV watched on an app stopped owning to its apps as they went a look at a time, \
+         so their going waited out the old count"
+    );
+}
+
+#[test]
 fn an_id_asked_again_is_said_by_its_second_answer_alone() {
     let a_failed = Mutex::new(false);
     let last = Screen {

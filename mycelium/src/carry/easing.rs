@@ -1342,7 +1342,7 @@ mod tests {
     use crate::balance::Flag;
     use crate::carry::chain;
     use crate::carry::ease::tests::{
-        NOW, a_room, ago, cell, declaring, measured, now, realm, short_realm,
+        NOW, a_made, ago, cell, declaring, measured, now, realm, short_realm,
     };
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
@@ -2663,7 +2663,7 @@ mod tests {
             now: now(),
         };
         let mut machines = short_realm();
-        machines[1] = a_room("tern", 4.6);
+        machines[1] = a_made("tern", 4.6);
         let mut easing = Easing::after(&[], Vec::new(), daily);
         looks_in(&machines, &mut easing, &cells("skiff", &looked), &Ok(0))
     }
