@@ -551,62 +551,73 @@ pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
 /// named work, gone unread, which the card says in words alone: never
 /// judged, a count read ends in "unjudged" too, and a nought beside it
 /// would read as none passed over, or no run.
+/// So is his rule's line in an hour that sends and read no named work:
+/// its count was read and mixes sessions named and not, so a figure
+/// beside "unread" would read as a session to steer.
 #[must_use]
 pub fn unread_alone(m: &Measure) -> bool {
-    [UNSAID, named::KEY].contains(&m.key.as_str()) && m.says.contains(" (unread: ")
+    let never_judged = [UNSAID, named::KEY].contains(&m.key.as_str());
+    (never_judged && m.says.contains(" (unread: ")) || (m.key == KEY && named::unread(&m.says))
+}
+
+/// Whether `m` is his rule's line in an hour that sends and was handed
+/// no named work: made by a hand's hour alone, so it is no line gone
+/// unread since the timer's hour a week back, which the red lines' fall
+/// would otherwise take it for.
+#[must_use]
+pub fn untold(m: &Measure) -> bool {
+    m.key == KEY && m.says.contains(named::UNTOLD)
 }
 
 /// The three measures as the hour reads them from the mesh at `now`: his
 /// rule, the landings it passed over, and the run of a session on work
-/// named for it in the file the hour's unit is told of; `sends` says
-/// whether this hour files what it finds. Each is unjudged and says why
-/// where the mesh couldn't be read, so an hour that read nothing closes
-/// no ask as back in.
+/// named for it in the file `lookup` tells of by the name the hour's
+/// unit sets, which is the hour's environment; `sends` says whether
+/// this hour files what it finds. Each is unjudged and says why where
+/// the mesh couldn't be read, so an hour that read nothing closes no
+/// ask as back in.
+///
+/// The timer's hour is always told of a file, empty where nothing is
+/// named. An hour told of none is one run by hand, and one whose file
+/// is no path or doesn't read can't tell work named from churn either:
+/// it names no work and says so, here and on the line of named work.
+/// One that `sends` leaves his rule's line unjudged too: it would ask
+/// the orchestrator to steer a session the timer's hour passes over,
+/// and the next timed hour would close that ask as back in.
 #[must_use]
-pub fn measures(mesh: &Mesh, now: i64, owner: &str, sends: bool) -> [Measure; 3] {
-    told(mesh, now, owner, sends, |name| std::env::var(name).ok())
-}
-
-/// The three measures as an hour reads them that `lookup` tells of the
-/// file of named work, or of none. The timer's hour is always told of
-/// one, empty where nothing is named. An hour told of none is one run
-/// by hand: it names no work and says so, here and on the line of named
-/// work. One that `sends` leaves his rule's line unjudged too: it would
-/// ask the orchestrator to steer a session the timer's hour passes
-/// over, and the next timed hour would close that ask as back in.
-fn told(
+pub fn measures(
     mesh: &Mesh,
     now: i64,
     owner: &str,
     sends: bool,
     lookup: impl Fn(&str) -> Option<String>,
 ) -> [Measure; 3] {
-    let Some(path) = lookup(named::FILE) else {
-        let judged = if sends {
-            "leaves the landings in a row unjudged"
-        } else {
-            "counts every session's landings in a row"
-        };
-        eprintln!(
-            "cadence: {}, so it names none and {judged}: the timer's hour is told of their \
-             file in {}",
+    let (why, more) = match lookup(named::FILE).map(|path| Named::read(&path)) {
+        Some(Ok(named)) => return measured(mesh, now, owner, &named),
+        Some(Err(unread)) => (named::UNREAD, unread),
+        None => (
             named::UNTOLD,
-            named::FILE
-        );
-        let [ruled, passed, on_named] = measured(mesh, now, owner, &Named::default());
-        let ruled = if sends { untold(ruled) } else { ruled };
-        return [ruled, passed, untold(on_named)];
+            format!("the timer's hour is told of their file in {}", named::FILE),
+        ),
     };
-    measured(mesh, now, owner, &Named::read(Some(&path)))
+    let judged = if sends {
+        "leaves the landings in a row unjudged"
+    } else {
+        "counts every session's landings in a row"
+    };
+    eprintln!("cadence: {why}, so it names none and {judged}: {more}");
+    let [ruled, passed, on_named] = measured(mesh, now, owner, &Named::default());
+    let ruled = if sends { unnamed(ruled, why) } else { ruled };
+    [ruled, passed, unnamed(on_named, why)]
 }
 
-/// `m`, unjudged and saying the hour was handed no named work, unless
+/// `m`, unjudged and saying `why` the hour read no named work, unless
 /// it already says why it is unread.
-fn untold(m: Measure) -> Measure {
+fn unnamed(m: Measure, why: &str) -> Measure {
     if m.says.contains(" (unread: ") {
         m
     } else {
-        unread(m, named::UNTOLD)
+        unread(m, why)
     }
 }
 

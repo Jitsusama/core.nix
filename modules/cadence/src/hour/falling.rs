@@ -76,6 +76,10 @@ pub(super) const SHOWN_ONLY: [&str; 5] = [
 /// left out as well, and so is the line of a hand's hour told nothing of
 /// the open work's counts ([`uncarried::untold`]): no timer's hour makes
 /// it, so counted it was one more unjudged than any hour a week back.
+/// His rule on landings, left unjudged by a hand's hour that sends and
+/// was handed no named work ([`to_see::untold`]), is a line every
+/// timer's hour makes: it stays among those seen and is no line gone
+/// unread, since left out it read as one unmade.
 #[must_use]
 pub fn hour(measures: &[Measure], now: i64) -> Hour {
     let others = || {
@@ -90,7 +94,9 @@ pub fn hour(measures: &[Measure], now: i64) -> Hour {
     Hour {
         at: now,
         red: others().filter(|m| m.past().is_some()).count(),
-        unjudged: others().filter(|m| m.target.is_none()).count(),
+        unjudged: others()
+            .filter(|m| m.target.is_none() && !to_see::untold(m))
+            .count(),
         seen: others()
             .filter(|m| !ONLY_RED.iter().any(|key| m.key.starts_with(key)))
             .count(),
@@ -389,6 +395,36 @@ mod tests {
             falling(&[before], hour(&measures, NOW)).target,
             None,
             "a line gone unread beside a shown-only one was taken for a line fixed"
+        );
+    }
+
+    /// His rule on landings is seen and judged by every timer's hour. A
+    /// hand's hour that sends, handed no named work, leaves it unjudged:
+    /// counted as a line gone unread, or left out and so one unmade, it
+    /// was one more than any hour a week back, and the red lines' fall
+    /// went unjudged by a hand's hour alone. An hour whose file of named
+    /// work didn't read is a line gone unread, which a timer's can be.
+    #[test]
+    fn a_hands_hour_handed_no_named_work_leaves_no_line_gone_unread_or_unmade() {
+        let dir = tempfile::tempdir().expect("the test's folder");
+        std::fs::create_dir_all(dir.path().join("mesh-workflow/messages"))
+            .expect("the mesh's messages folder");
+        let mesh = crate::mesh::Mesh {
+            root: dir.path().to_owned(),
+        };
+        let none = dir.path().join("named.json");
+        std::fs::write(&none, "{}").expect("a file naming no work");
+        let none = none.to_string_lossy().into_owned();
+        let counted = |told: Option<&str>| {
+            let lines = to_see::measures(&mesh, NOW, "O", true, |_| told.map(str::to_owned));
+            let this = hour(&lines, NOW);
+            (this.red, this.unjudged, this.seen)
+        };
+        assert_eq!(
+            [counted(Some(&none)), counted(None), counted(Some(""))],
+            [(0, 0, 1), (0, 0, 1), (0, 1, 1)],
+            "a hand's hour handed no named work didn't count as the timer's does, or one \
+             whose file didn't read wasn't a line gone unread"
         );
     }
 

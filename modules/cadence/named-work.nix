@@ -11,27 +11,38 @@ let
   # digits, a capital among them. The hour matches a name whole, so one
   # in small letters or with a blank beside it would name nobody.
   address = name: builtins.match "[A-Z0-9]{6,8}" name != null && builtins.match "[0-9]+" name == null;
-  # Whether `work` is words a line of the card can hold: not blank, and
-  # no tab, line end or other such mark, each of which the hour drops.
-  words =
-    work:
-    builtins.isString work
-    && builtins.match "[^[:cntrl:]]*[^[:cntrl:][:space:]][^[:cntrl:]]*" work != null;
+  # Words a line of the card can hold: not blank, and no tab, line end
+  # or other such mark within them, each of which the hour drops. One
+  # line end may close them, as a string written over lines ends, since
+  # the hour takes the blanks round them off. Held on each line's own
+  # value, after the module system has settled it, so a line set under
+  # `lib.mkIf` or at a priority is read as its words, and one refused is
+  # named in the error.
+  words = lib.types.strMatching "[^[:cntrl:]]*[^[:cntrl:][:space:]][^[:cntrl:]]*\n?" // {
+    description = "words that aren't blank and hold no tab or line end within them";
+  };
   # Held where it's set, so a line that could name nobody stops the
-  # build that brings it in: the hour would drop it with nothing said,
-  # and the orchestrator would go on being asked to steer its session.
-  type =
-    lib.types.addCheck (lib.types.attrsOf lib.types.str) (
-      named: lib.all address (lib.attrNames named) && lib.all words (lib.attrValues named)
-    )
-    // {
-      description = "attribute set of words that aren't blank and hold no tab or line end, each named by a session's address (six to eight capitals and digits, a capital among them)";
-    };
+  # build that brings it in: the hour drops it, saying so in its
+  # journal alone, and the orchestrator would go on being asked to
+  # steer its session. The names are held as the value is read, by
+  # their names alone, so the error says which line it is.
+  held =
+    named:
+    let
+      nobody = lib.filter (name: !address name) (lib.attrNames named);
+    in
+    if nobody == [ ] then
+      named
+    else
+      throw "jitsusama.cadence.namedWork names ${
+        lib.concatMapStringsSep ", " builtins.toJSON nobody
+      }, which is no session's address: six to eight capitals and digits, a capital among them.";
 in
 {
   inherit file;
   option = lib.mkOption {
-    inherit type;
+    type = lib.types.attrsOf words;
+    apply = held;
     default = { };
     example = {
       ABC123 = "the split of the launcher's words";
