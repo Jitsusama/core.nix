@@ -565,3 +565,68 @@ fn where_a_session_runs_crosses_a_link_with_its_quests_ask_and_is_left_out_where
         );
     }
 }
+
+// What tern was given is tern's to read, whatever the book says of
+// the session that asks: the book reads a session more, never less.
+#[tokio::test]
+async fn a_quest_its_machine_was_given_is_read_whatever_the_book_says_of_the_session() {
+    let mut home = Home::linked(NO_START, Some("# Ours\n")).await;
+    (home.here.ledgers().hold(OURS).expect("its ledger held"))
+        .keep()
+        .expect("the quest shared");
+    home.here.give("tern", OURS).expect("the quest given");
+    let (answer, heard) = home
+        .answers(1, &json!({"held": HELD, "session": SESSION}))
+        .await;
+    assert!(
+        matches!(answer, Ok(Response::Hypha(_))),
+        "a quest tern was given is answered to a session of a hold the book never started: \
+         {answer:?}"
+    );
+    let asked_by = json!({"machine": "tern", "by": BY});
+    assert_eq!(
+        heard,
+        [json!({"Hypha": {"quest": OURS, "asked_by": asked_by}})],
+        "and skiff's node is asked of no hold, only for the quest"
+    );
+}
+
+// A machine beside this one is no worker of its, and no book of this
+// machine's started a session there: its word of a hold is weighed
+// by nothing, so it reads what the machine that made both said it
+// reaches and no more, and this machine's node is asked of no hold.
+#[tokio::test]
+async fn a_machine_beside_this_one_is_read_no_quest_as_here() {
+    const BOTH: &str = "QEST-20261124-SKIFF1";
+    const ALONE: &str = "QEST-20261124-ALONE1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("skiff");
+    let here = quests_given_to_tern(&kept, &[BOTH, ALONE]);
+    maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
+    let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+    // Skiff's node would say yes of any hold, and tells of each ask:
+    // it listens where the node that link was made with did.
+    std::fs::remove_file(kept.join("node.sock")).expect("the first node's socket gone");
+    let mut asks = book_node(&kept.join("node.sock"), YES);
+    let runs = json!({"held": HELD, "session": SESSION});
+
+    says(&mut far_writing, &[asked_for(1, ALONE, &runs)]).await;
+    assert_eq!(
+        started_for(&mut lines, &[1]).await.remove(&1),
+        Some(Err(BESIDE.to_owned())),
+        "a quest its maker never said tern reaches is refused as to any machine beside"
+    );
+    says(&mut far_writing, &[asked_for(2, BOTH, &runs)]).await;
+    let answer = started_for(&mut lines, &[2]).await.remove(&2);
+    assert!(
+        matches!(answer, Some(Ok(Response::Hypha(_)))),
+        "one its maker said both were given is answered as before: {answer:?}"
+    );
+    let asked_by = json!({"machine": "tern", "by": BY});
+    let heard: Vec<Value> = std::iter::from_fn(|| asks.try_recv().ok()).collect();
+    assert_eq!(
+        heard,
+        [json!({"Hypha": {"quest": BOTH, "asked_by": asked_by}})],
+        "and all its node heard is that quest's ask: of a hold, nothing"
+    );
+}
