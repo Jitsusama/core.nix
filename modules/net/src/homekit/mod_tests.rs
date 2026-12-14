@@ -107,6 +107,40 @@ fn an_http_refusal_inside_the_session_is_the_accessorys_own_answer() {
     );
 }
 
+/// HAP's state 2 with `error`, as an accessory answers a step it
+/// refuses, as the text `http` carries.
+fn refusing(error: u8) -> String {
+    String::from_utf8(
+        tlv::Items::new()
+            .with(tlv::kind::STATE, &[2])
+            .with(tlv::kind::ERROR, &[error])
+            .bytes(),
+    )
+    .expect("a TLV of small numbers is text")
+}
+
+#[test]
+fn a_refusals_body_is_read_for_haps_error_inside_the_session_and_in_the_clear() {
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let sealed = refusing(Missed::AUTHENTICATION);
+    let mut session = scripted(&[http("470 Connection Authorization Required", &sealed)]);
+    assert_eq!(
+        pairing::remove(&mut session, &controller).map_err(|why| format!("{why:?}")),
+        Err(format!("{:?}", Missed::Said(Missed::AUTHENTICATION))),
+        "a sealed refusal's body isn't read for its error"
+    );
+    let mut stream = Scripted {
+        answers: Cursor::new(http("400 Bad Request", &refusing(Missed::BUSY))),
+        sent: Vec::new(),
+    };
+    let clear = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+    assert_eq!(
+        clear.map_err(|why| format!("{why:?}")),
+        Err(format!("{:?}", Missed::Said(Missed::BUSY))),
+        "a refusal's body in the clear isn't read for its error"
+    );
+}
+
 #[test]
 fn an_http_refusal_in_the_clear_is_the_accessorys_answer() {
     let mut stream = Scripted {
@@ -128,9 +162,13 @@ fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_
     for (status, exit, what) in [
         (404, Exit::Refused, refused(404)),
         (470, Exit::Refused, refused(470)),
+        (499, Exit::Refused, refused(499)),
         (429, Exit::TryAgain, put_off(429)),
         (500, Exit::TryAgain, put_off(500)),
+        (501, Exit::TryAgain, put_off(501)),
         (503, Exit::TryAgain, put_off(503)),
+        (599, Exit::TryAgain, put_off(599)),
+        (600, Exit::Refused, refused(600)),
     ] {
         let answered = Missed::Answered {
             path: "/pair-verify".to_owned(),
@@ -153,11 +191,22 @@ fn pair_says_a_refused_code_as_one_and_any_other_miss_as_every_step_does() {
         "a wrong code isn't said as one"
     );
     let busy = unpaired("hall", Missed::Said(Missed::BUSY));
-    let said = missed("hall", Missed::Said(Missed::BUSY));
     assert_eq!(
-        (busy.exit, busy.what),
-        (said.exit, said.what),
-        "pair says busy otherwise than every other step"
+        (busy.exit, busy.what.as_str()),
+        (
+            Exit::TryAgain,
+            "hall is pairing with something else just now"
+        ),
+        "pair says busy otherwise than as a put-off"
+    );
+    let spent = unpaired("hall", Missed::Said(Missed::MAX_TRIES));
+    assert_eq!(
+        (spent.exit, spent.what.as_str()),
+        (
+            Exit::Refused,
+            "what answered at hall's address says it takes no more tries"
+        ),
+        "pair says too many tries as one to ask again"
     );
 }
 
