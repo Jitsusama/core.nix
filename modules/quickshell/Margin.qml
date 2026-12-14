@@ -442,8 +442,8 @@ Scope {
                         readonly property real pixel: window.laid.pixel
                         // Up from behind the windows' edge as it comes,
                         // where it has just come true by itself, and
-                        // where it stands otherwise (Marks.rises).
-                        property real risen: Marks.rises(root.stood, thing) ? 0 : 1
+                        // where it stands otherwise (Marks.risen).
+                        property real risen: Marks.risen(root.stood, thing)
 
                         x: place.x
                         y: place.y + (1 - risen) * (window.height - place.y)

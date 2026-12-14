@@ -360,16 +360,15 @@
   # modules/quickshell/tests/marks.qml holds them. The rule is told nothing
   # of his keys, which only says the margin can't hand it any while it has
   # none: so the margin, what it says, its rule and the ledge that lays the
-  # letters (modules/margin-cat) are read too, and none may name what
-  # hears his keys in this shell: the idle monitor, what it says of them
-  # (isIdle), the keys' times, or the two singletons that wrap one (Still
-  # and Away). It reads for those names alone, comments too, so a hold
-  # brought back under another name passes it (Joel, 2026-12-14: "I really
-  # don't want my typing stopping anything").
+  # letters and its script (modules/margin-cat) are read too, and none may
+  # name what hears his keys in this shell, as
+  # tests/margin-names-no-keys.sh says (Joel, 2026-12-14: "I really don't
+  # want my typing stopping anything"). What the cat's screen hands the
+  # ledge, her seat, what she's doing and the puppy's visit, isn't read:
+  # that file hears his keys for her play.
   the-margins-things-stand-level =
     let
       qt = pkgs.qt6.qtdeclarative;
-      hearing = "IdleMonitor|KeyTimes|isIdle|\\bStill\\.|\\bAway\\.";
       read = map (one: "${one}") [
         ../Margin.qml
         ../MarginSays.qml
@@ -386,8 +385,7 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml marks.qml
-      if grep -nE '${hearing}' ${toString read}; then
-        echo "the lines above name what hears his keys" >&2; exit 1; fi
+      ${lib.getExe pkgs.bash} ${../tests/margin-names-no-keys.sh} ${toString read}
       touch $out
     '';
 

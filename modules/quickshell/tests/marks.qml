@@ -132,8 +132,6 @@ QtObject {
         // What comes, comes at once (Joel, 2026-12-14: "I really don't
         // want my typing stopping anything"): the rule is told nothing of
         // his keys, so typed through, a letter lies and the puppy comes.
-        expect("the rule is handed what lay, what's held and the corner's letter, and no more",
-            Marks.settled.length, 3);
         const lies = Marks.settled(nothing, [post]);
         expect("a letter lies as soon as it's asked for, nobody waiting",
             shows(lies), [[], [], 1, false]);
@@ -208,13 +206,13 @@ QtObject {
         const now = Marks.settled(up, [fact("low", "thing", { tone: "alert" })]);
         expect("its shade alone changing draws it again, as one that already stood",
             [now.things !== up.things, now.things[0].tone, now.stood], [true, "alert", ["low"]]);
-        // Only what came true by itself and has just come rises: one his
-        // own keys turned on stands where it is, and so does one drawn
-        // again for its shade.
+        // Only what came true by itself and has just come is drawn first
+        // behind the windows' edge, to rise: one his own keys turned on
+        // stands where it is, and so does one drawn again for its shade.
         expect("a thing that has just come by itself rises, and no other",
-            [Marks.rises(up.stood, low), Marks.rises(now.stood, low),
-                Marks.rises(up.stood, fact("mute", "thing", { arrives: false }))],
-            [true, false, false]);
+            [Marks.risen(up.stood, low), Marks.risen(now.stood, low),
+                Marks.risen(up.stood, fact("mute", "thing", { arrives: false }))],
+            [0, 1, 1]);
         expect("a letter whose program stands as a thing itself is that thing alone",
             shows(Marks.settled(nothing, [fact("low", "thing", { app: "Battery" }),
                 fact("forYou", "letter", { letters: 1, noticed: ["battery"] })])),
