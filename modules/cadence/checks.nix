@@ -103,32 +103,75 @@ onLinux {
         && !(service ? MemoryMax)
         && (service.TimeoutStartSec or null) == "30min"
       );
-  # The hour asks nix-store for the closure of the build each service's unit
-  # names, so its PATH holds the account's Nix: without it every service
-  # would read as one cadence can't judge, and every merge reaching one
-  # would wait.
   # The hour's unit is told of the file of work named for sessions, which
   # holds each session's address and its work's words as the account
   # names them, and names none until one is named: without the line the
   # hour names none, and a session doing a long piece of work asked of it
-  # has the orchestrator asked each hour to steer it.
+  # has the orchestrator asked each hour to steer it. The example laptop
+  # names none, so the same machine naming one proves the account's words
+  # reach the unit, where a unit handed the empty file whatever was named
+  # passed. The unit names the file by the name the hour reads, held to
+  # the hour's own source. And a line that could name nobody, an address
+  # the hour would match no landing to or words it would drop, is refused
+  # where it's set, read from the option's own type.
   cadence-hour-is-told-the-named-work =
     let
       named = import ./named-work.nix { inherit lib pkgs; };
-      user = exampleLaptop.config.home-manager.users.joel;
-      environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
-      # The words alone, since a check's condition may not name a derivation.
-      plain = map builtins.unsafeDiscardStringContext environment;
-      told = builtins.unsafeDiscardStringContext (named.environment { });
+      inherit (alone.options.jitsusama.cadence.namedWork) type;
+      reads = "pub(super) const FILE: &str = \"CADENCE_NAMED_WORK\";";
+      source = builtins.readFile ./src/hour/measures/to_see/named.rs;
+      work = {
+        ABC123 = "a split of words";
+      };
+      naming = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.namedWork = work; } ];
+      };
+      # What the hour's unit names the file as on a machine: the words
+      # alone, since a check's condition may not name a derivation.
+      told =
+        machine:
+        let
+          user = machine.config.home-manager.users.joel;
+          environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
+        in
+        map builtins.unsafeDiscardStringContext (
+          lib.filter (lib.hasPrefix "CADENCE_NAMED_WORK=") environment
+        );
+      handed = set: builtins.unsafeDiscardStringContext (named.environment set);
+      taken = [
+        { }
+        work
+        { ABCDEF12 = " words with blanks round them "; }
+      ];
+      refused = [
+        { abc123 = "small letters"; }
+        { "ABC123 " = "a blank beside it"; }
+        { ABCDEFGH9 = "nine of them"; }
+        { "123456" = "digits alone"; }
+        { ABC123 = ""; }
+        { ABC123 = "  "; }
+        { ABC123 = "a\tb"; }
+        { ABC123 = "a\nb"; }
+        { ABC123 = 3; }
+      ];
     in
     holds "cadence-hour-is-told-the-named-work"
-      "cadence-hour isn't told of the file of named work, the file doesn't hold each session and its work's words, or work is named where the account names none, so a session on a long piece of work asked of it is counted with the rest and the orchestrator is asked to steer it."
+      "cadence-hour isn't told of the file of named work, once and by the name the hour reads, the file doesn't hold each session and its work's words as the account names them, work is named where the account names none, or the option takes a name that is no address or words no line can hold, so a session on a long piece of work asked of it is counted with the rest and the orchestrator is asked to steer it."
       (
-        lib.elem told plain
-        && lib.hasPrefix "CADENCE_NAMED_WORK=/nix/store/" told
+        lib.hasInfix reads source
+        && lib.hasPrefix "CADENCE_NAMED_WORK=/nix/store/" (handed { })
+        && told exampleLaptop == [ (handed { }) ]
+        && told naming == [ (handed work) ]
+        && handed work != handed { }
         && alone.options.jitsusama.cadence.namedWork.default == { }
-        && (named.file { ABC123 = "a split of words"; }).text == ''{"ABC123":"a split of words"}''
+        && (named.file work).text == ''{"ABC123":"a split of words"}''
+        && lib.all type.check taken
+        && !lib.any type.check refused
       );
+  # The hour asks nix-store for the closure of the build each service's unit
+  # names, so its PATH holds the account's Nix: without it every service
+  # would read as one cadence can't judge, and every merge reaching one
+  # would wait.
   cadence-hour-finds-nix-store =
     let
       user = exampleLaptop.config.home-manager.users.joel;
