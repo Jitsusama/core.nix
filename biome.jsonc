@@ -82,7 +82,8 @@
       // say that it takes focus and not its first control. The rule allows
       // the attribute only on what a dialog or a popover holds, so it is
       // off for the pages' markup, and heads-are-the-kits refuses it there
-      // on anything else (modules/local-sites/tests/lists-of-keys-test.py).
+      // on anything else (modules/local-sites/tests/lists-of-keys-test.py),
+      // reading this pattern from here and every page it matches.
       "includes": ["modules/*/site/index.html"],
       "linter": { "rules": { "a11y": { "noAutofocus": "off" } } }
     },

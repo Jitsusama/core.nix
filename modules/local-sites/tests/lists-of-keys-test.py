@@ -55,10 +55,16 @@ ASKING = '<dialog class="keypanel" id="keys" aria-labelledby="keys-title" autofo
 
 
 def opened_later(element: heads.Element) -> bool:
-    """Say whether `element` is a dialog or a popover or stands in one, shown only once opened."""
+    """Say whether `element` is shown only once something is opened.
+
+    It is where it is, or stands in, a dialog written shut or a popover the page
+    doesn't show: one written open, or shown by its own style, is there as the page
+    loads, and what it holds takes focus then.
+    """
     held: heads.Element | None = element
     while held is not None:
-        if held.tag == "dialog" or "popover" in held.attributes:
+        shut = held.tag == "dialog" and "open" not in held.attributes
+        if shut or ("popover" in held.attributes and held.hides()):
             return True
         held = held.parent
     return False
@@ -75,9 +81,11 @@ def stray_faults(page: heads.Element) -> list[str]:
 def list_faults(markup: str) -> list[str]:
     """Say what `markup` must change for its list of keys alone to ask for focus, or nothing."""
     page = heads.read(markup)
+    # What a template keeps is no part of the page until a script copies it in, so a list
+    # there isn't the page's.
     lists = [
         element
-        for element in page.every()
+        for element in page.written()
         if element.tag == "dialog" and element.attributes.get("id") == "keys"
     ]
     asks = (
