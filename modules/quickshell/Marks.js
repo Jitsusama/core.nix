@@ -48,6 +48,16 @@ function heldAs(thing, rows, ledged) {
     });
 }
 
+// How far up a thing is first drawn, from the marks that `stood` before
+// it (settled's): 0, behind the windows' edge, for one that came true by
+// itself and has just come, which rises from there since a rise says
+// something came; 1, where it stands, for any other. What Joel's keys
+// turned on stands at once, so a recording's first frame holds its
+// screen whole, and one that already stood is drawn where it was.
+function risen(stood, thing) {
+    return thing.arrives === true && !stood.includes(thing.mark) ? 0 : 1;
+}
+
 // Of `things` as { kind, hushed, drawn }, those that stand as nothing at
 // the top of the screen, `pictured` saying whether the theme draws a mark
 // as a made thing and `ledged` whether letters are laid: the launcher's

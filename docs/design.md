@@ -1043,10 +1043,13 @@ puppy moves are the cat's, below.
 What comes, comes at once, whether he's typing or not (Joel, 2026-12-14:
 "I really don't want my typing stopping anything"). A letter, the puppy
 and a thing in the corner each come as soon as they're true, none waits
-for his keys to go, and nothing at the top of the screen hears them. What
-still waits there waits on something else: a thing lingers once it's
-gone, one is held back for its card, and a letter lies where the cat
-sits.
+for his keys to go, and the margin hears none of them. What still waits
+there waits on something other than his typing: a thing lingers once
+it's gone, a thing or a letter is held back while its program's card is
+up, a letter lies where the cat sits, once she sits, the puppy comes
+once its visit at play ends, and where she's on no screen the corner's
+letter stands once she's been gone two seconds. The cat herself still
+hears his keys, for her play.
 
 The corner's things are pixel art, drawn 24 pixels square by the theme
 (`modules/theme/things.nix`) and stood in the animals' square of 32, as
@@ -1258,8 +1261,8 @@ a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
 want to disable the animals playing"): nothing she plays with lands on a
 letter, and the puppy's visit at play waits while the puppy is on duty,
 since there is one puppy. The margin says both as soon as they're true
-and the ledge waits on her seat alone, so a letter comes up as he types
-too. On an empty workspace, where she sits on
+and the ledge waits on her seat, never on his typing, so a letter comes
+up as he types too. On an empty workspace, where she sits on
 the screen's floor, they lie beside her there, up from below the screen's
 own edge, since what needs him needs him with nothing open. Where she's
 gone, in fullscreen, the overview or a shared screen, they're gone with
