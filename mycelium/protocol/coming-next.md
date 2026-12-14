@@ -30,3 +30,10 @@ Each lands behind a seam above, or as a seam of its own:
   rule that writes which cells it would end and why, and ends none,
   read from what a cell's own machine keeps
   ([Ending an Idle Cell](coming-next/ending-an-idle-cell.md#ending-an-idle-cell)).
+- **A session's agent:** an agent draws its own screen on a terminal
+  a hold keeps, and whatever shows a session joins that terminal;
+  next, an agent with no screen, which takes lines and says lines,
+  kept by its node and asked only through it, in words that are
+  mycelium's own, so an agent is swapped by changing one adapter
+  ([A Session's
+  Agent](coming-next/a-sessions-agent.md#a-sessions-agent)).

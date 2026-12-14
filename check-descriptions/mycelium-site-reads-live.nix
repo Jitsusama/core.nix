@@ -84,19 +84,32 @@
   its budget of files, bytes and elements, both visits reaching only the sites' server and the
   second answered unchanged, and nothing logged; and the same page beside that fleet, its 131
   cells named in a long line and fifty machines named in 37 characters, measured as it is
-  laid out: at 1728, 1280 and 1024 px each row of the list one line a target tall, taller only by a
-  second line of what it asks, its mark on its first line and its age on one edge, what a row at
-  rest asks of him at the reading size, upright and in the ink of who must act as the theme's own
-  word draws it, on two lines at the most, at a laptop's window, the narrowest desk's and a
-  phone's in both looks, a cell's row inside an opened machine asking in that ink too while a
-  quiet row inside keeps the soft, a quiet row's note small and aside, the list the window wide
-  to 72 rem from the
-  title's edge, a name or a phrase too long cut by the layout, each cut shown by what draws it,
-  and whole once its row is open, a row opened low in the window scrolled into it whole, its last
-  line inside the window and its own line not scrolled out,
-  no row moving as the keys walk, a fold set apart from the rows above it, a machine's row its
-  name whole and only its trouble, its figures its facts once open, a phone's row its name over its
-  phrase, each one line but what it asks, and a cell opened there one-line rows inside the list; a
+  laid out: at 1728, 1280 and 1024 px, his own 1260 and a phone's 390, the outline read as the map
+  is, marks first: every mark, every first letter and every age each on one line, to a pixel, the
+  list from the title's edge to a measure of 46 rem, at rest and with each group open; a cell that
+  needs him one entry read down, its mark ringed in the ink of who must act, its name whole on a
+  line at a desk and wrapped to a second on a phone before any is cut, what it asks under it,
+  smaller and lighter than its name, upright, in the words' ink, on two lines at the most, and its
+  age small, in the mono, on its name's first line, in both looks; no name cut while it could wrap
+  and none inside a word, whole one step in; every name and sentence in the reading face, in the
+  case it was written in, the mono for an age, a machine's name and what a cell spent, a group's
+  name in the italic the head sets its turn in; on each group's line a mark for each of its cells,
+  in the order it lists them, drawn by how each stands, on one line a pitch apart, those with no
+  room counted, the marks and the count coming to the cells it says; a mark named beside it only
+  while the pointer is on it, ringed, the cursor on its group's line, after it or before it and
+  never past the window; a press on a mark opening its cell alone under its group's line, Escape
+  shutting it and then letting it go, and in an open group where it is listed; Tab on a group's
+  line going to its marks, the arrows, h, l, Home and End stepping them, Return opening one, and
+  Escape, Shift and Tab or any key of the page's giving the keys back, a reading that writes the
+  outline again leaving the keys on their mark; a machine's name small, in
+  the mono and the soft ink, eight characters wide, cut at its start, whole to a screen reader
+  and where it is rested on, and whole once its row is open, its row leading with its trouble and
+  opening to its facts; no row moving as the keys walk; one rhythm between entries and a wider
+  one before the groups and the two quiet rows; a cell's row inside an opened machine asking under
+  its name while the list's own rows step back into the quiet ink; no chevron, no box and no band
+  drawn, each row a tree's item heard as it was and each mark a link named as its mark on the map
+  is; a row opened low in the window scrolled into it whole, its last
+  line inside the window and its own line not scrolled out; a
   cell opened in the list and on the map, at those three windows in both looks, in the order of the
   eye: its name whole, wider than half the cell and one size in both places, what it asks no
   smaller than the reading size nor than any line said aside, upright and whole, its ways out
@@ -135,9 +148,9 @@
   aside parted by the page's dot, each as wide as the words it shows, in the list and on the
   map; a row's name, what it asks, a plan's title and what a cell is for each made of words a
   line hides whole wherever one is cut, measured as laid out, the last word shown ending in no
-  stop; a receptor's cell that asks and one stuck each saying so in its ink, on two lines at
-  the most; a row's name ending a mark's column short of what the
-  row says; on a phone a place broken between its repository and its tree and nowhere else;
+  stop, a phone's rows of an opened group among them; a receptor's cell that asks and one stuck
+  each saying so under its name, in the words' ink, on two lines at the most; on a phone a place
+  broken between its repository and its tree and nowhere else;
   and on the fleet as told, walked closer by key about four of its cells at two desks, no
   name going while its mark is in view and each step ending with the keys' mark in sight,
   stepping out of a cell showing the names he left each where it stood, every cell that needs

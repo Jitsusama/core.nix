@@ -1,23 +1,31 @@
-/* The same cells as a list, for the keys, a screen reader and a phone: one
-   grid the window wide, to a measure of 72 rem, set from the page's edge as
-   the title is. A row is one line, a target tall: its mark, its name, what
-   it says, and how long ago, each in a column every row shares. Of what the
-   marks and the ages leave, a name has five parts in eleven and what the
-   row says the rest: about 30 rem of 72 at a desk, and 25 where a window
-   of 1024 px leaves the list 61. What doesn't fit its column is cut by
-   the layout at a word's end (rows.css's .w), and is whole one step in.
-   Between a name and what its row says stands a mark's column again, so
-   a name cut at its column's end never runs into what follows. A row that
-   asks something of him says it to be read, on two lines where it takes
-   them, so it is the taller for it; and an opened cell leads with its
-   name, whole across the row, and says what it asks under it. What a cell
-   opens to is rows.css's. Loaded after it. */
+/* The same cells as a list, read as the map is: marks first, words few
+   and light. One measure, the redrawn pages' own 46 rem, set from the
+   page's edge as the title is, and one grid down it: every mark on one
+   line, every first letter on the next, a machine's name ending on a
+   third and every age on the measure's far edge.
+
+   A cell that needs him is one entry, stacked: the map's own mark for it,
+   ringed in the ink of who must act; its title whole, on two lines before
+   it is ever cut; under it, lighter and smaller, what it asks, on two at
+   the most; and its age on the title's first line. The ring wears the
+   colour and the words none. A group is one line: its name, how many
+   cells it stands for, and a mark for each, drawn as the map draws it
+   (strip.ts), with no chevron, since every row here opens. Opened, it
+   lists its cells a line each: mark, title, the machine it is on, quiet
+   and cut to its end, and its age. The realm's balance and what was spent
+   are the two quiet rows that end it. What a cell opens to is rows.css's.
+   Loaded after it. */
 
 .ol {
+  /* How wide an age's column is, a group's name's and its count's. */
+  --age: 4ch;
+  --head: 7rem;
+  --count: 2.5rem;
+  /* How far a group's marks stand apart, middle to middle. */
+  --pitch: 12px;
+
   position: relative;
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 5fr) minmax(0, 6fr) auto;
-  max-inline-size: 72rem;
+  max-inline-size: 46rem;
   padding-block: var(--mark) var(--groups);
 }
 
@@ -25,26 +33,10 @@
   outline: none;
 }
 
-/* Each row takes the list's own columns, and so does what it holds once
-   open, a column in: a row inside stands on the names' edge, and says what
-   it says in the same column as every row above it, so the whole list is
-   read down one grid. */
-.node,
-.ol :is(.line, .kid, .in, .deep) {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: inherit;
-}
-
-@supports (grid-template-columns: subgrid) {
-  .node,
-  .ol :is(.line, .kid, .in, .deep) {
-    grid-template-columns: subgrid;
-  }
-}
-
+/* What a row holds once open stands a column in, on the names' edge, and
+   a level inside that a mark's column further. */
 .ol .in {
-  grid-column: 2 / -1;
+  margin-inline-start: 2rem;
   padding-block-end: var(--items);
 }
 
@@ -53,55 +45,26 @@
   padding-inline-start: var(--mark-column);
 }
 
-.ol :is(.in, .deep) > :is(.ask, .for, .aside, .fact, .ways) {
-  grid-column: 1 / -1;
-}
-
-/* A row inside: its mark where a name starts and its words a mark's width
-   in, both in the names' column, then what it says in the phrases'. Its
-   words' room is inside it, as a row's is (below). */
-.ol .kid {
-  --row: 2.25rem;
-
-  align-content: start;
-  max-inline-size: none;
-  padding-block: calc((var(--row) - 1lh) / 2);
-  line-height: 1.4;
-}
-
-.ol .kid:is(.document, .more) {
-  --row: var(--aside-row);
-
-  line-height: 1.5;
-}
-
-.ol .kid > :is(.g, .name, .what) {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.ol .kid > :is(.name, .what) {
-  padding-inline-start: var(--mark-column);
-}
-
-.ol .kid > .says {
-  grid-column: 2;
-  justify-self: start;
-}
-
-/* A row's line is pressed whole, and draws no box. Its room is inside it:
-   a line of words is a target tall (--row), its words in the middle, and a
-   row that takes a second line, as one that asks may, is taller by that
-   line and no more, so two rows' words stand as far apart whatever each
+/* ---- A row's line. It is pressed whole, and draws no box. Every line is
+   the one grid: the marks' column, the words', the machines' and the
+   ages', the last two as wide as what they hold, which is set to one
+   width, so each ends on one edge down the list. A line's room is inside
+   it: a line of words is a target tall (--row), its words in the middle,
+   and one that wraps or says something under its name is taller by those
+   lines and no more, so two rows' words stand as far apart whatever each
    holds. Nothing in that depends on where the cursor is, so nothing moves
-   as it walks. The first line stands where a lone one does, which is where
-   the sprig stands beside it. */
-.ol .line {
+   as it walks. ---- */
+
+.ol .node > :is(.line, .kid) {
   --row: var(--target);
 
   position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) max-content max-content;
   align-content: start;
   align-items: baseline;
+  inline-size: 100%;
+  max-inline-size: none;
   min-block-size: var(--row);
   margin: 0;
   padding: calc((var(--row) - 1lh) / 2) 0;
@@ -116,18 +79,31 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.ol :is(.name, .says) {
-  overflow: hidden;
-  min-inline-size: 0;
-  margin-inline-end: var(--items);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+/* A row inside: its mark on the names' edge and its words a mark's column
+   in, in a line no taller than its words ask. */
+.ol .node > .kid {
+  --row: 2.25rem;
+
+  grid-template-columns: var(--mark-column) minmax(0, 1fr) max-content max-content;
 }
 
-/* A name is the serif at the body's step, so a line holds one; what the
-   row says is the italic a step under it, and its age ends on the list's
-   far edge with every other. */
-.ol .name {
+/* A group, and the two quiet rows that end the list, say what they say
+   on one more edge, a name's room in. */
+.ol :is(.fold, .balance, .spend) > .line {
+  grid-template-columns: 2rem var(--head) minmax(0, 1fr) max-content;
+}
+
+.ol .node > :is(.line, .kid) > .g {
+  grid-area: 1 / 1;
+}
+
+/* A name is the serif at the body's step, in the page's reading face, as
+   every name and sentence of the list is: one voice. It wraps where its
+   line ends and is cut only at the end of its second line, at a word's
+   end (rows.css's .wrap). */
+.ol .node > :is(.line, .kid) > .name {
+  grid-area: 1 / 2;
+  min-inline-size: 0;
   font-family: var(--serif);
   font-weight: 480;
   font-size: var(--step-body);
@@ -135,78 +111,318 @@
     "SOFT" 100,
     "WONK" 0;
   color: var(--strong);
+  overflow-wrap: anywhere;
 }
 
-/* A machine's or a builder's name is an identifier: the mono, a little
-   under the names' size, so one of 37 characters stands whole in the
-   names' column down to a window of 1024 px. */
-.ol .name.code {
-  font-family: var(--mono);
-  font-size: 0.875em;
-  font-weight: 400;
-}
-
-/* A name ends a mark's column short of what its row says, as it starts a
-   mark's column in: two runs of words a letter's room apart read as one. */
-.ol .line > .name {
-  margin-inline-end: 2rem;
-}
-
-.ol :is(.line, .kid) > .says {
+/* What a row says, small unless it is told otherwise below. */
+.ol .node > :is(.line, .kid) > .says {
+  grid-area: 1 / 2;
+  min-inline-size: 0;
   font-size: var(--step-small);
 }
 
-.ol :is(.line, .kid) > .when {
+/* An age is small, in the mono's figures, which are one width, on its
+   name's first line: it ends on the measure's far edge with every other,
+   in a column as wide as the longest of them. */
+.ol .node > :is(.line, .kid) > .when {
+  grid-area: 1 / 4;
+  box-sizing: content-box;
+  min-inline-size: var(--age);
+  padding-inline-start: var(--items);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A machine's name is quiet and short: the mono, small, in the soft ink,
+   eight characters wide. Where it is longer its end shows, which tells
+   one machine from the next: the line is set from the right, so the
+   layout cuts it at its start (rows.ts sets the name apart from that
+   direction, and says it whole where it is rested on). It ends where the
+   ages' column begins, on every row. */
+.ol .node > :is(.line, .kid) > .on,
+.ol .node > .line > .name.code {
+  grid-area: 1 / 3;
+  overflow: hidden;
+  max-inline-size: 8ch;
+  /* Set from the right, its end is its left side: the room before it. */
+  margin-inline-end: var(--items);
+  direction: rtl;
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* A machine's or a builder's own row has no age: its name ends where an
+   age would, on the measure's far edge. */
+.ol .node > .line > .name.code {
+  grid-column: 3 / 5;
   justify-self: end;
 }
 
-/* Where the reader is: the row's name in the page's colour and the sprig in the margin. */
-.here > :is(.line, .kid) .name {
-  color: var(--tint);
+.ol .node > :is(.line, .kid) > .name:has(> .wrap) {
+  overflow: hidden;
 }
 
-/* A row that asks something of him, or tells of trouble, says it to be
-   read and not aside: at the reading size, upright, in the ink of who must
-   act, on two lines where one can't hold it, and only then cut. A quiet
-   row's note stays small and italic. The ink is said here as well as
-   where every phrase is set (rows.css), since a row inside a thing open
-   says its phrase in the soft ink, and a cell that asks inside an opened
-   machine asks no more softly than one in the list. */
-.ol .says:is(.asks, .alert) {
+/* A cell that asks nothing is named lighter, in the words' ink: the eye
+   meets the ones that need him first. */
+.ol .cell:not(.needs) > :is(.line, .kid) > .name {
+  font-weight: 400;
+  color: var(--text);
+}
+
+/* A group's name, and a quiet row's: the serif's italic, sentence case,
+   as the head sets its turn. */
+.ol .node:is(.fold, .balance, .spend) > .line > .name {
+  font-style: italic;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* The row that counts the rest of a long list is one more row of that
+   list, said aside. */
+.ol .node.more > .line > .name {
+  grid-column: 2 / 5;
+  color: var(--muted);
+}
+
+/* A machine or a builder in trouble says what is wrong where a name
+   stands, in the reading face and the words' ink, and its mark wears the
+   alert's, as an uneven balance's does: the page's own words, never cut. */
+.ol .node:is(.machine, .builder) > .line > .says {
   font-size: var(--step-body);
   font-style: normal;
+  color: var(--text);
+}
+
+.ol .needs:not(.cell) > .line .mk {
+  stroke: var(--alert);
+}
+
+/* What a cell spent, in a row of what was spent today: a figure, so it
+   is in the mono and ends on the far edge with every other. */
+.ol .node > .kid > .says:not(.sr, .asks, .alert) {
+  grid-area: 1 / 3 / 2 / 5;
+  padding-inline-start: var(--items);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-style: normal;
+  text-align: end;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* A group's count, and a quiet row's sentence, small and aside. */
+.ol .node:is(.fold, .balance, .spend) > .line > .says {
+  grid-area: 1 / 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.ol .fold > .line .n {
+  font-family: var(--mono);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What a cell asks, or that it is stuck, is said under its name: lighter
+   and smaller, upright since it is read, in the words' ink, on two lines
+   at the most (rows.css's .wrap). The mark's ring says who must act, so
+   the words wear no colour. A cell's row inside a thing open, as one a
+   receptor fed, says it so too. */
+.ol .in .kid.cell > .says:is(.asks, .alert),
+.ol .node.cell > :is(.line, .kid) > .says:is(.asks, .alert) {
+  grid-area: 2 / 2 / 3 / 4;
+  justify-self: start;
+  overflow: hidden;
+  font-size: calc((var(--step-small) + var(--step-body)) / 2);
+  font-style: normal;
+  line-height: 1.4;
   white-space: normal;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
-.ol .says.asks {
-  color: var(--asks-words);
+/* ---- A group's cells as marks, on its line after its count: a mark a
+   cell, in the order the group lists them, drawn as the map draws its
+   own, by the same roles: filled at work, a ring where it waits, faint
+   where it talks with no one, a square for a receptor, and ringed in the
+   ink of who must act where it needs him. The strip lies over the group's
+   line and takes no press but on a mark, so the line is pressed beside
+   them. A mark is the cell: a press opens it (strip.ts). What the line
+   has no room for is hidden and counted at the strip's end. ---- */
+
+.ol .fold:not(.more) {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
 }
 
-.ol .says.alert {
-  color: var(--alert-words);
+.ol .fold:not(.more) > .line {
+  grid-area: 1 / 1 / 2 / 3;
 }
 
-/* One step in, what the layout cut is whole: an opened row sets its name
-   and what it says in as many lines as they take, each in its own column,
-   its first line where it stood. A fold holds nothing and stays a line. */
-.node.open:not(.fold) > :is(.line, .kid) > :is(.name, .says) {
-  display: block;
+.ol .cells {
+  grid-area: 1 / 2;
+  z-index: 1;
+  display: flex;
+  align-self: start;
+  overflow: hidden;
+  block-size: 1lh;
+  margin-block-start: calc((var(--target) - 1lh) / 2);
+  margin-inline: calc(var(--head) + var(--count)) calc(var(--age) + var(--items));
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.ol .cells a {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--pitch);
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* A mark's own shape: a ring, in the strong ink. */
+.ol .cells a::before {
+  content: "";
+  box-sizing: border-box;
+  inline-size: 7px;
+  block-size: 7px;
+  border: 1.25px solid var(--strong);
+  border-radius: 50%;
+}
+
+/* At work it is filled: the ink cut to a disc by a mask, as the cursor's
+   sprig is cut, so it is a mark drawn and no fill a link wears. */
+.ol .cells .moving::before {
+  background: var(--strong);
+}
+
+@supports (mask: none) {
+  .ol .cells .moving::before {
+    border: 0;
+    border-radius: 0;
+    mask: radial-gradient(circle closest-side, black calc(100% - 0.5px), transparent);
+  }
+}
+
+.ol .cells .silent::before {
+  border: 1px solid var(--muted);
+  opacity: 0.55;
+}
+
+.ol .cells .receptor::before {
+  border-color: var(--gold);
+  border-radius: 1.2px;
+}
+
+/* The ring round a mark: of who must act, where its cell needs him or is
+   stuck; and round the one the pointer or the keys are on, as the map
+   rings the mark it is on, in the page's colour under the pointer and in
+   the focus' own where the keys hold it. */
+.ol .cells :is(.asks, .alert, a:hover, a:focus-visible)::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inline-size: var(--pitch);
+  block-size: var(--pitch);
+  border: 1.5px solid var(--person);
+  border-radius: 50%;
+}
+
+.ol .cells .alert::after {
+  border-color: var(--alert);
+}
+
+.ol .cells a:hover::after {
+  border-color: var(--tint);
+}
+
+.ol .cells a:focus-visible::after {
+  border-color: var(--accent);
+}
+
+/* How many more the group stands for than its line has room to draw: a
+   figure, small, in the mono. */
+.ol .cells .rest {
+  flex: none;
+  align-self: center;
+  padding-inline-start: var(--mark);
+  font: var(--step-small) / 1 var(--mono);
+  color: var(--muted);
+}
+
+.ol .cells [hidden] {
+  display: none;
+}
+
+/* The name of the mark he is on, beside it and only while he is (strip.ts
+   places it): in the page's colour, as the map says the name the keys are
+   on, on the ground's own colour, so the marks it lies over give way to
+   it as names on the map give way to the keys' own. */
+.beside {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  padding-inline: var(--mark);
+  background: var(--background);
+  font: 500 var(--step-body) / 1.4 var(--serif);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1;
+  white-space: nowrap;
+  color: var(--tint-words);
+  pointer-events: none;
+}
+
+.beside[hidden] {
+  display: none;
+}
+
+/* ---- One rhythm between entries, and a wider one between the three
+   things the list holds: what needs him, the groups, and the two quiet
+   rows; and before a group that follows the cells another lists. ---- */
+
+.ol .node + .balance,
+.ol .more + .fold:not(.more),
+.ol .node:not(.fold) + .fold:not(.more) {
+  margin-block-start: var(--groups);
+}
+
+/* ---- A row that is open. One step in, what the layout cut is whole: an
+   opened machine's name stands under what its row says, whole. A fold
+   holds nothing and stays a line. ---- */
+
+.ol .node.open > .line > .name.code {
+  grid-area: 2 / 2 / 3 / 5;
+  justify-self: start;
+  max-inline-size: none;
+  margin: 0;
+  direction: ltr;
   white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 /* An opened cell leads with its name: whole, across the row to a title's
-   measure and not the names' column, a step larger than a row's and
-   heavier, since it heads all the cell holds. What it asks is said under
-   it (rows.css's .ask), so its own line is its name and its age. The line
-   is set at the name's size, so its mark and the sprig stand on the name's
-   first line still, in the middle of the row it was. */
-.node.whole > :is(.line, .kid) {
+   measure, a step larger than a row's and heavier, since it heads all the
+   cell holds. What it asks is said under it (rows.css's .ask), so its own
+   line is its name and its age. The line is set at the name's size, so
+   its mark and the sprig stand on the name's first line still, in the
+   middle of the row it was. */
+.ol .node.whole > :is(.line, .kid) {
   font-size: var(--step-large);
 }
 
-.node.whole > :is(.line, .kid) > .name {
+.ol .node.whole > :is(.line, .kid) > .name {
+  grid-column: 2 / 4;
   max-inline-size: 40em;
   font-size: 1em;
   font-weight: 520;
@@ -218,49 +434,43 @@
 /* One longer than its measure wraps as a title does, its lines alike, so
    no last word stands alone under it. */
 @supports (text-wrap: balance) {
-  .node.whole > :is(.line, .kid) > .name {
+  .ol .node.whole > :is(.line, .kid) > .name {
     text-wrap: balance;
   }
 }
 
-.node.whole > .line > .name {
-  grid-column: 2 / 4;
-}
-
-.node.whole > .kid > .name {
-  grid-column: 1 / 3;
-}
-
-/* A fold is a quiet heading for the cells it stands for, not one more cell:
-   the theme's label, a group's name, small, tracked and in capitals the
-   sheet sets, so a screen reader and a copy still read its words; room
-   above the first; and its count said beside it as any row says its
-   phrase. Its mark turns down once it is open. The row that counts the
-   rest of a long list is one more row of that list, said aside, and so are
-   the two closed rows at the list's end. */
-.ol :is(.more, .balance, .spend) > .line .name {
-  font-style: italic;
-  font-weight: 400;
-}
-
-.ol .fold:not(.more) > .line .name {
-  font-family: var(--label-face);
-  font-feature-settings: var(--mono-features), "case";
+.ol .node.whole > :is(.line, .kid) > .when {
   font-size: var(--step-small);
-  font-variation-settings: normal;
-  font-weight: var(--label-weight);
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
-  color: var(--label-colour);
 }
 
-.ol .more + .fold:not(.more),
-.ol .node:not(.fold) + .fold:not(.more) {
-  margin-block-start: var(--items);
+.ol .node.whole:not(.here) > :is(.line, .kid) > .name {
+  color: var(--strong);
 }
 
-.ol .fold.open > .line .mk {
-  rotate: 90deg;
+/* ---- Where the reader is: the row's name in the page's colour and the
+   sprig in the margin; a machine's or a builder's row leads with what it
+   says, so there that wears it. Once something is open, what isn't on the
+   way to it steps back: its words into the quiet role, which still reads,
+   and its marks to 45%, since a word faded by opacity falls under the
+   contrast every word here keeps. A fold holds nothing, so an opened one
+   is never on the way: it steps back with the rows it stands for. ---- */
+
+.ol.has-open > .node:is(.fold, :not(.open)) > .cells,
+.ol.has-open > .node:is(.fold, :not(.open)) > .line > .g {
+  opacity: 0.45;
+}
+
+.ol.has-open > .node:is(.fold, :not(.open)) > .line > :is(.says, .when) {
+  color: var(--muted);
+}
+
+.ol .node.here > :is(.line, .kid) > .name:not(.code),
+.ol .node.here > .line > .name.code ~ .says {
+  color: var(--tint);
+}
+
+.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line > .name {
+  color: var(--muted);
 }
 
 /* The sprig is the kit's drawing, a file beside its sheets, cut out of the
@@ -299,79 +509,75 @@
   }
 }
 
-/* Once something is open, what isn't on the way to it steps back: its words
-   into the quiet role, which still reads, and its mark to 45%, since a word
-   faded by opacity falls under the contrast every word here keeps. A fold
-   holds nothing, so an opened one is never on the way: it steps back with
-   the rows it stands for. */
-.ol.has-open > .node:is(.fold, :not(.open)) > .line :is(.says, .when),
-.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line .name {
-  color: var(--muted);
-}
-
-.ol.has-open > .node:is(.fold, :not(.open)) > .line .g {
-  opacity: 0.45;
-}
-
-/* ---- A window under 1024 px, a phone's among them: a row is its name,
-   then what it says under it, each still cut to one line, its mark on the
-   first and its age at that line's end. ---- */
-
-@media (max-width: 63.98rem) {
-  .ol {
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
-  }
-
-  .ol .line {
-    padding-block: var(--tie);
-  }
-
-  .ol :is(.name, .says) {
-    margin-inline-end: 0;
-  }
-
-  .ol .line > .says {
-    grid-column: 2 / -1;
-    grid-row: 2;
-  }
-
-  .ol .kid > .says {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    padding-inline-start: var(--mark-column);
-  }
-
-  .ol .line > .name {
-    margin-inline-end: var(--items);
-  }
-
-  /* An opened cell's name has the names' column whole, its age beside it. */
-  .node.whole > .line > .name {
-    grid-column: 2;
-  }
-
-  .node.whole > .kid > .name {
-    grid-column: 1;
-  }
-
-  .here > :is(.line, .kid)::before {
-    inset-block-start: calc(var(--tie) + 0.5lh);
-    inset-inline-start: -1.25rem;
-    inline-size: 1rem;
-  }
-}
-
-/* ---- A phone: an opened cell's name at the size it has hung from its
-   cell on the map (rows.css), and as there two lines at the most. ---- */
+/* ---- A phone: the same grid, a column fewer. A cell's machine goes
+   under its age, the two ending on the one edge, so a title has the
+   line's room and every row of a group is two lines tall; an opened
+   cell's name is the size it has hung from its cell on the map
+   (rows.css), and as there two lines at the most. ---- */
 
 @media (max-width: 40rem) {
-  .node.whole > :is(.line, .kid) {
+  .ol {
+    --head: 5.5rem;
+    --count: 2rem;
+  }
+
+  .ol .node > :is(.line, .kid) {
+    grid-template-columns: 2rem minmax(0, 1fr) max-content;
+    padding-block: var(--mark);
+  }
+
+  .ol .node > .kid {
+    grid-template-columns: var(--mark-column) minmax(0, 1fr) max-content;
+  }
+
+  .ol :is(.fold, .balance, .spend) > .line {
+    grid-template-columns: 2rem var(--head) minmax(0, 1fr) max-content;
+  }
+
+  .ol .node > :is(.line, .kid) > .when {
+    grid-area: 1 / 3;
+  }
+
+  .ol .node > :is(.line, .kid) > .on {
+    grid-area: 2 / 3;
+    justify-self: end;
+  }
+
+  .ol .node > :is(.line, .kid) > .name:has(~ .on) {
+    grid-row: 1 / 3;
+  }
+
+  .ol .node > .line > .name.code {
+    grid-area: 1 / 3;
+  }
+
+  .ol .node > .kid > .says:not(.sr, .asks, .alert) {
+    grid-area: 1 / 3;
+  }
+
+  .ol .node:is(.fold, .balance, .spend) > .line > .when {
+    grid-area: 1 / 4;
+  }
+
+  .ol .cells {
+    margin-block-start: var(--mark);
+  }
+
+  .ol .node.whole > :is(.line, .kid) {
     font-size: calc((var(--step-body) + var(--step-large)) / 2);
   }
 
-  .node.whole > :is(.line, .kid) > .name {
+  .ol .node.whole > :is(.line, .kid) > .name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    overflow: hidden;
+    grid-column: 2;
+  }
+
+  .here > :is(.line, .kid)::before {
+    inset-block-start: calc(var(--mark) + 0.5lh);
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
   }
 }

@@ -15,15 +15,16 @@
 //! on eero's list but stops answering, as Joel's Q70C does in standby, so
 //! a remembered TV's silence isn't the source failing either.
 //!
-//! Only that page is read here, without pairing: keys are pressed by
-//! the command (television/), and what it's playing, its volume and its
-//! input are said only through Samsung's cloud.
+//! Only that page is read here, without pairing: the app on screen is
+//! asked by the daemon of a TV that says it's on (television/apps.rs),
+//! keys are pressed by the command (television/), and what it's playing,
+//! its volume and its input are said only through Samsung's cloud.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use crate::model::{Source, SourceState, Television};
+use crate::model::{ScreenApp, Source, SourceState, Television};
 
 /// The source's name, and the key its answer sits under in `detail`.
 pub const NAME: &str = "samsung";
@@ -81,6 +82,11 @@ pub struct Asked {
     pub mac: String,
     pub reply: Reply,
     pub earlier: Option<Answer>,
+    /// The address it was asked at; none where it couldn't be asked.
+    pub address: Option<String>,
+    /// The app on its screen this minute, where it answered on and the
+    /// daemon asked it which.
+    pub app: Option<ScreenApp>,
 }
 
 /// Where a Samsung TV says what it is.
@@ -170,6 +176,8 @@ pub fn ask<E>(
                 earlier: Some(earlier.clone()),
                 mac: mac.to_owned(),
                 reply: Reply::Silent("eero lists it without an address to ask it at".to_owned()),
+                address: None,
+                app: None,
             }),
         }
     }
@@ -177,7 +185,10 @@ pub fn ask<E>(
         .into_iter()
         .map(|(mac, address)| {
             let reply = read(&address);
-            remember(tvs, mac, reply)
+            Asked {
+                address: Some(address),
+                ..remember(tvs, mac, reply)
+            }
         })
         .chain(unaskable)
         .collect()
@@ -208,6 +219,8 @@ fn remember(heard: &mut Heard, mac: String, reply: Reply) -> Asked {
         earlier: heard.get(&mac).cloned(),
         mac,
         reply,
+        address: None,
+        app: None,
     }
 }
 
@@ -244,7 +257,13 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
         match (heard, one.earlier) {
             (Ok(tv), _) => {
                 answering = true;
-                found.push(tv);
+                found.push(Found {
+                    television: Television {
+                        app: one.app,
+                        ..tv.television
+                    },
+                    ..tv
+                });
             }
             (Err(why), Some(earlier)) => {
                 if let Ok(tv) = television(one.mac, &earlier) {
@@ -256,6 +275,7 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
                         television: Television {
                             power: None,
                             answering: false,
+                            app: None,
                         },
                         detail: None,
                         ..tv
@@ -335,6 +355,7 @@ fn television(mac: String, answer: &str) -> Result<Found, String> {
         television: Television {
             power,
             answering: true,
+            app: None,
         },
         detail: Some(Value::Object(detail)),
     })

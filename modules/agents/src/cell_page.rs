@@ -1,0 +1,773 @@
+//! One cell's page, the place `cell/<ADDRESS>`: the same parts the
+//! whole has, at the level of one cell (Standing, Work, Cells,
+//! Networks, its Machine, AI Spend, Footprint, Landed), each a `part`
+//! row with its figures under it by `parent`; then what names it; then
+//! its acts as rows. Every figure has a steady id, so the shell keeps
+//! his place as the figures move.
+//!
+//! A row holds its place whatever it has to say: a figure with nothing
+//! to say says "none", and one nothing reads yet says "…", so the page
+//! never reflows as a source comes or goes. A time is served as the
+//! time itself, which the shell words by its own clock.
+//!
+//! Beside the rows it makes the cell's drawer (`drawer:cell:<ADDRESS>`)
+//! from the session's drawer as today's rows make it, so what gives way
+//! to an ask and what its prose is are judged once.
+
+use ready_rows::time::{self, Form};
+use serde_json::{Value, json};
+
+use crate::realm::{Cell, Realm};
+use crate::row::Words;
+use crate::session::{self, Session};
+use crate::standing::Standing;
+use crate::tally::Tally;
+use crate::{cell_row, cells_place, clock, drawer, figures, mission, ready, surveyed};
+
+/// The first part of the place's name, ahead of the cell's address.
+pub const PLACE: &str = "cell";
+
+/// The start of a cell's drawer's key, ahead of its address.
+pub const DRAWER: &str = "drawer:cell:";
+
+/// The acts of a cell that its page lists as rows: all but those that
+/// only step about the page itself.
+const NOT_ROWS: [&str; 3] = ["verb:agent:answer", "verb:details", "verb:more"];
+
+/// What a figure says: words, a time, nothing, or that nothing reads it
+/// yet.
+enum Says {
+    Words(String),
+    At(i64, Form),
+    Unread,
+}
+
+impl Says {
+    /// Words where there are some, else that there's nothing to say.
+    fn words(said: impl Into<String>) -> Self {
+        Self::Words(said.into())
+    }
+}
+
+/// A page being made: the realm, the cell and the place's name.
+struct Page<'r, 'a> {
+    realm: &'r Realm<'a>,
+    cell: &'r Cell<'a>,
+    place: String,
+}
+
+impl<'a> Page<'_, 'a> {
+    fn words(&self) -> &Words {
+        &self.realm.inputs.words
+    }
+
+    fn session(&self) -> Session<'a> {
+        self.cell.session
+    }
+
+    fn presence(&self) -> &'a Value {
+        self.session().presence().unwrap_or(&Value::Null)
+    }
+
+    fn key(&self, id: &str) -> String {
+        ready::key(&self.place, id)
+    }
+
+    /// A part's row: `word` names it and marks it, under `agents`.
+    fn part(&self, id: &str, word: &str, side: Vec<Value>) -> Value {
+        let words = self.words();
+        json!({
+            "key": self.key(id),
+            "place": self.place,
+            "kind": "part",
+            "name": words.names.word(word),
+            "depth": 0,
+            "glyph": words.part_glyphs.word(word),
+            "hue": "program",
+            "side": Value::Array(side),
+            "acts": [{"key": "verb:more", "step": "rows"}],
+        })
+    }
+
+    /// A figure's row under the part `parent`, or under none: `word`
+    /// names it, under `agents`. Return copies what it says.
+    fn figure(&self, parent: Option<&str>, id: &str, word: &str, says: Says) -> Value {
+        let words = self.words();
+        let (side, copy) = match says {
+            Says::Words(said) if said.is_empty() => {
+                let none = words.agents.word("none");
+                (json!({ "said": none }), Some(json!(none)))
+            }
+            Says::Words(said) => (json!({ "said": said }), Some(json!(said))),
+            Says::At(at, form) => (time::at(at, form), Some(time::at(at, form))),
+            Says::Unread => (json!({"said": words.agents.word("unread")}), None),
+        };
+        let acts: Vec<Value> = copy
+            .into_iter()
+            .map(|copy| json!({"key": "verb:copy", "copy": copy}))
+            .collect();
+        let mut row = json!({
+            "key": self.key(id),
+            "place": self.place,
+            "kind": "figure",
+            "name": words.names.word(word),
+            "depth": u8::from(parent.is_some()),
+            "side": [side],
+            "acts": acts,
+        });
+        if let Some(parent) = parent {
+            row["parent"] = json!(self.key(parent));
+        }
+        row
+    }
+
+    /// The same, with a step in to `place` ahead of its copy.
+    fn door(&self, parent: &str, id: &str, word: &str, says: Says, place: &str) -> Value {
+        let mut row = self.figure(Some(parent), id, word, says);
+        if let Some(acts) = row["acts"].as_array_mut() {
+            acts.insert(0, cells_place::step(place));
+        }
+        row
+    }
+
+    /// What the session's usage says, by the drawer's ids for each.
+    fn usage(&self, label: &str) -> String {
+        let today = clock::date_of(self.realm.now_ms);
+        let usage = self.presence().get("usage");
+        figures::figures(usage, &today, &self.words().agents, &|id| id.to_owned())
+            .into_iter()
+            .find(|fact| fact.label == label)
+            .map(|fact| fact.value)
+            .unwrap_or_default()
+    }
+
+    /// Standing: how it stands, what it does and for how long, over how
+    /// full its context is.
+    fn standing(&self) -> Vec<Value> {
+        const PART: &str = "standing";
+        let words = self.words();
+        let presence = self.presence();
+        let stands = self.cell.stands;
+        let doing = drawer::line(Some(presence), "now")
+            .map(|(said, _)| said)
+            .filter(|said| !said.is_empty())
+            .unwrap_or_else(|| drawer::step(presence.get("stepDetail")));
+        let since = cell_row::since(self.cell, self.realm.now_ms);
+        let moving = stands == Standing::Moving;
+        let mut side = vec![json!({"said": words.agents.word(stands.id()), "keep": 3})];
+        if let Some(hue) = stands.hue().filter(|hue| *hue != "muted") {
+            side[0]["hue"] = json!(hue);
+        }
+        if !doing.is_empty() {
+            side.push(json!({"said": doing, "keep": 2}));
+        }
+        if let Some(at) = since {
+            let mut lasted = time::at(at, Form::Lasted);
+            if moving {
+                lasted["said"] = json!(words.agents.word("thisTurn"));
+            }
+            lasted["keep"] = json!(1);
+            side.push(lasted);
+        }
+        let usage = presence.get("usage");
+        let full = figures::fullness(usage);
+        let mut part = self.part(PART, PART, side);
+        part["glyph"] = json!(words.part_glyphs.word("cells"));
+        if full > 0.0 {
+            // A bar draws a share, and warns of what it draws: a context
+            // four-fifths full, whatever its cell's standing wears.
+            part["graph"] = json!({"shape": "bar", "values": [full / 100.0],
+                "warn": !figures::full(usage, &words.agents).is_empty()});
+        }
+        let waits = drawer::line(Some(presence), "waitingOn")
+            .map(|(said, _)| said)
+            .or_else(|| {
+                let why = crate::standing::stuck(self.session())?;
+                Some(why["why"].as_str()?.to_owned())
+            })
+            .filter(|said| !said.is_empty())
+            .unwrap_or_else(|| words.agents.word("nothing").to_owned());
+        let turn = match since {
+            Some(at) if moving => Says::At(at, Form::Lasted),
+            _ => Says::words(""),
+        };
+        let last = presence
+            .pointer("/usage/turns/last/at")
+            .and_then(clock::ms_of)
+            .map_or(Says::words(""), |at| Says::At(at, Form::Ago));
+        let hears: Vec<&str> = presence["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
+        let mut context = figure("context", "context", Says::words(self.usage("context")));
+        if let Some(graph) = part.get("graph") {
+            context["graph"] = graph.clone();
+        }
+        vec![
+            part,
+            figure("doing", "step", Says::words(doing)),
+            figure("waiting-on", "waits-on", Says::words(waits)),
+            figure("this-turn", "this-turn", turn),
+            figure("last-turn", "last-turn", last),
+            figure("turns", "turns", Says::words(self.usage("turns"))),
+            context,
+            figure("rebuilt", "rebuilt", Says::Unread),
+            figure("model", "model", Says::words(self.usage("model"))),
+            figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
+            figure("since", "since", Says::Unread),
+        ]
+    }
+
+    /// Work: its quest, what it's for, its plan and the next of it, what
+    /// it works on and where, and its runs in the machine's queue.
+    fn work(&self) -> Vec<Value> {
+        const PART: &str = "work";
+        let words = self.words();
+        let session = self.session();
+        let presence = self.presence();
+        let title = session.quest_title();
+        let on = presence["worksOn"].as_str().unwrap_or("");
+        let about = drawer::about(on, &[&*title]);
+        let plan = presence.pointer("/doing/plan").and_then(Value::as_str);
+        let next = presence.pointer("/doing/next").and_then(Value::as_str);
+        let tree = presence["trees"].get(0);
+        let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
+        // A tree names its repository as Code keys it (`github:owner/name`,
+        // or `local:` and a folder), which the step keeps whole.
+        let short = repository.rsplit(['/', ':']).next().unwrap_or("");
+        let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
+        let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
+            .filter(|job| {
+                job.pointer("/owner/session").and_then(Value::as_str) == Some(session.id())
+            })
+            .collect();
+        let count = |state: &str| jobs.iter().filter(|job| job["state"] == state).count();
+        let (running, waiting) = (count("running"), count("waiting"));
+        let runs = match (running, waiting) {
+            (0, 0) => String::new(),
+            (_, 0) => (words.agents).fill("runningCount", &[("count", &running.to_string())]),
+            (0, _) => (words.agents).fill("waitingCount", &[("count", &waiting.to_string())]),
+            _ => words.agents.fill(
+                "runningWaiting",
+                &[
+                    ("running", &running.to_string()),
+                    ("waiting", &waiting.to_string()),
+                ],
+            ),
+        };
+        let queue = session::in_line(self.realm.known.jobs, session.id())
+            .map(|place| (words.agents).fill("inLine", &[("place", &session::ordinal(place))]))
+            .unwrap_or_default();
+        let mut side = Vec::new();
+        if !about.is_empty() {
+            side.push(json!({"said": about, "keep": 1}));
+        }
+        if !runs.is_empty() {
+            side.push(json!({"said": runs, "keep": 2}));
+        }
+        if side.is_empty() {
+            side.push(json!({"said": words.agents.word("none")}));
+        }
+        let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
+        let quest = if session.quest().is_empty() {
+            figure("quest", "task", Says::words(""))
+        } else {
+            let place = ready::named(&["quest", session.quest()]);
+            let mut row = self.door(PART, "quest", "task", Says::words(&*title), &place);
+            row["acts"][1]["copy"] = json!(session.quest());
+            row
+        };
+        let mut planned = figure("plan", "plan", Says::words(plan.unwrap_or("")));
+        if let Some(next) = next.filter(|next| !next.is_empty()) {
+            planned["note"] = json!([{"said": words.agents.fill("next", &[("item", next)])}]);
+        }
+        let lives = if repository.is_empty() {
+            figure("repository", "repo", Says::words(""))
+        } else {
+            let place = ready::named(&["repository", repository]);
+            self.door(PART, "repository", "repo", Says::words(short), &place)
+        };
+        let checked = if short.is_empty() || branch.is_empty() {
+            String::new()
+        } else {
+            format!("{short}@{branch}")
+        };
+        vec![
+            self.part(PART, PART, side),
+            quest,
+            figure("mission", "mission", Says::words(mission::purpose(session))),
+            planned,
+            figure("working-on", "works", Says::words(about)),
+            lives,
+            figure("tree", "tree", Says::words(checked)),
+            figure("runs", "runs", Says::words(runs)),
+            figure("queue", "queue", Says::words(queue)),
+        ]
+    }
+
+    /// The live cells that work together with this one, by the node's
+    /// own networks of that shape, in the one order of cells.
+    fn talks_with(&self) -> Vec<&Cell<'a>> {
+        let address = self.session().address();
+        let mut with: Vec<&Cell<'a>> = Vec::new();
+        for (_, network) in self.realm.inputs.networks.records() {
+            let cells: Vec<&str> = network["cells"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            if network["shape"] != "ties"
+                || !cells.iter().any(|one| one.eq_ignore_ascii_case(address))
+            {
+                continue;
+            }
+            for one in cells {
+                let Some(cell) = self.realm.cell(one).filter(|cell| cell.stands.lives()) else {
+                    continue;
+                };
+                let other = cell.session.address();
+                if other != address && !with.iter().any(|had| had.session.address() == other) {
+                    with.push(cell);
+                }
+            }
+        }
+        let mut ordered: Vec<&Cell> = with;
+        cell_row::in_order(&mut ordered, self.realm.now_ms);
+        ordered
+    }
+
+    /// Cells: whom it works with, each as its own row, how many it
+    /// started, and who started it.
+    fn cells(&self) -> Vec<Value> {
+        const PART: &str = "cells";
+        const SHOWN_MOST: usize = 12;
+        let words = self.words();
+        let address = self.session().address();
+        let with = self.talks_with();
+        let started = (self.realm.live())
+            .filter(|cell| cell.session.under().eq_ignore_ascii_case(address))
+            .count();
+        let mut side = Vec::new();
+        if !with.is_empty() {
+            let count = with.len().to_string();
+            side.push(
+                json!({"said": words.agents.fill("talksWith", &[("count", &count)]),
+                "keep": 2}),
+            );
+        }
+        if started > 0 {
+            let count = started.to_string();
+            side.push(
+                json!({"said": words.agents.fill("startedCount", &[("count", &count)]),
+                "keep": 1}),
+            );
+        }
+        if side.is_empty() {
+            side.push(json!({"said": words.agents.word("none")}));
+        }
+        let mut rows = vec![self.part(PART, PART, side)];
+        if !with.is_empty() {
+            rows.push(json!({
+                "key": self.key("heading:talks"),
+                "place": self.place,
+                "kind": "heading",
+                "name": words.names.word("talks-with"),
+                "depth": 1,
+                "parent": self.key(PART),
+                "acts": [],
+            }));
+        }
+        for cell in with.into_iter().take(SHOWN_MOST) {
+            let mut row = cell_row::row(self.realm, cell, &self.place, Some(&self.key(PART)));
+            row["depth"] = json!(1);
+            rows.push(row);
+        }
+        let by = &self.session().0["started_by"];
+        let by = match by.as_str().or_else(|| by["address"].as_str()) {
+            Some("joel" | "person") => Says::words(words.agents.word("you")),
+            Some(other) => match self.realm.cell(other) {
+                Some(cell) => Says::words(
+                    cell_row::row(self.realm, cell, &self.place, None)["name"]
+                        .as_str()
+                        .unwrap_or(other),
+                ),
+                None => Says::words(other),
+            },
+            None => Says::Unread,
+        };
+        rows.push(self.figure(Some(PART), "started-by", "started-by", by));
+        rows
+    }
+
+    /// Networks: those the node says hold this cell, the first by name
+    /// and the rest counted, each its own row under the part as its
+    /// place makes it (surveyed.rs).
+    fn networks(&self) -> Vec<Value> {
+        let words = self.words();
+        let address = self.session().address();
+        let parent = self.key("networks");
+        let (rows, held) = surveyed::networks_of(self.realm, address, &self.place, &parent);
+        let first = rows.first().and_then(|row| row["name"].as_str());
+        let mut side = Vec::new();
+        if let Some(first) = first {
+            side.push(json!({"said": first, "keep": 2}));
+        }
+        if held > 1 {
+            let more = (held - 1).to_string();
+            side.push(json!({"said": words.agents.fill("more", &[("count", &more)]), "keep": 1}));
+        }
+        if side.is_empty() {
+            side.push(json!({"said": words.agents.word("none")}));
+        }
+        let part = self.part("networks", "networks", side);
+        std::iter::once(part).chain(rows).collect()
+    }
+
+    /// Its machine, a step in to that machine's own page, which says how
+    /// the machine stands.
+    fn machine(&self) -> Vec<Value> {
+        let words = self.words();
+        let name = self.session().machine();
+        if name.is_empty() {
+            return Vec::new();
+        }
+        vec![json!({
+            "key": self.key("machine"),
+            "place": self.place,
+            "kind": "machine",
+            "name": words.names.word("machine"),
+            "depth": 0,
+            "thing": format!("machine:{name}"),
+            "note": [{"said": name}],
+            "side": [],
+            "glyph": words.part_glyphs.word("machines"),
+            "hue": "machine",
+            "acts": [cells_place::step(&ready::named(&["machine", name])),
+                {"key": "verb:details", "step": "drawer"}],
+            "drawer": format!("drawer:machine:{name}"),
+            "held": {"name": name},
+        })]
+    }
+
+    /// AI Spend: what spend-watch says this session spent, by the hour,
+    /// the day, the week and the month, its own and its runs', and the
+    /// budget it draws on. Nothing is said while the screen is shared.
+    fn spend(&self) -> Vec<Value> {
+        const PART: &str = "spend";
+        let words = self.words();
+        let id = self.session().id();
+        let inputs = self.realm.inputs;
+        let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing);
+        let over = |period: &str| -> Says {
+            match watch {
+                None => Says::Unread,
+                Some(watch) => {
+                    let said = watch["sessionsOver"][id][period]["said"].as_str();
+                    let today = watch["sessions"][id].as_str().filter(|_| period == "today");
+                    // The watch says a span under a cent as no words,
+                    // which the figure then says as none.
+                    said.or(today).map_or(Says::Unread, Says::words)
+                }
+            }
+        };
+        let said = |says: &Says| match says {
+            Says::Words(said) => Some(said.clone()),
+            _ => None,
+        };
+        let (today, hour) = (over("today"), over("hour"));
+        let mut side = Vec::new();
+        if let Some(today) = said(&today).filter(|today| !today.is_empty()) {
+            side.push(json!({"said": words.agents.fill("today", &[("spent", &today)]), "keep": 2}));
+        }
+        if side.is_empty() {
+            side.push(json!({"said": words.agents.word("unread")}));
+        }
+        // Spend-watch says what went on its councils and fleets in words
+        // alone ("councils $4.00"), so its runs are said as it says
+        // them, and what is left as its own is no figure it gives:
+        // not read until it says one, never worked out of words.
+        let runs = watch.map(|watch| drawer::helpers(Some(watch), id));
+        let budget = inputs.budgets.as_ref().and_then(|budgets| {
+            let name = budgets["sessions"][id].as_str()?;
+            let all = budgets["budgets"].as_array()?;
+            let label = all.iter().find(|one| one["name"] == name)?["label"].as_str()?;
+            Some((name, label))
+        });
+        let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
+        let mut part = self.part(PART, PART, side);
+        if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
+            part["graph"] = graph.clone();
+        }
+        vec![
+            part,
+            figure("spend:today", "spend:today", today),
+            figure("spend:hour", "spend:hour", hour),
+            figure("spend:week", "spend:week", over("week")),
+            figure("spend:month", "spend:month", over("month")),
+            figure("spend:own", "own", Says::Unread),
+            figure(
+                "spend:runs",
+                "spend:runs",
+                runs.map_or(Says::Unread, Says::words),
+            ),
+            figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
+            figure("spend:cache", "cache", Says::words(self.usage("cache"))),
+            figure("spend:turn", "spend:turn", Says::Unread),
+            match budget {
+                Some((name, label)) => {
+                    let place = ready::named(&["budget", name]);
+                    self.door(PART, "spend:budget", "budget", Says::words(label), &place)
+                }
+                None => figure("spend:budget", "budget", Says::Unread),
+            },
+        ]
+    }
+
+    /// Footprint: what the cell holds of its machine, the processors
+    /// it keeps busy and its memory, where its hold was read; the holds
+    /// are read only while a place that shows one is watched, so the
+    /// page asks for them. Nothing reads the rest yet, so each of those
+    /// figures says so and keeps its row.
+    fn footprint(&self) -> Vec<Value> {
+        const PART: &str = "footprint";
+        let words = self.words();
+        self.realm.inputs.measured.wants_holds();
+        let held = self.realm.hold(self.cell).map(|hold| {
+            let cores = words.places.figure(hold.cores);
+            let cores = words.footprint.fill("cores", &[("count", &cores)]);
+            (cores, words.places.bytes(hold.memory))
+        });
+        let side = match &held {
+            Some((cores, memory)) => vec![
+                json!({"said": cores, "keep": 2}),
+                json!({"said": memory, "keep": 1}),
+            ],
+            None => vec![json!({"said": words.agents.word("unread")})],
+        };
+        let says = |id: &str| match (&held, id) {
+            (Some((cores, _)), "processor") => Says::words(cores),
+            (Some((_, memory)), "memory") => Says::words(memory),
+            _ => Says::Unread,
+        };
+        let mut part = self.part(PART, PART, side);
+        part["hue"] = json!("machine");
+        let figures = [
+            "processor",
+            "memory",
+            "disk",
+            "processes",
+            "trees",
+            "log",
+            "traffic",
+        ];
+        std::iter::once(part)
+            .chain(figures.into_iter().map(|id| {
+                let says = says(id);
+                let id = format!("footprint:{id}");
+                self.figure(Some(PART), &id, &id, says)
+            }))
+            .collect()
+    }
+
+    /// Landed: how many of today's landings are this cell's, a step in
+    /// to Landed.
+    fn landed(&self) -> Vec<Value> {
+        let words = self.words();
+        let (records, _) = self.realm.inputs.landed();
+        let today = clock::date_of(self.realm.now_ms);
+        let address = self.session().address();
+        let count = records
+            .iter()
+            .map(|record| &record["landed"])
+            .filter(|landed| landed["day"] == today.as_str())
+            .filter(|landed| landed["session"]["address"] == address)
+            .count();
+        let said = if count == 0 {
+            words.agents.word("noneToday").to_owned()
+        } else {
+            (words.agents).fill("todayCount", &[("count", &count.to_string())])
+        };
+        let mut part = self.part("landed", "landed", vec![json!({ "said": said })]);
+        part["acts"] = json!([cells_place::step("landed")]);
+        vec![part]
+    }
+
+    /// What names it, each to copy, apart from the parts by a gap.
+    fn names(&self) -> Vec<Value> {
+        let session = self.session();
+        let figure = |id: &str, word: &str, said: &str| {
+            let mut row = self.figure(None, id, word, Says::words(said));
+            row["identifies"] = json!(true);
+            row
+        };
+        let mut rows = vec![
+            figure("address", "address", session.address()),
+            figure("quest-id", "task", session.quest()),
+            figure("session", "session", session.id()),
+            figure("folder", "folder", session.folder()),
+        ];
+        rows[0]["gap"] = json!(true);
+        rows
+    }
+
+    /// Its acts as rows, each doing on Return what the act does on the
+    /// cell's own row, apart from what names it by a gap.
+    fn acts(&self) -> Vec<Value> {
+        let words = self.words();
+        let mut rows: Vec<Value> = cell_row::acts_of(self.realm, self.cell)
+            .into_iter()
+            .filter_map(|act| {
+                let key = act["key"].as_str()?.to_owned();
+                let id = key.strip_prefix("verb:agent:")?.to_owned();
+                (!NOT_ROWS.contains(&key.as_str())).then(|| {
+                    json!({
+                        "key": self.key(&format!("act:{id}")),
+                        "place": self.place,
+                        "kind": "act",
+                        "name": words.acts.word(&id),
+                        "depth": 0,
+                        "glyph": words.act_glyphs.word(&id),
+                        "hue": "action",
+                        "acts": [act],
+                    })
+                })
+            })
+            .collect();
+        if let Some(first) = rows.first_mut() {
+            first["gap"] = json!(true);
+        }
+        rows
+    }
+}
+
+/// The page of the cell `rest` names, with its headline: how it stands
+/// and what it's called.
+pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
+    let [address] = rest else {
+        return None;
+    };
+    // A page is told to whoever watches the place it's keyed by, so one
+    // asked for by another spelling of its cell's address, or by one the
+    // cell only lists after its own, is no page: its watch would be
+    // answered nothing.
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
+    let page = Page {
+        realm,
+        cell,
+        place: ready::named(&[PLACE, cell.session.address()]),
+    };
+    let rows: Vec<Value> = [
+        page.standing(),
+        page.work(),
+        page.cells(),
+        page.networks(),
+        page.machine(),
+        page.spend(),
+        page.footprint(),
+        page.landed(),
+        page.names(),
+        page.acts(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let row = cell_row::row(realm, cell, &page.place, None);
+    let head = json!({
+        "said": Tally::said(row["side"].as_array().map_or(&[], Vec::as_slice)),
+        "name": row["name"],
+    });
+    Some(ready::Made {
+        rows,
+        beside: vec![ready::head(&page.place, &head)],
+    })
+}
+
+/// A fact of the session's drawer as the mycelium's places say one: its
+/// name and what it says, the rest as it was.
+fn fact(mut fact: Value) -> Value {
+    if let Some(said) = fact.as_object_mut() {
+        for (old, new) in [("label", "name"), ("value", "said")] {
+            if let Some(held) = said.remove(old) {
+                said.insert(new.to_owned(), held);
+            }
+        }
+    }
+    fact
+}
+
+/// The drawer of the cell at `address`: its session's drawer as today's
+/// rows make it, under the cell's key, saying where it runs.
+pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
+    // By the address its key is made of alone, as its page is.
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
+    let inputs = realm.inputs;
+    let words = &inputs.words;
+    let needs = |quest: &str| inputs.needs(quest);
+    let today = clock::date_of(realm.now_ms);
+    let known = drawer::Known {
+        needs: &needs,
+        spend: inputs.spend.as_ref(),
+        budgets: inputs.budgets.as_ref(),
+        sharing: inputs.sharing,
+        today: &today,
+    };
+    let mut drawn = drawer::drawer(cell.session, false, words, &known)["drawer"].take();
+    for part in ["facts", "nerd"] {
+        if let Some(facts) = drawn[part].as_array_mut() {
+            *facts = std::mem::take(facts).into_iter().map(fact).collect();
+        }
+    }
+    let machine = cell.session.machine();
+    if !machine.is_empty() {
+        drawn["eyebrow"] = json!(words.cells.fill("cell", &[("machine", machine)]));
+    }
+    let key = format!("{DRAWER}{}", cell.session.address());
+    Some(json!({"key": key, "kind": "drawer", "drawer": drawn}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract;
+
+    #[test]
+    fn a_cells_page_is_made_as_the_contract_writes_it() {
+        contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
+    }
+
+    #[test]
+    fn a_page_keeps_its_rows_whatever_its_cell_has_to_say() {
+        let inputs = contract::inputs();
+        let now = contract::now_ms();
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, now);
+            let ids = |address: &str| -> Vec<String> {
+                let made = made(&realm, &[address.to_owned()]).expect("a cell's page");
+                made.rows
+                    .iter()
+                    .filter(|row| row["kind"] == "part" || row["kind"] == "figure")
+                    .filter_map(|row| Some(row["key"].as_str()?.rsplit_once(':')?.1.to_owned()))
+                    .collect()
+            };
+            assert_eq!(
+                ids("TIDE01"),
+                ids("OLDC01"),
+                "a moving cell and an ended one have the same parts and figures"
+            );
+            assert!(
+                made(&realm, &["NONE99".to_owned()]).is_none(),
+                "no page for a cell the realm doesn't hold"
+            );
+            assert!(made(&realm, &[]).is_none(), "nor for no cell");
+            assert!(
+                made(&realm, &["tide01".to_owned()]).is_none()
+                    && drawer(&realm, "tide01").is_none(),
+                "nor by another spelling of its address, which its keys wouldn't be told by"
+            );
+        });
+    }
+}

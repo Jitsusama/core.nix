@@ -708,8 +708,8 @@ async fn a_link_crossed_as_its_dials_turn_came_is_dialled_as_its_twenty_minutes_
     // Every turn of the node's budget of dials is out, so the
     // way's next dial waits for one.
     let mut turns = Vec::new();
-    for room in 0..IN_FLIGHT {
-        let machine = format!("room-{room}");
+    for number in 0..IN_FLIGHT {
+        let machine = format!("room-{number}");
         turns.push(refusals.bringing.turn(&machine, "a room over a pipe").await);
     }
     let waited = began + SUCCEEDED_AT + successor::spread(&way.describe()) + IDLE_WITHIN;
@@ -768,7 +768,7 @@ async fn a_link_over_a_way_nothing_ends_by_age_is_never_handed_on() {
 #[test]
 fn a_ways_name_alone_says_how_long_past_its_tenth_hour_its_link_is_handed_on() {
     let ways: Vec<String> = (0..50)
-        .map(|room| format!("room-{room} over a tunnel"))
+        .map(|number| format!("room-{number} over a tunnel"))
         .collect();
     let spreads: Vec<Duration> = ways.iter().map(|way| successor::spread(way)).collect();
     let again: Vec<Duration> = ways.iter().map(|way| successor::spread(way)).collect();

@@ -68,7 +68,7 @@ fn doing(cell: &Cell) -> Option<&str> {
 /// has no title, or the short name only says it again, as `core-nix`
 /// says core.nix.
 fn shown_short(network: &Network) -> Option<&str> {
-    let title = network.title.as_deref()?;
+    let title = network.given()?;
     let again = says_again(title, &network.short) || super::made::slug(title) == network.short;
     (!again).then_some(network.short.as_str())
 }
@@ -76,7 +76,7 @@ fn shown_short(network: &Network) -> Option<&str> {
 /// `network`'s title, or its short name where it has none, after the
 /// mark its shape is drawn by where `look`'s theme has one.
 fn titled<'a>(network: &'a Network, look: &Look) -> Cow<'a, str> {
-    let title = network.title.as_deref().unwrap_or(&network.short);
+    let title = network.given().unwrap_or(&network.short);
     let mark = network
         .glyph
         .as_deref()
@@ -690,11 +690,7 @@ pub fn network(mycelium: &Mycelium, asked: &str, look: &Look, all: bool) -> Resu
         .as_deref()
         .and_then(|above| mycelium.network(above))
     {
-        let _ = write!(
-            head,
-            " · within {}",
-            above.title.as_deref().unwrap_or(&above.short)
-        );
+        let _ = write!(head, " · within {}", above.given().unwrap_or(&above.short));
     }
     let mut lines = vec![look.paint(BOLD, &unmarked(&head))];
     let sessions = network.cells.iter().filter_map(|name| mycelium.cell(name));
@@ -935,7 +931,7 @@ pub fn cell(mycelium: &Mycelium, cell: &Cell, look: &Look) -> String {
                 padded(&unmarked(&each.short), width),
                 padded(each.shape.said(), shapes)
             );
-            if each.title.is_some() {
+            if each.given().is_some() {
                 let title = unmarked(&titled(each, look));
                 let room = look
                     .width

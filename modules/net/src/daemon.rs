@@ -20,8 +20,10 @@
 //! daemon-serve, so a page or the launcher watches what moves rather
 //! than reading the file each minute.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
@@ -35,11 +37,12 @@ use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::homekit::heard;
-use crate::model::{self, Kept};
+use crate::model::{self, Kept, ScreenApp};
 use crate::record::Record;
 use crate::room;
 use crate::serve as served;
 use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
+use crate::television::{self, apps};
 use crate::time;
 
 /// How often the sources are read: the eero daemon's own pace, so each
@@ -119,6 +122,13 @@ pub fn run() -> Result<(), String> {
     let (agent, at_home) = agents();
     // Each TV's last answer, so a minute it's silent keeps its name.
     let mut tvs = samsung::Heard::new();
+    // What each TV's screen showed at the last look, and the agent its
+    // apps are asked through.
+    let mut screens = BTreeMap::new();
+    let screen_agent = apps::agent();
+    // Whether the last minute's record took this machine as away, when
+    // whatever answers at a TV's address is a stranger's.
+    let mut away = false;
     // Each paired accessory's pairing and last reading, so a minute it's
     // silent keeps what it said.
     let mut accessories = heard::Heard::default();
@@ -139,9 +149,14 @@ pub fn run() -> Result<(), String> {
         let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
         let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
-        let televisions = samsung::ask(&mut tvs, &heard, |address| {
+        let mut televisions = samsung::ask(&mut tvs, &heard, |address| {
             read_television(&at_home, address)
         });
+        if away {
+            screens.clear();
+        } else {
+            look_at_screens(&screen_agent, &mut screens, &mut televisions);
+        }
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),
@@ -176,6 +191,7 @@ pub fn run() -> Result<(), String> {
         let earlier = history::read(figures.file(), network.collected_at);
         history::recall(&mut network, &earlier);
         room::work_out(&mut network);
+        away = television::off_home(&network, network.collected_at);
         // A day that can't be kept costs what net says of the day, never
         // the record itself.
         let kept = history::keep(figures.file(), &Moment::of(&network));
@@ -299,6 +315,37 @@ fn read_printer(agent: &Agent, address: &str) -> Result<hp::Answers, String> {
         return Err(failed.unwrap_or_else(|| "it didn't answer".into()));
     }
     Ok(answers)
+}
+
+/// Asks each TV that answered on this minute which app is on its screen,
+/// keeping what each showed in `screens` so the next look asks after those
+/// first. A TV in standby, silent or gone is asked nothing and forgotten,
+/// so the look once it wakes starts afresh; one that broke off through a
+/// look says no app this minute.
+fn look_at_screens(
+    agent: &Agent,
+    screens: &mut BTreeMap<String, apps::Screen>,
+    televisions: &mut [samsung::Asked],
+) {
+    screens.retain(|mac, _| televisions.iter().any(|tv| &tv.mac == mac));
+    for tv in televisions {
+        let on = matches!(&tv.reply, samsung::Reply::Page(page) if samsung::on_now(page));
+        let address = tv
+            .address
+            .as_deref()
+            .and_then(|at| at.parse::<IpAddr>().ok());
+        let last = screens.remove(&tv.mac).unwrap_or_default();
+        let (true, Some(address)) = (on, address) else {
+            continue;
+        };
+        if let Ok(screen) = apps::look(agent, address, &last) {
+            tv.app = screen.on_screen.as_ref().map(|app| ScreenApp {
+                id: app.id.clone(),
+                name: app.name.clone(),
+            });
+            screens.insert(tv.mac.clone(), screen);
+        }
+    }
 }
 
 /// What an Apple TV says of itself, as its bytes: a property list, which

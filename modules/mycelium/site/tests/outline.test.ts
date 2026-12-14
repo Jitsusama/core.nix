@@ -1,12 +1,14 @@
 // The same cells as an outline: a row for each that needs him or is stuck,
 // a row for a machine or builder in trouble or that a link names, the rest
-// folded by how they stand, and, last, two closed rows the map never draws:
-// the realm's balance and what was spent today, each opening in place in the
-// words the page has always said them in.
+// folded by how they stand, each fold holding a mark for every cell it
+// stands for, and, last, two closed rows the map never draws: the realm's
+// balance and what was spent today, each opening in place in the words the
+// page has always said them in.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Now } from "../model.ts";
+import { cellsOf } from "../cells.ts";
 import { BALANCE, flat, found, type Line, outlineOf, type Shown, SPEND } from "../outline.ts";
 import { webOf } from "../web.ts";
 import { cell } from "./cell.ts";
@@ -22,6 +24,7 @@ const shown = (more: Partial<Shown> = {}): Shown => ({
   unfolded: new Set(),
   query: "",
   named: null,
+  picked: null,
   ...more,
 });
 
@@ -39,6 +42,10 @@ const ids = (lines: readonly Line[]): string[] => lines.map((each) => each.id);
 const MORE_CELLS = /^And \d+ more cells$/u;
 const MORE_NAMED = /^And \d+ more cells named like it$/u;
 const READ_AT = /^read at \d\d:\d\d$/u;
+/** What a mark of a cell at work says to a screen reader, on the map and on its fold's line. */
+const SAID_AT_WORK = /^.+, at work, talks with \d+ cells?$/u;
+/** How many rows a fold lists before one more row counts the rest (outline.ts's LISTED). */
+const LISTED_BEFORE = 12;
 
 it("opens on what needs him, then what is stuck, then the rest folded, then the two closed rows", () => {
   const lines = outline();
@@ -312,4 +319,89 @@ it("reads the rows as the eye does, each with those it holds after it", () => {
       .map((each) => each.id)[0],
     SPEND,
   );
+});
+
+// He read a fleet's outline where 118 of 122 cells were a number behind a chevron. A fold
+// holds a mark for each cell it stands for, which its line draws as the map draws them.
+it("holds a mark for each cell a fold stands for, in its order, said as on the map", () => {
+  const all = outline({ unfolded: new Set(["f:moving", "more:f:moving"]) });
+  const at = ids(all).indexOf("f:moving");
+  const marks = all[at]?.marks;
+  assert.ok(marks, "the fold holds no marks");
+  const listed = all
+    .slice(at + 1, ids(all).indexOf("f:quiet"))
+    .filter((each) => each.kind === "cell");
+  assert.deepEqual(
+    marks.map((each) => each.cell),
+    listed.map((each) => each.cell),
+    "a mark a cell, the busiest first, the rest of a long list among them",
+  );
+  assert.equal(marks.length, Number.parseInt(all[at]?.says ?? "", 10), "as many as it counts");
+  const [first] = marks;
+  assert.deepEqual([first?.name, first?.drawn, first?.tone], [listed[0]?.name, "moving", ""]);
+  assert.match(first?.says ?? "", SAID_AT_WORK, "named as its mark is");
+  const others = outline().filter((each) => each.kind !== "fold");
+  assert.ok(
+    others.every((each) => each.marks.length === 0),
+    "no other row stands for cells",
+  );
+});
+
+// A machine's whole name in the mono was the heaviest thing in a list. A cell that asks
+// nothing says the machine it is on, which its row cuts to its end, and what it says is
+// kept for a screen reader: its mark and the fold it is listed in draw how it stands.
+it("says of a cell that asks nothing its machine, and of one that asks, what it asks alone", () => {
+  const lines = outline({ unfolded: new Set(["f:moving"]) });
+  const [asks] = lines;
+  assert.deepEqual([asks?.tone, asks?.quiet, asks?.machine], ["asks", false, ""]);
+  const quiet = lines[ids(lines).indexOf("f:moving") + 1];
+  const on = cellsOf(drawn.now).find((each) => each.address === quiet?.cell)?.machine;
+  assert.ok(on, "the realm says which machine each cell is on");
+  assert.deepEqual([quiet?.tone, quiet?.quiet, quiet?.machine], ["", true, on]);
+  assert.notEqual(quiet?.says, "", "what it says is kept, for a screen reader");
+  const kestrel = outline({ named: "m:kestrel", path: ["m:kestrel"] }).find(
+    (each) => each.id === "m:kestrel",
+  );
+  assert.ok(
+    kestrel?.kids.every((each) => each.machine === ""),
+    "a machine's own cells say no machine again",
+  );
+  const spent = outline({ path: [SPEND] }).at(-1)?.kids ?? [];
+  assert.ok(
+    spent.length > 0 && spent.every((each) => !each.quiet && each.machine === ""),
+    "what a cell spent is drawn, and takes the place its machine would",
+  );
+});
+
+// A press on a mark opens its cell where the mark stands: under its fold's line, alone
+// while the fold is shut, since a fold opened for one cell would list eleven others.
+it("lists the cell a mark was pressed for alone under its fold while that is shut", () => {
+  const marks = outline().find((each) => each.id === "f:moving")?.marks;
+  assert.ok(marks, "the fold holds no marks, so none can be pressed");
+  const far = marks[LISTED_BEFORE + 3]?.cell ?? "";
+  const shut = outline({ picked: `c:${far}` });
+  const at = ids(shut).indexOf("f:moving");
+  assert.deepEqual(
+    [shut[at + 1]?.id, shut[at + 1]?.small, shut[at + 2]?.id],
+    [`c:${far}`, true, "f:quiet"],
+    "its row follows the fold's line at its level, and nothing else of the fold",
+  );
+  assert.equal(shut[at]?.open, false, "the fold stays shut");
+  const open = new Set(["f:moving"]);
+  assert.deepEqual(
+    ids(outline({ picked: `c:${far}`, unfolded: open })),
+    ids(outline({ unfolded: open })),
+    "opened, the fold lists it where it stands and nowhere twice",
+  );
+});
+
+it("says which fold lists a cell, and whether past the rows it lists", async () => {
+  // Read as the case runs, so a module that says nowhere fails here and not as this file loads.
+  const { foldOf } = await import("../outline.ts");
+  assert.equal(typeof foldOf, "function", "the outline says nowhere where a cell is listed");
+  const marks = outline().find((each) => each.id === "f:moving")?.marks ?? [];
+  const far = marks[LISTED_BEFORE + 3]?.cell ?? "";
+  assert.deepEqual(foldOf(web, far), { fold: "f:moving", rest: true }, "past the rows it lists");
+  assert.deepEqual(foldOf(web, marks[0]?.cell ?? ""), { fold: "f:moving", rest: false });
+  assert.equal(foldOf(web, drawn.asks[0] ?? ""), undefined, "a cell that needs him is in no fold");
 });

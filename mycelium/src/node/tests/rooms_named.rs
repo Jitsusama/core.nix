@@ -383,7 +383,7 @@ fn an_answer_saying_its_machines_too_few_by_a_word_of_tomorrow_is_read_whole() {
 }
 
 /// The rooms the node's answer names, or nothing where it names none.
-async fn rooms(person: &Shared<Memory>, act: &str) -> Value {
+async fn machines(person: &Shared<Memory>, act: &str) -> Value {
     answered(person, act).await["Ok"]["Starts"]["rooms"].clone()
 }
 
@@ -397,7 +397,7 @@ async fn a_book_that_stalls_names_the_machines_its_last_read_named() {
     let person = persons(&shared);
     made_here(&shared, "wren");
     assert_eq!(
-        rooms(&person, "stop").await,
+        machines(&person, "stop").await,
         wren_ended("untold", "unreached")
     );
     fs::remove_file(dir.path().join("made.jsonl")).expect("the book is taken away");
@@ -418,7 +418,7 @@ async fn a_book_that_cant_be_read_names_the_machines_its_last_read_named() {
     let person = persons(&shared);
     made_here(&shared, "wren");
     assert_eq!(
-        rooms(&person, "stop").await,
+        machines(&person, "stop").await,
         wren_ended("untold", "unreached")
     );
     fs::remove_file(dir.path().join("made.jsonl")).expect("the book is taken away");
@@ -622,7 +622,7 @@ async fn a_machine_made_since_the_last_read_is_named_only_once_the_book_is_read(
     let person = persons(&shared);
     made_here(&shared, "wren");
     assert_eq!(
-        rooms(&person, "stop").await,
+        machines(&person, "stop").await,
         wren_ended("untold", "unreached")
     );
     let (aside, stalled) = set_aside(dir.path());
@@ -646,7 +646,7 @@ async fn a_machine_made_since_the_last_read_is_named_only_once_the_book_is_read(
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert_eq!(
-        rooms(&person, "list").await,
+        machines(&person, "list").await,
         json!([
             {"machine": "finch", "stands": "untold", "ended": "unreached"},
             {"machine": "wren", "stands": "untold", "ended": "unreached"},
@@ -663,7 +663,7 @@ async fn a_node_started_again_names_no_worker_machine_from_a_book_it_hasnt_read(
     let shared = works_here(dir.path());
     made_here(&shared, "wren");
     assert_eq!(
-        rooms(&persons(&shared), "stop").await,
+        machines(&persons(&shared), "stop").await,
         wren_ended("untold", "unreached")
     );
     let _stalled = set_aside(dir.path());

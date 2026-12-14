@@ -75,9 +75,26 @@ function heard(before, still, at) {
 // after he left followed them as the next minute (a council,
 // 2026-12-14). `heard` sees a clock set back only where the next key
 // lands on a kept minute or before one. Dropped so, five minutes of
-// keys that follow one another are asked for anew.
+// keys that follow one another are asked for anew. A time that is
+// none drops it too, as `heard` and `back` refuse one: kept through
+// one, no clock set back after it was ever seen (a council,
+// 2026-12-14).
 function clocked(tally, last, now) {
-    return now < last ? null : tally;
+    return [last, now].every(Number.isFinite) && now >= last ? tally : null;
+}
+
+// What the journal is told where a tally that holds minutes is
+// dropped for a clock read behind, and "" where none is, or where
+// a time is none and so read behind nothing: the mark then stands five minutes
+// longer than his keys would have had it, and nothing said why, where
+// every other place his keys are held back writes a line (a council,
+// 2026-12-14). It ends on what does take the mark off.
+const BEHIND = "launcher: the clock reads behind where it was last read, so the minutes "
+    + "his keys were heard in count for nothing and five more are waited for: Say You're "
+    + "Back takes the mark off";
+function behind(tally, last, now) {
+    const holds = Array.isArray(tally?.keyed) && tally.keyed.length > 0;
+    return holds && [last, now].every(Number.isFinite) && now < last ? BEHIND : "";
 }
 
 // Whether the tally is hands at the keys at `now`: the five newest

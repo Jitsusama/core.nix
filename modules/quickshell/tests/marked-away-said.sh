@@ -270,7 +270,7 @@ fi
 # grep exits 1 where it finds none, which is an answer here.
 press="launcher: (said back at the desk|the press to say he's back ended"
 press="$press|said back by keys in use|saying he's back by his keys ended"
-press="$press|his keys say he's back, but)"
+press="$press|his keys say he's back, but|the clock reads behind)"
 grep -a -o -E "${press}[^[:cntrl:]]*" heard > said || true
 end="launcher: the press to say he's back ended"
 keys="launcher: saying he's back by his keys ended"
@@ -284,6 +284,14 @@ held="$held isn't asked over a mark that may have been said again: Say You're Ba
 # What is written beside the exit of an ask of his keys that say-back
 # made bare, the door taking no mark's time.
 barely="(the door takes no mark's time, so it was asked as a press asks)"
+# What is written where the minutes his keys were heard in are dropped
+# for a clock read behind, while a mark stands: the cases' stood-in
+# clock is set back over minutes kept as a desk's clock is, a tick
+# finding it and then a key, and wherever one lay starts before the
+# time the one before it last read.
+behind="launcher: the clock reads behind where it was last read, so the minutes his keys"
+behind="$behind were heard in count for nothing and five more are waited for: Say You're"
+behind="$behind Back takes the mark off"
 if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
@@ -297,11 +305,16 @@ stdout: pi-here: on the other stream
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$behind
+$behind
+$behind
+$behind
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z$told
 $keys 20: nothing was marked: nobody is there$told
 $keys 20: nothing was marked: nobody is there$told
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z$told
+$behind
 $held
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
@@ -317,12 +330,15 @@ $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys 20: nothing was marked: nobody is there$told
+$behind
 $keys 23: nothing was marked: nobody is at the keys$told
 $keys 22: nothing was marked: a mark said since stands$told
 $keys 2 by a fault: pi-here: that time is none this door knows$told; stdout: on the other stream
 launcher: said back by keys in use ten minutes $barely: marked here at 2026-12-14T04:29:00.000Z
+$behind
 $keys 69: this machine's pi has no door for a press yet: tell a session
 launcher: said back by keys in use ten minutes: marked here at 2026-12-14T03:50:00.000Z$told
+$behind
 $end 20: nothing was marked: asked by a press
 $end 21: this is a cloud machine: press it there
 $keys 21: this is a cloud machine: press it there$told

@@ -31,6 +31,17 @@
 //! are. A node that says the address its session was present as is
 //! taken at its word; one from before it says none, and the cell is
 //! found by its session's record, which names the hold (`holder`).
+//!
+//! One refusal is said in the window's words: that the place he
+//! named is none the node knows (`unnamed`). The node's own end on
+//! a command of its own to run and read, which is an answer in a
+//! terminal and none on a line of his window (Joel, 14 December
+//! 2026, named a zone no checkout had and was sent to a list of
+//! 2,738 places). The line says the places the node found nearest,
+//! where it found any, and that Up has what he typed. A repository
+//! named by a host the node doesn't know is refused by the same
+//! code, in words that say how one is named, and those are kept;
+//! so are the node's of work that named no place.
 
 use std::path::Path;
 use std::process::Command;
@@ -67,6 +78,23 @@ const UNPLACED: [&str; 2] = [
     "not sprouted: it needs a repository to work in",
     "a //zone or ~/folder before the words names one",
 ];
+
+/// What a refusal's code is where the place named is none the node
+/// knows (mycelium's src/flow.rs, `Code::NoSuchPlace`).
+const NO_SUCH_PLACE: &str = "no_such_place";
+
+/// What the line says of a place that names none, before and after
+/// the places nearest it: the second is what the line that asks for
+/// a place ends by too (modes/placing.rs), the line he typed being
+/// in its history.
+const UNNAMED: [&str; 2] = [
+    "not sprouted: no place here has that name",
+    ": and Up has it as typed",
+];
+
+/// The most places said to be nearest one that names none: more is
+/// a list to read through and no answer.
+const NEAREST: usize = 3;
 
 /// Whether `why` nothing started is that the work has no repository
 /// to begin in: where it named no place the window asks for it
@@ -121,7 +149,8 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
 /// # Errors
 ///
 /// Why nothing is known to have started, in parts for the line under
-/// the cell: the node's refusal in its own words, that the command
+/// the cell: the node's refusal in its own words, or the window's
+/// for a place that names none (`unnamed`), that the command
 /// didn't run, or that it hadn't answered in time, which isn't that
 /// nothing started.
 pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
@@ -162,7 +191,7 @@ fn asked(
         String::from_utf8_lossy(&said.stdout),
         String::from_utf8_lossy(&said.stderr),
     );
-    answer(&answered, &erred)
+    answer(&answered, &erred, sprout.place.as_deref())
 }
 
 /// The line's parts for a sprout that didn't start, and why.
@@ -170,10 +199,37 @@ fn unsprouted(why: &str) -> Vec<String> {
     vec!["not sprouted".to_owned(), one_line(why).into_owned()]
 }
 
+/// Whether `place` names a repository by its host, as
+/// `github:owner/name` does and no zone or folder of his: the node
+/// reads one so by its colon (mycelium's src/sprout.rs).
+fn hosted(place: &str) -> bool {
+    place.contains(':')
+}
+
+/// The line's parts for a place that names none the node knows:
+/// that, the places the node says are `nearest` it where it says
+/// any, each on one line, and that the line he typed is kept.
+fn unnamed(nearest: &Value) -> Vec<String> {
+    // A node from before it said which are near says none, and a
+    // name that is no words names nothing.
+    let said = nearest.as_array().map(Vec::as_slice).unwrap_or_default();
+    let named = said.iter().filter_map(Value::as_str);
+    let named = named.map(|name| one_line(name).trim().to_owned());
+    let named = named.filter(|name| !name.is_empty()).take(NEAREST);
+    let named: Vec<String> = named.collect();
+    let [unnamed, kept] = UNNAMED.map(str::to_owned);
+    if named.is_empty() {
+        return vec![unnamed, kept];
+    }
+    vec![unnamed, format!("the nearest: {}", named.join(", ")), kept]
+}
+
 /// What the command's answer says: the last line it wrote that is
 /// JSON, as the node answers a sprout, else the first thing it wrote
-/// of what went wrong.
-fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
+/// of what went wrong. A refusal is said in the node's words, but
+/// for one that wants a place and one of the zone or folder `place`
+/// that names none.
+fn answer(answered: &str, erred: &str, place: Option<&str>) -> Result<Started, Vec<String>> {
     let read = |line: &str| serde_json::from_str::<Value>(line).ok();
     let Some(said) = answered.lines().rev().find_map(read) else {
         let wrote = erred.lines().map(str::trim).find(|line| !line.is_empty());
@@ -197,6 +253,10 @@ fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
     let refused = &said["Refused"];
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
         return Err(UNPLACED.map(str::to_owned).to_vec());
+    }
+    let named = place.is_some_and(|place| !hosted(place));
+    if named && refused["code"].as_str() == Some(NO_SUCH_PLACE) {
+        return Err(unnamed(&refused["nearest"]));
     }
     let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
     Err(unsprouted(why.unwrap_or("the node answered no start")))
@@ -238,6 +298,11 @@ mod tests {
             words: "mend the gate's hinge".to_owned(),
             place: None,
         }
+    }
+
+    /// What an answer says of work asked into a zone.
+    fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
+        super::answer(answered, erred, Some("//system/scm/modreef"))
     }
 
     fn gate() -> Started {
@@ -413,6 +478,63 @@ mod tests {
             Err(unsprouted("error: no node answers at /run/x.sock"))
         );
         assert_eq!(answer("", ""), Err(unsprouted("mycelium said nothing")));
+    }
+
+    #[test]
+    fn a_place_that_names_none_is_said_with_the_nearest_and_no_command_to_type() {
+        let refusal = |nearest: &[&str]| {
+            let why = "no checkout or zone here is named //system/scm/modreef: `mycelium places` \
+                       lists them";
+            json!({"Refused": {"code": "no_such_place", "why": why, "nearest": nearest}})
+                .to_string()
+        };
+        let none = answer(&refusal(&[]), "").expect_err("no place is named so");
+        let unnamed = "not sprouted: no place here has that name";
+        let kept = ": and Up has it as typed";
+        assert_eq!(none, [unnamed, kept], "with none near it");
+        // One refused by a node from before it said which are near.
+        let older = "{\"Refused\":{\"code\":\"no_such_place\",\"why\":\"none is named so\"}}";
+        let older = answer(older, "").expect_err("no place is named so");
+        assert_eq!(older, [unnamed, kept], "with no word of what is near");
+        let near = [
+            "//system/reef",
+            " //areas/reef\nflat ",
+            "",
+            "//deep/reef",
+            "//x/reef",
+        ];
+        let near = answer(&refusal(&near), "").expect_err("no place is named so");
+        let nearest = "the nearest: //system/reef, //areas/reef flat, //deep/reef";
+        assert_eq!(
+            near,
+            [unnamed, nearest, kept],
+            "three at most, each on a line"
+        );
+        let typed = |why: &[String]| why.iter().any(|part| part.contains("mycelium"));
+        assert!(!typed(&none) && !typed(&near), "a command he is to type");
+        // It is no want of a place, which the window asks him for.
+        assert!(!super::unplaced(&none), "{none:?} is for want of a place");
+    }
+
+    #[test]
+    fn a_host_no_node_knows_and_work_that_named_no_place_are_told_in_the_node_s_words() {
+        // The same code refuses a repository named by a host no
+        // node knows, in words that say how one is named.
+        let why = "gh in gh:joel/reef is no host and no forge this node knows: name the \
+                   repository by its host, as `<host>:<owner>/<repo>`, or its folder";
+        let refused = json!({"Refused": {"code": "no_such_place", "why": why}});
+        let script = format!("echo '{refused}'");
+        let into = |place: Option<&str>| {
+            let place = place.map(str::to_owned);
+            let sprout = Sprout { place, ..mend() };
+            let brief = Duration::from_secs(20);
+            asked(stand_in(&script), work(), &sprout, None, brief).expect_err("it was refused")
+        };
+        let hosted = into(Some("gh:joel/reef"));
+        assert_eq!(hosted, unsprouted(why), "how a repository is named");
+        assert_eq!(into(None), unsprouted(why), "of work that named no place");
+        let zone = into(Some("//system/scm/modreef"));
+        assert_eq!(zone[0], UNNAMED[0], "of a zone that names none");
     }
 
     #[test]

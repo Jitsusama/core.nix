@@ -45,7 +45,7 @@ describe("a change the session merged", () => {
 			{
 				how: "steer",
 				content:
-					'agentic-harness.pi#2814 was said landed at 14:40, titled "Start a Review Round When It Is Asked", and the strip\'s Landed line was last said at 14:30 ("the fence fix"). If the line doesn\'t already say it, set it with standing, in a few plain words the person reads at a glance.',
+					'agentic-harness.pi#2814 was said landed at 14:40, titled "Start a Review Round When It Is Asked", and the strip\'s Landed line was last said at 14:30 ("the fence fix"). If the line doesn\'t already say it, set it with standing, in a few plain words the person reads at a glance, saying where the change is: merged and still to reach their machine, or live on it.',
 			},
 		]);
 	});

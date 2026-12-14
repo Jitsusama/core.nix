@@ -389,4 +389,29 @@ mod tests {
             "its name the last part to give way"
         );
     }
+
+    #[test]
+    fn a_network_is_called_by_a_title_something_gave_and_by_none_reckoned() {
+        let mut group = record("group.harbour", "group", &["LISTEN"]);
+        group["title"] = json!("Listening Quest");
+        assert_eq!(
+            networks::called(&group),
+            "Listening Quest",
+            "a node that says no title_by says only titles something gave"
+        );
+        group["title_by"] = json!("given");
+        assert_eq!(
+            networks::called(&group),
+            "Listening Quest",
+            "a title something gave names its row and its drawer"
+        );
+        for reckoned in ["quests", "repository", "name"] {
+            group["title_by"] = json!(reckoned);
+            assert_eq!(
+                networks::called(&group),
+                "harbour",
+                "a title reckoned by {reckoned} names no row: its short name does"
+            );
+        }
+    }
 }

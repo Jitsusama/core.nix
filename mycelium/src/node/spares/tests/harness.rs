@@ -28,7 +28,7 @@ pub(super) fn ended_within(bound: Duration, case: fn()) {
     let waited = waits.recv_timeout(bound) == Err(mpsc::RecvTimeoutError::Timeout);
     assert!(
         !waited,
-        "the case still ran after {bound:?}: a read in it waits"
+        "wanted the case ended within {bound:?}: a read in it waits"
     );
     if let Err(failed) = ran.join() {
         std::panic::resume_unwind(failed);

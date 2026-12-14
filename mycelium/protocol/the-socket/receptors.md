@@ -1605,3 +1605,19 @@ node says what it lists itself, and asks the machine that made it,
 over the link, of the units its maker keeps (`cells/MAKER`,
 `machines/MAKER`), as it asks of any source no receptor here reads; a
 unit of another node is told nothing yet.
+
+A place that is no cell, as the page that shows the person his agents,
+senses them at the node's socket: `{"Sense": {"senses": [...],
+"after": N}}`, up to 64 senses, each as a cell says one, of
+`cells/NODE` or `machines/NODE` where NODE is the node asked. It is
+answered `"Sensing"`, then a line `{"seq": S, "told": [...]}` of how
+each unit beneath its senses stands, each told `{"sense", "unit",
+"seq", "changed": [], "fields"}`, then a line each time a unit it
+senses moves, `changed` naming what moved since its last line. `after`,
+the `seq` it read up to, leaves out what moved no later; one past the
+node's count is read as none, as after the node began again. What a
+place senses is kept in the tray as a cell's sense is, for as long as
+it stays. An ask no line could answer is refused whole, naming the
+sense, and the node hangs up. At most 16 places sense a node at once;
+one more is taken once one hangs up. A worker machine's socket takes no
+`Sense` yet.

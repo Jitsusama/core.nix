@@ -297,8 +297,8 @@ async fn many_machines_asked_inside_the_minute(run: u32) -> bool {
     assert_eq!(first["Ok"]["Stood"]["machine"], "skiff", "{first}");
     assert_eq!(times_said(&own_line), 1, "its own room's line is said");
     // The other hold asks of 66 rooms a link reaches, each answered.
-    for room in 0..66 {
-        let machine = format!("smew{run}n{room}");
+    for number in 0..66 {
+        let machine = format!("smew{run}n{number}");
         let (mut lines, mut writing) = carried(&other, &beside(&machine)).await;
         let mut session = asked(&other, json!({"Stood": {"machine": machine}}));
         let handed = handed(&mut lines, &mut session).await;
@@ -308,9 +308,9 @@ async fn many_machines_asked_inside_the_minute(run: u32) -> bool {
     }
     let again = asked(&own, of_skiff).await.expect("the seat's run");
     assert_eq!(again["Ok"]["Stood"]["machine"], "skiff", "{again}");
-    let reads = |room: u32| {
+    let reads = |number: u32| {
         times_said(&format!(
-            "the worker's session in {floods} reads how smew{run}n{room}'s take went"
+            "the worker's session in {floods} reads how smew{run}n{number}'s take went"
         ))
     };
     let said = (reads(0), reads(63), reads(64), reads(65));

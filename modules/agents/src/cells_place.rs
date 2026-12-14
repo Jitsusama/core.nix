@@ -1,0 +1,242 @@
+//! The place Cells: the cells that need Joel, the ones he starred, the
+//! ones he was with lately, then every other cell as seven counts by how
+//! it stands, each stepping in to its lens. It never lists every cell: a
+//! thousand of them are still at most fifty rows here, and the rest are
+//! a count he steps in to or a name he types.
+//!
+//! Each group follows a gap, and a cell said in an earlier group isn't
+//! said again. The counts always stand, so the place keeps its shape
+//! whatever runs, and with the cells that need him they sum to every
+//! cell there is.
+
+use std::collections::HashSet;
+
+use serde_json::{Value, json};
+
+use crate::cell_row;
+use crate::clock;
+use crate::desk::LATELY_MOST;
+use crate::ready::{self, Made};
+use crate::realm::{Cell, Realm};
+use crate::standing::{STANDINGS, Standing};
+use crate::tally::Tally;
+
+/// The place's name.
+pub const PLACE: &str = "cells";
+
+/// How many of the cells that need Joel the place lists before it folds
+/// the rest in to their lens, and how many he starred it lists: with
+/// those he was with lately, the fold and the counts, fifty rows at the
+/// most.
+const NEED_MOST: usize = 12;
+const FAVOURITES_MOST: usize = 10;
+
+/// The place of the lens holding the cells that stand as `stands`.
+pub fn lens(stands: Standing) -> String {
+    ready::named(&["lens", "standing", stands.id()])
+}
+
+/// A step in to `place`.
+pub fn step(place: &str) -> Value {
+    json!({"key": "verb:more", "step": "rows", "to": place})
+}
+
+/// What the part Cells says at its right, at the top and as this place's
+/// headline: how many need Joel, in the alert's role and left out at
+/// none, how many are moving, and how many there are that haven't ended.
+pub fn side(tally: &Tally, realm: &Realm) -> Vec<Value> {
+    let words = &realm.inputs.words.agents;
+    let needs = tally
+        .counted(Standing::Needs, words)
+        .map(|said| json!({"said": said, "hue": "alert", "keep": 3}));
+    let moving = tally.count(Standing::Moving).to_string();
+    needs
+        .into_iter()
+        .chain([
+            json!({"said": words.fill("movingCount", &[("count", &moving)]), "keep": 2}),
+            json!({"said": tally.live().to_string(), "keep": 1}),
+        ])
+        .collect()
+}
+
+/// How many ended cells wait to be reopened, from the last boot or apart
+/// from it, and how many ended today where Joel is.
+fn ended(realm: &Realm) -> (usize, usize) {
+    let today = clock::date_of(realm.now_ms);
+    let today = realm
+        .standing(Standing::Ended)
+        .filter_map(|cell| cell_row::since(cell, realm.now_ms))
+        .filter(|at| clock::date_of(*at) == today)
+        .count();
+    // Beside the sessions to reopen comes the record of their place.
+    let to_reopen = realm
+        .inputs
+        .reopens()
+        .iter()
+        .filter(|record| record["kind"] == "reopen")
+        .count();
+    (to_reopen, today)
+}
+
+/// What a count's row says at its right: how many, in the warning's role
+/// where they're stuck; for the ended, how many wait to be reopened and
+/// how many ended today, each where some did; and "none" at none, the row
+/// keeping its place.
+fn counted(stands: Standing, tally: &Tally, realm: &Realm) -> Vec<Value> {
+    let words = &realm.inputs.words;
+    let count = tally.count(stands);
+    if stands == Standing::Ended {
+        let (to_reopen, today) = ended(realm);
+        let said: Vec<String> = [
+            (to_reopen, &words.cells, "toReopen"),
+            (today, &words.agents, "todayCount"),
+        ]
+        .into_iter()
+        .filter(|(count, _, _)| *count > 0)
+        .map(|(count, said, key)| said.fill(key, &[("count", &count.to_string())]))
+        .collect();
+        if !said.is_empty() {
+            let most = said.len();
+            return said
+                .into_iter()
+                .enumerate()
+                .map(|(at, said)| json!({"said": said, "keep": most - at}))
+                .collect();
+        }
+    }
+    if count == 0 {
+        return vec![json!({"said": words.agents.word("none")})];
+    }
+    let mut item = json!({"said": count.to_string()});
+    if stands == Standing::Stuck {
+        item["hue"] = json!("warning");
+    }
+    vec![item]
+}
+
+/// The seven rows that count every cell not needing Joel by how it
+/// stands, each a step in to its lens.
+fn counts(tally: &Tally, realm: &Realm) -> Vec<Value> {
+    let words = &realm.inputs.words;
+    STANDINGS
+        .into_iter()
+        .filter(|stands| *stands != Standing::Needs)
+        .map(|stands| {
+            let wrong = stands == Standing::Stuck && tally.count(stands) > 0;
+            json!({
+                "key": ready::key(PLACE, &format!("count:{}", stands.id())),
+                "place": PLACE,
+                "kind": "count",
+                "name": words.names.word(&format!("standing:{}", stands.id())),
+                "depth": 0,
+                "glyph": words.part_glyphs.word("cells"),
+                "hue": if wrong { "warning" } else { "muted" },
+                "side": counted(stands, tally, realm),
+                "acts": [step(&lens(stands))],
+            })
+        })
+        .collect()
+}
+
+/// The row that stands for the cells needing Joel beyond those listed,
+/// a step in to their lens.
+fn more_need(beyond: usize, realm: &Realm) -> Value {
+    let words = &realm.inputs.words;
+    json!({
+        "key": ready::key(PLACE, "need:rest"),
+        "place": PLACE,
+        "kind": "fold",
+        "name": words.names.word("cells:need-you"),
+        "depth": 0,
+        "glyph": "waitsOnJoel",
+        "hue": "alert",
+        "side": [{"said": words.agents.fill("more", &[("count", &beyond.to_string())]),
+            "hue": "alert"}],
+        "acts": [step(&lens(Standing::Needs))],
+    })
+}
+
+/// How many cells standing at the top lead the favourites, at the most.
+/// A cell says of itself that it stands there, so however many say it,
+/// most of the group stays his own stars.
+const TOP_MOST: usize = 3;
+
+/// The cells he starred that haven't ended: those standing at the top,
+/// which lead always, `TOP_MOST` of them at the most, then each in the
+/// order starred.
+fn favourites<'r, 'a>(realm: &'r Realm<'a>) -> Vec<&'r Cell<'a>> {
+    let at_top = realm.live().filter(|cell| cell.session.at_top().is_some());
+    let at_top = at_top.take(TOP_MOST);
+    let starred = realm
+        .desk
+        .favourites()
+        .iter()
+        .filter_map(|address| realm.cell(address))
+        .filter(|cell| cell.stands.lives());
+    at_top.chain(starred).collect()
+}
+
+/// The place's rows and headline.
+pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
+    if !rest.is_empty() {
+        return None;
+    }
+    let tally = Tally::of(realm.cells());
+    let mut needing: Vec<&Cell> = realm.standing(Standing::Needs).collect();
+    cell_row::in_order(&mut needing, realm.now_ms);
+    let beyond = needing.len().saturating_sub(NEED_MOST);
+    needing.truncate(NEED_MOST);
+    let lately = realm
+        .desk
+        .lately(realm.now_ms)
+        .filter_map(|(address, _)| realm.cell(address))
+        .filter(|cell| cell.stands.lives());
+    let mut shown: HashSet<&str> = HashSet::new();
+    let mut rows: Vec<Value> = Vec::new();
+    let groups: [(Vec<&Cell>, usize); 3] = [
+        (needing, NEED_MOST),
+        (favourites(realm), FAVOURITES_MOST),
+        (lately.collect(), LATELY_MOST),
+    ];
+    for (at, (cells, most)) in groups.into_iter().enumerate() {
+        let new: Vec<&Cell> = cells
+            .into_iter()
+            .filter(|cell| shown.insert(cell.session.address()))
+            .take(most)
+            .collect();
+        let mut group: Vec<Value> = new
+            .into_iter()
+            .map(|cell| cell_row::row(realm, cell, PLACE, None))
+            .collect();
+        if at == 0 && beyond > 0 {
+            group.push(more_need(beyond, realm));
+        }
+        rows.extend(spaced(group, rows.is_empty()));
+    }
+    let first = rows.is_empty();
+    rows.extend(spaced(counts(&tally, realm), first));
+    let side = side(&tally, realm);
+    let head = json!({"said": Tally::said(&side), "graph": tally.strip()});
+    Some(Made {
+        rows,
+        beside: vec![ready::head(PLACE, &head)],
+    })
+}
+
+/// A group's rows, the first after a gap unless it's the place's `first`.
+fn spaced(mut group: Vec<Value>, first: bool) -> Vec<Value> {
+    if let Some(leads) = group.first_mut().filter(|_| !first) {
+        leads["gap"] = json!(true);
+    }
+    group
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::contract;
+
+    #[test]
+    fn cells_is_made_as_the_contract_writes_it() {
+        contract::holds(super::PLACE, &[]);
+    }
+}

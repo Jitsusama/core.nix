@@ -20,7 +20,7 @@ use crate::rows::{Words, fill, node_name};
 use crate::time;
 
 /// The parts a device's drawer names, each by its thing in the vocabulary.
-pub const NAMES: [&str; 39] = [
+pub const NAMES: [&str; 40] = [
     // What net tells of a device it reads over its own interface
     // (drawers/told.rs).
     "eero:device:thermostat",
@@ -31,6 +31,7 @@ pub const NAMES: [&str; 39] = [
     "eero:device:read",
     "eero:device:television",
     "eero:device:power",
+    "eero:device:screen",
     "eero:device:signal",
     "eero:device:snr",
     "eero:device:score",

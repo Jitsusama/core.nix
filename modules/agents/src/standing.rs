@@ -2,10 +2,27 @@
 //! for every place the launcher shows a session (Joel, 2026-10-28: "we
 //! need to not have different versions of these sort of elements. they
 //! need to be treated the same everywhere").
+//!
+//! [`Standing`] is the one judgement of how a cell stands that the
+//! mycelium's places share: its rows, counts, strips and lenses read
+//! [`stood`] and nothing else, so no two of them can say a cell stands
+//! two ways (Joel, 2026-12-14, of Agents: "brings my attention to the
+//! wrong things when i go into it"). It rules nothing the node rules. What
+//! is stuck and what is out of reach are the node's words alone, and
+//! moving, quiet and dormant are read from the presence as the node reads
+//! them. Over that it lays only what this desk knows and a node can't:
+//! which want is Joel's to answer now, as For You judges it, and that he
+//! put one off for its hour.
+//!
+//! Long because it holds two rules for now: [`Stands`], with its acts
+//! and marks, stays the old rows' until the shell draws the new places,
+//! and goes with them.
 
 use serde_json::Value;
 
+use crate::joels::JoelCan;
 use crate::said::Said;
+use crate::session::{Lives, Session};
 
 /// How a session can stand, in the one order every list of sessions
 /// keeps: what only Joel can move first, then what's under way, then
@@ -228,6 +245,181 @@ pub fn closing_costs(state: &str) -> bool {
         .any(|stands| stands.id() == state)
 }
 
+/// How a cell stands, in the one order every list of cells keeps: what
+/// only Joel can move first, then what can't move by itself, then what
+/// he holds, then what's under way, then those at rest, the nearest to
+/// work first, and last one that has ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Standing {
+    Needs,
+    Stuck,
+    Paused,
+    Moving,
+    Quiet,
+    Dormant,
+    Unreachable,
+    Ended,
+}
+
+/// Every standing, in their order.
+pub const STANDINGS: [Standing; 8] = [
+    Standing::Needs,
+    Standing::Stuck,
+    Standing::Paused,
+    Standing::Moving,
+    Standing::Quiet,
+    Standing::Dormant,
+    Standing::Unreachable,
+    Standing::Ended,
+];
+
+impl Standing {
+    /// Its id, as a row holds it and a lens is named by it.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Needs => "needs",
+            Self::Stuck => "stuck",
+            Self::Paused => "paused",
+            Self::Moving => "moving",
+            Self::Quiet => "quiet",
+            Self::Dormant => "dormant",
+            Self::Unreachable => "unreachable",
+            Self::Ended => "ended",
+        }
+    }
+
+    /// The standing an id names, or none.
+    pub fn of_id(id: &str) -> Option<Self> {
+        STANDINGS.into_iter().find(|standing| standing.id() == id)
+    }
+
+    /// The role it's said in, or none: colour only where something is
+    /// wrong, the alert's for what needs Joel, the warning's for what's
+    /// stuck, and muted for what isn't live.
+    pub fn hue(self) -> Option<&'static str> {
+        match self {
+            Self::Needs => Some("alert"),
+            Self::Stuck => Some("warning"),
+            Self::Moving | Self::Quiet => None,
+            Self::Paused | Self::Dormant | Self::Unreachable | Self::Ended => Some("muted"),
+        }
+    }
+
+    /// How high a strip draws a cell standing so, the most urgent the
+    /// tallest; none for one ended, which no strip draws.
+    pub fn strip(self) -> Option<f64> {
+        match self {
+            Self::Needs => Some(1.0),
+            Self::Stuck => Some(0.85),
+            Self::Moving => Some(0.6),
+            Self::Paused => Some(0.3),
+            Self::Quiet => Some(0.2),
+            Self::Dormant => Some(0.05),
+            Self::Unreachable => Some(0.02),
+            Self::Ended => None,
+        }
+    }
+
+    /// Whether it's live: any but one ended, as a count of cells counts.
+    pub fn lives(self) -> bool {
+        self != Self::Ended
+    }
+
+    /// Whether it's at rest, so a list of cells may fold it away: nothing
+    /// is under way in it and nothing waits on Joel or on a mend.
+    pub fn rests(self) -> bool {
+        self >= Self::Quiet
+    }
+}
+
+/// What the node says holds a cell stuck, or none: its record's own word
+/// first, which only the node knows (its process gone, its start
+/// refused), then its presence's, which its harness knows.
+pub fn stuck(session: Session<'_>) -> Option<&Value> {
+    let of_presence = session
+        .presence()
+        .and_then(|presence| presence.get("stuck"));
+    [session.0.get("stuck"), of_presence]
+        .into_iter()
+        .flatten()
+        .find(|stuck| stuck.is_object())
+}
+
+/// Whether the node says a cell's machine is out of reach: its session's
+/// `state`, as today, or its cell's `standing`, as the node's cells say
+/// it.
+fn out_of_reach(session: Session) -> bool {
+    !session.reachable() || said_unreachable(session)
+}
+
+/// Whether the node's word for how it stands this boot is that its
+/// machine is out of reach, which says nothing of whether it has ended.
+fn said_unreachable(session: Session) -> bool {
+    session.0.get("standing").and_then(Value::as_str) == Some("unreachable")
+}
+
+/// Whether the node has closed it or passed it over this boot.
+fn ended(session: Session) -> bool {
+    match session.lives() {
+        Lives::Closed => true,
+        Lives::PassedOver => !said_unreachable(session),
+        Lives::Running | Lives::Parked => false,
+    }
+}
+
+/// How a cell stands, given who has something Joel can do now, the
+/// machine's queue and whether he put off what it wants (`put_off`).
+///
+/// One the node has closed or passed over, or that has no presence, has
+/// ended, whatever it asked. One live needs him only where its want is
+/// his to answer now, from here (`Session::stands_to_joel`, For You's
+/// rule), and not put off: one parked with such a want needs him, and
+/// one whose want rides out its machine's redial needs him for that
+/// minute, as For You lists it. Past that, and from the first where the
+/// node's own word for the cell is that it's out of reach, one out of
+/// reach is only that, parked or not, and what it asked counts nowhere,
+/// since nothing he presses reaches it. One the node says is stuck is
+/// stuck, whatever its presence does, his pause included; one Joel
+/// paused is paused, and never taken for stuck on that account. One in a
+/// turn, or whose job waits its turn in the machine's queue, is moving;
+/// one idle is quiet; one parked is dormant, but one that parked while
+/// paused (`paused: true` beside its parked state) is still paused, as
+/// the node rules it: his pause is why no message wakes it.
+pub fn stood(session: Session, joel_can: &JoelCan, jobs: &[Value], put_off: bool) -> Standing {
+    if ended(session) || session.presence().is_none() {
+        return Standing::Ended;
+    }
+    // The node's word for a cell comes after its machine's redial, so no
+    // want of such a cell rides anything out.
+    if said_unreachable(session) {
+        return Standing::Unreachable;
+    }
+    if !put_off && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
+        return Standing::Needs;
+    }
+    if out_of_reach(session) {
+        return Standing::Unreachable;
+    }
+    if stuck(session).is_some() {
+        return Standing::Stuck;
+    }
+    match session.stands_wanting_nothing(jobs) {
+        Stands::Needs | Stands::Listening => Standing::Quiet,
+        Stands::Working | Stands::InLine => Standing::Moving,
+        Stands::Paused => Standing::Paused,
+        Stands::Parked if parked_paused(session) => Standing::Paused,
+        Stands::Parked => Standing::Dormant,
+        Stands::Off => Standing::Ended,
+    }
+}
+
+/// Whether a parked session's presence says it parked while paused.
+fn parked_paused(session: Session) -> bool {
+    session
+        .presence()
+        .is_some_and(|presence| presence["paused"] == true)
+}
+
 /// Where a session standing as `state` (its id) comes in the one order
 /// every list keeps, served on its row so the launcher, picking one of
 /// several (Ask's orchestrator), keeps the order Agents lists in rather
@@ -328,6 +520,228 @@ mod tests {
             Stands::Off,
             "one with no presence is off"
         );
+    }
+
+    /// A session's record as the node sends one live: running, here, in
+    /// reach, with this presence.
+    fn live(presence: &Value) -> Value {
+        json!({"standing": "running", "state": "idle", "here": true, "presence": presence})
+    }
+
+    /// The same, the node saying `field` of it at its record's top.
+    fn said(presence: &Value, field: &str, value: &str) -> Value {
+        let mut record = live(presence);
+        record[field] = json!(value);
+        record
+    }
+
+    /// How a cell stands with nothing in the queue and nothing put off.
+    fn stands(record: &Value) -> &'static str {
+        stood(Session(record), &JoelCan::default(), &[], false).id()
+    }
+
+    #[test]
+    fn a_cell_needs_joel_only_where_its_want_is_his_and_not_put_off() {
+        let asking = json!({"wants": {"kind": "approval"}, "busy": false});
+        let record = live(&asking);
+        assert_eq!(stands(&record), "needs", "a want that is his");
+        let put_off = stood(Session(&record), &JoelCan::default(), &[], true);
+        assert_eq!(
+            put_off,
+            Standing::Quiet,
+            "one he put off stands as it would wanting nothing"
+        );
+        let action = live(&json!({"wants": {"kind": "action"}, "busy": true}));
+        assert_eq!(
+            stands(&action),
+            "moving",
+            "one with nothing he can do now reads as what it does"
+        );
+        let look = json!({"kind": "approval", "ask": {"choices": [{"value": "seen"}]}});
+        let shows = live(&json!({"wants": look, "busy": false}));
+        assert_eq!(
+            stands(&shows),
+            "quiet",
+            "one that only shows him something asks nothing"
+        );
+        let closed = said(&asking, "standing", "closed");
+        assert_eq!(
+            stands(&closed),
+            "ended",
+            "one the node closed has ended, whatever it asked"
+        );
+    }
+
+    #[test]
+    fn a_cell_wanting_nothing_stands_as_its_presence_and_the_node_say() {
+        let peer = json!({"case": "peer", "on": "TIDE01"});
+        let mut node_stuck = live(&json!({"busy": true}));
+        node_stuck["stuck"] = json!({"case": "process-gone"});
+        let cases = [
+            ("his own pause", live(&json!({"state": "paused"})), "paused"),
+            (
+                "one its harness says is stuck",
+                live(&json!({"busy": true, "stuck": peer})),
+                "stuck",
+            ),
+            ("one the node alone says is stuck", node_stuck, "stuck"),
+            (
+                "one paused that the node says is stuck",
+                live(&json!({"state": "paused", "stuck": peer})),
+                "stuck",
+            ),
+            (
+                "a stuck that is no object is none",
+                live(&json!({"busy": true, "stuck": "peer"})),
+                "moving",
+            ),
+            ("one in a turn", live(&json!({"busy": true})), "moving"),
+            ("one idle", live(&json!({"busy": false})), "quiet"),
+            (
+                "one parked",
+                said(&json!({"state": "parked"}), "standing", "parked"),
+                "dormant",
+            ),
+            (
+                "one that parked while paused",
+                said(
+                    &json!({"state": "parked", "paused": true}),
+                    "standing",
+                    "parked",
+                ),
+                "paused",
+            ),
+            (
+                "one with no presence",
+                json!({"standing": "running"}),
+                "ended",
+            ),
+            (
+                "one the node passed over",
+                json!({"presence": {"busy": true}}),
+                "ended",
+            ),
+        ];
+        for (what, record, want) in cases {
+            assert_eq!(stands(&record), want, "{what}");
+        }
+        let waiting = [json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 2})];
+        let queued = live(&json!({"busy": false, "session": "s-1"}));
+        assert_eq!(
+            stood(Session(&queued), &JoelCan::default(), &waiting, false),
+            Standing::Moving,
+            "one whose job waits its turn in the machine's queue is moving"
+        );
+    }
+
+    #[test]
+    fn a_cell_on_a_machine_out_of_reach_is_only_that() {
+        let away = |presence: &Value| {
+            let mut record = said(presence, "state", "unreachable");
+            record["here"] = json!(false);
+            record
+        };
+        assert_eq!(stands(&away(&json!({"busy": true}))), "unreachable");
+        let asking = json!({"wants": {"kind": "approval"}, "busy": false});
+        assert_eq!(
+            stands(&away(&asking)),
+            "unreachable",
+            "what it asked counts nowhere, since nothing he presses reaches it"
+        );
+        let mut parked = away(&json!({"state": "parked"}));
+        parked["standing"] = json!("parked");
+        assert_eq!(stands(&parked), "unreachable", "it wins over dormant");
+        let told = said(&json!({"busy": false}), "standing", "unreachable");
+        assert_eq!(
+            stands(&told),
+            "unreachable",
+            "the node's own word for it is read, and is no word that it ended"
+        );
+        let mut wanting = said(&asking, "standing", "unreachable");
+        wanting["here"] = json!(true);
+        assert_eq!(
+            stands(&wanting),
+            "unreachable",
+            "by the node's word alone, what it asked still counts nowhere"
+        );
+        let stuck = json!({"busy": false, "stuck": {"on": "REEF01"}});
+        assert_eq!(
+            stands(&away(&stuck)),
+            "unreachable",
+            "one stuck when its machine went is out of reach, which is all he can know"
+        );
+        let mut closed = away(&json!({"busy": false}));
+        closed["standing"] = json!("closed");
+        assert_eq!(stands(&closed), "ended", "one closed there has ended");
+    }
+
+    #[test]
+    fn a_parked_cell_whose_want_is_his_needs_him() {
+        let mut record = live(&json!({"state": "parked", "wants": {"kind": "approval"}}));
+        record["standing"] = json!("parked");
+        let stands = |put_off| stood(Session(&record), &JoelCan::default(), &[], put_off);
+        assert_eq!(stands(false), Standing::Needs, "as For You lists it");
+        assert_eq!(
+            stands(true),
+            Standing::Dormant,
+            "and put off, it is dormant for its hour"
+        );
+    }
+
+    #[test]
+    fn every_list_of_cells_keeps_one_order_and_colours_only_what_is_wrong() {
+        let mut order = STANDINGS;
+        order.reverse();
+        order.sort();
+        let said: Vec<_> = order.iter().map(|standing| standing.id()).collect();
+        assert_eq!(
+            said.join(" "),
+            "needs stuck paused moving quiet dormant unreachable ended"
+        );
+        let hues: Vec<_> = STANDINGS
+            .iter()
+            .map(|standing| standing.hue().unwrap_or("none"))
+            .collect();
+        assert_eq!(
+            hues.join(" "),
+            "alert warning muted none none muted muted muted"
+        );
+        let strips: Vec<_> = STANDINGS.iter().map(|standing| standing.strip()).collect();
+        assert_eq!(
+            strips,
+            [
+                Some(1.0),
+                Some(0.85),
+                Some(0.3),
+                Some(0.6),
+                Some(0.2),
+                Some(0.05),
+                Some(0.02),
+                None
+            ],
+            "a strip draws the most urgent tallest, and no cell that has ended"
+        );
+        let resting: Vec<_> = STANDINGS
+            .iter()
+            .filter(|standing| standing.rests())
+            .map(|standing| standing.id())
+            .collect();
+        assert_eq!(resting.join(" "), "quiet dormant unreachable ended");
+        for standing in STANDINGS {
+            assert_eq!(
+                Standing::of_id(standing.id()),
+                Some(standing),
+                "{} is found by its id",
+                standing.id()
+            );
+            assert_eq!(
+                standing.lives(),
+                standing != Standing::Ended,
+                "only one ended isn't live, {} is",
+                standing.id()
+            );
+        }
+        assert_eq!(Standing::of_id("working"), None, "an old word names none");
     }
 
     #[test]

@@ -408,9 +408,9 @@ async fn a_machine_that_left_before_its_turn_is_said_apart_from_one_that_waited(
         let mut looks = 0;
         let whom = move || {
             looks += 1;
-            let mut rooms = three_machines();
-            rooms.truncate(if looks == 1 { 3 } else { still });
-            Ok(rooms)
+            let mut played = three_machines();
+            played.truncate(if looks == 1 { 3 } else { still });
+            Ok(played)
         };
         // Heron never answers.
         let passing = tokio::spawn(passes_in_turn(take.clone(), moved, whom, asks, answers));
