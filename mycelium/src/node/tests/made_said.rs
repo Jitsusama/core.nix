@@ -117,7 +117,9 @@ fn marks_sent(
     to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
 ) -> Vec<(String, String)> {
     let sent = redial_standing(book, &[LENDER.to_owned()], &Memory::default(), to_dial);
-    sent.into_iter().collect()
+    sent.into_iter()
+        .map(|mark| (mark.machine, mark.place))
+        .collect()
 }
 
 /// The machines of the makes `dialled` holds, in order, each taken.

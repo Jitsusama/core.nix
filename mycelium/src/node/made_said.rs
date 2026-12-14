@@ -54,11 +54,20 @@ pub(super) enum StartSaid {
 /// A make as a mark names it: its machine and its place together,
 /// since a place is made at again once its make is released, while
 /// what kept the older make linked may yet be letting it go.
-pub(super) type Mark = (String, String);
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(super) struct Mark {
+    /// The name its machine says.
+    pub(super) machine: String,
+    /// Where its provider made it.
+    pub(super) place: String,
+}
 
 /// The mark of `made`.
 pub(super) fn mark(made: &Made) -> Mark {
-    (made.machine.clone(), made.place.clone())
+    Mark {
+        machine: made.machine.clone(),
+        place: made.place.clone(),
+    }
 }
 
 /// What a node keeps of its makes, while it runs, so that a maker's
