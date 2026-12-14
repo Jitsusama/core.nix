@@ -625,49 +625,67 @@ fn the_running_end_takes_one_piece_for_each_word_and_none_out_of_turn() {
 
 // What feeds a run reads a word said again ahead of the piece it
 // waits on, where both have come by the time it looks, so that word
-// buys nothing: read after the piece, it would buy the next. Read in
-// no order it would do each about half the time, so one try could
-// pass by luck and sixteen are made.
+// buys nothing: read after the piece, it would buy the next. Each
+// try waits on what shows and on no turn of the runtime: a word
+// that can be said says the last was taken, a piece said says its
+// word was spent, and what feeds the run ending says all it will
+// ever say is said. So three words that bought two pieces of three
+// say the word said again bought nothing. Read in no order, that
+// word would buy the third piece about one try in four, since the
+// words' end that closes a try is then read in no order either, so
+// one try could pass by luck and sixty-four are made.
 #[tokio::test]
 async fn a_word_said_again_that_comes_with_the_awaited_piece_sends_that_piece_alone() {
-    for attempt in 0..16 {
+    for attempt in 0..64 {
         let (feeder, pieces) = fed::pieces();
         let (turn, turns) = mpsc::channel(1);
         let (says, mut said) = mpsc::unbounded_channel();
         let says = move |feed| says.send(feed).is_ok();
         let feeds = tokio::spawn(feeding(pieces, turns, says));
         turn.try_send(()).expect("the first word is kept");
-        tokio::task::yield_now().await;
-        assert_eq!(
-            turn.capacity(),
-            1,
-            "what feeds the run took the first word (try {attempt})"
-        );
+        let again = tokio::time::timeout(PATIENCE, turn.reserve()).await;
+        let again = again
+            .unwrap_or_else(|_| panic!("the first word is taken in time (try {attempt})"))
+            .unwrap_or_else(|_| panic!("what feeds the run still listens (try {attempt})"));
         // Both are there before what feeds the run looks again.
-        turn.try_send(()).expect("the word said again is kept");
+        again.send(());
         let gave = feeder.try_send(Some(b"one".to_vec()));
         gave.expect("its asker's piece is kept");
-        tokio::task::yield_now().await;
+        let went = tokio::time::timeout(PATIENCE, said.recv()).await;
+        assert_eq!(
+            went.ok().flatten(),
+            Some(piece(b"one")),
+            "the awaited piece goes, in time (try {attempt})"
+        );
         let gave = feeder.try_send(Some(b"two".to_vec()));
         gave.expect("its asker's next piece is kept");
-        tokio::task::yield_now().await;
+        let next = tokio::time::timeout(PATIENCE, turn.send(())).await;
         assert_eq!(
-            said.try_recv().ok(),
-            Some(piece(b"one")),
-            "the awaited piece goes (try {attempt})"
+            next.ok(),
+            Some(Ok(())),
+            "the next word is kept, in time (try {attempt})"
+        );
+        let went = tokio::time::timeout(PATIENCE, said.recv()).await;
+        assert_eq!(
+            went.ok().flatten(),
+            Some(piece(b"two")),
+            "the next piece goes against the next word, in time (try {attempt})"
+        );
+        let gave = feeder.try_send(Some(b"three".to_vec()));
+        gave.expect("its asker's third piece is kept");
+        // No word more ends what feeds the run, so what it said by
+        // then is all it says.
+        drop(turn);
+        let ended = tokio::time::timeout(PATIENCE, feeds).await;
+        assert!(
+            ended.as_ref().is_ok_and(Result::is_ok),
+            "what feeds the run ends with its words, in time (try {attempt}): {ended:?}"
         );
         assert_eq!(
             said.try_recv().ok(),
             None,
-            "the word that came with it bought no piece more (try {attempt})"
+            "the word that came with the awaited piece bought no piece more: three words \
+             were said and two pieces of three went (try {attempt})"
         );
-        turn.try_send(()).expect("the next word is kept");
-        tokio::task::yield_now().await;
-        assert_eq!(
-            said.try_recv().ok(),
-            Some(piece(b"two")),
-            "the next piece goes against the next word (try {attempt})"
-        );
-        feeds.abort();
     }
 }
