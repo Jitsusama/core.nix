@@ -7,6 +7,11 @@
 //! took back stood. Each stands 30 days from when it was bid, and at
 //! most 4096 stand, the one bid longest ago going first: a bidding
 //! gone is a review held for the person, never one posted.
+//!
+//! A bid the file can't take is refused and what stood stands, so what
+//! the node answers as kept is what its next start reads: a decline
+//! held in memory alone would be lost with the node, and the post it
+//! took back would stand again.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,15 +35,18 @@ pub const STANDS: SignedDuration = SignedDuration::from_hours(30 * 24);
 /// The most biddings kept. Past it the one bid longest ago goes.
 pub const MOST: usize = 4096;
 
+/// How a refusal names the file a node keeps its biddings in.
+const OWN_FILE: &str = "this node's file of biddings";
+
 /// The change and the person a bidding is kept by.
 type Key = (String, String);
 
 /// The biddings standing, by change and person, as kept in their file.
 pub struct Biddings {
     file: PathBuf,
-    /// Whether what is bid is written to `file`: not where what stood
-    /// there couldn't be read or moved aside, so it is left for the next
-    /// start.
+    /// Whether `file` may be written: not where what stood there
+    /// couldn't be read or moved aside, so it is left as it is and
+    /// every bid is refused.
     keeps: bool,
     held: Mutex<BTreeMap<Key, Bidding>>,
     /// Told each time what stands changes.
@@ -55,9 +63,9 @@ impl Biddings {
     /// What `file` says was bid, nothing where it doesn't exist yet. One
     /// that is no list is moved aside first, so what it held can still
     /// be seen once it is written anew; one that can't be opened, or
-    /// moved aside, is left where it is and never written, and what is
-    /// bid is then kept only while the node runs. An entry that reads as
-    /// no bidding is left out by itself, the log saying how many were.
+    /// moved aside, is left where it is and never written, and every
+    /// bid is then refused. An entry that reads as no bidding is left
+    /// out by itself, the log saying how many were.
     pub fn at(file: PathBuf) -> Self {
         let (held, keeps) = match fs::read(&file) {
             Ok(bytes) => read(&file, &bytes),
@@ -65,7 +73,7 @@ impl Biddings {
             Err(error) => {
                 said!(
                     "{} can't be read ({error}); no bidding is held from it, and it is left \
-                     as it is, so what is bid is kept only while the node runs",
+                     as it is, so no bid is kept until it is put right and the node starts again",
                     file.display()
                 );
                 (BTreeMap::new(), false)
@@ -90,22 +98,47 @@ impl Biddings {
     /// later, as one written by a clock ahead of this one may, it is
     /// stamped the instant past that one: the person bid here after
     /// this node held it, so theirs is the later wherever both are
-    /// read. Refused, saying why in the words a refusal ends with,
-    /// where [`MOST`] stand, each bid later.
+    /// read.
+    ///
+    /// Refused, saying why in the words a refusal ends with, where
+    /// [`MOST`] stand, each bid later, and where the file can't take
+    /// it. What stood then stands, in memory as in the file, and no
+    /// watch is told.
     pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Result<Bidding, String> {
+        if !self.keeps {
+            return Err(
+                "this node couldn't read its file of biddings when it started and has left it \
+                 as it is; its log says why, and it keeps a bid once the file is put right and \
+                 it starts again"
+                    .to_owned(),
+            );
+        }
         let key = (bid.change.clone(), bid.person.clone());
         let mut held = self.lock();
         let past = held
             .get(&key)
             .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
         bid.at = past.map_or(now, |past| past.max(now));
-        held.insert(key.clone(), bid.clone());
-        bound(&mut held, now);
-        let kept = held.contains_key(&key);
-        self.keep(&held);
+        let mut next = held.clone();
+        next.insert(key.clone(), bid.clone());
+        bound(&mut next, now);
+        if !next.contains_key(&key) {
+            return Err(format!("{MOST} stand, each bid later than this one"));
+        }
+        if let Err(error) = written(&self.file, &next) {
+            said!(
+                "{} can't be written ({error}); a bid is refused, and what stood there stands",
+                self.file.display()
+            );
+            return Err(format!(
+                "{OWN_FILE} couldn't be written ({error}), so what it held stands; ask again \
+                 once it can be"
+            ));
+        }
+        *held = next;
+        drop(held);
         self.said.send_modify(|said| *said += 1);
-        kept.then_some(bid)
-            .ok_or_else(|| format!("{MOST} stand, each bid later than this one"))
+        Ok(bid)
     }
 
     /// Each bidding standing at `now` as the daemon interface holds it,
@@ -125,20 +158,6 @@ impl Biddings {
                 ))
             })
             .collect()
-    }
-
-    /// Writes `held` to the file, where it is kept there, saying so
-    /// where it can't be.
-    fn keep(&self, held: &BTreeMap<Key, Bidding>) {
-        if !self.keeps {
-            return;
-        }
-        if let Err(error) = written(&self.file, held) {
-            said!(
-                "{} can't be kept ({error}); a restart forgets what was bid since",
-                self.file.display()
-            );
-        }
     }
 
     fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, Bidding>> {
@@ -221,8 +240,8 @@ fn set_aside(file: &Path, why: &str) -> bool {
         Err(error) => {
             said!(
                 "{} can't be read ({why}); no bidding is held from it, and it can't be \
-                 kept aside ({error}), so it is left as it is and what is bid is kept only \
-                 while the node runs",
+                 kept aside ({error}), so it is left as it is and no bid is kept until it \
+                 is put right and the node starts again",
                 file.display()
             );
         }

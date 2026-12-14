@@ -26,8 +26,8 @@ impl<S: Store> Shared<S> {
     /// Keeps what the person bids on a change as `asked` says it, and
     /// answers the bidding as kept. Refused, nothing kept, where the
     /// person's own login doesn't ask it, where the surface it names
-    /// isn't proved to ask it, and where a field isn't as a bidding
-    /// holds it.
+    /// isn't proved to ask it, where a field isn't as a bidding holds
+    /// it, and where the node's file can't take it.
     pub(super) async fn bid_asked(&self, asked: Bid) -> Reply {
         let (by, _) = self.judged().await?;
         let peer = (self.client, self.client_started);
