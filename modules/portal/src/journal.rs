@@ -230,6 +230,23 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Says `how` it went with the buffer of `number`, the cell at
+    /// an address and what it was called: that its session ended,
+    /// or that it was taken off the list. No line of the window's
+    /// says either of a buffer he isn't on, so which buffers came
+    /// and went is read here.
+    pub fn buffer(&self, number: u32, (address, name): (&str, &str), how: &str) {
+        let (address, name) = (kept(address), kept(name));
+        let message = format!("buffer {number} {address} ({name}): {how}");
+        let fields = [
+            ("PORTAL_CELL", address),
+            ("PORTAL_NAME", name),
+            ("PORTAL_BUFFER", number.to_string()),
+            ("PORTAL_BECAME", kept(how)),
+        ];
+        self.send(Weight::Said, &message, &fields);
+    }
+
     /// Says that the node stopped answering, as of `now` in seconds
     /// since 1970. The line says so only while it lasts, and a node
     /// started again is silent for a moment nobody may be looking
