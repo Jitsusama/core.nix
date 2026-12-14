@@ -433,3 +433,88 @@ fn return_on_a_cell_that_asks_opens_it_from_a_list_of_every_cell() {
     let asked = opened.asked();
     assert_eq!(asked, ["look away", "join MIRROR"], "it went in");
 }
+
+#[test]
+fn with_two_that_need_him_each_question_is_answered_to_the_cell_that_asks_it() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
+    // Rests the choice on the row of the cell called `name`, of
+    // the two that need him.
+    let rests_on = |opened: &mut Opened, name: &str| {
+        if !opened.rested_on().contains(name) {
+            opened.type_in("j");
+        }
+        if !opened.rested_on().contains(name) {
+            opened.type_in("k");
+        }
+        let chosen = opened.rested_on();
+        assert!(chosen.contains(name), "not on {name}: {chosen}");
+    };
+    // A second cell needs him, and each asks a question of its own.
+    let kelp = says("KELP01", "Kelp Is Cut", "needs-you");
+    let heard = Told::Node(Heard::Answer(json!({"changed": [kelp]})));
+    opened.window.hear(heard).expect("it hears");
+    let cuts = json!({"kind": "question", "since": "2026-12-08T11:02:00.000Z",
+        "said": "Cut the kelp?", "asked": "Cut the kelp?",
+        "ask": {"choices": [{"value": "cut", "label": "Cut"},
+            {"value": "leave", "label": "Leave"}], "raised": 1}});
+    let both = |raised: u64| {
+        let mirror = json!({"key": "session:s2", "wants": asks(raised)});
+        let kelp = json!({"key": "session:KELP01", "wants": cuts});
+        Told::Reach(Answered::Lines(Some(vec![mirror, kelp])))
+    };
+    let went = Instant::now();
+    let after = |seconds: u64| went + Duration::from_secs(seconds);
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.type_in("-j");
+    opened.returns(went);
+    let titled = opened.starting("Needs you  ");
+    assert!(titled.ends_with("  2 of 2"), "two need him: {titled}");
+    opened.window.hear(both(2)).expect("it hears");
+    // Return on the mirror goes in to the mirror's question, and
+    // `-` comes out on the mirror.
+    rests_on(&mut opened, "The Mirror Builds");
+    opened.returns(after(2));
+    let titled = opened.starting("Run it now?");
+    assert!(titled.ends_with("  3 of 3"), "the mirror's: {titled}");
+    opened.type_in("-");
+    let chosen = opened.rested_on();
+    assert!(chosen.contains("The Mirror Builds"), "out on it: {chosen}");
+    // Raised again between his going in and his pick, it is
+    // another: nothing is sent, the line says so, and he is back
+    // among those that need him.
+    opened.returns(after(4));
+    opened.type_in("j");
+    opened.window.hear(both(3)).expect("it hears");
+    opened.returns(after(6));
+    let another = "The Mirror Builds asks something else now: nothing was sent";
+    notes(&opened, &[another]);
+    assert_eq!(told(&opened), [], "a question he didn't read was answered");
+    let titled = opened.starting("Needs you  ");
+    assert!(!titled.is_empty(), "no list of those: {:#?}", opened.rows());
+    // A pick of the one that stands tells the mirror's session
+    // and no other.
+    rests_on(&mut opened, "The Mirror Builds");
+    opened.returns(after(8));
+    opened.type_in("j");
+    opened.returns(after(10));
+    let picked = told(&opened);
+    let whose: Vec<_> = picked.iter().map(|tell| &tell.answer.address).collect();
+    assert_eq!(whose, ["MIRROR"], "told another: {picked:#?}");
+    assert_eq!(picked[0].answer.raised, Some(3), "by the raising he read");
+    // The other cell's question is its own, and the first row of
+    // its answers is still the way to its cell, telling nobody.
+    rests_on(&mut opened, "Kelp Is Cut");
+    opened.returns(after(12));
+    let titled = opened.starting("Cut the kelp?");
+    assert!(titled.ends_with("  3 of 3"), "the kelp's: {titled}");
+    assert_eq!(opened.rested_on(), "Go to its cell");
+    opened.asked();
+    opened.returns(after(14));
+    let asked = opened.asked();
+    assert_eq!(asked, ["join KELP01"], "not to its cell");
+    assert_eq!(told(&opened), [], "going to its cell answered it");
+}
