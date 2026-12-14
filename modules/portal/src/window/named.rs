@@ -21,6 +21,12 @@
 //! ask's words lead since a long one is cut at a whole word. As any
 //! note it is gone at his next key, which every cell opens with the
 //! window having, so the key that gives the cell the keys has read it.
+//! That key is named after the ask ([`TYPES`]): twice in a quarter of an hour he came to a cell that
+//! waited on him and typed his answer to the window, its first
+//! letters lost to chords that are not here (his journal of
+//! 2026-12-14). A cell the node holds no words for says nothing, as
+//! it did, and what a key refused says stays as his editor says it,
+//! with nothing after it.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -51,6 +57,11 @@ use crate::frame::{Frame, Looks};
 /// and gone before he has read what the cell last said.
 const NAMED_FOR: Duration = Duration::from_millis(1500);
 
+/// The key that gives the keys to the cell shown, as the row under
+/// the line names it after what a cell asks of him as he comes to
+/// the cell, the keys being the window's then.
+const TYPES: &str = "i types to the cell";
+
 /// A name with its letters set apart, its words further apart still,
 /// which is as large as a terminal's one size of letter reads.
 fn apart(name: &str) -> String {
@@ -72,7 +83,10 @@ impl<Out: Write> Window<Out> {
     /// needs him and the node holds words for it, as the window comes
     /// to show it. A note that stands already is what a key of his
     /// wrote since, and stays, and under the finder the line says
-    /// nothing of the cell beneath, which he hasn't chosen.
+    /// nothing of the cell beneath, which he hasn't chosen. After the
+    /// ask it names the key that types to the cell, which a long ask
+    /// leaves no room for: the keys are the window's wherever this
+    /// is said, as a cell opens, is turned to or first draws.
     pub(super) fn says_its_ask(&mut self) {
         if self.modes.note.is_some() || self.sought().is_some() {
             return;
@@ -83,7 +97,7 @@ impl<Out: Write> Window<Out> {
             .map(|want| want.asks)
             .filter(|asks| !asks.trim().is_empty());
         if let Some(asks) = asks {
-            self.modes.note = Some(vec![asks]);
+            self.modes.note = Some(vec![asks, TYPES.to_owned()]);
         }
     }
 
