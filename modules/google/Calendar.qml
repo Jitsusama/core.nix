@@ -99,6 +99,9 @@ Singleton {
         call => call.meeting !== null && call.meeting.id === meeting.id)), now)
     // Whether its mark is in the margin, from ten minutes before it starts.
     readonly property bool marked: Said.marked(wanting, now)
+    // Whether its letter lies where no card says its reminders: then, or
+    // from a reminder come within the hour before.
+    readonly property bool lettered: Said.lettered(wanting, now)
     // What its notice tells by now: its last reminder come, or its start.
     readonly property string telling: Said.telling(wanting, now)
 
