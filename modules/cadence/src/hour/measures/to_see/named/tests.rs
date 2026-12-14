@@ -168,7 +168,7 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         .expect("the file of named work couldn't be written");
     let file = file.to_string_lossy().into_owned();
     let named = |name: &str| (name == "CADENCE_NAMED_WORK").then(|| file.clone());
-    let [ruled, _, on_named] = measures(&there, now, "OWNER", true, named);
+    let ([ruled, _, on_named], read) = measures(&there, now, "OWNER", true, named);
     assert_eq!(
         (ruled.now, ruled.target, on_named.now, on_named.behind),
         (
@@ -182,15 +182,22 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         ),
         "the hour didn't read the named work from the file its unit names"
     );
+    assert_eq!(
+        read.map(|m| (m.key, m.now, m.target, m.behind)),
+        Some((FILE_UNREAD.to_owned(), 0.0, Some(0.0), Vec::new())),
+        "an hour that read its file of named work didn't say so on a judged line, \
+         within its target"
+    );
     let unread = |m: &Measure| {
         m.says
             .ends_with(" (unread: this hour was handed no named work)")
     };
-    let [looked, passed, on_named] = measures(&there, now, "OWNER", false, |_| None);
+    let ([looked, passed, on_named], read) = measures(&there, now, "OWNER", false, |_| None);
     assert_eq!(
-        (looked.now, looked.target, unread(&looked)),
-        (3.0, Some(2.0), false),
-        "a look handed no named work didn't count every session under his rule"
+        (looked.now, looked.target, unread(&looked), read),
+        (3.0, Some(2.0), false, None),
+        "a look handed no named work didn't count every session under his rule, or \
+         made a line of a file it was never told of"
     );
     assert!(
         unread(&on_named) && unread_alone(&on_named) && on_named.behind.is_empty(),
@@ -219,7 +226,7 @@ fn whys(lines: &[Measure; 3]) -> [&str; 3] {
 fn an_hour_that_sends_handed_no_named_work_leaves_his_rule_unjudged() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
     let (there, now) = three_in_a_row(dir.path());
-    let sent = measures(&there, now, "OWNER", true, |_| None);
+    let (sent, _) = measures(&there, now, "OWNER", true, |_| None);
     assert_eq!(
         whys(&sent),
         [
@@ -255,6 +262,10 @@ fn an_hour_that_sends_handed_no_named_work_leaves_his_rule_unjudged() {
 // leaves his rule unjudged, where it used to count every session and
 // ask the orchestrator to steer one on work asked of it. It isn't the
 // hand's line, so the red lines' fall counts it as one gone unread.
+// An unjudged line asks nobody, so a file unread every hour left the
+// rule off for every session with no one woken: a line of the file's
+// own is judged, past its target while it is unread, and cadence's
+// keeper is asked; the path and the system's words stay in the journal.
 #[test]
 fn an_hour_whose_file_of_named_work_is_unread_says_so_and_judges_no_run() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
@@ -264,50 +275,98 @@ fn an_hour_whose_file_of_named_work_is_unread_says_so_and_judges_no_run() {
     let why = "this hour's file of named work couldn't be read)";
     for path in [String::new(), gone] {
         let told = |_: &str| Some(path.clone());
-        let sent = measures(&there, now, "OWNER", true, told);
+        let (sent, file) = measures(&there, now, "OWNER", true, told);
         assert_eq!(
             (whys(&sent), sent[0].now, sent[0].target),
             ([why, "", why], 3.0, None),
             "an hour that sends judged his rule with its file of named work at {path:?} \
              unread"
         );
+        let file = file.expect("an hour told of a file made no line of whether it read");
+        assert_eq!(
+            (
+                file.key.as_str(),
+                file.past(),
+                file.owner.as_str(),
+                file.class
+            ),
+            (FILE_UNREAD, Some(1.0), crate::KEEPER, Class::Functional),
+            "a file of named work unread at {path:?} wasn't past its target on a line \
+             of its own, owed by cadence's keeper"
+        );
+        assert_eq!(
+            (file.says.as_str(), file.behind),
+            (
+                "files of named work the hour was told of and couldn't read",
+                vec!["the hour's journal says the path and what went wrong".to_owned()]
+            ),
+            "the line of a file unread at {path:?} said the path, or not where why is"
+        );
         assert!(
             unread_alone(&sent[0]) && !untold(&sent[0]),
             "a file unread at {path:?} read as a figure, or as the hand's hour's line"
         );
-        let looked = measures(&there, now, "OWNER", false, told);
+        let (looked, file) = measures(&there, now, "OWNER", false, told);
         assert_eq!(
             (whys(&looked), looked[0].now, looked[0].target),
             (["", "", why], 3.0, Some(2.0)),
             "a look with its file of named work at {path:?} unread didn't count every \
              session and say so on the line of named work"
         );
+        assert_eq!(
+            file.and_then(|m| m.past()),
+            Some(1.0),
+            "a look with its file of named work at {path:?} unread didn't show the \
+             file's line past its target"
+        );
     }
 }
 
 // Where the mesh itself can't be read, each line says that once and
-// nothing of named work after it, whatever the hour was handed.
+// nothing of named work after it, whatever the hour was handed: none,
+// or a file that doesn't read.
 #[test]
 fn a_mesh_unread_is_said_once_on_each_line_whatever_named_work_was_handed() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
     let nowhere = Mesh {
         root: dir.path().join("nowhere"),
     };
-    let sent = measures(&nowhere, 4 * HOUR / 1000, "OWNER", true, |_| None);
-    let [first, ..] = whys(&sent);
-    assert!(
-        !first.is_empty() && !first.contains("named work") && !first.contains("(unread: "),
-        "a mesh unread wasn't said once, alone, on his rule: {}",
-        sent[0].says
-    );
+    for handed in [None, Some(String::new())] {
+        let told = |_: &str| handed.clone();
+        let (sent, _) = measures(&nowhere, 4 * HOUR / 1000, "OWNER", true, told);
+        let [first, ..] = whys(&sent);
+        assert!(
+            !first.is_empty() && !first.contains("named work") && !first.contains("(unread: "),
+            "a mesh unread wasn't said once, alone, on his rule, handed {handed:?}: {}",
+            sent[0].says
+        );
+        assert_eq!(
+            (whys(&sent), sent.each_ref().map(|m| m.target)),
+            ([first; 3], [None; 3]),
+            "a mesh unread wasn't said the same, unjudged, on each of the three lines, \
+             handed {handed:?}"
+        );
+        assert!(
+            !untold(&sent[0]),
+            "a mesh unread read as the line of a hand's hour handed no named work"
+        );
+    }
+}
+
+// A line is the hand's hour's by the reason the hour wrote at its end.
+// A mesh's own reason names a message's file as found on disk, which
+// may hold the same words: read anywhere in the line, they made a mesh
+// unread the hand's line, which the red lines' fall then treats apart.
+#[test]
+fn a_line_is_the_hands_by_the_reason_at_its_end_not_by_words_within_it() {
+    let rule = || super::super::in_a_row(&[], "OWNER");
+    let forged = "1-this hour was handed no named work.json can't be read: no";
+    let lines = [UNTOLD, forged, UNREAD].map(|why| crate::hour::measures::unread(rule(), why));
     assert_eq!(
-        (whys(&sent), sent.each_ref().map(|m| m.target)),
-        ([first; 3], [None; 3]),
-        "a mesh unread wasn't said the same, unjudged, on each of the three lines"
-    );
-    assert!(
-        !untold(&sent[0]),
-        "a mesh unread read as the line of a hand's hour handed no named work"
+        lines.each_ref().map(|m| (untold(m), unread_alone(m))),
+        [(true, true), (false, false), (false, true)],
+        "a line wasn't the hand's by its closing reason alone, or a mesh's reason \
+         holding the same words was"
     );
 }
 
@@ -357,11 +416,19 @@ fn the_named_work_is_read_from_its_file_and_a_line_no_card_can_say_names_none() 
     let written = dir.path().join("named.json");
     let text = r#"{"NAMED01": "  the words split ", "BLANK01": "  ", "LINES01": "a\nb",
         "abc123": "a name in small letters", "TWO\nLINES": "a name of two lines",
-        "FIVE5": "a name too short"}"#;
+        "FIVE5": "a name too short", "TRAIL01": "words a line end closes\n",
+        "EIGHT012": "a name eight long", "NINE01234": "a name too long"}"#;
     fs::write(&written, text).expect("the file of named work couldn't be written");
+    // The account's option takes words one line end closes and a name
+    // eight long: the hour keeps both, or its session is back under the
+    // rule the option said it had left.
     assert_eq!(
         Named::read(&written.to_string_lossy()),
-        Ok(work(&[("NAMED01", "the words split")])),
+        Ok(work(&[
+            ("EIGHT012", "a name eight long"),
+            ("NAMED01", "the words split"),
+            ("TRAIL01", "words a line end closes")
+        ])),
         "the work wasn't read from its file without the blanks round its words, or a \
          line named a piece whose name is no address or whose words no line can hold"
     );
