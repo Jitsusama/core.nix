@@ -41,6 +41,13 @@ const UNDER = {
     machines: ["idle", "away"]
 };
 
+// How many parts the longest of each has: a lens, as
+// `lens/network/<name>/rest`; a fold of Networks, `networks/rest/<shape>`;
+// and a link to a cell's page, `cell/<ADDRESS>/page`.
+const LENS_LONGEST = 4;
+const FOLD_PARTS = 3;
+const PAGE_LINK_PARTS = 3;
+
 // Whether the agents daemon serves `place`, so a step to it is a watch of
 // its rows: the top, the lists, a thing's page, a lens and what a fold
 // holds. A name the daemon would read as two places, one with an empty
@@ -55,10 +62,10 @@ function served(place) {
         return parts.length === 2;
     }
     if (first === "lens") {
-        return parts.length >= 2 && parts.length <= 4;
+        return parts.length >= 2 && parts.length <= LENS_LONGEST;
     }
     if (first === "networks") {
-        return parts.length === 1 || (parts.length === 3 && second === "rest");
+        return parts.length === 1 || (parts.length === FOLD_PARTS && second === "rest");
     }
     if (first in UNDER) {
         return parts.length === 1 || (parts.length === 2 && UNDER[first].includes(second));
@@ -68,14 +75,15 @@ function served(place) {
 
 // The places the launcher serves itself, each by what holds it: a
 // collection of the launcher's, by its source's name, or one of Agents'
-// own rows.
+// own rows. The queue is the source named for its jobs, and Spec is
+// Agents' own row over cadence's axes, as Agents lists it today.
 const OURS = {
     asked: { collection: "asked" },
     carried: { own: "carried" },
     landed: { own: "landed" },
-    queue: { collection: "queue" },
+    queue: { collection: "jobs" },
     receptors: { collection: "receptors" },
-    spec: { collection: "spec" },
+    spec: { own: "spec" },
     spend: { collection: "spend" },
     start: { own: "start" }
 };
@@ -99,6 +107,12 @@ function ours(place) {
     }
     const by = parts.length === 2 && parts[1] !== "" ? OURS_BY[parts[0]] : undefined;
     return by === undefined ? null : { collection: by.collection, [by.names]: unpart(parts[1]) };
+}
+
+// Whether what `ours` said, `lent`, is one thing of a collection's, by its id,
+// rather than the collection whole or a row of Agents' own.
+function oneOf(lent) {
+    return Object.values(OURS_BY).some(by => lent?.[by.names] !== undefined);
 }
 
 // The thing a place is of: a page's own, and a lens's holder where that
@@ -184,7 +198,8 @@ function linked(said) {
     if (parts.length === 1 && (first === "health" || first === "footprint")) {
         return { place: first };
     }
-    if (first === "cell" && parts.length === 3 && third === "page" && second !== "") {
+    if (first === "cell" && parts.length === PAGE_LINK_PARTS && third === "page"
+        && second !== "") {
         return { place: `cell/${second.toUpperCase()}` };
     }
     if ((first === "quest" || first === "budget") && parts.length === 2 && second !== "") {

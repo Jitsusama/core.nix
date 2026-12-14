@@ -44,6 +44,13 @@ QtObject {
         Expect.same("AI Spend is the launcher's collection", Mycelium.ours("spend"),
             { collection: "spend" });
         Expect.same("Landed is Agents' own row", Mycelium.ours("landed"), { own: "landed" });
+        Expect.same("the queue is the collection named for its jobs", Mycelium.ours("queue"),
+            { collection: "jobs" });
+        Expect.same("Spec is Agents' own row", Mycelium.ours("spec"), { own: "spec" });
+        Expect.same("a collection whole names no one thing, and a quest does",
+            ["spend", "spec", "quest/QEST-20261203-TIDE01", "budget/proxy", "repository/kelp"]
+                .map(place => Mycelium.oneOf(Mycelium.ours(place))),
+            [false, false, true, true, true]);
         Expect.same("a quest is found in Quests by its id",
             Mycelium.ours("quest/QEST-20261203-TIDE01"),
             { collection: "quests", quest: "QEST-20261203-TIDE01" });

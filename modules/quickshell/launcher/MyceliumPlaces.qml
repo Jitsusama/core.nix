@@ -271,11 +271,19 @@ Scope {
     // Where the launcher holds none, the row stands as served without the step, which
     // would lead into nothing: a figure still copies and a part still shows its drawer.
     function lentRow(ready, row, key, ours) {
-        const own = typeof lent === "function" ? lent(ours, row) ?? null : null;
+        const lend = () => typeof lent === "function" ? lent(ours, row) ?? null : null;
+        const own = lend();
         if (own === null)
             return ready.thing(Object.assign({}, row, {
                 acts: ready.actsOf(row).filter(one => one.step !== "rows")
             }), key, {});
+        // One thing of a collection's, as a cell's quest, stands as served and holds what
+        // its own row holds, read as it's asked for: that row is made again as its thing
+        // moves, a quest's session parking, which this place isn't told.
+        if (Mycelium.oneOf(ours)) {
+            const inside = () => lend()?.verbs?.() ?? [];
+            return ready.thing(row, key, { verbs: inside, targets: inside });
+        }
         // Made anew rather than copied, so its name is made ready to match from the name
         // served (Member.js).
         return maker.member(Object.assign({}, own, {
@@ -286,9 +294,12 @@ Scope {
             graph: row.graph ?? null
         }, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }
-    // The rows lent are made again, as the launcher's own row for one changes.
+    // The rows lent are made again, as the launcher's own row for one changes: the top's,
+    // and those of each place held, where Health and a cell's page stand on them too.
     function lentMoved() {
         top.remade();
+        for (const place of Object.keys(watched))
+            watched[place].remade();
         moved += 1;
     }
 

@@ -177,6 +177,13 @@ ShellRoot {
         verbs: () => [theAgents.thing({ key: "landing", name: "A Landing" })]
     })
 
+    // Code's row for a repository, made again as the repository moves.
+    property var repository: theAgents.member({
+        key: "code:kelp",
+        name: "joel/kelp",
+        verbs: () => [theAgents.thing({ key: "pull", name: "Pull" })]
+    })
+
     function own(key, one, row) {
         if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer"].includes(one.key))
             return null;
@@ -192,7 +199,8 @@ ShellRoot {
         actMade: (ready, key, one, row) => root.own(key, one, row)
         lent: ours => {
             root.lends.push(JSON.stringify(ours));
-            return ours.own === "landed" ? root.landed : null;
+            return ours.own === "landed" ? root.landed
+                : ours.repository === "joel/kelp" ? root.repository : null;
         }
     }
 
@@ -350,6 +358,17 @@ ShellRoot {
         const quest = named(named(rows, "Work").verbs(), "Quest");
         Expect.same("a figure whose place the launcher holds none for copies",
             [quest.figure, quest.watches === undefined], [true, true]);
+        const repository = named(named(rows, "Work").verbs(), "Repository");
+        Expect.same("one the launcher holds stands as served and steps into its own row's",
+            [repository.key.startsWith("code:"), repository.side, names(repository.verbs())],
+            [false, "kelp", ["Pull"]]);
+        root.repository = theAgents.member({
+            key: "code:kelp",
+            name: "joel/kelp",
+            verbs: () => [theAgents.thing({ key: "fetch", name: "Fetch" })]
+        });
+        Expect.same("read as it's asked for, so that row made again is the one stepped into",
+            names(repository.verbs()), ["Fetch"]);
         root.network = network;
         root.waiting = "the door's rows";
         network.run();

@@ -148,6 +148,17 @@ Provider {
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
     onStartNewWorkChanged: places.lentMoved()
+    onSpecChanged: places.lentMoved()
+    onCarriedLentChanged: places.lentMoved()
+
+    // Carried as the top before the places serves it, with each carry under
+    // it and its Carry Back, lent to Health's step until the daemon serves
+    // carries a place of their own.
+    readonly property var carriedLent: {
+        void top.placings;
+        return top.served("row:agents-top:carried") ? top.rowAt("row:agents-top:carried")
+            : null;
+    }
 
     // An act of a served row that is the shell's own to do, in its own
     // making, or null for one sent as served: the ask a cell waits on,
@@ -172,21 +183,25 @@ Provider {
     }
 
     // The launcher's own row for a step the daemon serves to a place of the
-    // launcher's (Mycelium.ours): one of Agents' own, Carried as the top
-    // before serves it, or another collection's whole row; null where the
-    // launcher holds none yet.
+    // launcher's (Mycelium.ours): one of Agents' own, another collection's
+    // whole row, or the row that collection has for one thing by its id, as
+    // its own place serves it; null where the launcher holds none, as for
+    // a quest ended, which Quests lists only once it's searched for.
     function lentTo(ours) {
-        if (ours.own === "landed")
-            return landed;
-        if (ours.own === "start")
-            return startNewWork;
-        if (ours.own === "carried")
-            return top.served("row:agents-top:carried") ? top.rowAt("row:agents-top:carried")
-                : null;
-        if (ours.quest !== undefined || ours.repository !== undefined
-            || ours.budget !== undefined)
-            return null;
-        return provider.launcher?.resolved?.(ours.collection) ?? null;
+        if (ours.own !== undefined)
+            return ({ landed: landed, start: startNewWork, spec: spec,
+                carried: carriedLent })[ours.own] ?? null;
+        const held = source(ours.collection);
+        if (ours.quest !== undefined)
+            return held?.served?.rowAt(`row:quests:${ours.quest}`) ?? null;
+        if (ours.repository !== undefined)
+            return held?.served?.rowAt(`row:code:${ours.repository}`) ?? null;
+        if (ours.budget === undefined)
+            return provider.launcher?.resolved?.(ours.collection) ?? null;
+        // A budget is a row of the place AI Spend reads now, the quiet one
+        // while the screen is shared, which holds no budget.
+        const spent = held?.place ?? null;
+        return spent?.rowAt?.(`row:${spent.place}:budget:${ours.budget}`) ?? null;
     }
     // An act's name by its key, as the words say it: the key back where
     // they don't know it. A function of the provider's, so making a row
