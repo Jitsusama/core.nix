@@ -158,7 +158,8 @@ const samples = (): string[] =>
 const others = (): string[] => [
 	fromTop("lib/internal/other.ts"),
 	fromTop("tests/package/code/another.test.ts"),
-	fromTop("notes/biome.json.md"),
+	fromTop("notes/biome.md"),
+	fromTop("lib/biome/json.ts"),
 	"scripts-beside/merge-gate.sh",
 ];
 
