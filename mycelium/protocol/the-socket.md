@@ -1031,7 +1031,7 @@ hold, so what is kept of its old hold goes after the ten minutes; a
 hold two sessions stand in is neither's own, and no line of it is
 kept to say; a file written while a look reads the folder may
 be missing from the row until the look after; and a session's id is
-its own word, so a session that says another's id from a
+its own presence's word, so a session that says another's id from a
 hold of its own, once that one's hold lies no more, is read as that
 session come back: its line is taken away, and the node itself
 keeps that the old hold held it, so the old id leads to the hold
@@ -1483,7 +1483,7 @@ those words in its place, and the window, still open, is joined
 where the session went. A listing alone moves no window whose
 `WORDS` run: a session's id is its own presence's word, so a session
 on any linked machine that said the id of a quiet session had that
-session's window hung up and joined to its own hold (10
+session's window hung up and joined to the sayer's own hold (10
 December 2026). Nor does a carry of the id alone: the carries lead
 a session from `MACHINE` by what each says it is from and to and
 by when it was ordered, read as a time, one that says none, or
@@ -1505,7 +1505,7 @@ later one that says no machine it is from or to is passed over.
 So a carry ordered later from another machine than `MACHINE` that
 a later carry shows the session went on or back from moves no
 window unless the carries lead the session back there before it,
-as one a session left there that says its id orders. The last
+as one a session left there that says the id orders. The last
 machine the carries say it left for another than `MACHINE` is not
 so held: with no later carry from where it went, a carry ordered
 later from that machine leads where the node lists the session at
@@ -2094,7 +2094,7 @@ a name it lists that no session holds, is counted as the holder's
 too. Of
 the holders elsewhere that go by one address, the one kept is the
 first by its machine's name and then by its id. A session that
-declares nothing, or has ended or parked, unseats none. So of lanes
+declares nothing, or has ended or parked, displaces none. So of lanes
 of one quest on two machines, which share the quest's code as their
 address, one holds the code: the lane here where it runs and
 declares a subject, and then the lane elsewhere holds no hub on
