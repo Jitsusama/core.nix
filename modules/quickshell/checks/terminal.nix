@@ -95,11 +95,9 @@
     # still answers.
     shell.launcher.providers.ask = {
       enable = true;
-      command = "${
-        pkgs.writers.writePython3 "stand-in-ask" {
-          doCheck = false;
-        } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py)
-      }";
+      command = "${pkgs.writers.writePython3 "stand-in-ask" {
+        doCheck = false;
+      } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py)}";
     };
   };
 
