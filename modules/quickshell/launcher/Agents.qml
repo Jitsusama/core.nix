@@ -96,6 +96,7 @@ Provider {
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
         leads: row => provider.placeLeads(row)
+        returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
         read: address => provider.heard(address)
@@ -278,6 +279,15 @@ Provider {
         // session however it asks (Joel, 19 November), and a step into its page answers none.
         return answerable(asking) ? sessionAct(asking, "talk", one.key)
             : sessionAct(asking, "switch");
+    }
+    // The served act Return does on a cell that leads with its answer and is gone to instead,
+    // as placeAnswer makes it, "" for every other row: its drawer's line names that one by
+    // ↵, where it said Answer over a foot saying go to (a hand run, 2026-12-14).
+    function placeReturns(row, acts) {
+        if (acts[0]?.key !== "verb:agent:answer")
+            return "";
+        const asking = sessionAt(String(row?.held?.address ?? ""));
+        return asking && !answerable(asking) ? "verb:agent:switch" : "";
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")

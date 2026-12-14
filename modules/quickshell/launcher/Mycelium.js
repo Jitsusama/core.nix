@@ -198,10 +198,22 @@ function stepTo(acts) {
 // left off: the page is the step in, and the drawer is where he is. One
 // the words don't know says its key back (Words.qml's of), and is left
 // off too, so the line names none by its raw key.
-function drawerActs(acts, nameOf) {
+//
+// `returns` is the key of the served act Return does where the shell does
+// another than the first served, "" otherwise: a cell asking what his
+// words here can't answer is gone to, so its line leads with Go To by ↵
+// as its foot does, and names no Answer, which nothing there would do.
+function drawerActs(acts, nameOf, returns) {
+    const all = acts ?? [];
+    const done = String(returns ?? "");
+    const found = done === "" ? -1 : all.findIndex(one => one.key === done);
+    return drawerNamed(found > 0
+        ? [all[found]].concat(all.slice(1, found), all.slice(found + 1)) : all, nameOf);
+}
+function drawerNamed(acts, nameOf) {
     const page = stepTo(acts)?.to ?? "";
     const returned = one => one.step === undefined || (one.step === "rows" && one.to !== page);
-    return (acts ?? [])
+    return acts
         .map((one, at) => ({ one, first: at === 0, name: String(nameOf(one) ?? "") }))
         .filter(each => (each.first ? returned(each.one) : each.one.step === undefined)
             && each.name !== "" && each.name !== each.one.key)

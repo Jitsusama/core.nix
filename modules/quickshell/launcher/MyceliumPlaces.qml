@@ -32,6 +32,10 @@ Scope {
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
     property var leads: null
+    // The key of the served act Return does on a row where the shell does another than the
+    // first served, `(row, acts)` to that key, else "": a cell asking what he can't answer
+    // here is gone to, and its drawer's line says so as its foot does.
+    property var returns: null
     // What a row holds beyond the acts served it, `(row)` to a function of its acts' rows
     // giving the rows a step into it shows, else null: a closed orchestrator's talks are
     // the shell's to list, as Talk's field is.
@@ -588,7 +592,8 @@ Scope {
             return Object.assign(one, { drawer: () => places.naming(drawn(), []) });
         // Named as its drawer is asked for, and by a cell found too, whose drawer comes
         // apart from its row (foundDrawer).
-        const acts = () => Mycelium.drawerActs(ready.actsOf(row), places.actNamed);
+        const acts = () => Mycelium.drawerActs(ready.actsOf(row), places.actNamed,
+            typeof returns === "function" ? returns(row, ready.actsOf(row)) : "");
         return Object.assign(one, {
             drawerActs: acts,
             drawer: () => {

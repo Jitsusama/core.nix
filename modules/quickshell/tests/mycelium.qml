@@ -133,6 +133,18 @@ QtObject {
             Mycelium.drawerActs([{ key: "verb:agent:answer", step: "rows" },
                 { key: "verb:agent:switch" }, page], nameOf),
             [{ name: "Answer", key: "\u21b5" }, { name: "Go To", key: "" }]);
+        Expect.same("one gone to where it asks leads with Go To, and names no answer",
+            [Mycelium.drawerActs([{ key: "verb:agent:answer", step: "rows" },
+                { key: "verb:agent:talk" }, { key: "verb:agent:switch" }, page,
+                { key: "verb:agent:pause" }], nameOf, "verb:agent:switch"),
+                Mycelium.drawerActs([{ key: "verb:agent:switch" }, { key: "verb:agent:talk" }],
+                    nameOf, "verb:agent:switch"),
+                Mycelium.drawerActs([{ key: "verb:agent:answer", step: "rows" },
+                    { key: "verb:agent:talk" }], nameOf, "verb:agent:switch")],
+            [[{ name: "Go To", key: "\u21b5" }, { name: "Talk", key: "" },
+                { name: "Pause", key: "" }],
+                [{ name: "Go To", key: "\u21b5" }, { name: "Talk", key: "" }],
+                [{ name: "Answer", key: "\u21b5" }, { name: "Talk", key: "" }]]);
         Expect.same("one whose Return is its page or its drawer marks none",
             [Mycelium.drawerActs([page, { key: "verb:agent:switch" }], nameOf),
                 Mycelium.drawerActs([peek, page, { key: "verb:agent:talk" }], nameOf),

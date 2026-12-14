@@ -7081,6 +7081,11 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         shown = shell.showing()
         assert shown["drawer"]["facts"][:1] == ["Needs You For"], shown["drawer"]
         assert shown["selected"]["note"] == "Which way?", shown["selected"]
+        # Its drawer's line says the Return its foot does, where it named the answer the
+        # daemon leads its acts with, which a question with nothing to pick has none of here.
+        named = acts_named(shown["drawer"])
+        assert named[:1] == ["\u21b5 Go To"], named
+        assert "Answer" not in named, named
         # In sight: drawn on its row, whole, not only held in the row's data.
         laid = json.loads(shell.as_account(shell.ipc("laidOut")))["rows"]
         asked = [
