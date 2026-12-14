@@ -28,7 +28,10 @@ import {
 	windowHolding,
 } from "../../support/asked-review.ts";
 
-/** A session over morgan's change `pull`, driven from the window `ctx`. */
+/**
+ * A session over morgan's change `pull` in the window `ctx`, with what
+ * it said of its posts and wrote of them for its own log.
+ */
 const over = (
 	pull: number,
 	ctx: ReturnType<typeof windowHolding>,
