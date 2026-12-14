@@ -5,11 +5,13 @@
 //! id is its writer's to pick, as is how many it writes under. So
 //! the lines themselves are counted: one past 512 in ten minutes is
 //! held back, its session keeping its place, and the log is told how
-//! many were, once in ten minutes, each counted in one such line. A
-//! line held back is said once it may be where its session's
-//! presence stands and fails that way still, the one held back
-//! longest first, whatever ids sort before its session's; of a
-//! session that left first the count is all the log holds.
+//! many were, once in ten minutes, each holding counted in one such
+//! line. The count is of holdings: a session the node forgot that is
+//! back is held anew and counted again. A line held back is said
+//! once it may be where its session's presence stands and fails that
+//! way still, the one held back longest first, whatever ids sort
+//! before its session's; of a session that left first the count is
+//! all the log holds.
 
 use super::*;
 use std::ops::Range;
@@ -19,6 +21,9 @@ const SECOND: Duration = Duration::from_secs(1);
 
 /// A second short of five minutes, written by hand as the ten are.
 const NEARLY_FIVE: Duration = Duration::from_secs(299);
+
+/// A minute, written by hand as the ten are.
+const MINUTE: Duration = Duration::from_secs(60);
 
 /// Stands in `store` each of the floods `of`, its mission's end
 /// holding two keys.
@@ -39,6 +44,29 @@ fn leave(store: &Memory, of: Range<usize>) {
 /// order.
 fn whys(of: Range<usize>) -> Vec<String> {
     of.map(|n| line_of(&flood(n), ENDS)).collect()
+}
+
+/// Skiff's node over `dir` and `store` with its pace spent: 512
+/// floods fail and each is told of, so a why is held back for the ten
+/// minutes after.
+fn spent(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let skiff = started(dir, store);
+    fail(store, 0..512);
+    assert_eq!(judged(&skiff), whys(0..512), "512 are told of at once");
+    skiff
+}
+
+/// Skiff's node as [`spent`] leaves it and a minute on, where wren
+/// failed as `mission` says, was held back and counted, and left.
+async fn held_and_left(dir: &Path, store: &Memory, mission: &Value) -> Shared<Memory> {
+    let skiff = spent(dir, store);
+    tokio::time::advance(MINUTE).await;
+    stands(store, "wren", mission);
+    let counted = [held_back(1)];
+    assert_eq!(judged(&skiff), counted, "wren fails a minute on: held back");
+    leaves(store, "wren");
+    assert_eq!(judged(&skiff), [""; 0], "it leaves, which says nothing");
+    skiff
 }
 
 // Two floods of 1,024 sessions take turns standing, two minutes
@@ -101,8 +129,8 @@ async fn sessions_under_many_ids_that_take_turns_buy_512_lines_in_ten_minutes_an
 }
 
 // What a session that fails while lines are held back leaves in the
-// log: a count at the least. Each line held back is counted once,
-// in the line that says so at once or in the next, ten minutes from
+// log: a count at the least. Each holding back is counted once, in
+// the line that says so at once or in the next, ten minutes from
 // the last; one whose session stands is said once the log may be
 // told a line; and of one whose session left first, the count is
 // all.
@@ -288,6 +316,38 @@ async fn one_held_back_that_leaves_and_returns_is_counted_once_and_a_count_may_f
         [held_back(1)],
         "ten minutes from the count one more is counted, a minute after its why was said: \
          the one that left and returned was counted in the count before"
+    );
+    assert_eq!(judged(&skiff), [""; 0], "and nothing more");
+}
+
+// The count is of holdings, not of sessions and ways. A node keeps
+// what a session is owed only while it keeps the session, and one
+// that left is forgotten ten minutes from the last line said of it,
+// or from when it was first held back where none was. So wren, held
+// back and counted, gone and forgotten, is one never held back when
+// it is back with the pace spent again: it is held anew and counted
+// again, the one session and way in two count lines of one run.
+#[tokio::test]
+async fn one_held_back_that_was_forgotten_and_is_back_is_held_anew_and_counted_again() {
+    tokio::time::pause();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = held_and_left(dir.path(), &store, &by_a_person()).await;
+    tokio::time::advance(MINUTE * 9).await;
+    leave(&store, 0..512);
+    fail(&store, 512..1024);
+    assert_eq!(
+        judged(&skiff),
+        whys(512..1024),
+        "ten minutes from the first lines 512 under fresh ids have the next, and none is held"
+    );
+    tokio::time::advance(MINUTE * 2).await;
+    stands(&store, "wren", &by_a_person());
+    assert_eq!(
+        judged(&skiff),
+        [held_back(1)],
+        "back eleven minutes from when it was held, wren was forgotten: failing the same way \
+         it is held anew, and counted in a second line"
     );
     assert_eq!(judged(&skiff), [""; 0], "and nothing more");
 }
