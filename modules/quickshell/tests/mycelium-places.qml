@@ -184,8 +184,12 @@ ShellRoot {
         verbs: () => [theAgents.thing({ key: "pull", name: "Pull" })]
     })
 
+    // Reopen, which the daemon serves on no row: Agents leads an ended cell with it.
+    readonly property string reopens: "verb:agents:to-reopen:one"
+
     function own(key, one, row) {
-        if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer"].includes(one.key))
+        if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer", root.reopens]
+            .includes(one.key))
             return null;
         root.made.push(`${one.key} ${one.ask?.address ?? row?.held?.address ?? ""}`);
         return theAgents.thing({ key: one.key, name: one.key, stays: true, run: () => {} });
@@ -202,6 +206,8 @@ ShellRoot {
             return ours.own === "landed" ? root.landed
                 : ours.repository === "joel/kelp" ? root.repository : null;
         }
+        leads: row => row.held?.standing !== "ended" ? null
+            : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -237,6 +243,8 @@ ShellRoot {
             door();
         else if (waiting === "the search's answer")
             search();
+        else if (waiting === "the ended's rows")
+            ended();
         else if (waiting === "the shut watch")
             shut();
     }
@@ -413,6 +421,31 @@ ShellRoot {
             [["Chart the Reef", "Reef Survey", "Reef Wreck"], 0]);
         Expect.same("a cell found steps to its page as any does",
             named(found.rows, "Reef Wreck").watches, "cell/WRCK01");
+        root.endedRow = named(root.cellsRow.verbs(), "Ended");
+        root.waiting = "the ended's rows";
+        theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
+        theLauncher.enter(root.endedRow);
+    }
+
+    // The ended: each leads with the act Agents says it leads with, which
+    // the daemon doesn't serve, before what the daemon does of it.
+    property var endedRow: null
+    function ended() {
+        const rows = root.endedRow.verbs();
+        if (rows.length < 2)
+            return;
+        Expect.same("the sessions to reopen, then the ended", names(rows),
+            ["Winter Moorings", "Old Charts"]);
+        const acts = row => row.operands().map(one => one.wordsId ?? one.key);
+        Expect.same("one to reopen leads with Reopen, then what the daemon does of it",
+            [rows[0].returns?.key, acts(rows[0])], [root.reopens, [root.reopens,
+                "verb:agents:to-reopen:forget", "verb:agents:to-reopen:notNow"]]);
+        Expect.same("an ended cell's Return reopens it, though it steps to its page",
+            [rows[1].returns?.key, rows[1].watches, acts(rows[1])],
+            [root.reopens, "cell/OLDC01", [root.reopens, "verb:details", "verb:more"]]);
+        Expect.expect("Agents makes Reopen of the row that holds it",
+            made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`),
+            made.join(", "));
         root.waiting = "the shut watch";
         theLauncher.open = false;
     }

@@ -27,6 +27,9 @@ Scope {
     // The launcher's own row for a step it serves itself, `(ours, row)` to that row, `ours`
     // as Mycelium.ours says it, else null where the launcher holds none.
     property var lent: null
+    // An act of the shell's own a row leads with, `(row)` to the act as one served, else
+    // null: the daemon serves no Reopen, since reopening opens a window.
+    property var leads: null
     // How often Home's record is told while the launcher is shut, in milliseconds.
     property int shutPace: 10000
 
@@ -244,7 +247,10 @@ Scope {
 
     // A served row as Agents draws it: its step taken as Mycelium.js says, a cell's acts
     // within reach of its row, everything else as served.
-    function made(ready, row, key) {
+    function made(ready, served, key) {
+        const led = typeof leads === "function" ? leads(served) ?? null : null;
+        const row = led === null ? served
+            : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
         const to = Mycelium.stepTo(ready.actsOf(row))?.to ?? "";
         const how = to === "" ? "" : Mycelium.taken(ready.place, row.thing, to);
         if (how === "ours")

@@ -144,6 +144,7 @@ Provider {
         shutPace: provider.shutPace
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
+        leads: row => provider.placeLeads(row)
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
@@ -163,11 +164,112 @@ Provider {
     // An act of a served row that is the shell's own to do, in its own
     // making, or null for one sent as served: the ask a cell waits on,
     // answered as For You answers it; Wake, since a cell asleep in pi's host
-    // wakes only as the shell views it; and those the top's rows had before.
+    // wakes only as the shell views it; Reopen, a machine's Start a Session
+    // Here and Update It, and Pause All Agents, each done as it is today;
+    // and those the top's rows had before.
     function placeAct(ready, key, one, row) {
-        return placeAnswer(one, row) ?? placeWake(one)
+        return placeAnswer(one, row) ?? placeWake(one) ?? placeReopen(one, row)
+            ?? placeMachine(one) ?? placePauseAll(one)
             ?? topTalk(ready, key, one, row) ?? topGoTo(one)
             ?? topCarryBack(ready, key, one, row) ?? topLetStart(ready, key, one);
+    }
+
+    // Reopening opens a window, which the daemon doesn't, so it serves no
+    // Reopen (the seam's lens of the ended): the shell leads with its own on
+    // a session there is to reopen, unless its folder is gone, and on an
+    // ended cell that says the folder it ran in. The act it leads with
+    // carries the session as an ask would, read here and never sent.
+    readonly property string reopens: "verb:agents:to-reopen:one"
+    readonly property string reopensAll: "verb:agents:to-reopen:all"
+    function placeLeads(row) {
+        const held = row?.held ?? {};
+        const session = String(held.session ?? "");
+        if (row?.kind !== "cell" || held.standing !== "ended" || session === "")
+            return null;
+        const may = held.reopen ? Sessions.reopenRows[session]?.gone !== true
+            : String(held.folder ?? "") !== "";
+        return may ? { key: reopens, ask: { ask: "reopen", session: session } } : null;
+    }
+    // What Reopen brings back: the session as Sessions offers it, read as
+    // it's pressed, or for an ended cell the node still holds what its row
+    // says of it, opened here in the folder it ran in, as Recent's was.
+    function reopened(row) {
+        const held = row?.held ?? {};
+        if (held.reopen)
+            return Sessions.toReopen.find(one => one.id === held.session) ?? null;
+        return {
+            id: String(held.session ?? ""),
+            address: String(held.address ?? ""),
+            name: String(row?.name ?? ""),
+            quest: held.quest,
+            cwd: String(held.folder ?? "")
+        };
+    }
+    // A folder gone since its row was listed is said once the launcher
+    // opens next, never as a notice.
+    function reopenGone(cwd) {
+        const home = Sessions.home;
+        const homely = cwd === home || cwd.startsWith(`${home}/`)
+            ? `~${cwd.slice(home.length)}` : cwd;
+        provider.launcher?.tellOnOpen([[homely,
+            String((Words.of(reopens).said ?? {}).isGone ?? ""), Theme.alert]]);
+    }
+    // Every session to reopen whose folder is still there, each back where
+    // it sat, and how it went said once the launcher opens next
+    // (ReopenTally.js).
+    function reopenAll() {
+        const said = Words.of("agents:to-reopen").said ?? {};
+        Sessions.reopenThemAll(Sessions.toReopen
+            .filter(one => Sessions.reopenRows[one.id]?.gone !== true), now => {
+            const [gone, reopened] = ReopenTally.told(now, said);
+            provider.launcher?.tellOnOpen([[...gone, Theme.alert], reopened], false,
+                "reopen them all");
+        });
+    }
+    function placeReopen(one, row) {
+        if (one.key !== reopens && one.key !== reopensAll)
+            return null;
+        const all = one.key === reopensAll;
+        return thing({
+            key: all ? one.key : `${one.key}:${row?.held?.session ?? ""}`,
+            verb: Words.verb(one.key),
+            name: Words.name(one.key),
+            glyph: Words.glyph(one.key),
+            hue: "action",
+            later: true,
+            run: () => {
+                const lost = all ? null : provider.reopened(row);
+                if (all)
+                    provider.reopenAll();
+                else if (lost !== null)
+                    Sessions.reopen(lost, cwd => provider.reopenGone(cwd));
+            }
+        });
+    }
+
+    // Start a Session Here and Update It, on a machine's page, as Machines
+    // does each today: a start opens its window here and an update is
+    // asked of the machine's realm's node, neither of the agents daemon.
+    // Null for a machine Machines doesn't list, whose act is sent as served.
+    function placeMachine(one) {
+        const does = ({
+            "verb:machines:start": "startHere",
+            "verb:machines:update": "updateIt"
+        })[one.key];
+        if (does === undefined)
+            return null;
+        const machines = source("machines");
+        const record = (machines?.records ?? [])
+            .find(each => each.name === one.ask?.machine) ?? null;
+        return record === null ? null : machines[does](record);
+    }
+
+    // Pause All Agents is the safe word's own row, since its daemon takes
+    // the ask only from this shell and its row arms, asks and says how it
+    // went (modules/pineapple/SafeWord.qml).
+    function placePauseAll(one) {
+        return one.key === "agents:pause-all"
+            ? provider.launcher?.resolved?.(one.key) ?? null : null;
     }
     function placeAnswer(one, row) {
         if (one.key !== "verb:agent:answer")
