@@ -17,6 +17,10 @@
 //!   waiting in To Try, its record carrying the one ask that takes the
 //!   review back, and the saying that answers that ask held in place of
 //!   any earlier one.
+//! - A post a session made in his name is a landing too, with one field
+//!   more (posted.rs): worth reading whatever its ref, never waiting in
+//!   To Try, and one for all its session posted on a change, the saying
+//!   said last held in place of any earlier.
 //! - Each is kept by a key of its session's, its ref and when it landed,
 //!   so the same change landed again reads anew, and which is how Joel's
 //!   reading is kept, by the daemon, in a file of its own (`Reading`).
@@ -57,6 +61,7 @@ use serde_json::{Value, json};
 use crate::approval;
 use crate::carried::Carried;
 use crate::clock;
+use crate::posted;
 use crate::row::Words;
 use crate::served::PLACE;
 use crate::session::Session;
@@ -180,9 +185,30 @@ fn text(one: &Value, field: &str) -> String {
 }
 
 /// Whether a landing is worth Joel's reading: a change merged, one that
-/// says something to him, or a review approved for him (approval.rs).
+/// says something to him, a review approved for him (approval.rs), or a
+/// post made in his name (posted.rs).
 fn worth_reading(one: &Value) -> bool {
-    is_change(&text(one, "ref")) || !text(one, "person").is_empty() || approval::of(one).is_some()
+    is_change(&text(one, "ref"))
+        || !text(one, "person").is_empty()
+        || approval::of(one).is_some()
+        || post_of(one).is_some()
+}
+
+/// The post a landing says (posted.rs), none where it says an approval,
+/// which is what it is served as then.
+fn post_of(one: &Value) -> Option<Value> {
+    posted::of(one).filter(|_| approval::of(one).is_none())
+}
+
+/// How far a saying of a landing stands among sayings of the same: an
+/// approval's by how his taking it back went (approval.rs), and a post's
+/// by when it was said, since its session says one landing for all it
+/// posted on a change, anew at each post.
+fn stood(one: &Value) -> (u8, i64) {
+    match post_of(one) {
+        Some(_) => (0, clock::ms_of(&one["at"]).unwrap_or(0)),
+        None => approval::stands(one),
+    }
 }
 
 /// Whether a landing's line for Joel asks him to try something, so it
@@ -371,6 +397,9 @@ fn first_sentence(line: &str) -> (String, &str) {
 /// the day of one ends (`Inputs::landed_due`).
 pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// What stands where its time would in the key of a post's landing.
+const POSTS: &str = "posts";
+
 /// Who landed a landing, as its row and drawer say it, and whether that
 /// session `lives`, running or parked, so it can still be steered.
 struct Lander {
@@ -401,14 +430,19 @@ impl Lander {
     }
 
     /// The key a landing of this session's is read by, its id's, else its
-    /// address's, as the launcher kept it.
+    /// address's, as the launcher kept it. A post's names no time, since
+    /// all its session posted on one change is one landing whenever said.
     fn key_of(&self, one: &Value) -> String {
         let by = if self.id.is_empty() {
             &self.address
         } else {
             &self.id
         };
-        format!("{by} {} {}", text(one, "ref"), text(one, "at"))
+        let at = match post_of(one) {
+            Some(_) => POSTS.to_owned(),
+            None => text(one, "at"),
+        };
+        format!("{by} {} {at}", text(one, "ref"))
     }
 }
 
@@ -436,6 +470,14 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
         .map(str::to_owned)
         .or_else(|| Some(text(one, "url")).filter(|url| url.starts_with("https://")))
         .unwrap_or_default();
+    // A post made in his name asks him nothing either, and Return opens
+    // the change it was made on, ahead of a page its landing names.
+    let post = post_of(one);
+    let asks = asks && post.is_none();
+    let url = post
+        .as_ref()
+        .and_then(posted::page)
+        .map_or(url, str::to_owned);
     // Named by what it asks Joel to do, the line's first sentence, where
     // it asks anything, since that's what he scans To Try for; else by
     // what landed (VKCF3Z, c2d01d53). The same wherever it's listed, as
@@ -464,6 +506,9 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     if let Some(approval) = approval {
         said["approval"] = approval::offered(&key, approval, lander.lives);
     }
+    if let Some(post) = post {
+        said["posted"] = post;
+    }
     (key, at, said)
 }
 
@@ -471,19 +516,19 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
 type Listed = (String, Option<i64>, Value);
 
 /// Where each landing is listed, by its key, none for one not worth
-/// Joel's reading, and how far the saying held of it stands
-/// (approval.rs's `stands`).
+/// Joel's reading, and how far the saying held of it stands ([`stood`]).
 type Placed = HashMap<String, (Option<usize>, (u8, i64))>;
 
 /// Lists `one` among `all` where it's worth Joel's reading: the first
-/// saying of a landing, and in its place a saying of the same whose
-/// approval stands further (approval.rs), since its session says the
-/// same landing again to answer his taking it back, and the node, the
-/// daemon's own file and the presence may each hold another saying.
+/// saying of a landing, and in its place a saying of the same that
+/// stands further ([`stood`]), since its session says the same landing
+/// again to answer his taking a review back or to say a later post, and
+/// the node, the daemon's own file and the presence may each hold
+/// another saying.
 /// `placed` keeps, by key, where each is listed and how far it stands.
 fn list((all, placed): (&mut Vec<Listed>, &mut Placed), lander: &Lander, one: &Value, now: i64) {
     let key = lander.key_of(one);
-    let stands = approval::stands(one);
+    let stands = stood(one);
     let before = placed.get(&key).copied();
     if before.is_some_and(|(_, before)| stands <= before) {
         return;
