@@ -27,7 +27,7 @@
 import qs
 import QtQuick
 import "../FileFacts.js" as FileFacts
-import "AwayMark.js" as AwayMark
+import "DiskWords.js" as DiskWords
 import "Drawers.js" as Drawers
 import "../launcher/ReadyRows.js" as Ready
 
@@ -82,7 +82,7 @@ Piece {
     readonly property var units: ({ account: account.unit, machine: machine.unit })
     readonly property var last: account.said?.last ?? null
     // What the account's guard froze for filling a disk, if anything.
-    readonly property var frozen: account.said?.frozen ?? []
+    readonly property var frozen: DiskWords.frozenOf(account.said)
     // What holds the disks, as each guard measured it, biggest first; a
     // folder both measured is one holder, as the later says. A guard
     // measures in its hours once a disk was short of room since its last,
@@ -108,7 +108,7 @@ Piece {
     // Only critically full or frozen wants Joel, and then at once.
     wants: criticallyFull || frozen.length > 0
     now: wants
-    value: frozen.length > 0 ? froze(frozen)
+    value: frozen.length > 0 ? DiskWords.froze(frozen)
         : short || !silent ? valueItems.map(item => item.said).join(" \u00b7 ")
         : "guard stopped"
     // How the worst disk stands, then its room, "nearly full \u00b7 8.59 GB
@@ -128,7 +128,7 @@ Piece {
     // notice says a piece's hint (Arrivals.qml), and this piece sends
     // none, so no screen draws these words: they are held to the same
     // reading as the row's for whatever reads a piece's hint.
-    hint: frozen.length > 0 ? frozenFor(frozen[0])
+    hint: frozen.length > 0 ? DiskWords.frozenFor(frozen)
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
         : machineStopped ? "The machine's disk guard stopped, so nothing keeps the disks"
@@ -152,80 +152,11 @@ Piece {
                 : last.end === "exhausted" ? "nothing more is safe to take"
                 : last.end === "stalled" ? "deleting stopped freeing space"
                 : last.end === "relisting" ? "Nix's garbage is to be listed again"
-                : ended(last));
+                : DiskWords.ended(last));
         }
         if (silent)
             parts.push(stoppedFor((accountStopped ? account : machine).unit.result));
         return parts.join("; ");
-    }
-    // What stands for a writer's name that is no text, or has nothing to
-    // draw.
-    readonly property string nameless: "a writer with no name"
-    // A name another process chose, as the piece says it. A writer names
-    // itself, and the bar joins its pieces' words with line breaks: a line
-    // break, a control or a mark that turns a run of text about would draw
-    // a line of the name's own or reverse the piece's words, and one that
-    // draws nothing would read as no name. Each is said as a space, by the
-    // list the Marked Away piece keeps of them (AwayMark.js), which a list
-    // kept here would fall short of. The name is said between quotation
-    // marks, since said bare its own words read on as the piece's and a
-    // comma in it as a second writer. A run of marks in it that would
-    // close the quotation to the eye is said as one apostrophe: the plain
-    // mark, those that look like it, and the apostrophe and its like too,
-    // since two of those side by side draw as the mark. Which marks look
-    // so is the face's to say, so the list is a best effort and no proof.
-    // A middle dot is said as a full stop, since a row parts its side at
-    // one between spaces and gives the parts up from the last back. A
-    // name with a letter past the plain ones is set between marks that
-    // keep its direction to itself (U+2068, U+2069): two names of a script
-    // read from the right would else be laid out as one run, the second
-    // drawn first and each inside the other's quotation. A row draws its
-    // words as plain text, so what a name holds of markup is said as
-    // written.
-    function named(name) {
-        const plain = AwayMark.plain(typeof name === "string" ? name : "");
-        const closes = new RegExp("[\"'`\\u00a8\\u00b4\\u02b9-\\u02bc\\u02c8\\u02dd"
-            + "\\u02ee\\u02f6\\u05f3\\u05f4\\u2018-\\u201f\\u2032-\\u2037\\u2057"
-            + "\\u275b-\\u275e\\u2e42\\u3003\\u301d-\\u301f\\uff02\\uff07]+", "g");
-        const said = plain.replace(closes, "'").replace(/\u00b7/g, ".");
-        return plain === "" ? nameless
-            : /[^\u0020-\u007e]/.test(said) ? `"\u2068${said}\u2069"`
-            : `"${said}"`;
-    }
-    // What the row says of the `writers` frozen: each by its name.
-    function froze(writers) {
-        return "froze " + writers.map(writer => named(writer.name)).join(", ");
-    }
-    // What the hint says of `writer`, frozen: the disk it was filling and
-    // its name. A guard that takes up a scope found frozen, as one stopped
-    // between freezing and saving leaves it, names no disk where the
-    // writer has no file open on a watched one, and a writer with no name
-    // is said so in the sentence, which then ends on no colon.
-    function frozenFor(writer) {
-        const path = AwayMark.plain(typeof writer.path === "string" ? writer.path : "");
-        const disk = path === "" ? "a disk" : path;
-        const name = named(writer.name);
-        return name === nameless ? `A writer with no name was frozen for filling ${disk}`
-            : `A writer was frozen for filling ${disk}: ${name}`;
-    }
-    // What a pass that reached nothing says of how it ended. One that only
-    // gave way is no stop of the guard's own, and says what it gave way to
-    // in the bar's own few words, by the kind its status names: the guard's
-    // phrase for it is as long as a sentence and, for a thaw, holds a name
-    // its writer chose, so it is never drawn here. The pass gave way in the
-    // past, so nothing here says that a hold still stands. A guard from
-    // before the kinds names only its phrase, and a later one may name a
-    // kind unknown here: each says only that the pass gave way.
-    function ended(last) {
-        const said = text => typeof text === "string" && text !== "";
-        const to = last.way === "short" ? "a disk shorter of room"
-            : last.way === "thaw" ? "a thaw"
-            : last.way === "mark" ? "a writers' hold"
-            : last.way === "call" ? "a call"
-            : null;
-        return to !== null ? `its last pass gave way to ${to}`
-            : said(last.way) || said(last.gave_way) ? "its last pass gave way"
-            : `its last pass ${last.end}`;
     }
     // How the guard stands, in a phrase, beside the launcher's Disk: the
     // band the worst file system is in and what its last pass did, such as

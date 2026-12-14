@@ -3136,6 +3136,11 @@ or launchd, and [`home.nix`][2] the account's.
   its text of one form turns it into the mark after the guard let it
   by, and the one letter it spells as an apostrophe and an n is said
   as those two; what only a font draws alike is known and left.
+  The bar's disk piece says a frozen writer's name the same way, by
+  a copy of the three lists that the check
+  `the-disk-piece-says-a-writer-as-the-guard-does` reads out of
+  `src/notices.rs` and holds the copy to, so each of the three stays
+  one `matches!` over `c`, or that check fails and says so.
   Nothing in it is escaped, since a person reads it. In a name a bare
   address is broken, so
   the desktop's own server, which links an address begun `http://`
