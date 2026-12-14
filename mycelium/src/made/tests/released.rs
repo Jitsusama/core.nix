@@ -3,6 +3,8 @@
 //! place, where a line cut short may hide one there, where the
 //! book keeps no line of it, and where the line is another realm's.
 
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::Path;
 
 use serde_json::json;
@@ -10,8 +12,8 @@ use serde_json::json;
 use super::{cut_short, made_at};
 use crate::made::{Book, Made};
 
-/// The machine `book` says was released at `place`, none where its
-/// newest line of the place is no release.
+/// The machine `book` says was released at `place`, none where it
+/// says none was or can't say the place's make is.
 fn released_at(book: &Book, place: &str) -> Option<String> {
     book.released_at(place).expect("the book reads")
 }
@@ -27,12 +29,33 @@ fn book_with_tern_released(dir: &Path) -> Book {
     book
 }
 
-/// Writes `made` to `book` cut short straight after the first
-/// `until` its line holds, as a crash leaves a line.
-fn made_cut_short(book: &Book, made: &Made, until: &str) {
+/// The line of `made`'s making, to the end of the first `until` it
+/// holds.
+fn cut_after(made: &Made, until: &str) -> String {
     let whole = serde_json::to_string(&json!({ "at": made.until, "made": made })).expect("a line");
     let cut = whole.find(until).expect("the line holds it") + until.len();
-    cut_short(&book.path, &whole[..cut]);
+    whole
+        .get(..cut)
+        .expect("the cut falls between two characters")
+        .to_owned()
+}
+
+/// Writes `made` to `book` cut short straight after the first
+/// `until` its line holds, on a line of its own.
+fn made_cut_short(book: &Book, made: &Made, until: &str) {
+    cut_short(&book.path, &cut_after(made, until));
+}
+
+/// Writes `made` to `book` cut short straight after the first
+/// `until` its line holds and ends no line, as a crash leaves one:
+/// what the book keeps next runs on from it.
+fn made_cut_short_run_on(book: &Book, made: &Made, until: &str) {
+    OpenOptions::new()
+        .append(true)
+        .open(&book.path)
+        .expect("the book opens")
+        .write_all(cut_after(made, until).as_bytes())
+        .expect("a line cut short is written");
 }
 
 // A crash can cut a make's line short, and the book then doubts a
@@ -54,6 +77,43 @@ fn a_make_cut_short_that_may_be_at_the_place_says_none_released() {
         made_cut_short(&book, &gull, until);
         assert_eq!(released_at(&book, "tern-place"), None, "{why}");
     }
+}
+
+// The doubt of a make cut short is of its place, whatever its
+// machine does elsewhere: the same name made whole at another
+// place since hides the make cut short no less.
+#[test]
+fn a_make_cut_short_at_the_place_is_doubted_though_its_machine_is_made_whole_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_with_tern_released(dir.path());
+    let now = jiff::Timestamp::now();
+    made_cut_short_run_on(&book, &made_at("gull", "tern-place", now), "\"tern-place\"");
+    book.made(&made_at("gull", "gull-place", now))
+        .expect("the make elsewhere is kept");
+    assert_eq!(
+        released_at(&book, "tern-place"),
+        None,
+        "the make cut short may stand at the place still"
+    );
+}
+
+// A make cut short before its place may be at any, so its
+// machine's release at another place ends no doubt of this one.
+#[test]
+fn a_make_cut_short_before_its_place_is_doubted_though_its_machine_is_released_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_with_tern_released(dir.path());
+    let now = jiff::Timestamp::now();
+    let elsewhere = made_at("gull", "gull-place", now);
+    book.made(&elsewhere).expect("the make elsewhere is kept");
+    made_cut_short(&book, &made_at("gull", "tern-place", now), "\"gull\",\"pl");
+    book.released(&elsewhere, "its time is up")
+        .expect("the release elsewhere is kept");
+    assert_eq!(
+        released_at(&book, "tern-place"),
+        None,
+        "the make cut short may have been at the place, and no release there is kept"
+    );
 }
 
 // A place is made at again while the older make there is still
@@ -100,6 +160,11 @@ fn a_make_cut_short_elsewhere_or_released_since_leaves_the_place_released() {
 
     let wren = made_at("wren", "tern-place", jiff::Timestamp::now());
     made_cut_short(&book, &wren, "\"tern-place\"");
+    assert_eq!(
+        released_at(&book, "tern-place"),
+        None,
+        "cut short at the place it is doubted, beside the one cut short elsewhere"
+    );
     book.released(&wren, "its time is up")
         .expect("its release is kept");
     assert_eq!(
