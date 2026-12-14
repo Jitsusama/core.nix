@@ -972,11 +972,17 @@ after Starts and under it: `row:health:starts:stopped`, of kind
 Stopped in `warning`. Its side says what the stop means, its note how
 many starts were refused lately where any were, and its acts are
 `verb:details` (`"step": "drawer"`) and then `verb:agents:starts:let`
-with the ask `let-them-start`, in that order, so Return is a look and
-never lifts a stop he meant. Its drawer is `drawer:health:starts-stopped`,
-watched by key: how many were refused, who asked last and when. It is
-the one row that lifts a stop, so Starts' step lands on the thing he can
-do about what Starts says. The fixture stops no starts, so no record of
+with the ask `let-them-start`, in that order. The launcher takes no
+step into a drawer today, so it holds the second act alone: Return on
+Starts steps in and lifts nothing, and Return on Starts Stopped lets
+them start, as the row it replaces did, its drawer drawn beside it
+while the cursor rests there. The look stays served first for a shell
+that one day steps into a drawer. A start refused was refused and not
+kept, so lifting lets none through late, and stopping again undoes it.
+Its drawer is `drawer:health:starts-stopped`, watched by key: how many
+were refused, who asked last and when. It is the one row that lifts a
+stop, so Starts' step lands on the thing he can do about what Starts
+says. The fixture stops no starts, so no record of
 `places.json` is this row's; a case of the daemon's holds it.
 
 Receptors is read from the node's `receptor` records, followed for

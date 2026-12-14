@@ -76,8 +76,14 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
     let parent = ready::key(health::PLACE, "starts");
     let key = format!("{parent}:stopped");
     let mut under = row(stood, &inputs.words, (health::PLACE, &key, DRAWER));
-    under["parent"] = json!(parent);
-    under["depth"] = json!(1);
+    let after = made.rows.iter().position(|row| row["key"] == parent);
+    // Health says Starts always. Were it ever not to, the row stands at
+    // Health's foot under nothing: under a row that isn't there the
+    // shell would list it nowhere, and the stop would be silent.
+    if after.is_some() {
+        under["parent"] = json!(parent);
+        under["depth"] = json!(1);
+    }
     // A note is a list of items in the places, and absent where a row
     // has none.
     let count = refused_count(stood, &inputs.words);
@@ -87,7 +93,6 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
             fields.insert("note".to_owned(), json!([{"said": count}]));
         }
     }
-    let after = made.rows.iter().position(|row| row["key"] == parent);
     made.rows
         .insert(after.map_or(made.rows.len(), |at| at + 1), under);
     Some(made)
@@ -301,8 +306,9 @@ pub fn rows(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
 
 /// The row that says starts are stopped, in `place` at `key`, opening
 /// `drawer`: its side says what the stop means, its note how many agents
-/// were turned away lately. A look at its drawer comes first, so Return
-/// lifts no stop Joel meant.
+/// were turned away lately. A look at its drawer is served first, for a
+/// shell that steps into one; the launcher takes no such step today, so
+/// its Return is Let Them Start (the contract's Health section).
 fn row(stood: &Stood, words: &Words, (place, key, drawer): (&str, &str, &str)) -> Value {
     let side = words.starts.word("side");
     json!({
@@ -493,7 +499,7 @@ mod tests {
         use crate::contract;
         let made = |stood: Option<Stood>| {
             let mut inputs = contract::inputs();
-            inputs.stood = stood.or(inputs.stood);
+            inputs.stood = stood;
             contract::made_of(&inputs, "health", &[DRAWER])
         };
         let refused = json!([refusal(Some("OSPREY"), 1_763_400_007_000)]);
@@ -510,7 +516,7 @@ mod tests {
                 "acts": [{"key": "verb:details", "step": "drawer"},
                     {"key": "verb:agents:starts:let", "ask": {"ask": "let-them-start"}}],
             }),
-            "a look first, so Return lifts nothing; Let Them Start after"
+            "a look served first, then Let Them Start"
         );
         let order = |key: &str| stopped[key]["row"]["order"].as_i64();
         assert!(
@@ -528,14 +534,17 @@ mod tests {
             None,
             "no refusal, no note"
         );
-        for running in [made(None), made(Some(stood(false, json!([]))))] {
+        let running = made(Some(stood(false, json!([refusal(None, 7)]))));
+        let unsaid = made(None);
+        for (state, made) in [("while agents may start", running), ("unsaid", unsaid)] {
             assert_eq!(
                 (
-                    running.contains_key("row:health:starts:stopped"),
-                    running.contains_key(DRAWER)
+                    made.contains_key("row:health:starts"),
+                    made.contains_key("row:health:starts:stopped"),
+                    made.contains_key(DRAWER)
                 ),
-                (false, false),
-                "neither while agents may start"
+                (true, false, false),
+                "Starts, and neither the row nor its drawer, {state}"
             );
         }
     }
