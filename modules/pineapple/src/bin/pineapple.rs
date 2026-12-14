@@ -227,13 +227,15 @@ fn unplanned(why: String) -> Failure {
     Failure::new(Exit::Config, "this machine has no pause plan").because(why)
 }
 
-/// This machine's name, as its kernel says it.
+/// This machine's name, as its kernel says it, and where that
+/// can't be read or is blank the words that stand for it. A kernel
+/// never given a name says `(none)`, which is taken as its name.
 fn host() -> String {
     std::fs::read_to_string("/proc/sys/kernel/hostname")
         .map(|name| name.trim().to_owned())
         .ok()
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "this machine".to_owned())
+        .unwrap_or_else(|| pause::THIS_MACHINE.to_owned())
 }
 
 fn now() -> u64 {

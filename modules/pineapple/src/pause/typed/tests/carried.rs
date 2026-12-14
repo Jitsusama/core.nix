@@ -72,17 +72,18 @@ fn a_realm_a_note_names_is_said_closed_and_in_quotes_as_a_machines_name_is() {
     assert_eq!(
         said,
         "resumed stop-all-1; room (in 'home) and far (in work'), room (in (not to the \
-         letter) 'wo rk'), room (in (not to the letter) '') and room (in (perhaps not to \
-         the letter) '') are still owed the resume of a stop resumed here, which the \
-         daemon gives, trying until each takes it; other agents carry on within a \
-         minute\n",
+         letter) 'wo rk') (2 named so), room (in (not to the letter) '') (2 named so) \
+         and room (in (perhaps not to the letter) '') are still owed the resume of a \
+         stop resumed here, which the daemon gives, trying until each takes it; other \
+         agents carry on within a minute\n",
         "a realm of more than a word stands in quotes, so it reads as no second \
          machine; a run of blanks in one, or a character never drawn, is closed \
          before the realm is kept short, so one padded past what is kept pads no \
          line and is said by its words, never as the mark of a cut, each marked as \
-         shown other than it is, and two that close alike are said once; and one \
-         nothing of which is drawn, however long, is said as empty quotes, marked \
-         apart from one that is of nothing"
+         shown other than it is, and two that close alike are said once with how \
+         many are named so, since each is owed its own; and one nothing of which \
+         is drawn, however long, is said as empty quotes, marked apart from one \
+         that is of nothing"
     );
     let long = noted("room", Some(&"r".repeat(SAID_MOST + 100))).said();
     assert_eq!(
@@ -134,6 +135,14 @@ fn a_resume_names_each_machine_still_owed_a_resume_only_the_daemon_gives() {
          break stood in it, whether one is named or more, with no \
          word of when, since a machine that waits isn't tried at the next look, and \
          its agents aren't said to carry on"
+    );
+    assert_eq!(
+        said(&["room", "room"]),
+        "resumed stop-all-1; room is still owed the resume of a stop resumed here, \
+         which the daemon gives, trying until it takes it; other agents carry on \
+         within a minute\n",
+        "and a machine two stops' notes name is the one machine it is, named once \
+         and told as one"
     );
 }
 

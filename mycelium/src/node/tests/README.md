@@ -1209,7 +1209,11 @@ areas sharing one would hide one from a reader:
   which the tests' reader of starts passes over as the node writes
   it; a hold keeps eight sessions, the ninth said once in the log;
   and a naming the file can't be told is said once with what
-  follows, the session found by its start meanwhile.
+  follows, the session found by its start meanwhile. A presence
+  written under a session's id, naming a hold started strict,
+  strictens nothing and is said once in the log; and a dead
+  presence whose process number a later hold was given names no
+  hold to the book.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
