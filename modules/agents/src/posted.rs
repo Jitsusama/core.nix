@@ -25,9 +25,10 @@
 //! stands for. The reason is one bare word of the record's, and the
 //! launcher says it in its own words, picked from a closed list: a word
 //! not on it is quoted after the launcher's own, cut and with no mark
-//! of its own that reads as a double quote, so no letter a session
-//! wrote reads as the launcher's voice (Y2YBTS's round on the words,
-//! 14 December). Which word the record holds is still the session's
+//! of its own that reads as a double quote, and one with a letter a
+//! line of the launcher's doesn't keep is not quoted at all, so no
+//! letter a session wrote reads as the launcher's voice (Y2YBTS's
+//! round on the words, 14 December). Which word the record holds is still the session's
 //! own claim, as the author is, and nothing here checks either: the
 //! fact's name says recorded. Where the landing stands for several
 //! posts the reason is the newest one's alone, all the record keeps.
@@ -98,30 +99,45 @@ fn single(letter: char) -> bool {
     matches!(letter, '\'' | '`' | '\u{b4}' | '\u{2018}'..='\u{201b}')
 }
 
+/// Whether a quoted reason may hold `letter` as it is: one a line of
+/// the launcher's keeps, but for the two dots that read as a double mark
+/// and the middle dot, at which, with a blank each side, a drawer breaks
+/// a fact's value as it does a run of its own items (DrawerFigure.js).
+fn kept(letter: char) -> bool {
+    plain(letter) && !matches!(letter, '\u{a8}' | '\u{b7}')
+}
+
 /// A reason the launcher has no phrase for, as it may stand inside the
 /// launcher's own quotation: on one line, each mark that would close the
 /// quotation and each single one made an apostrophe, a run of those one,
-/// since two read as a double mark, the two dots that read as one and
-/// every letter that isn't plain a blank, each run of blanks one and
-/// none at its ends, and cut with a mark where it ran on.
-fn quoted(reason: &str) -> String {
+/// since two read as a double mark, and none against the launcher's own
+/// marks, each run of blanks one and none at its ends, and cut with a
+/// mark where it ran on. None where it holds a letter that isn't kept,
+/// since what was left of it could read as another word, or where
+/// nothing is left of it.
+fn quoted(reason: &str) -> Option<String> {
     let mut line = String::new();
     for letter in reason.chars() {
         let said = match letter {
             mark if quotes(mark) || single(mark) => '\'',
-            kept if plain(kept) && kept != '\u{a8}' => kept,
-            _ => ' ',
+            blank if blank.is_whitespace() => ' ',
+            whole if kept(whole) => whole,
+            _ => return None,
         };
         if said != '\'' || !line.ends_with('\'') {
             line.push(said);
         }
     }
-    let whole = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let joined = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let whole = joined.trim_matches(['\'', ' ']);
+    if whole.is_empty() {
+        return None;
+    }
     if whole.chars().count() <= REASON_MOST {
-        return whole;
+        return Some(whole.to_owned());
     }
     let cut: String = whole.chars().take(REASON_MOST - 1).collect();
-    format!("{}\u{2026}", cut.trim_end())
+    Some(format!("{}\u{2026}", cut.trim_end()))
 }
 
 /// What the drawer says of the reason `posted`'s record gives for its
@@ -129,22 +145,22 @@ fn quoted(reason: &str) -> String {
 /// of the word where it is one of REASONS', matched whole against the
 /// word as served, which `of` cut, blanked and trimmed; else the
 /// launcher's phrase for one it has no words for, with the word quoted
-/// in it, or its phrase for one it can't show where the word leaves
-/// nothing to quote. Nothing where the record gives no word, since none
-/// was kept and nothing failed to show, and nothing where the launcher
-/// lacks the phrase that is true of the word, since the record's word
-/// alone is never said as the launcher's.
+/// in it, or its phrase for one it can't show where the word can't be
+/// quoted whole. Nothing where the record gives no word or a blank one,
+/// since none was kept and nothing failed to show, and nothing where
+/// the launcher lacks the phrase that is true of the word, since the
+/// record's word alone is never said as the launcher's.
 fn reason(posted: &Value, said: &Said) -> String {
-    let Some(on) = posted["on"].as_str() else {
+    let word = posted["on"].as_str().filter(|on| !on.trim().is_empty());
+    let Some(on) = word else {
         return String::new();
     };
     if let Some((_, phrase)) = REASONS.iter().find(|(word, _)| *word == on) {
         return said.word(phrase).to_owned();
     }
-    let shown = quoted(on);
-    if shown.is_empty() {
+    let Some(shown) = quoted(on) else {
         return said.word("postedUnshown").to_owned();
-    }
+    };
     let unknown = said.word("postedUnknown");
     if !unknown.contains("{word}") {
         return String::new();

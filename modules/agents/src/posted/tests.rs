@@ -531,25 +531,22 @@ fn a_reason_with_no_phrase_is_quoted_and_never_speaks_as_the_launcher() {
             "x\", the change being your own. \"",
             "x', the change being yo\u{2026}",
         ),
-        ("\u{201c}mine\u{201d} \u{ab}so\u{bb}", "'mine' 'so'"),
-        ("\u{201e}low\u{201f}", "'low'"),
-        // Two single marks read as a double one, and so do two dots.
+        ("\u{201c}mine\u{201d} \u{ab}so\u{bb}", "mine' 'so"),
+        ("\u{201e}low\u{201f} 'x'", "low' 'x"),
+        // Two single marks read as a double one, to each end of their list.
         ("x\"\" own \"\"y", "x' own 'y"),
-        (
-            "x'' own ``y \u{2019}\u{2018}z \u{b4}'w \u{a8}",
-            "x' own 'y 'z 'w",
-        ),
+        ("x'' own ``y \u{2019}\u{2018}z \u{b4}'w", "x' own 'y 'z 'w"),
+        ("x\u{201a}\u{201a}y \u{201b}\u{201b}z", "x'y 'z"),
         ("$' and $&", "$' and $&"),
-        ("one\ntwo\u{202e}three\u{1f600}four", "one two three four"),
+        (
+            "one\ntwo\tthree\u{a0}four\u{2028}five",
+            "one two three four five",
+        ),
         // What a line of the launcher's keeps, to each end of its list.
         ("caf\u{e9} \u{2013} it\u{2019}s", "caf\u{e9} \u{2013} it's"),
         (
             "\u{a1}\u{ac}\u{ae}\u{24f}\u{2010}\u{2027}",
             "\u{a1}\u{ac}\u{ae}\u{24f}\u{2010}\u{2027}",
-        ),
-        (
-            "a\u{a0}b\u{ad}c\u{250}d\u{2028}e\u{200f}f\u{7f}g\u{1b}h",
-            "a b c d e f g h",
         ),
         ("exactly twenty-four long", "exactly twenty-four long"),
         (accented.as_str(), accented.as_str()),
@@ -575,8 +572,8 @@ fn a_reason_with_no_phrase_is_quoted_and_never_speaks_as_the_launcher() {
             "the only double marks are the launcher's own two: {told}"
         );
         assert!(
-            told.ends_with('"') && !told.contains("''"),
-            "nothing follows the launcher's closing mark, and no two single ones meet: {told}"
+            told.ends_with('"') && !["''", "\"'", "'\""].iter().any(|pair| told.contains(pair)),
+            "nothing follows the closing mark, and no single one meets another or it: {told}"
         );
     }
     assert_eq!(
@@ -589,16 +586,40 @@ fn a_reason_with_no_phrase_is_quoted_and_never_speaks_as_the_launcher() {
 #[test]
 fn a_reason_is_said_unshown_only_of_a_word_that_was_there() {
     let words = launchers();
-    // A word that leaves nothing to quote: the phrase with no place to fill.
-    for none in [json!(""), json!("  \u{200b} "), json!("\u{65e5}\u{672c}")] {
+    // A letter a line of the launcher's doesn't keep, or nothing left to
+    // quote: no part of the word is quoted, since the rest could read as
+    // another word, a listed one among them.
+    for none in [
+        "\u{65e5}\u{672c}",
+        "\u{65e5}own",
+        "own\u{1f600}",
+        "li\u{ad}ne",
+        "a\u{250}b",
+        "one\u{202e}two",
+        "a\u{200f}b",
+        "\u{200b}",
+        "a\u{7f}b",
+        "a\u{1b}b",
+        "a\u{a8}b",
+        // A drawer breaks a value at a middle dot, as at its own items'.
+        "x \u{b7} the change is yours",
+        "\"\"",
+    ] {
         assert_eq!(
-            reason_of(&none, &words).as_deref(),
+            reason_of(&json!(none), &words).as_deref(),
             Some(words.landed.word("postedUnshown")),
-            "{none} can't be shown, and is said so"
+            "{none:?} can't be shown whole, and is said so"
         );
     }
-    // No word at all: none was kept, so nothing failed to show.
-    for absent in [json!(7), Value::Null, json!(["own"])] {
+    // No word at all, or a blank one: none was kept, so nothing failed to
+    // show.
+    for absent in [
+        json!(7),
+        Value::Null,
+        json!(["own"]),
+        json!(""),
+        json!("  \t "),
+    ] {
         assert_eq!(
             reason_of(&absent, &words),
             None,
@@ -627,6 +648,14 @@ fn labels_of(on: &str, words: &Words) -> (Vec<String>, bool) {
     (labels, shown.iter().any(|one| one["value"] == on))
 }
 
+/// The launcher's words with its things changed by `change`.
+fn launchers_but(change: impl Fn(&mut Vec<Value>)) -> Words {
+    let mut all: Value =
+        serde_json::from_str(crate::said::LAUNCHERS).expect("the vocabulary is JSON");
+    change(all["things"].as_array_mut().expect("it lists its things"));
+    Words::from_vocabulary(&all.to_string()).expect("it reads once changed")
+}
+
 #[test]
 fn a_vocabulary_short_a_phrase_or_a_name_says_no_fact_and_never_the_records_word() {
     // Every fact named, and the phrase for a word that can't be shown; no
@@ -642,10 +671,11 @@ fn a_vocabulary_short_a_phrase_or_a_name_says_no_fact_and_never_the_records_word
                     "postedUnshown": "one that can't be shown"}}]}"#,
     )
     .expect("a short vocabulary reads");
+    let rest = (vec!["Author".to_owned(), "Posts".to_owned()], false);
     for on in ["line", "anything else"] {
         assert_eq!(
             labels_of(on, &short),
-            (vec!["Author".to_owned(), "Posts".to_owned()], false),
+            rest,
             "{on}: no phrase true of it, so no reason is said, and the rest stands"
         );
     }
@@ -654,15 +684,31 @@ fn a_vocabulary_short_a_phrase_or_a_name_says_no_fact_and_never_the_records_word
         Some("one that can't be shown"),
         "the phrase for a word that can't be shown is said of one that can't"
     );
+    // Every phrase but the one for a word that can't be shown.
+    let unsaid = launchers_but(|things| {
+        for thing in things
+            .iter_mut()
+            .filter(|thing| thing["id"] == "agents:landed")
+        {
+            let said = thing["said"]
+                .as_object_mut()
+                .expect("Landed has its phrases");
+            assert!(
+                said.remove("postedUnshown").is_some(),
+                "the phrase was there"
+            );
+        }
+    });
+    assert_eq!(
+        labels_of("\u{65e5}", &unsaid),
+        rest,
+        "a word that can't be shown, with no phrase to say so, is given no other"
+    );
     // Every phrase, and no name for the reason's fact.
-    let mut all: Value =
-        serde_json::from_str(crate::said::LAUNCHERS).expect("the vocabulary is JSON");
-    let things = all["things"].as_array_mut().expect("it lists its things");
-    things.retain(|thing| thing["id"] != "agents:posted-on");
-    let unnamed = Words::from_vocabulary(&all.to_string()).expect("it reads with one thing less");
+    let unnamed = launchers_but(|things| things.retain(|thing| thing["id"] != "agents:posted-on"));
     assert_eq!(
         labels_of("line", &unnamed),
-        (vec!["Author".to_owned(), "Posts".to_owned()], false),
+        rest,
         "a reason with no name for its fact is not drawn, though its phrase is there"
     );
     assert!(
@@ -701,16 +747,20 @@ fn served(more: &Value) -> Vec<Value> {
     shown[1..].to_vec()
 }
 
+/// A fact as a drawer draws it.
+fn drawn_as(label: &str, value: &str) -> Value {
+    json!({"label": label, "value": value})
+}
+
 #[test]
 fn the_drawer_of_a_listed_post_holds_its_facts_and_no_other() {
     let words = launchers();
-    let fact = |label: &str, value: &str| json!({"label": label, "value": value});
     assert_eq!(
         served(&json!({"on": "start", "posts": 4})),
         [
-            fact("Author", "rowan"),
-            fact("Recorded Reason", words.landed.word("postedStart")),
-            fact("Posts", "4"),
+            drawn_as("Author", "rowan"),
+            drawn_as("Recorded Reason", words.landed.word("postedStart")),
+            drawn_as("Posts", "4"),
         ],
         "its author, its reason and its count, in that order, and nothing after"
     );
@@ -718,8 +768,8 @@ fn the_drawer_of_a_listed_post_holds_its_facts_and_no_other() {
     assert_eq!(
         served(&json!({"on": "x\", the change being your own. \""})),
         [
-            fact("Author", "rowan"),
-            fact(
+            drawn_as("Author", "rowan"),
+            drawn_as(
                 "Recorded Reason",
                 "one this launcher has no words for: \"x', the change being yo\u{2026}\""
             ),
@@ -730,9 +780,36 @@ fn the_drawer_of_a_listed_post_holds_its_facts_and_no_other() {
     assert_eq!(
         served(&json!({"on": " line\t"})),
         [
-            fact("Author", "rowan"),
-            fact("Recorded Reason", words.landed.word("postedLine")),
+            drawn_as("Author", "rowan"),
+            drawn_as("Recorded Reason", words.landed.word("postedLine")),
         ],
         "a listed word with blanks about it is the listed word"
     );
+}
+
+#[test]
+fn a_served_post_says_unshown_of_a_word_it_cant_show_and_nothing_of_none() {
+    let words = launchers();
+    for unshown in [
+        "\u{65e5}\u{672c}",
+        "own\u{1f600}",
+        "x \u{b7} the change is yours",
+    ] {
+        assert_eq!(
+            served(&json!({"on": unshown})),
+            [
+                drawn_as("Author", "rowan"),
+                drawn_as("Recorded Reason", words.landed.word("postedUnshown")),
+            ],
+            "{unshown:?} was there and can't be shown whole"
+        );
+    }
+    // Served with no word: what blanks to nothing is left out by `of`.
+    for none in [json!(null), json!(""), json!("  \u{200b} "), json!(7)] {
+        assert_eq!(
+            served(&json!({"on": none})),
+            [drawn_as("Author", "rowan")],
+            "{none} is no word kept, so no reason is said"
+        );
+    }
 }
