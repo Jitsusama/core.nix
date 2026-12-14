@@ -361,6 +361,13 @@
 # network stays joined (what d weighs of an act is proven with no
 # machine, in modules/quickshell/tests/catalogue.qml): VM tests' lines
 # rose by 17, to the 48872 counted with it.
+# The same day the switch's reader, sending the switch's password only to
+# the box whose hardware address it kept, brought the switch's VM test a
+# case for what only a real neighbour table and a second box at the
+# switch's address show: that box is sent no password and the reader says
+# why (which address answers, and how a kept one is learned, are proven
+# with no machine, in modules/net/src/switch_reader_tests.rs): VM tests'
+# lines rose by 27, to the 48899 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -377,7 +384,7 @@
   held = {
     duplicated-lines = 37778;
     suppressions = 671;
-    vm-test-lines = 48872;
+    vm-test-lines = 48899;
   };
   setOn = {
     duplicated-lines = "2026-12-13";
