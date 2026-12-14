@@ -726,10 +726,10 @@ mod tests {
         looks.push(look(403));
         written("journal", 35);
         looks.push(look(404));
-        // Torn again, it says why again; torn the same way at its next
-        // write, it says nothing more. A later net's record is a reason of
-        // another kind, said once while it holds; as it goes old only that
-        // is said, and its next write says why afresh.
+        // Torn again, it says why again; torn at its next write at
+        // another column, it says nothing more. A later net's record is a
+        // reason of another kind, said once while it holds; as it goes
+        // old only that is said, and its next write says why afresh.
         let stamped = |text: &str, seconds| {
             std::fs::write(&path, text).expect("the record is written");
             let file = std::fs::File::options().write(true).open(&path);
@@ -738,7 +738,7 @@ mod tests {
         };
         std::fs::write(&path, "{").expect("a torn record is written");
         looks.push(look(405));
-        stamped("{", 36);
+        stamped("{\"a", 36);
         looks.push(look(406));
         let later = r#"{"schema": "net.network/2", "concerns": []}"#;
         stamped(later, 37);
