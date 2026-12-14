@@ -675,6 +675,15 @@ QtObject {
             Reached.hisAlone({ run: does, undo: does }, Catalogue.named("set", "", table),
                 { table, off: true }), true);
         expect("where :set's other forms aren't", his({ run: does, undo: does }, "set"), false);
+        // A choice answering what was asked is marked sure too, stepping
+        // in having been the asking, yet is left to its act: a session's
+        // choice refuses a walk in its own words and opens nothing, where
+        // one held his alone opened his launcher at any program's asking.
+        const choice = { verb: "answer", sure: true, stays: true, run: does };
+        expect("a choice answering what was asked, marked sure, is left to its act",
+            his(choice, "answer"), false);
+        expect("where the same mark under any other command is his alone",
+            his(choice, "open"), true);
         expect("and a thing holding acts of its own ends nothing, whatever its command",
             his({ run: does, undo: does, verbs: () => [] }, "disconnect"), false);
         // The command is the one the vocabulary names the act's key by,
