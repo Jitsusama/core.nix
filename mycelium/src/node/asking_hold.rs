@@ -1,7 +1,8 @@
 //! How the hold a sprout is asked from stood as this node counted
 //! the sprout, for the lane it starts to weigh: how many terminals
 //! were joined to it and since when none was, as the hold's own
-//! record says, and what the asking session said the person typed,
+//! record says, and what the asking session said the person typed
+//! and whether it said the person is behind it ([`Words`]), each
 //! kept only of a process that session's pi started itself. A
 //! session's sprout at its worker socket says it
 //! ([`super::worker`]), and so does one at the node's own socket,
@@ -40,6 +41,68 @@ use super::{Processes, Shared};
 use crate::hold::Held;
 use crate::store::Store;
 use crate::wire::{Asker, By, Typed};
+
+/// What the session asking a sprout says of the person, its word
+/// alone: what the person `typed` to it, and whether the person is
+/// `behind` it.
+#[derive(Debug, Default)]
+pub(super) struct Words {
+    /// What it says the person typed.
+    pub(super) typed: Option<Typed>,
+    /// Whether it says the person is behind it.
+    pub(super) behind: bool,
+}
+
+impl Words {
+    /// Which of the two it says, as the lines of a log name them
+    /// ([`Said`]).
+    fn said(&self) -> Said {
+        Said(self.typed.is_some(), self.behind)
+    }
+}
+
+/// Which words of the person an asker said: what was typed, and
+/// that the person is behind it.
+#[derive(Clone, Copy)]
+struct Said(bool, bool);
+
+impl Said {
+    /// Whether it said either.
+    fn any(self) -> bool {
+        self.0 || self.1
+    }
+
+    /// What it said, as a line says an asker said it.
+    fn what(self) -> &'static str {
+        match self {
+            Self(_, false) => "what was typed",
+            Self(false, true) => "that the person is behind it",
+            Self(true, true) => "what was typed and that the person is behind it",
+        }
+    }
+
+    /// What a sprout that keeps none of it goes on as one that said.
+    fn nothing(self) -> &'static str {
+        match self {
+            Self(_, false) => "nothing typed",
+            Self(false, true) => "nothing of who is behind it",
+            Self(true, true) => "neither",
+        }
+    }
+
+    /// What a line that keeps nothing of how a hold stood says
+    /// after it of these words, which go with it.
+    fn nor(self) -> &'static str {
+        match self {
+            Self(false, false) => "",
+            Self(true, false) => ", nor of what it said was typed",
+            Self(false, true) => ", nor of its word that the person is behind it",
+            Self(true, true) => {
+                ", nor of what it said was typed or of its word that the person is behind it"
+            }
+        }
+    }
+}
 
 /// What a node read on its own thread, as a sprout was asked at its
 /// own socket, of the sessions standing here.
@@ -125,10 +188,7 @@ impl Stood {
             Some(cell) => format!("the cell {cell}"),
             None => "no cell".to_owned(),
         };
-        let too = match self.asker.typed {
-            Some(_) => ", nor of what it said was typed",
-            None => "",
-        };
+        let too = Said(self.asker.typed.is_some(), self.asker.behind).nor();
         said!(
             "a sprout at the node's own socket was read as asked by {} where the node read \
              how its asker stood, and its start counts toward {}: the sessions standing \
@@ -149,8 +209,8 @@ impl Stood {
 pub(super) type Read = (Option<Asker>, Option<String>);
 
 /// How `own`, the hold the process `client` asks a sprout from,
-/// stood, as its record says, and what its session says was `typed`
-/// ([`Asker`]), kept only where that process is its harness's own
+/// stood, as its record says, and what its session `says` of the
+/// person ([`Asker`]), kept only where that process is its harness's own
 /// ([`its_harness`]). None where the record counts no terminals, as
 /// one whose holder is from before the count and left no mark of a
 /// join beside it. Whatever is dropped is said in the line beside
@@ -160,13 +220,10 @@ pub(super) fn stood(
     who: &str,
     client: (i32, Option<u64>),
     processes: &Processes,
-    typed: Option<Typed>,
+    says: Words,
 ) -> Read {
     let Some(joined) = own.joined else {
-        let too = match typed {
-            Some(_) => ", nor of what it said was typed",
-            None => "",
-        };
+        let too = says.said().nor();
         let uncounted = format!(
             "{who} asked a sprout from a hold that counts no terminals joined to it, as one \
              whose holder is from before the count, so nothing is kept of how that hold \
@@ -179,35 +236,39 @@ pub(super) fn stood(
         who,
         client,
         processes,
-        typed,
+        says,
     )
 }
 
 /// The reading of an asker whose terminals this node counted:
 /// `joined` of them, and since when none was, with what its
-/// session says was `typed`, kept only where the process `client`
+/// session `says` of the person, kept only where the process `client`
 /// is its harness's own ([`its_harness`]); and the line owed where
-/// that word is dropped, naming the asker as `who` says it.
+/// those words are dropped, naming the asker as `who` says it.
 fn counted(
     (joined, unjoined_since): (u32, Option<String>),
     who: &str,
     client: (i32, Option<u64>),
     processes: &Processes,
-    typed: Option<Typed>,
+    says: Words,
 ) -> Read {
-    let kept = typed.is_none() || its_harness(processes, client);
+    let said = says.said();
+    let kept = !said.any() || its_harness(processes, client);
     let dropped = (!kept).then(|| {
         format!(
-            "{who} said what was typed, and none of it is kept: the node can't tell the \
+            "{who} said {}, and none of it is kept: the node can't tell the \
              asking process is one its pi started itself that may still gain privileges, \
              which it can tell of no fenced command, and of no process where the kernel \
-             doesn't say; its sprout goes on as one that said nothing typed"
+             doesn't say; its sprout goes on as one that said {}",
+            said.what(),
+            said.nothing()
         )
     });
     let asker = Asker {
         joined,
         unjoined_since,
-        typed: typed.filter(|_| kept),
+        typed: says.typed.filter(|_| kept),
+        behind: says.behind && kept,
     };
     (Some(asker), dropped)
 }
@@ -230,15 +291,15 @@ fn hosted<'a>(
 
 /// How the hold kept in `held` that the process `client` runs in
 /// stood ([`stood`]), for a sprout that process asks at the node's
-/// own socket, saying what it says was `typed`. None where the node
+/// own socket, saying what it `says` of the person. None where the node
 /// took no process for its asker, as of its own asks, or that
 /// process runs in no one hold here or is the one that connected no
 /// longer ([`asker_record`]): a sprout from no hold says nothing of
-/// one, and what it said was typed is dropped and said so. None
+/// one, and what it said of the person is dropped and said so. None
 /// too where that hold isn't one session's alone, as what the
 /// presences standing here say owns each session, `among`, tells
 /// it ([`sessions_within`]): nothing is kept of how it stood or of
-/// what was said typed, and the line beside says so. Where they
+/// what was said of the person, and the line beside says so. Where they
 /// tell of no session on the asker's line at all it is read as
 /// it ever was, since the start then counts toward no cell.
 ///
@@ -246,14 +307,14 @@ fn hosted<'a>(
 /// conversation a pi host here holds, how the joins of that
 /// conversation stood is answered in a hold's place ([`hosted`]):
 /// how many stood, and since when none did, as this node counted
-/// them, with what was said typed on a hold's terms.
+/// them, with what was said of the person on a hold's terms.
 ///
 /// Either reading names the cell it is of ([`Stood`]).
 pub(super) fn of_client(
     held: &Path,
     client: Option<(i32, Option<u64>)>,
     (processes, among): (&Processes, &Among),
-    typed: Option<Typed>,
+    says: Words,
 ) -> (Option<Stood>, Option<String>) {
     let found = client
         .ok_or_else(|| "the node took no process for its asker".to_owned())
@@ -268,11 +329,11 @@ pub(super) fn of_client(
                 None => None,
                 Some(Within::Alone(session)) => among.cell(session),
                 Some(Within::Shared(sessions, on_its_line)) => {
-                    let shared = not_its_alone(&who, (sessions, on_its_line), typed.is_some());
+                    let shared = not_its_alone(&who, (sessions, on_its_line), says.said());
                     return (None, Some(shared));
                 }
             };
-            read_for(stood(&own, &who, client, processes, typed), cell)
+            read_for(stood(&own, &who, client, processes, says), cell)
         }
         Err(why) => {
             let viewed =
@@ -281,13 +342,16 @@ pub(super) fn of_client(
                 let who =
                     format!("the asker of the hosted session {session}, at the node's own socket,");
                 let stands = (*joined, left.map(|left| left.to_string()));
-                let read = counted(stands, &who, client, processes, typed);
+                let read = counted(stands, &who, client, processes, says);
                 return read_for(read, among.cell(session));
             }
-            let dropped = typed.map(|_| {
+            let said = says.said();
+            let dropped = said.any().then(|| {
                 format!(
-                    "a sprout at the node's own socket said what was typed, and none of it \
-                     is kept: {why}; it goes on as one that said nothing typed"
+                    "a sprout at the node's own socket said {}, and none of it \
+                     is kept: {why}; it goes on as one that said {}",
+                    said.what(),
+                    said.nothing()
                 )
             });
             (None, dropped)
@@ -368,14 +432,10 @@ fn sessions_within<'a>(
 /// The line a node's log is owed of a sprout `who` asked from a
 /// hold that isn't one session's alone ([`Within::Shared`]):
 /// how many `sessions` are owned in it, and how many of them
-/// `on_its_line`, the asker's, which `typed` says whether it said
-/// what was typed.
-fn not_its_alone(who: &str, (sessions, on_its_line): (usize, usize), typed: bool) -> String {
-    let too = if typed {
-        ", nor of what it said was typed"
-    } else {
-        ""
-    };
+/// `on_its_line`, the asker's, which `said` what it did of the
+/// person.
+fn not_its_alone(who: &str, (sessions, on_its_line): (usize, usize), said: Said) -> String {
+    let too = said.nor();
     format!(
         "{who} asked a sprout from a hold that isn't one session's alone: {sessions} sessions \
          here are owned, as their presences say, by a process in that hold, {on_its_line} of \
@@ -388,10 +448,11 @@ fn not_its_alone(who: &str, (sessions, on_its_line): (usize, usize), typed: bool
 /// session's pi started by itself and fenced in nothing, as the
 /// kernel tells it ([`Processes::started_by_pi_unfenced`]), and is
 /// still the process that connected, read after
-/// ([`still_the_asker`]). What was typed is kept from such a one
-/// alone: a command a session fenced reaches a socket as its
-/// harness does, and a model writes its commands, so a claim from
-/// one could be of a line no person typed. The name `pi` is any
+/// ([`still_the_asker`]). What was typed, and that the person is
+/// behind it, are kept from such a one alone: a command a session
+/// fenced reaches a socket as its harness does, and a model writes
+/// its commands, so a claim from one could be of a line no person
+/// typed, or of a person who is behind nothing. The name `pi` is any
 /// process's to take, so what bounds this is the kernel's word that
 /// the asker may still gain privileges, which no fenced command
 /// may: where a session's commands run unfenced, a command of its

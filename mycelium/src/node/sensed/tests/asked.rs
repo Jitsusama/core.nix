@@ -95,7 +95,11 @@ async fn a_place_is_told_how_things_stand_then_each_move_of_what_it_senses() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = node(dir.path());
     let mut place = Place::senses(&shared, &["machines/skiff on=reach"], 0).await;
-    assert_eq!(place.hears().await, json!({"Ok": "Sensing"}));
+    assert_eq!(
+        place.hears().await,
+        json!({"Ok": "Sensing"}),
+        "an ask the node can answer is taken"
+    );
     let whole = place.hears().await;
     assert_eq!(
         whole["told"],
@@ -161,7 +165,11 @@ async fn a_place_that_read_up_to_a_count_is_told_only_what_moved_after_it() {
         read_to.as_u64().expect("a count"),
     )
     .await;
-    assert_eq!(again.hears().await, json!({"Ok": "Sensing"}));
+    assert_eq!(
+        again.hears().await,
+        json!({"Ok": "Sensing"}),
+        "a place that comes back is taken again"
+    );
     assert_eq!(
         again.hears().await,
         json!({"seq": read_to, "told": []}),
@@ -196,7 +204,10 @@ async fn a_unit_whose_terms_hold_again_is_told_as_they_do() {
         json!([]),
         "no cell is listed yet"
     );
-    let cell = |state: &str| json!({"unit": "cells/skiff/tern/AAAAAA", "fields": {"state": state, "machine": "tern"}});
+    let cell = |state: &str| {
+        let fields = json!({"state": state, "machine": "tern"});
+        json!({"unit": "cells/skiff/tern/AAAAAA", "fields": fields})
+    };
     says(&shared, "cells", &[cell("busy")]);
     assert_eq!(
         place.hears().await["told"][0]["changed"],
@@ -206,10 +217,15 @@ async fn a_unit_whose_terms_hold_again_is_told_as_they_do() {
     says(&shared, "cells", &[cell("idle")]);
     assert!(place.hears_nothing().await, "an idle one is no busy cell");
     says(&shared, "cells", &[cell("busy")]);
+    let again = place.hears().await;
     assert_eq!(
-        place.hears().await["told"][0]["changed"],
+        again["told"][0]["changed"],
         json!(["state"]),
         "and busy again is told, though it was busy when last told"
+    );
+    assert_eq!(
+        again["told"][0]["fields"]["state"], "busy",
+        "told as it stands now: {again}"
     );
 }
 
@@ -247,7 +263,7 @@ async fn an_ask_no_line_could_answer_is_refused_naming_its_sense() {
         ),
         (
             &[][..],
-            "a Sense names at least one sense, as a cell says one",
+            "a Sense names at least one sense, as a cell says one: such as cells/skiff on=state",
         ),
     ] {
         let mut place = Place::senses(&shared, senses, 0).await;
@@ -268,6 +284,7 @@ async fn an_ask_no_line_could_answer_is_refused_naming_its_sense() {
         json!({"Err": "a Sense names at most 64 senses"}),
         "a place senses no more than a cell may"
     );
+    assert_eq!(place.next().await, None, "and the node hangs up");
 }
 
 // Each place holds a connection and a look at the tray each move, so
@@ -279,7 +296,11 @@ async fn past_the_most_places_one_more_is_refused_until_one_hangs_up() {
     let mut places = Vec::new();
     for _ in 0..16 {
         let mut place = Place::senses(&shared, &["machines/skiff"], 0).await;
-        assert_eq!(place.hears().await, json!({"Ok": "Sensing"}));
+        assert_eq!(
+            place.hears().await,
+            json!({"Ok": "Sensing"}),
+            "each of the sixteen is taken"
+        );
         place.hears().await;
         places.push(place);
     }
@@ -287,6 +308,7 @@ async fn past_the_most_places_one_more_is_refused_until_one_hangs_up() {
     assert_eq!(
         one_more.hears().await,
         json!({"Err": "16 places sense this node already: one more is taken once one hangs up"}),
+        "the seventeenth is told why and when"
     );
     places.pop();
     let looking = async {

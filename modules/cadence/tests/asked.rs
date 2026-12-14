@@ -224,7 +224,7 @@ fn a_ledger_that_cant_be_read_whole_keeps_the_last_rows() {
             made(&ran),
             json!({"keep": true, "head": {"key": "head:asked", "place": "asked",
                 "said": "can't read what you asked for now", "glyph": "failed",
-                "unread": true}}),
+                "unread": true, "why": "failed"}}),
             "a ledger unread wasn't a headline saying so with the last rows kept, never \
              a failure that leaves Asked For waiting on it for good: {said}"
         );

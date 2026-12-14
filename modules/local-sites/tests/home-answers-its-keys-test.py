@@ -19,7 +19,8 @@ own tint from the kit. It passes the web-design skill's page checks at a
 phone's width and a desk's in both looks, which wait for a face still on its
 way before they measure, and anything it logs fails it. A
 document whose head is a hero rather than a head answers a tap on its shown
-keys too. The server, the browser and the tab are
+keys too. With scripts off it still stands, its title in a face the kit
+brought. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
 """
 
@@ -49,9 +50,7 @@ SITES = [
     {"path": "osprey/", "name": "Osprey", "what": "How it went.", "kind": "record"},
 ]
 NAMES = [site["name"] for site in SITES]
-# A document on the kit's script whose header is a hero, as one-kit's is. The
-# build sandbox has no font a key's letter can be drawn in, and the kit's own
-# faces don't load there, so each key is given a box of its own to be tapped.
+# A document on the kit's script whose header is a hero, as one-kit's is.
 DOCUMENT = """<!doctype html>
 <html lang="en">
 <head>
@@ -61,7 +60,6 @@ DOCUMENT = """<!doctype html>
 <link rel="stylesheet" href="../kit/theme.css">
 <link rel="stylesheet" href="../kit/base.css">
 <link rel="stylesheet" href="/local-sites/kit/switch.css">
-<style>.keys kbd { display: inline-block; min-inline-size: 1em; min-block-size: 1em; }</style>
 <script type="module" src="/local-sites/kit/document.js"></script>
 </head>
 <body>
@@ -136,6 +134,11 @@ CARD = """() => {
 }"""
 # The reader's own size of type, which the list is set in on every page, in px.
 MEDIUM = 16
+# Each face the page asked for once all are settled, as its family and how it
+# ended, but for the stand-ins, which name a face of the machine's own.
+FACES_SAID = """() => document.fonts.ready.then(() => [...document.fonts]
+  .filter((face) => !face.family.includes("Stand-in"))
+  .map((face) => `${face.family}:${face.status}`))"""
 # The name of the site whose link says it's the cursor.
 CURSOR = '.sites a[aria-current="true"] .name'
 # Longer than the kit's 600 ms for a second g to count as the pair.
@@ -144,13 +147,19 @@ PAST_TWICE_MS = 1000
 LIGHT = "@media (prefers-color-scheme: light)"
 DARK_STROKE = re.compile(r"dark\) \{ g \{ stroke: ([^;]+); \}")
 LIGHT_STROKE = re.compile(r"^    g \{ stroke: ([^;]+); \}", re.MULTILINE)
-# A face asked for once the page has loaded, under an address of its own that a test can
-# hold: the page's own are fetched ahead of its load, which waits for them.
+# A face the title is set in once the page has loaded, under an address of its own that a
+# test can hold: the page's own are fetched ahead of its load, which waits for them. Nothing
+# fetches this one until the page is next laid out, as with a face a page's styles name.
 LATE_FACE = """() => {
-  const late = new FontFace("Late", "url(/late.woff2)");
-  document.fonts.add(late);
-  void late.load();
+  document.fonts.add(new FontFace("Late", "url(/late.woff2)", { weight: "100 900" }));
+  const title = document.querySelector("h1");
+  title.style.fontFamily = `"Late", ${getComputedStyle(title).fontFamily}`;
 }"""
+# The title back in the face the home sets it in.
+OWN_FACE = "() => document.querySelector('h1').style.removeProperty('font-family')"
+# How each face named Late stands.
+LATE_STANDS = """() => [...document.fonts]
+  .filter((face) => face.family === "Late").map((face) => face.status)"""
 # Long enough for the checks to have measured, and well short of the page's own cap.
 SOON_MS = 500
 
@@ -411,14 +420,39 @@ def test_the_skills_checks_wait_for_a_face_on_its_way(
         held.append(route)
 
     opened = Opened(browser, home, SIZES[-1], "light")
-    expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
-    opened.page.route("**/late.woff2", hold)
-    opened.page.evaluate(LATE_FACE)
-    with monkeypatch.context() as sooner:
-        sooner.setattr("live_page.CAPPED_MS", SOON_MS)
-        with pytest.raises(AssertionError, match="short a face"):
-            opened.passes_the_skills_checks()
-    assert len(held) == 1, f"the page asked for its late face {len(held)} times"
-    held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
-    opened.passes_the_skills_checks()
-    opened.close()
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.page.route("**/late.woff2", hold)
+        opened.page.evaluate(LATE_FACE)
+        # The checks lay the page out themselves, so it's they that ask for the face, and
+        # the cap they name is the short one set here.
+        short = rf"the page was short the face Late past its cap, {SOON_MS} ms"
+        with opened.page.expect_request("**/late.woff2"), monkeypatch.context() as sooner:
+            sooner.setattr("live_page.CAPPED_MS", SOON_MS)
+            with pytest.raises(AssertionError, match=short):
+                opened.passes_the_skills_checks()
+        assert opened.page.evaluate(LATE_STANDS) == ["loading"], "the late face wasn't held"
+        assert len(held) == 1, f"the page asked for its late face {len(held)} times"
+        held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
+        # The title goes back to its own face, so what passes is the home as it's built.
+        opened.page.evaluate(OWN_FACE)
+        opened.passes_the_skills_checks()
+    finally:
+        opened.close()
+
+
+def test_with_scripts_off_the_home_stands_in_the_kits_faces(browser: Browser, home: str) -> None:
+    """A tab with scripts off reads the home, its title set in a face the kit brought.
+
+    On a machine with no font at all such a tab loses every face the kit names
+    and dies laying out the title, so the checks keep a font at hand as a
+    person's machine does.
+    """
+    context = browser.new_context(java_script_enabled=False)
+    page = context.new_page()
+    page.goto(home)
+    lost = [face for face in page.evaluate(FACES_SAID) if face.endswith(":error")]
+    assert not lost, f"with scripts off the home lost a face the kit brought: {lost}"
+    tall = page.evaluate("() => document.querySelector('h1').getBoundingClientRect().height")
+    assert tall > 0, "with scripts off the home's title was laid with no height"
+    context.close()

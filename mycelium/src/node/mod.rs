@@ -7127,7 +7127,7 @@ struct Shared<S> {
     begun_again: Arc<begins_again::Pace>,
     /// The seats the judgement before this one found, and the one
     /// turn at keeping the lines of holds ([`line_kept`]).
-    kept_sessions: Arc<line_kept::Seats>,
+    kept_sessions: Arc<line_kept::JudgedBefore>,
     /// What each session's row says of its return after a boot
     /// ([`returning`]).
     returns: Arc<returning::Book>,
@@ -7437,8 +7437,8 @@ struct Shared<S> {
     /// ([`ended::every`]).
     ends: Arc<ended::every::Ends>,
     /// Which session each hold here is for, where sessions run as
-    /// another account than this node ([`ended::seats`]).
-    seats: Arc<ended::seats::Seats>,
+    /// another account than this node ([`ended::sessions_held`]).
+    in_holds: Arc<ended::sessions_held::SessionsHeld>,
     /// When this node last saw each session running here, and what
     /// its looks since saw of that session's leaving, where sessions
     /// have no seats ([`ended::Ran`]).
@@ -10046,7 +10046,7 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
 /// either no time, as only a holder told so says, having last run
 /// this very session; or the very time the hold began, so none
 /// joined that hold either, where the session's id says it began in
-/// that hold's life ([`ended::seats::begun`]) and the hold last ran
+/// that hold's life ([`ended::sessions_held::begun`]) and the hold last ran
 /// it, or a command that begins a session: one that names none and
 /// takes none up either, as `pi --continue` does whichever was
 /// latest there ([`hold::named::continues`]). A terminal that left,
@@ -10067,12 +10067,12 @@ fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
     let Some(counted) = (ended.counted.as_ref()).filter(|counted| counted.joined == 0) else {
         return false;
     };
-    let its_own = ended::seats::names(&ended.command, session);
+    let its_own = ended::sessions_held::names(&ended.command, session);
     let Some(since) = &counted.unjoined_since else {
         return its_own;
     };
     let time = |said: &str| said.parse::<jiff::Timestamp>().ok();
-    let born_in_it = (time(&ended.since).zip(ended::seats::begun(session)))
+    let born_in_it = (time(&ended.since).zip(ended::sessions_held::begun(session)))
         .zip(time(&ended.at))
         .is_some_and(|((began, born), over)| began <= born && born <= over);
     let begins_one =
@@ -10708,10 +10708,10 @@ impl<S: Store> Shared<S> {
             .journal
             .with_file_name(format!("ends-{}.jsonl", hello.realm));
         let ends = Arc::new(ended::every::kept_in(&ends));
-        let seats = runs
+        let in_holds = runs
             .journal
             .with_file_name(format!("seats-{}.jsonl", hello.realm));
-        let seats = Arc::new(ended::seats::kept_in(&seats));
+        let in_holds = Arc::new(ended::sessions_held::kept_in(&in_holds));
         let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()
@@ -10882,7 +10882,7 @@ impl<S: Store> Shared<S> {
             idle_told,
             lost: Arc::new(lost_told),
             ends,
-            seats,
+            in_holds,
             ran: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -11698,7 +11698,7 @@ impl<S: Store> Shared<S> {
     /// Whether this machine's sessions run as another account than
     /// this node, so that each presence here is some program's word
     /// and only a session in its own seat moves the record of every
-    /// end ([`ended::seats`]); where so, having taken in which hold
+    /// end ([`ended::sessions_held`]); where so, having taken in which hold
     /// each session here is seen in at `now`, of those living and
     /// those `over`, the sessions it sees out of their seat in a
     /// hold that lives here, and those it sees running here in no
@@ -11713,7 +11713,7 @@ impl<S: Store> Shared<S> {
         self.launches_as?;
         let live = hold::held(&self.held);
         let live: Vec<_> = (live.iter())
-            .map(|one| ended::seats::Hold {
+            .map(|one| ended::sessions_held::Hold {
                 id: &one.id,
                 command: &one.command,
                 since: &one.since,
@@ -11723,7 +11723,7 @@ impl<S: Store> Shared<S> {
         let sat: Vec<_> = (sessions.iter())
             .filter(|one| one.machine == self.machine)
             .filter_map(|one| {
-                Some(ended::seats::Found {
+                Some(ended::sessions_held::Found {
                     session: &one.id,
                     hold: Self::seat_of(one)?,
                     hosted: one
@@ -11735,7 +11735,7 @@ impl<S: Store> Shared<S> {
                 })
             })
             .collect();
-        if let Err(error) = self.seats.look(&sat, &live, &over, now) {
+        if let Err(error) = self.in_holds.look(&sat, &live, &over, now) {
             let why = format!(
                 "which session each hold here is for can't be kept, so this node started \
                  again knows of fewer, and notes no end of those it doesn't know: {error}"
@@ -11746,7 +11746,7 @@ impl<S: Store> Shared<S> {
         }
         let astray = (sat.iter())
             .filter(|one| live.iter().any(|hold| hold.id == one.hold))
-            .filter(|one| !self.seats.sits(one.session, one.hold))
+            .filter(|one| !self.in_holds.sits(one.session, one.hold))
             .map(|one| one.session.to_owned());
         let unlisted = |one: &Session| {
             Self::seat_of(one).is_none_or(|hold| !live.iter().any(|each| each.id == hold))
@@ -11760,7 +11760,7 @@ impl<S: Store> Shared<S> {
 
     /// Keeps with its seat what this look sees of the leaving of
     /// each of `standing`, sessions standing in their seats, as
-    /// `left` says it ([`ended::seats::Seats::leaves`]): what says
+    /// `left` says it ([`ended::sessions_held::SessionsHeld::leaves`]): what says
     /// a seat left may be cleared away while the node keeps its
     /// presence standing, and where no carry of it was kept here is
     /// found through that presence alone. Where it can't be kept
@@ -11784,7 +11784,7 @@ impl<S: Store> Shared<S> {
                 (one.id.as_str(), left(&gone))
             })
             .collect();
-        if let Err(error) = self.seats.leaves(&seen, now) {
+        if let Err(error) = self.in_holds.leaves(&seen, now) {
             let why = format!(
                 "what a look saw of a seat's leaving can't be kept with the seat, so a seat \
                  that left may be noted ended once what said so is cleared away: {error}"
@@ -11816,7 +11816,7 @@ impl<S: Store> Shared<S> {
     ///
     /// With them, held to the same, stands each session a living
     /// hold's command names whose own seat's hold `ran` says is over
-    /// ([`ended::seats::Seats::claimed`]): that hold is to start it,
+    /// ([`ended::sessions_held::SessionsHeld::claimed`]): that hold is to start it,
     /// so the older hold's end is no end of it, and an end noted of
     /// it at a look that missed the claim is forgotten. Not one of
     /// those `away`, that another machine says anything of: a
@@ -11841,7 +11841,7 @@ impl<S: Store> Shared<S> {
                 leaving(&one).went(&one)
             })
         };
-        let claimed = living.map(|_| self.seats.claimed()).unwrap_or_default();
+        let claimed = living.map(|_| self.in_holds.claimed()).unwrap_or_default();
         let claimed =
             (claimed.iter()).filter(|one| ran.contains_key(*one) && !away.contains_key(*one));
         let living = living.into_iter().flatten().chain(claimed);
@@ -11861,21 +11861,21 @@ impl<S: Store> Shared<S> {
     /// only of one whose seat is a hold that lives here, as a seat
     /// parked and woken by a word is. A turn is asked for the session
     /// a hold's command names, and a held program names that command
-    /// ([`ended::seats`]); one started again by a naming start stands
+    /// ([`ended::sessions_held`]); one started again by a naming start stands
     /// once the node sees it in the hold that start made its seat.
     /// Nor does a turn let one stand that the record keeps as having
     /// left, whose line a standing would forget.
     fn comes_back(&self, session: &str, seated: bool, now: jiff::Timestamp) -> bool {
-        !seated || (self.seats.seat_lives(session) && !self.kept_left(session, now))
+        !seated || (self.in_holds.hold_lives(session) && !self.kept_left(session, now))
     }
 
     /// Marks `hold` as one whose program asked to name the command
     /// it starts next, so its command seats no session
-    /// ([`ended::seats`]). A
+    /// ([`ended::sessions_held`]). A
     /// mark that can't be written is kept for this node's life, which
     /// the log says once.
     pub(crate) fn named_own(&self, hold: &str) {
-        if let Err(error) = self.seats.name(hold, jiff::Timestamp::now()) {
+        if let Err(error) = self.in_holds.name(hold, jiff::Timestamp::now()) {
             let why = format!(
                 "that a hold here named its own next program can't be kept, so this node \
                  started again would take the session that program names as that hold's: \
@@ -11893,7 +11893,7 @@ impl<S: Store> Shared<S> {
     /// what its book keeps of the hold's first start, who asked it
     /// among that, is then no word of what runs there now.
     pub(crate) fn is_marked(&self, hold: &str) -> bool {
-        self.seats.is_marked(hold)
+        self.in_holds.is_marked(hold)
     }
 
     /// Adds to `gone` each session of `ran`, those the holds that
@@ -11954,7 +11954,7 @@ impl<S: Store> Shared<S> {
 
     /// Whether `one`, a session here, is in the hold that is its seat.
     fn sits(&self, one: &Session) -> bool {
-        Self::seat_of(one).is_some_and(|hold| self.seats.sits(&one.id, hold))
+        Self::seat_of(one).is_some_and(|hold| self.in_holds.sits(&one.id, hold))
     }
 
     /// The latest a session a hold's end names could have spoken
@@ -11962,7 +11962,7 @@ impl<S: Store> Shared<S> {
     /// seats, when this node last saw it running here
     /// ([`ended::Ran`]).
     fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
-        (self.seats.spoke_of(session)).or_else(|| self.ran.spoke(session))
+        (self.in_holds.spoke_of(session)).or_else(|| self.ran.spoke(session))
     }
 
     /// The sessions of `sessions` running on this machine, in a hold
@@ -12067,7 +12067,7 @@ impl<S: Store> Shared<S> {
         };
         if seated {
             for outcome in over {
-                for session in self.seats.of(&outcome.id) {
+                for session in self.in_holds.of(&outcome.id) {
                     note(session, &outcome.at);
                 }
             }
@@ -12220,7 +12220,7 @@ impl<S: Store> Shared<S> {
             self.keeps_leavings(standing, &|one| seen(one, None), now);
         }
         let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
-            let seen = self.seats.with_left(&one.session, seen(one, refused));
+            let seen = self.in_holds.with_left(&one.session, seen(one, refused));
             self.ran.took(&one.session, &seen, now);
             self.ran.with_left(&one.session, seen)
         };
@@ -22100,10 +22100,10 @@ impl<S: Store> Shared<S> {
             return Some(held);
         }
         let session = Self::seat_of(leaving).filter(|_| self.launches_as.is_some())?;
-        if !self.seats.sits(&leaving.id, session) {
+        if !self.in_holds.sits(&leaving.id, session) {
             return None;
         }
-        if self.seats.sits_alone(&leaving.id, session) {
+        if self.in_holds.sits_alone(&leaving.id, session) {
             return Some(session);
         }
         said!(
@@ -24428,7 +24428,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Whether a hold kept here as ended names `session`
-    /// ([`ended::seats::names`], [`hold::turn::resumes`]) and doesn't
+    /// ([`ended::sessions_held::names`], [`hold::turn::resumes`]) and doesn't
     /// say none ever joined it ([`says_none_joined`]), among those
     /// [`hold::outcome::kept`] reads: a kept hold that won't read, or
     /// one past the most it reads, is not seen and says nothing.
@@ -24438,7 +24438,7 @@ impl<S: Store> Shared<S> {
         let (folder, session) = (self.held.clone(), session.to_owned());
         let joined = tokio::task::spawn_blocking(move || {
             hold::outcome::kept(&folder).iter().any(|other| {
-                (ended::seats::names(&other.command, &session)
+                (ended::sessions_held::names(&other.command, &session)
                     || hold::turn::resumes(&other.command, &session))
                     && !says_none_joined(other, &session)
             })
@@ -24465,7 +24465,7 @@ impl<S: Store> Shared<S> {
             // and doesn't say none ever joined it either.
             let later = hold::outcome::kept(&folder).iter().any(|other| {
                 other.id != ended.id
-                    && (ended::seats::names(&other.command, &session)
+                    && (ended::sessions_held::names(&other.command, &session)
                         || hold::turn::resumes(&other.command, &session))
                     && !says_none_joined(other, &session)
                     && (time(&other.at).zip(over)).is_none_or(|(other, this)| other >= this)

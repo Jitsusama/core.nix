@@ -64,7 +64,7 @@ opens its Keys list in its place.
 ```html
 <header class="hero">
   <button type="button" class="help" aria-label="? Keys and look"
-    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
+    popovertarget="keys">?</button>
   <svg class="orn crest" viewBox="0 0 260 60" aria-hidden="true">
     <g fill="none" stroke="currentColor" stroke-width="1.2"
        stroke-linecap="round">

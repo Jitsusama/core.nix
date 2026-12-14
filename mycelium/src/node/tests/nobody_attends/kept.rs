@@ -283,7 +283,7 @@ async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
         session.presence
     );
     assert!(
-        !machine.seats.sits("01b2", HELD),
+        !machine.in_holds.sits("01b2", HELD),
         "its node's record of seats seats it nowhere, so that record answers for no hold \
          of it"
     );

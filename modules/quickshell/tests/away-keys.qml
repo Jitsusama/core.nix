@@ -193,14 +193,64 @@ QtObject {
                 counting(kept, here, Number.NaN), counting(null, here, said),
                 counting(kept, null, said)],
             [came, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // A start that found no line kept is a coming back only ten
+        // minutes or more after the mark (`back`). Read by `back`
+        // alone, the line was written for a start sooner than that,
+        // whose minutes never count (a council, 2026-12-14).
+        const early = said + 5 * minute;
+        const late = said + 10 * minute;
+        Expect.same("a tally counts for a start that found no line kept only where the "
+            + "start came ten minutes or more after the mark, as his keys say him back "
+            + "by one",
+            [counting(keyedAgo(early, hour), started(early), said),
+                counting(keyedAgo(late, hour), started(late), said)], [0, late]);
         // And only while his keys may yet ask the door for it: one the
-        // door answered waits on no minutes of theirs.
-        Expect.same("his keys may yet ask the door for a coming back not asked for, or "
-            + "for one left to ask again, and no more for one the door answered, or for "
-            + "none",
+        // door answered waits on no minutes of theirs. One asked for
+        // before it is another's answer: read as "none asked for yet",
+        // the line was withheld from his first ask on, and every case
+        // passed (a council, 2026-12-14).
+        Expect.same("his keys may yet ask the door for a coming back not asked for, "
+            + "whether none was or another before it, or for one left to ask again, "
+            + "and no more for one the door answered, or for none",
             [AwayKeys.yet(came, 0, 0), AwayKeys.yet(came, came, hour),
-                AwayKeys.yet(came, came, 0), AwayKeys.yet(0, came, hour)],
-            [true, true, false, false]);
+                AwayKeys.yet(came, came - minute, 0), AwayKeys.yet(came, came, 0),
+                AwayKeys.yet(0, came, hour)],
+            [true, true, true, false, false]);
+        // A drop judged only as it happened went untold where his keys
+        // came to wait afterwards: their own ask in flight that then
+        // failed, or a door found a moment later (a council,
+        // 2026-12-14). So one not told is owed while either may yet
+        // turn into a wait, told once it has, and let go once the door
+        // answered or another coming back stands.
+        const stood = (may, yet, asking) => ({ may, yet, asking });
+        const settled = (owed, since, at) => AwayKeys.settled(owed, since, at);
+        Expect.same("minutes dropped are told where his keys may yet ask the door for "
+            + "that coming back; stay owed while their own ask is in flight or the "
+            + "door may not be asked; and are owed no more once the door answered, once "
+            + "another coming back or none stands, or where none were dropped",
+            [settled(came, came, stood(true, true, false)),
+                settled(came, came, stood(true, false, true)),
+                settled(came, came, stood(false, true, false)),
+                settled(came, came, stood(false, false, true)),
+                settled(came, came, stood(true, false, false)),
+                settled(came, came + minute, stood(true, true, false)),
+                settled(came, 0, stood(true, true, false)),
+                settled(0, came, stood(true, true, false))],
+            [{ owed: 0, tell: true }, { owed: came, tell: false },
+                { owed: came, tell: false }, { owed: came, tell: false },
+                { owed: 0, tell: false }, { owed: 0, tell: false },
+                { owed: 0, tell: false }, { owed: 0, tell: false }]);
+        // The line is said once for a drop, not once for a coming back:
+        // kept for good, the coming back it was told of withheld it at
+        // every later clock set back, all day (a council, 2026-12-14).
+        const short = keyedAgo(came, hour, [3, 2, 1, 0]);
+        Expect.same("the coming back a drop was told of is let go once its tally is hands "
+            + "at the keys again, and kept through a tally of another coming back, one "
+            + "short of five minutes that follow one another, and none; none is none",
+            [AwayKeys.latched(came, kept, hour), AwayKeys.latched(came, short, hour),
+                AwayKeys.latched(came, keyedAgo(came - minute, hour), hour),
+                AwayKeys.latched(came, null, hour), AwayKeys.latched(0, kept, hour)],
+            [0, came, came, came, 0]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
@@ -421,17 +471,24 @@ QtObject {
             [came, 0, 0, 0, 0, 0, 0, 0]);
         const releft = (again, tries, last, now) => AwayKeys.releft(again, tries, last, now);
         Expect.same("a clock read behind leaves a coming back left to ask again as long "
-            + "again from its new reading, by the count of asks that failed; one read "
+            + "again from its new reading, by the count of asks that failed, where "
+            + "that is sooner than it was left, and as it was where the clock went "
+            + "back by less than the time left, a second or a millisecond, though "
+            + "forty seconds back across a minute's half is a minute sooner; one read "
             + "on or at the same time, a coming back left to nothing, and a time that "
             + "is none change nothing",
             [releft(at + minute, 1, at + 30, at - 10 * minute + 5) - at,
                 releft(at + 4 * minute, 3, at + 30, at - 10 * minute + 5) - at,
+                releft(at + minute, 1, at + 50000, at + 49000) - at,
+                releft(at + minute, 3, at, at - 1) - at,
+                releft(at + 4 * minute, 3, at + 30, at - 40000) - at,
                 releft(at + minute, 1, at, at + 5) - at,
                 releft(at + 4 * minute, 1, at, at) - at,
                 releft(0, 1, at + 30, at - 10 * minute),
                 releft(at + minute, 1, at, Number.NaN) - at,
                 releft(at + minute, 1, Number.NaN, at - minute) - at],
-            [-9 * minute, -6 * minute, minute, 4 * minute, 0, minute, minute]);
+            [-9 * minute, -6 * minute, minute, minute, 3 * minute, minute, 4 * minute, 0,
+                minute, minute]);
     }
 
     function cases() {

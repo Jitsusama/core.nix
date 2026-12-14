@@ -11,6 +11,8 @@
 //! the loop, which is woken as an ask of his own wakes it and answers it
 //! at its next turn, and the connection waits for that, a moment at the
 //! most: no list of every cell is kept ready for a search nobody types.
+//! Whether a name is a network's (named.rs) is asked of the realm too,
+//! so it goes the same road.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -25,6 +27,7 @@ use serde_json::{Value, json};
 
 use crate::address;
 use crate::desk::{self, Desk};
+use crate::named;
 use crate::sources::Heard;
 
 /// How long a search waits for the loop to answer it. The loop makes
@@ -230,7 +233,14 @@ impl Asks {
                 // answer the loop finds for it after this.
                 searching.asked.retain(|(asked, _)| *asked != number);
                 searching.waited.remove(&number);
-                return json!({"words": said["words"], "error": {"code": "unanswered",
+                // What it asked by rides back, so its asker can tell
+                // which of its asks went unanswered.
+                let by = if said["ask"] == named::ASK {
+                    "network"
+                } else {
+                    "words"
+                };
+                return json!({by: said[by], "error": {"code": "unanswered",
                     "message": "the search wasn't answered in time"}});
             }
             searching = self
@@ -244,7 +254,8 @@ impl Asks {
     /// The answer to one of the places' own asks; none for any other.
     fn answer(&self, said: &Value, now_ms: i64) -> Option<Value> {
         let ask = said["ask"].as_str()?;
-        if ask == "search" {
+        // Both are answered by the loop, from the realm it makes.
+        if ask == "search" || ask == named::ASK {
             return Some(self.search(said, SEARCH_WAITS));
         }
         if !matches!(ask, "favourite" | "unfavourite" | "went") {
@@ -486,6 +497,13 @@ pub(crate) mod tests {
         let said = json!({"ask": "search", "place": "cells", "words": "reef"});
         let unanswered = asks.search(&said, Duration::from_millis(20));
         assert_eq!(unanswered["error"]["code"], "unanswered");
+        let name = json!({"ask": "named", "network": "repo.kelp"});
+        let unnamed = asks.search(&name, Duration::from_millis(20));
+        assert_eq!(
+            (&unnamed["network"], &unnamed["error"]["code"]),
+            (&json!("repo.kelp"), &json!("unanswered")),
+            "a name asked on the same road says so by its name where no loop answers"
+        );
         assert!(
             asks.searched().is_empty(),
             "one given up on isn't kept to answer"
@@ -508,7 +526,7 @@ pub(crate) mod tests {
             "an answer found after its asker gave up is kept for nobody"
         );
         drop(held);
-        assert_eq!(woken.load(Ordering::SeqCst), 2, "each woke the loop");
+        assert_eq!(woken.load(Ordering::SeqCst), 3, "each woke the loop");
         let looping = Arc::clone(&asks);
         let the_loop = thread::spawn(move || {
             let until = Instant::now() + Duration::from_secs(10);

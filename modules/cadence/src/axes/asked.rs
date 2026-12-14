@@ -44,8 +44,10 @@
 //! one a headline with asks nobody is on wears. A read one says so in
 //! so many words (`unread: false`), so a reader that asks for that
 //! takes a headline missing, older than this or unread alike as not
-//! read; `unread` is read before a count, since a headline cadence-spec
-//! kept over a read that failed still carries its last. The counts take in
+//! read. An unread one carries no count: not this one, said where the
+//! ledger can't be read whole (`why`: `failed`), and not one
+//! cadence-spec kept, which nobody watching for a minute makes far
+//! oftener than a read that failed (`why`: `stale`). The counts take in
 //! the musts a session filed, under whatever owner it wrote, as the
 //! words do.
 
@@ -168,8 +170,9 @@ fn unread_made(words: &Words) -> Value {
             "said": words.said("asked:head", "unread", &[]),
             "glyph": "failed",
             // Said as data, since the mark alone reads as asks with no
-            // one on them.
+            // one on them, and why, as cadence-spec says of one it keeps.
             "unread": true,
+            "why": "failed",
         },
     })
 }

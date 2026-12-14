@@ -116,6 +116,8 @@ pub(super) struct Asked {
 
 /// An ask the node is answering.
 pub(super) struct Answer {
+    /// What was asked for, by which what it says is read.
+    pub(super) wants: Wants,
     node: BufReader<UnixStream>,
     /// What the reader printed after its last line break.
     held: Vec<u8>,
@@ -134,7 +136,7 @@ impl Wire {
     ///
     /// The node refused, in its words, couldn't be asked, or said
     /// no first word that is one.
-    pub(super) fn asks(&self, wants: &Wants) -> io::Result<Answer> {
+    pub(super) fn asks(&self, wants: Wants) -> io::Result<Answer> {
         let at = self.socket.display();
         let unasked = |why: io::Error| {
             let unasked = format!("the node at {at} couldn't be asked: {why}");
@@ -142,7 +144,7 @@ impl Wire {
         };
         let first = self.waits.0;
         let mut node = UnixStream::connect(&self.socket).map_err(unasked)?;
-        writeln!(node, "{}", self.ask(wants)).map_err(unasked)?;
+        writeln!(node, "{}", self.ask(&wants)).map_err(unasked)?;
         let mut node = BufReader::new(node);
         let Some(opened) = line(&mut node, first, LINE).map_err(self.stopped(first))? else {
             let hung = format!("the node at {at} hung up on an ask for a session's entries");
@@ -161,6 +163,7 @@ impl Wire {
         }
         let (held, told, asked) = (Vec::new(), VecDeque::new(), Asked::default());
         Ok(Answer {
+            wants,
             node,
             held,
             told,
@@ -169,14 +172,13 @@ impl Wire {
         })
     }
 
-    /// The next thing `answer`, the node's to an ask for `wants`,
-    /// tells: none once it ended or stopped, which `asked` of it
-    /// then says.
+    /// The next thing `answer` tells: none once it ended or
+    /// stopped, which `asked` of it then says.
     ///
     /// # Errors
     ///
     /// The node stopped answering, or said what no reader does.
-    pub(super) fn hears(&mut self, answer: &mut Answer, wants: &Wants) -> io::Result<Option<Told>> {
+    pub(super) fn hears(&mut self, answer: &mut Answer) -> io::Result<Option<Told>> {
         let quiet = self.waits.1;
         loop {
             if let Some(told) = answer.told.pop_front() {
@@ -202,7 +204,7 @@ impl Wire {
                     return Err(io::Error::other(odd));
                 };
                 answer.held.extend(piece);
-                answer.told = self.takes(&mut answer.held, wants, &mut answer.asked);
+                answer.told = self.takes(&mut answer.held, &answer.wants, &mut answer.asked);
                 if !answer.told.is_empty() {
                     answer.told.push_back(Told::Piece);
                 }
@@ -212,7 +214,7 @@ impl Wire {
                 // A block of the talk before is cut at an entry older
                 // than every one read: what the record gains is still
                 // asked for after its newest.
-                if !matches!(wants, Wants::Before(_)) {
+                if !matches!(answer.wants, Wants::Before(_)) {
                     self.last = Some(after.to_owned());
                 }
                 answer.over = true;

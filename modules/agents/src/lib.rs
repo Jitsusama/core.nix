@@ -71,6 +71,8 @@
 //! - `cell_page`: one cell's page, its parts and figures, and its drawer.
 //! - `cells_search`: what's typed in Cells, the cells it finds out.
 //! - `asks`: the places' own asks: a star, a going to, a search.
+//! - `named`: the ask whether a name is a network's, and its place.
+//! - `carried_place`: the place Carried, every carry the node keeps.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
@@ -84,6 +86,8 @@
 //! - `machine_page`: one machine's page, part by part.
 //! - `health`: the place Health, nine checks, each by its source's judgement.
 //! - `signs`: what Health reads of what other programs already judge.
+//! - `heads`: cadence's two headlines, watched while Health is on screen.
+//! - `open_work`: open work's count, heard as its file lands.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
@@ -97,6 +101,7 @@ pub mod arrangement;
 pub mod asker;
 pub mod asks;
 pub mod carried;
+pub mod carried_place;
 pub mod carries;
 pub mod cell_page;
 pub mod cell_row;
@@ -114,6 +119,7 @@ pub mod figures;
 pub mod file;
 pub mod floor;
 pub mod footprint;
+pub mod heads;
 pub mod health;
 pub mod holds;
 pub mod inboxes;
@@ -129,12 +135,14 @@ pub mod makings;
 pub mod measured;
 pub mod mission;
 pub mod mycelium;
+pub mod named;
 pub mod network_drawer;
 pub mod network_page;
 pub mod networks;
 pub mod networks_place;
 pub mod node;
 pub mod offers;
+pub mod open_work;
 pub mod page;
 pub mod places;
 pub mod portals;

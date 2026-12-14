@@ -1,7 +1,8 @@
 ''
   the web-design skill's keys probe passes a page of either kind whose keys take no room, one
   quiet "?", bare or its key beside the one word Keys, that opens a Keys list holding the switch between the looks, by the browser's own
-  command or the page's script, leaving the list closed, and fails one that draws a line of key
+  command or the page's script, a dialog or a popover card the browser puts away on Escape,
+  leaving the list closed, and fails one that draws a line of key
   help in its head or its foot, in a kit's line or as plain keycaps, or among its own words a
   line of the keys its list names, the switch on the page, a Keys list at rest, no "?" or two, a key beside
   two words or another key beside one,

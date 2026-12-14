@@ -9,7 +9,11 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; what a session is for, the purpose of
+  together as the launcher's vocabulary says them; a review a session approved for him
+  is listed with the one ask that takes it back, never waits in To Try, is taken back by
+  an answer steered to the session that approved and found by its landing alone, says why
+  where that can't be sent, and reads taken back once any saying of it says so;
+  what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -86,7 +90,7 @@
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
-  nothing more; the
+  nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
   lead with the sessions to reopen, each holding what it's reopened from, Reopen
   Them All saying how many it can and why not the rest where a folder is gone, an
@@ -107,15 +111,28 @@
   shapes' headings with those at rest folded and the closed orchestrators among
   them, this machine first with the idle and those out of reach folded, nine checks
   in one order each judged as its own source judges, the machines as `system status`
-  does, the node's receptors by the state it says of each and the budgets as
-  spend-watch's own row does, one whose source is silent or too old or that a node
-  away last said saying so in its row, a hold or a measure summed only where
+  does, the node's receptors by the state it says of each, the budgets as
+  spend-watch's own row does, and Spec and Asked For by the counts cadence's own
+  headlines say, watched only while Health or Agents' top is on screen, with open
+  work's count of what should be moving summed into Asked For, one whose source is
+  silent or too old or that a node away last said saying so in its row, all well
+  said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines
   followed for the fields a row shows and made from ten seconds apart while no place
   is on screen, a node that doesn't answer said beside each of their headlines with
   since when and its last figures left standing, and the agents' slice read only
-  while a page or a drawer shows a hold; and a review a session approved for
-  him is listed with the one ask that takes it back, never waits in To Try, is taken back by an
-  answer steered to the session that approved and found by its landing alone, says why where
-  that can't be sent, and reads taken back once any saying of it says so
+  while a page or a drawer shows a hold; and Carried is a place of its own, made as
+  the contract writes it from the node's carries: a carry stuck or refused leading in
+  the alert's role and the rest newest first, each named as its cell's row is and
+  stepping in to that cell's page where the realm holds it, fifty at the most, its
+  headline counting them by how they stand and saying none on a day of none; a name
+  asked on the socket is answered from the loop's realm with its network's place,
+  letter for letter, or as no network's, and says so by that name where no loop
+  answers in time; and a cell whose ask he put off keeps the ask as its row's note
+  while it stands as it would wanting nothing; a talk of his still on its way says
+  how far it has come first on its cell's row and in its drawer, an ended cell that
+  went by a live one's address says no answer, the unread lead Lately newest first
+  with a time ahead of the clock as now and one with none last, Home leaves the
+  count out at none, and the bounds at a thousand and five thousand cells are held
+  with one cell in ten holding an answer he hasn't read
 ''

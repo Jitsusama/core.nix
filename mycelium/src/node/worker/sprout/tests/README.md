@@ -28,6 +28,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   it started looser than strict, and strict where the node was
   started as any machine's is, reads no maker and its machine says
   no word of a room.
+- `behind.rs`: what a sprout's line keeps of its asker's word that
+  the person is behind it. Kept beside the node's count of the
+  asking hold's terminals, at a worker socket and at the node's own,
+  only from a process the asking session's pi started itself; and
+  dropped, the log told which words went, of a fenced command and
+  of a hold that counts no terminals.
 - `below.rs`: the fence a lane below its own hold declares where
   the node was started as any machine's is. The agent fence where
   the node reads for itself the machine that made it, or the machine
