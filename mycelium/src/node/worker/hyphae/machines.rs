@@ -13,7 +13,7 @@ use std::time::Duration;
 use super::super::super::hyphae::{Hyphae, KIND};
 use super::MOST_BESIDE;
 use crate::link::NO_QUEST_ASKED;
-use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN, Unsent};
+use crate::link::starts::{AskedFor, Asks, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::wire::{Document, Hypha, Response};
 
 /// What a refusal says after why the machine a node hangs from said
@@ -100,15 +100,16 @@ const ANSWERS_NONE: [&str; 2] = [
 /// `; ask again` where `lender` or any of them said to, since each
 /// of their words lies inside the refusal and a reader knows one
 /// to ask again by its last words.
-pub(in super::super) async fn far(
+pub(in super::super) async fn far<'by>(
     asks: &Asks,
     (lender, beside): (&str, &[String]),
-    asked: (&str, Option<&str>, &str),
+    (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
     after: Duration,
 ) -> Result<(String, Hypha), String> {
-    let (quest, document, by) = asked;
+    // Where the asker runs is said to `lender` alone.
+    let (held, by) = by.into().apart();
     let began = tokio::time::Instant::now();
-    let lender_ask = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
+    let lender_ask = asks.hypha_within(lender, (quest, document, held), QUEST_ANSWERED_WITHIN);
     tokio::pin!(lender_ask);
     if beside.is_empty() {
         let said = lender_ask.await.map_err(String::from)?;
@@ -365,14 +366,17 @@ impl Unanswered {
 ///
 /// Why `lender` answered nothing, and how the machines beside
 /// answered where they were asked.
-pub(in super::super) async fn hung_then_beside(
+pub(in super::super) async fn hung_then_beside<'by>(
     asks: &Asks,
     lender: &str,
-    asked: (&str, Option<&str>, &str),
+    (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
     worker: impl Future<Output = bool>,
 ) -> Result<(String, Hypha), (String, Unanswered)> {
+    // Where the asker runs is said to `lender` alone.
+    let (held, by) = by.into().apart();
+    let asked = (quest, document, by);
     let began = tokio::time::Instant::now();
-    let said = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
+    let said = asks.hypha_within(lender, (quest, document, held), QUEST_ANSWERED_WITHIN);
     match heard(said.await) {
         Ok(said) => answered(lender, asked.0, said).map_err(|why| (why, Unanswered::NONE)),
         Err(why) if !worker.await => Err((why, Unanswered::NONE)),

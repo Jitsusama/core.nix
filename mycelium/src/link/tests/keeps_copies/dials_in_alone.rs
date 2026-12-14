@@ -135,6 +135,7 @@ async fn nothing_the_machine_that_dials_in_says_is_taken_but_of_its_machine() {
         quest: QUEST.to_owned(),
         document: None,
         by: "PONDIT".to_owned(),
+        reader: hyphae::reader::Reader::default(),
     };
     let hello = Frame::Hello(realm("tern").hello());
     let all = [hello, machine_of("tern"), present("PONDIT"), said, asked];

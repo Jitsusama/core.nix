@@ -17,7 +17,7 @@
 //! asked, or a question answering a line it sent. A question to a
 //! named group it is in asks it only from the session its own
 //! presence says leads it, by any name that session goes by
-//! ([`Seat::asks`]), where at home it asks each member: a seat
+//! ([`SessionJudged::asks`]), where at home it asks each member: a seat
 //! here may ask a group, and the count below paces wakes and denies
 //! no sender. That difference is known, kept until a link marks a
 //! worker's line, and no surer than a line's sender is
@@ -80,7 +80,7 @@
 
 mod read;
 mod record;
-mod seat;
+mod session_judged;
 mod wakes;
 
 use std::cell::OnceCell;
@@ -93,7 +93,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use record::Record;
-use seat::Seat;
+use session_judged::SessionJudged;
 
 use super::super::Shared;
 use super::stands;
@@ -194,7 +194,7 @@ pub(in crate::node) struct Landed {
     /// says leads it ([`crate::wake::led_gives_turn`]).
     word_of: Option<String>,
     /// The seats it was judged against, each as it stood then
-    /// ([`Seat::key`]), so a look that judges it again, against a
+    /// ([`SessionJudged::key`]), so a look that judges it again, against a
     /// seat the one before didn't hold, judges it against none twice.
     judged: Vec<String>,
 }
@@ -638,12 +638,12 @@ impl<S: Store> Shared<S> {
         // says its word before it lets them go.
         // Asked before the sessions are held: a Mac runs a program for it.
         let boot = crate::store::folders::boot_id();
-        let (judged, seats, leaders) = {
+        let (judged, ours, leaders) = {
             let inner = self.lock();
             let judged = held(&self.rousing.judged).take();
             let here = (&*self.machine, boot.as_deref());
-            let (seats, leaders) = seat::read(inner.state.each_session(), here);
-            (judged, seats, leaders)
+            let (ours, leaders) = session_judged::read(inner.state.each_session(), here);
+            (judged, ours, leaders)
         };
         if let Some((began, whole)) = judged {
             kept.judged = if whole { Judged::Whole } else { Judged::Short };
@@ -654,7 +654,7 @@ impl<S: Store> Shared<S> {
         }
         let mut landed = std::mem::take(&mut kept.pending);
         landed.append(&mut held(&self.rousing.landed));
-        self.owe(kept, &mut landed, (&seats, &leaders), early.then_some(now));
+        self.owe(kept, &mut landed, (&ours, &leaders), early.then_some(now));
         // Judged again at a later look: each that a short reading
         // may have left a seat out for, each that landed since
         // the last judgement began, which a session written since
@@ -680,8 +680,8 @@ impl<S: Store> Shared<S> {
             );
         }
         if let Some((began, _)) = judged {
-            for seat in seats.iter().filter(|seat| seat.runs) {
-                kept.settle_taken(&self.held, &seat.session, began);
+            for each in ours.iter().filter(|each| each.runs) {
+                kept.settle_taken(&self.held, &each.session, began);
             }
         }
         // A session read as ended is owed nothing, and one with no
@@ -689,8 +689,8 @@ impl<S: Store> Shared<S> {
         // holds none of it came up short.
         let short = kept.judged == Judged::Short;
         kept.owed.retain(|session, _| {
-            let seat = seats.iter().find(|seat| seat.session == *session);
-            seat.map_or(short, |seat| seat.runs || seat.parked)
+            let each = ours.iter().find(|each| each.session == *session);
+            each.map_or(short, |each| each.runs || each.parked)
         });
         let left = self.wake_owed(kept, now);
         self.say_left(kept, left);
@@ -718,7 +718,7 @@ impl<S: Store> Shared<S> {
         &self,
         kept: &mut Kept,
         landed: &mut [Landed],
-        (sessions, leaders): (&[Seat], &seat::Leads),
+        (sessions, leaders): (&[SessionJudged], &session_judged::Leads),
         early: Option<Instant>,
     ) {
         let now = jiff::Timestamp::now();
@@ -731,24 +731,24 @@ impl<S: Store> Shared<S> {
                     self.store.message(id)
                 }
             };
-            for seat in sessions.iter().filter(|seat| seat.runs || seat.parked) {
-                if line.judged.contains(&seat.key) {
+            for each in sessions.iter().filter(|each| each.runs || each.parked) {
+                if line.judged.contains(&each.key) {
                     continue;
                 }
-                line.judged.push(seat.key.clone());
+                line.judged.push(each.key.clone());
                 let answers = || {
                     let answered = re.as_deref().and_then(earlier)?;
-                    Some(seat.goes_by(answered.get("from")?.as_str()?))
+                    Some(each.goes_by(answered.get("from")?.as_str()?))
                 };
-                let named = line.to.iter().any(|to| seat.goes_by(to));
-                let asks = || (line.asked_by.as_deref()).is_none_or(|from| seat.asks(from));
+                let named = line.to.iter().any(|to| each.goes_by(to));
+                let asks = || (line.asked_by.as_deref()).is_none_or(|from| each.asks(from));
                 let wide = line.wide && asks();
                 if !named && !wide && answers() != Some(true) {
                     continue;
                 }
                 let leader = (line.word_of.as_deref())
                     .and_then(|from| leaders.leader_of(from))
-                    .filter(|leader| named && seat.goes_by(leader));
+                    .filter(|leader| named && each.goes_by(leader));
                 // Most lines put to a seat are news of a session it
                 // doesn't lead, which gives no turn: no body is read.
                 if line.word_of.is_some() && line.re.is_none() && leader.is_none() {
@@ -758,16 +758,16 @@ impl<S: Store> Shared<S> {
                     break;
                 };
                 let as_parked = Parked {
-                    session: seat.session.clone(),
-                    addresses: seat.addresses.clone(),
+                    session: each.session.clone(),
+                    addresses: each.addresses.clone(),
                     wake: std::path::PathBuf::new(),
                 };
                 let leader = leader.map(String::as_str);
-                let gives = crate::wake::gives_turn(body, &as_parked, &seat.groups, earlier)
+                let gives = crate::wake::gives_turn(body, &as_parked, &each.groups, earlier)
                     || crate::wake::led_gives_turn(body, &as_parked, leader, now);
-                if gives && !kept.record(&self.held).knows(&seat.session, &line.id) {
+                if gives && !kept.record(&self.held).knows(&each.session, &line.id) {
                     let at = early.unwrap_or(line.at);
-                    kept.owe(&self.held, &seat.session, line, at);
+                    kept.owe(&self.held, &each.session, line, at);
                 }
             }
         }

@@ -4,6 +4,7 @@
 //! was given.
 
 use crate::link::hyphae;
+use crate::link::hyphae::reader::Reader;
 use crate::link::{End, Here, Lending, There};
 use crate::store::Store;
 
@@ -119,8 +120,26 @@ impl<S: Store> End<S> {
     /// ([`hyphae::Answering::answer`]); or when it is a machine beside
     /// this one ([`stands_beside`]), answered only by what the machine
     /// that made this one said both were given
-    /// ([`hyphae::Answering::answer_beside`]).
-    pub(in crate::link) fn hypha_here(&self, ask: u64, asked: hyphae::Asked) {
+    /// ([`hyphae::Answering::answer_beside`]). A worker of this machine,
+    /// or a machine it made, whose node says which hold the asking
+    /// session runs in (`reader`), is answered as that session would
+    /// be here where this machine's book of starts reads it so
+    /// ([`hyphae::Answering::answer_held`]): a machine beside this one
+    /// never is, nor one whose said fences this end hands its node
+    /// none of ([`Sensing::untaken`]), which the log says.
+    ///
+    /// [`Sensing::untaken`]: crate::link::asks::senses::Sensing::untaken
+    pub(in crate::link) fn hypha_here(
+        &self,
+        ask: u64,
+        (quest, document, by): (String, Option<String>, String),
+        reader: Reader,
+    ) {
+        let asked = hyphae::Asked {
+            quest,
+            document,
+            by,
+        };
         let places = self
             .exchange
             .as_ref()
@@ -174,6 +193,10 @@ impl<S: Store> End<S> {
         };
         if beside {
             self.hyphae.answer_beside(hands, between, asked, reply);
+        } else if reader.hold().is_some() {
+            let untaken = self.sensing.untaken().map(str::to_owned);
+            let held = (asked, untaken.map_or(Ok(reader), Err));
+            self.hyphae.answer_held(hands, between, held, reply);
         } else {
             self.hyphae.answer(hands, between, asked, reply);
         }

@@ -225,3 +225,50 @@ describe("a message naming a landing", () => {
 		);
 	});
 });
+
+describe("an approval said as a landing", () => {
+	/** An approval of a colleague's change, as the review tools say one. */
+	const approval = {
+		change: "https://github.com/Harbour/world/pull/3101",
+		author: "morgan",
+		review: "77",
+		on: "keep on approving it",
+	};
+
+	it("is heard whole, and again at its own time once taken back", () => {
+		const events = bus();
+		const heard: unknown[] = [];
+		onLanded(events, (one) => heard.push(one));
+		const said = { ref: "world#3101", what: "Approved world#3101", approval };
+		const back = {
+			...said,
+			approval: {
+				...approval,
+				withdrawn: { at: "2026-11-01T12:05:00.000Z", how: "dismissed" },
+			},
+		};
+
+		sayLanded(events, said, noon);
+		sayLanded(events, back, noon);
+
+		expect(heard).toEqual([
+			{ at: "2026-11-01T12:00:00.000Z", ...said },
+			{ at: "2026-11-01T12:00:00.000Z", ...back },
+		]);
+	});
+
+	it.each([
+		["no record", "yes"],
+		["one that names no change", { author: "morgan" }],
+		["one whose review is no text", { change: "x", review: 77 }],
+		[
+			"one taken back with no word of how",
+			{ change: "x", withdrawn: { at: "2026-11-01T12:05:00.000Z" } },
+		],
+	])("is no landing where its approval is %s", (name, said) => {
+		expect(
+			isLanding({ ...landing("world#3101"), approval: said }),
+			`${name} read as a landing`,
+		).toBe(false);
+	});
+});

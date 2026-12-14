@@ -91,14 +91,21 @@ BUILT_WHEN_ASKED = f"""
   }});
   document.querySelector(".help").addEventListener("click", open);
 """
-# The ? key shows the card and puts it away; Escape is left to the browser.
-CARD_BY_KEY = """
+# A page whose own script refuses Escape and hides nothing, in the way a script still may:
+# by the key's name, or by its old number alone.
+REFUSES = """
   document.addEventListener("keydown", (event) => {
-    if (event.key === "?") {
-      document.getElementById("keys").togglePopover();
-    }
+    if (event.key === "Escape") { event.preventDefault(); }
   });
 """
+REFUSES_BY_NUMBER = """
+  document.addEventListener("keydown", (event) => {
+    if (event.keyCode === 27) { event.preventDefault(); }
+  });
+"""
+# What the probe says keeps a list up, after its line that the list stayed open.
+REFUSED = "the page's own keydown refused the key"
+MANUAL = "its popover is manual"
 INTERFACE = ' data-kind="interface"'
 
 
@@ -112,13 +119,20 @@ def listed(inside: str = SWITCH) -> str:
     )
 
 
-def carded(popover: str = "") -> str:
+def carded(popover: str = "", heading: str = "<h2>Keys</h2>") -> str:
     """Give the Keys list as a card, a popover of the kind `popover` says, holding the switch."""
     return (
-        f'<div class="keylist" id="keys" popover{popover}><h2>Keys</h2><dl><div>'
+        f'<div class="keylist" id="keys" popover{popover}>{heading}<dl><div>'
         "<dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next part, previous part</dd></div></dl>"
         f"{SWITCH}</div>"
     )
+
+
+def why(found: list[str]) -> str:
+    """Give what the probe's one line says keeps the list up, after saying that it stayed."""
+    assert len(found) == 1, found
+    assert found[0].startswith(STAYS_OPEN), found
+    return found[0].partition("; ")[2]
 
 
 def opened(tab: Page, body: str, script: str, kind: str) -> None:
@@ -179,16 +193,47 @@ def test_a_mark_the_pages_script_answers_passes(tab: Page) -> None:
 
 def test_a_card_the_browser_shows_and_puts_away_passes(tab: Page) -> None:
     """The probe's made-up Escape reaches no browser, and a browser is what closes this list."""
-    assert probed(tab, read(head=CARD_CONTROL, keys=carded()), CARD_BY_KEY) == []
+    assert probed(tab, read(head=CARD_CONTROL, keys=carded()), "") == []
     assert tab.evaluate("document.getElementById('keys').matches(':popover-open')") is False
+
+
+def test_a_hint_card_the_browser_puts_away_passes(tab: Page) -> None:
+    """A browser that knows a hint popover puts it away on Escape as it does an auto one."""
+    assert probed(tab, read(head=CARD_CONTROL, keys=carded('="hint"')), "") == []
+
+
+def test_a_card_whose_heading_sits_in_a_head_of_its_own_holds_its_switch(tab: Page) -> None:
+    """The card is the list, however deep in it the heading sits, as a dialog is."""
+    keys = carded(heading="<header><h2>Keys</h2></header>")
+    assert probed(tab, read(head=CARD_CONTROL, keys=keys), "") == []
 
 
 def test_a_card_no_escape_puts_away_is_named(tab: Page) -> None:
     """A browser leaves a manual popover up on Escape, and this page's script does too."""
     keys = carded('="manual"')
-    found = probed(tab, read(head=CARD_CONTROL, keys=keys), CARD_BY_KEY)
-    assert len(found) == 1, found
-    assert found[0].startswith(STAYS_OPEN), found
+    found = probed(tab, read(head=CARD_CONTROL, keys=keys), "")
+    assert why(found).startswith(MANUAL), found
+
+
+def test_a_card_whose_page_refuses_escape_is_named(tab: Page) -> None:
+    """A browser puts no popover away on an Escape the page's own script refused."""
+    for script in (REFUSES, REFUSES_BY_NUMBER):
+        found = probed(tab, read(head=CARD_CONTROL, keys=carded()), script)
+        assert why(found).startswith(REFUSED), found
+        assert tab.evaluate("document.getElementById('keys').matches(':popover-open')") is True
+
+
+def test_a_dialog_whose_page_refuses_escape_is_named(tab: Page) -> None:
+    """A browser closes no modal dialog on an Escape the page's own script refused."""
+    found = probed(tab, read(), REFUSES)
+    assert why(found).startswith(REFUSED), found
+
+
+def test_a_dialog_no_request_closes_is_named(tab: Page) -> None:
+    """A browser leaves up a modal dialog written closedby="none", whatever asks it to close."""
+    keys = listed().replace('<dialog id="keys">', '<dialog id="keys" closedby="none">')
+    found = probed(tab, read(keys=keys), "")
+    assert why(found).startswith('its dialog is closedby="none"'), found
 
 
 def test_a_list_that_stays_open_is_named(tab: Page) -> None:

@@ -18,6 +18,7 @@ import {
 	type DiffModel,
 	type DraftState,
 	type DraftStore,
+	type OpOutcome,
 	type PublishPlan,
 	publishAcross,
 	type ReviewDraft,
@@ -48,6 +49,12 @@ import {
 	proseComplaint,
 } from "../render.ts";
 import { notePosted, type TypedGrant } from "../typed.ts";
+import {
+	type Approving,
+	approving,
+	type Says,
+	sayApproved,
+} from "./draft-approved.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
 
@@ -56,6 +63,7 @@ import { type Answer, hostedChange, refuse, say } from "./shared.ts";
  * the gate.
  */
 export async function planOrPublish(
+	pi: Says,
 	bound: BoundTarget | undefined,
 	draft: ReviewDraft,
 	action: string,
@@ -90,7 +98,13 @@ export async function planOrPublish(
 	// What lands is written down for the person, whatever let it go:
 	// its verdict read now, since what lands leaves the draft.
 	const verdict = verdictOf(draft.state);
-	const went = (count: number) =>
+	const approved = approving(
+		posting,
+		verdict.verdict,
+		label,
+		ctx.sessionManager.getEntries(),
+	);
+	const went = (count: number, outcomes: readonly OpOutcome[]) => {
 		keepPosted(ctx.sessionManager.getSessionId(), {
 			change: label,
 			what: "review",
@@ -98,6 +112,9 @@ export async function planOrPublish(
 			...postedFacts(posting),
 			...verdict,
 		});
+		// An approval past the list is said where the person reads it.
+		sayApproved(pi, approved, outcomes);
+	};
 	const granted = posting.granted;
 	if (!granted) {
 		return planned(bound, draft, action, ctx, signal, {
@@ -122,9 +139,9 @@ export async function planOrPublish(
 				sent = holdsWordsOut(ctx);
 				granted.sending();
 			},
-			landed: (count) => {
+			landed: (count, outcomes) => {
 				landed = count;
-				went(count);
+				went(count, outcomes);
 			},
 		});
 	} finally {
@@ -186,7 +203,7 @@ const noMerge = (parts: readonly string[]): string =>
 /** What a publish tells of its send: as it is tried, and what landed. */
 interface SendTold {
 	sending(): void;
-	landed(count: number): void;
+	landed(count: number, outcomes: readonly OpOutcome[]): void;
 }
 
 /** {@link planOrPublish}, once the change may be posted on. */
@@ -275,7 +292,7 @@ async function planned(
 	// and claiming otherwise would mark work as seen that nobody said.
 	if (outcome.ok) await noteVisit(bound);
 	const landed = outcome.outcomes.filter((entry) => entry.ok).length;
-	told.landed(landed);
+	told.landed(landed, outcome.outcomes);
 	return say(outcomeNarration(outcome), { ok: outcome.ok, landed });
 }
 
@@ -379,6 +396,8 @@ async function publishEach(
 	const diffs = new Map<string, DiffModel | undefined>();
 	// What each change's review goes on, for the record of what landed.
 	const on = new Map<string, Kept>();
+	// Each approval past the list, said as its review lands.
+	const approved = new Map<string, Approving>();
 
 	for (const node of stack.nodes) {
 		if (node.change === undefined) continue;
@@ -422,6 +441,13 @@ async function publishEach(
 		}
 		if (posting.granted) granted.set(node.ref, posting.granted);
 		on.set(node.ref, { ...postedFacts(posting), ...verdictOf(one.state) });
+		const approval = approving(
+			posting,
+			one.state.verdict,
+			change.label,
+			ctx.sessionManager.getEntries(),
+		);
+		if (approval) approved.set(node.ref, approval);
 		// Handed over with its plan, so what lands leaves the draft and
 		// publishing the stack again sends only what is left.
 		entries.push({ ref: node.ref, change, plan, draft: one });
@@ -495,7 +521,7 @@ async function publishEach(
 			bound,
 			ctx,
 			signal,
-			{ granted, on },
+			{ granted, on, approved, pi },
 			sending,
 			skipped,
 		);
@@ -512,7 +538,14 @@ async function sendAcross(
 	{
 		granted,
 		on,
-	}: { granted: Map<string, TypedGrant>; on: ReadonlyMap<string, Kept> },
+		approved,
+		pi,
+	}: {
+		granted: Map<string, TypedGrant>;
+		on: ReadonlyMap<string, Kept>;
+		approved: ReadonlyMap<string, Approving>;
+		pi: Says;
+	},
 	sending: readonly StackPublishEntry[],
 	skipped: readonly string[],
 ): Promise<Answer> {
@@ -522,6 +555,8 @@ async function sendAcross(
 		bound.provider,
 		signal ? { signal } : {},
 	);
+	// The time the last approval was named by, so the next takes a later.
+	let said = 0;
 	return say(
 		[
 			...outcome.changes.flatMap((one) => {
@@ -540,6 +575,12 @@ async function sendAcross(
 					landed,
 					...(on.get(one.ref) ?? { on: { by: "list" } }),
 				});
+				said = sayApproved(
+					pi,
+					approved.get(one.ref),
+					one.outcome.outcomes,
+					said,
+				);
 				granted.delete(one.ref);
 				return [
 					`${one.ref}: ${outcomeNarration(one.outcome)}`,

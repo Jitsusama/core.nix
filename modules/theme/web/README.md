@@ -55,8 +55,9 @@ What the theme module gives a website, on every machine:
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
-  page that draws itself again too, and to closing a popover list as a
-  browser would, as `gate-probe-finds-focus-come-back` does.
+  page that draws itself again too, and to saying a list left to the
+  browser stays just where a real Escape, sent through the browser,
+  leaves it up, as `gate-probe-finds-focus-come-back` does.
 - `help-test.py` holds `help.js` to a page's keys taking no room, over a
   dialog or a popover card, and
   `gate.js` to asking no page for a key line, as

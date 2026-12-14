@@ -601,29 +601,137 @@ async fn a_profile_the_login_shell_reads_takes_none_of_a_fed_runs_input() {
 async fn a_piece_that_waits_as_a_record_takes_the_count_is_handed_to_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let file = dir.path().join("runs.jsonl");
-    let (feeder, mut pieces) = pieces();
-    let (_says, said) = mpsc::channel(1);
-    let record = ("r1".to_owned(), Some(pieces.taken()));
-    let heard = crate::run::journaled(file.clone(), record, said);
+    let (_says, feeder, mut pieces, heard) = recorded(&file);
     let waits = feeder.send(Some(b"abcd".to_vec())).await;
     waits.expect("a piece waits to be taken");
     // Its asker lets go, so the record ends with the piece waiting.
     drop(heard);
+    let line = kept_line(&file).await;
+    assert_eq!(line["input"], 0, "no piece was taken yet: {line}");
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, pieces.recv()).await,
+        Ok(None),
+        "the piece that waited is handed to nobody, the record having counted without it"
+    );
+}
+
+/// What [`recorded`] makes of a fed run: what keeps it from ending,
+/// the two ends of its input, and what its asker hears.
+type Recorded = (
+    mpsc::Sender<Ran>,
+    mpsc::Sender<Option<Vec<u8>>>,
+    Pieces,
+    mpsc::Receiver<Ran>,
+);
+
+/// A fed run that says nothing, its record kept at `file`, whose
+/// asker's letting go ends the record.
+fn recorded(file: &Path) -> Recorded {
+    let (feeder, pieces) = pieces();
+    let (says, said) = mpsc::channel(1);
+    let record = ("r1".to_owned(), Some(pieces.taken()));
+    let heard = crate::run::journaled(file.to_owned(), record, said);
+    (says, feeder, pieces, heard)
+}
+
+/// The one line of the record at `file`, once it is written whole.
+async fn kept_line(file: &Path) -> serde_json::Value {
     let written = async {
         loop {
-            match std::fs::read_to_string(&file) {
+            match std::fs::read_to_string(file) {
                 Ok(line) if line.ends_with('\n') => break line,
-                _ => tokio::task::yield_now().await,
+                _ => tokio::time::sleep(Duration::from_millis(5)).await,
             }
         }
     };
     let written = tokio::time::timeout(PATIENCE, written).await;
     let written = written.expect("the record ends once its asker let go");
-    let line: serde_json::Value = serde_json::from_str(&written).expect("a line of JSON");
-    assert_eq!(line["input"], 0, "no piece was taken yet: {written}");
+    serde_json::from_str(&written).expect("a line of JSON")
+}
+
+// The record's count is of every byte taken before it. Past the
+// mark it lays on that count a piece and the input's end are each
+// handed to nobody, whatever was taken before it, and the count
+// asked again says the same bytes, the mark none of them.
+#[tokio::test]
+async fn a_record_counts_what_was_taken_before_it_and_hands_on_no_piece_or_end_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = dir.path().join("runs.jsonl");
+    let (_says, feeder, mut pieces, heard) = recorded(&file);
+    let first = feeder.send(Some(b"abcd".to_vec())).await;
+    first.expect("a piece waits to be taken");
     assert_eq!(
         tokio::time::timeout(PATIENCE, pieces.recv()).await,
-        Ok(None),
-        "the piece that waited is handed to nobody, the record having counted without it"
+        Ok(Some(Some(b"abcd".to_vec()))),
+        "a piece that comes before the record ends is taken"
+    );
+    // Its asker lets go, so the record ends with four bytes taken.
+    drop(heard);
+    let line = kept_line(&file).await;
+    assert_eq!(
+        line["input"], 4,
+        "the four bytes taken before the record ended: {line}"
+    );
+    for (late, what) in [
+        (Some(b"efgh".to_vec()), "a piece"),
+        (None, "the input's end"),
+    ] {
+        // What is held is that nobody is handed it, whether or not the
+        // feeder's end still takes it.
+        let _ = feeder.send(late).await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, pieces.recv()).await,
+            Ok(None),
+            "{what} that comes once the record has the count is handed to nobody"
+        );
+    }
+    assert_eq!(
+        pieces.taken().ended(),
+        4,
+        "asked again, the count says the same four bytes and none of its mark"
+    );
+}
+
+// The count is of what the step took for the command, read by it or
+// not: this command shuts its input and has ended before a piece
+// comes, so every write to it fails, and each piece the step takes
+// is counted all the same.
+#[tokio::test]
+async fn pieces_a_command_never_read_are_counted_as_its_step_takes_them() {
+    let mut child = tokio::process::Command::new("/bin/sh")
+        .args(["-c", "exec 0<&-; exit 3"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("the command starts");
+    let input = child.stdin.take();
+    let ended = tokio::time::timeout(PATIENCE, child.wait()).await;
+    let ended = ended.expect("the command ends, reading nothing");
+    assert_eq!(
+        ended.ok().and_then(|ended| ended.code()),
+        Some(3),
+        "it ended as it would have, before any piece came"
+    );
+    let (feeder, pieces) = pieces();
+    let taken = pieces.taken();
+    let feeding = tokio::spawn(feed(input, pieces));
+    let whole = input_of(3 * PIECE);
+    for piece in whole.chunks(PIECE) {
+        let went = feeder.send(Some(piece.to_vec())).await;
+        assert!(
+            went.is_ok(),
+            "the step takes a piece the command never reads"
+        );
+    }
+    let end = feeder.send(None).await;
+    assert!(end.is_ok(), "and the end of them");
+    let fed = tokio::time::timeout(PATIENCE, feeding)
+        .await
+        .expect("the feeding ends once its input ended")
+        .expect("the feeding ran to its end");
+    assert!(fed.is_ok(), "it ends as fed whole: {fed:?}");
+    assert_eq!(
+        taken.ended(),
+        whole.len() as u64,
+        "wanted every byte the step took counted, the command having read none"
     );
 }

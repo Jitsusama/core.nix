@@ -75,9 +75,13 @@ fn a_guard_s_pass_gives_way_to_a_hold_begun_beside_it_and_its_row_names_the_mark
     );
     let last = &home.status()["last"];
     assert_eq!(
-        (last["end"].as_str(), last["gave_way"].as_str()),
-        (Some("stopped"), Some(hold.as_str())),
-        "the status kept a pass that gave way as one the guard's own stop cut"
+        (
+            last["end"].as_str(),
+            last["gave_way"].as_str(),
+            last["way"].as_str()
+        ),
+        (Some("stopped"), Some(hold.as_str()), Some("mark")),
+        "the status kept a pass that gave way as one the guard's own stop cut: {last}"
     );
 }
 
@@ -145,6 +149,12 @@ fn a_guard_s_pass_gives_way_to_a_call_an_account_says_began_beside_it() {
         (runs(&ran), row["end"].as_str(), row["gave_way"].as_str()),
         (1, Some("stopped"), Some(hold.as_str())),
         "a pass went on under a call begun beside it, or its row didn't name the file: {row}"
+    );
+    let last = &home.status()["last"];
+    assert_eq!(
+        (last["gave_way"].as_str(), last["way"].as_str()),
+        (Some(hold.as_str()), Some("call")),
+        "the status said a call's hold as another kind of thing: {last}"
     );
 }
 

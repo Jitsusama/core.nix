@@ -152,34 +152,75 @@ export function startHandedFor(
 }
 
 /**
+ * The person's own lines in the log `branch`, oldest first. A line
+ * `args`, pi's command line, handed it is whoever started pi's and is
+ * none of theirs, nor is one an earlier start wrote down as handed.
+ * With `doubted`, said where a node can be asked of the start, a log
+ * that keeps no start has its first line left out.
+ */
+function personsLines(
+	branch: readonly unknown[],
+	args: readonly string[],
+	doubted: boolean,
+): string[] {
+	const kept = handedIn(branch);
+	const starts = [startWords(args), ...kept];
+	let unread = doubted && kept.length === 0;
+	return branch.flatMap((entry) => {
+		const text = userTextOf(entry);
+		if (text === undefined || !isPersonsOwnText(text)) return [];
+		const first = unread;
+		unread = false;
+		return first ||
+			starts.some((start) =>
+				takeStartWords({ ...start, later: [...start.later] }, text),
+			)
+			? []
+			: [text];
+	});
+}
+
+/**
+ * The newest line of the person's own in the log `branch`, read as
+ * {@link personSpokeIn} reads one; none where it holds none, as in a
+ * session only its node vouches for.
+ */
+export function personsNewestLine(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): string | undefined {
+	return personsLines(branch, args, doubted).at(-1);
+}
+
+/**
+ * Whether the person wrote a line of their own in the log `branch`
+ * after its first `place` entries, read as {@link personSpokeIn} reads
+ * the whole of it.
+ */
+export function personSpokeAfter(
+	branch: readonly unknown[],
+	place: number,
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): boolean {
+	return (
+		personsLines(branch, args, doubted).length >
+		personsLines(branch.slice(0, place), args, doubted).length
+	);
+}
+
+/**
  * Whether the log `branch` holds a line of the person's own, or rolled
- * from one that did. A line `args`, pi's command line, handed it is
- * whoever started pi's and is none of theirs, nor is one an earlier
- * start wrote down as handed. With `doubted`, said where a node can
- * be asked of the start, a log that keeps no start has its first line
- * left out, and a roll that said no word of its own says nothing.
+ * from one that did. With `doubted`, a roll that said no word of its
+ * own says nothing.
  */
 export function personSpokeIn(
 	branch: readonly unknown[],
 	args: readonly string[] = commandLine(),
 	doubted: boolean = nodeToAsk(process.env) !== undefined,
 ): boolean {
-	const kept = handedIn(branch);
-	const starts = [startWords(args), ...kept];
-	let unread = doubted && kept.length === 0;
-	const spoke = branch.some((entry) => {
-		const text = userTextOf(entry);
-		if (text === undefined || !isPersonsOwnText(text)) return false;
-		const first = unread;
-		unread = false;
-		return !(
-			first ||
-			starts.some((start) =>
-				takeStartWords({ ...start, later: [...start.later] }, text),
-			)
-		);
-	});
-	if (spoke) return true;
+	if (personsLines(branch, args, doubted).length > 0) return true;
 	const rolled = rolledFrom(branch)?.carried[SPOKE_CARRY];
 	if (typeof rolled === "boolean") return rolled;
 	return !doubted && drivenBeforeRoll(branch);

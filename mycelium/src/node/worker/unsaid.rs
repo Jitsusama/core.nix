@@ -131,7 +131,7 @@ use crate::wire::Draft;
 
 mod notice;
 
-use notice::{By, Names, Seat};
+use notice::{By, Names, SessionStood};
 
 /// How long a presence stands, its hold living and nothing presenting
 /// in it, before whoever leads its session is told: five minutes,
@@ -535,7 +535,7 @@ impl<S: Store> Present<'_, S> {
         }
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
         let (cells, by) = self.led_by(reading, &answered, last.as_ref(), held);
-        let seat = Seat {
+        let stood = SessionStood {
             session: &session,
             machine: &shared.machine,
             held,
@@ -557,7 +557,7 @@ impl<S: Store> Present<'_, S> {
             said!("nobody is told that {of}: {}", by.nobody(last.as_ref()));
             true
         } else {
-            let text = seat.told(became) + &seat.itself(&answered, &cells, &of);
+            let text = stood.told(became) + &stood.itself(&answered, &cells, &of);
             let new = Finding {
                 cells,
                 text,
@@ -604,29 +604,29 @@ impl<S: Store> Present<'_, S> {
     /// this node's own record, so none it names keeps the book's
     /// cells untold. Its own, by which no orchestrator is its own
     /// self, are its session's id and the first address its
-    /// connection `seat` took, whatever presence it said there
+    /// connection `answered` took, whatever presence it said there
     /// after ([`Holding::after`]). Those the
     /// book names are told whatever the seat calls itself: the book
     /// is this node's own record and each name of a seat is the
     /// session's word, so no name it takes keeps its hold's starter
     /// or owner from being told, at worst the seat of itself, which
-    /// the log and the notice then say ([`Seat::itself`]). A reading
+    /// the log and the notice then say ([`SessionStood::itself`]). A reading
     /// that came up short says who answers to a name only of the
     /// sessions it read: an orchestrator none of those answers to
     /// is told beside the book's all the same, unchecked.
     fn led_by(
         &self,
         reading: &Reading,
-        seat: &Holding,
+        answered: &Holding,
         last: Option<&Session>,
         held: &str,
     ) -> (BTreeSet<String>, By) {
         let shared = self.shared;
-        let own: BTreeSet<String> = (seat.first.iter())
-            .chain([&seat.session])
+        let own: BTreeSet<String> = (answered.first.iter())
+            .chain([&answered.session])
             .filter_map(|name| address(name))
             .collect();
-        let others = self.others(reading, &seat.session);
+        let others = self.others(reading, &answered.session);
         let whole = read_all(reading);
         let said = last
             .and_then(|last| last.orchestrated_by.as_deref())

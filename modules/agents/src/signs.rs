@@ -88,13 +88,14 @@ fn allowance(allowance: &Value) -> Health {
     }
 }
 
-/// Whether an allowance that could be near its limit has no share read:
-/// one counted as a share, or in dollars against an amount allowed. A
-/// cap that says only what was spent limits nothing, so it never has a
-/// share and is never short of one.
+/// Whether an allowance that could be near its limit has no share read.
+/// The one kind that couldn't is a cap in dollars with no amount
+/// allowed: it says only what was spent, limits nothing, and so never
+/// has a share. Any other with none, one of a unit this doesn't know
+/// among them, isn't known to be short of its limit.
 fn unweighed(allowance: &Value) -> bool {
-    let limited = allowance["unit"] == "share" || allowance["allowance"].is_number();
-    limited && !allowance["nearest"].is_number()
+    let limitless = allowance["unit"] == "dollars" && !allowance["allowance"].is_number();
+    !limitless && !allowance["nearest"].is_number()
 }
 
 /// What an ill allowance's row says, in spend-watch's file's own words:
@@ -354,6 +355,12 @@ mod tests {
             read(&plan(&allowed)),
             None,
             "dollars against an amount allowed, with no share read"
+        );
+        assert_eq!(
+            [json!({"unit": "tokens", "warn": 0.9}), json!({"warn": 0.9})]
+                .map(|unknown| read(&plan(&unknown))),
+            [None, None],
+            "one of a unit this doesn't know, or that says none, isn't known to limit nothing"
         );
         assert_eq!(
             read(&plan(&json!({"nearest": 0.5, "warn": 0.8}))),

@@ -50,6 +50,17 @@ describe("a session's landings", () => {
 		expect(sentOut(), "a tick is the session's own progress").toEqual([]);
 	});
 
+	it("tells nobody of a review it approved", async () => {
+		const { emit } = await startSession();
+
+		emit(SESSION_LANDED, {
+			...landing("world#88", { what: "Approved Harbour/world#88" }),
+			approval: { change: "https://github.com/Harbour/world/pull/88" },
+		});
+
+		expect(sentOut(), "an approval merges nothing").toEqual([]);
+	});
+
 	it("names each repository's network as its scope does", () => {
 		expect(repositoryOf(landing("core.nix#5061"))).toBe("#repo/core-nix");
 		expect(repositoryOf(landing("world#88"))).toBe("#repo/world");
