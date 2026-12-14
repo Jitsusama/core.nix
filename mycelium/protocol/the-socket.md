@@ -4162,19 +4162,19 @@ The program starts only a machine it stopped and still keeps, for
 whom it serves, and ends with a failure otherwise, saying why on its
 standard error. Once it ends well the node dials the machine again
 and the start waits for its link as one waits for a machine just
-made, so a room that kept its lanes is used before another is made
+made, so a machine that kept its lanes is used before another is made
 beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its own record says a session there would
-lack, where that alone keeps the start off it: a room's tokens come
-to it from elsewhere, by a timer of ten minutes where this was seen,
-so minutes after it is up, and a start judged on its first word
-would be refused with the room standing empty. A start that
+lack, where that alone keeps the start off it: a made machine's tokens
+come to it from elsewhere, by a timer of ten minutes where this was
+seen, so minutes after it is up, and a start judged on its first word
+would be refused with the machine standing empty. A start that
 tolerates the lack waits for nothing, and neither does one that
 something else keeps off the machine too, whose refusal no feed
 would mend. The wait goes on through a link
 that drops and through a record of the machine that can't be read,
-neither of which says whether the room was fed, and the start goes
-on the moment the room no longer says it lacks a thing the start
+neither of which says whether the machine was fed, and the start goes
+on the moment the machine no longer says it lacks a thing the start
 minds. It ends at once where the machine is stopped or its own
 record says it left the realm, which no feed reaches, and the
 refusal says that alone: `osprey was started again, but was stopped
@@ -4188,7 +4188,7 @@ so too. One stopped so, or at
 any time after a start that waited on it saw it link, is started
 again for the next start it would take, however lately its provider
 was asked. The node's
-log is told as the wait begins, with what the room lacks, and as it
+log is told as the wait begins, with what the machine lacks, and as it
 ends: `osprey's room no longer says a session there would lack
 delta, 70s on`, `osprey wasn't handed what its room lacks within
 900s`, that it was stopped or left, or that it was out of reach or
@@ -4201,7 +4201,7 @@ handed what it lacks`, and where the machine was out of reach then,
 `and it was out of reach as they ran out`, or where its record
 couldn't be read, `its record can't be read` and `nothing says
 whether it was`: nothing is kept of either, which may have been
-fed since. A room given its time and left
+fed since. A machine given its time and left
 unfed is not waited for again within the hour while it lacks all it
 lacked then, in whatever order it says them and whatever it lacks
 beside: the next start it links for that minds a thing it lacked
@@ -4209,28 +4209,28 @@ then is judged at once, and its refusal
 says `its room was given 900s before to be handed what it lacks, and
 lacks the same still`, naming the time it was given, or of one that
 lacks more beside, `and lacks delta still`, naming what it was
-given that time for. A start that minds only what the room lacks
+given that time for. A start that minds only what the machine lacks
 beside waits, since no time was given for that. The hour ends
-sooner where the room, up still, is seen to say no longer a thing
+sooner where the machine, up still, is seen to say no longer a thing
 it lacked: handed any of it, its feed works and was late, so the
 next start it links for waits again. One that lacks more beside was
-handed nothing, and is kept as it was. Only what a room says
+handed nothing, and is kept as it was. Only what a machine says
 between links shows that, since its first word at a link is always
 that it lacks what it has not yet been handed. It is kept by the
 machine's name and only while the node runs, so a machine made under
 a name of its own is always given its time. Two things are not
-waited for. A room whose node links
+waited for. A machine whose node links
 before its harness has said anything of what it lacks is taken at
 that word. And the time is given for the start a machine was made or
 woken for. A start asked meanwhile that is placed nowhere, and that
-what the room lacks alone keeps off it, waits beside that one for
-what is left of the room's time, where before it went on to a make,
+what the machine lacks alone keeps off it, waits beside that one for
+what is left of the machine's time, where before it went on to a make,
 one machine for each such start: the log says `waits beside the start
 it linked for`. It holds nothing back for good: the start goes on
-as any does, to a make where it may cost, once the room no longer
-says it lacks the thing, its machine stopped or left, another
+as any does, to a make where it may cost, once the machine no longer
+says it lacks the thing, it is stopped or leaves, another
 machine would take the start, counted there as the wait ends so one
-place takes one such start, or the room's time is out, and a
+place takes one such start, or the machine's time is out, and a
 refusal after a wait that ran out says so, `it waited beside the
 start MACHINE linked for, whose room was given 900s to be handed
 delta and wasn't seen to be`. A refusal after a wait that anything
@@ -4240,28 +4240,28 @@ linked for until MACHINE was stopped, 840s in all`, `until MACHINE
 left the realm`, `until MACHINE's room no longer said a session
 there would lack delta` or `until OTHER would take it`. A start that
 may not cost waits the
-same, the room being the one place it has. Who asks such a start is
+same, the machine being the one place it has. Who asks such a start is
 read once, before it waits, and held for all it does after, as a
 make's asker is told as it was though it ends meanwhile: its asker
 has most often ended by the time the wait is over, and read again
 then the person's own start was told as `unknown`'s, refused the
-room it had waited for and sent on to a make. The room's time is said
-only while a start it linked for waits, answered or not, so a start
+machine it had waited for and sent on to a make. The machine's time is
+said only while a start it linked for waits, answered or not, so a start
 asked after that waits beside none. One that waits beside already
-waits on for what was left of the room's time as its wait began,
-though the start the room linked for is dropped meanwhile: the room
-is handed what it lacks over its link, whatever becomes of that
-start. Where the room is never handed it, every start beside it
+waits on for what was left of the machine's time as its wait began,
+though the start the machine linked for is dropped meanwhile: the
+machine is handed what it lacks over its link, whatever becomes of that
+start. Where the machine is never handed it, every start beside it
 goes on in the moment its time runs out, each to a make of its own
 where it may cost, and each machine made so is given its own time
 anew, being made under a name of its own: a refusal then comes as
 late as the wait, the link and that second time together. The log
-says each start as it goes on, with the room it waited beside,
+says each start as it goes on, with the machine it waited beside,
 `osprey's room wasn't seen to be handed delta in what was left of
-its 900s`, so makes that come together are read back to the room
+its 900s`, so makes that come together are read back to the machine
 that wasn't fed. Any other start asked after the
-room linked is judged on the
-room's word as it stands (one asked again under the same name joins
+machine linked is judged on the
+machine's word as it stands (one asked again under the same name joins
 the first). One that costs is started only for a
 start that says it `may_cost`. Where none is started the start goes
 on to a make, and a
@@ -9573,7 +9573,7 @@ nothing: cores a machine's own standing work keeps busy never come
 free, and nothing here waits or asks again, so an asker bounds its own
 wait. Whatever started the command reads it as any other 75: a run
 around it asks its own command again of the next machine, and a
-holder parks it. A room heard lately that says its runs in hand but
+holder parks it. A machine heard lately that says its runs in hand but
 can't count the cores they take, as while a run there said none,
 counts as one that lacks them free: what takes its cores is runs that
 end. A machine that misses for anything besides, one out of reach,
