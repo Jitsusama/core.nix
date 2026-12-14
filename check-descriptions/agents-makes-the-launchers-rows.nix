@@ -122,10 +122,10 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, a repository's network naming its repository by the key Code keys it by
-  where its cells' trees name one the mesh spells as the network is named and none
-  where two are spelled alike, this machine first with the idle and those out of
-  reach folded, nine checks
+  them, a repository's network naming its repository by the key its cells' trees
+  say where they name one the mesh spells as the network is named and none where
+  two are spelled alike, this machine first with the idle and those out of reach
+  folded and each machine saying how many cells it holds as a number, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
