@@ -685,3 +685,7 @@ fn serve(args: Args) -> Result<(), Failure> {
 #[cfg(test)]
 #[path = "main_tests.rs"]
 mod sprouts;
+
+#[cfg(test)]
+#[path = "main_pressed_tests.rs"]
+mod pressed;
