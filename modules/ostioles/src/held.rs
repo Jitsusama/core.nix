@@ -4,14 +4,19 @@
 //! A window's record is held as its window says it, whole, under the key
 //! the window gives it, which is the key its socket's name makes
 //! ([`key_of`]): a record said at one window's socket under another's key
-//! is no window's, and isn't held. A window's daemon tells a change as the
+//! is no window's, and isn't held. That its socket is the process's its
+//! name says is the following's to hold (follows.rs), before anything it
+//! says comes here. A window's daemon tells a change as the
 //! record whole (daemon-serve's `change`), so each one said replaces the
 //! one before, and a field its window says as null stays null.
 //!
 //! They are served the one he'd reach for first, which is the one a show
 //! of a cell is to turn: the window he touched last, of two touched in the
 //! same second the one with the focus, and then the one opened later. A
-//! window says when it was touched in whole seconds, so two can tie.
+//! window says when it was touched in milliseconds cut to the second, so
+//! two can tie. The order is each window's own word: one that says no
+//! whole number of when it was touched, or when it opened, is served as
+//! though it said the earliest there is.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;

@@ -20,18 +20,23 @@
 //! act yet: a cell is still shown in a window by that window's own door.
 //!
 //! Its socket is answered only once what is open when it starts has been
-//! heard, each window's record or its watch's end, or a fifth of a second
-//! has gone: asked for the windows as it starts, it says the ones there
-//! are rather than none, and one window that doesn't answer holds its
-//! first answer no longer than that. An ask sent meanwhile waits on the
-//! socket, as one sent while systemd starts it does.
+//! heard, each window's record or its watch's end: asked for the windows
+//! as it starts, it says the ones there are rather than none, or some.
+//! A watch that isn't answered ends in a second (follows.rs), so one
+//! window that doesn't answer holds its first answer no longer than
+//! that. An ask sent meanwhile waits on the socket, as one sent while
+//! systemd starts it does.
+//!
+//! A socket is a window's only where the process that listens on it is
+//! the one it's named for (socket.rs), and no more than a few hundred are
+//! followed at once, so a program that lays names in the windows' folder
+//! neither poses as a window nor spends the daemon's threads.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{self, Sender};
 
 use daemon_serve::serve::{self, Shared};
 use ostioles::Heard;
@@ -41,8 +46,10 @@ use ostioles::interface::DOMAIN;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
-/// How long its first answer waits on the windows open as it starts.
-const SETTLES: Duration = Duration::from_millis(200);
+/// The most windows followed at once, which is far past how many he
+/// opens: each is a thread and a connection, and the names in the
+/// windows' folder are any program's of his account to lay.
+const MOST: usize = 256;
 
 /// What `ostioles --help` says: how its unit runs it, and how it ends.
 fn help() -> Help {
@@ -77,14 +84,30 @@ struct Asked {
 /// folder is the login's own where none is named.
 fn asked(args: &[String], runtime: Option<PathBuf>) -> Result<Asked, Failure> {
     let mut args = args.iter().cloned();
-    let (mut named, mut windows) = (Vec::new(), None);
+    let (mut socket, mut windows) = (None, None);
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--windows" => windows = args.next().map(PathBuf::from),
-            _ => named.push(arg),
+            "--windows" => {
+                let folder = args.next().ok_or_else(|| {
+                    Failure::new(
+                        Exit::Usage,
+                        "--windows takes the folder of windows after it",
+                    )
+                    .try_this("ostioles SOCKET --windows FOLDER")
+                })?;
+                windows = Some(PathBuf::from(folder));
+            }
+            _ if socket.is_none() => socket = Some(PathBuf::from(arg)),
+            _ => {
+                return Err(Failure::new(
+                    Exit::Usage,
+                    "ostioles takes one socket, and a second word came after it",
+                )
+                .try_this("ostioles SOCKET --windows FOLDER"));
+            }
         }
     }
-    let socket = named.into_iter().next().map(PathBuf::from).ok_or_else(|| {
+    let socket = socket.ok_or_else(|| {
         Failure::new(Exit::Usage, "ostioles takes a socket to answer on")
             .try_this("ostioles --help")
     })?;
@@ -126,6 +149,9 @@ struct Daemon {
     stops: BTreeMap<u32, Arc<Stop>>,
     /// Where each following hands what it hears.
     tell: Sender<Heard>,
+    /// Whether the journal was told a window isn't followed for there
+    /// being [`MOST`] already, so it's told once and not for each.
+    full: bool,
 }
 
 impl Daemon {
@@ -167,8 +193,19 @@ impl Daemon {
         }
     }
 
-    /// Follows the window of `process`, unless it's followed already.
+    /// Follows the window of `process`, unless it's followed already or
+    /// as many are followed as may be.
     fn came(&mut self, process: u32) {
+        if self.stops.len() >= MOST && !self.stops.contains_key(&process) {
+            if !self.full {
+                eprintln!(
+                    "<4>ostioles: {MOST} windows are followed, so the socket named for \
+                     process {process}, and any more made while they are, isn't"
+                );
+            }
+            self.full = true;
+            return;
+        }
         let Some(turn) = self.windows.found(process) else {
             return;
         };
@@ -234,35 +271,20 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         windows: Windows::default(),
         stops: BTreeMap::new(),
         tell,
+        full: false,
     };
-    // The socket, until it's answered, and when it's answered at the
-    // latest.
-    let mut unanswered = Some((listener, Instant::now() + SETTLES));
-    loop {
-        let heard = match &unanswered {
-            Some((_, by)) => {
-                match told.recv_timeout(by.saturating_duration_since(Instant::now())) {
-                    Ok(heard) => Some(heard),
-                    Err(RecvTimeoutError::Timeout) => None,
-                    Err(RecvTimeoutError::Disconnected) => return Ok(()),
-                }
-            }
-            None => match told.recv() {
-                Ok(heard) => Some(heard),
-                Err(_) => return Ok(()),
-            },
-        };
-        let late = heard.is_none();
-        if let Some(heard) = heard {
-            daemon.take(heard);
-        }
+    // The socket, until it's answered.
+    let mut unanswered = Some(listener);
+    while let Ok(heard) = told.recv() {
+        daemon.take(heard);
         shared.change(daemon.windows.records(), daemon.sources());
-        if (late || daemon.settled())
-            && let Some((listener, _)) = unanswered.take()
+        if daemon.settled()
+            && let Some(listener) = unanswered.take()
         {
             serve::accept(Arc::clone(&shared), listener);
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -355,7 +377,24 @@ mod tests {
             windows: Windows::default(),
             stops: BTreeMap::new(),
             tell,
+            full: false,
         }
+    }
+
+    #[test]
+    fn no_more_windows_are_followed_than_may_be() {
+        let mut daemon = daemon();
+        let most = u32::try_from(MOST).expect("the most followed is a small number");
+
+        daemon.take(Heard::Open((1..=most + 40).collect()));
+
+        assert_eq!(daemon.windows.followed().len(), MOST);
+        daemon.take(Heard::Went(1));
+        daemon.take(Heard::Came(most + 1));
+        assert!(
+            daemon.windows.followed().contains(&(most + 1)),
+            "one that came once there was room wasn't followed"
+        );
     }
 
     #[test]

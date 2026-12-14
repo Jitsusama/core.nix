@@ -16,9 +16,11 @@ onLinux {
   # of its own serving one record at a socket named for it: a window open
   # before the daemon started is in its first answer, one opened after is
   # told to a watch as its own socket says it, what it says anew is told,
-  # one that ended or was killed is told gone, the window touched last is
-  # listed first, a record under another window's key is no window's, and
-  # it answers on the socket systemd hands it.
+  # one whose socket went or that was killed is told gone, the window
+  # touched last is listed first, a record under another window's key is
+  # no window's and neither is a socket another process listens on, a
+  # window that never answers holds up no answer, a folder that can't be
+  # watched is said so, and it answers on the socket systemd hands it.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });

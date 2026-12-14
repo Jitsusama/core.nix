@@ -1,11 +1,13 @@
 //! The ostioles daemon's own logic, apart from its socket so its tests
 //! reach it: what a client asks ([`interface`]), the folder the windows'
 //! sockets are in, heard as one is made or goes ([`folder`]), each
-//! window's own socket followed ([`follows`]), and the records held of
-//! them and their order ([`held`]).
+//! window's own socket followed ([`follows`]), reached as a window's
+//! only where its own process listens on it ([`socket`]), and the
+//! records held of them and their order ([`held`]).
 //!
-//! Each of the three hands what it hears to the daemon's one loop
-//! (main.rs) as a [`Heard`], which is all that moves what is served.
+//! The folder's watch and each following hand what they hear to the
+//! daemon's one loop (main.rs) as a [`Heard`], which is all that moves
+//! what is served.
 
 use serde_json::Value;
 
@@ -13,6 +15,7 @@ pub mod folder;
 pub mod follows;
 pub mod held;
 pub mod interface;
+pub mod socket;
 
 /// What the daemon's loop is told.
 #[derive(Debug)]

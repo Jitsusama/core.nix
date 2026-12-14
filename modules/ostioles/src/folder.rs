@@ -11,21 +11,26 @@
 //! The folder is made where it isn't there yet, the account's alone as a
 //! window would make it, since a folder that isn't there can't be
 //! watched and the first window may open long after the daemon starts.
+//! One found there is held to the same: a link, or a folder of another
+//! account's, is a place somebody else chose, and isn't watched; one of
+//! this account's open to others is closed to them, as a window's own
+//! door does with its folder.
 //! Where it can't be made or watched, or the kernel says the folder went
 //! or that it dropped what it had to say, the daemon's loop is told why
 //! and it is set up again two seconds on: the one clock kept here, and
 //! only while the folder isn't watched.
 
-use std::fs::DirBuilder;
+use std::fs::{DirBuilder, Permissions};
 use std::io;
 use std::mem::MaybeUninit;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Duration;
 
 use rustix::fs::inotify::{self, CreateFlags, ReadFlags, WatchFlags};
+use rustix::process::getuid;
 
 use crate::Heard;
 
@@ -58,10 +63,21 @@ fn watched(folder: &Path, to: &Sender<Heard>) -> io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(folder)?;
+    let found = std::fs::symlink_metadata(folder)?;
+    if !found.is_dir() || found.uid() != getuid().as_raw() {
+        return Err(io::Error::other(
+            "it is a link or another account's, and no folder of this account's own",
+        ));
+    }
+    std::fs::set_permissions(folder, Permissions::from_mode(0o700))?;
     let notify = inotify::init(CreateFlags::CLOEXEC)?;
     let made = WatchFlags::CREATE | WatchFlags::MOVED_TO;
     let went = WatchFlags::DELETE | WatchFlags::MOVED_FROM;
-    let itself = WatchFlags::DELETE_SELF | WatchFlags::MOVE_SELF | WatchFlags::ONLYDIR;
+    // A link laid there since it was looked at is refused by the kernel.
+    let itself = WatchFlags::DELETE_SELF
+        | WatchFlags::MOVE_SELF
+        | WatchFlags::ONLYDIR
+        | WatchFlags::DONT_FOLLOW;
     inotify::add_watch(&notify, folder, made | went | itself)?;
     if to.send(Heard::Open(listed(folder)?)).is_err() {
         return Ok(());

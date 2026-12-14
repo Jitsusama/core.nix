@@ -62,6 +62,7 @@ version = "0.1.0"
 dependencies = [
  "daemon-client",
  "daemon-serve",
+ "libc",
  "rustix",
  "serde_json",
  "terminal-kit",

@@ -10,19 +10,40 @@
 //! where the socket has gone, which is a window that ended, or where no
 //! process of its name is left, which is one that was killed and left its
 //! socket behind. Nothing is tried on a clock while a window answers.
+//!
+//! The half minute is counted from when the window last answered a
+//! watch or, where that watch stood on, from when it ended: a window
+//! nobody touches says nothing for as long as he leaves it, and is tried
+//! again all the same once its watch ends.
+//!
+//! What a socket says is a window's only where the process that listens
+//! on it is the one it is named for (socket.rs), so a socket another
+//! process listens on is followed no further and the journal says which.
+//! A watch is waited on for its first answer one second and no longer,
+//! so a socket that takes a connection and says nothing ends its watch
+//! like one that hung up; after that first answer a window says more
+//! only as its record moves, and is waited on for as long as it runs. A
+//! line past the longest a window says ends the watch too, said to the
+//! journal once. And a following whose socket went is ended there and
+//! then, its connection shut under it, where it would wait on a window
+//! that says no more.
 
-use std::io;
+use std::io::{self, BufReader, Write};
+use std::net::Shutdown;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use daemon_serve::watch::Watch;
+use daemon_serve::watch::spoken;
+use serde_json::json;
 
 use crate::Heard;
 use crate::interface::WINDOW;
+use crate::socket::{self, Line};
 
 /// The first wait before a watch is opened again, doubled at each try.
 const FIRST: Duration = Duration::from_millis(10);
@@ -37,6 +58,11 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// answering, and tried afresh, rather than one hanging up on each watch.
 const STOOD: Duration = Duration::from_secs(2);
 
+/// How long a watch is waited on for its first answer: a window answers
+/// as its socket takes the connection, so one that hasn't in a second
+/// isn't answering, and is tried again like one that hung up.
+const ANSWERS: Duration = Duration::from_secs(1);
+
 /// Where the kernel keeps a folder for each process that lives, by its
 /// number.
 const PROCESSES: &str = "/proc";
@@ -45,16 +71,44 @@ const PROCESSES: &str = "/proc";
 #[derive(Debug, Default)]
 pub struct Stop {
     stopped: AtomicBool,
+    /// Its watch's connection while one is open, shut as it's stopped so
+    /// a read waiting on the window ends.
+    open: Mutex<Option<UnixStream>>,
 }
 
 impl Stop {
-    /// Ends the following: nothing more is tried.
+    /// Ends the following: nothing more is tried, and a watch that is
+    /// open is hung up on.
     pub fn now(&self) {
-        self.stopped.store(true, Ordering::Relaxed);
+        self.stopped.store(true, Ordering::SeqCst);
+        if let Some(open) = self.open().take() {
+            // One that can't be shut has ended by itself.
+            let _ = open.shutdown(Shutdown::Both);
+        }
     }
 
     fn stopped(&self) -> bool {
-        self.stopped.load(Ordering::Relaxed)
+        self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// Keeps `watch` to hang up on, answering whether the following
+    /// goes on: it is kept before that is read, so a stop that came
+    /// first is seen here and one that comes after finds the watch.
+    fn holds(&self, watch: &UnixStream) -> bool {
+        let Ok(kept) = watch.try_clone() else {
+            return false;
+        };
+        *self.open() = Some(kept);
+        !self.stopped()
+    }
+
+    /// Lets the watch that ended go.
+    fn lets_go(&self) {
+        self.open().take();
+    }
+
+    fn open(&self) -> std::sync::MutexGuard<'_, Option<UnixStream>> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -86,8 +140,10 @@ pub fn follow(window: Window, to: Sender<Heard>) -> io::Result<()> {
 struct Tries {
     /// The wait before the next.
     wait: Duration,
-    /// Since when the window has answered nothing.
+    /// Since when the window has been tried with no answer.
     silent_since: Instant,
+    /// Whether the watch that is open has answered.
+    answered: bool,
 }
 
 impl Tries {
@@ -96,17 +152,23 @@ impl Tries {
         Self {
             wait: FIRST,
             silent_since: now,
+            answered: false,
         }
     }
 
     /// Its watch answered.
     fn answered(&mut self) {
-        self.silent_since = Instant::now();
+        self.answered = true;
     }
 
     /// Its watch, opened at `opened`, ended at `now`: how long to wait
     /// before the next is opened, or none once it's given up.
     fn ended(&mut self, opened: Instant, now: Instant) -> Option<Duration> {
+        // A watch that answered was a window answering until now, however
+        // long ago it last had anything to say.
+        if std::mem::take(&mut self.answered) {
+            self.silent_since = now;
+        }
         if now.saturating_duration_since(self.silent_since) >= PATIENCE {
             return None;
         }
@@ -119,28 +181,111 @@ impl Tries {
     }
 }
 
+/// How one watch of a window ended.
+enum Ended {
+    /// It couldn't be opened, hung up, answered nothing in time, was
+    /// refused or said something outside the interface: tried again.
+    Dropped,
+    /// It said a line past the longest a window says.
+    SaidTooMuch,
+    /// Another process listens on its socket than the one it's named
+    /// for, this one where the kernel names it.
+    AnotherS(Option<u32>),
+    /// The daemon's loop has ended, so there is nobody to tell.
+    Untold,
+}
+
+/// Holds one watch of `window` open, handing each answer to `to` and
+/// telling `tries` of it, until it ends, and says how it ended.
+fn watched(window: &Window, to: &Sender<Heard>, tries: &mut Tries) -> Ended {
+    let Ok(stream) = UnixStream::connect(&window.socket) else {
+        return Ended::Dropped;
+    };
+    if !window.stop.holds(&stream) {
+        return Ended::Dropped;
+    }
+    let listens = socket::other_end(&stream);
+    if listens != Some(window.process) {
+        return Ended::AnotherS(listens);
+    }
+    let hello = json!({"id": 1, "ask": "hello"});
+    let watch = json!({"id": 2, "ask": "watch", "kind": WINDOW});
+    if writeln!(&stream, "{hello}\n{watch}").is_err() {
+        return Ended::Dropped;
+    }
+    let first_by = Instant::now() + ANSWERS;
+    let mut lines = BufReader::new(&stream);
+    let mut answered = false;
+    loop {
+        // Only its first answer is waited on by a clock.
+        let wait = (!answered).then(|| first_by.saturating_duration_since(Instant::now()));
+        if wait.is_some_and(|wait| wait.is_zero()) || stream.set_read_timeout(wait).is_err() {
+            return Ended::Dropped;
+        }
+        let line = match socket::line(&mut lines) {
+            Line::Said(line) => line,
+            Line::TooLong => return Ended::SaidTooMuch,
+            Line::Ended | Line::Silent => return Ended::Dropped,
+        };
+        let answer = match spoken(&line) {
+            Ok(Some(answer)) => answer,
+            Ok(None) => continue,
+            // A line outside the interface is no window's.
+            Err(_) => return Ended::Dropped,
+        };
+        if answer.get("id") != Some(&json!(2)) {
+            continue;
+        }
+        if answer.get("error").is_some() {
+            return Ended::Dropped;
+        }
+        answered = true;
+        let said = Heard::Said {
+            process: window.process,
+            turn: window.turn,
+            answer,
+        };
+        if to.send(said).is_err() {
+            return Ended::Untold;
+        }
+        tries.answered();
+    }
+}
+
 /// Follows `window` until it's gone or given up, telling `journal` why
 /// where a person reading it would want to know.
 fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(String)) {
     let (process, turn) = (window.process, window.turn);
     let mut tries = Tries::begun(Instant::now());
+    let mut said_too_much = false;
     loop {
         let opened = Instant::now();
-        if let Ok(mut watch) = Watch::open(&window.socket, WINDOW) {
-            while let Ok(answer) = watch.answer() {
-                let said = Heard::Said {
-                    process,
-                    turn,
-                    answer,
-                };
-                if to.send(said).is_err() {
-                    return;
-                }
-                tries.answered();
-            }
-        }
-        if to.send(Heard::Ended { process, turn }).is_err() {
+        let ended = watched(window, to, &mut tries);
+        window.stop.lets_go();
+        if matches!(ended, Ended::Untold) || to.send(Heard::Ended { process, turn }).is_err() {
             return;
+        }
+        match ended {
+            Ended::AnotherS(listens) => {
+                let listens = listens.map_or_else(
+                    || "no process the kernel names".to_owned(),
+                    |listens| format!("process {listens}"),
+                );
+                journal(format!(
+                    "<4>ostioles: the socket named for process {process} is listened on by \
+                     {listens}, so what it says is no window's and it's followed no longer"
+                ));
+                return;
+            }
+            Ended::SaidTooMuch if !said_too_much => {
+                said_too_much = true;
+                journal(format!(
+                    "<4>ostioles: the window of process {process} said a line past {} KiB, \
+                     which is no window's record, so it isn't held",
+                    socket::LONGEST / 1024
+                ));
+            }
+            _ => {}
         }
         let lives = Path::new(PROCESSES).join(process.to_string()).exists();
         if window.stop.stopped() || !window.socket.exists() || !lives {
