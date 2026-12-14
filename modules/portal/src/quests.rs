@@ -22,15 +22,18 @@ pub struct Quest {
 }
 
 /// How bad a standing is for a quest to stand as: what needs Joel
-/// worst, then what's stuck, and a dormant cell least.
+/// worst, then what's stuck, and a dormant cell least. One out of
+/// reach says less than any cell that is reached, and more than
+/// one that says nothing.
 fn rank(standing: Standing) -> u8 {
     match standing {
         Standing::NeedsYou => 0,
         Standing::Stuck => 1,
         Standing::Moving => 2,
         Standing::Quiet => 3,
-        Standing::Unsaid => 4,
-        Standing::Dormant => 5,
+        Standing::Unreachable => 4,
+        Standing::Unsaid => 5,
+        Standing::Dormant => 6,
     }
 }
 

@@ -14,8 +14,11 @@ const UNREAD: &str = "not read yet";
 /// cell that needs him says how long it has waited on him, as of
 /// `now`, where its wait is read, and while the waits are `unread`
 /// that it isn't yet; one whose session says no time says nothing
-/// once it's read. Every other cell says how long ago it last took a
-/// turn, which is what places it, and nothing where it has said none.
+/// once it's read. One whose machine the node can't reach says that,
+/// turn or none: how long ago it took one is not what he needs of a
+/// cell nothing reaches. Every other cell says how long ago it last
+/// took a turn, which is what places it, and nothing where it has
+/// said none.
 pub fn waited<'a>(
     found: impl IntoIterator<Item = &'a Cell>,
     order: &Order,
@@ -25,14 +28,18 @@ pub fn waited<'a>(
     found
         .into_iter()
         .filter_map(|cell| {
-            let said = if cell.standing == Standing::NeedsYou {
-                let since = order.waits.get(&cell.address);
-                since
-                    .and_then(|since| cells::waited(since, now))
-                    .or_else(|| unread.then(|| UNREAD.to_owned()))
-            } else {
-                let turned = order.turns.get(&cell.address);
-                turned.and_then(|turned| cells::waited(turned, now))
+            let said = match cell.standing {
+                Standing::NeedsYou => {
+                    let since = order.waits.get(&cell.address);
+                    since
+                        .and_then(|since| cells::waited(since, now))
+                        .or_else(|| unread.then(|| UNREAD.to_owned()))
+                }
+                Standing::Unreachable => Some(cell.standing.word().to_owned()),
+                _ => {
+                    let turned = order.turns.get(&cell.address);
+                    turned.and_then(|turned| cells::waited(turned, now))
+                }
             };
             Some((cell.address.clone(), said?))
         })

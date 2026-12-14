@@ -10,6 +10,10 @@ pub enum Standing {
     Moving,
     Quiet,
     Dormant,
+    /// The node hasn't heard from its machine for longer than a
+    /// machine is silent in passing: it may be working, and
+    /// nothing said to it reaches it.
+    Unreachable,
     /// The node says no standing, or one the portal doesn't know.
     Unsaid,
 }
@@ -22,6 +26,7 @@ impl Standing {
             Some("moving") => Self::Moving,
             Some("quiet") => Self::Quiet,
             Some("dormant") => Self::Dormant,
+            Some("unreachable") => Self::Unreachable,
             _ => Self::Unsaid,
         }
     }
@@ -34,6 +39,7 @@ impl Standing {
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
+            Self::Unreachable => "out of reach",
             Self::Unsaid => "",
         }
     }
