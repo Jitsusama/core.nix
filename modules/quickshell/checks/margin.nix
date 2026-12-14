@@ -179,7 +179,8 @@
   # in five minutes that follow one another, asked once for each coming back and
   # again a minute on, then two, then four, where the door failed or was
   # gone, and no more where it found nobody at the keys or a mark said
-  # since. What the shell
+  # since, or said it was asked wrongly; the journal says where the ask
+  # was made bare, of a door that takes no mark's time. What the shell
   # keeps of them (Still.qml)
   # is stood in, and the time a key is heard at, so the cases say a key
   # in each minute themselves and wait on no clock: that the
@@ -274,9 +275,12 @@
   # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
   # to, run as it ships under errexit with a node stood in, its two
   # streams told apart and a signal's end from an exit, its help's exits
-  # held to the ones those runs ended with; the pattern the launcher knows a door gone by, read from
-  # pieces/AwayMark.js, matches the line say-back wrote of one and not its
-  # line that it couldn't mark; and the Options an account writes name
+  # held to the ones those runs ended with; an older door is known by its
+  # line whole and asked bare, which say-back says; the pattern the
+  # launcher knows a door gone by, read from pieces/AwayMark.js, and the
+  # one it knows an ask made bare by, read from pieces/AwayKeys.js, each
+  # match the line say-back wrote of one and none of its other lines;
+  # and the Options an account writes name
   # say-back and the door in the harness's install for the press.
   a-press-marks-the-desk-before-it-asks =
     let
@@ -286,7 +290,7 @@
     in
     pkgs.runCommandLocal "a-press-marks-the-desk-before-it-asks" { } ''
       ${lib.getExe pkgs.bash} ${../tests/say-back-marks-first.sh} ${../say-back.sh} ${options} \
-        ${../pieces/AwayMark.js}
+        ${../pieces/AwayMark.js} ${../pieces/AwayKeys.js}
       touch $out
     '';
 
