@@ -320,6 +320,18 @@ async fn taken(links: &mut Option<tokio::sync::watch::Receiver<u64>>) -> bool {
     }
 }
 
+/// The ask of each source in `asked`, by the machine it was asked of
+/// and the source, that stands for nothing in `wanted`: where cells
+/// here let go of every unit of it, another machine made this one,
+/// or none does. Each is what that machine is told to keep no more.
+fn let_go<'a>(
+    asked: impl IntoIterator<Item = (&'a str, &'a str)>,
+    wanted: Option<&(String, BTreeMap<String, ToMaker>)>,
+) -> Vec<(String, String)> {
+    let _ = (asked.into_iter().count(), wanted);
+    Vec::new()
+}
+
 /// Waits till `at`, or for ever where it is none.
 async fn until(at: Option<Instant>) {
     match at {
@@ -387,6 +399,31 @@ pub(super) fn mixed(seed: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_ask_of_a_source_cells_here_let_go_or_another_maker_reads_is_let_go() {
+        let to = ToMaker {
+            units: vec!["changes/tern/1".to_owned()],
+            fences: BTreeMap::new(),
+        };
+        let wanted = (
+            "wren".to_owned(),
+            BTreeMap::from([("changes".to_owned(), to)]),
+        );
+        let asked = [("wren", "changes"), ("wren", "refs"), ("skiff", "changes")];
+        let left = |source: &str, maker: &str| (maker.to_owned(), source.to_owned());
+        assert_eq!(
+            let_go(asked, Some(&wanted)),
+            vec![left("refs", "wren"), left("changes", "skiff")],
+            "a source no cell here senses, or asked of a machine that made this one no \
+             more, is let go at the machine it was asked of"
+        );
+        assert_eq!(
+            let_go(asked, None).len(),
+            3,
+            "and every one is where no machine is read as this one's maker"
+        );
+    }
 
     #[test]
     fn an_ask_that_fails_waits_half_to_all_of_a_minute_doubling_to_half_an_hour() {
