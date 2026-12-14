@@ -18,9 +18,10 @@ writes it; a press and the pointer on a row, the list of keys as one stop
 for Tab, and the find, whose rows the walk can't open or shut, so a press
 on one goes to where it is and a step out lets go of the name.
 
-It draws only what net tells. net reads eero's list of the devices on now
-and never the ones that are off, so every device drawn is heard now and
-none is drawn as at rest: one that goes off leaves the house, and an
+It draws only what net tells. Every device in a storey is heard now and
+none is drawn as at rest. The game consoles off the network, net's
+`away`, are one quiet line under the storeys, no row of the walk's and
+nothing worth a look. Any other device that goes off leaves the house, and an
 address naming it says at the foot that no device has that name, for as
 long as that is so, and never says the name back. A source that stops
 answering is said where the reader is looking, with net's own reason:
