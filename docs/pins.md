@@ -73,8 +73,8 @@ The merge is the plain one, whatever the tree's attributes or the asker's
 config say of how a file merges, since that is the merge that lands.
 One that lands nothing of the kind goes on as any head, though its change
 read from one of them holds a pin main already has. Where no round read it,
-it is told that the host may refuse it: git here merges such a head with
-no conflict, the host has refused one as a conflict all the same, and
+it is told that GitHub may refuse it: git here merges such a head with
+no conflict, GitHub has refused one as a conflict all the same, and
 taking main in mends that. One a round read is not told so.
 
 It passes, too, when the head
