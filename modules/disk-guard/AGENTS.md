@@ -2103,13 +2103,31 @@ or launchd, and [`home.nix`][2] the account's.
   (`src/least.rs`): each place its status names is measured at each
   heartbeat, with its disk asked before the measure and after, so
   the bytes of one disk are never kept as a day of another where a
-  mount lands between them: no reading is kept at such a beat. It is
-  written at a day's first reading and then only 64 MiB under its
-  least, so a disk being cleared writes a few times, and unflushed,
-  as swap's most is: the heartbeat's thread never waits on a disk
-  that's filling. A read or a write that fails is said once a day
-  for as long as it fails the same way, each as its own, and tried
-  again at the next beat: one that lasts stands in each day's log.
+  mount lands between them: no reading is kept at such a beat.
+  Beside each day's least stands its most (`most`, by the day as
+  `days` is), read at the same beats: a least within a line says the
+  disk came back under it and nothing of how far over it went, so
+  that no beat read a disk at or over a line could be said of no day.
+  A day has a most only where its first reading was kept with one:
+  a file an earlier guard wrote has none, nor has a day such a guard
+  began, since a most of the beats since would read as the whole
+  day's and say the day never went over a line it did. A day let go
+  takes its most with it. Nothing the guard does reads it, so it
+  changes no line a disk is held to. The file is written at a day's
+  first reading and then 64 MiB under its least, so a disk being
+  cleared writes a few times. A reading 64 MiB over the day's most
+  is kept in memory and written with the next such write, or ten
+  minutes from the last write tried, as what each disk was written
+  is saved: while somebody watches, the disk-account daemon reads
+  every disk again when the file moves, so a disk that fills moves
+  it no more often than a disk that is written moves
+  `written.json`. A guard that stops
+  takes what rose since its last write with it. Each write is
+  unflushed, as swap's most is: the heartbeat's thread never waits
+  on a disk that's filling. A read or a write that fails is said
+  once a day for as long as it fails the same way, each as its own,
+  and tried again at the next beat, a rise alone ten minutes on:
+  one that lasts stands in each day's log.
   Both guards keep it, each once it has a status of its own,
   since the status names only the disks a guard's own sources lie on
   and a home on a disk of its own is its account's alone; the account

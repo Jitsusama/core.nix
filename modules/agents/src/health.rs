@@ -202,7 +202,7 @@ pub fn place(survey: &Survey) -> Made {
     let asked = json!({"ask": {"ask": "pause", "scope": "all"}});
     let pause = page::act(spoken, PLACE, "pause-all", ("agents:pause-all", asked));
     rows.push(pause.after_a_gap().with("sure", true).made());
-    let glance = glance_of(spoken, &checks, survey.signs.node_away);
+    let glance = glance_of(spoken, &checks);
     page::headed(PLACE, &glance, rows)
 }
 
@@ -211,7 +211,7 @@ pub fn place(survey: &Survey) -> Made {
 /// ten, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
-    glance_of(survey.spoken, &checks(survey), survey.signs.node_away)
+    glance_of(survey.spoken, &checks(survey))
 }
 
 /// How high the strip draws a check: bad the tallest, one worth a look
@@ -225,14 +225,19 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
-fn glance_of(spoken: &Spoken, checks: &[Check], node_away: bool) -> Glance {
+fn glance_of(spoken: &Spoken, checks: &[Check]) -> Glance {
     let mut ill: Vec<&Check> = checks.iter().filter(|check| check.ill()).collect();
     // The worst first; checks alike keep their order.
     ill.sort_by_key(|check| std::cmp::Reverse(check.health()));
     let Some(worst) = ill.first() else {
-        // With the node away its machines are unread, and an ill among
-        // them a moment ago is not gone: nothing ill is then not well.
-        let well = if node_away {
+        // With the node away, or before it has said a machine, its
+        // machines are unread, and an ill among them is not ruled out:
+        // nothing ill is then not well. The five checks no daemon reads
+        // yet are unread always, and hold nothing back.
+        let machines_unread = checks
+            .iter()
+            .any(|check| check.id == "machines" && check.health() == Health::Unread);
+        let well = if machines_unread {
             spoken.unread()
         } else {
             spoken.word("agents:health/allWell")
@@ -725,6 +730,33 @@ mod tests {
         let made = place(&none);
         unread(&made, "machines");
         unread(&made, "queue");
+        let unsaid = Survey {
+            machines: Vec::new(),
+            cells: &[],
+            ..read.survey()
+        };
+        assert_eq!(
+            glance(&unsaid).head(),
+            json!({"said": "\u{2026}"}),
+            "a node yet to say a machine has ruled no ill out"
+        );
+        let mut queueless: Vec<Value> = read.survey().machines.into_iter().cloned().collect();
+        for machine in &mut queueless {
+            if let Some(room) = machine["room"].as_object_mut() {
+                room.remove("in_hand");
+            }
+        }
+        let unqueued = Survey {
+            machines: queueless.iter().collect(),
+            ..read.survey()
+        };
+        let made = place(&unqueued);
+        unread(&made, "queue");
+        assert_eq!(
+            check(&made, "machines")["held"]["health"],
+            json!("bad"),
+            "machines whose queues are unread are judged all the same"
+        );
         let signs = Signs {
             node_away: true,
             ..Signs::default()
@@ -851,23 +883,23 @@ mod tests {
         let survey = read.survey();
         let carry = |state: &str, at: &str| json!({"state": state, "at": at});
         assert_eq!(
-            carried(&survey, &[carry("arrived", "2026-12-14T00:10:00Z")]),
+            carried(&survey, &[carry("arrived", "2026-12-14T11:10:00Z")]),
             Reading::new(Health::Good, "1 today")
         );
         assert_eq!(
-            carried(&survey, &[carry("carrying", "2026-12-14T00:55:00Z")]),
+            carried(&survey, &[carry("carrying", "2026-12-14T11:55:00Z")]),
             Reading::new(Health::Good, "1 today"),
             "five minutes on its way is no look yet"
         );
         assert_eq!(
-            carried(&survey, &[carry("carrying", "2026-12-14T00:40:00Z")]),
+            carried(&survey, &[carry("carrying", "2026-12-14T11:40:00Z")]),
             Reading::new(Health::Watch, "1 on its way")
         );
         assert_eq!(
             carried(
                 &survey,
                 &[
-                    carry("stuck", "2026-12-14T00:40:00Z"),
+                    carry("stuck", "2026-12-14T11:40:00Z"),
                     carry("refused", "2026-12-13T20:00:00Z")
                 ]
             ),

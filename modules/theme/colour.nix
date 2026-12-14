@@ -212,7 +212,11 @@ let
   # on the selection too, as a floating surface draws it: the selection at
   # its opacity over the deepest shade. Its text stays with WCAG alone, since
   # the raised surface and the terminal's selection are drawn translucent
-  # over what changes.
+  # over what changes. A window that lets the picture through draws its
+  # text on its ground mixed with whatever the picture holds there, so text
+  # and strong are held through it over white and over black, the lightest
+  # and the darkest a picture can be; muted isn't, being made to just hold
+  # its Lc on the ground itself (home.nix, window.opacity).
   dim =
     let
       grounds = [
@@ -233,6 +237,13 @@ let
         "warning"
       ];
       selected = mix (builtins.fromJSON cfg.floating.selection) cfg.colours.selection cfg.colours.deepest;
+      through =
+        behind: mix (1 - builtins.fromJSON cfg.window.opacity) behind.colour cfg.colours.background;
+      inherit (import ./behind.nix) lightest darkest;
+      pictures = [
+        lightest
+        darkest
+      ];
     in
     lib.filter (pair: apca.lightness pair.fg pair.bg < pair.least) (
       map (name: {
@@ -241,6 +252,20 @@ let
         fg = cfg.colours.${name};
         bg = selected;
       }) marks
+      ++ lib.concatMap (
+        behind:
+        map
+          (name: {
+            least = 75;
+            name = "${name} on a window letting ${behind.name} through";
+            fg = cfg.colours.${name};
+            bg = through behind;
+          })
+          [
+            "text"
+            "strong"
+          ]
+      ) pictures
       ++
         lib.concatMap
           (
