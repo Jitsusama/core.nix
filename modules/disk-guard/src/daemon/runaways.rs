@@ -499,12 +499,7 @@ impl Guard {
             return;
         };
         let pids = writers::descendants(&samples, writer.pid);
-        let description = format!(
-            "{} (pid {}), frozen by disk-guard for filling {}",
-            writer.name,
-            writer.pid,
-            path.display()
-        );
+        let description = writers::described(&writer.name, writer.pid, &path);
         let this = (writer.pid, writer.start);
         let saving = (self.memory_path.as_path(), &mut self.damaged);
         recorded_before_asking(&mut self.memory, saving, this, tick.wall);
