@@ -18,8 +18,9 @@
 // writers are counted before the first name, a writer
 // with no name or no disk and a list that is none read whole, and each
 // kind of giving way is said in the piece's own words, and a disk is
-// unmeasured for as long as its status says, where it says so as the
-// guard does. The piece drawn
+// unmeasured where its status puts anything but nothing, for as long
+// as it says, said by the row once a minute old, the one that leads,
+// by its path in plain characters. The piece drawn
 // from a guard's status is tests/disk.qml's. It exits 0 once every
 // case holds, and otherwise 1, saying which didn't.
 import QtQuick
@@ -345,24 +346,72 @@ QtObject {
             says(what, DiskWords.ended(last), meant);
     }
 
-    // How long a disk has gone unmeasured, by what its status says: a
-    // time, none, and each thing that is no object as measured.
+    // Whether a disk is unmeasured and for how long at 100, by what
+    // its status says: nothing there is measured, anything else isn't,
+    // and only a time that has come gives an age.
     function unmeasured() {
         for (const [what, disk, meant] of [
-            ["a disk unmeasured since a time", { unmeasured: { since: 40, why: "x" } }, 60],
-            ["a disk unmeasured since after now", { unmeasured: { since: 140 } }, 0],
-            ["a disk unmeasured with no time", { unmeasured: { why: "x" } }, 0],
-            ["a disk its status says nothing of", {}, null],
-            ["a disk unmeasured as null", { unmeasured: null }, null],
-            ["a disk unmeasured as a list", { unmeasured: [40] }, null],
-            ["a disk unmeasured as a number", { unmeasured: 40 }, null],
-            ["no disk", null, null]
+            ["a disk unmeasured since a time", { unmeasured: { since: 40, why: "x" } }, "true 60"],
+            ["a disk unmeasured since now", { unmeasured: { since: 100 } }, "true 0"],
+            ["a disk unmeasured since after now", { unmeasured: { since: 140 } }, "true null"],
+            ["a disk unmeasured with no time", { unmeasured: { why: "x" } }, "true null"],
+            ["a disk unmeasured since a word", { unmeasured: { since: "40" } }, "true null"],
+            ["a disk unmeasured as a list", { unmeasured: [40] }, "true null"],
+            ["a disk unmeasured as a number", { unmeasured: 40 }, "true null"],
+            ["a disk unmeasured as false", { unmeasured: false }, "true null"],
+            ["a disk its status says nothing of", {}, "false null"],
+            ["a disk unmeasured as null", { unmeasured: null }, "false null"],
+            ["no disk", null, "false null"]
         ])
-            says(what, DiskWords.unmeasuredFor(disk, 100), meant);
+            says(what, `${DiskWords.unmeasured(disk)} ${DiskWords.unmeasuredFor(disk, 100)}`,
+                meant);
+    }
+
+    // Which unmeasured disk the row says at 100: each guard's own word
+    // of each, one gone a minute or with no time, and of those the one
+    // that leads, here the later in the alphabet.
+    function unmeasuredDisks() {
+        const since = (path, at) => ({ path: path, unmeasured: at === null ? {} : { since: at } });
+        const leads = (one, other) => one.path > other.path;
+        const among = statuses => DiskWords.unmeasuredAmong(statuses)
+            .map(disk => disk.path).join(" ");
+        says("each guard's own unmeasured disks", among([
+            { filesystems: [since("/a", 40), { path: "/b" }] }, {}, null,
+            { filesystems: [since("/a", 30), { path: "/c", unmeasured: null }] }]), "/a /a");
+        for (const [what, disks, meant] of [
+            ["a disk unmeasured a minute", [since("/a", 40)], "/a"],
+            ["a disk unmeasured under a minute", [since("/a", 41)], undefined],
+            ["a disk unmeasured with no time", [since("/a", null)], "/a"],
+            ["a disk unmeasured since after now", [since("/a", 140)], "/a"],
+            ["the one that leads", [since("/a", 0), since("/c", 0), since("/b", 0)], "/c"],
+            ["one that leads but under a minute", [since("/a", 0), since("/c", 90)], "/a"],
+            ["no disk unmeasured", [], undefined]
+        ])
+            says(what, DiskWords.unmeasuredLead(disks, 100, leads)?.path, meant);
+    }
+
+    // What the row says of an unmeasured disk: its path where the row
+    // speaks for another, in plain characters, and of one guard where
+    // another measures it.
+    function unmeasuredSaid() {
+        for (const [what, path, leads, alone, meant] of [
+            ["the disk the row speaks for", "/", true, true, "unmeasured"],
+            ["another disk", "/boot", false, true, "/boot unmeasured"],
+            ["the row's disk another guard measures", "/", true, false,
+                "unmeasured by one guard"],
+            ["another disk another guard measures", "/boot", false, false,
+                "/boot unmeasured by one guard"],
+            ["a path with a mark that turns the line", "/bo\u202eot", false, true,
+                "/bo ot unmeasured"],
+            ["a path that is no text", 7, false, true, "unmeasured"]
+        ])
+            says(what, DiskWords.unmeasuredSaid(path, leads, alone), meant);
     }
 
     function cases() {
         unmeasured();
+        unmeasuredDisks();
+        unmeasuredSaid();
         names();
         theGuardsRuns();
         runs();

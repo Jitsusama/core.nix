@@ -40,6 +40,12 @@ const NARROW = [[0x2006, 0x2006], [0x2008, 0x200a], [0x202f, 0x202f]];
 
 // A space of any width, and a letter past the plain ones.
 const SPACE = /\s/;
+// How long a guard goes unable to measure a disk before the row says
+// so, in seconds: as long as the guard waits before it says a disk
+// measures again (`SETTLED` in modules/disk-guard/src/daemon/outage.rs).
+// A measure that fails once reads at the next step, and a row that
+// turned with each would say nothing.
+const SETTLED = 60;
 const PAST_PLAIN = /[^\u0020-\u007e]/;
 
 // Whether the character `code` is within one of `ranges`.
@@ -147,18 +153,54 @@ function frozenFor(writers) {
     return writers.length > 1 ? `${one}, and ${writers.length - 1} more` : one;
 }
 
-// How long no step of its guard has measured `disk`, in seconds at
-// `now`, or null where its status doesn't say so. A guard keeps a
-// disk it can't measure in its status as last measured, with since
-// when (`unmeasured` in modules/disk-guard), so its room and its band
-// are that old. Only an object says so, as the guard writes one or
-// nothing; one with no time in it reads as from now.
-function unmeasuredFor(disk, now) {
+// Whether its guard's status says no step of its can measure `disk`.
+// A guard keeps such a disk as last measured, with since when
+// (`unmeasured` in modules/disk-guard), so its room and its band are
+// that old. The guard writes an object or nothing; whatever else
+// stands there says so too, since held figures read as measured are
+// the worse mistake.
+function unmeasured(disk) {
     const said = disk?.unmeasured;
-    if (typeof said !== "object" || said === null || Array.isArray(said)) {
-        return null;
-    }
-    return typeof said.since === "number" ? Math.max(0, now - said.since) : 0;
+    return said !== undefined && said !== null;
+}
+
+// How long no step has measured `disk`, in seconds at `now`, or null
+// where its status gives no time, or one yet to come: an age made up
+// would be said as known.
+function unmeasuredFor(disk, now) {
+    const since = disk?.unmeasured?.since;
+    return typeof since === "number" && since <= now ? now - since : null;
+}
+
+// Each guard's own word, among `statuses`, of each disk it says it
+// can't measure. A disk both watch is here once for each that can't,
+// since each clears its own and a pass is due only for a disk its
+// guard measured.
+function unmeasuredAmong(statuses) {
+    return statuses.reduce((all, status) => all.concat(status?.filesystems ?? []), [])
+        .filter(unmeasured);
+}
+
+// The one of `disks`, each unmeasured, that the row says at `now`:
+// of those gone `SETTLED` or with no time given, the one that `leads`,
+// or null.
+function unmeasuredLead(disks, now, leads) {
+    const settled = disk => {
+        const lasted = unmeasuredFor(disk, now);
+        return lasted === null || lasted >= SETTLED;
+    };
+    return disks.filter(settled)
+        .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
+}
+
+// What the row says of the unmeasured disk at `path`: which disk,
+// unless it is the one the row speaks for (`leads`), and that one
+// guard of two can't, unless none measures it (`alone`). The path is
+// a status's own text, so it is said in plain characters.
+function unmeasuredSaid(path, leads, alone) {
+    const at = AwayMark.plain(typeof path === "string" ? path : "");
+    const where = leads || at === "" ? "" : `${at} `;
+    return `${where}unmeasured${alone ? "" : " by one guard"}`;
 }
 
 // What a pass that reached nothing says of how it ended. One that only
