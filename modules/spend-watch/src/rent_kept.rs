@@ -197,12 +197,13 @@ fn met_ahead(history: &History, now: f64) -> Result<(), String> {
 /// What the clock read when the sample stamped `at` was first met ahead
 /// of it, as `kept` under [`MET`] says: none where nothing is kept,
 /// where what is kept is another sample's, as a pass ended before it
-/// could forget one leaves, or where it doesn't read. So a reading is
-/// said only of the sample it was kept for, and through the clock's own
-/// form, never as the text kept.
+/// could forget one leaves, where it doesn't read, or where it reads as
+/// a time the sample wasn't ahead of, which no pass keeps. So a reading
+/// is said only of the sample it was kept for, to the second by its
+/// stamp, and through the clock's own form, never as the text kept.
 fn met_of(kept: Option<&str>, at: f64) -> Option<f64> {
     let (stamp, read) = kept?.split_once(' ')?;
-    parse(read).filter(|_| stamp == rfc3339(at.floor()))
+    parse(read).filter(|met| stamp == rfc3339(at.floor()) && is_ahead(at, *met))
 }
 
 /// `bytes` as hex, so the opening of a line that's no text is kept too.
@@ -599,7 +600,10 @@ fn unlisted(kept: bool, ahead: Option<f64>, met: Option<f64>) -> String {
     match ahead {
         Some(at) => {
             let read = met.map_or_else(String::new, |met| {
-                format!(", which read {} when that was first seen", rfc3339(met))
+                format!(
+                    ", which read {} when that was first seen",
+                    rfc3339(met.floor())
+                )
             });
             format!(
                 "The last sample counted is stamped {}, ahead of the clock{read}: nothing is \
