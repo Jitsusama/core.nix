@@ -5473,8 +5473,16 @@ other keys: that session's id, 1 to 64 lowercase letters, digits and
 `-`. A node keeps it only inside an `asked` it otherwise keeps, of a
 cell's ask and in that shape: said of the person's ask, in any other
 shape or twice, that key is left out and the `asked` stands without
-it. A node from before the key passes over it. The socket reads the
-key and writes it back; no node says it of a start it counts.
+it. A node from before the key passes over it. A node says it of a
+sprout it counts for a cell's session, and of no other start. At its
+worker socket that is the one session it lists in the hold the
+kernel names the asking process in, the session that sprout is
+charged to. At its own socket it is the session the kernel and pi's
+records prove asks, as they prove the session that ends a hold, and
+it is said only where that session answers to the cell the start
+counts toward; where they differ, or no session is proved, the key
+is left out and the sprout begins all the same. No node says it of
+a plain `"Start"` or of the person's sprout.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
@@ -5511,13 +5519,15 @@ tells the asker so.
 A sprout a session asks through its node's worker socket (The Worker
 Socket) is said apart. Its command hands its lane no seed, so until
 11 December 2026 its node said no `asked` of it. That node now says
-one where it could read how the asking hold stood: `by` the cell
+one: `by` the cell
 whose session asked, `at` when it counted the start, `words` the hash
 a seed of what the lane is told first and no link would have (the
 SHA-256 of those first words, byte for byte as the lane's command
 hands them to its session, then one line feed, so a session hashes what
-it was handed and parses nothing), and among those three up to three
-keys more. `"joined":
+it was handed and parses nothing), `asker` the session that asked,
+above, and, where it could read how the asking hold stood, among
+those up to three keys more. Until 15 December 2026 it said one only
+where it could read how that hold stood. `"joined":
 COUNT` is how many terminals were joined to the hold the asking
 session runs in as the sprout was asked, and `"unjoined_since":
 TIME` since when none was, an RFC 3339 time, only where that hold's
