@@ -5,9 +5,9 @@ What the theme module gives a website, on every machine:
 - `web.nix` writes the kit a site copies whole, to `~/.local/share/jitsusama/web/`:
   `theme.css`, generated from the theme; `base.css`, beside it, written by hand
   and sent without its comments, which stay here, in this folder's copy;
-  `parts.css`, sent the same way, the four parts a page to read is most often
+  `parts.css`, sent the same way, the five parts a page to read is most often
   built from (a pair of drawings, a count, the thread of pages, rows that
-  label), each read only under its own class; and
+  label, a drawing in two forms), each read only under its own class; and
   the two faces, cut small by `fonts.py`, which renames the Monaspace cut
   Site Mono, since its licence reserves the name for the faces as released;
   `reserved-mono.nix` lists the six names it reserves, for the cut and its
@@ -82,7 +82,7 @@ What the theme module gives a website, on every machine:
   the tab it gives at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
-- `parts-test.py` draws the markup `skill/sites.md` shows for the four parts
+- `parts-test.py` draws the markup `skill/sites.md` shows for the five parts
   over the built kit and holds `parts.css` to what a reader would see, as
   `the-kits-parts-draw-as-the-skill-shows` runs it.
 

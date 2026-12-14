@@ -168,7 +168,7 @@ onLinux {
   pixels-probe-holds-every-pixel = probed "pixels-probe-holds-every-pixel" ./pixels-test.py {
     FONTCONFIG_FILE = noFonts;
   };
-  # The kit's four parts of a page to read (parts-test.py), drawn from the
+  # The kit's five parts of a page to read (parts-test.py), drawn from the
   # markup the skill's sites.md shows over the kit as a machine builds it:
   # the kit holds parts.css without its comments and it reads no property
   # by a name no sheet sets; a count's number is cut as a title, its unit
@@ -180,7 +180,10 @@ onLinux {
   # and no smaller than the floor, the names cut as the voice and slanted,
   # each a target tall, only the one being read underlined; a row's label
   # is set as the kit's label is, by each property the kit's rule sets,
-  # beside its words at a desk and over them on a phone; and the skill's
+  # beside its words at a desk and over them on a phone; a drawing in two
+  # forms shows its wide one alone where its own line is wide and its
+  # narrow one alone where that line is narrow, in a narrow column at a
+  # desk too, and keeps its line where its page centres it; and the skill's
   # floor probe and the width half of its pixels probe answer nothing
   # there, and each speaks where there's something to say. A page is
   # shown only once the faces its words are set in have loaded, so no
@@ -189,7 +192,7 @@ onLinux {
   # apart from its names', a file the kit isn't served, an address
   # elsewhere, words in no face of the kit's, and a wait of no length.
   # What eight council rounds found unheld in the sheet and in this
-  # test, on 5 and 6 December 2026.
+  # test, on 5 and 6 December 2026, and the fifth part of 14 December.
   the-kits-parts-draw-as-the-skill-shows =
     probed "the-kits-parts-draw-as-the-skill-shows" ./parts-test.py
       {
