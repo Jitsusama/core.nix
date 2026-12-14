@@ -10,7 +10,10 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   said who is; and that a start itself says that word. And which
   surface asked: unsaid of a cell's ask, in no word of one, twice
   or under a key no build knows, the rest standing; and written as
-  read of the person's ask.
+  read of the person's ask. And that a start or a sprout that says
+  who is behind its asker twice, or as no yes or no, is none at
+  all, as is a sprout that names its surface twice or as no text,
+  where one that names it as nothing names none.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `senses.rs`: what a machine asks to be told of what its cells

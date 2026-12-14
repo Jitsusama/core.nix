@@ -6,6 +6,7 @@
 use crate::pass::{FakeDisk, temps};
 use crate::pass_settles::passed;
 use disk_guard::band::Band;
+use disk_guard::giving_way::{Way, Writer};
 use disk_guard::journal::{Beside, Journal, Line, Passed, Ran};
 use disk_guard::pace::Paced;
 use disk_guard::pass::{Acted, End, Goal, Outcome, Report, Spent};
@@ -136,6 +137,26 @@ fn a_pass_stopped_as_its_batch_ends_settles_nothing_first() {
     );
 }
 
+/// The row a journal writes for `line`, as read back from its file.
+fn journalled(line: &Line) -> serde_json::Value {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    Journal::new(&path, 1 << 20).write(line).unwrap();
+    serde_json::from_str(fs::read_to_string(&path).unwrap().trim()).unwrap()
+}
+
+/// The thaw of a writer for `/other`, its name another process's to
+/// choose: one with an apostrophe and a line break in it.
+fn thaw_of_a_writer_named_as_it_chose() -> Way {
+    Way::Thaw {
+        path: PathBuf::from("/other"),
+        writer: Writer {
+            name: "it's\na".to_owned(),
+            unit: "app.scope".to_owned(),
+        },
+    }
+}
+
 // A pass's row is made from its report and its seconds in one place,
 // which the guard hands both: each figure of the two is said under its
 // own name, so none is said as another.
@@ -149,7 +170,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
     let report = Report {
         end: End::Stopped,
         band: Band::Filling,
-        measured: None,
+        measured: Some(Band::NearlyFull),
         freed: 11,
         unmeasured: 12,
         settles: 3,
@@ -183,15 +204,9 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         survey_read: None,
         whole_read: None,
         left_for_sessions: None,
-        gave_way: Some("/other grown short of room".to_owned()),
+        gave_way: Some(thaw_of_a_writer_named_as_it_chose()),
     };
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("journal.jsonl");
-    Journal::new(&path, 1 << 20)
-        .write(&Line::Pass(Passed::of(&report, &spent, beside)))
-        .unwrap();
-    let row: serde_json::Value =
-        serde_json::from_str(fs::read_to_string(&path).unwrap().trim()).unwrap();
+    let row = journalled(&Line::Pass(Passed::of(&report, &spent, beside)));
     let names = [
         "freed",
         "unmeasured",
@@ -217,14 +232,18 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         .map(Some),
         "a pass's row said a figure of its report or its seconds as another's: {row}"
     );
-    let ended = (row["band"].as_str(), row["end"].as_str());
+    let ended = ["band", "measured", "end"].map(|name| row[name].as_str());
     assert_eq!(
         (ended, row["gave_way"].as_str()),
         (
-            (Some("filling"), Some("stopped")),
-            Some("/other grown short of room")
+            [Some("filling"), Some("nearly-full"), Some("stopped")],
+            Some(
+                "the thaw of \"it\\'s\\na\" (app.scope), frozen for /other, which has room \
+                 again"
+            )
         ),
-        "a pass's row said other than its report's band, its end and what it gave way to: {row}"
+        "a row said other than its pass's band, own measure, end and what it gave way to, a \
+         writer's name quoted on its one line: {row}"
     );
     // A mount that isn't text is said as its text with its bytes
     // beside it, as each line naming a path says one.

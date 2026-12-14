@@ -1,6 +1,6 @@
 use disk_guard::band::Band;
 use disk_guard::daemon::{FilesystemStatus, LastPass, Passing, Status, Writing};
-use disk_guard::giving_way::Way;
+use disk_guard::giving_way::{Way, Writer};
 use disk_guard::notices::{Change, Notice, Urgency, change, standing};
 use disk_guard::pass::Failing;
 use std::path::PathBuf;
@@ -45,7 +45,6 @@ pub(crate) fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         unmeasured: 0,
         failing: None,
         gave_way: None,
-        way: None,
         measured: None,
     }
 }
@@ -58,7 +57,7 @@ fn still(mut status: Status, failed: &LastPass) -> Status {
 }
 
 /// A pass whose six deletes all failed, freeing nothing.
-fn refused(at: f64) -> LastPass {
+pub(crate) fn refused(at: f64) -> LastPass {
     LastPass {
         failing: Some(Failing {
             tried: 6,
@@ -385,10 +384,13 @@ fn the_worst_of_several_disks_is_told_by_its_name() {
 #[test]
 fn room_made_when_nearly_full_says_how_much_and_that_nothing_is_needed() {
     let before = status(&[("/", Band::NearlyFull, 60)], None);
-    let reached = status(
-        &[("/", Band::Healthy, 200)],
-        Some(pass(1.0, Band::NearlyFull, "reached", 140)),
-    );
+    // Its first measure found the disk nearly full, which is the worst
+    // any of its own did: the status holds it as it is since.
+    let made = LastPass {
+        measured: Some(Band::NearlyFull),
+        ..pass(1.0, Band::NearlyFull, "reached", 140)
+    };
+    let reached = status(&[("/", Band::Healthy, 200)], Some(made));
     let notice = shown(change(&before, &reached));
     assert_eq!(notice.summary, "Made room on the disk");
     assert_eq!(
@@ -717,7 +719,10 @@ fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
         (
             Way::Thaw {
                 path: PathBuf::from("/builds"),
-                writer: "\"cargo\" (app.scope)".to_owned(),
+                writer: Writer {
+                    name: "cargo".to_owned(),
+                    unit: "app.scope".to_owned(),
+                },
             },
             "the thaw of \"cargo\" (app.scope), frozen for /builds, which has room again",
         ),

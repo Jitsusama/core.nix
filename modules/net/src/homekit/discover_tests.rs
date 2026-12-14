@@ -1,5 +1,7 @@
 //! What an accessory's mDNS answers are read as, and how an ask's rounds
-//! hear them, by scripted datagrams rather than a socket.
+//! hear them, by scripted datagrams rather than a socket; but for the
+//! flood of junk, which runs a whole ask over loopback for its seconds,
+//! the one case here held to a clock and a network.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -325,6 +327,16 @@ fn the_accessory_stays_the_first_srvs_instance_and_no_other_is_kept() {
         labels("Living Room._hap._tcp.local"),
         "the follow-up asks another instance's TXT"
     );
+    // An instance heard before the accessory keeps its slot, but takes
+    // nothing more once the accessory is known.
+    let mut heard = Heard::default();
+    heard.hear(&txt_of("Kitchen", &["sf=1"]));
+    heard.hear(&srv_of("Living Room", 37995));
+    heard.hear(&srv_of("Kitchen", 40000));
+    assert_eq!(
+        heard.instances[0].1.port, None,
+        "an instance heard before the accessory took its SRV after it"
+    );
 }
 
 #[test]
@@ -350,6 +362,25 @@ fn names_sent_ahead_of_the_accessorys_srv_cant_crowd_it_out() {
         heard.advertised().map(|advertised| advertised.pairable),
         Some(Pairable::Open),
         "the accessory's own TXT, after the crowd, wasn't joined"
+    );
+    // Its TXT ahead of its SRV in the one datagram, the window full.
+    let mut heard = Heard::default();
+    for each in 0..INSTANCES {
+        heard.hear(&txt_of(&format!("bridged {each}"), &["sf=0"]));
+    }
+    let both = [
+        &[0, 0, 0x84, 0, 0, 0, 0, 2, 0, 0, 0, 0][..],
+        &txt_alone(&["sf=1"])[12..],
+        &srv_of("Living Room", 37995)[12..],
+    ]
+    .concat();
+    heard.hear(&both);
+    assert_eq!(
+        heard
+            .advertised()
+            .map(|advertised| (advertised.port, advertised.pairable)),
+        Some((37995, Pairable::Open)),
+        "a TXT ahead of its SRV in one datagram was turned away by a full window"
     );
 }
 
@@ -486,6 +517,28 @@ fn an_srv_coming_late_still_has_its_txt_asked_for() {
 }
 
 #[test]
+fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
+    // The accessory answers every instance each round with its SRV and
+    // never its TXT, from round `first`, for more rounds than any ask.
+    let srv = Some((srv_of("Living Room", 37995), HALL));
+    for first in 0..ROUNDS {
+        let mut script = vec![None; first];
+        for _ in first..ROUNDS + TXT_ROUNDS + 4 {
+            script.extend([srv.clone(), None]);
+        }
+        let (answer, sent) = asked(Needs::Flags, script);
+        assert_eq!(
+            (
+                answer.map(|advertised| advertised.pairable).ok(),
+                sent.len()
+            ),
+            (Some(Pairable::Untold), ROUNDS.max(first + 1 + TXT_ROUNDS)),
+            "an SRV first in round {first} and sent again held the ask otherwise"
+        );
+    }
+}
+
+#[test]
 fn every_read_in_a_round_waits_for_the_one_deadline() {
     let junk = || Some((vec![1, 2, 3], HALL));
     let mut script = VecDeque::new();
@@ -530,9 +583,12 @@ fn every_read_in_a_round_waits_for_the_one_deadline() {
 #[test]
 fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
     // A flood that kept stretching the rounds would hold the ask until
-    // it stopped, ten seconds on; an ask on time ends after its rounds.
+    // it stopped, ten seconds on; an ask on time ends after its rounds,
+    // which take their whole time under junk, given two rounds more for
+    // the reads and wake-ups between them.
     const FLOOD: Duration = Duration::from_secs(10);
-    let idle = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
+    let rounds = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
+    let idle = rounds + AGAIN * 2;
     let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
     responder
         .set_read_timeout(Some(FLOOD))
@@ -544,22 +600,32 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
         move || {
             let mut buffer = [0; 512];
             let Ok((_, asker)) = responder.recv_from(&mut buffer) else {
-                return;
+                return 0;
             };
-            let began = Instant::now();
+            let (began, mut sent) = (Instant::now(), 0_usize);
             while !done.load(Ordering::Relaxed)
                 && began.elapsed() < FLOOD
                 && responder.send_to(b"junk", asker).is_ok()
             {
+                sent += 1;
                 thread::sleep(Duration::from_millis(1));
             }
+            sent
         }
     });
     let timed = Timed::start().short_of(FLOOD);
     let answer = ask(at, Needs::Port);
-    let on_time = timed.within(idle);
+    let (on_time, took) = (timed.within(idle), timed.elapsed());
     done.store(true, Ordering::Relaxed);
-    flooding.join().expect("the flood ran to its end");
+    let sent = flooding.join().expect("the flood ran to its end");
+    assert!(
+        sent > ROUNDS,
+        "the flood sent {sent} datagrams, so the case flooded nothing"
+    );
+    assert!(
+        took >= rounds,
+        "the ask ended in {took:?}, short of its rounds' time, so it heard nothing"
+    );
     assert!(
         on_time,
         "a flood stretched the ask's rounds: {}",
@@ -569,6 +635,33 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
         answer.map_err(|error| error.kind()).err(),
         Some(io::ErrorKind::TimedOut),
         "a flood of junk ended the ask otherwise than unanswered"
+    );
+}
+
+#[test]
+fn an_ask_over_a_socket_hears_the_advert_after_junk() {
+    let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
+    responder
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .expect("a read timeout");
+    let at = responder.local_addr().expect("the responder's port");
+    let answering = thread::spawn(move || {
+        let mut buffer = [0; 512];
+        let Ok((_, asker)) = responder.recv_from(&mut buffer) else {
+            return false;
+        };
+        (0..3).all(|_| responder.send_to(b"junk", asker).is_ok())
+            && responder.send_to(&ecobees(), asker).is_ok()
+    });
+    let answer = ask(at, Needs::Port);
+    assert!(
+        answering.join().expect("the responder ran"),
+        "the responder wasn't asked, or couldn't answer"
+    );
+    assert_eq!(
+        answer.map(|advertised| advertised.port).ok(),
+        Some(37995),
+        "an advert after junk over a socket wasn't heard"
     );
 }
 
