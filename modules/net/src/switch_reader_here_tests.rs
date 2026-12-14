@@ -152,8 +152,8 @@ fn a_status_read_after_a_sign_in_from_a_box_now_another_isnt_the_switchs() {
     let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &moving);
     let refused = format!(
         "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
-         what it serves isn't read as the switch's{AWAY}a switch replaced at home is learned \
-         anew by removing it there"
+         what it serves isn't read as the switch's{AWAY}a switch replaced is learned anew by \
+         removing it at home"
     );
     assert_eq!(
         (report.state, report.status.is_some(), report.reason),
@@ -203,8 +203,8 @@ fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
 fn a_status_is_read_only_from_the_box_kept_or_any_listed_before_one_is() {
     let another = format!(
         "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
-         what it serves isn't read as the switch's{AWAY}a switch replaced at home is learned \
-         anew by removing it there"
+         what it serves isn't read as the switch's{AWAY}a switch replaced is learned anew by \
+         removing it at home"
     );
     // A box off this network, answered for by a gateway, is never listed.
     let unlisted = "no hardware address is listed for its address, so what it serves isn't \

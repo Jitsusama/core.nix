@@ -11,6 +11,17 @@ use super::*;
 /// Netflix's id, as the TV lists it.
 const NETFLIX: &str = "3201907018807";
 
+/// An act's end with Netflix not standing as asked: with what failed in
+/// place of the TV's answer, where none came, and whether it was heard
+/// from after.
+fn unsettled_with(unanswered: Option<&str>, heard: bool) -> Result<(App, Ended), Unacted> {
+    let ended = Ended::Unsettled {
+        unanswered: unanswered.map(str::to_owned),
+        heard,
+    };
+    Ok((app(NETFLIX, "Netflix", true, false), ended))
+}
+
 #[test]
 fn each_act_that_stands_as_asked_is_said_in_its_own_words() {
     for (act, already, want) in [
@@ -55,7 +66,6 @@ fn the_answer_says_which_app_whether_anything_was_sent_and_that_it_stands() {
 fn only_an_app_standing_as_asked_ends_an_act_as_done() {
     let tv = device("Living", &["television"], &["10.0.0.90"]);
     let netflix = || app(NETFLIX, "Netflix", true, true);
-    let unsettled = |taken: bool, heard: bool| Ok((netflix(), Ended::Unsettled { taken, heard }));
     for (case, acted, want) in [
         (
             "already",
@@ -69,22 +79,22 @@ fn only_an_app_standing_as_asked_ends_an_act_as_done() {
         ),
         (
             "taken and heard",
-            unsettled(true, true),
+            unsettled_with(None, true),
             Err(Exit::TryAgain),
         ),
         (
             "taken, unheard",
-            unsettled(true, false),
+            unsettled_with(None, false),
             Err(Exit::TryAgain),
         ),
         (
             "unanswered, heard",
-            unsettled(false, true),
+            unsettled_with(Some("timed out"), true),
             Err(Exit::TryAgain),
         ),
         (
             "unanswered and unheard",
-            unsettled(false, false),
+            unsettled_with(Some("timed out"), false),
             Err(Exit::TryAgain),
         ),
         ("unnamed", Err(Unacted::Unnamed(0)), Err(Exit::NotFound)),
@@ -105,10 +115,6 @@ fn only_an_app_standing_as_asked_ends_an_act_as_done() {
 fn the_wait_ends_by_what_is_known_and_never_gainsays_the_failure_under_it() {
     let tv = device("Living", &["television"], &["10.0.0.90"]);
     let netflix = || app(NETFLIX, "Netflix", true, false);
-    let unsettled = Ended::Unsettled {
-        taken: true,
-        heard: true,
-    };
     for (act, acted, want) in [
         (
             Act::Open,
@@ -117,13 +123,23 @@ fn the_wait_ends_by_what_is_known_and_never_gainsays_the_failure_under_it() {
         ),
         (
             Act::Open,
-            Ok((netflix(), unsettled)),
+            unsettled_with(None, true),
             Err("Netflix isn't on screen yet"),
         ),
         (
             Act::Close,
-            Ok((netflix(), unsettled)),
+            unsettled_with(Some("timed out"), true),
             Err("Netflix is still running"),
+        ),
+        (
+            Act::Close,
+            unsettled_with(None, false),
+            Err("Living stopped answering"),
+        ),
+        (
+            Act::Open,
+            unsettled_with(Some("timed out"), false),
+            Err("Living stopped answering"),
         ),
         (
             Act::Open,
@@ -143,43 +159,51 @@ fn the_wait_ends_by_what_is_known_and_never_gainsays_the_failure_under_it() {
 fn an_act_not_standing_as_asked_in_time_is_worth_trying_again_saying_what_was_heard() {
     let tv = device("Living", &["television"], &["10.0.0.90"]);
     let netflix = app(NETFLIX, "Netflix", true, false);
-    for (act, taken, heard, what) in [
+    let slow = "net read Netflix's page for 10 s, and an app may be slow to start";
+    let none = "net read Netflix's page for 10 s, and the TV answered none";
+    let reset = "connection reset";
+    for (act, unanswered, heard, what, why) in [
         (
             Act::Open,
-            true,
+            None,
             true,
             "Living took it, but Netflix isn't on screen after 10 s",
+            slow.to_owned(),
         ),
         (
             Act::Close,
-            true,
+            None,
             true,
             "Living took it, but Netflix is still running after 10 s",
+            slow.to_owned(),
         ),
         (
             Act::Open,
-            true,
+            None,
             false,
             "Living took it, then stopped answering",
+            none.to_owned(),
         ),
         (
             Act::Close,
-            false,
+            Some(reset),
             true,
             "Living didn't answer, and Netflix is still running after 10 s",
+            format!("the act met {reset}; {slow}"),
         ),
         (
             Act::Close,
-            false,
+            Some(reset),
             false,
             "Living stopped answering once asked to close Netflix",
+            format!("the act met {reset}; {none}"),
         ),
     ] {
-        let failure = unsettled(&tv, act, &netflix, taken, heard).json(false);
+        let failure = unsettled(&tv, act, &netflix, unanswered, heard).json(false);
         assert_eq!(
-            (&failure["exit"], &failure["what"]),
-            (&json!(Exit::TryAgain.code()), &json!(what)),
-            "{act:?} taken {taken} and heard {heard} is said otherwise: {failure}"
+            (&failure["exit"], &failure["what"], &failure["why"]),
+            (&json!(Exit::TryAgain.code()), &json!(what), &json!(why)),
+            "{act:?} unanswered by {unanswered:?} and heard {heard} is said otherwise: {failure}"
         );
     }
 }
@@ -189,23 +213,26 @@ fn each_way_an_act_misses_is_said_by_the_apps_own_name_with_its_exit_and_way_on(
     let tv = device("Living", &["television"], &["10.0.0.90"]);
     let apps = "net devices mac:02:00:00:00:00:90 apps";
     let wake = "net devices mac:02:00:00:00:00:90 wake";
-    for (missed, exit, what, then) in [
+    for (missed, exit, what, why, then) in [
         (
             Missed::Gone,
             Exit::NotFound,
             "Living no longer has Netflix",
+            "it said so when asked to open it",
             json!(apps),
         ),
         (
             Missed::Refused(401),
             Exit::Refused,
             "Living refused to open Netflix",
+            "it answered 401",
             json!(null),
         ),
         (
-            Missed::Unreachable("timed out".to_owned()),
+            Missed::Unreachable("connection refused".to_owned()),
             Exit::Unavailable,
             "Living didn't answer",
+            "it's asleep or off (connection refused)",
             json!(wake),
         ),
     ] {
@@ -213,8 +240,13 @@ fn each_way_an_act_misses_is_said_by_the_apps_own_name_with_its_exit_and_way_on(
         let unacted = Unacted::Missed("Netflix".to_owned(), missed);
         let failure = unacted_as(&tv, Act::Open, NETFLIX, unacted).json(false);
         assert_eq!(
-            (&failure["exit"], &failure["what"], &failure["try"]),
-            (&json!(exit.code()), &json!(what), &then),
+            (
+                &failure["exit"],
+                &failure["what"],
+                &failure["why"],
+                &failure["try"]
+            ),
+            (&json!(exit.code()), &json!(what), &json!(why), &then),
             "{said}, typed by its id, is said otherwise: {failure}"
         );
     }
@@ -260,6 +292,13 @@ fn what_answers_at_the_tvs_address_unlike_it_or_not_on_or_naming_two_apps_is_sai
             "Living has 2 apps net calls netflix",
             "their ids are 3201907018807, 3201907018808",
             format!("net devices {word} apps close {NETFLIX}"),
+        ),
+        (
+            Unacted::Unsure("Netflix".to_owned(), 1),
+            Exit::TryAgain,
+            "net can't tell yet whether Netflix is running on Living",
+            "Living says it isn't by one of its ids, and 1 more of them went unanswered",
+            format!("net devices {word} apps"),
         ),
         (
             Unacted::Unsaid,

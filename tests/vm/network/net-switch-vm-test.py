@@ -94,7 +94,7 @@ def test_with_the_credential_it_signs_in_once_and_reads_every_port(
     # first round reads the session's status from the box the table lists once its pages are
     # read: the first report written, renamed into place whole, says so, not a later round's.
     reader.succeed("ip neigh flush dev eth1", f"rm -f {REPORT}", "systemctl restart net-switch")
-    reader.wait_for_file(REPORT)
+    reader.wait_for_file(REPORT, timeout=READING)
     assert '"answering"' in reader.succeed(f"cat {REPORT}"), "its first round read nothing"
     assert sign_ins(machines, values) == 1
 
@@ -140,8 +140,8 @@ def test_another_box_at_the_switchs_address_is_never_sent_the_password(
     assert read["reason"] == (
         f"its address answers from {ANOTHER}, not the switch's {kept}, so its password wasn't"
         " sent; removing the file that keeps its hardware address anywhere but at home sends its"
-        " password to whatever answers there, so a switch replaced at home is learned anew by"
-        " removing it there"
+        " password to whatever answers there, so a switch replaced is learned anew by removing it"
+        " at home"
     ), read
     assert sign_ins(machines, values) == 0
 
