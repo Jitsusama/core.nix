@@ -157,6 +157,7 @@ impl WritersMarks {
     /// Whether one of the `marks` holds as the last look left them:
     /// asked as at a time before every look, which adds to no age, so
     /// none is older for the asking.
+    #[cfg(target_os = "linux")]
     fn holds_as_looked(&self, marks: &[PathBuf], by: By<'_>) -> bool {
         self.held(marks, by, f64::NEG_INFINITY).is_some()
     }
