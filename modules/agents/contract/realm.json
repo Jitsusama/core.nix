@@ -1234,6 +1234,31 @@
       "heard": 1797249000000
     }
   },
+  "cadence": {
+    "spec": {
+      "key": "head:spec",
+      "place": "spec",
+      "said": "all in spec",
+      "glyph": "fine",
+      "out": 0,
+      "unread": false
+    },
+    "asked": {
+      "key": "head:asked",
+      "place": "asked",
+      "said": "1 of 7 with no one on it",
+      "glyph": "caution",
+      "open": 7,
+      "off": 1,
+      "unread": false
+    }
+  },
+  "open_work": {
+    "heartbeat": 1797249000,
+    "items": 111,
+    "active": 2,
+    "stopped": false
+  },
   "hold": {
     "s-reef01": {
       "cores": 2.0,
