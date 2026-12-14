@@ -456,21 +456,26 @@ function listSaid(kept: Kept | undefined): string {
 		: ` The whole file is kept in no quest's record, since ${kept.none}: a list of looks on another machine, which carries no words, has nothing of it to open.`;
 }
 
-/** What only an address by https opens on another machine. */
+/** What an address by https opens on another machine, as it is. */
 const HTTPS = /^https:\/\//;
 
 /**
  * A page of a machine's own sites, as the launcher reads one (its
  * LookCopies.js, `SITE`, letter for letter): it names no account,
  * holds no backslash and opens its path with one slash. A launcher
- * opens such a page from any machine's look, on the machine the row
- * is read on.
+ * opens such a page, or a change named so, from any machine's want,
+ * on the machine the row is read on and from that machine's sites.
  */
 const SITE = /^http:\/\/sites\.localhost:8484\/(?!\/)[^\s\\@]*$/u;
 
-/** What a session is told of a page of a machine's own sites. */
+/**
+ * What a session is told of a page of a machine's own sites. Its own
+ * machine's page is not what opens, and a press on the row is told to
+ * it as seen whatever the browser then shows, so it is told both and
+ * what to lay for a page only its machine serves.
+ */
 const SITE_OPENS =
-	" Their launcher opens it from the own sites of the machine their row is read on, so it shows there only once those sites serve it.";
+	" Their launcher opens that address from the own sites of the machine their row is read on, never from this machine's: a page only this machine serves is not among them, and their press is told as seen whatever it shows. Point at such a page's file instead, which carries its words.";
 
 /**
  * What the pointing agent reads of what a look raised as a want gives
@@ -486,9 +491,10 @@ function carriedSaid(look: Look, carried: Carried | undefined): string {
 	if (carried === undefined) {
 		// A diff named by no path is named by an address, as these are.
 		const web = ["pr", "page", "diff"].includes(look.kind);
-		if (look.kind === "page" && SITE.test(look.target)) return SITE_OPENS;
+		const read = look.kind === "page" || look.kind === "pr";
+		if (read && SITE.test(look.target)) return SITE_OPENS;
 		return web && !HTTPS.test(look.target)
-			? " Its address is not https, which is all a launcher on another machine opens: their row leads only to this session's window."
+			? " Its address is not https, which is all a launcher on another machine opens beside a page of its own sites: their row leads only to this session's window."
 			: "";
 	}
 	const { text, kept } = carried;
