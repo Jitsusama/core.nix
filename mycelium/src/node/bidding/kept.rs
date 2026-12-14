@@ -462,7 +462,7 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_cant_be_opened_is_left_where_it_is_and_never_written() {
+    fn a_biddings_file_that_cant_be_opened_is_left_where_it_is_and_never_written() {
         let dir = tempfile::tempdir().expect("a folder");
         // A folder where the file belongs: the read fails, and not as a file missing.
         fs::create_dir(dir.path().join("biddings.json")).expect("a folder in its place");
