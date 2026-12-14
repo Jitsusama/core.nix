@@ -10,6 +10,10 @@ use base64::engine::general_purpose::STANDARD;
 use super::*;
 use crate::run::{BACKLOG, GRACE, bytes};
 
+// What a log says of runs refused for their input, by a list of
+// each case's own.
+mod said;
+
 /// How long a case waits on a run that says nothing.
 const PATIENCE: Duration = Duration::from_secs(30);
 

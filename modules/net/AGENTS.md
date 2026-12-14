@@ -369,13 +369,20 @@ M4 (`Forgotten`) no longer knows this machine, so it's forgotten here
 too; a pairing that won't open is forgotten here anyway, and the answer
 says to disconnect it on the accessory's screen. An error said before
 M2's proof counts for nothing, since anything at the address can say
-it; M4 is in the clear, so only one on the path could forge it. Every
-other miss keeps the pairing and fails by what kept it: `forget here`,
-which forgets it here alone, is offered where the accessory couldn't be
-asked or refused to forget, asking again where its answer was lost,
-and nothing where what answered couldn't prove itself. A pairing that
-merely can't be opened now, systemd-creds not answering, is never
-deleted.
+it. M4 is in the clear, as HAP lays it out, so one on the path that
+passes M1 and M2 through could still forge it: that costs pairing anew
+with the code on the accessory's screen, and reaches nothing. Every
+other miss keeps the pairing and fails by what kept it, offering what
+could change the outcome. `forget`, asked again, is offered where the
+accessory was busy or backing off, or its answer to forgetting was
+lost, which the next ask settles. `forget here`, which forgets it here
+alone, is offered where the accessory couldn't be asked, wouldn't be
+asked, refused to forget (by HAP's error or an HTTP status), or
+couldn't prove itself, since one reset on its own screen signs with a
+new key; withholding it there would stop no impostor, which is offered
+it by going silent. Nothing is offered where what answered isn't
+HomeKit, or net's own keys failed. A pairing that merely can't be
+opened now, systemd-creds not answering, is never deleted.
 They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 (`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
 (`device`, `temperature_c`,

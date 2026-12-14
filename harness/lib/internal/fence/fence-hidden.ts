@@ -493,8 +493,14 @@ function standsAt(path: string): boolean {
  * the disk part, by its closing stroke, a link at its place or its
  * spelling, since the fence would hide nothing sure there; or the
  * config home this pi was started with
- * names rows too, where nothing reads them. Nothing of a file's own
- * text is in the words: a row is said by its number.
+ * names rows too, where nothing reads them. A row is said by its
+ * number, and nothing of a file's own text is in the words but one
+ * thing: where the wrong kind or a link lies at a row's place, that
+ * place, in the command that takes it away or, past a folder that is
+ * a link, alone (`rowOrDisk` in `fence-hidden-rows.ts`). It was read
+ * in the list's shape by then, one line with no control or format
+ * character in it, as a row's route is before a refused read is told
+ * it; a character that only looks like another is not among those.
  */
 export function machineHidden(
 	home: string = homedir(),
