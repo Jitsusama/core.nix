@@ -1139,6 +1139,11 @@ never green; nor is one whose waiting run a later round took to its own head.
 Nothing reads the file to decide anything. The `passed` that `status` prints is
 the head the next round compares with, which a round that failed sets too.
 
+The net's green is of the net's own round and what ran behind it. It is not
+the ref `refs/mycelium/green`, which mycelium's own checks at main move and
+which may stand at another head the same minute: a lock or a node takes
+mycelium at that ref alone.
+
 How long a test runs is the middle of its newest five passes whose runs built
 something, the longer middle where they are four. A run of a test that passed
 at its commit already, or whose build a store held, builds nothing and takes
