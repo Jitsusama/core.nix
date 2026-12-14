@@ -20,6 +20,10 @@ import {
 	OPEN_PATIENCE_MS,
 } from "../../../../extensions/quest-workflow/verbs/spawn-host.ts";
 import type { ControlRequest } from "../../../../host/service/protocol.ts";
+import {
+	automatedText,
+	START_WORDS_REASON,
+} from "../../../../lib/internal/automated.ts";
 import { leaveFirstWords } from "../../../../lib/internal/quest/sessions/first-words.ts";
 
 const QUEST = "QEST-20261112-ABCDEF";
@@ -198,7 +202,8 @@ describe("handing a launched spawn to its host", () => {
 			cwd: root,
 			attended: true,
 			quest: QUEST,
-			first: WORDS,
+			// Bare in the file, and a start's all the same.
+			first: automatedText(START_WORDS_REASON, WORDS),
 			model: { provider: "proxy", id: "claude-opus" },
 			env: { PI_SANDBOX: "fenced" },
 		});
@@ -206,6 +211,18 @@ describe("handing a launched spawn to its host", () => {
 		expect(
 			JSON.parse(readFileSync(join(dir, `${sessionId}.taken`), "utf8")),
 		).toMatchObject({ sessionId: hosted, said: true });
+	});
+
+	// What a spawn itself leaves: words under its own header.
+	it("sends words a spawn left under its header as they were left", async () => {
+		const words = automatedText("quest spawn started this", WORDS);
+		leaveFirstWords(sessionId, words, dir);
+
+		await handToHost(spawned(), factsOf("attended", opening(randomUUID())));
+
+		expect(sent.find((one) => one.op === "open")).toMatchObject({
+			first: words,
+		});
 	});
 
 	it("stays in its window, saying nothing, while spawnHost is off or unset", async () => {

@@ -31,6 +31,7 @@ import {
 } from "../../lib/core/quest/lifecycle.ts";
 import { type LaunchHints, launchHints } from "../../lib/core/session/index.ts";
 import { sessionSlot } from "../../lib/core/session/slot.ts";
+import { startsOwn } from "../../lib/internal/automated.ts";
 import { sessionsDir } from "../../lib/internal/paths.ts";
 import {
 	discoverQuests,
@@ -659,13 +660,12 @@ export function pendingWords(ctx: ExtensionContext): { hints?: LaunchHints } {
  * Either way it leaves word that it took them, for the spawn that
  * looks for its first turn.
  *
- * Words are said as they were left, a user message as every turn the
- * harness starts is (lib/internal/automated.ts). Whoever wrote them
- * marked them, never this send, which can't tell whose they are: a quest
- * spawn's and a sprout's come under the automated header
- * (sessions/sprout-start.ts), and a host's may be words the person
- * typed in the launcher, which a send past its first-prompt window must
- * not say are no one's.
+ * Words settled at the start are said as they were left, a user
+ * message as every turn the harness starts is. A plain pi's are a
+ * start's own already (lib/core/session/env.ts); a host's may be
+ * words the person typed in the launcher, which this send must not
+ * say are no one's. Words taken from the file are a start's and never
+ * theirs, so those lying there bare go under the start's header.
  *
  * The caller sends once every extension's session_start has finished,
  * not merely the next turn of the event loop. pi awaits each handler
@@ -696,7 +696,7 @@ export function sayFirstWords(
 		...(sessionId ? { sessionId } : {}),
 		said: !putOff && hints.firstWords !== "",
 	});
-	const words = hints.firstWords ?? taken;
+	const words = hints.firstWords ?? startsOwn(taken);
 	if (!words || putOff) return undefined;
 	return () => {
 		const idle = ctx.isIdle?.() ?? true;

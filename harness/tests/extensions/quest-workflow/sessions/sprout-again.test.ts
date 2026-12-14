@@ -21,6 +21,7 @@ import {
 	create,
 	load,
 } from "../../../../extensions/quest-workflow/verbs/lifecycle.ts";
+import { startWordsOf } from "../../../../lib/internal/automated.ts";
 import {
 	clearDiscoveryCache,
 	discoverQuests,
@@ -341,7 +342,7 @@ describe("the seed a sprouted session keeps in its log", () => {
 		expect(again.asked).toEqual([RAW]);
 	});
 
-	it("is what a start handed none asks of, its own first words left as they are", async () => {
+	it("is what a start handed none asks of, its own first words left as its start's", async () => {
 		await start(RAW);
 		process.env[PROSE] = "words a spawn left";
 
@@ -349,7 +350,7 @@ describe("the seed a sprouted session keeps in its log", () => {
 
 		expect(again.asked).toEqual([RAW]);
 		expect(seeds(again.written)).toEqual([]);
-		expect(again.words).toBe("words a spawn left");
+		expect(startWordsOf(again.words ?? "")).toBe("words a spawn left");
 	});
 
 	it("says where the seed was read, so a refused one from the log gives no words", async () => {
