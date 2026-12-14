@@ -1390,6 +1390,22 @@ QtObject {
         check(failures, "nor one once he has typed", waits({ typed: true }), false);
         check(failures, "nor a key's or an act's own", waits({ atOnce: true }), false);
         check(failures, "nor the one a turn is making", waits({ sliced: true }), false);
+        // The mode a fill takes the keys in: the one its card landed in and
+        // stands in, where that's normal, and else the line's own.
+        const inNormal = { wanted: row => row.key === "b", normal: true };
+        const taken = (lands, mode) => WakeTurns.takenIn(true, lands, mode);
+        check(failures, "a fill landing in normal over a card standing there stays there",
+            taken(inNormal, "normal"), "normal");
+        check(failures, "one whose card left normal takes the line's own",
+            taken(inNormal, "find"), "");
+        check(failures, "as does one in insert", taken(inNormal, "insert"), "");
+        check(failures, "a fill landing on a row in the find takes the line's own",
+            taken({ wanted: inNormal.wanted, normal: false }, "normal"), "");
+        check(failures, "as does one that never said how it lands",
+            taken({ wanted: inNormal.wanted }, "normal"), "");
+        check(failures, "and a fill with no landing", taken(null, "normal"), "");
+        check(failures, "an opening that is no fill takes the line's own",
+            WakeTurns.takenIn(false, inNormal, "normal"), "");
     }
 
     // A kept opening's sources wake in the order home's rows read them,

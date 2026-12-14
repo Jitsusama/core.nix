@@ -13917,8 +13917,9 @@ Scope {
             // holds and its rows fill it to the foot, none held under the
             // last.
             tall = sizedFor(homeFound ? matches : homeKept);
-            // Before niri hands over the keys, so the first one lands.
-            prompt.take();
+            // Before niri hands over the keys, so the first one lands. A
+            // fill that lands in normal takes them there (WakeTurns.takenIn).
+            prompt.take(WakeTurns.takenIn(fillOpening, landsOnFill, prompt.mode));
             lap("keys");
             // The gutter as wide as every place's.
             gutterDigits = leastDigits;
