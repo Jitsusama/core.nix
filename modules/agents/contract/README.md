@@ -1159,7 +1159,7 @@ on the left, a test presses it from its new home.
 | A session's drawer | the cell's drawer; what it folded stays behind the fold |
 | An answer unread: Home's count, the row's word, the drawer | the same three, and Lately leads with its cell |
 | The Void's Talk on Return | unchanged; The Void is the first favourite |
-| Starts Stopped, Let Them Start | Health › Starts; it still leads For You while starts are stopped |
+| Starts Stopped, Let Them Start | reached under Health › Starts |
 | Closed, and its Reopen or Start Afresh | Cells › Ended, and Networks › Orchestrations › At Rest |
 | Recent, Reopen | Cells › Ended |
 | Sessions to Reopen and its four acts | Cells › Ended, leading it; its For You row unchanged |
