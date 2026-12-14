@@ -149,19 +149,21 @@ ends "a copy taken away before its move" "$record" "$want"$'\n'"home: 1 passed o
 # number is kept in $holder and the build's own, read off its copy's
 # name, in $number, which is nothing where the build never got there.
 # What the build says on standard error is kept beside it, or goes to
-# $hears where that is set.
+# the open descriptor $hears where that is set.
 ending='import signal, sys; from subprocess import DEVNULL, run;'
 ending+=' signal.signal(signal.SIGHUP, getattr(signal, sys.argv[1]));'
 ending+=' signal.signal(signal.SIGTERM, signal.SIG_DFL);'
 ending+=' print(run(sys.argv[2:], check=False, stdout=DEVNULL).returncode)'
 held() {
-  local name=$1 hup=${2:-SIG_DFL}
+  local name=$1 hup=${2:-SIG_DFL} said
   shift
   [ $# = 0 ] || shift
+  exec {said}> "$work/$name.said"
   "$python" -c "$ending" "$hup" "$python" "$@" "$disk" "held=$work/$name.go" \
     "$sources/home.py" "$sources" "$work/$name" "$theme" \
-    > "$work/$name.ended" 2> "${hears:-$work/$name.said}" &
+    > "$work/$name.ended" 2>&"${hears:-$said}" &
   holder=$!
+  exec {said}>&-
   reached "$work/$name.go"
   number=$(find "$work/$name" -name '.home.css.*.new' -printf '%f')
   number=${number#.home.css.}
@@ -223,10 +225,16 @@ stops "a step at a switch stopped by TERM" TERM "$sources/at-a-switch.py"
 # A build whose standard error can't be written, as a closed terminal's
 # can't once its HUP is sent, has nowhere to say it was stopped. It still
 # leaves no copy and ends as a program that signal ends: the line is no
-# part of the end.
+# part of the end. A descriptor opened for reading alone stands in for
+# that terminal: it refuses every write on any system, where a device
+# that is always full is Linux's alone.
 unsaid="a build stopped by HUP with nowhere to say so"
 laid "$unsaid"
-hears=/dev/full held "$unsaid"
+: > "$work/$unsaid.shut"
+exec {hears}< "$work/$unsaid.shut"
+held "$unsaid"
+exec {hears}<&-
+unset hears
 [ -z "$number" ] || kill -HUP "$number"
 wait "$holder" || true
 if [ -n "$number" ]; then
