@@ -142,10 +142,14 @@ interface Raised {
 	readonly title?: string;
 	/** The showing of the look the want was raised for, where it has one. */
 	readonly showing?: number;
-	/** What it offers the person to answer with ({@link offerOf}). */
-	readonly offer: string;
-	/** The look its answer is told of: the newest said on this raising. */
-	readonly asking: { look: Look };
+	/**
+	 * What it offers the person to answer with ({@link offerOf}), and
+	 * the look its answer is told of, the newest said on this raising. A
+	 * list kept through a reload from a copy of before 14 December says
+	 * neither.
+	 */
+	readonly offer?: string;
+	readonly asking?: { look: Look };
 	readonly lower: () => void;
 }
 
@@ -419,6 +423,15 @@ function lookSaid(look: Look, carried: Carried | undefined): WantLook {
 	};
 }
 
+/**
+ * What a want's look shows the person, as one string to compare: all
+ * it says but its title, so what it opens, its thread and what it
+ * carries of its file.
+ */
+function shownOf(said: WantLook): string {
+	return JSON.stringify({ ...said, title: "" });
+}
+
 /** What is kept of `look` as it stands on the raising `lower` lowers. */
 function keptOf(look: Look, asking: { look: Look }, lower: () => void): Raised {
 	const thread = threadOf(look);
@@ -441,8 +454,11 @@ function keptOf(look: Look, asking: { look: Look }, lower: () => void): Raised {
  * rings for nothing, and a look beneath another stays beneath it. A
  * session that laid two looks again in other words, each over the
  * other, rang the person five times in twenty-two minutes for
- * nothing new to answer (14 December). A look that offers something
- * else is another ask, and is raised as one. Answers whether it was
+ * nothing new to answer (14 December). The raising's count is what
+ * holds a pick to the ask the person read, so it is kept only where
+ * the look opens the same thing, carries the same of its file and
+ * offers the same: its title and its lines alone are new. Any other
+ * look is another ask, and is raised as one. Answers whether it was
  * said so; a raising that no longer stands, and wants from before a
  * look could change in place, say nothing.
  */
@@ -452,17 +468,24 @@ function saidInPlace(
 	was: Raised,
 	carried: Carried | undefined,
 ): boolean {
-	if (was.offer !== offerOf(look) || wants.resay === undefined) return false;
+	const { asking } = was;
+	const same =
+		was.kind === look.kind &&
+		was.target === look.target &&
+		was.offer === offerOf(look);
+	if (!same || asking === undefined || wants.resay === undefined) return false;
 	const now = lookSaid(look, carried);
-	const stood = wants.relook?.(was.lower, (said) =>
-		JSON.stringify(said) === JSON.stringify(now) ? said : now,
-	);
-	if (stood !== true) return false;
+	let shown = false;
+	const stood = wants.relook?.(was.lower, (said) => {
+		shown = shownOf(said) === shownOf(now);
+		return shown && said.title !== now.title ? now : said;
+	});
+	if (stood !== true || !shown) return false;
 	wants.resay(was.lower, `${LOOK_SAID}${look.title}`, askedOf(look));
 	// Its answer is told of the look as it reads now, and ends that one.
-	was.asking.look = look;
+	asking.look = look;
 	const all = raisedOn(wants);
-	all[all.indexOf(was)] = keptOf(look, was.asking, was.lower);
+	all[all.indexOf(was)] = keptOf(look, asking, was.lower);
 	return true;
 }
 
@@ -521,7 +544,7 @@ function raisedAnew(
 	since: Date,
 ): () => void {
 	const asked = () =>
-		raisedOn(wants).find((one) => one.lower === lower)?.asking.look ?? look;
+		raisedOn(wants).find((one) => one.lower === lower)?.asking?.look ?? look;
 	// Taken only once the person answers, long after the raise returned.
 	const lower: () => void = wants.raise(
 		"approval",
