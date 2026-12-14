@@ -430,6 +430,38 @@ async fn one_held_back_that_left_and_is_back_as_lines_free_is_said_before_fresh_
     );
 }
 
+// A why's turn is counted from when that way was held back, the way
+// its session's mission fails now, and from nothing else kept of its
+// session. Gull is held back for one way, wren a minute later for
+// another, and a minute later still gull fails as wren does, which
+// is held back too. Once lines are free wren's why is said first,
+// held back a minute before gull's of that way, though gull sorts
+// first, was held back first and is owed a way it fails no more.
+#[tokio::test]
+async fn a_whys_turn_is_counted_from_when_the_way_its_mission_fails_now_was_held_back() {
+    tokio::time::pause();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = spent(dir.path(), &store);
+    tokio::time::advance(MINUTE).await;
+    stands(&store, "gull", &two_keys());
+    let counted = [held_back(1)];
+    assert_eq!(judged(&skiff), counted, "gull fails a minute on: held back");
+    tokio::time::advance(MINUTE).await;
+    stands(&store, "wren", &by_a_person());
+    assert_eq!(judged(&skiff), [""; 0], "wren fails another way: held back");
+    tokio::time::advance(MINUTE).await;
+    stands(&store, "gull", &by_a_person());
+    assert_eq!(judged(&skiff), [""; 0], "gull fails as wren does: held too");
+    tokio::time::advance(MINUTE * 7).await;
+    assert_eq!(
+        judged(&skiff),
+        [line_of("wren", BY), line_of("gull", BY)],
+        "ten minutes from the first lines wren's why is said before gull's, the way gull \
+         fails now held back a minute after it"
+    );
+}
+
 // Of two whys held back at one instant the one whose session's id
 // sorts first is said first, in whatever order their presences were
 // read. Two sessions are laid as the store a node runs on reads
