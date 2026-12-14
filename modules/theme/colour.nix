@@ -245,9 +245,10 @@ let
       selected = mix (builtins.fromJSON cfg.floating.selection) cfg.colours.selection cfg.colours.deepest;
       through = behind: mix (1 - opacity) behind.colour cfg.terminal.background;
       inherit (import ./behind.nix) lightest darkest;
-      # With no picture the page stays whole, and one more than whole is
-      # refused by name below, where mixing it would only fail.
-      pictures = lib.optionals (cfg.wallpaper.desktop != null && opacity <= 1) [
+      # With no picture, or at 1, the page is whole and nothing comes
+      # through it, and one more than whole is refused by name below, where
+      # mixing it would only fail.
+      pictures = lib.optionals (cfg.wallpaper.desktop != null && opacity < 1) [
         lightest
         darkest
       ];

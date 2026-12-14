@@ -412,6 +412,13 @@ in
         };
       };
       tooWhole = refusedOf { window.opacity = "1.5"; };
+      # Words that pass 4.5:1 on the page and are Lc 67.6 there are held
+      # through a page that clears, and aren't through one that's whole.
+      clearAndDim = refusedOf { terminal.foreground = "#C1C497"; };
+      wholeAndDim = refusedOf {
+        window.opacity = "1";
+        terminal.foreground = "#C1C497";
+      };
       words = "terminal foreground on a page";
       faint = refused { muted = "#53685B"; };
       dim = refused { text = "#C1C497"; };
@@ -425,7 +432,7 @@ in
       faintAlert = refused { alert = "#FF5345"; };
       faintWarning = refused { warning = "#FF5345"; };
     in
-    holds "a-faint-theme-is-refused" "A theme with text too faint to read wasn't refused." (
+    holds "a-faint-theme-is-refused" "A faint theme wasn't refused, or one that reads was." (
       contrast.show (contrast.ratio "#000000" "#ffffff") == "21.00"
       && contrast.show (contrast.ratio "#777777" "#ffffff") == "4.47"
       && lib.any (lib.hasInfix "muted on background: 2.90:1") faint
@@ -441,7 +448,10 @@ in
       && lib.any (lib.hasInfix "warning on a selected row: Lc 39.2, under 45") faintWarning
       && lib.any (lib.hasInfix "${words} letting white through: Lc 74.9, under 75") tooClear
       && !lib.any (lib.hasInfix "letting black through") tooClear
-      && lib.any (lib.hasInfix "window.opacity\nsays, 0.9 here: nearer 1 it clears less") tooClear
+      && lib.any (lib.hasInfix "says, 0.9 here: nearer 1 it clears less") tooClear
+      && !lib.any (lib.hasInfix "nearer 1") dim
+      && lib.any (lib.hasInfix "${words} letting white through") clearAndDim
+      && wholeAndDim == [ ]
       && clearOverNothing == [ ]
       && lib.any (lib.hasInfix "${words} letting black through") clearAndLight
       && !lib.any (lib.hasInfix "letting white through") clearAndLight
@@ -509,7 +519,11 @@ in
     in
     pkgs.runCommandLocal "a-theme-changes-everything" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
       test ${lib.escapeShellArg home.jitsusama.theme.colours.background} = '#FFFCF0'
-      grep -qx 'background_opacity 1' ${home.xdg.configFile."kitty/theme.conf".source}
+      if ! grep -qx 'background_opacity 1' ${home.xdg.configFile."kitty/theme.conf".source}; then
+        echo "Flexoki Light, with no picture behind the desktop, doesn't keep its terminal's"
+        echo "page whole; if it has gained a picture, this wants a theme without one."
+        exit 1
+      fi
       $BASH ${./a-theme-changes-everything-test.sh} ${./a-theme-changes-everything.sh} ${colours}
       $BASH ${./a-theme-changes-everything.sh} ${colours} \
         ${home.home-files}/ ${home.home.sessionVariables.GLAMOUR_STYLE}
