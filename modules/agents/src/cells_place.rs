@@ -127,6 +127,9 @@ fn counts(tally: &Tally, realm: &Realm) -> Vec<Value> {
                 "key": ready::key(PLACE, &format!("count:{}", stands.id())),
                 "place": PLACE,
                 "kind": "count",
+                // The standing's own word, so what he typed for it
+                // before («Working», «Parked») still finds its row.
+                "thing": format!("agents:standing:{}", stands.id()),
                 "name": words.names.word(&format!("standing:{}", stands.id())),
                 "depth": 0,
                 "glyph": words.part_glyphs.word("cells"),
@@ -197,10 +200,17 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     cell_row::in_order(&mut needing, realm);
     let beyond = needing.len().saturating_sub(NEED_MOST);
     needing.truncate(NEED_MOST);
-    let lately = realm
-        .desk
-        .lately(realm.now_ms)
-        .filter_map(|(address, _)| realm.cell(address))
+    // Those holding an answer he hasn't read lead those he was with,
+    // the newest answer first: a Talk puts its cell here, so an answer
+    // is always one step from the top.
+    let answered = realm
+        .unread_all()
+        .into_iter()
+        .map(|one| one.address.as_str());
+    let was_with = realm.desk.lately(realm.now_ms).map(|(address, _)| address);
+    let lately = answered
+        .chain(was_with)
+        .filter_map(|address| realm.cell(address))
         .filter(|cell| cell.stands.lives());
     let mut shown: HashSet<&str> = HashSet::new();
     let mut rows: Vec<Value> = Vec::new();
@@ -252,6 +262,37 @@ mod tests {
     }
 
     #[test]
+    fn only_a_cell_that_listens_in_reach_is_offered_park() {
+        let mut quiet = 0;
+        for stands in crate::standing::STANDINGS {
+            let place = super::lens(stands);
+            for (key, record) in contract::made(&place, &[]) {
+                let row = &record["row"];
+                if row["kind"] != "cell" {
+                    continue;
+                }
+                let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+                    .filter_map(|act| act["key"].as_str())
+                    .collect();
+                let park = acts.iter().position(|key| *key == "verb:agent:park");
+                let listens = row["held"]["standing"] == "quiet";
+                assert_eq!(park.is_some(), listens, "{key} offers {acts:?}");
+                let Some(park) = park else { continue };
+                quiet += 1;
+                assert_eq!(
+                    (acts[park - 1], &row["acts"][park]["ask"]),
+                    (
+                        "verb:agent:pause",
+                        &serde_json::json!({"ask": "park", "address": row["held"]["address"]})
+                    ),
+                    "{key} offers it after Pause, asking the daemon to park that cell"
+                );
+            }
+        }
+        assert!(quiet > 0, "the contract's realm holds a cell that listens");
+    }
+
+    #[test]
     fn those_at_the_top_that_lead_are_this_machines_whatever_needs_him() {
         // Five say they stand at the top: two elsewhere, one of them
         // needing him, and three here, the void among them at rest.
@@ -279,11 +320,12 @@ mod tests {
         assert_eq!(
             listed,
             [
-                "REEF01", "LAMP01", "CHAN01", "VOID01", "TIDE01", "SKIF01", "REEF02", "KELP01"
+                "REEF01", "LAMP01", "CHAN01", "VOID01", "TIDE01", "KELP01", "SKIF01", "REEF02"
             ],
             "after those that need him, the three at the top on this machine lead his \
              stars by the name each stands as (one of them said already, needing him), \
-             and one elsewhere is listed only where he was with it"
+             and one elsewhere is listed only where he was with it, first among those \
+             while it holds an answer he hasn't read"
         );
     }
 }

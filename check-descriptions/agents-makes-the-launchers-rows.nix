@@ -73,16 +73,24 @@
   each found cell's row, by its name before what names it before what it works on, its
   late answer dropped once its asker gave up; and the top of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
-  nothing reads yet, which say so and keep their rows,
+  nothing reads yet, which say so and keep their rows, a part's drawer served only
+  where it says more than its row, Home's row counting the answers he hasn't read
+  ahead of all else,
   with no amount said in any place while the screen is shared, and a node that doesn't
   answer said beside every headline and leading Home's row; and a cell's page is made as
   the contract writes it, with the same parts and figures whatever its cell has to say,
   and none for a cell the realm doesn't hold nor by another spelling of its address,
   twelve of the networks holding it listed and the rest folded to a place of their own,
   those it started listed likewise under a heading of their own, the most urgent first,
-  and a quest of no id's shape copied, stepped in to and reopened nowhere; the
+  and a quest of no id's shape copied, stepped in to and reopened nowhere, its
+  drawer leading with what he asked and its answer and naming one unread to read,
+  which its row says first until he has; only a cell that listens in reach is
+  offered Park, after Pause, and a park steers the node with when it was asked and
+  nothing more; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
-  lead with the sessions to reopen, each holding what it's reopened from, and the
+  lead with the sessions to reopen, each holding what it's reopened from, Reopen
+  Them All saying how many it can and why not the rest where a folder is gone, an
+  ended cell saying when it closed and where it ran, and the
   costliest come first with what each spent, as the heaviest do with what each holds of
   its machine, which a cell's page says too where its hold was read, those two alone
   asking for the holds; and at a thousand cells and at five thousand the top is still

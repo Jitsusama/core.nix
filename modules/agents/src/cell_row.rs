@@ -26,7 +26,7 @@ use crate::standing::{self, Standing, Stands, Stuck};
 /// Every act a cell's row may offer, in the order every kind keeps: its
 /// ask, then what leaves it as it is, what marks it, what holds it, and
 /// what ends it last.
-const IN_ORDER: [&str; 13] = [
+const IN_ORDER: [&str; 14] = [
     "answer",
     "switch",
     "talk",
@@ -36,6 +36,7 @@ const IN_ORDER: [&str; 13] = [
     "map",
     "pause",
     "resume",
+    "park",
     "wake",
     "carry",
     "stop",
@@ -44,8 +45,8 @@ const IN_ORDER: [&str; 13] = [
 
 /// The acts that must reach a cell's machine, which one out of reach
 /// isn't offered.
-const REACH: [&str; 8] = [
-    "answer", "switch", "talk", "pause", "resume", "wake", "carry", "stop",
+const REACH: [&str; 9] = [
+    "answer", "switch", "talk", "pause", "resume", "park", "wake", "carry", "stop",
 ];
 
 /// The most letters of a quest's id that is taken for one: an id is a
@@ -78,7 +79,8 @@ pub fn page(address: &str) -> String {
 }
 
 /// When a cell came to stand as it does, in milliseconds: when it asked,
-/// when it stuck, when its turn began, when it went out of reach, else
+/// when it stuck, when its turn began, when it went out of reach, when
+/// it ended, else
 /// when it last went from a turn to none or back. None where its record
 /// says no such time, and never one ahead of the realm's moment, which
 /// a machine out of reach may say for a day.
@@ -96,9 +98,10 @@ pub fn since(cell: &Cell, realm: &Realm) -> Option<i64> {
             .get("unreachable_since")
             .and_then(clock::ms_of)
             .or_else(|| said("/unreachableSince")),
-        Standing::Ended => i64::try_from(session.changed())
-            .ok()
-            .filter(|at| *at > 0)
+        // When it closed where its record says so, as Recent read it,
+        // else when the node last heard it change.
+        Standing::Ended => (session.0.get("at").and_then(clock::ms_of))
+            .or_else(|| i64::try_from(session.changed()).ok().filter(|at| *at > 0))
             .or_else(changed),
         Standing::Paused | Standing::Quiet | Standing::Dormant => changed(),
     };
@@ -206,6 +209,11 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
                 Some(drawer::one_line(&drawer::step(detail))).filter(|step| !step.is_empty())
             })
             .unwrap_or_else(rests),
+        // Where it ran, as Recent's row of it said: nothing of what it
+        // did is his to act on, and where is what a reopening is of.
+        Standing::Ended => Some(crate::recent::note(session, title, &session.named().1))
+            .filter(|ran| !ran.is_empty())
+            .unwrap_or_else(rests),
         _ => rests(),
     }
 }
@@ -255,6 +263,9 @@ fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
         (Standing::Ended, _) => matches!(id, "details" | "more"),
         (Standing::Unreachable, _) if REACH.contains(&id) => false,
         (_, "favourite") => cell.session.at_top().is_none(),
+        // Only one that listens is parked: one busy would lose its
+        // turn, and one paused or parked already has no turn to end.
+        (_, "park") => cell.stands == Standing::Quiet,
         (Standing::Needs, "answer") | (_, "switch" | "details" | "more") => true,
         _ => old.acts.contains(&id),
     };
@@ -306,8 +317,23 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     if let Some(wrong) = cell.stands.hue().filter(|hue| *hue != "muted") {
         stands["hue"] = json!(wrong);
     }
-    let lasted = since(cell, realm).map(|at| time::at(at, Form::Lasted));
-    let side: Vec<Value> = std::iter::once(stands).chain(lasted).collect();
+    // One ended says when it ended, a moment the shell words as Recent
+    // did; any other how long it has stood as it does.
+    let form = if cell.stands == Standing::Ended {
+        Form::Moment
+    } else {
+        Form::Lasted
+    };
+    let lasted = since(cell, realm).map(|at| time::at(at, form));
+    // An answer he hasn't read leads, as today's row of it says first,
+    // wherever the cell is listed: it is his to read.
+    let answered = realm
+        .unread(address)
+        .map(|_| json!({"said": words.agents.word("answered"), "keep": 3}));
+    let side: Vec<Value> = (answered.into_iter())
+        .chain(std::iter::once(stands))
+        .chain(lasted)
+        .collect();
     let needs = cell.stands == Standing::Needs;
     let wears = if needs {
         Stands::Needs

@@ -767,6 +767,26 @@
       }
     }
   },
+  "talk": {
+    "KELP01/talk-1797249000000": {
+      "kind": "talk",
+      "address": "KELP01",
+      "id": "talk-1797249000000",
+      "lines": [
+        {
+          "stage": "delivered",
+          "from": "joel",
+          "at": "2026-12-14T11:50:00.000Z",
+          "text": "is the kelp bed charted?"
+        },
+        {
+          "stage": "replied",
+          "at": "2026-12-14T11:52:00.000Z",
+          "text": "Yes, to the north mark."
+        }
+      ]
+    }
+  },
   "job": {
     "j-beacon": {
       "state": "waiting",
