@@ -17,8 +17,9 @@ fn a_pipe_where_the_table_stands_is_silent_and_is_never_waited_on() {
     let file = folder.path().join("stimuli.json");
     crate::stand_in::piped::lay(&file);
     fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it is its own");
-    let came =
-        crate::stand_in::piped::read_apart(&file, |file| Table::read(Some(file), &declarers()));
+    let came = crate::stand_in::piped::read_apart(&file, |file| {
+        Table::read(Some(file), &declarers(), "kestrel")
+    });
     let why = format!(
         "every source is silent, since {} isn't taken: it isn't a plain file",
         file.display()

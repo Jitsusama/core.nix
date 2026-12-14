@@ -440,7 +440,7 @@ fn is_program(name: &str) -> bool {
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
 /// dots and dashes, never starting with a dash.
-fn is_machine(name: &str) -> bool {
+pub(crate) fn is_machine(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('-')
         && name
