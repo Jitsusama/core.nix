@@ -5,14 +5,15 @@ pragma ComponentBehavior: Bound
 // as two that run would lay them, and a program standing in for `ostiole
 // --to PID ADDRESS` (tests/stand-ins/ostiole-asked.sh), which ends as the
 // cell's name says: 0 for one it shows, 69 where none answered, 77 where
-// it refused, and 64 for any ask but one of the ostiole used last or of
+// it refused, never for one named so, and 64 for any ask but one of the ostiole used last or of
 // one whose file says it is on that cell. A cell with a window of its own
 // on this desk is raised there; else the ostiole already on it, asked as
 // any is since a file outlives an ostiole killed outright, or the one used
 // last is turned to it and raised; else a cell this desk holds opens its
 // own window, and one that runs on another machine a new ostiole, or its
-// bare join where no Ostiole is installed. A cell with no window to open
-// is refused as it's pressed, no ostiole asked. It exits 0 once that
+// bare join where no Ostiole is installed. An ostiole that never answers
+// is waited for only so long. A cell with no window to open is refused
+// as it's pressed, no ostiole asked. It exits 0 once that
 // holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
@@ -65,6 +66,7 @@ ShellRoot {
             GoToCases.held(here, "s-held", "HELDNONE"),
             GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
             GoToCases.away(here, "s-away", "AWAYNONE"),
+            GoToCases.held(here, "s-hung", "HUNGNEVER"),
             GoToCases.held(here, "s-untied", "UNTIEDSHOWN"),
             GoToCases.away(here, "s-bare", "BARESHOWN"),
             Object.assign(GoToCases.away(here, "s-wordless", "WORDLESS"), { attach: [] }),
@@ -138,6 +140,17 @@ ShellRoot {
             ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
                 && spawned[0].endsWith(` ${root.entry.join(" ")} -- AWAYNONE`)
                 && Sessions.aPortalsName(opened[0]) && raised.length === 0 },
+        // No step after this one asks an ostiole, so the short patience it sets cuts
+        // no other ask short.
+        { address: "HUNGNEVER", path: "a cell held here whose ostiole never answers",
+            sets: () => {
+                Sessions.ostiolePatience = 1000;
+            },
+            twice: true,
+            ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
+                && spawned[0].includes(`/pi-sessions/kitty.sock ${opened[0]} `)
+                && !spawned[0].includes(root.entry[0]) && raised.length === 0
+                && Sessions.ostioleTurning === "" },
         { address: "UNTIEDSHOWN", path: "a cell held here with no ostiole in any window listed",
             sets: () => root.keep([root.terminals[2]]),
             ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
@@ -253,7 +266,8 @@ ShellRoot {
             }
             const one = steps[step];
             if (!ended(one)) {
-                // An ostiole is given its five seconds and no more.
+                // Every end here comes of a stand-in that answers at once, or of a
+                // patience the step set short.
                 Expect.expect(`${one.path} ended as Go To ends it`, Date.now() - pressed.at < 10000,
                     said());
                 return;

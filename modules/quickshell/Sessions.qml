@@ -5240,8 +5240,35 @@ Singleton {
     // ostiole could be in, so a press there is answered at once as it was.
     // One asked is still going until it ends, and a second press on that
     // cell meanwhile asks nothing again.
-    property var asksOstiole: (command, then) => ostioleAsk.createObject(root,
-        { command: command, then: then })
+    property var asksOstiole: (command, then) => {
+        const ask = ostioleAsk.createObject(root, { command: command, then: then });
+        ostioleLapse.createObject(root, { ask: ask });
+        return ask;
+    }
+    // How long an ask of an ostiole is waited for. Its program bounds each
+    // of its own steps at fifteen seconds (modules/portal/src/main.rs), so
+    // this ends only one that never would: until it ended, every later Go
+    // To on its cell answered as one still turning and did nothing (a
+    // council, 2026-12-14).
+    property int ostiolePatience: 20000
+    Component {
+        id: ostioleLapse
+
+        Timer {
+            id: lapse
+
+            // The ask, gone once it was answered.
+            required property var ask
+
+            running: true
+            interval: root.ostiolePatience
+            onTriggered: {
+                if (lapse.ask)
+                    lapse.ask.lapsed();
+                lapse.destroy();
+            }
+        }
+    }
     Component {
         id: ostioleAsk
 
@@ -5255,6 +5282,17 @@ Singleton {
             // Quickshell says them in either order.
             property var code: null
             property var said: null
+
+            // Waited for long enough: it is told as one that never started
+            // and its program is ended.
+            function lapsed() {
+                if (told)
+                    return;
+                code = -1;
+                said = said ?? "";
+                running = false;
+                settle();
+            }
 
             function settle() {
                 if (told || code === null || said === null)
@@ -5289,9 +5327,13 @@ Singleton {
     // Each ostiole's file under the runtime folder, as «PID KITTY CELL», a
     // line each. Only a plain file is read, through no link and never past
     // its first line: a pipe laid under such a name is waited on by this
-    // process alone, never by the shell (HBZALA, 2026-12-11).
-    readonly property var ostiolesListed: ["sh", "-c", 'for f in "$1"/[0-9]*; do '
-        + '[ -f "$f" ] && [ ! -L "$f" ] && echo "${f##*/} $(head -c 64 "$f" | head -n 1)"; '
+    // process alone, never by the shell (HBZALA, 2026-12-11). Each read is
+    // given two seconds: a name swapped for a pipe between the test and the
+    // read held this process for ever, and with it every later Go To on the
+    // cell it was asked for, which answered as one still turning (a council,
+    // 2026-12-14).
+    readonly property var ostiolesListed: ["sh", "-c", 'for f in "$1"/[0-9]*; do [ -f "$f" ] '
+        + '&& [ ! -L "$f" ] && echo "${f##*/} $(timeout 2 head -c 64 "$f" | head -n 1)"; '
         + 'done', "sh", `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/open`]
     // The desk's windows as Ostioles reads them, each with the cell the
     // launcher opened an ostiole on in it and when it was last used.
