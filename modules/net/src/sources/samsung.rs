@@ -42,8 +42,9 @@ pub type Answer = String;
 
 /// What a box did when asked this minute. A TV asleep says nothing, so
 /// only a reply that isn't a TV's page (an error, a redirect or more than
-/// a TV says), or a TV's page that doesn't give the hardware address of
-/// a TV heard as itself (`read`), counts as it answering as something
+/// a TV says), a TV's page that doesn't give the hardware address of a
+/// TV heard as itself (`read`), or any page not giving it while this
+/// machine is away (`Elsewhere`), counts as it answering as something
 /// else.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply {
@@ -51,6 +52,10 @@ pub enum Reply {
     Page(Answer),
     /// It answered, but with no page: why.
     Refused(String),
+    /// It answered while this machine was away, with a page not giving
+    /// the hardware address eero lists its box by, so whatever answered
+    /// is a stranger's, whether or not it's a TV.
+    Elsewhere,
     /// It didn't answer: why.
     Silent(String),
 }
@@ -102,18 +107,20 @@ pub fn answered_by(answer: &str, mac: &str) -> bool {
     })
 }
 
-/// While the last record took this machine as away, refuses each page in
-/// `asked` that doesn't give the hardware address eero lists its box by,
-/// so a box at a TV's address on another network is never taken for a
-/// TV, heard as itself before or not.
-pub fn while_away(asked: &mut [Asked]) {
+/// What a box at a TV's address is said as while this machine is away
+/// and the box doesn't give the TV's own hardware address.
+const ELSEWHERE: &str = "what answers at its address isn't it, as this machine is away";
+
+/// While this machine is away, refuses each page in `asked` that doesn't
+/// give the hardware address eero lists its box by, so a box at a TV's
+/// address on another network is never taken for a TV, heard as itself
+/// before or not. A page that does give it is the TV's own, and stands.
+fn while_away(asked: &mut [Asked]) {
     for one in asked {
         if let Reply::Page(page) = &one.reply
             && !answered_by(page, &one.mac)
         {
-            one.reply = Reply::Refused(
-                "what answers at its address isn't it, as this machine is away".to_owned(),
-            );
+            one.reply = Reply::Elsewhere;
         }
     }
 }
@@ -200,10 +207,14 @@ pub fn listed(eero: &Value) -> Vec<(String, String)> {
 /// so it is said silent, keeping its name and role for as long as eero
 /// lists it so.
 /// Through an outage of eero's cloud, its daemon keeps the last list it
-/// read, so the TVs on it are still asked.
+/// read, so the TVs on it are still asked. While this machine is `away`,
+/// whatever answers is met but never remembered, so nothing a round away
+/// hears is kept, and a page not giving eero's hardware address for its
+/// box is refused (`while_away`).
 pub fn ask<E>(
     tvs: &mut Heard,
     eero: &Result<Value, E>,
+    away: bool,
     mut read: impl FnMut(&str) -> Reply,
 ) -> Vec<Asked> {
     let Ok(eero) = eero else {
@@ -237,17 +248,26 @@ pub fn ask<E>(
             }),
         }
     }
-    asking
+    let mut asked: Vec<Asked> = asking
         .into_iter()
         .map(|(mac, address)| {
             let reply = read(&address);
+            let one = if away {
+                met(tvs, mac, reply)
+            } else {
+                remember(tvs, mac, reply)
+            };
             Asked {
                 address: Some(address),
-                ..remember(tvs, mac, reply)
+                ..one
             }
         })
         .chain(unaskable)
-        .collect()
+        .collect();
+    if away {
+        while_away(&mut asked);
+    }
+    asked
 }
 
 /// The hardware address of each device eero lists on, and the address
@@ -275,6 +295,12 @@ fn remember(heard: &mut Heard, mac: String, reply: Reply) -> Asked {
     {
         heard.insert(mac.clone(), said.clone());
     }
+    met(heard, mac, reply)
+}
+
+/// What `mac`'s box answered this minute, beside its last answer as a TV,
+/// keeping nothing of it.
+fn met(heard: &Heard, mac: String, reply: Reply) -> Asked {
     Asked {
         earlier: heard.get(&mac).cloned(),
         mac,
@@ -305,7 +331,7 @@ fn forget_unknown(heard: &mut Heard, eero: &Value) {
 /// own name and model, said as not answering as itself, so whatever
 /// holds its address can't rename it for the minute. One never heard as
 /// itself, as a cabled TV that gives only its Wi-Fi address, is taken as
-/// it answers, but while this machine is away (`while_away`).
+/// it answers, but while this machine is away (`Elsewhere`).
 pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
     let mut found = Vec::new();
     let mut answering = false;
@@ -323,6 +349,7 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
                 (heard, true)
             }
             Reply::Refused(why) => (Err(format!("its answer isn't a TV's: {why}")), true),
+            Reply::Elsewhere => (Err(ELSEWHERE.to_owned()), true),
             Reply::Silent(why) => (Err(why), false),
         };
         // A box that hasn't answered as a TV this minute is kept, saying

@@ -80,7 +80,12 @@ fn an_answer_not_about_the_app_asked_after_is_no_app() {
         r#"{"id":"1","name":"Net\u200bflix","running":false,"visible":false}"#,
         r#"{"id":"1","name":"\ufeffNetflix","running":false,"visible":false}"#,
         r#"{"id":"1","name":"\u3164","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"\u115f","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"\u1160","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"\uffa0","running":false,"visible":false}"#,
         r#"{"id":"1","name":"Net\udb40\udc41flix","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"Net\udb40\udc00flix","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"Net\udb40\udc7fflix","running":false,"visible":false}"#,
         r#"{"id":"1","name":"  ","running":false,"visible":false}"#,
         r#"{"id":"1","name":"No State"}"#,
         r#"{"code":404,"message":"Not found error.","status":404}"#,
@@ -645,6 +650,32 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
             line("is looked at again"),
         ],
         "a failing look isn't said once a cause, and again once it's looked at"
+    );
+}
+
+#[test]
+fn a_failed_look_at_a_tv_owning_to_no_app_spends_none_of_its_sweeps() {
+    let mut screens = Screens::default();
+    let none = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
+        Ok(Screen {
+            installed: Some(Vec::new()),
+            since_swept: 3,
+            ..Screen::default()
+        })
+    };
+    screens.look(&mut [on()], false, none);
+    let failing = |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err("timed out".to_owned()) };
+    screens.look(&mut [on()], false, failing);
+    // Counted, the look at 4 would be spent, and the TV not swept again
+    // until 8.
+    assert_eq!(
+        screens
+            .shown
+            .values()
+            .map(|last| last.since_swept)
+            .collect::<Vec<_>>(),
+        [3],
+        "a failed look at a TV owning to no app was counted toward its sweeps"
     );
 }
 
