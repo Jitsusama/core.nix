@@ -26011,9 +26011,9 @@ mod tests {
         assert!(said.is_empty(), "and said them at no look after: {said:?}");
     }
 
-    // On 5 December a held start seated QEST-20261115-FZ9MFJ on a room
-    // given it only to read, so nothing its session wrote of the record
-    // came home; the one gift that takes a worker's writing home was
+    // On 5 December a held start gave QEST-20261115-FZ9MFJ a session on a
+    // room given it only to read, so nothing its session wrote of the
+    // record came home; the one gift that takes a worker's writing home was
     // the carry's, which sent the handover whole with it then, 133
     // MB of one that day up the home line. A session's gift takes home what
     // the worker writes of the record and sends it what a reader is sent:
@@ -29095,8 +29095,8 @@ mod tests {
         );
     }
 
-    // HBZALA's row 512150c5, left by the change that seats a room for
-    // a carry: such a machine may ask by name any file of a scratch
+    // HBZALA's row 512150c5, left by the change that gives a room a session
+    // for a carry: such a machine may ask by name any file of a scratch
     // folder the quest shares, and the look for one naming a secret
     // was made once, as the session was given, and of the handover alone.
     #[test]
@@ -29153,10 +29153,10 @@ mod tests {
             "a seat a person gave is sent what they shared, as it was before"
         );
 
-        // Unpinned by the change that made the mark: a machine seated
-        // as one that began the quest too writes its record home and
-        // is answered no gate. By hand: with such a session answered its
-        // gates, this leg fails.
+        // Unpinned by the change that made the mark: a machine given a
+        // session as one that began the quest too writes its record home
+        // and is answered no gate. By hand: with such a session answered
+        // its gates, this leg fails.
         let osprey = Machine::new("osprey");
         skiff.places.begun_beside("osprey", QUEST).expect("marked");
         skiff

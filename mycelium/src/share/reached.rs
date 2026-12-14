@@ -1809,7 +1809,7 @@ mod tests {
         );
     }
 
-    // 2FPL2P and PUR3W9 cf621dee, Fri 4 Dec: three sessions seated on a new
+    // 2FPL2P and PUR3W9 cf621dee, Fri 4 Dec: three sessions on a new
     // room read "not-shared within 30 s" while its node was only slow to
     // say, whatever `--within` their waits were told. A wait told longer
     // than the usual gives a linked node the whole of it.
