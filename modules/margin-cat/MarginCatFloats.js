@@ -223,8 +223,8 @@ function drops(way, cols, at) {
 }
 
 // Down to `to`, from where it's drawn: from over the screen's top, the
-// screen draws it at its top (MarginCatScreen.qml, which clamps its y at
-// 0), where it hung in its falling drawing till its fall reached it. A
+// screen draws it at its top (MarginCatScreen.qml, which holds its y to
+// 0 but in a leap), where it hung falling till its fall reached it. A
 // fall wholly over the top shows nothing, so it's at `to` at once.
 function falls(way, to) {
     if (way.y < 0 && to.y > way.y) {
@@ -426,8 +426,8 @@ function stepOff(way, x, y, at) {
 // Whether a leap's apex, `rises` cells (RISES, or a hop's half) over the
 // higher end of its first leap (to `first`, a cell under its landing
 // onto a floating window's top), is above the screen's top, where the
-// screen draws the cat no higher than its top (MarginCatScreen.qml,
-// which clamps its y at 0).
+// screen draws the cat no higher than its top, or in a leap than its
+// drawing is clear (MarginCatScreen.qml), so such a leap is still walked.
 function cramped(way, first, rises, at) {
     return Math.min(way.y, first.y) - rises * at.cell < -1e-6;
 }
