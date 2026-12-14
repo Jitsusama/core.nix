@@ -43,6 +43,7 @@
   "ForYouHolds.qml" = [
     "Hearing.js"
     "launcher/ForYouAsks.js"
+    "launcher/ForYouCells.js"
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
