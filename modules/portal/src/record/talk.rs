@@ -74,6 +74,13 @@ pub enum Part {
         tokens: Option<u64>,
         summary: String,
     },
+    /// A command he ran himself at pi's line, and what it ended
+    /// with where pi kept that.
+    Ran { command: String, code: Option<i64> },
+    /// That a turn of the model's ended before it was done:
+    /// stopped, or `failed` by its provider, and what pi said of
+    /// it, which is nothing where the log kept none.
+    Halted { failed: bool, said: String },
 }
 
 impl Entry {
@@ -102,8 +109,9 @@ impl Entry {
 }
 
 /// What an entry holds: nothing unless it is something said to the
-/// session, something its model said, what a tool printed or a
-/// summary the model was given in place of the talk.
+/// session, something its model said, what a tool printed, a
+/// command he ran himself or a summary the model was given in
+/// place of the talk.
 fn held(entry: &Value) -> Vec<Part> {
     let message = &entry["message"];
     let said = |part: fn(String) -> Part, text: String| {
@@ -119,7 +127,18 @@ fn held(entry: &Value) -> Vec<Part> {
                 said(Part::Heard, text)
             }
         }
-        (Some("message"), Some("assistant")) => answered(&message["content"]),
+        (Some("message"), Some("assistant")) => {
+            let said = answered(&message["content"]).into_iter();
+            said.chain(halted(message)).collect()
+        }
+        // What he ran printed to his screen, and a page never
+        // showed what a command printed: a node says none of it.
+        (Some("message"), Some("bashExecution")) => {
+            let command = word(&message["command"]);
+            let code = message["exitCode"].as_i64();
+            let ran = (!command.trim().is_empty()).then_some(Part::Ran { command, code });
+            ran.into_iter().collect()
+        }
         (Some("message"), Some("toolResult")) => vec![Part::Result {
             tool: word(&message["toolName"]),
             call: word(&message["toolCallId"]),
@@ -137,6 +156,19 @@ fn held(entry: &Value) -> Vec<Part> {
         }],
         _ => Vec::new(),
     }
+}
+
+/// How a turn of the model's ended, where it didn't end itself: pi
+/// keeps why each stopped, and of one that was stopped or failed
+/// what it said of that, which its screen says under the turn.
+fn halted(message: &Value) -> Option<Part> {
+    let failed = match message["stopReason"].as_str()? {
+        "aborted" => false,
+        "error" => true,
+        _ => return None,
+    };
+    let said = word(&message["errorMessage"]);
+    Some(Part::Halted { failed, said })
 }
 
 /// A word of the log's, or none where it keeps something else.
@@ -331,6 +363,49 @@ mod tests {
         assert_eq!(parts(whole), summary(Some(398_013), "## Goal"));
         let short = summed(Value::Null, Value::Null);
         assert_eq!(parts(short), summary(None, ""), "one said short");
+    }
+
+    #[test]
+    fn a_command_he_ran_and_how_a_turn_ended_early_are_parts_of_their_own() {
+        let parts = |message: Value| {
+            entry(&json!({"type": "message", "id": "e1",
+            "message": message}))
+            .parts
+        };
+        let ran = |code: Value| {
+            json!({"role": "bashExecution", "command": "make gate",
+                "output": "ok", "exitCode": code})
+        };
+        let command = "make gate".to_owned();
+        let held = |code| {
+            [Part::Ran {
+                command: command.clone(),
+                code,
+            }]
+        };
+        assert_eq!(parts(ran(json!(2))), held(Some(2)), "what it ended with");
+        assert_eq!(parts(ran(Value::Null)), held(None), "one that kept no end");
+        let blank = json!({"role": "bashExecution", "command": "\n"});
+        assert_eq!(parts(blank), [], "nothing ran");
+        let turn = |ended: &str| {
+            json!({"role": "assistant", "stopReason": ended,
+                "errorMessage": "Operation aborted",
+                "content": [{"type": "text", "text": "I run the"}]})
+        };
+        let wrote = Part::Model("I run the".to_owned());
+        let said = "Operation aborted".to_owned();
+        let halted = |failed| Part::Halted {
+            failed,
+            said: said.clone(),
+        };
+        let stopped = [wrote.clone(), halted(false)];
+        assert_eq!(parts(turn("aborted")), stopped, "after what it wrote");
+        assert_eq!(
+            parts(turn("error")),
+            [wrote.clone(), halted(true)],
+            "failed"
+        );
+        assert_eq!(parts(turn("stop")), [wrote], "one that ended itself");
     }
 
     #[test]
