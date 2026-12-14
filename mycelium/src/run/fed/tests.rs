@@ -745,14 +745,14 @@ async fn pieces_a_command_never_read_are_counted_as_its_step_takes_them() {
     let feeding = tokio::spawn(feed(input, pieces));
     let whole = input_of(3 * PIECE);
     for piece in whole.chunks(PIECE) {
-        let went = feeder.send(Some(piece.to_vec())).await;
+        let went = tokio::time::timeout(PATIENCE, feeder.send(Some(piece.to_vec()))).await;
         assert!(
-            went.is_ok(),
-            "the step takes a piece the command never reads"
+            matches!(went, Ok(Ok(()))),
+            "wanted the step to take a piece the command never reads: {went:?}"
         );
     }
-    let end = feeder.send(None).await;
-    assert!(end.is_ok(), "and the end of them");
+    let end = tokio::time::timeout(PATIENCE, feeder.send(None)).await;
+    assert!(matches!(end, Ok(Ok(()))), "and the end of them: {end:?}");
     let fed = tokio::time::timeout(PATIENCE, feeding)
         .await
         .expect("the feeding ends once its input ended")
