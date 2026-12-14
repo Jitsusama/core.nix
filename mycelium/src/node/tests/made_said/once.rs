@@ -147,7 +147,7 @@ async fn a_start_said_of_a_make_this_node_is_itself_starting_dials_nothing_more(
     let tern = make_of("tern", "ASKER1");
     shared.unbook(&tern);
     let (answers, asking) = watch::channel(None);
-    (shared.lock().starting_again).insert("tern".to_owned(), asking);
+    asking_begun(&shared, &tern, asking);
     let unanswered = maker_says(&shared, ("tern-place", "started", BY), "").await;
     assert_eq!(
         unanswered,
@@ -449,5 +449,81 @@ async fn a_make_linked_once_more_is_not_said_to_wait_for_the_nodes_next_start() 
         crate::lines::said_holding("tern isn't dialled again until the node starts again"),
         Vec::<String>::new(),
         "and doesn't say it waits for the node's next start"
+    );
+}
+
+/// A node on skiff whose provider starts a machine well, what it
+/// sends to be dialled, and osprey's make, which its book holds
+/// standing and its provider stopped.
+fn skiff_and_stopped_osprey(dir: &Path) -> (Shared<Memory>, Dialled, Made) {
+    let (skiff, dials) = skiff_with_osprey_stopped(dir, "exit 0");
+    let standing = skiff.book.standing().expect("the book reads").made;
+    let osprey = standing.first().expect("osprey's make stands").clone();
+    (skiff, dials, osprey)
+}
+
+/// Whether `skiff`'s asking of `osprey`'s provider to start it,
+/// begun here, ended well.
+async fn started_again_well(skiff: &Shared<Memory>, osprey: &Made) -> bool {
+    let provider = osprey.provider.clone();
+    let mut asked = skiff.started_again(osprey, provider, "ASKER1".to_owned());
+    started_well(&mut asked).await
+}
+
+// What keeps a make linked unbooks it as it lets it go and then
+// waits on its provider, so an asking of this node's that ends well
+// meanwhile finds nothing keeping the make: it must dial none.
+#[tokio::test]
+async fn a_make_this_node_started_again_as_its_keeper_lets_it_go_is_dialled_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials, osprey) = skiff_and_stopped_osprey(dir.path());
+    skiff.keeper_leaves(&osprey, jiff::Timestamp::now(), &mut || ());
+    assert!(
+        started_again_well(&skiff, &osprey).await,
+        "its provider started it"
+    );
+    assert!(
+        sent_to_dial(&mut dials).is_empty(),
+        "nothing is dialled beside the release"
+    );
+    assert_eq!(
+        crate::lines::said_holding("osprey is being let go by this node, so it is dialled no more")
+            .len(),
+        1,
+        "and the log says why"
+    );
+}
+
+// A later make of the name booked at another place has the name, as
+// where its maker says a start of the older one: dialled, the older
+// make would take the booking from what keeps the later one linked.
+#[tokio::test]
+async fn a_make_this_node_started_again_under_a_later_one_of_its_name_is_dialled_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials, osprey) = skiff_and_stopped_osprey(dir.path());
+    let mut later = osprey.clone();
+    later.place = "osprey-later".to_owned();
+    skiff.book_for(&later);
+    assert!(
+        started_again_well(&skiff, &osprey).await,
+        "its provider started it"
+    );
+    assert!(
+        sent_to_dial(&mut dials).is_empty(),
+        "the name is the later make's, so the older is dialled no more"
+    );
+    assert_eq!(
+        crate::lines::said_holding(
+            "a later make of osprey is booked at another place, so the one this node \
+             started again is dialled no more"
+        )
+        .len(),
+        1,
+        "and the log says why"
+    );
+    assert_eq!(
+        starts_kept(&skiff),
+        0,
+        "with no start kept beside a keeper that isn't its own"
     );
 }

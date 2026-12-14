@@ -10,6 +10,7 @@
 
 use super::*;
 
+mod its_own;
 mod names;
 mod once;
 
@@ -80,6 +81,14 @@ fn record_of(shared: &Shared<Memory>, name: &str) -> facts::Machine {
 /// How many starts said beside a keeper `shared` keeps.
 fn starts_kept(shared: &Shared<Memory>) -> usize {
     shared.lock().makers.started.len()
+}
+
+/// Stands `asking` as an asking of this node's to have the provider
+/// of `made` start it again, as [`Shared::started_again`] begins
+/// one.
+fn asking_begun(shared: &Shared<Memory>, made: &Made, asking: StartedAgain) {
+    let mut inner = shared.lock();
+    (inner.starting_again).insert(made.machine.clone(), asking);
 }
 
 /// The places a node that asks [`LENDER`] says it sent to be dialled
