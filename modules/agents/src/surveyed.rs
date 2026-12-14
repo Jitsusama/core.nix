@@ -22,7 +22,7 @@ use crate::mycelium::Part;
 use crate::page::{self, Glance};
 use crate::ready::Made;
 use crate::realm::Realm;
-use crate::rent::Rent;
+use crate::rent::{self, Rent};
 use crate::session::Session;
 use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
 use crate::{
@@ -48,6 +48,19 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
         said.get("dollars")?.as_f64()?,
         said.get("estimated")?.as_bool()?,
     ))
+}
+
+/// How spend-watch's collection stands for a thing it says no figure
+/// of. Shared, nothing is said whatever was read. A collection that
+/// isn't there read no day, and neither did the one a watch on hold
+/// writes, which parses and holds no session: none said of either
+/// would be a figure made up, where the top's AI Spend says "…".
+fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
+    match spend {
+        _ if sharing => SpendSeen::Hidden,
+        Some(spend) if !rent::on_hold(spend) => SpendSeen::Read,
+        _ => SpendSeen::Unread,
+    }
 }
 
 /// The acts an orchestration's row keeps of its lead's: every one that
@@ -166,11 +179,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
         rent_lapsed: Rent::lapsed(spend, realm.now_ms),
-        spend_seen: match (&inputs.spend, inputs.sharing) {
-            (None, _) => SpendSeen::Unread,
-            (Some(_), true) => SpendSeen::Hidden,
-            (Some(_), false) => SpendSeen::Read,
-        },
+        spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
@@ -809,6 +818,48 @@ mod tests {
         assert!(
             !shared.contains('$'),
             "shared, none says an amount: {shared}"
+        );
+    }
+
+    #[test]
+    fn ai_spend_with_no_figure_says_none_only_of_a_day_spend_watch_read() {
+        // Harbour is Joel's own: a lent machine's rent has a word of
+        // its own to say where it is unread.
+        const PARTS: [&str; 2] = ["row:network/ties.reef02:spend", "row:machine/harbour:spend"];
+        let sides = |inputs: &crate::inputs::Inputs| {
+            let records = made(inputs, &["network/ties.reef02", "machine/harbour"]);
+            PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
+        };
+        // The collection as spend-watch writes it with nothing spent
+        // and no machine rented, and as one on hold writes it.
+        let quiet = json!({"today": "$0", "findings": []});
+        let on_hold = json!({"findings": [{"key": "held", "name": "Watch on hold"}]});
+        let unread = json!([{"said": "\u{2026}"}]);
+        let mut inputs = contract::inputs();
+        inputs.spend = Some(quiet);
+        assert_eq!(
+            sides(&inputs),
+            [json!([{"said": "none"}]), json!([{"said": "none"}])],
+            "read and saying no figure of them, they spent none"
+        );
+        inputs.spend = Some(on_hold);
+        assert_eq!(
+            sides(&inputs),
+            [unread.clone(), unread.clone()],
+            "a watch on hold read no day, so none would be a figure made up"
+        );
+        inputs.spend = None;
+        assert_eq!(
+            sides(&inputs),
+            [unread.clone(), unread],
+            "nor did one whose collection isn't there"
+        );
+        inputs.sharing = true;
+        assert_eq!(
+            sides(&inputs),
+            [json!([]), json!([])],
+            "shared, nothing is said whatever was read: unread is no amount, and still \
+             the row says as little there as it does read"
         );
     }
 

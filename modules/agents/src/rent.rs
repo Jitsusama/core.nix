@@ -131,8 +131,9 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 
 /// Whether `spend` is the collection a spend-watch on hold writes: its
 /// findings hold the one line keyed `held`
-/// (modules/spend-watch/src/collection.rs).
-fn on_hold(spend: &Value) -> bool {
+/// (modules/spend-watch/src/collection.rs). Such a one read no day, so
+/// what it leaves unsaid is unread, of rent and of spend alike.
+pub fn on_hold(spend: &Value) -> bool {
     let findings = spend["findings"].as_array();
     findings.is_some_and(|said| said.iter().any(|one| one["key"] == "held"))
 }
