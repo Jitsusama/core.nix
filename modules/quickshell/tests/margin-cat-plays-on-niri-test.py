@@ -4,10 +4,10 @@ modules/quickshell/checks/margin.nix runs this through pytest in tests/lib/neste
 account's whole shell, its cat counting Joel paused after 3 s with no keys and away after 8 s,
 and its scenes coming fifteen times sooner than its own rests, so each is seen in seconds.
 Which play comes at each level, how long each pose holds and where a wander goes are held in
-Qt's engine (modules/margin-cat/tests/margin-cat.qml); here, only that niri's idle timers and
-real columns reach it (its strolls while he types turned off, so a cat that keeps its seat
-as keys come can be counted on): a single pose held a moment while the keys come, which
-moves it none and draws a frame each way (a quiet play may come between, in poses no glance
+Qt's engine (modules/margin-cat/tests/margin-cat-scenes.qml); here, only that niri's idle
+timers and real columns reach it (its strolls while he types turned off, so a cat that keeps
+its seat as keys come can be counted on): a single pose held a moment while the keys come,
+which moves it none and draws a frame each way (a quiet play may come between, in poses no glance
 is), plays in place once they stop, and once they've been gone a while
 a hop that rises and lands where it sat, a wander along the margin that a key doesn't
 end, the cat walking back by itself, and a ball of yarn batted off and a pounce on

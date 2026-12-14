@@ -93,19 +93,19 @@ character to them"
 Joel, 2026-11-12: "mild movements when i'm active, increeeasing as I'm less
 engaged"
 
-- Held by `margin-cat.qml`: "while he types it's mild"
-- Held by `margin-cat.qml`: "ten seconds with no keys, a little more"
-- Held by `margin-cat.qml`: "a minute with none, livelier"
+- Held by `margin-cat-scenes.qml`: "while he types it's mild"
+- Held by `margin-cat-scenes.qml`: "ten seconds with no keys, a little more"
+- Held by `margin-cat-scenes.qml`: "a minute with none, livelier"
 
 ### Play Random, Gentle and Playful
 
 Joel, 2026-11-12 21:22: "I would like for it to play a bit more and not wait
 too long. it's play should be a bit random, gentle, but playful."
 
-- Held by `margin-cat.qml`: "a pause rests 3 to 8 s"
-- Held by `margin-cat.qml`: "a minute with no keys rests 2 to 5 s"
-- Held by `margin-cat.qml`: "never the same play twice running"
-- Held by `margin-cat.qml`: "each play short, under two and a half seconds"
+- Held by `margin-cat-scenes.qml`: "a pause rests 3 to 8 s"
+- Held by `margin-cat-scenes.qml`: "a minute with no keys rests 2 to 5 s"
+- Held by `margin-cat-scenes.qml`: "never the same play twice running"
+- Held by `margin-cat-scenes.qml`: "each play short, under two and a half seconds"
 
 ### Walk Between Workspaces as One Screen
 
@@ -405,8 +405,8 @@ Joel, 2026-11-11 22:55, by P9R1KI: "i think having something crawl around
 my screen in a way that is unobtrusive and cute is fun. i think making sure
 the way things look on screen is joyful but not distracting is fun."
 
-- Held by `margin-cat.qml`: "while he types it's mild"
-- Held by `margin-cat.qml`: "each play short, under two and a half seconds"
+- Held by `margin-cat-scenes.qml`: "while he types it's mild"
+- Held by `margin-cat-scenes.qml`: "each play short, under two and a half seconds"
 
 ### Never Skid
 
@@ -575,10 +575,10 @@ not frozen; and it reacts within a frame to what happens around it.
   a tail and ears that lag and settle as springs.
 - Owed since 2026-11-28: Qt cases of the new frames, turns and expressions, each drawn in
   the theme's roles.
-- Held by `margin-cat.qml`: "typing rests 20 s at the least"
+- Held by `margin-cat-scenes.qml`: "typing rests 20 s at the least"
 - Held by `margin-cat-chases.qml`: "else a quiet play where it sits: a lick, a wash, a scratch
   or a yawn"
-- Held by `margin-cat.qml`: "and half a move, each of them"
+- Held by `margin-cat-scenes.qml`: "and half a move, each of them"
 - Owed since 2026-11-28: Qt cases of a reaction within a frame to a window opening beside
   it, a notice or a key held long.
 
@@ -630,7 +630,7 @@ It keeps to its own window's top; the tops beside it are still owed.
   of a second"
 - Held by `margin-cat-chases.qml`: "from the cell it drew back to, 240 cells at the most, two
   seconds' run"
-- Held by `margin-cat.qml`: "24 to 128 cells, either way"
+- Held by `margin-cat-scenes.qml`: "24 to 128 cells, either way"
 - Owed since 2026-12-14: on nested niri, a switch of windows gone after a third of a
   second on, and hops, a dash and the string each seen whole on real columns.
 - Owed since 2026-12-14: play on the tops of the windows beside its own, coming back when
@@ -685,10 +685,10 @@ no case can: a drawing he turns down is drawn again.
 - Held by `margin-cat-chases.qml`: "where she stops to turn or think she stands, all four paws
   under her"
 - Held by `margin-cat-chases.qml`: "no higher than the gap leaves clear over her ears"
-- Held by `margin-cat.qml`: "one in three it strolls: off along its window's top, a sit, and
+- Held by `margin-cat-scenes.qml`: "one in three it strolls: off along its window's top, a sit, and
   back"
-- Held by `margin-cat.qml`: "a stroll runs on as he types, stops typing or leaves the keys"
-- Held by `margin-cat.qml`: "any other scene ends at a key, and none runs on from a rest"
+- Held by `margin-cat-scenes.qml`: "a stroll runs on as he types, stops typing or leaves the keys"
+- Held by `margin-cat-scenes.qml`: "any other scene ends at a key, and none runs on from a rest"
 - Owed since 2026-12-14: on nested niri, a stroll as keys come, walked there and back with
   no key ending it; the check that plays on niri turns strolls off, since its other cases
   count on a cat that keeps its seat while they press keys, and `MarginCat.qml`'s own
@@ -821,7 +821,7 @@ it played and comes up beside her with the letter.
   since there is one puppy"
 - Held by `margin-cat-games.qml`: "so nothing it plays with lands on a letter: its yarn comes
   from the other side"
-- Held by `margin-cat.qml`: "the other way where its letters lie, or the corner's things
+- Held by `margin-cat-scenes.qml`: "the other way where its letters lie, or the corner's things
   stand"
 - Owed since 2026-12-14: the puppy's visit at play still trots in and back out on the
   walking drawings he said this of; whether it comes up from behind the edge there too,

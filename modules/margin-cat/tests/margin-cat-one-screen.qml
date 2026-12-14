@@ -3,7 +3,9 @@
 // (MarginCatCarried.js), in Qt's own JavaScript engine, the one the shell runs
 // it in. The `the-margin-cat-sits-above-its-column` check copies
 // modules/margin-cat's scripts beside this file and runs `qml -platform
-// offscreen margin-cat-one-screen.qml`.
+// offscreen margin-cat-one-screen.qml`. Long because every way between
+// workspaces and every carry is judged in the one world its helpers build,
+// and a split would copy them into each half.
 import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatCarried.js" as Carried
