@@ -325,6 +325,11 @@ fn a_game_console_is_one_by_eeros_word_or_a_deck_name_eero_has_no_kind_for() {
             json!({"kind": "unknown_computer", "hostname": "steamdeck"}),
             Role::GameConsole,
         ),
+        // eero's daemon keeps an empty kind as eero sends it, which is none.
+        (
+            json!({"kind": "", "hostname": "steamdeck"}),
+            Role::GameConsole,
+        ),
         (json!({"kind": "unknown_computer"}), Role::Client),
         (json!({"hostname": "steam"}), Role::Client),
         (json!({"hostname": "my-steamdeck"}), Role::Client),

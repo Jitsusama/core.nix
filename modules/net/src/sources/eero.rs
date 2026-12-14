@@ -219,13 +219,13 @@ fn offline(record: &Value) -> Vec<(Offline, bool)> {
 }
 
 /// What a client does, by eero's word for its kind: a game console where
-/// eero says so, or where eero, not knowing the Deck, gives no kind or
-/// calls it generic or an unknown computer, and it goes by the name a
+/// eero says so, or where eero, not knowing the Deck, gives no kind, an
+/// empty one, or calls it generic or an unknown computer, and it goes by the name a
 /// Deck gives itself, `steamdeck`; otherwise it only joins. A host name
 /// is the device's own choice, so it never outranks a kind eero knows.
 fn client_roles(client: &Value) -> Vec<Role> {
     let kind = text(client, "kind");
-    let steam_os = matches!(kind, None | Some("generic" | "unknown_computer"))
+    let steam_os = matches!(kind, None | Some("" | "generic" | "unknown_computer"))
         && text(client, "hostname")
             .and_then(|name| name.get(..STEAM_OS.len()))
             .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_OS));
