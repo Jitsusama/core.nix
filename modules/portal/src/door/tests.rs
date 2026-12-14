@@ -92,8 +92,9 @@ fn a_caller_is_told_what_the_window_says_came_of_the_cell_it_asked_for() {
 #[test]
 fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothing() {
     let takes = "refused: it takes one line, show and a cell's address\n";
-    let lines: [&[u8]; 6] = [
+    let lines: [&[u8]; 7] = [
         b"open GATE01\n",
+        b"GATE01\n",
         b"show \n",
         b"show GATE01 now\n",
         b"show ../GATE01\n",
