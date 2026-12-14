@@ -20708,15 +20708,15 @@ impl<S: Store> Shared<S> {
             .judged_declaring(start.work.fence)
             .await
             .map_err(spawned)?;
-        let started = self
-            .counted(
-                (forked_by(by, kind), charged),
-                start,
-                START_WAITS_MOST,
-                Whither::Placed,
-                None,
-            )
-            .await;
+        let counted = self.counted(
+            (forked_by(by, kind), charged),
+            start,
+            START_WAITS_MOST,
+            Whither::Placed,
+            None,
+        );
+        // Apart from this future, as every start's counting is.
+        let started = Box::pin(counted).await;
         let started = match started {
             Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
