@@ -106,8 +106,8 @@ RETRY_MS = 35000
 # A clock time, which moves each minute, and so never in a live region a reader hears.
 CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json's two machines at hand and the
-# parts across them, as measured with its list of keys rested once: 31 files, 489.9 KB (501,679
-# bytes) and 195 elements, where the page before it, on which minus goes up to his sites, was held
+# parts across them, as measured with its keys' groups stood in columns: 31 files, 493.0 KB (504,860
+# bytes) and 178 elements, where the page before it, on which minus goes up to his sites, was held
 # to 31 files, 486 KB and 195 elements and cost 485.9 KB (497,589 bytes), the page whose row going
 # moved no row that stays to 31 files, 485 KB and 195 elements and cost 485.0 KB (496,610 bytes),
 # the page that first set a reading in place to the same and cost 484.8 KB (496,486 bytes), the page
@@ -130,11 +130,11 @@ CLOCK = re.compile(r"\d\d:\d\d")
 # of the kit's modules, the page's twelve and the sprig. Four of them are what every outline reads
 # of the kit: its outline.ts and walk.ts, the steps.ts the walk steps by, and the sprig the head and
 # the cursor are masked with, a file since a site carried off as a folder loads no data: address.
-# The kilobytes are those files' bodies, 332 of them the three faces, with 1,105 bytes of room. The
+# The kilobytes are those files' bodies, 332 of them the three faces, with 996 bytes of room. The
 # elements are the list of keys and its switch, the document's head, the page's head, the outline's
 # three rows with their drawings, each of a machine's three bars in a group with its words and what
 # is heard of them, and the foot's two parts, the one seen and the one heard, with none of room.
-BUDGET = Budget(files=31, kilobytes=491, elements=195)
+BUDGET = Budget(files=31, kilobytes=494, elements=195)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a row arriving doesn't.
 STILL = 0.01

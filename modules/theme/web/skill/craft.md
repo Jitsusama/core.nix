@@ -351,8 +351,10 @@ keys and nothing else:
   reader's own size of type on every page. It has no name drawn, no way
   out to press and no row for ?, F1 or what Escape does to the list. Each key and its meaning
   take one line; groups, each under a quiet label where a page has more
-  than one, stand side by side while every meaning keeps one line, and
-  under one another once they wouldn't.
+  than one, stand in as many columns as keep every meaning on one line:
+  side by side where they all fit, in fewer columns where they don't,
+  going down them in the page's order, and under one another where no
+  two fit.
 - **A key is written one way.** A key pressed twice is one keycap,
   `gg`. Two keys on a row are two things, their meanings in the same
   order with a comma between, "Next part, previous part": write
