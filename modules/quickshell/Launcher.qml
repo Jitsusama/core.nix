@@ -2140,8 +2140,8 @@ Scope {
     // his own Ask not asked and not yet answered (launcher/Ask.qml's stage), or "gone",
     // he no longer on the question: at home, the line holding it as he put it, Ask's
     // reply to it the row under his Return, and his keys the launcher's, not his talk
-    // line's over it (launcher/Reached.js's awaited and stoodOnAsked, which say what
-    // each doesn't hold). A key held for answers is searched first, as Return does
+    // line's over it (launcher/Reached.js's awaited, onAsksReply and stoodOnAsked,
+    // which say what each doesn't hold). A key held for answers is searched first, as Return does
     // before it acts, so a letter just typed counts as typed on: `typed` is what was
     // last searched, and inside that hold the offer came over a line he had typed on
     // from (a council, 2026-12-14).
@@ -2154,10 +2154,9 @@ Scope {
         if (!Reached.awaited(ask?.stage ?? ""))
             return "unasked";
         searchNow();
-        const onReply = answer !== null && answer.asker === ask && selected !== null
-            && (selected === headline || selected.answered === true);
-        return !talkLine.up && Reached.stoodOnAsked(ask.posed, typed, held.length, onReply)
-            ? "" : "gone";
+        const onReply = Reached.onAsksReply(answer, ask, selected, headline);
+        const stood = { posed: ask.posed, typed, deep: held.length, onReply, talking: talkLine.up };
+        return Reached.stoodOnAsked(stood) ? "" : "gone";
     }
     // What the journal says of each ground.
     readonly property var offerWithheldSaid: ({

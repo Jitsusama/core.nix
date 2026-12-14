@@ -294,7 +294,9 @@ QtObject {
                 ["why so?", "why so?", 1, true, false], ["", "", 0, true, false],
                 ["why so?", "why so?", 0, false, false], ["why so?", "why so?", 0, true, true],
                 ["why so?", "why so?", 0, true, undefined]]
-                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2], one[3], one[4])),
+                .map(one => ({ posed: one[0], typed: one[1], deep: one[2], onReply: one[3],
+                    talking: one[4] }))
+                .map(stood => Reached.stoodOnAsked(stood)),
             [true, true, false, false, false, false, false, false, false]);
         // Ask's reply is the row under his Return where the answer that
         // stands is Ask's own and the row selected is its first, which
