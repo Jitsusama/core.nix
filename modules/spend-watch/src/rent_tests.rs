@@ -108,16 +108,68 @@ fn a_machine_gone_leaves_its_disk_paid_once() {
     );
 }
 
+// A disk taken off a machine that stays, and left loose, pays once over
+// the span, half as the machine's and half as the loose one, and so
+// does one put onto it: where the machine paid by its later listing
+// alone, the one paid half and the other one and a half times.
+#[test]
+fn a_disk_moved_on_or_off_a_machine_that_stays_pays_once() {
+    let renting = renting();
+    let held = sample(
+        "2026-10-14T14:00:00Z",
+        &[machine("rent-a", "RUNNING", "big", ("slow", 10_000.0))],
+        0.0,
+    );
+    let bare = sample(
+        "2026-10-14T15:00:00Z",
+        &[machine("rent-a", "RUNNING", "big", ("", 0.0))],
+        10_000.0,
+    );
+    let once = [("rent-a", 2.0, 0.5), ("", 0.0, 0.5)];
+    assert_eq!(
+        cents(&renting.between(&held, &bare, 3600.0)),
+        once,
+        "a disk taken off a machine that stays didn't pay once"
+    );
+    assert_eq!(
+        cents(&renting.between(&bare, &held, 3600.0)),
+        once,
+        "a disk put onto a machine that stays didn't pay once"
+    );
+}
+
+// Loose disks are summed and not told apart by their names, so two of
+// one name, or of none, are each counted, where they were one disk in a
+// span and two in the rate.
+#[test]
+fn loose_disks_of_one_name_are_each_counted() {
+    let listed: Sample = serde_json::from_value(json!({
+        "at": "2026-10-14T14:00:00Z",
+        "unattached": [
+            {"name": "", "kind": "slow", "gb": 10_000.0},
+            {"name": "", "kind": "slow", "gb": 10_000.0},
+        ],
+    }))
+    .expect("the sample reads");
+    assert_eq!(
+        cents(&renting().between(&listed, &listed, 3600.0)),
+        [("", 0.0, 2.0)],
+        "two loose disks of one name weren't each counted"
+    );
+}
+
 // A disk whose size is below nothing, or past any the cloud rents, is a
 // line gone wrong and counts nothing, where the one took real disks'
-// rent away and the other would have filled a month's sum.
+// rent away and the other would have filled a month's sum. The limit is
+// a million GB: one of just that counts, and one a GB past it doesn't.
 #[test]
 fn a_disk_of_no_true_size_counts_nothing() {
     let listed: Sample = serde_json::from_value(json!({
         "at": "2026-10-14T14:00:00Z",
         "unattached": [
-            {"name": "rent-x", "kind": "slow", "gb": -10_000.0},
-            {"name": "rent-y", "kind": "slow", "gb": 1.0e15},
+            {"name": "rent-w", "kind": "slow", "gb": -1.0},
+            {"name": "rent-x", "kind": "slow", "gb": 1_000_001.0},
+            {"name": "rent-y", "kind": "slow", "gb": 1_000_000.0},
             {"name": "rent-z", "kind": "slow", "gb": 10_000.0},
         ],
     }))
@@ -125,8 +177,8 @@ fn a_disk_of_no_true_size_counts_nothing() {
     let loose = renting().loose(&listed);
     assert_eq!(
         (loose * 1000.0).round() / 1000.0,
-        1.0,
-        "a disk of no true size was counted"
+        101.0,
+        "a disk of no true size was counted, or the largest true one wasn't"
     );
 }
 

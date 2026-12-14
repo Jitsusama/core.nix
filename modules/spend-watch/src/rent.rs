@@ -30,18 +30,6 @@ const RUNNING: &str = "RUNNING";
 /// is a line gone wrong, and counts nothing rather than a month's rent.
 const MOST_GB: f64 = 1_000_000.0;
 
-/// What of a span a thing listed in one or both of its two samples is
-/// there for, with the listing to price it by: the whole span by the
-/// later listing where both list it, and half by the one that does where
-/// one does, since nothing says when it came or went.
-fn there<T>(was: Option<T>, is: Option<T>) -> Option<(T, f64)> {
-    match (was, is) {
-        (Some(_), Some(is)) => Some((is, 1.0)),
-        (Some(one), None) | (None, Some(one)) => Some((one, 0.5)),
-        (None, None) => None,
-    }
-}
-
 /// Where the samples are and what each thing in them costs, as the
 /// config says.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -171,53 +159,33 @@ impl Renting {
         shapes.chain(kinds).cloned().collect()
     }
 
-    /// What each thing cost over the `seconds` between two samples. A
-    /// machine running in both ran the whole span, and one running in one
-    /// of the two half of it, since nothing says when it changed. Its
-    /// disks, and a loose disk by its name, pay the whole where both
-    /// samples list them and half where one does: so a machine deleted
-    /// between the two, its disk left loose, pays for that disk once.
+    /// What each thing cost over the `seconds` between two samples: half
+    /// the span at what it costs an hour as the one sample lists it, and
+    /// half as the other does, since nothing says when it changed. So a
+    /// machine running in both ran the whole span and one running in one
+    /// of the two half of it, and a disk both list pays the whole and one
+    /// only one lists half, on a machine or loose: a disk that moved
+    /// between a machine and the loose list, as one left loose by a
+    /// machine deleted, pays once. The loose disks are summed and not
+    /// told apart, so two of one name are each counted, as two machines
+    /// of one name are under it.
     pub fn between(&self, before: &Sample, after: &Sample, seconds: f64) -> Vec<Cost> {
-        let hours = seconds / HOUR;
-        let by_name = |sample: &'_ Sample| -> BTreeMap<String, Machine> {
-            let machines = sample.machines.iter().cloned();
-            machines
-                .map(|machine| (machine.name.clone(), machine))
-                .collect()
-        };
-        let (was, is) = (by_name(before), by_name(after));
-        let names: BTreeSet<&String> = was.keys().chain(is.keys()).collect();
-        let mut costs: Vec<Cost> = names
-            .into_iter()
-            .filter_map(|name| {
-                let (listed, part) = there(was.get(name), is.get(name))?;
-                let ran: f64 = [was.get(name), is.get(name)]
-                    .into_iter()
-                    .flatten()
-                    .map(|machine| self.runs_at(machine) / 2.0)
-                    .sum();
-                Some(Cost {
-                    machine: name.clone(),
-                    ran: ran * hours,
-                    disks: self.held_at(&listed.disks) * part * hours,
-                })
-            })
-            .collect();
-        let loosed = |sample: &'_ Sample| -> BTreeMap<String, Disk> {
-            let disks = sample.unattached.iter().cloned();
-            disks.map(|disk| (disk.name.clone(), disk)).collect()
-        };
-        let (were, are) = (loosed(before), loosed(after));
-        let names: BTreeSet<&String> = were.keys().chain(are.keys()).collect();
-        let loose: f64 = names
-            .into_iter()
-            .filter_map(|name| there(were.get(name), are.get(name)))
-            .map(|(disk, part)| self.held_at(std::slice::from_ref(disk)) * part)
-            .sum();
+        let half = seconds / HOUR / 2.0;
+        let mut machines: BTreeMap<&str, Cost> = BTreeMap::new();
+        for machine in before.machines.iter().chain(&after.machines) {
+            let cost = machines.entry(&machine.name).or_insert_with(|| Cost {
+                machine: machine.name.clone(),
+                ran: 0.0,
+                disks: 0.0,
+            });
+            cost.ran += self.runs_at(machine) * half;
+            cost.disks += self.held_at(&machine.disks) * half;
+        }
+        let mut costs: Vec<Cost> = machines.into_values().collect();
         costs.push(Cost {
             machine: String::new(),
             ran: 0.0,
-            disks: if loose > 0.0 { loose * hours } else { 0.0 },
+            disks: (self.loose(before) + self.loose(after)) * half,
         });
         costs
     }
