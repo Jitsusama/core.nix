@@ -198,7 +198,11 @@ Scope {
         root.pressed = next.pressed;
         root.calm = next.calm;
         root.waited = next.waited;
+        root.settledOf = root.held;
     }
+    // What was held as it last settled, for what must know the things
+    // drawn are of what's held now and not of a turn before.
+    property var settledOf: []
 
     // Once what's held has caught up, not at each step of it: For You's
     // count and the notices it counts reach here as two changes, one after
@@ -363,9 +367,11 @@ Scope {
             // A recording waits for its screen to be drawn, so its first
             // frame holds it (Recorder.qml). A frame begun before it came
             // may still be shown after, without it, so only a frame begun
-            // since tells it.
+            // since tells it; and what's held settles a turn after it
+            // changes, so it's asked of what last settled, or a frame of
+            // the things from before would let the recording go.
             readonly property bool marking: Recorder.held !== null
-                && root.held.some(thing => thing.mark === "recording" && thing.as === "thing")
+                && root.settledOf.some(thing => thing.mark === "recording" && thing.as === "thing")
                 && root.things.length > 0
             property bool markBegun: false
 
