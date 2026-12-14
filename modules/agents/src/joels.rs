@@ -315,6 +315,81 @@ mod tests {
     }
 
     #[test]
+    fn a_to_do_said_elsewhere_counts_only_by_what_its_sayer_owns() {
+        let far = |quest: &str, sayer: &str, owner: &str| {
+            json!({"state": "now", "far": true, "of": sayer,
+                "item": {"quest": quest, "owner": {"address": owner, "session": "s"}}})
+        };
+        let unnamed = json!({"state": "now", "far": true,
+            "item": {"quest": "QEST-20261111-DULSE1", "owner": {"address": "DULSE1"}}});
+        let older = json!({"state": "now", "of": "LAVER1/s",
+            "item": {"quest": "QEST-20261112-NORI01", "owner": {"address": "LAVER1"}}});
+        let records = [
+            unnamed,
+            older,
+            far("QEST-20261106-reef01", "REEF01/s", "REEF01"),
+            far("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
+            far("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
+            far("QEST-20261109-WRACK1", "/s", ""),
+            far("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
+        ];
+        let can = JoelCan::from_to_dos(&records);
+        for name in [
+            "QEST-20261106-reef01",
+            "REEF01",
+            "SKIFF1",
+            "TERN01",
+            "LAVER1",
+        ] {
+            assert!(
+                can.contains(name),
+                "{name} is its sayer's own, a quest or an address, and has something now"
+            );
+        }
+        for name in [
+            "QEST-20261107-HARBOR",
+            "HARBOR",
+            "QEST-20261108-KELP01",
+            "KELP01",
+        ] {
+            assert!(
+                !can.contains(name),
+                "{name} is a quest a session elsewhere named that isn't its own, and has nothing"
+            );
+        }
+        assert!(
+            !can.contains("OSPREY"),
+            "an owner's address the sayer doesn't go by has nothing: its sayer alone is counted"
+        );
+        for name in ["QEST-20261109-WRACK1", "WRACK1", ""] {
+            assert!(
+                !can.contains(name),
+                "{name:?} was said by a session that gives no address, and has nothing"
+            );
+        }
+        for name in ["QEST-20261111-DULSE1", "DULSE1"] {
+            assert!(
+                !can.contains(name),
+                "{name} was said elsewhere by a session nobody can name, and has nothing"
+            );
+        }
+        for name in ["QEST-20261112-NORI01", "NORI01"] {
+            assert!(
+                !can.contains(name),
+                "{name} isn't its sayer's own on a record that names a sayer and bears no mark \
+                 of being said elsewhere, as a to-do daemon before that mark writes, and has \
+                 nothing"
+            );
+        }
+        for name in ["QEST-20261110-SHOAL1", "SHOAL1"] {
+            assert!(
+                can.contains(name),
+                "{name} is its sayer's own where the sayer gives an address and no name after it"
+            );
+        }
+    }
+
+    #[test]
     fn a_question_is_joels_whoever_carries_its_session() {
         let asked = |orchestrator: Value| {
             let presence = json!({"wants": {"kind": "question"}, "addresses": ["P"],
