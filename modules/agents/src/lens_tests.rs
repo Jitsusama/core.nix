@@ -273,15 +273,23 @@ fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
         side(&bare, &moving, "TIDE01"),
         "and no amount while the screen is shared"
     );
-    // A watch that says only each session's day, as an older one
-    // does, is read as the cell's page reads it.
-    let older = contract::inputs_but(|realm| {
-        realm["spend"]["sessionsOver"] = Value::Null;
-    });
+    // A session only the day's book names says its day, as its page
+    // does; a file with no cut by session read no day, whatever its
+    // book of days holds, and the row ends with nothing, as its page
+    // says unread.
+    let days = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = json!({}));
+    let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
     assert_eq!(
-        amounts(&side(&older, &moving, "TIDE01")),
-        vec![json!({"said": "$7.88", "keep": 1})],
-        "by the day's own word where the watch says no spans"
+        (
+            amounts(&side(&days, &moving, "TIDE01")),
+            side(&spanless, &moving, "TIDE01")
+        ),
+        (
+            vec![json!({"said": "$7.88", "keep": 1})],
+            side(&bare, &moving, "TIDE01")
+        ),
+        "by the day's own word where its spans don't name it, and no amount of a day \
+         the file didn't read"
     );
 }
 

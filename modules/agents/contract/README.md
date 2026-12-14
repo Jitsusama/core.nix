@@ -277,9 +277,10 @@ and its folder's name), the door finds no row of Code's.
   own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
   the first to give way): none where spend-watch says none of it or
   a day under a cent, none on an ended cell, and none while the
-  screen is shared. A watch that says no spans says each session's
-  day alone, which the row reads in their stead, where the cell's
-  page takes such a file as a day not read. In the costliest lens that figure is the lens's
+  screen is shared. A row keeps no place for money: it says an
+  amount only where its page's Today says one, read by one function,
+  and ends with nothing where that says "none" or "…", so a file
+  with no cut by session says no amount on a row either. In the costliest lens that figure is the lens's
   own, said once at `keep` 3. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the

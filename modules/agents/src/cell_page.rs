@@ -30,12 +30,12 @@ use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
 use crate::address::{capitals, shaped};
+use crate::cell_spend::{self, Span};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
 use crate::survey::SpendSeen;
-use crate::surveyed::spend_seen;
 use crate::tally::Tally;
 use crate::{
     answered, cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed,
@@ -663,20 +663,14 @@ impl<'a> Page<'_, 'a> {
         let words = self.words();
         let id = self.session().id();
         let inputs = self.realm.inputs;
-        let seen = spend_seen(inputs.spend.as_ref(), inputs.sharing);
-        let watch = inputs.spend.as_ref().filter(|_| seen == SpendSeen::Read);
-        let unseen = || match seen {
-            SpendSeen::Hidden => Says::Unsaid,
-            _ => Says::Unread,
-        };
-        let over = |period: &str| -> Says {
-            let Some(watch) = watch else { return unseen() };
-            let said = watch["sessionsOver"][id][period]["said"].as_str();
-            let today = watch["sessions"][id].as_str().filter(|_| period == "today");
-            // The watch says a span under a cent as no words, which
-            // the figure then says as none. A session only its day's
-            // book names says its day, read in its spans' stead.
-            said.or(today).map_or(Says::Unread, Says::words)
+        let watch = cell_spend::read(inputs);
+        let unseen = || if inputs.sharing { Says::Unsaid } else { Says::Unread };
+        // The watch says a span under a cent as no words, which the
+        // figure then says as none.
+        let over = |period: &str| match cell_spend::span(inputs, id, period) {
+            Span::Hidden => Says::Unsaid,
+            Span::Unread => Says::Unread,
+            Span::Said(said, _) => Says::words(said),
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
