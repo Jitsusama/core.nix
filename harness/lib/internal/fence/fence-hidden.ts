@@ -564,19 +564,27 @@ export function machineHidden(
 		}
 	}
 	const followed = ask.followed ?? followedOnDisk;
-	// Before the disk is held against the rows: what lies at such a
-	// row's place is the fence's own, and the disk's refusal may name a
+	// Before the disk is held against the rows: what lies at a row
+	// named so is the fence's own, and the disk's refusal may name a
 	// command that takes a place away. The place said is the fence's own
-	// list's, never the row's text.
-	const broad = broadRow(
-		settled.places,
-		home,
-		(ask.own ?? fencesOwn)(home),
-		followed,
-	);
+	// list's, never the row's text. A machine that names no rows asks
+	// nothing of where the fence's folders lie, which reads the disk.
+	const broad =
+		settled.places.length === 0
+			? undefined
+			: broadRow(
+					settled.places,
+					[...new Set([home, followed(home)])],
+					(ask.own ?? fencesOwn)(home),
+				);
 	if (broad !== undefined) {
+		const { at, what, set } = broad.place;
+		const mend =
+			set === undefined
+				? "Take the row out, and where something below it is to be hidden, name that place in a row of its own."
+				: `Take the row out, or start pi with ${set} naming a folder outside the row's place, and where something below the row is to be hidden, name that place in a row of its own.`;
 		return {
-			refused: `row ${broad.row} of the places this machine hides of its own ${broad.above ? "lies above" : "names"} ${broad.place.at}, ${broad.place.what} (${loaded.path}), so the fence would empty what it lays there itself and nothing fenced runs. Take the row out, and where something below it is to be hidden, name that place in a row of its own. ${mendedOutside("row")}`,
+			refused: `row ${broad.row} of the places this machine hides of its own ${broad.above ? "lies above" : "names"} ${at}, ${what} (${loaded.path}), so the fence would empty what it keeps or lays there itself and nothing fenced runs. ${mend} ${mendedOutside("row")}`,
 			read: settled.places,
 		};
 	}

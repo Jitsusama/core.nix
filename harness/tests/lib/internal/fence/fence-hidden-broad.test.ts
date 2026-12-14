@@ -233,7 +233,10 @@ describe("a machine's rows held against what the fence itself lays", () => {
 		expect(
 			hiddenBy(rows, {
 				followed: (path) =>
-					path.replace(`${HOME}/.cache/pi-fence`, `${HOME}/.local/state/kestrel`),
+					path.replace(
+						`${HOME}/.cache/pi-fence`,
+						`${HOME}/.local/state/kestrel`,
+					),
 			}),
 		).toEqual({ places: rows, from: PATH });
 	});

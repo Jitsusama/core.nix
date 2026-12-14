@@ -85,7 +85,8 @@ would miss what another binds over it.
   is, or lies above, a place the fence lays itself (an entry it keeps
   read-only, its commands' own folder, the quests' scratch and shared
   folders or the work broker's trees), which the fence would empty
-  after laying it (`fence-hidden-broad.ts`), or where the
+  after laying it (`fence-hidden-broad.ts`: by the names alone, past
+  no link but the home's own), or where the
   config home pi was started with names rows nothing reads: a
   command's wrap, `pi-fence`'s run, a file tool's call and the
   census each refuse in the reader's words, naming the file or the
@@ -240,9 +241,10 @@ would miss what another binds over it.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
-  lying in one of the fence's own folders isn't held against it, and
+  lying in one of the fence's own folders isn't held against it,
   the folders a session works in are read from this process's
-  settings.
+  settings, and no link but the home's own is followed, so a place
+  the fence lays where a link leads is held by its name alone.
 - **`fence-read-only.ts`**: the home folder's entries the fence keeps
   read-only, and the folder it keeps its commands' own state in, in a
   file that reads no other of the fence's, so the machine's own

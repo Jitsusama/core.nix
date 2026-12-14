@@ -284,11 +284,7 @@ describe("a working folder the sandbox won't let commands write", () => {
 				"a home named by its link, the folder as it really lies",
 			).toContain("a place it hides");
 			expect(
-				emptiedFolder(
-					join(linked, ".local/state/tideline/skiff"),
-					home,
-					hides,
-				),
+				emptiedFolder(join(linked, ".local/state/tideline/skiff"), home, hides),
 				"the folder named by the home's link, the home as it really lies",
 			).toContain("a place it hides");
 		} finally {
