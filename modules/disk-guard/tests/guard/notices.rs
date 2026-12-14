@@ -695,7 +695,7 @@ fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
         told.body,
         format!(
             "Nothing cleared, and only 250.0 GiB is free. The guard's pass gave way to {hold}, \
-             and takes this disk up again after it; nothing is needed from you yet."
+             and takes this disk up again at its next pass; nothing is needed from you yet."
         )
     );
     let cut = standing(&filling(pass(3.0, Band::Filling, "stopped", 0)));

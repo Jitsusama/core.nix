@@ -679,7 +679,7 @@ impl Guard {
         // more, whatever stop cut it.
         let gave_way =
             (giving.ends_for().filter(|_| report.end == End::Stopped)).map(|way| way.to());
-        let ended = (&report.end, gave_way.is_some());
+        let ended = (&report.end, gave_way.as_ref().map(|_| band));
         let answer = self.after_deletes(tick, (device, measured, why), collected, ended);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.

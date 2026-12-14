@@ -38,7 +38,7 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     let some = ["/nix/store/a".to_owned()];
     let unrested = Deletes::default();
     let ask = Why::Collect;
-    let (rested, unrested, little) = ((rested, false), (unrested, false), (little, false));
+    let (rested, unrested, little) = ((rested, None), (unrested, None), (little, None));
     for end in &short {
         assert!(ends_waiting(end, ask, rested, &none), "{end:?}");
         assert!(!ends_waiting(end, ask, rested, &some), "took: {end:?}");
@@ -52,7 +52,7 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     assert!(!reached, "an ask that reached its room waits");
     // What a pass gave way to ends, as a rest does, and its asker reads
     // any answer but waiting as its garbage taken.
-    let gave_way = (unrested.0, true);
+    let gave_way = (unrested.0, Some(Band::Filling));
     assert!(
         ends_waiting(&End::Stopped, ask, gave_way, &none),
         "an ask whose pass gave way and took none was answered as taken"
@@ -64,6 +64,14 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     assert!(
         !ends_waiting(&End::Stopped, Why::Garbage, gave_way, &none),
         "the guard's own pass that gave way was answered as an ask is"
+    );
+    // Nearly full no hold keeps an ask waiting, and its asker's own
+    // files are what the disk needs: one that gave way there, as to
+    // another disk worse off, isn't made to wait either.
+    let pressed = (unrested.0, Some(Band::NearlyFull));
+    assert!(
+        !ends_waiting(&End::Stopped, ask, pressed, &none),
+        "an ask nearly full whose pass gave way was kept from its own files"
     );
 }
 

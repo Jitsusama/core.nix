@@ -108,7 +108,8 @@ fn a_guard_s_forecast_reach_on_a_filling_disk_gives_way_to_a_hold_begun_beside_i
         0,
         "a step with no moment to spare ran a command"
     );
-    // Ten gigabytes gone in five seconds: nearly full within the pass.
+    // Ten of the stand-in's hundred mebibytes gone in five seconds:
+    // nearly full within the pass.
     free.store(25, Ordering::Relaxed);
     guard.step(&after(start, 5.0), &CALM).unwrap();
     let row = last_pass(&home, "reach");
@@ -301,6 +302,23 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         first.map(|pass| pass["why"].clone()),
         Some("clear".into()),
         "the step's first pass wasn't the clear asked for, for the thaw to come before"
+    );
+    // The marker is the command's: run by the clear's own pass, whose
+    // row its action's line comes before, after the thaw's own, and by
+    // no pass after it.
+    let lines = home.journal();
+    let ran_by: Vec<_> = (lines.iter())
+        .take_while(|line| line["event"] != "pass")
+        .filter(|line| line["event"] == "action")
+        .map(|line| format!("{} {}", line["kind"], line["outcome"]))
+        .collect();
+    assert_eq!(
+        (ran_by.join(", "), runs(&ran)),
+        (
+            r#""thaw" "reclaimed", "producer" "reclaimed""#.to_owned(),
+            1
+        ),
+        "the clear's pass didn't run the command the thaw is told from"
     );
     assert_eq!(
         thawed_before.get(),

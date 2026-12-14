@@ -1494,10 +1494,62 @@ fn a_store_s_garbage_that_gave_way_to_a_hold_goes_once_the_hold_ends() {
         "the garbage's own pass went on under a hold begun beside it: {row}"
     );
     hold_ends(&store, &mark);
-    step_later(&mut guard, 11.0, &BUSY);
+    // An hour on, past the rest its one delete earned, which is four
+    // times as long as the delete took on the machine's own clock. A
+    // busy machine lists a healthy store's garbage no sooner, so only a
+    // pass still due takes the second.
+    step_later(&mut guard, 3600.0, &BUSY);
     assert!(
         !second.exists(),
         "garbage a pass left as it gave way wasn't due again once the hold ended: {:?}",
+        store.passes()
+    );
+}
+
+// Cut before its first batch, a pass left every path it was offered:
+// rested as one that judged them, it offered none for two minutes and
+// more, though it was due. The hold begins as the status tells of the
+// pass, which is after its step's gate and before its first look; no
+// delete ran, so none has a rest to wait out.
+#[test]
+fn a_store_s_garbage_that_gave_way_before_its_first_batch_rests_none() {
+    let store = Store::new();
+    let old = store.dead("aaa-old", 10.0 * DAY, BATCH_BYTES);
+    let holding = store.root.join("temproots/4242");
+    fs::write(&holding, format!("{}\0", old.display())).unwrap();
+    let mark = store.root.join("velocity-hold/disk-writers");
+    let mut guard = store.guard(store.config_keeping("0%", "0%", &writer_holds(&mark)));
+    let (status, begins) = (
+        store.root.join("status.json"),
+        store.root.join("hold-begins"),
+    );
+    let made = mark.clone();
+    guard.measure_with(Arc::new(move |path| {
+        let told = fs::read_to_string(&status).unwrap_or_default();
+        let told: serde_json::Value = serde_json::from_str(&told).unwrap_or_default();
+        if begins.exists() && told["passing"]["why"] == "garbage" {
+            fs::write(&made, "")?;
+        }
+        disk_guard::sys::space(path)
+    }));
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later(&mut guard, 1.0, &CALM);
+    hold_begins(&store);
+    fs::remove_file(&holding).unwrap();
+    step_later_until(&store, &mut guard, 10.0, &BUSY, |store, _| {
+        store.passes().iter().any(|pass| pass["why"] == "garbage")
+    });
+    let row = last_pass(&store, "garbage");
+    assert_eq!(
+        (old.exists(), deletes(&store), row["end"].as_str()),
+        (true, 0, Some("stopped")),
+        "the garbage's own pass didn't give way before its first batch: {row}"
+    );
+    hold_ends(&store, &mark);
+    step_later(&mut guard, 11.0, &BUSY);
+    assert!(
+        !old.exists(),
+        "garbage a pass left before any batch rested as if the pass had judged it: {:?}",
         store.passes()
     );
 }
