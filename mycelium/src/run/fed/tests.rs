@@ -692,6 +692,35 @@ async fn a_record_counts_what_was_taken_before_it_and_hands_on_no_piece_or_end_a
     );
 }
 
+// Whoever feeds a run hands on a piece only where the feed can hold
+// one, and a feed that took each piece to hand it to nobody would
+// have it send its whole input into nothing. So the first piece
+// refused the count shuts the feed: the send after it fails, which
+// is how a feeder hears that its run takes no more.
+#[tokio::test]
+async fn a_piece_refused_the_count_shuts_the_feed_so_the_send_after_it_fails() {
+    let (feeder, mut pieces) = pieces();
+    let taken = pieces.taken();
+    assert_eq!(taken.ended(), 0, "the record takes the count, at nothing");
+    let waits = feeder.send(Some(b"abcd".to_vec())).await;
+    waits.expect("the feed holds one piece until one is refused");
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, pieces.recv()).await,
+        Ok(None),
+        "the piece that comes once the record has the count is handed to nobody"
+    );
+    let after = tokio::time::timeout(PATIENCE, feeder.send(Some(b"efgh".to_vec()))).await;
+    assert!(
+        matches!(after, Ok(Err(_))),
+        "wanted the send after a refused piece to fail, the feed shut: {after:?}"
+    );
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, pieces.recv()).await,
+        Ok(None),
+        "and nothing more comes of a feed that is shut"
+    );
+}
+
 // The count is of what the step took for the command, read by it or
 // not: this command shuts its input and has ended before a piece
 // comes, so every write to it fails, and each piece the step takes
