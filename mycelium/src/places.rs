@@ -254,6 +254,23 @@ pub fn nearest(places: &[Place], name: &str) -> Vec<String> {
     near
 }
 
+/// What a sprout into the place `name`, which names none here, is
+/// told: the places `near` it ([`nearest`]) where there are any, to
+/// say which of them is meant, and where every place is listed where
+/// there are none.
+#[must_use]
+pub fn none_named(name: &str, near: &[String]) -> String {
+    let none = format!("no checkout or zone here is named {name}");
+    match near {
+        [] => format!("{none}: `mycelium places` lists them"),
+        [one] => format!("{none}: the nearest is {one}, and `mycelium places` lists them all"),
+        several => format!(
+            "{none}, and several end as it does, so say which: {}",
+            several.join(", ")
+        ),
+    }
+}
+
 /// How many of their last steps the place named `place` and the zone's
 /// path `name` share, counted from the end: two for `//areas/tools/reef`
 /// and `//system/tools/reef`, one for `~/src/reef` and `//areas/reef`.

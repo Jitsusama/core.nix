@@ -540,7 +540,7 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
                     ..begun_in(place, &all)
                 });
             }
-            let why = names_none(name, &nearest);
+            let why = places::none_named(name, &nearest);
             Err(Refusal {
                 nearest,
                 ..Refusal::new(Code::NoSuchPlace, why)
@@ -553,22 +553,6 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
                 names.join(", ")
             ),
         )),
-    }
-}
-
-/// What a sprout into the place `name`, which names none here, is
-/// told: the places `near` it ([`places::nearest`]) where there are
-/// any, to say which of them is meant, and where every place is listed
-/// where there are none.
-fn names_none(name: &str, near: &[String]) -> String {
-    let none = format!("no checkout or zone here is named {name}");
-    match near {
-        [] => format!("{none}: `mycelium places` lists them"),
-        [one] => format!("{none}: the nearest is {one}, and `mycelium places` lists them all"),
-        several => format!(
-            "{none}, and several end as it does, so say which: {}",
-            several.join(", ")
-        ),
     }
 }
 
