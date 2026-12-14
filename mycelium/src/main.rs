@@ -15967,7 +15967,7 @@ mod tests {
         // and nothing else, which nothing held: with the conflicts
         // gone, words after `--` were dropped unsaid.
         #[test]
-        fn the_word_a_room_is_asked_in_goes_with_a_machine_and_a_hold_alone() {
+        fn the_word_a_worker_machine_is_asked_in_goes_with_a_machine_and_a_hold_alone() {
             let parsed = |said: &str| {
                 let line = ["mycelium", "--realm", "work"];
                 Command::try_parse_from(line.into_iter().chain(said.split(' ')))
@@ -16099,7 +16099,7 @@ mod tests {
         }
 
         #[test]
-        fn nothing_is_opened_through_a_room_but_a_hold_on_a_third_machine() {
+        fn nothing_is_opened_through_a_worker_machine_but_a_hold_on_a_third_machine() {
             let mut stood = stands(Some(joins_over(&to_skiff())));
             stood.sessions.extend([
                 session("s-unheld", "tern", None, None),
@@ -16255,7 +16255,7 @@ mod tests {
         }
 
         #[test]
-        fn a_room_opens_a_hold_on_another_for_the_machine_that_made_it_in_its_nodes_own_words() {
+        fn a_worker_opens_a_hold_on_another_for_the_machine_that_made_it_in_its_nodes_own_words() {
             let unwrapped = "moorage-link run sandbox-2 -- mycelium --realm work attach 7bf12940";
             // What a node says of a hold it reaches by a provider's
             // program, once that join is served as one that joins again.
@@ -16329,7 +16329,7 @@ mod tests {
         // which leaves this machine's own login its share, or the
         // waits to join again never grow.
         #[test]
-        fn a_room_waits_on_a_far_machine_half_what_counts_as_a_join_that_held() {
+        fn a_worker_machine_waits_on_a_far_machine_half_what_counts_as_a_join_that_held() {
             let stood = skiff_stands(Some(words(NODES_OWN)));
             let run = opened_through(Ok(maker()), "kestrel", Some(&stood), TERNS)
                 .expect("its maker is served");
@@ -16346,7 +16346,7 @@ mod tests {
         }
 
         #[test]
-        fn a_room_opens_no_session_for_a_machine_that_didnt_make_it() {
+        fn a_worker_machine_opens_no_session_for_a_machine_that_didnt_make_it() {
             let stood = skiff_stands(Some(words(NODES_OWN)));
             let unsaid = skiff_stands(None);
             let only = "this machine opens a session on another only for the machine that made it";
@@ -16492,7 +16492,7 @@ mod tests {
         }
 
         #[test]
-        fn only_a_record_laid_as_the_room_was_made_names_its_maker() {
+        fn only_a_record_laid_as_the_worker_machine_was_made_names_its_maker() {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let places = Places {
                 quests: dir.path().join("quests"),
