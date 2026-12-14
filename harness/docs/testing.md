@@ -99,6 +99,11 @@ machine it has a cloud machine run it, and either way it says what it
 found. The pass a merge is asked with is written by a run that names a
 folder for it, as a kept run (`scripts/hgate-run.sh`) does; both are
 told of below. No script here sends a check to a host a session names.
+One script alone runs ssh itself, `scripts/host-send-runtime.sh`, which
+sends store paths, not a check, to the lenders nix-offload's store files
+name; a package test counts the scripts that do
+(`tests/package/code/one-script-runs-ssh.test.ts`), so a second is named
+here before it lands.
 
 ## Tests
 

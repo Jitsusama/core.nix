@@ -113,12 +113,11 @@
  * leads, names no rows as any home with none does: a Mac's seatbelt
  * closes its secrets where such a link leads, and no rows are there
  * for a command to take away. A row is laid by its
- * form, a folder's by its closing stroke, so one naming a folder as a
- * file, or a file as a folder, would hide nothing and no probe would
- * say so: it refuses too, judged against the disk at each reading.
- * What that costs: a fenced command that makes the other kind at the
- * path of a row whose place isn't there yet stops fenced work until
- * it is taken away outside the fence.
+ * form and its spelling, so one the disk doesn't bear out would hide
+ * nothing and no probe would say so: it refuses too, judged against
+ * the disk at each reading, by its closing stroke, a link at its
+ * place and its spelling (`fence-hidden-rows.ts`, which says what
+ * that costs).
  * A history kept under another name
  * (a moved `HISTFILE`, `ZDOTDIR`, other consoles) is not hidden.
  * On both systems a history file missing as the command starts is not
@@ -154,6 +153,15 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
+import {
+	type FollowedReader,
+	followedOnDisk,
+	type KindReader,
+	kindOnDisk,
+	partedFromDisk,
+	type SpeltReader,
+	speltOnDisk,
+} from "./fence-hidden-rows.ts";
 
 /** The list's file, at the package's root. */
 export const FENCE_HIDDEN_FILE = new URL(
@@ -226,9 +234,6 @@ export type MachineHidden =
 /** What reads the config at `path` at once, unless `loadPackageConfigSync`. */
 export type ConfigReader = (path: string) => ConfigLoadResult;
 
-/** What `path` leads to on the disk, or nothing where that can't be told. */
-export type KindReader = (path: string) => "file" | "folder" | undefined;
-
 /** What the walk for links on the way to a config asks of a disk. */
 export interface LinkReader {
 	/** Where the link at `path` points, as written; nothing where no link is there. */
@@ -245,21 +250,14 @@ export interface MachineAsk {
 	readonly load?: ConfigReader;
 	/** What tells a row's place on the disk, unless the disk itself. */
 	readonly kind?: KindReader;
+	/** What tells how the disk spells a place, unless the disk itself. */
+	readonly spelt?: SpeltReader;
+	/** What tells a place with its links followed and its names as written, unless the disk itself. */
+	readonly followed?: FollowedReader;
 	/** What tells the links on the way to the config, unless the disk itself. */
 	readonly links?: LinkReader;
 	/** The settings a config home is named in, unless the process's. */
 	readonly env?: NodeJS.ProcessEnv;
-}
-
-/** What `path` leads to, through its links. */
-function kindOnDisk(path: string): "file" | "folder" | undefined {
-	try {
-		const found = statSync(path);
-		if (found.isDirectory()) return "folder";
-		return found.isFile() ? "file" : undefined;
-	} catch {
-		return undefined;
-	}
 }
 
 /** What ends every refusal: who mends `what`, and who it doesn't stop. */
@@ -277,15 +275,7 @@ const LINK_OR_PLACE =
 const SETTINGS = ".config";
 
 /** What mends a link the rows can't be trusted through. */
-const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, reading it first since a command may have written it, or take the config away from where the link leads.`;
-
-/**
- * What mends a row the disk contradicts: the row is the likelier slip,
- * but a command can make the other kind at a row's place before the
- * place is there, and then the row is right.
- */
-const ROW_OR_DISK =
-	"Mend the row's closing stroke, or where the row is as meant, take away what lies at its place.";
+const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, reading it first since a command may have written it, or take the config away from where the link leads, and the link with it where a switch writes this machine's settings, since it may write the config there again.`;
 
 /** What a refusal says the reading comes to. */
 const NOTHING_RUNS =
@@ -405,15 +395,18 @@ const LINKS_ON_DISK: LinkReader = {
  * cancel as written, and not on a disk where that folder is a link.
  * Both are spelt
  * as they resolve, so a home named with a closing stroke is walked as
- * any other, and a home that is the disk's top is walked too.
+ * any other, and a home that is the disk's top is walked too. `stood`
+ * says a config was there whatever the disk says now: one a read just
+ * found may be gone again by this look.
  */
 function strayedLink(
 	path: string,
 	home: string,
 	links: LinkReader,
+	stood = false,
 ): Strayed | undefined {
 	const root = resolve(home);
-	const there = links.stands(path);
+	const there = stood || links.stands(path);
 	let real: string;
 	try {
 		real = links.leads(root);
@@ -485,38 +478,16 @@ function standsAt(path: string): boolean {
 }
 
 /**
- * The first of `places` whose closing stroke and the disk part: a
- * folder named as a file, or a file named as a folder. The fence lays
- * a hide by the row's form, so such a row would hide nothing and no
- * probe would say so.
- */
-function partedFromDisk(
-	places: readonly HiddenPlace[],
-	home: string,
-	kind: KindReader,
-): { readonly row: number; readonly found: "file" | "folder" } | undefined {
-	for (const [at, place] of places.entries()) {
-		const folder = place.home.endsWith("/");
-		const found = kind(
-			join(home, folder ? place.home.slice(0, -1) : place.home),
-		);
-		if (found !== undefined && (found === "folder") !== folder) {
-			return { row: at + 1, found };
-		}
-	}
-	return undefined;
-}
-
-/**
  * The places the machine whose home folder is `home` hides of its own,
  * as the home's own config says now. A config that names none, or isn't
  * there, hides none. Every fenced run is refused, in fixed words naming
  * the file, the way it failed and who mends it, since no fenced session
  * can, where: the config tried to name rows and can't be read, or is
  * reached through a link that leads nowhere, or out of the home's
- * settings to a config that is there, the link named; a row's
- * closing stroke and what is on the disk part, since the fence would
- * hide nothing there; or the config home this pi was started with
+ * settings to a config that is there, the link named; a row and
+ * the disk part, by its closing stroke, a link at its place or its
+ * spelling, since the fence would hide nothing sure there; or the
+ * config home this pi was started with
  * names rows too, where nothing reads them. Nothing of a file's own
  * text is in the words: a row is said by its number.
  */
@@ -534,8 +505,17 @@ export function machineHidden(
 	const loaded = load(own);
 	const settled = settledHidden(loaded);
 	// Judged again once the file is read: a config made, or a link
-	// moved, while it was read is one the first look didn't judge.
-	const strayed = strayedLink(own, home, links);
+	// moved, while it was read is one the first look didn't judge. A
+	// read that found anything said found a config, so it is judged as
+	// standing though a command took it away since; one that names
+	// nothing reads as none does, and leaves nothing to take. A file
+	// that couldn't be opened said nothing: it is refused below as
+	// unread, in words that don't send the person after a config that
+	// may not be there.
+	const opened = loaded.ok || loaded.how !== "read";
+	const said =
+		settled.unread !== undefined ? opened : settled.places.length > 0;
+	const strayed = strayedLink(own, home, links, said);
 	if (strayed !== undefined) {
 		return linkRefused(
 			strayed,
@@ -567,14 +547,14 @@ export function machineHidden(
 			};
 		}
 	}
-	const parted = partedFromDisk(settled.places, home, ask.kind ?? kindOnDisk);
+	const parted = partedFromDisk(settled.places, home, {
+		kind: ask.kind ?? kindOnDisk,
+		spelt: ask.spelt ?? speltOnDisk,
+		followed: ask.followed ?? followedOnDisk,
+	});
 	if (parted !== undefined) {
-		const slip =
-			parted.found === "folder"
-				? 'names a folder without its closing "/"'
-				: 'names a file with a closing "/"';
 		return {
-			refused: `row ${parted.row} of the places this machine hides of its own ${slip} (${loaded.path}), so the fence would hide nothing there and nothing fenced runs. ${ROW_OR_DISK} ${MENDED_OUTSIDE}`,
+			refused: `row ${parted.row} of the places this machine hides of its own ${parted.does} (${loaded.path}), ${parted.so} and nothing fenced runs. ${parted.mend} ${mendedOutside(parted.mends)}`,
 			read: settled.places,
 		};
 	}

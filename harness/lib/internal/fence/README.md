@@ -76,7 +76,10 @@ would miss what another binds over it.
   that leads nowhere, or, where a config is there, out of the home's
   `.config`, on through a second link or back out of a folder its
   target names, the config left unopened, where a row names a folder as a
-  file or a file as a folder, which would hide nothing, or where the
+  file or a file as a folder, which would hide nothing, where a
+  row's place is a link, which a command may have laid, or is spelt
+  otherwise than the disk spells it, as a Mac's volume lets it be
+  (`fence-hidden-rows.ts` holds a row against the disk), or where the
   config home pi was started with names rows nothing reads: a
   command's wrap, `pi-fence`'s run, a file tool's call and the
   census each refuse in the reader's words, naming the file or the
@@ -90,7 +93,13 @@ would miss what another binds over it.
   config home's or a link found only once the config was read leaving
   the home's own read whole, since it is who
   mends the file. The preflight's check of the hidden files says
-  how many of the machine's rows it read and from which file.
+  how many of the machine's rows it read and from which file. A
+  folder row's place not there yet is made before the fence where a
+  command may write there, below a hidden entry of the home
+  (`rowsMadeFirst` in `fence-home.ts`), and each folder above it
+  stands, none of them a link (`plainAbove` in
+  `fence-hidden-rows.ts`), so no command lays a file or a link at
+  its name.
 - **`grantArgs` in `fence.ts`**: what the machine grants the strict
   profile (`../sandbox/machine-grants.ts`), bound into the strict
   fence's root after its own `/dev` and emptied runtime folder, which
