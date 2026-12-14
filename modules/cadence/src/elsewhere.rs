@@ -120,9 +120,9 @@ pub struct Crowded {
     pub ready: bool,
     /// Whether its machine is off: its `state` is `stopped`, as
     /// mycelium's `Readiness` says it, on a word other than the two
-    /// mycelium says of a machine that runs still (`RUNS_STILL`), so
-    /// on its provider's. Nothing of now can be said of it, and
-    /// nothing is on it to move.
+    /// mycelium says of a machine that runs still (`RUNS_STILL`): its
+    /// provider's, or whoever else a node takes a stop from. Nothing
+    /// of now can be said of it, and nothing is on it to move.
     pub away: bool,
     /// Whether its row is what a link last carried of a machine that
     /// may run on: its `state` is `unreachable`, or `stopped` while it
@@ -130,6 +130,10 @@ pub struct Crowded {
     /// one not known here, is none of the three: over as it says, and
     /// holding nothing by no word of its.
     pub lost: bool,
+    /// When its row was measured, in seconds since the epoch, as its
+    /// `measured_at` says; none where it says no time. A row a link
+    /// last carried is as old as this.
+    pub measured: Option<i64>,
 }
 
 impl Crowded {
@@ -145,19 +149,22 @@ impl Crowded {
 
 /// What ends the words a machine is said stopped by while it runs
 /// still: it holds the node off for a while
-/// (`mycelium/src/link/membership.rs`, `HOLD_OFF`), or the node let its
-/// link rest (`mycelium/src/link/at_rest.rs`, `SAID`), as mycelium's
-/// own `facts::Stopped::runs_still` reads them.
+/// (`mycelium/src/link/membership/held_off.rs`, `HOLD_OFF`), or the
+/// node let its link rest (`mycelium/src/link/at_rest.rs`, `SAID`), as
+/// mycelium's own `facts::Stopped::runs_still` reads them. Cadence
+/// builds against none of mycelium, so `runs-still.sh` holds this line
+/// to those two and to how they are read there.
 const RUNS_STILL: [&str; 2] = ["(mycelium hold-off)", "its link is let rest"];
 
 /// Whether a machine's row says it is off, and whether it is what a
 /// link last carried of one that may run on.
 fn not_of_now(machine: &serde_json::Value) -> (bool, bool) {
     let state = machine["state"].as_str();
+    let by = machine["stopped"]["by"].as_str().map(str::trim);
     let off = state == Some("stopped")
-        && machine["stopped"]["by"]
-            .as_str()
-            .is_some_and(|by| !RUNS_STILL.iter().any(|still| by.ends_with(still)));
+        && by.is_some_and(|by| {
+            !by.is_empty() && !RUNS_STILL.iter().any(|still| by.ends_with(still))
+        });
     (
         off,
         !off && matches!(state, Some("stopped" | "unreachable")),
@@ -247,6 +254,10 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                     ready: m["state"].as_str() == Some("ready"),
                     away,
                     lost,
+                    measured: m["measured_at"]
+                        .as_str()
+                        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                        .map(jiff::Timestamp::as_second),
                 })
             })
             .collect(),
@@ -295,6 +306,7 @@ mod tests {
                     ready: false,
                     away: false,
                     lost: false,
+                    measured: None,
                 },
                 Crowded {
                     machine: "also-over".into(),
@@ -304,6 +316,7 @@ mod tests {
                     ready: false,
                     away: false,
                     lost: false,
+                    measured: None,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -399,8 +412,10 @@ mod tests {
     /// A row not of now says what a link last carried. One out of
     /// reach, or stopped while its machine runs still, by either word
     /// mycelium ends such a stop's with, or stopped with no word by
-    /// whom, is judged by it all the same, since its machine may run
-    /// on. Only one stopped on another word, its provider's, is off.
+    /// whom, an empty one among them, is judged by it all the same,
+    /// since its machine may run on. Only one stopped on another word
+    /// is off, and only while its state says stopped: a record of a
+    /// stop left on a row of another state says nothing.
     #[test]
     fn a_row_not_of_now_is_off_only_on_a_word_that_is_no_running_machines() {
         let row = |name: &str, more: &str| holding(&machine(name, r#""cpu""#, 0), more);
@@ -409,7 +424,13 @@ mod tests {
             format!(r#""holds":0,"state":"stopped",{record}"#)
         };
         let answer = format!(
-            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{},{}]}}}}"#,
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{},{},{},{},{}]}}}}"#,
+            row("by-none", &stopped(r#""""#)),
+            row("by-blanks", &stopped(r#""  ""#)),
+            row(
+                "back",
+                &stopped(r#""back is TERMINATED""#).replace("stopped\",", "ready\","),
+            ),
             row("dropped", r#""holds":0,"state":"unreachable","#),
             row("dropped-held", r#""holds":3,"state":"unreachable","#),
             row(
@@ -430,6 +451,9 @@ mod tests {
                 .map(|c| (c.machine.as_str(), (c.away, c.lost), c.bare()))
                 .collect::<Vec<_>>(),
             [
+                ("by-none", lost, true),
+                ("by-blanks", lost, true),
+                ("back", (false, false), true),
                 ("dropped", lost, true),
                 ("dropped-held", lost, false),
                 ("held-off", lost, true),
