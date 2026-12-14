@@ -22,7 +22,9 @@ use terminal_kit::{Context, Exit, Failure};
 use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
-use super::{ASKED, App, KNOWN, LISTED, Sweep, agent, asked, found, known, plain_id, url};
+use super::{
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, found, known, plain_id, url,
+};
 use crate::model::{Device, Network};
 use crate::sources::samsung;
 
@@ -214,10 +216,23 @@ fn one_app(several: &[&App]) -> Result<App, Vec<String>> {
     }
 }
 
+/// The ids `sweep` didn't hear of at all: those left unasked, and those
+/// whose ask failed before the TV answered. One the TV refused to say
+/// of, or answered with a page no app's, is answered so at each ask, so
+/// waiting on it would never end.
+fn unheard(sweep: &Sweep) -> impl Iterator<Item = &str> {
+    sweep
+        .unsure
+        .iter()
+        .filter(|(_, why)| why != OTHERWISE && !why.starts_with(REFUSED))
+        .map(|(id, _)| id.as_str())
+        .chain(sweep.unasked.iter().map(String::as_str))
+}
+
 /// How many of the ids `sweep` didn't hear of `word` may name. A word
 /// that is an id net knows, or a name `apps.txt` lists, names only those
 /// ids, so a TV that said it hasn't them is said not to have the app.
-/// Any other word may be the TV's own name for any id unanswered, since
+/// Any other word may be the TV's own name for any id unheard, since
 /// the TV says its own names and said none for those.
 fn unsure_of(sweep: &Sweep, word: &str) -> usize {
     let word = spaced_out(word);
@@ -225,18 +240,16 @@ fn unsure_of(sweep: &Sweep, word: &str) -> usize {
     let theirs: Vec<&str> = known()
         .filter(|id| *id == word || listed_as(id).is_some_and(|name| name.to_lowercase() == lower))
         .collect();
-    sweep
-        .unsaid()
+    unheard(sweep)
         .filter(|id| theirs.is_empty() || theirs.contains(id))
         .count()
 }
 
 /// How many ids `apps.txt` lists under the name it lists `id` under went
-/// unanswered in `sweep`: the app's other ids, the TV's year's among them.
-fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
+/// unheard in `sweep`: the app's other ids, the TV's year's among them.
+fn alike_unheard(sweep: &Sweep, id: &str) -> usize {
     listed_as(id).map_or(0, |name| {
-        sweep
-            .unsaid()
+        unheard(sweep)
             .filter(|other| listed_as(other) == Some(name))
             .count()
     })
@@ -271,8 +284,9 @@ fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
 /// again, as the sweep may take seconds in which the address can move,
 /// and `send` of the act; then `settle`, asking after the app until it
 /// stands as asked. Away, or with no app named, nothing is asked. An app
-/// found idle while another of its ids went unanswered isn't acted on,
-/// since that one may be the app running or on screen.
+/// named by its name and found idle isn't said closed while another of
+/// its ids went unheard, since that one may be the app running; it's
+/// opened by the id found, and one named by its id is that id alone.
 fn acted(
     asking: &Asking,
     mut page: impl FnMut() -> Paged,
@@ -296,9 +310,10 @@ fn acted(
         [app] => app.clone(),
         ref several => one_app(several).map_err(Unacted::Several)?,
     };
-    let unheard = alike_unsaid(&sweep, &app.id);
-    if !app.running && !app.on_screen && unheard > 0 {
-        return Err(Unacted::Unsure(app.name, unheard));
+    let siblings = alike_unheard(&sweep, &app.id);
+    let idle = !app.running && !app.on_screen;
+    if asking.act == Act::Close && idle && app.id != spaced_out(asking.app) && siblings > 0 {
+        return Err(Unacted::Unsure(app.name, siblings));
     }
     if asking.act.done(&app) {
         return Ok((app, Ended::Already));
@@ -685,12 +700,12 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
                 .try_this(format!("net devices {here}"))
         }
         Unacted::Unnamed(unsure) => unnamed(device, word, unsure),
-        Unacted::Unsure(app, unheard) => Failure::new(
+        Unacted::Unsure(app, others) => Failure::new(
             Exit::TryAgain,
             format!("net can't tell yet whether {app} is running on {name}"),
         )
         .because(format!(
-            "{name} says it isn't by one of its ids, and {unheard} more of them went unanswered"
+            "{name} says it isn't by one of its ids, and {others} more of them went unanswered"
         ))
         .try_this(format!("net devices {here} apps")),
         Unacted::Several(ids) => Failure::new(
@@ -716,7 +731,7 @@ fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let (exit, why) = if unsure > 0 {
         (
             Exit::TryAgain,
-            format!("{looked}, and {unsure} of net's ids for it went unanswered"),
+            format!("{looked}, and {unsure} of the ids it may be went unheard"),
         )
     } else {
         (Exit::NotFound, looked.to_owned())

@@ -435,13 +435,16 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   above, so only an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
-  each id. One found neither running nor on screen while another of its
-  ids went unanswered exits `TryAgain`, as that one may be the app
-  running. A word not found exits `TryAgain` only while an id it may be
-  went unanswered, as on a TV just woken: an id net knows, or a name
-  `apps.txt` lists, may be only its own ids, and any other word may be
-  the TV's own name for any id unanswered, as the TV names its apps
-  itself; once every id answered, it's not found. One already on screen,
+  each id. An id is unheard where its ask timed out or failed, or was
+  left unasked, but not where the TV refused to say or gave a page no
+  app's, as it answers so at each ask. A close of an app named by its
+  name and found idle exits `TryAgain` while another of its ids went
+  unheard, as that one may be the app running; an open goes by the id
+  found, and an app named by its id is that id alone. A word not found
+  exits `TryAgain` only while an id it may be went unheard, as on a TV
+  just woken: an id net knows, or a name `apps.txt` lists, may be only
+  its own ids, and any other word may be the TV's own name for any id
+  unheard, as the TV names its apps itself. One already on screen,
   or neither running nor on screen, is said so with nothing sent. The
   act is reached within a second and given five to answer, as a TV may
   answer once an app begins to start. Its page is then read every half

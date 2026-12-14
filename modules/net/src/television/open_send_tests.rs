@@ -92,6 +92,11 @@ fn only_a_200_is_the_tvs_page_and_a_redirect_with_one_is_never_followed() {
     for (case, status, want) in [
         ("a 200", "200 OK", Paged::Page(body.clone())),
         (
+            "a 206",
+            "206 Partial Content",
+            Paged::Otherwise("it answered 206".to_owned()),
+        ),
+        (
             "a redirect",
             "302 Found",
             Paged::Otherwise("it answered 302".to_owned()),
