@@ -188,8 +188,8 @@ fn the_unpriced_are_named_within_bounds() {
 // where they said only that no sample had been read yet, and don't say
 // it isn't there, as a file gone is said. The why keeps its end, the
 // reason, where a long path used to fill all that's said of it, and
-// opens with a mark where its front was cut, so the path's end isn't
-// read as a whole path.
+// opens with a mark where its front was cut, and only there, so the
+// path's end isn't read as a whole path nor a whole why as an end.
 #[test]
 fn a_samples_path_that_is_no_plain_file_is_said_and_not_read() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -202,9 +202,13 @@ fn a_samples_path_that_is_no_plain_file_is_said_and_not_read() {
         let said = rent.notes.iter().find_map(|note| note.strip_prefix(opens));
         said.map(str::to_owned).unwrap_or_default()
     };
-    assert!(
-        why(dir.path()).ends_with(" isn't a plain file."),
-        "a path that's no plain file wasn't said in the notes, with why: {}",
+    assert_eq!(
+        (
+            why(dir.path()).ends_with(" isn't a plain file."),
+            why(dir.path()).starts_with('…')
+        ),
+        (true, false),
+        "a path that's no plain file wasn't said in the notes, with why and whole: {}",
         why(dir.path())
     );
     assert_eq!(
@@ -231,9 +235,9 @@ fn a_samples_path_that_is_no_plain_file_is_said_and_not_read() {
 // The reading runs apart here, so one that waits is seen and not
 // waited on: an opening that waits never ends, so the two minutes it is
 // given are no quiet machine's margin. The pipe is laid by this program
-// itself, since a child's ending raises a signal in a program whose
-// other cases read sockets on a timer; rustix lays one on Linux alone,
-// where the watch runs.
+// itself and by no child: in runs that started one, a timed socket read
+// in another case was broken off, by what isn't found; rustix lays a
+// pipe on Linux alone, where the watch runs.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_pipe_at_the_samples_path_is_not_waited_on() {
@@ -332,7 +336,8 @@ fn a_file_read_again_from_its_start_counts_nothing_twice() {
 // them: five lines read again a line at a pass under a clock gone back,
 // where the second pass let the mark go and counted the rest of the
 // file again. Once the file's old length is passed the reading is as
-// any other, and a sample after the last is counted.
+// any other, and a sample after the last is counted from it: five
+// minutes more, where a mark moved back by the reading would add twenty.
 #[test]
 fn a_file_read_again_a_pass_at_a_time_counts_nothing_twice() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -351,9 +356,129 @@ fn a_file_read_again_a_pass_at_a_time_counts_nothing_twice() {
     );
     add(&renting.samples, line(5.0, "RUNNING").as_bytes());
     assert_eq!(
-        take(&history, &renting, NOW, MOST),
-        Ok(1),
+        (
+            take(&history, &renting, NOW, MOST),
+            month(&history, &renting)
+        ),
+        (Ok(1), round(counted + 3.5 / 12.0)),
         "a sample after a file read again wasn't counted from the last one counted"
+    );
+}
+
+/// What each pass says of the samples under a last sample kept ten
+/// hours ahead of the clock: each step writes the file anew (`true`) or
+/// adds to it, and then takes at most so many bytes of it at `NOW`.
+fn under_a_mark_ahead(steps: &[(bool, String, u64)]) -> Vec<Result<usize, String>> {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+    let early = take(&history, &renting, NOW + 36_000.0, MOST);
+    assert_eq!(early, Ok(0), "a first sample was counted as a span");
+    let pass = |(anew, bytes, most): &(bool, String, u64)| {
+        if *anew {
+            std::fs::write(&renting.samples, bytes).expect("the samples are written anew");
+        } else {
+            add(&renting.samples, bytes.as_bytes());
+        }
+        take(&history, &renting, NOW, *most)
+    };
+    steps.iter().map(pass).collect()
+}
+
+/// The samples read so many `minutes` before `NOW`, a line each, as one.
+fn lines(minutes: &[f64]) -> String {
+    let line = |minutes: &f64| line(*minutes, "RUNNING");
+    minutes.iter().map(line).collect()
+}
+
+/// A line's length, which every line of [`lines`] has.
+fn a_line() -> u64 {
+    u64::try_from(lines(&[70.0]).len()).expect("a line's length is a count of bytes")
+}
+
+// The mark stands to the length the file had as its reading from the
+// start began and no further, a line at a time: a pass that begins
+// short of that length and reads past it counts what the file gained
+// after, where the whole pass was read under the mark and two true
+// spans were passed over unsaid. So too a file met ending in a line
+// part-written: that line, ended since, ends past the length, and is
+// the first the mark is let go for.
+#[test]
+fn the_pass_that_crosses_a_file_read_again_counts_what_it_gained_after() {
+    let crossed = under_a_mark_ahead(&[
+        (true, lines(&[70.0, 55.0]), a_line()),
+        (false, lines(&[40.0, 25.0, 10.0]), MOST),
+    ]);
+    let ending = lines(&[55.0]);
+    let (half, rest) = ending.split_at(ending.len() / 2);
+    let part_written = under_a_mark_ahead(&[
+        (true, lines(&[70.0]) + half, MOST),
+        (false, rest.to_owned() + &lines(&[40.0, 25.0]), MOST),
+    ]);
+    assert_eq!(
+        (crossed, part_written),
+        (vec![Ok(0), Ok(2)], vec![Ok(0), Ok(2)]),
+        "what a file gained past its length as it was read again was held under the mark"
+    );
+}
+
+// A file cut at its tail while it is read again is held to no length it
+// no longer has: five lines read again a line at a pass, cut to the
+// first after one pass, and what it gains then is counted, where the
+// length kept from before held the mark until the file grew back past
+// it.
+#[test]
+fn a_file_cut_short_as_it_is_read_again_holds_the_mark_no_longer() {
+    let said = under_a_mark_ahead(&[
+        (true, lines(&[70.0, 55.0, 40.0, 25.0, 10.0]), a_line()),
+        (true, lines(&[70.0]), MOST),
+        (false, lines(&[40.0, 25.0, 10.0, 5.0]), MOST),
+    ]);
+    assert_eq!(
+        said,
+        [Ok(0), Ok(0), Ok(3)],
+        "a file cut short as it was read again held the mark to its old length"
+    );
+}
+
+// A hold over several passes ends at the kept length as one over a
+// single pass does: five lines read again a line at a pass under the
+// mark, and the samples the file gains then are counted, where a hold
+// that never ended would pass them over until the clock caught up.
+#[test]
+fn a_mark_held_over_several_passes_is_let_go_past_the_file_read_again() {
+    let mut steps = vec![(true, lines(&[70.0, 55.0, 40.0, 25.0, 10.0]), a_line())];
+    steps.extend((0..4).map(|_| (false, String::new(), a_line())));
+    steps.push((false, lines(&[5.0, 2.0]), MOST));
+    let mut held = vec![Ok(0); 5];
+    held.push(Ok(1));
+    assert_eq!(
+        under_a_mark_ahead(&steps),
+        held,
+        "a mark held over several passes wasn't let go past the file read again"
+    );
+}
+
+// A history kept before the file's length was, as every watch's is when
+// that key first comes, holds a mark ahead to the clock alone where the
+// reading goes on: the true samples after it are counted, where a
+// missing length read as one never passed would hold the mark for good.
+#[test]
+fn a_history_without_the_kept_length_lets_a_mark_ahead_go() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+    let early = take(&history, &renting, NOW + 36_000.0, MOST);
+    let gone = history
+        .db
+        .execute("DELETE FROM meta WHERE key = ?1", [ANEW]);
+    add(&renting.samples, lines(&[25.0, 10.0]).as_bytes());
+    assert_eq!(
+        (early, gone.ok(), take(&history, &renting, NOW, MOST)),
+        (Ok(0), Some(1), Ok(1)),
+        "a history without the kept length held a mark ahead of the clock"
     );
 }
 
@@ -381,8 +506,9 @@ fn a_kept_last_sample_ahead_is_let_go_once_the_file_read_again_is_passed() {
 }
 
 // A last sample kept ahead of the clock is said as that, with its
-// stamp, where the notes said no sample had been read yet, which sent
-// a reader to the sampler and not to the clock.
+// stamp whole, year and all, since how far ahead it is isn't known,
+// where the notes said no sample had been read yet, which sent a reader
+// to the sampler and not to the clock.
 #[test]
 fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -391,8 +517,9 @@ fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
     add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
     let early = take(&history, &renting, NOW + 36_000.0, MOST);
     let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-    let ahead = "The last sample counted is stamped 00:30 tomorrow, ahead of the clock: nothing \
-                 is said of now, and a file read from its start counts nothing older than that.";
+    let ahead = "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock: \
+                 nothing is said of now, and a file read from its start counts nothing older \
+                 than that.";
     let none = "No sample has been read yet, so nothing is counted.";
     assert_eq!(
         (
@@ -484,29 +611,33 @@ fn machines_of_one_name_are_each_in_the_rate() {
 
 // Of two machines of one name the one that runs makes the name run,
 // whichever is listed first, and the name's rent is taken once: a
-// stopped twin listed first and a running one after it say the one
+// stopped twin and a running one, listed either way round, say the one
 // shape's rate, that it runs, and one machine's quarter of an hour.
 #[test]
 fn a_stopped_machine_s_running_twin_makes_the_name_run() {
-    let dir = tempfile::tempdir().expect("a folder is made");
-    let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let (history, zone) = (History::memory(), Zone::utc());
-    let twin = |state: &str| machine("rent-twin-1", state, "big", ("", 0.0));
-    for minutes in [25.0, 10.0] {
-        let twins = [twin("TERMINATED"), twin("RUNNING")];
-        let listed = sample(&rfc3339(NOW - minutes * 60.0), &twins, 0.0);
-        let line = serde_json::to_string(&listed).expect("the sample is JSON") + "\n";
-        add(&renting.samples, line.as_bytes());
-    }
-    let counted = take(&history, &renting, NOW, MOST);
-    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-    let said = rent.machines.get("rent-twin-1");
+    let said = |states: [&str; 2]| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let (history, zone) = (History::memory(), Zone::utc());
+        let twins = states.map(|state| machine("rent-twin-1", state, "big", ("", 0.0)));
+        for minutes in [25.0, 10.0] {
+            let listed = sample(&rfc3339(NOW - minutes * 60.0), &twins, 0.0);
+            let line = serde_json::to_string(&listed).expect("the sample is JSON") + "\n";
+            add(&renting.samples, line.as_bytes());
+        }
+        let counted = take(&history, &renting, NOW, MOST);
+        let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+        let twin = rent.machines.get("rent-twin-1");
+        let said = twin.map(|one| (round(one.rate), one.running, round(one.month * 4.0)));
+        (counted, said)
+    };
+    let runs = (Ok(1), Some((2.0, true, 2.0)));
     assert_eq!(
         (
-            counted,
-            said.map(|one| (round(one.rate), one.running, round(one.month * 4.0)))
+            said(["TERMINATED", "RUNNING"]),
+            said(["RUNNING", "TERMINATED"])
         ),
-        (Ok(1), Some((2.0, true, 2.0))),
+        (runs.clone(), runs),
         "a stopped machine's running twin didn't make the name run, at one shape's rate"
     );
 }
