@@ -35,6 +35,24 @@ fn file_naming(namings: &[(&str, &str, &str)]) -> (tempfile::TempDir, std::path:
     (dir, file)
 }
 
+/// Names [`LIVE`] by eight sessions, `s-1` to `s-8`, a millisecond
+/// apart, then judges once more with `s-2` and `s-3` present no
+/// more and `s-9` naming the hold: the sessions that judgement
+/// left out.
+fn a_ninth_named(starts: &Starts) -> Vec<String> {
+    let named: Vec<String> = (1..=8).map(|one| format!("s-{one}")).collect();
+    for (at, session) in (0..).zip(&named) {
+        present(starts, &[(session.as_str(), Some(LIVE))], NOW + at);
+    }
+    let still: Vec<(&str, Option<(&str, &str)>)> = ["s-1", "s-4", "s-5", "s-6", "s-7", "s-8"]
+        .into_iter()
+        .map(|session| (session, None))
+        .chain([("s-9", Some(LIVE))])
+        .collect();
+    let left_out = starts.names(still.iter().copied(), LATER);
+    left_out.into_iter().map(|one| one.session).collect()
+}
+
 // A node started again knows of no naming before it, and the session
 // a start began may name that hold no more by then: what the file
 // said of it is what the book has.
@@ -196,6 +214,32 @@ fn a_start_is_held_by_a_session_present_that_names_no_hold() {
         past(&starts),
         [LIVE.1],
         "three days on, held by the presence of the session it keeps"
+    );
+}
+
+// An agent in a fence that is not strict reads quests as at home,
+// so the hold it started is owed its running session as the
+// person's is: its start gives a ninth a place.
+#[test]
+fn a_start_begun_in_a_fence_that_is_not_strict_gives_a_ninth_a_place() {
+    let (_dir, starts) = book();
+    started(&starts, asked(By::Agent(Kind::Fence), NOW), LIVE.0, LIVE.1);
+
+    let left_out = a_ninth_named(&starts);
+
+    assert!(
+        left_out.is_empty(),
+        "wanted no session left out of a hold begun in a fence: {left_out:?}"
+    );
+    assert_eq!(
+        starts.strictest(FAR.0, FAR.1, Some("s-9")),
+        Some(Kind::Fence),
+        "wanted the ninth kept by the start, in the place of one present no more"
+    );
+    assert_eq!(
+        starts.strictest(FAR.0, FAR.1, Some("s-2")),
+        None,
+        "wanted s-2, the one named longest ago of those present no more, let go"
     );
 }
 
