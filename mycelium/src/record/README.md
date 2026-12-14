@@ -5,6 +5,12 @@ what it wants of its person, what its plan is doing, a message, an
 event. Its parts that stand by themselves are here, a file each, so
 that file grows no further:
 
+- `arrangement.rs`: a person's arrangement with an author on a host,
+  as a node keeps it: one repository a record, narrowed to paths or
+  whole, to post or to show them first, standing or ended, by its
+  person and its host's names whatever their case, with the surface
+  it was made at and when, read whole or not at all, and replaced
+  only by one made later.
 - `bidding.rs`: what a person bids of a post in their name on a
   change, to post, to show them first or to decline, as a node keeps
   it: by its change and its person, with the surface it was made at

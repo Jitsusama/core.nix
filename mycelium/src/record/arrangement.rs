@@ -2,22 +2,79 @@
 //! it: the author's requests for their review in one repository are
 //! answered in their name.
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use jiff::Timestamp;
+use serde::{Deserialize, Deserializer, Serialize, de};
+
+use super::letters::within;
+
+/// The most letters of the person, the host or the author. A longer
+/// one is no arrangement: each is part of the key, and one cut would
+/// stand for another that begins the same.
+const NAME_MOST: usize = 100;
+
+/// The most letters of the repository, part of the key as a name is.
+const REPOSITORY_MOST: usize = 200;
+
+/// The most paths an arrangement narrows a repository to.
+const PATHS_MOST: usize = 32;
+
+/// The most letters of one path.
+const PATH_MOST: usize = 300;
+
+/// The most letters of a word an arrangement says of how it was made,
+/// kept as said, known here or not.
+const WORD_MOST: usize = 64;
 
 /// A person's arrangement with one author for one repository of a
-/// host.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// host. It bears no session and no request: what is asked of the
+/// person there later is held against it by whatever answers for them.
+///
+/// One that can't be read whole is none, and so is one that says more
+/// than this node reads. A reader that took what it could would post
+/// in the person's name where a newer writer narrowed the arrangement,
+/// or by one no surface was proved for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Arrangement {
-    /// The paths it narrows the repository to.
+    /// Who arranged it. Never empty, and at most [`NAME_MOST`] letters.
+    #[serde(deserialize_with = "person")]
+    pub person: String,
+    /// The host the author asks on, as the newest write said it.
+    #[serde(deserialize_with = "host")]
+    pub host: String,
+    /// The author's login on that host, as the newest write said it.
+    #[serde(deserialize_with = "author")]
+    pub author: String,
+    /// The one repository it covers, as its host names it and as the
+    /// newest write said it. None stands for every repository.
+    #[serde(deserialize_with = "repository")]
+    pub repository: String,
+    /// The paths it narrows the repository to, each as its repository
+    /// says a path from its top; empty for the whole repository. Whether
+    /// a request falls under them is for whatever reads this to judge.
+    #[serde(deserialize_with = "paths")]
     pub paths: Vec<String>,
     /// What the person bid of a post under it.
     pub mode: Mode,
     /// Whether it stands.
     pub state: State,
+    /// What made it, in its writer's word, such as `press`.
+    #[serde(deserialize_with = "by")]
+    pub by: String,
+    /// The surface of theirs it was made at, as the node that took it
+    /// proved. One that names none is none: the person's own login
+    /// proves nothing, since each of their sessions runs under it.
+    #[serde(deserialize_with = "surface")]
+    pub surface: String,
+    /// When they made it: since when it stands, or when it ended.
+    pub at: Timestamp,
 }
 
-/// What a person bids of a post in their name under an arrangement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a person bids of a post in their name under an arrangement,
+/// the one that holds less back first. An arrangement they no longer
+/// want is ended, so it has no word to decline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Mode {
     /// It goes.
     Post,
@@ -25,8 +82,10 @@ pub enum Mode {
     Show,
 }
 
-/// Whether an arrangement stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Whether an arrangement stands. One ended is kept as a record, so
+/// an older one that reaches a node late raises nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum State {
     /// It covers what it says.
     Stands,
@@ -34,31 +93,96 @@ pub enum State {
     Ended,
 }
 
-/// What an arrangement is kept by.
+/// What an arrangement is kept by: its person as said, then its host,
+/// its author and its repository with their ASCII letters made small.
 pub type Key = (String, String, String, String);
 
-impl<'de> Deserialize<'de> for Arrangement {
-    fn deserialize<D: Deserializer<'de>>(_said: D) -> Result<Self, D::Error> {
-        todo!("read an arrangement whole or not at all")
-    }
-}
-
-impl Serialize for Arrangement {
-    fn serialize<S: Serializer>(&self, _to: S) -> Result<S::Ok, S::Error> {
-        todo!("write an arrangement as it was said")
-    }
-}
-
 impl Arrangement {
-    /// What it is kept by.
+    /// What it is kept by: a node holds one arrangement of a person
+    /// with an author for a repository of a host. A host's names take
+    /// no heed of case, so two that differ only by it are one here,
+    /// and ending one written `Wren` ends the one written `wren`.
     #[must_use]
     pub fn key(&self) -> Key {
-        todo!("key an arrangement by its person, host, author and repository")
+        (
+            self.person.clone(),
+            self.host.to_ascii_lowercase(),
+            self.author.to_ascii_lowercase(),
+            self.repository.to_ascii_lowercase(),
+        )
     }
 
-    /// Whether this one takes the place of `held`.
+    /// Whether this one takes the place of `held`, an arrangement by
+    /// the same key: where it was made later, and of two made at the
+    /// same instant, where it is ended, then where it holds more back,
+    /// a show over a post, then by the greater `by`, `surface`, `paths`
+    /// and names as said, by their bytes. One that is none of these
+    /// writes over nothing, so whatever order arrangements reach a node
+    /// in, it ends holding the same one.
     #[must_use]
-    pub fn replaces(&self, _held: &Self) -> bool {
-        todo!("let only an arrangement made later replace the one held")
+    pub fn replaces(&self, held: &Self) -> bool {
+        self.order() > held.order()
     }
+
+    /// What two arrangements by one key are told apart by, the
+    /// weightiest first.
+    fn order(&self) -> impl PartialOrd + '_ {
+        let made = (self.at, self.state, self.mode);
+        let said = (&self.host, &self.author, &self.repository);
+        (made, &self.by, &self.surface, &self.paths, said)
+    }
+}
+
+/// Who arranged it, where it is 1 to [`NAME_MOST`] letters.
+fn person<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, NAME_MOST, "person")
+}
+
+/// The host, where it is 1 to [`NAME_MOST`] letters.
+fn host<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, NAME_MOST, "host")
+}
+
+/// The author, where it is 1 to [`NAME_MOST`] letters.
+fn author<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, NAME_MOST, "author")
+}
+
+/// The repository, where it is 1 to [`REPOSITORY_MOST`] letters.
+fn repository<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, REPOSITORY_MOST, "repository")
+}
+
+/// How it was made, where it is 1 to [`WORD_MOST`] letters.
+fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, WORD_MOST, "by")
+}
+
+/// The surface it was made at, where it is 1 to [`WORD_MOST`] letters.
+fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, WORD_MOST, "surface")
+}
+
+/// The paths, where they are [`PATHS_MOST`] at the most and each is a
+/// path from its repository's top: 1 to [`PATH_MOST`] letters, begun
+/// by no slash and with no step `..`, which would name what lies
+/// outside the repository.
+fn paths<'de, D: Deserializer<'de>>(said: D) -> Result<Vec<String>, D::Error> {
+    let said = Vec::<String>::deserialize(said)?;
+    if said.len() > PATHS_MOST {
+        return Err(de::Error::custom(format_args!(
+            "`paths` are {PATHS_MOST} at the most"
+        )));
+    }
+    said.into_iter()
+        .map(|path| {
+            let path = within(path, PATH_MOST, "a path")?;
+            if path.starts_with('/') || path.split('/').any(|step| step == "..") {
+                return Err(de::Error::custom(
+                    "a path is said from its repository's top",
+                ));
+            }
+            Ok(path)
+        })
+        .collect()
 }
