@@ -47,6 +47,7 @@ for file in "${files[@]}"; do
     nix/suppressions-waiting.txt) ;;  # paths and counts, read by counts.sh
     tests/old-words.txt) ;;           # paths and counts, read by tests/sources/old.rs
     tests/old-words-kept.txt) ;;      # paths and words, read by tests/sources/old.rs
+    src/wire/tests/entries_as.jsonl) ;;   # lines of JSON, read by the cases that take it
     *)
       echo "${file} is read by no linter: add one, or list it here with the reason" >&2
       failed=1

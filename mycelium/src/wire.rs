@@ -31,7 +31,7 @@ pub use asked::{Asked, Asker, Behind};
 mod bid;
 pub use bid::Bid;
 mod entries;
-pub use entries::{Entered, Entries, EntriesFor, RecallFor};
+pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
@@ -40,6 +40,8 @@ mod joined;
 pub use joined::{Afar, Joined};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
+mod model;
+pub use model::Model;
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
@@ -796,6 +798,12 @@ pub enum Request {
         /// read; a link that doesn't say is handed no fed run.
         #[serde(default)]
         feeds: bool,
+        /// Whether the link carries a session's entries asked as a
+        /// session ([`Request::EntriesAs`]), which one older than
+        /// that would hand on as the person's; a link that doesn't
+        /// say is handed none.
+        #[serde(default)]
+        entries_as: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -873,6 +881,15 @@ pub enum Request {
     /// machine it reads as its maker, and no other. A variant of its
     /// own: a node too old to know it refuses it whole.
     EntriesFor(EntriesFor),
+    /// Say the entries of the log a session on this machine writes,
+    /// as the node of the linked machine `from` asks for the session
+    /// `asker`, which is no ask of the person's. Only the end of the
+    /// link to `from` is to ask it. The request proves nothing of
+    /// who asks, so a node judges `asker` only with the machine the
+    /// link proved, and one that judges no such ask refuses it. A
+    /// variant of its own: a node too old to know it refuses it
+    /// whole, so none answers it as [`Request::EntriesFor`].
+    EntriesAs(EntriesAs),
     /// What the machine `machine`, one this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
@@ -1361,53 +1378,6 @@ pub fn title_refused(title: &str) -> Option<String> {
         Some("a title is one line, with no control characters".to_owned())
     } else {
         None
-    }
-}
-
-/// The model a sprout's session runs on, as pi names one: a provider's
-/// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
-/// never a flag or a path, as a reopened session's is judged. So no word
-/// a sprout says in a model's place reopens a session, loads a file or
-/// reads as another word of the command it ends.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct Model(String);
-
-impl Model {
-    /// Whether `name` names a model.
-    #[must_use]
-    pub fn names(name: &str) -> bool {
-        let plain = name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':'));
-        !name.is_empty() && plain && !name.starts_with(['-', '/', '.']) && !name.contains("..")
-    }
-
-    /// Its name, as pi is told it.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl TryFrom<String> for Model {
-    type Error = String;
-
-    fn try_from(name: String) -> Result<Self, Self::Error> {
-        if Self::names(&name) {
-            Ok(Self(name))
-        } else {
-            Err(format!(
-                "{name:?} names no model: say a provider's and its own name, such as \
-                 anthropic/claude-fable-5-2"
-            ))
-        }
-    }
-}
-
-impl From<Model> for String {
-    fn from(model: Model) -> Self {
-        model.0
     }
 }
 
@@ -2771,6 +2741,7 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod entries_as;
     mod folders;
     mod made_said;
     mod senses;
