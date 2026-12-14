@@ -36,6 +36,12 @@ Small enough to read, with every standing and every shape of network.
 | skiff      | out of reach since yesterday | 96    | none | 0     |
 | dory       | out of reach for three hours | 96    | none | 1     |
 
+spend-watch's `rent` lists three of them, sampled twelve minutes ago:
+heron at $2.05 an hour, made three days ago for TIDE01; lighthouse at
+the same rate, running and idle; and skiff, stopped, whose disks still
+cost $0.04 an hour. The whole is $4.94 an hour, $0.80 of it for disks
+no machine uses, with two notes of what its figures leave out.
+
 | Cell              | Address | Standing  | Machine | Says                                     |
 | ----------------- | ------- | --------- | ------- | ---------------------------------------- |
 | Chart the Reef    | REEF01  | needs you | osprey  | asks "land the survey tonight, or wait"  |
@@ -384,7 +390,7 @@ Eight rows of kind `part`, ids `cells`, `networks`, `machines`, `spend`,
 | -------------- | ------------------------------------------------------------------- | --------------------------------------- |
 | Cells          | how many need him (alert; left out at none), moving, live           | strip: the cells by standing            |
 | Networks       | how many have a cell moving, of how many                            | strip: networks by worst standing       |
-| Machines       | how many hold cells, the busy share of the ready cores              | bar: the busy share                     |
+| Machines       | how many hold cells, the busy share of the ready cores, their rent  | bar: the busy share                     |
 | AI Spend       | today's sum of model calls and rent, against the usual, a budget    | spark: the last twenty hours            |
 | Footprint      | cores busy, disk held, traffic a day                                | spark: cores busy, twenty readings      |
 | Health         | "all well", else the two worst checks and how many more             | strip: a reading a check, when not well |
@@ -396,8 +402,13 @@ that need him, each with what it asks, then the three he was with last.
 Any other part's drawer holds the facts that part gives Home's row, and
 is served only where it says more than the row: a part whose one fact is
 named as the part, saying its side again, has no `drawer` and no Peek.
-In the fixture AI Spend has one (its week's cap) and Networks, Machines,
-Footprint, Health and Landed have none.
+A part may give its own drawer facts Home's row doesn't say, after
+the others, and detail folded away as `nerd`; either is more than its
+row. In the fixture AI Spend has one (its week's cap), Machines has one
+(Rent Today and Rent This Month, and under `nerd` each of spend-watch's
+notes as `{"name": "Note", "said": ..., "words": true}`, which is the
+only place a note is said), and Networks, Footprint, Health and Landed
+have none.
 
 A part whose figures nothing reads yet says "…" and keeps its row.
 
@@ -569,9 +580,18 @@ many of its machines are out of reach; its names are Name, Shape and
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
-spend-watch's `rent` says them, then its cells' sum, with its costliest
-cells under it; a machine lent with no rent said yet says "…", and one
-of Joel's own none. Footprint holds Processor, Memory, Disk, the three
+spend-watch's `rent` says them, then its cells' sum; a machine lent
+that rent doesn't list, or while rent is no reading of now, says "…",
+and one of Joel's own none. Under it stand rent's figures first, each
+only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
+Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
+Rented Since (`spend:rented-since`, the cloud's making time as a
+moment) and Made For (`spend:made-for`); then its costliest cells.
+Made For is a door: its side is the cell's name, its `thing` is
+`cell:<ADDRESS>`, and its acts are a step to that cell's page, then a
+copy of its address. Rent knows only a word cut from the machine's
+name, so the row is made only where the realm holds a cell going by
+that word. Footprint holds Processor, Memory, Disk, the three
 pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
 percent), Agents' Slice, Traffic, Queue and What Holds Disk. Health says
 its reach or what it is short of and, under it, when it was last
@@ -672,6 +692,34 @@ muted and says since when, as a time.
 the reached machines' processors, which is "…" with no bar while one of
 them says no measure of it.
 
+### Rent
+
+What the rented machines cost is spend-watch's `rent`, in the
+collection the daemon already reads; nothing here prices anything.
+`head:machines`, and Machines on the top, say the whole's rate last, in
+spend-watch's own words (`said.rate`, "about $153 an hour"). A
+machine's row says its own rate last, where rent lists a machine of its
+name, one out of reach or stopped too, whose disks are paid for either
+way. Idle's fold says, after how many it holds and their cores, the sum
+of the rates of those rent says still run: the most that stopping
+them could save. A rate gives way first when a row is short of room (`keep` 0),
+but for Idle's sum, which is kept longest (`keep` 2).
+
+Rent is a reading of now only while its last sample (`seen`) is within
+an hour of the daemon's clock, or up to five minutes ahead of it: the
+file bears no stamp of spend-watch's pass, and a watch that stopped
+leaves its last rate standing. Where rent is absent, older than that,
+or the screen is shared, nothing of it is said anywhere, and never a
+zero. Every amount is said as about, to the cent under ten dollars,
+and one under half a cent is not said.
+
+A machine is matched to rent by its name, letter for letter, which is
+the cloud's name for it. Three things are known wrong in every figure
+and are spend-watch's to mend: a spot machine is priced as a standard
+one; the rates are the billing account's on-demand ones; and stopping a
+machine saves cash only above what the region has committed to, and
+never its disks' part, so Idle's sum is more than a stop would save.
+
 ## Footprint
 
 Nine rows of kind `part`: Processors, Memory and Disk, each with the
@@ -685,7 +733,10 @@ Processors then draws no line of readings from before. Queue sums the
 queues the node has read and says "…" where it has read none: a machine
 that keeps no queue's record says nothing of one for good, so the sum is
 of the queues there are. Traffic, and what holds disk on another
-machine, have no source yet and say "…".
+machine, have no source yet and say "…". Disk says last what the disks
+no machine uses cost an hour ("loose disks about $0.80 an hour"),
+where rent says they cost anything; rent counts no such disks, so no
+number of them is said.
 
 `head:footprint` says the processors busy and the disk held, with a
 spark of the busy share over the last twenty readings, each at least

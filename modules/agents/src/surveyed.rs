@@ -7,6 +7,10 @@
 //! `networks/rest/<shape>`; `network/<name>` with its two lists;
 //! `machines` with its folds; `machine/<name>` with its two lists;
 //! `health`; `footprint` with its two lists.
+//!
+//! Long because more than half of it is its cases, which make each
+//! place of the contract's realm as the daemon serves it, sources and
+//! all, and so can stand in no maker's own file.
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -18,8 +22,9 @@ use crate::mycelium::Part;
 use crate::page::{self, Glance};
 use crate::ready::Made;
 use crate::realm::Realm;
+use crate::rent::Rent;
 use crate::session::Session;
-use crate::survey::{Cell, Hold, Rent, Survey};
+use crate::survey::{Cell, Hold, Survey};
 use crate::{
     cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place, signs,
 };
@@ -32,15 +37,6 @@ fn named(realm: &Realm, session: Session) -> String {
         .map(|(short, _)| short)
         .filter(|short| !short.is_empty());
     short.unwrap_or_else(|| session.named().0)
-}
-
-/// What spend-watch says a machine is rented for, where it says.
-fn rent(spend: Option<&Value>, machine: &str) -> Option<Rent> {
-    let said = spend?.get("rent")?.get("machines")?.get(machine)?;
-    Some(Rent {
-        rate: said.get("rate")?.as_f64()?,
-        today: said.get("today")?.as_f64()?,
-    })
 }
 
 /// What spend-watch says a session spent today, and whether that is an
@@ -162,7 +158,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         cells: &cells,
         holds: &holds,
         slices: &slices,
-        rent: &|machine| rent(spend, machine),
+        rent: Rent::read(spend, realm.now_ms),
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
@@ -324,6 +320,7 @@ fn part(realm: &Realm, word: &str, glance: Glance) -> Part {
         glyph: glance.hue.map(|_| page::CAUTION),
         hue: glance.hue,
         facts: vec![fact],
+        ..Part::default()
     }
 }
 
@@ -335,11 +332,30 @@ pub fn networks_part(realm: &Realm) -> Part {
     })
 }
 
-/// Machines, on the top.
+/// Machines, on the top. Where spend-watch says rent, its row and so
+/// Home's say what the machines cost an hour, and its own drawer says
+/// today's rent and this month's after, each in spend-watch's own
+/// words, and folds away the notes of what those figures leave out.
 #[must_use]
 pub fn machines_part(realm: &Realm) -> Part {
     surveying(realm, |survey| {
-        part(realm, "machines", machines_place::glance(survey))
+        let mut part = part(realm, "machines", machines_place::glance(survey));
+        let Some(rent) = survey.rent else {
+            return part;
+        };
+        let spoken = survey.spoken;
+        let fact = |thing: &str, figure: &str| {
+            let name = spoken.name(&format!("agents:spend:{thing}"));
+            Some(json!({"name": name, "said": rent.said(figure)?}))
+        };
+        let more = [fact("rent-today", "today"), fact("rent-month", "month")];
+        part.drawn = more.into_iter().flatten().collect();
+        let note = spoken.name("agents:spend:rent-note");
+        let notes = rent.notes().into_iter();
+        part.nerd = notes
+            .map(|said| json!({"name": note, "said": said, "words": true}))
+            .collect();
+        part
     })
 }
 
@@ -707,6 +723,90 @@ mod tests {
             !shared.contains('$'),
             "shared, none says an amount: {shared}"
         );
+    }
+
+    /// The record `key` among `records`.
+    fn keyed<'a>(records: &'a [Value], key: &str) -> &'a Value {
+        let found = records.iter().find(|record| record["key"] == key);
+        found.unwrap_or_else(|| panic!("{key} is made"))
+    }
+
+    #[test]
+    fn the_tops_machines_drawer_says_rent_today_and_this_month_and_folds_its_notes() {
+        let records = made(
+            &contract::inputs(),
+            &["mycelium", "drawer:mycelium:machines"],
+        );
+        let row = &keyed(&records, "row:mycelium:machines")["row"];
+        assert_eq!(
+            row["side"][2],
+            json!({"said": "about $4.94 an hour", "keep": 0}),
+            "the row says the realm's rate last, in spend-watch's own words"
+        );
+        assert_eq!(row["drawer"], json!("drawer:mycelium:machines"));
+        let drawer = &keyed(&records, "drawer:mycelium:machines")["drawer"];
+        assert_eq!(
+            drawer["facts"],
+            json!([
+                {"name": "Machines",
+                    "said": "5 hold cells \u{b7} 37% of 400 cores \u{b7} about $4.94 an hour"},
+                {"name": "Rent Today", "said": "about $72"},
+                {"name": "Rent This Month", "said": "about $1,404"},
+            ]),
+            "the drawer says what the row has no room for"
+        );
+        let note = |said: &str| json!({"name": "Note", "said": said, "words": true});
+        assert_eq!(
+            drawer["nerd"],
+            json!([
+                note(
+                    "Priced by a table of rates and not read from a bill, so every figure is about."
+                ),
+                note(
+                    "A machine that started or stopped between two samples counts half that span."
+                ),
+            ]),
+            "what the figures leave out is folded away, each note whole and on no row"
+        );
+        let homes = made(&contract::inputs(), &["summary:mycelium"]);
+        let summary = &keyed(&homes, "summary:mycelium")["summary"]["drawer"]["facts"];
+        assert!(
+            !summary.to_string().contains("Rent"),
+            "Home's says the rate once, in Machines' own line: {summary}"
+        );
+    }
+
+    #[test]
+    fn rent_that_is_stale_absent_or_on_a_shared_screen_is_said_nowhere() {
+        let places = ["mycelium", "machines", "machine/heron", "footprint"];
+        let fresh = said(&contract::inputs(), &places);
+        assert!(
+            fresh.contains("about $4.94 an hour"),
+            "read now, it is said"
+        );
+        let stale = contract::inputs_but(|realm| {
+            realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+        });
+        let absent = contract::inputs_but(|realm| {
+            realm["spend"]
+                .as_object_mut()
+                .map(|spend| spend.remove("rent"));
+        });
+        let mut shared = contract::inputs();
+        shared.sharing = true;
+        let cases = [("stale", stale), ("absent", absent), ("shared", shared)];
+        for (why, inputs) in cases {
+            let said = said(&inputs, &places);
+            for word in [
+                "an hour",
+                "Rent",
+                "loose disks",
+                "Made For",
+                "drawer:mycelium:machines",
+            ] {
+                assert!(!said.contains(word), "{why}, nothing says {word}: {said}");
+            }
+        }
     }
 
     #[test]

@@ -105,7 +105,12 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, this machine first with the idle and those out of reach folded, nine checks
+  them, this machine first with the idle and those out of reach folded, what the
+  rented machines cost said in spend-watch's own figures on Machines, a machine's
+  page and Footprint's disk, each amount as about, a machine's by its name alone,
+  the idle's summed over those still running, its notes only in Machines' drawer,
+  and none of it, nor ever a zero, where its last sample is over an hour old or
+  missing or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own

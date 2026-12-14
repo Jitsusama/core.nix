@@ -1,0 +1,289 @@
+//! What the machines rented for the work cost, as spend-watch says it
+//! (`rent` in its collection.json): the whole's rate in spend-watch's
+//! own words, each listed machine's rate, today and month, whom it was
+//! made for and since when, the loose disks' rate, and the notes of
+//! what the figures leave out. Machines, a machine's page and Footprint
+//! say it; nothing here judges it.
+//!
+//! The file bears no stamp of spend-watch's pass, and a watch that
+//! stopped leaves its last rate standing, so rent is read only while
+//! the last sample of the cloud's list (`seen`) is within the hour
+//! spend-watch itself holds a rate to; past that, or with no sample
+//! read, nothing of rent is said anywhere, and never a zero. Every
+//! figure is priced by a table and read from no bill, so each is said
+//! as about, and one under half a cent is not said, as spend-watch
+//! says its own.
+
+use ready_rows::money::{dollars, maybe_about};
+use serde_json::Value;
+
+use crate::clock;
+use crate::spoken::Spoken;
+
+/// How old the last sample may be for rent to be a reading of now: the
+/// longest spend-watch lets two samples lie apart and still say a rate.
+const FRESH_MS: i64 = 3_600_000;
+
+/// How far ahead of this clock the last sample may be stamped, as
+/// spend-watch allows a sample: two clocks never agree to the second.
+const AHEAD_MS: i64 = 300_000;
+
+/// The least an amount is said from: under half a cent rounds to none.
+const LEAST: f64 = 0.005;
+
+/// The most notes said, and the most letters of one: spend-watch writes
+/// a handful of a sentence or two each, and one that ends with a path
+/// or a reason runs longer.
+const NOTES: usize = 12;
+const NOTE: usize = 600;
+
+/// Rent as spend-watch last said it, where that is a reading of now.
+#[derive(Debug, Clone, Copy)]
+pub struct Rent<'a>(&'a Value);
+
+/// One machine's rent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rented<'a> {
+    /// Dollars an hour as it is listed: its shape while it runs, and
+    /// its disks either way.
+    pub rate: f64,
+    pub today: f64,
+    pub month: f64,
+    /// Whether the cloud says it runs.
+    pub running: bool,
+    /// The word its name says it was made for, where it says one: a
+    /// cell's address where a cell made it, and none otherwise.
+    pub made_for: &'a str,
+    /// When the cloud made it, in milliseconds since 1970, where its
+    /// time reads.
+    pub since: Option<i64>,
+}
+
+impl<'a> Rent<'a> {
+    /// The rent in `spend`, spend-watch's collection, where its last
+    /// sample is within the hour of `now_ms`.
+    #[must_use]
+    pub fn read(spend: Option<&'a Value>, now_ms: i64) -> Option<Self> {
+        let rent = spend?.get("rent")?;
+        let seen = rent["seen"]
+            .as_str()
+            .and_then(|_| clock::ms_of(&rent["seen"]))?;
+        let old = now_ms.checked_sub(seen)?;
+        (-AHEAD_MS..=FRESH_MS).contains(&old).then_some(Self(rent))
+    }
+
+    /// One of the whole's figures in spend-watch's own words, where it
+    /// says any: `rate`, `today` or `month`.
+    #[must_use]
+    pub fn said(&self, figure: &str) -> Option<&'a str> {
+        let said = self.0["said"][figure].as_str()?;
+        (!said.trim().is_empty()).then_some(said)
+    }
+
+    /// The rent of the machine the cloud lists as `name`.
+    #[must_use]
+    pub fn machine(&self, name: &str) -> Option<Rented<'a>> {
+        let listed = self.0["machines"].get(name)?;
+        Some(Rented {
+            rate: listed["rate"].as_f64()?,
+            today: listed["today"].as_f64()?,
+            month: listed["month"].as_f64().unwrap_or(0.0),
+            running: listed["running"] == true,
+            made_for: listed["askedBy"].as_str().unwrap_or_default(),
+            since: listed["since"]
+                .as_str()
+                .and_then(|_| clock::ms_of(&listed["since"])),
+        })
+    }
+
+    /// What the disks no machine uses cost an hour, in dollars.
+    #[must_use]
+    pub fn loose(&self) -> Option<f64> {
+        self.0["loose"].as_f64()
+    }
+
+    /// What spend-watch says the figures leave out, each on one line.
+    #[must_use]
+    pub fn notes(&self) -> Vec<String> {
+        let notes = self.0["notes"].as_array().into_iter().flatten();
+        let notes = notes.filter_map(Value::as_str).map(note);
+        notes.filter(|note| !note.is_empty()).take(NOTES).collect()
+    }
+}
+
+/// A note on one line, cut where it runs past what a drawer would hold.
+fn note(said: &str) -> String {
+    let whole = terminal_kit::layout::spaced(said);
+    match whole.char_indices().nth(NOTE) {
+        Some((cut, _)) => format!("{}\u{2026}", whole[..cut].trim_end()),
+        None => whole,
+    }
+}
+
+/// An amount of rent as it is said, "about $41": none under half a
+/// cent, or where it is no amount at all.
+#[must_use]
+pub fn about(amount: f64) -> Option<String> {
+    (amount.is_finite() && amount >= LEAST).then(|| maybe_about(dollars(amount), true))
+}
+
+/// A rate of rent as it is said, "about $2.05 an hour".
+#[must_use]
+pub fn an_hour(spoken: &Spoken, rate: f64) -> Option<String> {
+    let rate = about(rate)?;
+    Some(spoken.say("agents:spend/anHour", &[("rate", &rate)]))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// Noon UTC on 14 December 2026, in milliseconds.
+    const NOW: i64 = 1_797_249_600_000;
+
+    fn spend(seen: &str) -> Value {
+        json!({"rent": {
+            "rate": 4.94, "today": 72.1, "month": 1404.0, "loose": 0.8, "seen": seen,
+            "said": {"rate": "about $4.94 an hour", "today": "about $72", "month": ""},
+            "machines": {
+                "heron": {"rate": 2.05, "today": 41.0, "month": 310.5, "running": true,
+                    "askedBy": "TIDE01", "since": "2026-12-11T08:30:00Z"},
+                "skiff": {"rate": 0.04, "today": 0.96, "running": false, "askedBy": "",
+                    "since": "three days ago"},
+                "wreck": {"rate": "dear"},
+            },
+            "notes": ["Priced by a table of rates,\n  so every figure is about.", " ", 7],
+        }})
+    }
+
+    #[test]
+    fn rent_is_read_only_while_its_last_sample_is_within_the_hour() {
+        let read = |seen: &str| Rent::read(Some(&spend(seen)), NOW).is_some();
+        assert_eq!(
+            [
+                "2026-12-14T11:48:10Z",
+                "2026-12-14T11:00:00Z",
+                "2026-12-14T12:05:00Z",
+            ]
+            .map(read),
+            [true, true, true],
+            "twelve minutes old, an hour old to the second, and five minutes ahead"
+        );
+        assert_eq!(
+            ["2026-12-14T10:59:59Z", "2026-12-14T12:05:01Z", "", "lately",].map(read),
+            [false, false, false, false],
+            "over an hour old, as a watch that stopped leaves it; further ahead than two \
+             clocks differ; no sample read; a time that doesn't read"
+        );
+        let stamped = json!({"rent": {"seen": NOW}});
+        assert!(
+            Rent::read(Some(&stamped), NOW).is_none() && Rent::read(None, NOW).is_none(),
+            "a count where spend-watch writes a time is no time, and no file is no rent"
+        );
+        assert!(
+            Rent::read(Some(&json!({"today": "$612"})), NOW).is_none(),
+            "a collection that says no rent, as where the config names none"
+        );
+    }
+
+    #[test]
+    fn the_wholes_figures_are_spend_watchs_own_words_and_none_where_it_says_none() {
+        let spend = spend("2026-12-14T11:48:10Z");
+        let rent = Rent::read(Some(&spend), NOW).expect("rent read");
+        assert_eq!(
+            ["rate", "today", "month", "week"].map(|figure| rent.said(figure)),
+            [Some("about $4.94 an hour"), Some("about $72"), None, None],
+            "an empty figure is spend-watch saying none, never a zero to say"
+        );
+        assert_eq!(
+            rent.loose(),
+            Some(0.8),
+            "the loose disks' rate, as a figure"
+        );
+        assert_eq!(
+            rent.notes(),
+            ["Priced by a table of rates, so every figure is about."],
+            "each note on one line, and one that is no words or says nothing left out"
+        );
+    }
+
+    #[test]
+    fn a_machine_is_read_by_the_name_the_cloud_lists_it_by() {
+        let spend = spend("2026-12-14T11:48:10Z");
+        let rent = Rent::read(Some(&spend), NOW).expect("rent read");
+        assert_eq!(
+            rent.machine("heron"),
+            Some(Rented {
+                rate: 2.05,
+                today: 41.0,
+                month: 310.5,
+                running: true,
+                made_for: "TIDE01",
+                since: Some(1_796_977_800_000),
+            }),
+            "one that runs, with whom it was made for and when"
+        );
+        assert_eq!(
+            rent.machine("skiff"),
+            Some(Rented {
+                rate: 0.04,
+                today: 0.96,
+                month: 0.0,
+                running: false,
+                made_for: "",
+                since: None,
+            }),
+            "one stopped still pays for its disks; a making time that doesn't read is none"
+        );
+        assert_eq!(
+            [
+                rent.machine("wreck"),
+                rent.machine("Heron"),
+                rent.machine("harbour")
+            ],
+            [None, None, None],
+            "one whose rate is no figure, a name in other letters, one the cloud doesn't list"
+        );
+    }
+
+    #[test]
+    fn an_amount_is_said_as_about_and_not_at_all_under_half_a_cent() {
+        let spoken = crate::spoken::spoken();
+        assert_eq!(
+            [2.05, 41.0, 1404.2, 0.005].map(about),
+            [
+                Some("about $2.05".to_owned()),
+                Some("about $41".to_owned()),
+                Some("about $1,404".to_owned()),
+                Some("about $0.01".to_owned())
+            ],
+            "to cents under ten dollars and whole above, as spend-watch says its own"
+        );
+        assert_eq!(
+            [0.004, 0.0, -1.0, f64::NAN].map(about),
+            [None, None, None, None],
+            "nothing where it rounds to none or is no amount"
+        );
+        assert_eq!(
+            [an_hour(&spoken, 2.05), an_hour(&spoken, 0.0)],
+            [Some("about $2.05 an hour".to_owned()), None],
+            "a rate in the launcher's own words for one"
+        );
+    }
+
+    #[test]
+    fn a_note_past_what_a_drawer_holds_is_cut_with_the_mark_of_one() {
+        let long = "a".repeat(NOTE + 40);
+        let spend = json!({"rent": {"seen": "2026-12-14T11:48:10Z",
+            "notes": (0..NOTES + 3).map(|_| long.clone()).collect::<Vec<_>>()}});
+        let notes = Rent::read(Some(&spend), NOW).expect("rent read").notes();
+        assert_eq!(notes.len(), NOTES, "no more notes than a drawer would hold");
+        assert_eq!(
+            notes[0].chars().count(),
+            NOTE + 1,
+            "and each cut to its most letters, then the mark"
+        );
+    }
+}
