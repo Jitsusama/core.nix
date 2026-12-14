@@ -300,6 +300,8 @@ mod tests {
 
     use super::*;
 
+    mod whole;
+
     // A document is another's words, a worker's among them, read from
     // another machine's store: what a terminal would follow in it is
     // shown, never followed.
