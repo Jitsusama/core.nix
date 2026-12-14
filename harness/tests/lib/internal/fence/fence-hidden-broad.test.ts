@@ -9,7 +9,6 @@
 
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
 import {
 	FENCE_HIDDEN,
 	type MachineAsk,
@@ -29,13 +28,13 @@ import {
 	questWorkspacesRoot,
 } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import { cutTreeDir } from "../../../../lib/internal/work-records.ts";
+import { namingRows, outside } from "./support/hidden-words.ts";
 
 const HOME = "/home/someone";
 const PATH = `${HOME}/.config/pi/agentic-harness.pi/config.json`;
 
 /** Who mends a row, which ends each refusal of one. */
-const OUTSIDE =
-	"No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.";
+const OUTSIDE = outside("row");
 
 /** What mends a row over a place the fence lays where it always is. */
 const MENDED = `Take the row out, and where something below it is to be hidden, name that place in a row of its own. ${OUTSIDE}`;
@@ -72,20 +71,9 @@ const OWN: readonly OwnPlace[] = [
 
 /** A made-up machine naming `rows`, on a disk that holds none of their places. */
 const naming = (rows: readonly { home: string }[]): MachineAsk => ({
-	load: (): ConfigLoadResult => ({
-		ok: true,
-		path: PATH,
-		config: { version: 1, sections: { workplace: { hidden: rows } } },
-	}),
-	links: {
-		pointsTo: () => undefined,
-		leads: (path) => path,
-		stands: () => true,
-	},
-	env: {},
+	...namingRows(PATH, rows),
 	kind: () => undefined,
 	spelt: (path) => path,
-	followed: (path) => path,
 });
 
 /** What that machine hides, the fence laying `OWN` unless `ask` says otherwise. */
