@@ -5,7 +5,8 @@
  * was the same from the start helps nobody.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type Change,
 	type ChangeRef,
@@ -227,6 +228,51 @@ describe("publishing across a stack", () => {
 		);
 		expect(sent).not.toContain("on stk#5, as shown");
 		expect(again).toMatch(/^⊘ topic-6: morgan wrote this change/);
+	});
+
+	it("says each approval of another's change by a time of its own", async () => {
+		const posted: string[] = [];
+		const stub = activate();
+		stacked(posted, ["12", "14"]);
+		const draft = toolNamed(stub, "review_draft");
+		const sessionManager = SessionManager.inMemory(process.cwd());
+		sessionManager.appendMessage({
+			role: "user",
+			content: "approve morgan's two changes",
+			timestamp: Date.now(),
+		});
+		const window = {
+			...HEADLESS,
+			hasUI: true,
+			ui: { notify: () => {} },
+			sessionManager,
+		};
+		const call = (params: object) =>
+			draft.execute("x", params, undefined, undefined, window);
+		for (const change of ["stk#12", "stk#14"]) {
+			await call({
+				action: "verdict",
+				change,
+				verdict: "approve",
+				body: "Looks fine overall.",
+			});
+		}
+
+		// One reading of the clock for the whole send, as a quick host
+		// gives: a landing is named by its time alone.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			await call({ action: "publish-stack", change: "stk#12" });
+		} finally {
+			vi.useRealTimers();
+		}
+
+		const said = stub.emitted
+			.filter((one) => one.event === "session:landed:v1")
+			.map((one) => (one.data as { at: string }).at);
+		expect(posted).toEqual(["12", "14"]);
+		expect(said).toHaveLength(2);
+		expect(new Set(said).size, "no two share a time").toBe(2);
 	});
 
 	it("sends none of it where one change's review opens with the command that queues a merge, naming which", async () => {

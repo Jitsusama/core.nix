@@ -13,49 +13,22 @@
  */
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
-import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
-import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
-import { link, REFUSED, session, WINDOW } from "../../support/asked-review.ts";
-
-/** A window on a session of its own, whose log holds `lines` as said to it. */
-const windowHolding = (...lines: string[]) => {
-	const sessionManager = SessionManager.inMemory(process.cwd());
-	for (const text of lines) {
-		sessionManager.appendMessage({
-			role: "user",
-			content: text,
-			timestamp: Date.now(),
-		});
-	}
-	return { ...WINDOW, sessionManager };
-};
+import {
+	drivenOver,
+	link,
+	REFUSED,
+	useNodeThePersonAsked,
+	windowHolding,
+} from "../../support/asked-review.ts";
 
 /** A session over morgan's change `pull`, driven from the window `ctx`. */
 const over = (pull: number, ctx: object) => {
-	const made = session([pull]);
-	/** Read the change, draft a review of it and publish that. */
-	const reviews = async (verdict = "comment") => {
-		await made.call("review_see", pull, { action: "diff" }, ctx);
-		await made.call(
-			"review_draft",
-			pull,
-			{ action: "verdict", verdict, body: "Looks fine in the shallow end." },
-			ctx,
-		);
-		return made.call("review_draft", pull, { action: "publish" }, ctx);
-	};
-	const says = () =>
-		made.call(
-			"review_say",
-			pull,
-			{ action: "comment", body: "Rebased onto main." },
-			ctx,
-		);
-	return { ...made, reviews, says };
+	const made = drivenOver(pull, ctx);
+	const reviews = (verdict = "comment") => made.reviewsAs(verdict);
+	return { ...made, reviews };
 };
 
 /** What the record of posts holds, a line a post, less when and who. */
@@ -133,29 +106,10 @@ describe("a session whose log holds a line of the person's", () => {
 });
 
 describe("a session its node says the person asked the start of", () => {
-	useStandInNode();
-
-	/** The node's word of a start the person asked at `from`. */
-	const askedAt = (from: string) =>
-		JSON.stringify({
-			Ok: {
-				StartedOwn: {
-					held: "hold-9",
-					by: "unknown",
-					at: Date.now() - 60_000,
-					asked: {
-						by: "person",
-						at: Date.now() - 60_040,
-						words: "c".repeat(64),
-						from,
-					},
-				},
-			},
-		});
+	const personAsked = useNodeThePersonAsked();
 
 	it("posts with no line of theirs in it, whatever its start was asked with", async () => {
-		const heard = await node(() => [askedAt("home")]);
-		vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
+		const heard = await personAsked("home");
 		const { reviews, posts } = over(3111, windowHolding());
 
 		expect(await reviews("approve")).not.toMatch(REFUSED);
