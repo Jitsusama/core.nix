@@ -119,6 +119,14 @@ function offeredInUse(said) {
         + " \u00b7 the same run offers it once the launcher is shut";
 }
 
+// Whether Ask, at this `stage` of its question (launcher/Ask.qml), is
+// asked and not yet answered. What a walk offers then comes over the
+// launcher he asked in and waits in, since Ask's own tool makes the walk
+// for him; any other walk's offer waits for a shut launcher.
+function awaited(stage) {
+    return stage === "asking" || stage === "answering";
+}
+
 // Who hears that an act did nothing, as the launcher `stands`, in its
 // one order, since a walk is asked before what is up (Launcher.qml's
 // hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from

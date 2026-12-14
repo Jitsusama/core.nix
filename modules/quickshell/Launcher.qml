@@ -2135,6 +2135,13 @@ Scope {
     function inUse() {
         return open || opening || talkLine.up;
     }
+    // Whether his own Ask is asked and not yet answered (launcher/Ask.qml's
+    // stage): what a walk offers then he asked for, from the launcher he
+    // waits in (launcher/Reached.js).
+    function askAwaited() {
+        const ask = sources.find(one => one.settings.name === "ask");
+        return Reached.awaited(ask?.stage ?? "");
+    }
     readonly property var inUseSaid: ({
             done: false,
             said: "the launcher is in use, so the link opened nothing"
@@ -2469,8 +2476,9 @@ Scope {
         if (onlyHis(target)) {
             // Offered only from shut, as a link opens (inUse): over a launcher he was in,
             // the offer took his place and stood under a Return he meant for the row he
-            // had selected (a council, 2026-12-14).
-            if (inUse()) {
+            // had selected (a council, 2026-12-14). Save while his own Ask answers: its
+            // tool makes the run he asked for, from the launcher he waits in.
+            if (inUse() && !askAwaited()) {
                 console.info(`launcher: ${asked}, asked from outside, wasn't offered over a `
                     + "launcher in use");
                 return { done: false, said: Reached.offeredInUse(said) };
