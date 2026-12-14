@@ -105,7 +105,11 @@ mod tests {
     fn the_buffers_that_ended_are_counted_last_and_after_their_mark_alone() {
         let says = shown(Standing::Quiet);
         let whole = Given::default();
-        assert_eq!(tells(&says, true, whole), "W 7  ! 2  # 3", "the three counts");
+        assert_eq!(
+            tells(&says, true, whole),
+            "W 7  ! 2  # 3",
+            "the three counts"
+        );
         assert_eq!(tells(&says, false, whole), "W 7  ! 2", "a count of no mark");
         let none = Says {
             wanting: Some((0, 0)),
@@ -134,6 +138,10 @@ mod tests {
             ..says
         };
         let said = "! the node isn't answering";
-        assert_eq!(tells(&silent, true, whole), said, "under a node gone silent");
+        assert_eq!(
+            tells(&silent, true, whole),
+            said,
+            "under a node gone silent"
+        );
     }
 }
