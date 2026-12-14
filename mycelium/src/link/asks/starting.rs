@@ -404,7 +404,7 @@ impl<S: Store> End<S> {
             ""
         };
         let handing = self.handing();
-        let what = if marking.is_a_seats_own() {
+        let what = if marking.is_a_sessions_own() {
             "its seat's own"
         } else {
             "a carry"
@@ -414,7 +414,7 @@ impl<S: Store> End<S> {
                 .split_once(", ")
                 .map_or(&*arrival, |(named, _)| named);
             // A carry is carried again; a seat asks its own again.
-            let again = if marking.is_a_seats_own() {
+            let again = if marking.is_a_sessions_own() {
                 "ask"
             } else {
                 "carry"

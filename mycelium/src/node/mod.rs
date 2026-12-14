@@ -1350,7 +1350,7 @@ impl Drop for AskingCarry {
 }
 
 /// What the asks of one carry that are out at once know between them
-/// of the seat given for it ([`Shared::seat_for_asked`]).
+/// of the seat given for it ([`Shared::session_for_asked`]).
 #[derive(Default)]
 struct SessionAsked {
     /// How many of them have no answer yet.
@@ -16223,7 +16223,7 @@ impl<S: Store> Shared<S> {
     /// node's carry steps when that's here, or through the link reaching
     /// it, vouched for as the person's. Answers where its sessions went.
     /// Before it asks another node, `to` is given a seat on the quest
-    /// where this node serves it as a worker ([`Self::seat_for_asked`]).
+    /// where this node serves it as a worker ([`Self::session_for_asked`]).
     /// A seat given so to a machine given nothing of the quest is
     /// taken back where that node's answer says no session of the
     /// quest is there ([`asked_nowhere`]), and left where one may be.
@@ -16273,7 +16273,7 @@ impl<S: Store> Shared<S> {
             // Counted before the seat is looked at, so no ask of the
             // carry answered meanwhile takes back the seat this finds.
             let asked = self.asking_seat(quest, to);
-            let seated = self.seat_for_asked(quest, &from, to).await?;
+            let seated = self.session_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = if to == self.machine {
                 let back = self.homing(&sessions, quest, &from).await;
@@ -16379,14 +16379,14 @@ impl<S: Store> Shared<S> {
     }
 
     /// Gives machine `to` a seat on `quest` before a carry of it there
-    /// is asked of `from`'s node ([`through::seat_for_asked`]), where
+    /// is asked of `from`'s node ([`through::session_for_asked`]), where
     /// this node shares quests and knows `to` as another machine of
     /// the realm. One it doesn't know is given nothing, since nothing
     /// here says it is a worker: where the node asked knows it and
     /// carries there all the same, what a session wrote there stays
     /// there until the quest is given to it by hand. Answers whether
     /// a seat was given where `to` was given nothing of the quest.
-    async fn seat_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<bool, String> {
+    async fn session_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<bool, String> {
         let Some(shares) = self.shares.clone() else {
             return Ok(false);
         };
@@ -16395,7 +16395,7 @@ impl<S: Store> Shared<S> {
         };
         let (asked, guarded) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
         tokio::task::spawn_blocking(move || {
-            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there, guarded.word())
+            through::session_for_asked(&shares, (&asked.0, &asked.1), &there, guarded.word())
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
@@ -42792,7 +42792,7 @@ esac
         let (seated, answered) = tern.answers_carry(3, &shares, failed(QUEST, "start")).await;
         assert!(
             seated
-                && shares.given_a_seat("osprey", QUEST)
+                && shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("unshare QEST-20261115-HARBOR --from osprey"),
             "one refused once a start was asked may have landed a session there, so \
              its seat is left, and the person is told how to take it back: {answered}"
@@ -42801,7 +42801,7 @@ esac
         // By hand: taken back whichever ask gave it, this leg fails.
         let (_, answered) = tern.answers_carry(4, &shares, failed(QUEST, "find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && !message(&answered).contains("seat"),
+            shares.given_a_session("osprey", QUEST) && !message(&answered).contains("seat"),
             "a seat an earlier ask gave is left by an ask that gave none: {answered}"
         );
 
@@ -42880,7 +42880,7 @@ esac
         );
         let answered = tern.answers(first, failed("push")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST)
+            shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("while another carry of it there is asked"),
             "a second ask of the carry found the seat standing, so the first, refused, \
              leaves it for as long as the second is out: {answered}"
@@ -42891,7 +42891,7 @@ esac
         });
         let answered = tern.answers(second, Ok(Response::Carried(done))).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && answered["error"].is_null(),
+            shares.given_a_session("osprey", QUEST) && answered["error"].is_null(),
             "and it stands once the second lands its sessions there: {answered}"
         );
         shares.take_back("osprey", QUEST).expect("taken back");
@@ -42904,7 +42904,7 @@ esac
         );
         let answered = tern.answers(first, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST),
+            shares.given_a_session("osprey", QUEST),
             "left while the second is out: {answered}"
         );
         let answered = tern.answers(second, failed("find")).await;
@@ -42945,13 +42945,13 @@ esac
         );
         let answered = tern.answers(first, failed("start")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST)
+            shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("while another carry of it there is asked"),
             "left to the second while it is out: {answered}"
         );
         let answered = tern.answers(second, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(may_have),
             "the first was refused once a start was asked, so the seat is left by \
              the second, refused before any, and its person is told why: {answered}"
         );
@@ -42971,7 +42971,7 @@ esac
         assert!(answered["error"].is_null(), "the second lands: {answered}");
         let answered = tern.answers(first, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(may_have),
             "the seat the first gave is the one the second's sessions write home \
              through, so the first, refused before any start, leaves it: {answered}"
         );
@@ -43002,7 +43002,7 @@ esac
         );
         let answered = tern.answers(first, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(may_have),
             "what an ask dropped beside it found can't be told, so the first, \
              refused before any start, leaves the seat it gave: {answered}"
         );
@@ -43037,11 +43037,11 @@ esac
         // carry's own, this leg fails.
         let ask = tern.asks_carry(2, "osprey").await;
         shares
-            .give_a_seat("osprey", QUEST)
+            .give_a_session("osprey", QUEST)
             .expect("a person's seat");
         let answered = tern.answers(ask, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(anew),
             "a seat a person gave by hand while the carry was waited on is theirs, \
              so the carry, refused, leaves it: {answered}"
         );
@@ -43053,7 +43053,7 @@ esac
         shares.offer_to("osprey", QUEST, &[]).expect("shared again");
         let answered = tern.answers(ask, failed("push")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(anew),
             "so is one on a quest a person shared with the room again: {answered}"
         );
         shares.take_back("osprey", QUEST).expect("taken back");
@@ -43067,7 +43067,7 @@ esac
         assert!(message(&answered).contains(anew), "the first: {answered}");
         let answered = tern.answers(second, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(anew),
             "a gift to read made while the first ask waited, raised to a seat by the \
              second, is no seat the first gave, so neither takes it: {answered}"
         );
@@ -43131,7 +43131,7 @@ esac
             .await;
         let told = answered["error"]["message"].as_str().unwrap_or_default();
         assert!(
-            shares.given_a_seat("osprey", QUEST) && !told.contains("seat"),
+            shares.given_a_session("osprey", QUEST) && !told.contains("seat"),
             "a gift to read raised to a seat stands whatever comes of the carry, since \
              taking it back would take the person's gift with it: {answered}"
         );
@@ -43405,7 +43405,7 @@ esac
         // leg fails.
         let answered = tern.answers(ask, failed("start")).await;
         assert!(
-            shares.seated_for_a_carry("osprey", QUEST) && marked().is_none(),
+            shares.given_a_session_for_a_carry("osprey", QUEST) && marked().is_none(),
             "the last ask out, answered, told the person of the seat it left, so \
              its mark goes: {answered}"
         );
@@ -43442,29 +43442,29 @@ esac
         let ask = tern.asks_carry(6, "osprey").await;
         let answered = tern.carried(ask, &["HARBOR"]).await;
         assert!(
-            shares.seated_for_a_carry("osprey", QUEST) && marked().is_none(),
+            shares.given_a_session_for_a_carry("osprey", QUEST) && marked().is_none(),
             "a carry answered as done leaves its seat and no mark: {answered}"
         );
         tern.stopped().await;
     }
 
-    // The same row: a node started again knew nothing of the ask it
-    // was stopped waiting on, so the seat that ask gave stood for
-    // good, unsaid, on a room no session may ever have gone to.
+    // A node started again has no answer to an ask it stopped on:
+    // it leaves what that ask gave and says once how to take it back.
     #[tokio::test]
     async fn a_node_started_on_a_carry_it_was_asking_says_once_the_session_it_leaves() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
         let socket = dir.path().join("skiff").join("work.sock");
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
         };
         // What an ask leaves where its node stops before tern answers.
         let asked_and_stopped = || {
-            let gave = through::seat_for_asked(&shares, (QUEST, "tern"), &room, &Guarded::of(&[]));
+            let gave =
+                through::session_for_asked(&shares, (QUEST, "tern"), &machine, &Guarded::of(&[]));
             assert_eq!(gave, Ok(true), "the ask gives osprey the carry's seat");
         };
         let mark = shares.state.join("asking").join("osprey").join(QUEST);
@@ -43484,7 +43484,7 @@ esac
             said.len() == 1
                 && said[0].contains(by_hand)
                 && said[0].contains("asked of tern")
-                && shares.seated_for_a_carry("osprey", QUEST),
+                && shares.given_a_session_for_a_carry("osprey", QUEST),
             "a session may have started there, so the seat is left, and the log says \
              how it is taken back by hand: {said:?}"
         );
@@ -43503,11 +43503,11 @@ esac
         shares.take_back("osprey", QUEST).expect("taken back");
         asked_and_stopped();
         shares
-            .give_a_seat("osprey", QUEST)
+            .give_a_session("osprey", QUEST)
             .expect("a person's seat");
         let tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
         assert!(
-            left().len() == 1 && !mark.exists() && shares.given_a_seat("osprey", QUEST),
+            left().len() == 1 && !mark.exists() && shares.given_a_session("osprey", QUEST),
             "a seat a person gave since is theirs, so nothing is said of it and the \
              mark goes: {:?}",
             left()
@@ -43664,7 +43664,7 @@ esac
             let link::Frame::Carry { ask, .. } = self.asked().await else {
                 panic!("skiff asks tern to carry it");
             };
-            let seated = shares.given_a_seat("osprey", QUEST);
+            let seated = shares.given_a_session("osprey", QUEST);
             says(&mut self.writing, &[link::Frame::Started { ask, reply }]).await;
             (seated, self.client.next().await)
         }
