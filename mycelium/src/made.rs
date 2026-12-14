@@ -33,6 +33,7 @@ use crate::offer::Costs;
 
 mod agent_machines;
 mod make;
+mod released;
 pub use agent_machines::EARLIER as AGENTS;
 use agent_machines::machine_of;
 pub use make::make;
@@ -608,23 +609,6 @@ impl Book {
         std::fs::symlink_metadata(self.path.with_file_name(name)).is_ok()
     }
 
-    /// Takes a released `machine` out of `agent-rooms` and of
-    /// `agent-machines`, where either is there, so a name never outlives
-    /// the make it was judged on: a machine made later under the same
-    /// name is a room only once it is judged one too. Said in the
-    /// journal where it can't be.
-    fn unname_released(&self, machine: &str) {
-        if !self.stands(AGENTS) && !self.stands(agent_machines::LATER) {
-            return;
-        }
-        let said = named(machine);
-        match self.unname_agent_machine(machine) {
-            Ok(true) => said!("{said} is a room no longer, since it was released"),
-            Ok(false) => {}
-            Err(error) => said!("{said} was released, but stays named a room: {error}"),
-        }
-    }
-
     /// Keeps that `made` was made.
     ///
     /// # Errors
@@ -632,20 +616,6 @@ impl Book {
     /// When the book can't be written.
     pub fn made(&self, made: &Made) -> io::Result<()> {
         self.keep(json!({ "at": jiff::Timestamp::now(), "made": made }))
-    }
-
-    /// Keeps that `made` was released, or let end, and why.
-    ///
-    /// # Errors
-    ///
-    /// When the book can't be written.
-    pub fn released(&self, made: &Made, why: &str) -> io::Result<()> {
-        self.keep(json!({
-            "at": jiff::Timestamp::now(),
-            "released": { "machine": made.machine, "place": made.place, "why": why },
-        }))?;
-        self.unname_released(&made.machine);
-        Ok(())
     }
 
     /// The machines this realm's node made and hasn't yet released, ended
@@ -907,6 +877,8 @@ mod tests {
     mod agent_machines;
     // And the name a make's line gives its machine.
     mod called;
+    // And what a place's newest line says was released there.
+    mod released;
 
     /// A program at `dir`'s `provider` running `body`.
     fn provider(dir: &Path, body: &str) -> String {
