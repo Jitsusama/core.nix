@@ -16,7 +16,8 @@ added; that Escape, a press on open ground and minus each let the cell go first 
 the network, the foot saying so and the address following; that a name no network bears
 is said so over the whole map; that a node which hasn't told its networks yet is waited
 on, its watch broken or refused, the address kept and nothing said of the name, and the
-network taken once it tells them; that the address changing is followed and a reading
+network taken once it tells them; that a network the node stops telling is let go, said
+to be none and off the address; that the address changing is followed and a reading
 keeps the network; that the outline keeps it, its cells leading each list and the rest
 standing back; and that stepping out of the outline with no network held says nothing
 of one.
@@ -475,6 +476,30 @@ def test_a_node_that_refuses_its_networks_is_not_said_to_name_none(
         at_rest(page)
         is_told(page, "no network here")
         waited_on(page)
+
+
+def test_a_network_the_node_stops_telling_is_let_go_and_said_to_be_none(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    with visiting(browser, home(served, SKIFFS)) as tab:
+        page = tab.page
+        held(page, "4 on Rig the Skiff for the Season")
+        node.tell("network", gone=["network:orchestration.skiff1"])
+        expect(foot(page), "a network that ended is not said to be none").to_contain_text(
+            f"{NAMES_NONE} orchestration.skiff1.", timeout=SOON_MS
+        )
+        expect(page, "the address still names a network that ended").not_to_have_url(
+            re.compile("#network=")
+        )
+        strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
+        assert strong == {}, f"marks are dimmed for a network that ended: {strong}"
+        # The keys keep the cell they stood on, so the next Escape is the cell's.
+        assert here(page) == "SKIFF1", f"the keys stand on {here(page)}"
+        lets_go(page, "Escape")
+        expect(page.locator("#cells [data-here]"), "Escape let no cell go").to_have_count(0)
+        expect(foot(page), "Escape was spent on a network not held").not_to_contain_text(
+            "No network held."
+        )
 
 
 def test_the_address_changing_is_followed_and_a_reading_keeps_the_network(
