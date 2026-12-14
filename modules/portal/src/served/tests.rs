@@ -14,6 +14,7 @@ use crate::last::State;
 
 mod contract;
 mod hung_up;
+mod show;
 
 /// Where this process's socket is under a runtime folder. A test's
 /// name is short: a socket's path holds a hundred letters or so.
