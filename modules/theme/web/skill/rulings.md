@@ -65,6 +65,13 @@ rule below exists.
 
 ## A Page to Read
 
+- **Its situation decides its form.** Three pages were sent back on the
+  evening of 13 December 2026 for being the wrong kind of thing, each
+  well made: "it feels like a call to arms rather than an actual plan";
+  "it is a lot of words that are better read by an agent not a person";
+  "it still feels like only a light derivation and not well enough
+  thought through". His words on each, whole, and the form each
+  situation takes are in `situations.md`, read before any study.
 - **An argument with data under it, not data.** "this needs to be readable,
   not a fact dump. we need supporting data, but the data is not the story
   itself" (2026-09-15). It's "completely self contained" and "a proposal, not
@@ -132,6 +139,77 @@ rule below exists.
   labelled facts under a drawing with no sentence tying them to it or to
   the part before. Rows that label and decide are led by the sentence that
   says what they're rows of (`writing.md`, Words That Label and Decide).
+- **The forest before the trees.** "the website needs to be easier to see
+  the forest for the trees, it needs to start by simplying the parts and
+  making them understandable, and then give breakdowns" (2026-12-13). The
+  whole is one picture a reader takes in before any part, and each part
+  is said simply before it's broken down. A page that had grown a part
+  for every ask, seventeen of them, became one picture, six parts and an
+  ending.
+- **Pictures and words are woven, in few parts.** "people don't have a lot
+  of patience for walls of text, we will need visuals for the forst, we
+  need visuals and words to work togehter, we need to have appraochable
+  language throughout, we need less separate sections of text and try to
+  weave things in better unless they really need separrate treatment.
+  every ask should not be treated as a new separate section, we need a
+  cohesive site." (2026-12-13). Of another: "too many large blocks of text
+  without visuals" and "there is a lot of text and tables on that"
+  (2026-12-13). No screen of a page to read is words alone, and a new
+  point joins the part it belongs to before it earns one of its own.
+- **A part opens by saying what it's about.** "each section needs some
+  short text that introduces them to the concept of that section, right
+  now they get dropped in to an image and a list which are not super
+  friendly without context." (2026-12-13). A title that states the
+  conclusion is no introduction: one or two sentences under it say what
+  the part is about and why this reader cares, before any drawing.
+- **A key beside the picture of the whole lands cold.** "the first 6 items
+  on the first list don't have text that lands well for someone that has
+  not gone into their sections, we need them to tell at a glance how it
+  will fit into what they care about." (2026-12-13). It's read first, by
+  someone who knows nothing yet: each line is the short name the picture
+  carries and one sentence of what it gives that reader, and the picture,
+  the key and the part share the one name.
+- **A picture keeps its size.** "you shrunk the first image way too much,
+  it looks tiny next to the list of text beside it now." (2026-12-13);
+  "the images have their text squished in way more than before"
+  (2026-12-12); "to get even margins we shrunk the images, I think I would
+  like the margins to scale better with width so images don't get shrunk
+  so much" (2026-12-11). A picture's size comes from the window's width,
+  never its height. A label that doesn't fit goes on two lines or moves;
+  the drawing isn't widened round it, which draws everything smaller.
+  Margins grow with the window before a drawing shrinks, and a picture
+  beside words is the larger of the two at every size from a short
+  laptop's to a wide monitor's.
+- **Every drawing on a site answers the same way.** "i don't like how the
+  various images have different levels of interactiviy and how their hover
+  glows and halos are not well aigned and enclosing what they should."
+  (2026-12-13). A reader who learns on the first drawing that its parts
+  can be rested on expects it of the sixteenth. He wants it on drawings,
+  "I still want hovers on the diagrams", and not strewn elsewhere: "i
+  don't like a lot of the hover effects and how many things sometimes
+  hightlights on them" (2026-12-11). One part lights, the one pointed at;
+  its target is what's drawn and nothing more; no drawing's words are
+  underlined.
+- **What lights together is one size.** "hovering over a circle on a
+  diagram has a much larger halo than the list item it is associated with
+  that also has a halo. i like the correlation, but the image halo needs
+  a smaller halo and the list needs a larger and they should both have
+  the same sized halo. also, the first image/list combo are not linked
+  together with halos like the other ones are" (2026-12-13). A number on
+  a drawing and its line beside it light both ways, the two highlights
+  the same reach on screen, measured as a pair, and wherever that shape
+  appears on the site it does the same (`craft.md`, Numbers on a
+  Drawing).
+- **A limit stands beside its claim.** "none of it is proven yet should
+  not be given its own section" (2026-12-11). What isn't measured, run or
+  checked is said in the sentence or the caption of the claim it limits.
+- **A baseline nobody can vouch for isn't drawn.** "the today view is
+  inaccurate, no one knows how to use it so it provides no value to even
+  compar, take that out" (2026-12-11). Today is drawn beside what's
+  proposed only when someone can say today's drawing is true.
+- **One page width, and code that's highlighted.** "i don't like our
+  inconsistent padding and page widths ... i don't like our lack of syntax
+  highlighting on code" (2026-12-11).
 - **Ornament is drawn, thin and part of the story's own metaphor**, at
   thresholds and joins: a crest, a vine between chapters, a fleuron, a drop
   cap. "some ornaments and serif is desired" (2026-11-05). Whimsy is
@@ -662,6 +740,23 @@ bind any page or interface that shows a network or lets him steer one.
   drawing of the whole. A link with no measured rate shows its kind and no
   figure. A map of every link at once wasn't drawn, and he hasn't asked
   for one.
+- **Names never hide the network.** Of the live map, over two days: "text
+  hides most of the network, and there is a ton of red text on the
+  bottom" (2026-12-12); "still has text overtaking the map, i can barely
+  see the nodes which are the important part" and "we have some text
+  spacing issues that make less important text take over" (2026-12-13);
+  then "unbalanced link goes to a shit ton of unorganized text stuffed
+  into a column in red. it looks like total shit. what controls in the
+  map which text shows, and how can i unselect no i have no current
+  selection when i want to see a cleaner map?" (2026-12-13). The marks
+  are the map. Names are few and light, what shows is his to turn off,
+  a thing chosen can be let go with one key, and what's wrong with a
+  thing is a mark on it and a few ordered lines when opened, never a
+  column of the alert's colour. He also had "no intuitive way to know how
+  to zoom in or out", and found the box over a chosen cell full of
+  "alignment, text wrapping and visual issues" (2026-12-12): a way to
+  move over a map shows itself, and detail over a drawing is set as
+  carefully as the page.
 - **No machines on it.** "i really don't care about visualizing machines here
   at all, they don't really matter. they are the place where the abstraction
   is lost of the mycelium." What runs a thing stays behind the curtain unless
@@ -720,8 +815,18 @@ bind any page or interface that shows a network or lets him steer one.
   and decide in place of paragraphs, and the pages link as one numbered
   thread. What he asked to be the default is that way of making, the type, the
   voice and the layout, and it's in SKILL.md's What Becomes the Default. The
-  forest floor itself stays that site's world. Start a diagnosis, a plan or
-  any case of counts and changes from it.
+  forest floor itself stays that site's world. Start a diagnosis, the
+  order of a repair or any case of counts and changes from it.
+
+- **The Rehearsal, a proposal that asks to be argued with.** "i love the
+  site." (2026-12-13), of seven pages proposing a tool to the people who
+  would use it, before any of it was built (`examples/buy-in.md`). Its
+  first page is the whole case in eight short parts, each a sentence for
+  a heading, one drawing on a musical staff and a way deeper; it speaks
+  as him, says nothing is built, keeps every limit beside its claim and
+  ends on a line for each group it asks something of. He pointed another
+  session at it that evening as a model. Start a proposal other people
+  will weigh, or a plan that asks them to change, from it.
 
 ## What He's Turned Down
 
@@ -779,6 +884,23 @@ Each is a verdict on a real site; the rule it gave is above.
 - A pair of drawings that's pretty and doesn't show what differs, a legend
   under a drawing for its numbers, and a page written for him alone when
   others read it (2026-12-11).
+- A plan with its problems on one page and its fixes on another, owners
+  said as roles and no word of where a thing is filed or what happens
+  when nobody acts: "a call to arms rather than an actual plan"
+  (2026-12-14).
+- A document set as a page, word for word: "written circularly ... a lot
+  of words that are better read by an agent not a person" (2026-12-14).
+- Three options along one axis where he wanted one idea thought through,
+  and a mock drawn in old art: "only a light derivation" (2026-12-14).
+- A part for every ask, a part for what isn't proven, a comparison with
+  a today nobody could vouch for, and a sentence at the top for one
+  audience (2026-12-11 to 2026-12-13).
+- Drawings that answer a pointer three different ways, halos placed by
+  eye, a halo on a drawing larger than the one on its words, and a
+  picture shrunk to fit a margin or a screen's height (2026-12-11 to
+  2026-12-13).
+- A map whose names cover its marks, and a column of red text for what a
+  mark could say (2026-12-12, 2026-12-13).
 - A title squeezed into a column beside the drawing to save height, gaps
   of very different sizes down one page, words that overpower the picture
   beside them or don't speak of it, and lists with no sentence giving
