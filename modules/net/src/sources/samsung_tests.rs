@@ -593,6 +593,43 @@ fn a_tv_is_on_now_only_where_its_own_answer_says_on() {
 }
 
 #[test]
+fn the_tvs_a_daemon_kept_are_recalled_but_what_isnt_a_tvs_answer() {
+    let soundbar = answer().replace(A_TV, "Samsung Soundbar");
+    let kept = serde_json::to_string(&Heard::from([
+        (MAC.to_owned(), answer()),
+        (OTHER.to_owned(), soundbar),
+    ]))
+    .expect("the TVs write");
+    assert_eq!(
+        recalled(&kept),
+        Heard::from([(MAC.to_owned(), answer())]),
+        "a TV kept is lost, or a soundbar's answer is taken for a TV's"
+    );
+    for broken in ["", "not json", "[1, 2]", r#"{"02:00:00:00:00:90": 7}"#] {
+        assert!(recalled(broken).is_empty(), "{broken:?} recalled a TV");
+    }
+}
+
+#[test]
+fn a_tv_answers_as_itself_only_by_its_own_hardware_address() {
+    // A TV says its address in capitals; eero lists it in small letters.
+    let shouting = answer().replace(MAC, "02:00:00:00:00:AB");
+    assert!(answered_by(&answer(), MAC), "the TV isn't itself");
+    assert!(
+        answered_by(&shouting, "02:00:00:00:00:ab"),
+        "its address in capitals isn't its own"
+    );
+    let unsaid = answer().replace("wifiMac", "wiredMac");
+    for (said, why) in [
+        (answer().replace(MAC, OTHER), "another's address"),
+        (unsaid, "no address"),
+        ("not json".to_owned(), "no JSON"),
+    ] {
+        assert!(!answered_by(&said, MAC), "an answer with {why} is the TV's");
+    }
+}
+
+#[test]
 fn a_home_with_no_samsung_asks_nothing_and_says_no_source() {
     let mut lg = listing();
     lg["make"] = json!("LG");
