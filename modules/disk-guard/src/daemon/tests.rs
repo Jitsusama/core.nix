@@ -11,7 +11,7 @@ use super::surveying::{heeds, upkept_after};
 use super::{Band, Decision, Goal, LastPass, Walked, Watched, Why, aim};
 use crate::collected::Deletes;
 use crate::decide::Fill;
-use crate::pass::{End, Report};
+use crate::pass::End;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -305,25 +305,17 @@ fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
             .zip([("/", passed[0]), ("/other", passed[1])].map(disk))
             .collect()
     };
-    let report = Report {
-        end: End::Exhausted,
+    let last = LastPass {
+        at: 0.0,
+        path: PathBuf::from("/"),
         band: Band::Filling,
-        measured: None,
+        end: "exhausted".to_owned(),
         freed: 0,
         unmeasured: 0,
-        settles: 0,
-        settled: 0.0,
-        due: 0,
-        unmeasured_for: None,
-        actions: Vec::new(),
+        failing: None,
+        gave_way: None,
+        measured: None,
     };
-    let last = LastPass::of(
-        &report,
-        0.0,
-        PathBuf::from("/"),
-        "exhausted".to_owned(),
-        None,
-    );
     let again = [[true, false], [false, true], [true, true], [false, false]]
         .map(|passed| last.remeasured(&watching(passed)));
     assert_eq!(
