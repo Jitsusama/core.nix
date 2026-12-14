@@ -668,10 +668,10 @@ struct Held {
     /// The cover of every sense taken, each unit with when it was first
     /// in it, in milliseconds since the epoch.
     cover: BTreeMap<Unit, i64>,
-    /// Each unit a room asks of ([`Tray::asked_by_machines`]) as last
-    /// taken, with when it was first asked of, in milliseconds since
-    /// the epoch: read for the room beside the cover.
-    roomed: BTreeMap<Unit, i64>,
+    /// Each unit a worker machine asks of ([`Tray::asked_by_machines`])
+    /// as last taken, with when it was first asked of, in milliseconds
+    /// since the epoch: read for them beside the cover.
+    machines_asked: BTreeMap<Unit, i64>,
     /// What each session's senses have added to the log of late. No
     /// more lines are held here than in `all`, which counts each too.
     paced: BTreeMap<String, Said>,
@@ -743,26 +743,26 @@ impl Said {
 }
 
 impl Held {
-    /// Takes `units` as what rooms ask of as of `now`, each keeping
-    /// when it was first asked of; whether that moved.
+    /// Takes `units` as what worker machines ask of as of `now`, each
+    /// keeping when it was first asked of; whether that moved.
     fn machines_ask(&mut self, units: BTreeSet<Unit>, now: i64) -> bool {
-        let roomed: BTreeMap<Unit, i64> = units
+        let asked: BTreeMap<Unit, i64> = units
             .into_iter()
             .map(|unit| {
-                let since = self.roomed.get(&unit).copied().unwrap_or(now);
+                let since = self.machines_asked.get(&unit).copied().unwrap_or(now);
                 (unit, since)
             })
             .collect();
-        let moved = !roomed.keys().eq(self.roomed.keys());
-        self.roomed = roomed;
+        let moved = !asked.keys().eq(self.machines_asked.keys());
+        self.machines_asked = asked;
         moved
     }
 
-    /// What receptors are asked to read: the cover, and each unit a
-    /// room asks of beside it, with when each was first in either.
+    /// What receptors are asked to read: the cover and each unit a worker
+    /// machine asks of beside it, with when each was first in either.
     fn read(&self) -> impl Iterator<Item = (&Unit, &i64)> {
-        let roomed = self.roomed.iter();
-        let beside = roomed.filter(|(unit, _)| !self.cover.contains_key(*unit));
+        let asked = self.machines_asked.iter();
+        let beside = asked.filter(|(unit, _)| !self.cover.contains_key(*unit));
         self.cover.iter().chain(beside)
     }
 
@@ -1344,11 +1344,11 @@ impl Sensing {
         let on_look = look_waited(&mut cells, &mut held.looks, now);
         let (mut lines, changed, counted) =
             self.keep_settled(&mut held, cells, (&asked, &on_look), now);
-        let roomed = held.machines_ask(self.tray.asked_by_machines(), now);
+        let machines_moved = held.machines_ask(self.tray.asked_by_machines(), now);
         held.behind |= !on_look.is_empty();
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
-        self.tell(changed || roomed, counted || roomed);
+        self.tell(changed || machines_moved, counted || machines_moved);
         lines
     }
 

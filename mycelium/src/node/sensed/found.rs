@@ -70,10 +70,10 @@ fn sensed(
 
 /// Why a unit of the source `reads` reads isn't kept where the tray
 /// has no room for it ([`Reads::full`]), and how many of the units
-/// it is counted beside are held for rooms alone, no sense of
-/// `records` being of them, where any are: a room's ask holds a unit
-/// as a cell's sense does, so a tray may be full of what no cell of
-/// this machine senses.
+/// it is counted beside are held for worker machines alone, no sense
+/// of `records` being of them, where any are: a machine's ask holds
+/// a unit as a cell's sense does, so a tray may be full of what no
+/// cell of this machine senses.
 fn no_room(
     reads: &Reads,
     units: &BTreeMap<Unit, Kept>,
@@ -83,7 +83,7 @@ fn no_room(
     let unsensed = |unit: &&Unit| !records.values().any(|record| record.senses(unit));
     match beside.filter(unsensed).count() {
         0 => reads.full(),
-        roomed => format!("{}, {roomed} of them for rooms alone", reads.full()),
+        held => format!("{}, {held} of them for worker machines alone", reads.full()),
     }
 }
 
