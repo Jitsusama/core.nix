@@ -32,6 +32,9 @@ let
   # A check that runs `test`, a page's live test, with what every one of
   # them reads: the server, the shared kit, the strip, the web-design
   # skill's checks, the browsers mycelium-map-check carries and live_page.
+  # A font is at hand too, as on a person's machine: with none at all a
+  # tab with scripts off loses every face the kit names, lays a title with
+  # no height and dies balancing it, which no page a person opens does.
   # `env` adds what the page's own test reads, and may name other browsers.
   # Each is built here once, so a fix to how a live test runs reaches all.
   readsLive =
@@ -46,6 +49,7 @@ let
           PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
           PYTHONPATH = "${./tests}";
           PYTHONDONTWRITEBYTECODE = "1";
+          FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         }
         // env;
       }
@@ -147,7 +151,8 @@ onLinux {
   # next visit, its mark takes each look's tint, a
   # document under a hero answers a tap on its keys, and the web-design
   # skill's page checks pass at two widths in both looks with nothing logged,
-  # measuring nothing while a face is still on its way.
+  # measuring nothing while a face is still on its way, and with scripts
+  # off the home still stands, its title in a face the kit brought.
   # Chromium builds only on Linux.
   home-answers-its-keys = readsLive "home-answers-its-keys" {
     WEB_KIT = "${webKit}";
