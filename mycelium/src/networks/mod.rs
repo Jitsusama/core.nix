@@ -28,11 +28,12 @@ use serde_json::{Value, json};
 
 use crate::swarm::{self, Standing};
 
+mod aside;
+mod asking;
 mod doubled;
 pub(crate) mod kept;
 mod made;
 mod named;
-mod out_of_reach;
 mod shape;
 mod shown;
 mod subjects;
@@ -40,8 +41,9 @@ mod unpicked;
 mod window;
 pub mod woven;
 
+pub use aside::{Aside, OutOfReach, Paused, True};
+pub use asking::{ASKED_MOST, AnsweredBy, Asking, Offered};
 pub use doubled::Doubles;
-pub use out_of_reach::OutOfReach;
 pub use shape::Shape;
 
 pub(crate) use made::begun;
@@ -68,10 +70,6 @@ pub const SHARE_FOR_MOST: usize = 120;
 
 /// How long a share's folder may be, in bytes.
 pub const SHARE_FOLDER_MOST: usize = 1024;
-
-/// The most characters of a cell's `asked`: what the harness sends, with
-/// room for its own mark where it cut.
-pub const ASKED_MOST: usize = 4096;
 
 /// The name of each network that forms where two cells meet, which the
 /// trees and shares `presence` holds would make: a tree's, such as
@@ -262,7 +260,7 @@ impl Network {
 
     /// How the worst of its sessions stand, none where it has none.
     fn worst(&self) -> Option<Standing> {
-        Standing::CELLS
+        Standing::COUNTED
             .into_iter()
             .find(|each| self.count(*each) > 0)
     }
@@ -342,17 +340,11 @@ pub struct Cell {
     /// as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doing: Option<Box<str>>,
-    /// What a session asks its person, in its own words. `doing` carries
-    /// the same words for a session that asks, as the line a person reads;
-    /// this is the ask alone, for a reader that draws it apart, so keep
-    /// both.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub asks: Option<String>,
-    /// The whole text a session asks its person in, where its want says
-    /// more than `asks`' one line: its paragraphs and lines kept, at most
-    /// [`ASKED_MOST`] characters, so a reader can show the question whole.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub asked: Option<String>,
+    /// What a session asks its person, `asks`, the whole text it asks
+    /// in, `asked`, and what a person answers it by, where one can:
+    /// `want`, `raised`, `choices` and `other`.
+    #[serde(flatten)]
+    pub asking: Asking,
     /// The repository a session works in, where it says. A boxed
     /// slice, as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -449,9 +441,9 @@ pub struct Cell {
     /// How many sessions a machine runs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runs: Option<u32>,
-    /// What a session or a machine says of being out of reach.
+    /// What a session or a machine says beside how it stands.
     #[serde(flatten)]
-    pub out_of_reach: Option<Box<OutOfReach>>,
+    pub aside: Option<Box<Aside>>,
     /// How many signals a receptor brought in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub counts: Option<crate::receptor::Counts>,
@@ -787,7 +779,7 @@ impl Cell {
 }
 
 /// How a session may stand, by the words its counts go by, worst first.
-pub const STANDINGS: [&str; 5] = ["needs-you", "stuck", "moving", "quiet", "dormant"];
+pub const STANDINGS: [&str; 6] = ["needs-you", "stuck", "paused", "moving", "quiet", "dormant"];
 
 /// A session's `presence` with only what the networks read of it, so a
 /// node making a session's record for them copies little of it.

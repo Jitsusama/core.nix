@@ -140,11 +140,13 @@ def test_a_page_never_shown_fails_naming_its_window_and_look(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A bare timeout names neither, and which of a page's four tabs stayed unseen is the lead."""
-    opened = tab("shoals/", PHONE)
-    monkeypatch.setattr(opened, "page", StandIn(shown=False, answers="unseen"), raising=False)
+    opened, page = tab("shoals/", PHONE), StandIn(shown=False, answers="unseen")
+    monkeypatch.setattr(opened, "page", page, raising=False)
     unseen = r"the page was unseen past its cap, 10000 ms, at \(390, 844\) in the dark look"
     with pytest.raises(AssertionError, match=unseen):
         opened.passes_the_skills_checks()
+    # Asked anew, a page that came good as its cap ran out would name nothing.
+    assert live_page.HELD_BY not in page.ran, "what held the page was asked anew, past the wait"
 
 
 def test_a_probe_is_run_after_what_the_probes_share(

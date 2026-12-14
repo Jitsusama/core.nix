@@ -105,6 +105,8 @@
         "toNoOne": "no one to tell: the landing names no quest or session",
         "noMesh": "not sent: the mesh isn't running",
         "unsent": "not sent: {why}",
+        "unwritten": "not sent, no agents daemon connected: Withdraw again once it answers",
+        "unanswered": "no answer came: its row says how it stands once its session answers",
         "approvedOn": "your last line to its session: {words}",
         "withdrawing": "withdrawing",
         "withdrawn": "session says withdrawn",
@@ -298,7 +300,10 @@
       "in": "agents:landed",
       "name": "Withdraw",
       "verb": "withdraw",
-      "glyph": "dismiss"
+      "glyph": "dismiss",
+      "said": {
+        "outside": "the launcher takes a review back only at your own word in it: Return on Withdraw writes its line, which asks once \u00b7 nothing asked from outside does"
+      }
     },
     {
       "id": "agents:start",

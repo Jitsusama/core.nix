@@ -52,7 +52,8 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, the far end of a link it dialled
   having said no word that it takes one, is none of the count its
-  record ends with.
+  record ends with; one that end said it takes is counted as it
+  goes on to the link, though no command there reads it.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
@@ -121,7 +122,7 @@ areas sharing one would hide one from a reader:
 - `hello_live.rs`: what hello names among the fields that change
   while a record lives: what a node's book says of a session, what
   its holder counts joined, and its mission, in a cell's record and
-  in its session's.
+  in its session's, and what a cell is answered by.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks
@@ -442,7 +443,7 @@ areas sharing one would hide one from a reader:
   hold is over is answered with no presence of it, and one parked
   before this boot is ended whatever marker names it. An ask names
   256 ids at most.
-- `seated.rs`: a run a room's seat asks to its end on the room beside
+- `run_whole.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
   other room dialled, let by that room's own end, and said back whole.
@@ -666,6 +667,14 @@ areas sharing one would hide one from a reader:
   fence, the log saying so, on a machine whose strict fence holds no
   session of the agent's and whose agent fence opens no forge and no
   secret.
+- `no_starter.rs`: a start the book names no starter of, as it is
+  answered. An agent's start no session is proved to have asked, or
+  one proved as a session this node doesn't hold, is answered as
+  having no starter; one a cell present here asked, and the
+  person's, with no word of it; a machine an agent's start is
+  relayed to answers with none, booking no starter all the same;
+  and so is answered the arrival of a session whose carry's line
+  kept a starter, though no session is proved to have asked it.
 - `starter_said.rs`: the starter a carried session left with, as the
   node that carries it says on the arrival it relays. What a node says
   afar is what its own book read of the carry it kept, never what the
@@ -753,7 +762,10 @@ areas sharing one would hide one from a reader:
   set back, nothing held where the wait would end past the last
   time a timestamp holds.
 - `carry_failed.rs`: what a node does of a carry it carried on that
-  failed. It keeps the failure beside the carry's line. At its push
+  failed. `carry_failed/both.rs` holds a carry of two sessions, each
+  started again and its orderer told of both at once, and
+  `carry_failed/begun.rs` lays the node its cases begin on.
+  It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
   each done file whose own carry its record says failed before any
   start, and no other; a session that runs here again by then is
@@ -899,7 +911,7 @@ areas sharing one would hide one from a reader:
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
   by it; and nobody an order or a presence only names.
-- `seat_stopped.rs`: a seat's own carry under the person's stop of
+- `carry_stopped.rs`: a seat's own carry under the person's stop of
   agents' starts. Refused while the stop stands, before its room
   beside is asked, and carried once the person resumes them; a stop
   made while that room was asked is seen before the seat is told.
@@ -1596,7 +1608,7 @@ areas sharing one would hide one from a reader:
   judgement, where one of this machine's saying the same in its
   presence says neither. A node asked of a session come back says
   the holds it stood in before, as its row does.
-- `unseated.rs`: the row of a session a boot ended where no presence
+- `boot_ended.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
   that finds it as it was tells nothing; it says it was asked while

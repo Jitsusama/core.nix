@@ -303,7 +303,9 @@ in
   # free, and then fail writes as full (chunks-given-back.sh says how).
   # Deletes leave metadata chunks part empty too, and the room they hold
   # empty reads as used, so with enough of the disk in no chunk the same
-  # script packs them and gives the emptied ones back. It runs at night,
+  # script packs them and gives the emptied ones back; a night with
+  # nothing to balance or pack says in one line what it judged by, so
+  # the unit's journal shows the disk was read. It runs at night,
   # so a balance's reads and writes seldom land on someone's work, and
   # where someone is at the machine it waits for them to go: it reads
   # the mark an account's session keeps while its owner is there

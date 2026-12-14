@@ -26,6 +26,20 @@ impl Desk for Quiet {
     }
 }
 
+/// A config of folders under `dir`, with `rent` where it's given.
+fn config_at(dir: &std::path::Path, rent: Value) -> Config {
+    let mut config = json!({
+        "sessions": dir.join("sessions"), "runs": dir.join("runs"),
+        "registry": dir.join("registry"), "quests": dir.join("quests"),
+        "state": dir, "runtime": dir.join("runtime"), "zone": "UTC",
+        "notices": {"enable": false, "perWeek": 0, "daily": false}, "weeklyReport": false,
+    });
+    if !rent.is_null() {
+        config["rent"] = rent;
+    }
+    serde_json::from_value(config).expect("the config reads")
+}
+
 // Two samples a quarter of an hour apart, of one machine running at two
 // dollars an hour: the pass that reads them writes fifty cents of rent
 // today into the collection, and a config that names no samples writes
@@ -46,16 +60,7 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
     ];
     std::fs::write(&samples, lines.join("\n") + "\n").expect("the samples are written");
     let written = |rent: Value| -> Value {
-        let mut config = json!({
-            "sessions": dir.path().join("sessions"), "runs": dir.path().join("runs"),
-            "registry": dir.path().join("registry"), "quests": dir.path().join("quests"),
-            "state": dir.path(), "runtime": dir.path().join("runtime"), "zone": "UTC",
-            "notices": {"enable": false, "perWeek": 0, "daily": false}, "weeklyReport": false,
-        });
-        if !rent.is_null() {
-            config["rent"] = rent;
-        }
-        let config: Config = serde_json::from_value(config).expect("the config reads");
+        let config = config_at(dir.path(), rent);
         let (mut writer, mut desk, hub) = (Writer::new(), Quiet, Hub::new(0));
         let told = Told {
             writer: &mut writer,
@@ -87,5 +92,43 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
             &json!("")
         ),
         "a pass didn't write the machines' rent with the collection: {rent}"
+    );
+}
+
+// A last sample kept ahead of the clock doesn't make the collection be
+// written again each pass: one writer's three passes, the first under
+// a clock ten hours fast and the next two five minutes apart under the
+// true one, and the last finds the collection's text as it stands, so
+// it writes none. Said with each pass's clock, the note differed and
+// every idle pass wrote the file again and woke what follows it.
+#[test]
+fn a_sample_kept_ahead_does_not_write_the_collection_each_pass() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let samples = dir.path().join("samples.jsonl");
+    let listed = json!({"at": "2026-10-15T00:30:00Z", "machines": []}).to_string();
+    std::fs::write(&samples, listed + "\n").expect("the samples are written");
+    let config = config_at(dir.path(), json!({"samples": samples, "shapes": {}}));
+    let (mut writer, mut desk, hub) = (Writer::new(), Quiet, Hub::new(0));
+    let history = History::memory();
+    let mut kept = crate::picture::Kept::default();
+    let mut written = |now: f64| {
+        let told = Told {
+            writer: &mut writer,
+            desk: &mut desk,
+            hub: &hub,
+        };
+        pass(&history, &config, told, &mut kept, now, &mut Steps::begun()).expect("the pass ends");
+        std::fs::read_to_string(dir.path().join("runtime/collection.json"))
+            .expect("the collection is written")
+    };
+    let (early, met, idle) = (written(NOW + 36_000.0), written(NOW), written(NOW + 300.0));
+    assert_eq!(
+        (
+            early != met,
+            met.contains("ahead of the clock"),
+            met == idle
+        ),
+        (true, true, true),
+        "a sample kept ahead made the collection differ from one idle pass to the next"
     );
 }

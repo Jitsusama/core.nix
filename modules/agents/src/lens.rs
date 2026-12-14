@@ -425,6 +425,7 @@ mod tests {
     use crate::contract;
     use crate::holds::Wanted;
     use crate::measured::Told;
+    use crate::standing::Standing;
 
     #[test]
     fn each_lens_is_made_as_the_contract_writes_it() {
@@ -522,6 +523,87 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_in_line_that_needs_him_or_says_no_place_keeps_its_standings_word() {
+        let first = |inputs: &crate::inputs::Inputs, place: &str| {
+            let made = contract::made_of(inputs, place, &[]);
+            made[&format!("row:{place}:cell:LAMP02")]["row"]["side"][0]["said"].clone()
+        };
+        let asks = contract::inputs_but(|realm| {
+            realm["session"]["s-lamp02"]["presence"]["wants"] = json!({"kind": "question",
+                "prompt": "which lamp?", "since": "2026-12-14T11:59:00.000Z"});
+        });
+        assert_eq!(
+            first(&asks, &crate::cells_place::lens(Standing::Needs)),
+            "needs you",
+            "one that needs him says so, though its job waits in line"
+        );
+        let unplaced = contract::inputs_but(|realm| {
+            for job in realm["job"].as_object_mut().into_iter().flatten() {
+                if job.1["owner"]["session"] == "s-lamp02" {
+                    job.1.as_object_mut().map(|job| job.remove("place"));
+                }
+            }
+        });
+        assert_eq!(
+            first(&unplaced, &crate::cells_place::lens(Standing::Moving)),
+            "moving",
+            "a waiting job that says no place gives no place in line to say"
+        );
+        let queue = |inputs: &crate::inputs::Inputs| {
+            let page = contract::made_of(inputs, "cell/LAMP02", &[]);
+            page["row:cell/LAMP02:queue"]["row"]["side"][0]["said"].clone()
+        };
+        assert_eq!(
+            (queue(&contract::inputs()), queue(&unplaced)),
+            (json!("2nd in line"), json!("none")),
+            "its page says the place its job says, and none where it says none"
+        );
+    }
+
+    #[test]
+    fn a_cell_past_four_fifths_of_its_context_says_how_full_first() {
+        let nearly = json!({"context": {"used": 900_000, "limit": 1_000_000}});
+        let inputs = contract::inputs_but(|realm| {
+            for session in ["s-lamp01", "s-oldc01", "s-dory01"] {
+                realm["session"][session]["presence"]["usage"] = nearly.clone();
+            }
+        });
+        let side = |stands: Standing, address: &str| {
+            let place = crate::cells_place::lens(stands);
+            let made = contract::made_of(&inputs, &place, &[]);
+            made[&format!("row:{place}:cell:{address}")]["row"]["side"].clone()
+        };
+        let quiet = side(Standing::Quiet, "KELP01");
+        assert_eq!(
+            (&quiet[0], &quiet[1]["said"]),
+            (
+                &json!({"said": "84% full", "keep": 4, "hue": "warning"}),
+                &json!("answered")
+            ),
+            "how full leads, at the highest keep, ahead of an answer unread"
+        );
+        let needs = side(Standing::Needs, "LAMP01");
+        assert_eq!(
+            (&needs[0]["said"], &needs[1]["said"]),
+            (&json!("90% full"), &json!("needs you")),
+            "of one that needs him too, whose row wears its standing's ink"
+        );
+        assert_eq!(
+            (
+                &side(Standing::Ended, "OLDC01")[0]["said"],
+                &side(Standing::Unreachable, "DORY01")[0]["said"]
+            ),
+            (&json!("ended"), &json!("out of reach")),
+            "one ended or out of reach says none"
+        );
+        assert_eq!(
+            side(Standing::Quiet, "SKIF01")[0]["said"],
+            "quiet",
+            "nor does one with room left"
+        );
+    }
+
+    #[test]
     fn an_ended_cell_says_when_it_closed_and_where_it_ran() {
         let inputs = contract::inputs_but(|realm| {
             let ended = &mut realm["session"]["s-oldc01"];
@@ -557,8 +639,8 @@ mod tests {
         );
         let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
         assert_eq!(
-            live["side"][0]["said"], "answered",
-            "while the live one still says it answered"
+            live["side"][1]["said"], "answered",
+            "while the live one still says it answered, after how full it is"
         );
         // The same of a talk still on its way to the live one.
         let inputs = contract::inputs_but(|realm| {
@@ -573,7 +655,7 @@ mod tests {
         let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
         let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
         assert_eq!(
-            (&row["side"][0]["said"], &live["side"][0]["said"]),
+            (&row["side"][0]["said"], &live["side"][1]["said"]),
             (&json!("ended"), &json!("delivered")),
             "how far his talk has come is the live cell's to say, never the ended one's"
         );

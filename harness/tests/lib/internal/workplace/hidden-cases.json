@@ -554,6 +554,186 @@
 		"read": false
 	},
 	{
+		"what": "a way back ended by an ogham space mark",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u1680"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by an en quad",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u2000It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by an em quad",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u2001"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by an en space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u2002It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by an em space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u2003"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a third of an em",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u2004It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by a quarter of an em",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u2005"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a sixth of an em",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u2006It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by a figure space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u2007"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a punctuation space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u2008It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by a thin space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u2009"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a hair space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u200aIt is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by a narrow no-break space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u202f"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a medium mathematical space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u205fIt is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back ended by a byte order mark",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\ufeff"
+				}
+			]
+		},
+		"read": false
+	},
+	{
 		"what": "no settings at all",
 		"config": {},
 		"read": true

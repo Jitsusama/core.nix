@@ -11,7 +11,7 @@
 //! room its helpers share.
 
 use super::super::worker::tests::presence;
-use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_session};
+use super::carried_beside::{as_its_links_end, skiff_session_saying_a_host, tells_its_session};
 use super::carries_itself::{listed, skiff_worker_machine};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
@@ -806,11 +806,11 @@ async fn a_machine_names_no_starter_of_an_arrival_a_machine_besides_relay_says_n
     let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
     fs::write(own.join("cgroup"), group).expect("its group");
     let session = json!({
-        "session": "s-seat", "addresses": ["WCJQSG"], "groups": [],
+        "session": "s-held", "addresses": ["WCJQSG"], "groups": [],
         "state": "working", "at": "2026-12-09T09:30:00Z", "fence": "none",
     });
     (link.store)
-        .put_own_presence("s-seat", &session)
+        .put_own_presence("s-held", &session)
         .expect("the node writes its seat's presence");
     link.read_sessions();
     let osprey = json!({"cell": "OSPREY"});
@@ -1424,7 +1424,7 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
         session: "01b2".to_owned(),
         started_before: None,
     };
-    let arrival = crate::carry::arriving(seated::QUEST, "skiff", "tern", &one, None);
+    let arrival = crate::carry::arriving(run_whole::QUEST, "skiff", "tern", &one, None);
     let asked = answered(&linked, Ok(Request::Start(arrival))).await;
     let Answer::Ok(Response::Started(began)) = &asked else {
         panic!("tern's node answers it as started: {asked:?}");
@@ -1506,7 +1506,7 @@ pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
 async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut node, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     let session = listed(&node, "01b2");
     assert!(
         session.presence["hosted"].is_object(),
@@ -1541,7 +1541,7 @@ async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_b
 async fn a_session_saying_a_host_whose_hold_holds_another_too_leaves_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut node, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     sessions_in_its_hold(&mut node, &[("01b2", true), ("01c3", true)]);
     let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));

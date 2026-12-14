@@ -1338,7 +1338,7 @@ The lines are:
    on, which no worker by its way in is sent: `paused`, of `usage`
    only `turns.last.at`, when the session's last turn ended, and
    with a stub its `waits`. A worker machine's node counts a team's
-   stuck by the first, dates an idle lane by the second and tells none
+   paused by the first, dates an idle lane by the second and tells none
    idle that waits, each of a lane its own book says one of its
    cells started or owns, which is more than the teller can know
    works with that machine; and a hub on one worker machine starts lanes
@@ -1377,48 +1377,61 @@ The lines are:
    does a word this end heard. One held for want of its sayer goes
    at the keep after the machine is told of that sayer, the hold
    still standing.
-   Each such line is held for it, as many as 4096 a link, the first
-   to come. Each is
-   read again once a minute, and at each `Have` the machine sends as
-   every line a link holds is, and at no move of a presence there, and
-   set aside by no hour: by the week alone, past which no record names
-   a line, or, where its id is stamped ahead of this machine's clock,
-   a week past that stamp. It is named in the record each keep writes,
-   and in one written as a hold begins where this end told the machine
-   few before and held any line from it, so the link after is handed
-   it where this
-   one ends in order or its end is killed past that writing; one said
-   since is within that link's reach. That link's opening comes before
-   the machine says its reach there. Until it does, a line handed on
-   is held as from any end yet to say its machine, by its hour again,
-   so a link that ends before the machine says its reach may keep
-   one past its hour for no link after; one held for want of its
-   sayer's presence alone is sent at that opening, and may be let go
-   there; a machine whose first word there declares nothing is
-   sent each as one of the person's own is; and an end whose node has
-   yet to say its own machine a worker as that link opens sends each
-   handed line, as it sends every line. One that comes while 4096
-   are held so is held as from a worker, an hour and for no link
-   after. The log says, as the first hold of a link begins, what the
-   machine is told and sent meanwhile and who to ask, and while a
-   hold stands a keep says how many lines are held and, where 4096
-   are, that they are the most and how many more are held as from a
-   worker. A line held back from the machine before its hold began,
-   one a keep had set aside among them, is held for the hold from
-   the moment it begins, within the 4096, where this end told the
-   machine few before; where it did not, as an end yet to say its own
-   machine a worker, what a keep had set aside waits for the lift. A
-   hold
-   lifts as an answer judges the machine, and as the machine itself
-   declares what no reach holds: that it reaches none, or what makes
-   it a worker with no answer. Each line is judged again then: one
-   judged the person's own is told each session whole, on no pace, as
-   it next says what it declares after that answer, though nothing of
-   them moved, and then sent each line; one judged a worker is sent
-   what a worker can use, the rest held from then as from a worker.
-   An end whose own machine is so held tells and keeps as one yet to
-   learn what its machine declares: every session whole, to a worker
-   and of one, for as long as its node gives no answer.
+   Each such line is held for it, as many as 4096 a link, the first to
+   come. Each is read again once a minute, and at each `Have` the
+   machine sends as every line a link holds is, and at no move of a
+   presence there, and set aside by no hour: by the week alone, past
+   which no record names a line, or, where its id is stamped ahead of
+   this machine's clock, a week past that stamp. It is named in the
+   record each keep writes, and in one written as a hold begins where
+   this end told the machine few before and held any line from it, so
+   the link after is handed it where this one ends in order or its end
+   is killed past that writing; one said since is within that link's
+   reach. That link's opening comes before the machine says its reach
+   there. Its first catch-up, whatever starts it and the machine yet
+   to say anything of itself, leaves in hand each line it was handed
+   that it would hold as from an end yet to say its machine, or send
+   to one untold of its sayer, 4096 at the most and the rest judged as
+   any are; a presence of the machine's that moves ahead of that
+   catch-up, as an answer there that names one, leaves each in hand as
+   it does, each leaving counted among them, so the catch-up may leave
+   fewer in hand, or none. None in hand is set aside by an hour, so a
+   link that ends before the machine says its reach keeps each for the
+   link after, and the reach, said a moment on as a rule, holds each
+   again. Any judging after that first catch-up, the machine silent
+   still (a second catch-up, a presence of the machine's that moves,
+   an answer that names the line), judges each as from any end yet to
+   say its machine: by its hour again, and one held for want of its
+   sayer's presence alone is sent then, and may be let go there. A
+   machine whose first word there declares nothing, or carries no word
+   of what it declares, is sent each as one of the person's own is;
+   one that says itself a worker is held from by the hour, at that
+   word or, where it said so ahead of that first catch-up, at the
+   catch-up; and an end whose node has yet to say its own machine a
+   worker as that link opens sends each handed line, as it sends every
+   line. The first word of a machine no reach holds, however late it
+   comes, on a link whose opening left any in hand, has every line
+   that link holds judged again once, those a keep had set aside among
+   them. One that comes while 4096 are held so is held as from a
+   worker, an hour and for no link after. The log says, as the first
+   hold of a link begins, what the machine is told and sent meanwhile
+   and who to ask, and while a hold stands a keep says how many lines
+   are held and, where 4096 are, that they are the most and how many
+   more are held as from a worker. A line held back from the machine
+   before its hold began, one a keep had set aside among them, is held
+   for the hold from the moment it begins, within the 4096, where this
+   end told the machine few before; where it did not, as an end yet to
+   say its own machine a worker, what a keep had set aside waits for
+   the lift. A hold lifts as an answer judges the machine, and as the
+   machine itself declares what no reach holds: that it reaches none,
+   or what makes it a worker with no answer. Each line is judged again
+   then: one judged the person's own is told each session whole, on no
+   pace, as it next says what it declares after that answer, though
+   nothing of them moved, and then sent each line; one judged a worker
+   is sent what a worker can use, the rest held from then as from a
+   worker. An end whose own machine is so held tells and keeps as one
+   yet to learn what its machine declares: every session whole, to a
+   worker and of one, for as long as its node gives no answer.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by", "held_before", "returning"}}`: `set` holds each

@@ -250,18 +250,24 @@ feed speaks.
   place or cut at its tail, that grows back to what it held. One cut
   and grown past the kept length between two passes is held to the old
   length, and what it gained inside that is passed over. A kept last
-  sample whose stamp doesn't read is no mark, so a file read from its
-  start under it is counted again whole; the watch keeps none such,
-  and the notes say one. A clock
+  sample that doesn't read is no mark, so what a file read from its
+  start under it still holds is counted again; the watch makes none
+  such, and the notes say one. A clock
   gone back and a sample once stamped ahead can't be told apart, and
   either way the error is the size of the clock's fault; while the last
-  sample is ahead of the clock the notes say its stamp, to the second,
-  and what the clock reads, to the minute, both in UTC: said finer,
-  the note would differ at every pass and the collection be written
-  again each time.
+  sample is ahead of the clock the notes say its stamp and what the
+  clock read at the pass that first met it so, both to the second and
+  in UTC. That reading is kept with the sample's stamp until no sample
+  is ahead, is said only of the sample it was kept for (by its stamp
+  to the second, and only where it reads as a time that sample was
+  ahead of), and no pass's own clock is said: the collection is written only when its text
+  differs, so a note that moved with the clock had it written again
+  every pass. Rent then holds still from pass to pass; where hours
+  are kept its last twenty still move on as each clock hour turns.
   Machines of one name are one in `rent`, their rates summed. Rent
   joins no budget, cap, forecast or
-  finding, and nothing reads `rent` yet. `src/rent.rs` prices a span,
+  finding. The agents daemon reads `rent` from the collection for a
+  machine's page. `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is

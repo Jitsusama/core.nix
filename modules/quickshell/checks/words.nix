@@ -211,11 +211,14 @@
         )
       );
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-launcher-catalogues-what-it-does" { } ''
       cp ${../tests/catalogue.qml} catalogue.qml
       cp ${../launcher/words/agents.json} agents.json
       cp ${../launcher/Catalogue.js} Catalogue.js
       cp ${../launcher/Reached.js} Reached.js
+      cp ${../Operators.js} Operators.js
       cp ${commands} commands.json
       export QML_XHR_ALLOW_FILE_READ=1 HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1
       export QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}

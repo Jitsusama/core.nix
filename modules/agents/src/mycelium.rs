@@ -562,7 +562,10 @@ mod tests {
         let mut answered: Vec<(i64, &str)> = cells
             .values()
             .map(|record| &record["row"])
-            .filter(|row| row["side"][0]["said"] == "answered")
+            .filter(|row| {
+                let side = row["side"].as_array();
+                side.is_some_and(|side| side.iter().any(|item| item["said"] == "answered"))
+            })
             .filter_map(|row| Some((row["order"].as_i64()?, row["held"]["address"].as_str()?)))
             .collect();
         answered.sort_unstable();

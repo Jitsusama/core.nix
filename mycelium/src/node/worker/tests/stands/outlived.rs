@@ -73,7 +73,7 @@ fn over(node: &Shared<Memory>, holdings: &Holdings, hold: &str, ago: jiff::Signe
 }
 
 /// The line the file of seats in `dir` keeps of `session`, if any.
-fn seat_of(dir: &Path, session: &str) -> Option<Value> {
+fn held_of(dir: &Path, session: &str) -> Option<Value> {
     let kept = fs::read_to_string(dir.join("seats-work.jsonl")).ok()?;
     (kept.lines())
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -188,7 +188,7 @@ async fn what_a_session_last_said_is_kept_once_its_presence_is_gone() {
     present.leave();
     over(&machine, &holdings, HOLD, mins(10));
     looks(&machine);
-    let kept = seat_of(dir.path(), &id).expect("its seat is kept");
+    let kept = held_of(dir.path(), &id).expect("its seat is kept");
     assert_eq!(kept["spoke"], last["at"], "what it last said: {kept}");
 }
 
@@ -526,11 +526,11 @@ async fn a_leaving_kept_of_a_session_is_kept_once_though_what_says_it_moves() {
     looks(&machine);
     done(&handover, &id, mins(175));
     looks(&machine);
-    let first = seat_of(dir.path(), &id).expect("its seat")["left"].clone();
+    let first = held_of(dir.path(), &id).expect("its seat")["left"].clone();
     assert!(first["until"].is_string(), "kept with it: {first}");
     done(&handover, &id, mins(170));
     looks(&machine);
-    let kept = seat_of(dir.path(), &id).expect("its seat");
+    let kept = held_of(dir.path(), &id).expect("its seat");
     assert_eq!(kept["left"], first, "what was kept covers it still");
 }
 
@@ -555,7 +555,7 @@ async fn a_leaving_kept_says_no_later_than_a_quarter_hour_past_its_look() {
         .and_then(|done| done.set_modified(ahead.into()))
         .expect("a done file timed ahead");
     looks(&machine);
-    let kept = seat_of(dir.path(), &id).expect("its seat is kept");
+    let kept = held_of(dir.path(), &id).expect("its seat is kept");
     let until: jiff::Timestamp = (kept["left"]["until"].as_str())
         .and_then(|until| until.parse().ok())
         .expect("a leaving is kept with it");
@@ -582,7 +582,7 @@ async fn a_leaving_a_done_file_said_outlives_the_refusal_of_a_carry() {
     refuses(&machine, dir.path(), &id);
     fs::remove_dir_all(&handover).expect("what it wrote is cleared");
     looks(&machine);
-    let kept = seat_of(dir.path(), &id).expect("its seat");
+    let kept = held_of(dir.path(), &id).expect("its seat");
     assert!(kept["left"]["until"].is_string(), "kept still: {kept}");
     over(&machine, &holdings, HOLD, mins(10));
     present.leave();
@@ -663,7 +663,7 @@ async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines
     looks(&machine);
     started(&handover, &other, &"../tern ".repeat(40));
     looks(&machine);
-    let kept = seat_of(beside.path(), &other).expect("its seat");
+    let kept = held_of(beside.path(), &other).expect("its seat");
     assert!(
         kept["left"]["until"].is_string() && kept["left"]["to"].is_null(),
         "its leaving is kept, and no such word of where: {kept}"
@@ -826,7 +826,7 @@ async fn a_carrys_order_alone_keeps_nothing_with_its_session() {
     looks(&machine);
     carried(&machine, &id, mins(150));
     looks(&machine);
-    let kept = seat_of(dir.path(), &id).expect("its seat");
+    let kept = held_of(dir.path(), &id).expect("its seat");
     assert!(
         kept["left"].is_null(),
         "nothing is kept of it there: {kept}"

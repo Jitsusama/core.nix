@@ -183,6 +183,11 @@ pub struct Inputs {
     /// The node's `network` records, the mycelium's networks as
     /// `mycelium networks` draws them.
     pub networks: Held,
+    /// Whether the node's watch of its networks has answered at all. A
+    /// mycelium with no network answers with none, which holds as much
+    /// as a watch not yet heard: this tells the two apart, for a name
+    /// asked of them (named.rs).
+    pub networks_read: bool,
     /// The node's `carry` records, each carry an orchestrator ordered
     /// over the last day, as it stands.
     pub carries: Held,
@@ -890,11 +895,22 @@ impl Inputs {
     /// Every closed orchestrator's record, the one last live first
     /// (closed.rs), each folder it names looked for as it's made.
     pub fn closed(&self) -> Vec<Value> {
+        self.closed_among(|_| true)
+    }
+
+    /// The same of those the harness lists that `wanted` takes, and no
+    /// other: each record asks the disk of its folders as it's made, so
+    /// a search that finds two of two hundred looks for those two.
+    pub fn closed_among(&self, wanted: impl Fn(&Value) -> bool) -> Vec<Value> {
         let listed = self
             .orchestrators
             .as_ref()
             .and_then(|said| said["orchestrators"].as_array())
             .map_or(&[][..], Vec::as_slice);
+        let listed: Vec<Value> = (listed.iter()).filter(|one| wanted(one)).cloned().collect();
+        if listed.is_empty() {
+            return Vec::new();
+        }
         let quests: HashMap<&str, &Value> = self
             .quests
             .records()
@@ -913,7 +929,7 @@ impl Inputs {
             family: &family,
             there: &there,
         };
-        closed::closed(listed, &quests, &live, &known)
+        closed::closed(&listed, &quests, &live, &known)
     }
 
     /// What the sessions spent today as spend-watch says, or nothing while

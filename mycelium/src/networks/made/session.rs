@@ -4,9 +4,9 @@
 use serde::Deserialize as _;
 use serde_json::Value;
 
-use super::{asked_whole, begun, subjects};
-use crate::networks::{Cell, Is, OutOfReach, Shape, Subjects, Tree, Usage, Window, shares_of};
-use crate::swarm::{self, Standing};
+use super::{begun, subjects};
+use crate::networks::{Aside, Asking, Cell, Is, Shape, Subjects, Tree, Usage, Window, shares_of};
+use crate::swarm;
 use crate::wire::Maker;
 
 /// The cell that started `session`, by its address, and where that was
@@ -78,16 +78,10 @@ fn said_as_a_maker(session: &Value, word: &str) -> Option<Box<Maker>> {
 }
 
 /// A session record as a cell, or none for one that has ended. One
-/// whose machine no link reaches is a cell still, standing out of
-/// reach whether it ran or had parked, since no wake reaches it and
-/// nothing says how it stands there.
+/// whose machine no link reaches is a cell still, as [`Aside`] reads
+/// how each stands.
 pub(super) fn session_cell(session: &Value) -> Option<Cell> {
-    let out_of_reach = OutOfReach::of_session(session);
-    let standing = if out_of_reach.is_some() {
-        Standing::Unreachable
-    } else {
-        Standing::of_cell(session)?
-    };
+    let (standing, aside) = Aside::of_session(session)?;
     let text = |field: &str| session[field].as_str().map(str::to_owned);
     // A tree saying no repository, or neither branch nor commit, is passed
     // over, as nothing could name the network it shares.
@@ -134,8 +128,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         quested: session["presence"]["questInfo"]["title"].is_string(),
         standing: Some(standing.counted()),
         doing: standing.doing(session).map(Box::from),
-        asks: session["wants"]["said"].as_str().map(str::to_owned),
-        asked: session["wants"]["asked"].as_str().and_then(asked_whole),
+        asking: Asking::of(session, standing != swarm::Standing::Unreachable),
         repo: session["presence"]["repo"].as_str().map(Box::from),
         subjects: Subjects::kept(subjects(&session["presence"]["subjects"])),
         usage: Usage::of(session),
@@ -168,7 +161,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         state: None,
         busy: None,
         runs: None,
-        out_of_reach,
+        aside,
         counts: None,
         wanted: None,
         builds: None,
@@ -243,6 +236,18 @@ mod tests {
     fn with_tern(sessions: &[Value]) -> Mycelium {
         let machines = [json!({"name": "tern", "state": "ready"})];
         Mycelium::of("work", &[], sessions, &machines)
+    }
+
+    /// The cells of `mycelium` as a list drawn 80 columns wide, without
+    /// colour.
+    fn drawn(mycelium: &Mycelium) -> String {
+        let look = Look {
+            width: 80,
+            colour: false,
+            now: jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC),
+            shapes: Shapes::default(),
+        };
+        crate::networks::cells(mycelium, &look, true, &[])
     }
 
     // A presence stays a day once its session ended, so its peers hear
@@ -342,14 +347,7 @@ mod tests {
     #[test]
     fn a_drawn_list_keeps_a_session_out_of_reach_on_a_line_that_says_so() {
         let mark = json!({"unreachableSince": MARKED});
-        let mycelium = with_tern(&[on_tern("FAR001", 1, "unreachable", &mark)]);
-        let look = Look {
-            width: 80,
-            colour: false,
-            now: jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC),
-            shapes: Shapes::default(),
-        };
-        let drawn = crate::networks::cells(&mycelium, &look, true, &[]);
+        let drawn = drawn(&with_tern(&[on_tern("FAR001", 1, "unreachable", &mark)]));
         let line = drawn.lines().find(|line| line.contains("FAR001"));
         assert_eq!(
             line.map(|line| line.contains("out of reach")),
@@ -408,4 +406,226 @@ mod tests {
             "and a network with none out of reach says so"
         );
     }
+
+    /// What a session that asks its person says it wants.
+    fn asking() -> Value {
+        json!({"kind": "question", "said": "Which tide?"})
+    }
+
+    // A parked session's record still says what it asked, and its cell
+    // says it too, standing dormant all the same.
+    #[test]
+    fn a_parked_session_that_asks_its_person_stands_dormant_and_says_what_it_asks() {
+        let mut parked = on_tern("NAPS01", 1, "ended", &json!({"state": "parked"}));
+        parked["wants"] = asking();
+        let cell = said(&parked);
+        assert_eq!(
+            (&cell["standing"], &cell["asks"]),
+            (&json!("dormant"), &json!("Which tide?")),
+            "one that parked stands dormant, and its cell says what it asks: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_paused_session_that_asks_its_person_stands_needing_them() {
+        let mut asks = on_tern("ASKS01", 1, "idle", &json!({"state": "paused"}));
+        asks["wants"] = asking();
+        let cell = said(&asks);
+        assert_eq!(
+            cell["standing"],
+            json!("needs-you"),
+            "what its person is asked is said before its pause: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_paused_session_out_of_reach_stands_out_of_reach() {
+        let presence = json!({"state": "paused", "unreachableSince": MARKED});
+        let cell = said(&on_tern("FAR001", 1, "unreachable", &presence));
+        assert_eq!(
+            cell["standing"],
+            json!("unreachable"),
+            "out of reach is said before paused, since no resume reaches it: {cell}"
+        );
+    }
+
+    // A paused session waits on its person's resume, so its network is
+    // read before one whose sessions only run. A repository is a
+    // network once two cells share it.
+    #[test]
+    fn a_network_whose_worst_is_paused_is_listed_before_one_whose_worst_moves() {
+        let in_heron = |address: &str, n: u8| {
+            let mut busy = on_tern(address, n, "busy", &json!({}));
+            busy["groups"] = json!(["repo.heron"]);
+            busy
+        };
+        let held = on_tern("HELD01", 3, "idle", &json!({"paused": true}));
+        let calm = on_tern("CALM01", 4, "idle", &json!({}));
+        let mycelium = with_tern(&[in_heron("BUSY01", 1), in_heron("BUSY02", 2), held, calm]);
+        let place = |name: &str| mycelium.networks.iter().position(|each| each.name == name);
+        let skiff = place("repo.skiff");
+        let heron = place("repo.heron");
+        assert_eq!(
+            skiff.zip(heron).map(|(skiff, heron)| skiff < heron),
+            Some(true),
+            "repo.skiff, holding the paused one, is listed before repo.heron: {skiff:?} {heron:?}"
+        );
+    }
+
+    // One that parked gave its memory back, paused or not, and a double
+    // is flagged of sessions that live.
+    #[test]
+    fn a_paused_session_that_parked_doubles_no_other_on_its_quest() {
+        let sessions = [
+            on_tern(
+                "NAPS01",
+                1,
+                "ended",
+                &json!({"state": "parked", "paused": true}),
+            ),
+            on_tern("BUSY01", 2, "busy", &json!({})),
+        ];
+        let mycelium = with_tern(&sessions);
+        let doubles = mycelium.cell("BUSY01").map(|busy| busy.doubles.is_some());
+        assert_eq!(
+            doubles,
+            Some(false),
+            "the one that runs is a cell, and is told of no double"
+        );
+    }
+
+    /// What a paused session says it was at.
+    const STEP: &str = "Mending the nets";
+
+    // A pause is its person's doing, or a cell's for them, and a resume
+    // ends it: its cell says so in a word of its own, by either word a
+    // presence says a pause with, and still says what it was at.
+    #[test]
+    fn a_paused_session_stands_paused_and_says_what_it_was_doing() {
+        for presence in [json!({"state": "paused"}), json!({"paused": true})] {
+            let mut held = on_tern("HELD01", 1, "idle", &presence);
+            held["step"] = json!(STEP);
+            let cell = said(&held);
+            assert_eq!(
+                (&cell["standing"], &cell["doing"]),
+                (&json!("paused"), &json!(STEP)),
+                "it stands paused, and says what it was at: {cell}"
+            );
+            assert_eq!(
+                (cell.get("paused_by"), cell.get("parked")),
+                (None, None),
+                "one its person paused, up still, names no cell and no park: {cell}"
+            );
+        }
+    }
+
+    // Woken, one that parked while paused is paused still, so its cell
+    // stands paused rather than dormant, and says it parked so a reader
+    // knows a resume has to wake it first.
+    #[test]
+    fn a_paused_session_that_parked_stands_paused_and_says_it_parked() {
+        let presence = json!({"state": "parked", "paused": true});
+        let mut naps = on_tern("NAPS01", 1, "ended", &presence);
+        naps["step"] = json!(STEP);
+        let cell = said(&naps);
+        assert_eq!(
+            (&cell["standing"], &cell["parked"], &cell["doing"]),
+            (&json!("paused"), &json!(true), &json!(STEP)),
+            "it stands paused, says it parked, and what it was at: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_session_a_cell_paused_says_which_cell() {
+        let by_a_cell = json!({"state": "paused", "pausedBy": "kelp01"});
+        let cell = said(&on_tern("HELD01", 1, "idle", &by_a_cell));
+        assert_eq!(
+            cell["paused_by"],
+            json!("KELP01"),
+            "the cell that paused it, by its address in upper case: {cell}"
+        );
+        let by_words = json!({"state": "paused", "pausedBy": "the tide went out"});
+        let cell = said(&on_tern("HELD01", 1, "idle", &by_words));
+        assert_eq!(
+            (&cell["standing"], cell.get("paused_by")),
+            (&json!("paused"), None),
+            "what is no address names no cell, and it stands paused still: {cell}"
+        );
+    }
+
+    // A paused session that asks its person stands by what it asks,
+    // and a resume is still what ends its pause: so a cell says it is
+    // paused in a key of its own, whatever it stands as.
+    #[test]
+    fn a_paused_cell_says_it_is_paused_whatever_it_stands_as() {
+        let by_a_cell = json!({"state": "paused", "pausedBy": "kelp01"});
+        let mut asks = on_tern("ASKS01", 1, "idle", &by_a_cell);
+        asks["wants"] = json!({"kind": "question", "since": SAID, "said": "which?"});
+        let held = on_tern("HELD01", 2, "idle", &json!({"state": "paused"}));
+        let runs = on_tern("RUNS01", 3, "busy", &json!({}));
+        let cells = [asks, held, runs].map(|record| said(&record));
+        let stood: Vec<&Value> = cells.iter().map(|cell| &cell["standing"]).collect();
+        let paused: Vec<&Value> = cells.iter().map(|cell| &cell["paused"]).collect();
+        assert_eq!(
+            stood,
+            [&json!("needs-you"), &json!("paused"), &json!("moving")],
+            "the one that asks stands by its ask, the next paused, the last moving"
+        );
+        assert_eq!(
+            paused,
+            [&json!(true), &json!(true), &Value::Null],
+            "each paused one says so, however it stands, and the one that runs says nothing"
+        );
+        assert_eq!(
+            cells[0]["paused_by"],
+            json!("KELP01"),
+            "the one that asks names the cell that paused it too: {}",
+            cells[0]
+        );
+    }
+
+    #[test]
+    fn a_network_counts_its_paused_cells() {
+        let held = on_tern("HELD01", 1, "idle", &json!({"state": "paused"}));
+        let busy = on_tern("BUSY01", 2, "busy", &json!({}));
+        let paused = |sessions: &[Value]| {
+            let mycelium = with_tern(sessions);
+            let machines = mycelium.networks.iter().find(|one| one.name == "machines");
+            machines.and_then(|machines| machines.counts.get("paused").copied())
+        };
+        assert_eq!(
+            (paused(&[held, busy.clone()]), paused(&[busy])),
+            (Some(1), Some(0)),
+            "a network counts its paused cells, and one with none says so"
+        );
+    }
+
+    #[test]
+    fn a_drawn_list_says_a_paused_session_is_paused() {
+        let held = on_tern("HELD01", 1, "idle", &json!({"state": "paused"}));
+        let drawn = drawn(&with_tern(&[held]));
+        let line = drawn.lines().find(|line| line.contains("HELD01"));
+        assert_eq!(
+            line.map(|line| line.contains("paused")),
+            Some(true),
+            "its line is drawn and says it is paused: {drawn}"
+        );
+    }
+
+    // A list of cells is asked for by the words they stand by, so the
+    // paused ones are listed by theirs.
+    #[test]
+    fn a_list_of_cells_is_asked_for_by_the_word_paused() {
+        let held = on_tern("HELD01", 1, "idle", &json!({"state": "paused"}));
+        let mycelium = with_tern(&[held]);
+        let paused = ["paused".to_owned()];
+        let listed = mycelium.cell("HELD01").map(|cell| cell.stands_as(&paused));
+        assert_eq!(
+            (crate::networks::STANDINGS.contains(&"paused"), listed),
+            (true, Some(true)),
+            "`paused` is a word a list is asked by, and it lists the paused one"
+        );
+    }
+
+    mod answered;
 }

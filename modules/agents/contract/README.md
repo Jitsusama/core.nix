@@ -250,8 +250,14 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   near when it closed for one closed cleanly. One whose job waits in
   the machine's queue says its place in line ("2nd in line") where
   another says "moving", as today's row of it does; `held.standing`
-  is `moving` all the same. A live cell holding an
-  answer he hasn't read says "answered" first, wherever it is listed,
+  is `moving` all the same. A waiting job that says no place gives
+  none to say, on the row or the cell's page, whose Queue says
+  "none"; where a later waiting job of its says one, that is said. A
+  cell at or past four-fifths of its context says how full first of
+  all ("84% full", `keep` 4, `hue` `warning`), whatever its standing,
+  so the warning its row may wear can be read; one ended or out of
+  reach says none. After it, a live cell holding an
+  answer he hasn't read says "answered", wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",
   "replying"), so what he said is seen to have landed. An ended cell
@@ -467,7 +473,12 @@ today's rows find one: no cell, so its row is the one Networks rests
 under Orchestrations (kind `closed-orchestrator`, `held.closed` whole,
 no act of the daemon's), keyed `row:cells:closed:<ADDRESS>`, among the
 cells by how well it is found and after a cell found as well. One
-whose session runs or is parked is its cell, never closed.
+whose own cell the same words find, running, parked, out of reach or
+ended, is listed as that cell and not again as closed; where the words
+find the closed one alone, as when its ended cell goes by another
+name, or find its cell past those the answer lists, it is listed
+closed. Networks rests it either way, and its row
+there holds what a reopening needs (`held.closed`).
 
 The asks Cells answers, each on the daemon's socket:
 
@@ -533,7 +544,9 @@ On a cell's page as the daemon makes it today:
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the record's `started_by`,
-  "…" where a node says none. After it, under the heading Started, come
+  else the cell its presence says orchestrates it, as the node reads
+  who started a session, neither where it is the cell's own address;
+  "…" where neither is said. After it, under the heading Started, come
   the live cells it orchestrates, which the part counts: each a cell's
   row and a door to that cell's page, in the one order of cells so the
   most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`
@@ -681,13 +694,14 @@ for letter, and `{"network": null}` where none does; the shell walks to
 the place or says there is none. It is answered by the loop on its next
 turn, on the road a search takes, so one not answered in two seconds is
 answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
-late answer dropped. Until this machine's node has said anything, as
-just after the daemon starts (no network held, nor a machine, and a
-node says its own from its first answer), the answer is `{"network":
-"<name>", "error": {"code": "unread"}}`: it can't be told yet, which
-is not that there is none. A node that has spoken and holds no
-network, and a machine that runs no node, have none by any name and
-answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
+late answer dropped. Until this machine's node has answered the
+daemon's watch of its networks, as just after the daemon starts, the
+answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
+can't be told yet, which is not that there is none. A node that never
+answers that watch, as one that refuses the kind, is answered `unread`
+for as long as the daemon runs, so an asker bounds its own asking
+again. A node that answered with no network, and a machine that runs no node, have none
+by any name and answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
 `{"network": null}` at once.
 
 ## Machines

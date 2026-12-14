@@ -26,24 +26,13 @@ pub mod steers;
 
 #[cfg(test)]
 pub(crate) use asks::{ASKS_FIT, together};
+pub use asks::{Swarm, read, records};
 pub(crate) use asks::{asked, asking};
-pub use asks::{read, records};
 pub(crate) use joining::kept as joiner_kept;
 pub use names::short_names;
 pub(crate) use names::{drawn_form, says_again, shell_word, title_holds, title_holds_unaccented};
 pub use shapes::Shapes;
-pub(crate) use standing::Standing;
-
-/// The swarm as the node holds it.
-#[derive(Debug, Default)]
-pub struct Swarm {
-    /// The realm it is, such as `work`.
-    pub realm: String,
-    /// Its `team` records.
-    pub teams: Vec<Value>,
-    /// Its `session` records.
-    pub sessions: Vec<Value>,
-}
+pub(crate) use standing::{Standing, paused};
 
 /// How it is drawn: how many columns it may take, whether in colour, when
 /// now is, for the times it says, and the marks it draws shapes by.
@@ -638,7 +627,7 @@ pub(crate) fn shorts_of(swarm: &Swarm) -> BTreeMap<String, String> {
     let living = swarm
         .sessions
         .iter()
-        .filter(|session| Standing::of(session).is_some())
+        .filter(|session| Standing::of_member(session).is_some())
         .filter_map(|session| Some((session["address"].as_str()?, session["id"].as_str())));
     shorts_beside(&swarm.teams, living)
 }
@@ -682,7 +671,7 @@ fn count(team: &Value, each: Standing) -> u64 {
 
 /// How many of a team's sessions it counts at all.
 fn size(team: &Value) -> u64 {
-    Standing::EACH.iter().map(|each| count(team, *each)).sum()
+    Standing::COUNTED.map(|each| count(team, each)).iter().sum()
 }
 
 /// How the worst of a team stands.
@@ -849,7 +838,7 @@ fn alone(swarm: &Swarm) -> Vec<&Value> {
 pub fn overview(swarm: &Swarm, look: &Look) -> String {
     let living: Vec<Standing> = swarm.sessions.iter().filter_map(Standing::of).collect();
     let mut head = format!("{} · {} running", swarm.realm, living.len());
-    for each in [Standing::NeedsYou, Standing::Stuck] {
+    for each in [Standing::NeedsYou, Standing::Paused] {
         let many = living.iter().filter(|one| **one == each).count();
         if many > 0 {
             let _ = write!(
@@ -1169,7 +1158,7 @@ pub fn team(swarm: &Swarm, asked: &str, look: &Look) -> Result<String, String> {
         .into_iter()
         .flatten()
         .filter_map(|id| sessions.get(id.as_str()?))
-        .filter_map(|session| Some((Standing::of(session)?, *session)))
+        .filter_map(|session| Some((Standing::of_member(session)?, *session)))
         .collect();
     members.sort_by(|(one, a), (other, b)| one.cmp(other).then_with(|| title(a).cmp(title(b))));
     if !members.is_empty() {

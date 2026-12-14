@@ -1,7 +1,8 @@
 //! cadence-spec over its own socket, as the launcher's Spec asks it, with
 //! a stand-in for cadence: one printing a row and a headline, which a
-//! watch of Spec is served, and one failing, which leaves Spec with none
-//! and the daemon answering. Asked For is watched and served the same.
+//! watch of Spec is served, and one failing, which heads Spec unread
+//! with no row and leaves the daemon answering. Asked For is watched and
+//! served the same.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -249,7 +250,7 @@ fn both_places_watched_at_once_are_each_served_their_own() {
 }
 
 #[test]
-fn asked_for_read_wrong_is_headed_unread_in_its_words_and_spec_serves_nothing() {
+fn each_place_read_wrong_is_headed_unread_in_its_own_words() {
     let daemon = started(
         "unread",
         "echo 'cadence: what he asked for is unread' >&2; exit 1",
@@ -262,25 +263,21 @@ fn asked_for_read_wrong_is_headed_unread_in_its_words_and_spec_serves_nothing() 
             "why": "failed"}),
         "Asked For stops waiting, told in the launcher's words, and why as data: {held:?}"
     );
-    let mut client = daemon.client();
-    client.ask(&json!({"id": 1, "ask": "hello"}));
-    let watch =
-        client.ask(&json!({"id": 2, "ask": "watch", "kind": ["row", "head"], "place": "spec"}));
-    daemon_client::until("Spec was never read", || {
-        asked(daemon.folder()).contains("--served")
-    });
-    let again =
-        client.ask(&json!({"id": 3, "ask": "watch", "kind": ["row", "head"], "place": "spec"}));
-    for said in [&watch, &again] {
-        assert!(
-            said["records"].as_array().is_none_or(Vec::is_empty),
-            "Spec's words say no unread headline, so it serves none: {said}"
-        );
-    }
+    let held = watched(&daemon, "spec");
+    assert_eq!(
+        held.into_iter().collect::<Vec<_>>(),
+        [(
+            "head:spec".to_owned(),
+            json!({"key": "head:spec", "kind": "head", "head": {"key": "head:spec",
+                "place": "spec", "said": "can't read what's in spec now", "glyph": "failed",
+                "unread": true, "why": "failed"}})
+        )],
+        "Spec read wrong wasn't headed unread in its own words, with no count and no row"
+    );
 }
 
 #[test]
-fn a_failed_read_serves_nothing_and_the_daemon_keeps_answering() {
+fn a_failed_read_serves_no_row_and_the_daemon_keeps_answering() {
     let daemon = started(
         "failed",
         "echo 'cadence: the axes read nothing' >&2; exit 1",
@@ -293,9 +290,21 @@ fn a_failed_read_serves_nothing_and_the_daemon_keeps_answering() {
         watch["records"].as_array().is_none_or(Vec::is_empty),
         "nothing to serve yet: {watch}"
     );
-    daemon_client::until("cadence was never asked", || {
-        !asked(daemon.folder()).is_empty()
-    });
+    // What the failed read moved is told to the watch: the headline and
+    // no row. The daemon is asked again only after, so it answers past
+    // the taking of a read that failed and not beside it.
+    let told = client.heard();
+    let keys: Vec<&str> = told["changed"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| record["key"].as_str())
+        .collect();
+    assert_eq!(
+        (keys, asked(daemon.folder()).is_empty()),
+        (vec!["head:spec"], false),
+        "a failed read told the watch other than its headline: {told}"
+    );
     let again = client.ask(&json!({"id": 3, "ask": "hello"}));
     assert!(again.is_object(), "the daemon still answers: {again}");
 }

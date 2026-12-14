@@ -30,6 +30,8 @@ that day, in the look he took for Code (the web-design skill's
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
 | `follow.ts`    | the view that follows the keys, and what a glide owes them  |
 | `held.ts`      | what holds a cell: the keys once they take one, the pointer |
+| `network.ts`   | the one network the map is opened on: its record, its cells |
+| `keymap.ts`    | which key does what, on the map and in the outline          |
 | `bare.ts`      | the map as its marks alone: its names hidden at a key, kept |
 | `glide.ts`     | the view going in to a cell, closer and back out            |
 | `scale.ts`     | the scale of the view's steps, at the map's edge            |
@@ -66,6 +68,7 @@ that day, in the look he took for Code (the web-design skill's
 | `words.ts`     | a cell, a machine and a builder, and the counts' words      |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
 | `index.html`   | the page, its styles `site.css`, `rows.css`, `outline.css`  |
+| `marks.css`    | a cell's mark wherever it is drawn: map, row, group's line  |
 | `scale.css`    | the scale of the view's steps as it is drawn at its edge    |
 | `loads.css`    | the balance's figure set: its columns, its bars, its inks   |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
@@ -106,6 +109,19 @@ thing that has stopped.
   filled when it is at work, hollow when it waits, small and faint when it
   talks with no one. A receptor is a square. A maker that has ended, which
   the node holds no cell for, is still a mark, a husk.
+- A ring cut in two for a cell out of reach: its machine no longer
+  answers, so the node says it stands `unreachable` and nothing is known
+  of it until that machine does. The page drew such a cell as one that
+  waits, which read as a cell at rest. Its ring is cut on one slant, by
+  shares of its own length (`web.ts`'s `RING_LENGTH`, `marks.css`), so
+  the cuts are as plain on the smallest mark as on the largest; it is in
+  the soft ink, as large as its talk, in its place among its ties, and
+  drawn so whether it talked or not. It never wears the alert's ink:
+  what is wrong is its machine, whose row in the outline wears that
+  once, and which the foot counts among what wants tending. Under its
+  name, and to a screen reader, it is "out of reach"; opened, the line
+  over its facts says since when, by the mark its record bears, and that
+  it had parked where it had: "out of reach since 14:02; it had parked".
 - One green line for each pair that talks, on a canvas: as wide as the
   pair is strong and as bright as the two heard each other lately. The
   node's strength has no ceiling, so each doubling of it widens the line
@@ -222,8 +238,9 @@ first that needs him, else the first stuck, else the busiest, and the
 next walks from it, so he sees where the walk starts; Return goes in to
 that cell, and plus goes closer about it and holds nothing. Escape lets
 go: of a name being found, then, with nothing open, of the cell the keys
-hold. A press on open ground shuts what is open, and with nothing open
-lets go too. The foot says "No cell held.", which a screen reader
+hold, and after that of the one network the map is opened on (below). A
+press on open ground shuts what is open, and with nothing open lets go
+too. The foot says "No cell held.", which a screen reader
 hears. He read the map with the pointer having crossed a mark,
 which kept its long name, the line under it and every one of its ties
 lit until another took them, and asked how to have no selection for a
@@ -246,6 +263,57 @@ worn on the page's root as `data-bare`. No button stands for it: the
 list of keys says it, and the foot says
 each change, "Names hidden." and "Names shown.". In the outline `m` does
 nothing.
+
+## Opened on One Network
+
+The launcher opens the map on one network, at `#network=NAME`: a
+network's `name` as `mycelium networks -o json` gives it, escaped whole,
+since a tree's holds a colon and slashes (`address.ts`). The map is then
+that network's (`network.ts`):
+
+- **Fitted to its cells.** The view glides as near as holds every cell
+  of the network the map draws in sight, clear of the ground's sides by
+  a name's width and under the head's words, and no nearer than three
+  steps by key, since a view in on one mark alone shows nothing of where
+  it lies (`follow.ts`'s `fitted`). A network that spans the web is the
+  whole web. The view is his after that: a reading fits nothing again.
+- **Every other cell and tie dimmed**, as while a name is found: a mark
+  off the network is drawn at 30%, a tie with an end off it at 22%, and
+  each is still there and still pressed. The network's busiest dozen say
+  their names, in the soft ink.
+- **The keys on its lead**, the cell the node says stands for it, where
+  the map draws that one; else on no cell, as of the machines' own
+  network, which holds no session. A network none of whose cells the map
+  draws dims nothing.
+- **Said in the foot's own line, and nowhere else.** How many of the
+  cells drawn are on it, and its title, cut at a word's end as a name at
+  rest is, are said in place of how many pairs talk, for as long as it
+  is held, after who needs him and what wants tending, so a phone's
+  line, cut at its third, loses neither: "131 cells · 9 need you · read
+  14:02 · 20 on Rig The Harbour Before...". No control, line or label is
+  added, and a screen reader hears it as it hears every change of the
+  foot.
+- **Let go a layer a press.** Escape, or a press on open ground, lets
+  go of the cell the keys hold and, at the next, of the network; minus
+  steps out of the closer view and then lets it go, before it goes up.
+  The foot says "No network held.", the address goes bare, every cell
+  is drawn as it stands and the view stays where it was.
+- **Kept.** The address names the network while it is held, a cell
+  opened taking its place until it is shut, so a reload opens it again.
+  A reading that writes the map again keeps it, and follows its cells as
+  the node tells them. The address changing while the page is open is
+  followed. In the outline its cells lead each list, those that need him
+  and each group, and every other cell stands back, its words in the
+  quiet role and its mark at 45%, as what isn't on the way to an opened
+  row does; Escape there, with nothing open, lets it go.
+- **A name no network bears is said so**, in the foot, "No network is
+  named repo.wren.", over the whole web. The networks are watched apart
+  from the cells, so an address followed as the page loads waits for
+  them, and a node that refuses them tells of none.
+
+The node's feed passes four fields of a network's record, its `name`,
+`title`, `cells` and `lead`, which are all `network.ts` reads of one
+(`network-feed-passes-only-what-the-map-reads`).
 
 ## Going Closer
 
@@ -633,6 +701,11 @@ name the heaviest thing on the page; and each age far off its row. So:
   group's line, whatever group is opened or shut meanwhile, and is
   picked no more the moment it is shut. No chevron is drawn: every
   row of the outline opens, and nothing else says a fold does.
+- **The cells out of reach are a group of their own**, "Out of reach",
+  the first of the groups, under the row of the machine that no longer
+  answers: never among "Parked", as if someone had parked them, nor
+  among "Waiting". Each cell is in one group or needs him, so the
+  groups' counts and the entries come to the cells there are.
 - **Opened, a group lists its cells a line each**: mark, name, the
   machine it is on, and its age. One that asks nothing is named lighter
   than one that needs him, in the words' ink, and draws no phrase: its

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use crate::page::{self, Glance, MOST_FOLDED, Row, kept, said};
 use crate::ready::{self, Made};
+use crate::said::Said;
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, Survey};
@@ -340,7 +341,7 @@ pub fn rest(survey: &Survey, shape: &str) -> Made {
         .map(|one| row(survey, &place, one).made())
         .collect();
     let closed = closed(survey, shape).iter();
-    rows.extend(closed.map(|record| rested(survey, &place, record)));
+    rows.extend(closed.map(|record| rested(survey.words, survey.spoken, &place, record)));
     Made {
         rows: page::bounded(&place, rows, survey.spoken),
         beside: Vec::new(),
@@ -373,13 +374,15 @@ pub fn listed<'a>(survey: &Survey<'a>, place: &str, networks: Vec<&'a Value>) ->
 /// today's Closed says it: its name, that it's closed and what its
 /// quests spent, with its record as `held.closed`, which is what the
 /// shell reopens it from. Reopening opens a window, so it lists no act
-/// of the daemon's.
-pub fn rested(survey: &Survey, place: &str, record: &Value) -> Value {
+/// of the daemon's. It reads the words alone (Agents' own, and the
+/// places'), so Cells' search makes one found by name without a survey
+/// of the realm (`cells_search.rs`).
+pub fn rested(words: &Said, spoken: &Spoken, place: &str, record: &Value) -> Value {
     let one = &record["closed"];
     let address = one["address"].as_str().unwrap_or_default();
     let spent = one["spent"].as_str().filter(|spent| !spent.is_empty());
-    let spent = spent.map(|spent| kept(survey.words.fill("allOf", &[("spent", spent)]), 3));
-    let side = [Some(kept(survey.words.word("closed"), 4)), spent];
+    let spent = spent.map(|spent| kept(words.fill("allOf", &[("spent", spent)]), 3));
+    let side = [Some(kept(words.word("closed"), 4)), spent];
     let name = one["name"].as_str().unwrap_or_default();
     let title = one["title"].as_str().filter(|title| !title.is_empty());
     Row::new(
@@ -389,10 +392,7 @@ pub fn rested(survey: &Survey, place: &str, record: &Value) -> Value {
         name,
     )
     .with("thing", format!("orchestrator:{address}"))
-    .marked(
-        survey.spoken.glyph("agents:cells").unwrap_or_default(),
-        "muted",
-    )
+    .marked(spoken.glyph("agents:cells").unwrap_or_default(), "muted")
     .with_some("note", title.map(Value::from))
     .side(side.into_iter().flatten().collect())
     .acts(Vec::new())

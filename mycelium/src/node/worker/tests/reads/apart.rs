@@ -15,7 +15,7 @@ use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::Semaphore;
 
-use super::super::super::reads::{Next, TURNS, turn};
+use super::super::super::reads::{Next, STRICT_ENDS, TURNS, turn};
 use super::{client_of, worker_machine};
 use crate::declared::Kind;
 use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
@@ -198,6 +198,15 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
                 .as_str()
                 .is_some_and(|why| why.contains("has said since this connection opened")),
             "what was made is kept from a hold that has said strict since: {read}"
+        );
+        // `far::a_strict_hold_refused_a_quest_is_told_whom_to_say_what_its_work_needs`
+        // holds these words whole, so the constant stands for them here.
+        assert!(
+            read["Err"]
+                .as_str()
+                .is_some_and(|why| why.ends_with(STRICT_ENDS)),
+            "ending on what its session can do, as a strict hold's refusal at the door \
+             does: {read}"
         );
         assert!(hung_up, "and nothing made follows the refusal");
     });

@@ -28,7 +28,7 @@ seconds:
 | `MarginCatChases.js` | the plays that cover ground: hops, a dash and the string |
 | `MarginCatPuppy.js`  | the puppy's visit: its track, and the cat's answer       |
 | `MarginCatLetters.js` | the letters beside it, the puppy on duty, and the corner |
-| `MarginCatShown.js`  | how its walks and plays reached the screen               |
+| `MarginCatShown.js`  | how its walks reached the screen, the beats they passed  |
 | `MarginCatTiles.js`  | niri's layout read as tiles                              |
 
 How it looks and moves is the design's ([docs/design.md][design]); what it

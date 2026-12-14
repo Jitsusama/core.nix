@@ -295,7 +295,7 @@ impl<'a> Page<'_, 'a> {
                 ],
             ),
         };
-        let queue = session::in_line(self.realm.known.jobs, session.id())
+        let queue = session::place_in_line(self.realm.known.jobs, session.id())
             .map(|place| (words.agents).fill("inLine", &[("place", &session::ordinal(place))]))
             .unwrap_or_default();
         let mut side = Vec::new();
@@ -474,8 +474,16 @@ impl<'a> Page<'_, 'a> {
             row["depth"] = json!(1);
             rows.push(row);
         }
-        let by = &self.session().0["started_by"];
-        let by = match by.as_str().or_else(|| by["address"].as_str()) {
+        // As the node reads who started a session: its record's word,
+        // else the orchestrator its presence names, neither where it
+        // is an address the session itself goes by, as no cell starts
+        // itself.
+        let session = self.session();
+        let own = |by: &&str| !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        let leads = Some(session.led_by()).filter(|by| !by.is_empty());
+        let by = &session.0["started_by"];
+        let by = by.as_str().or_else(|| by["address"].as_str());
+        let by = match by.filter(own).or(leads.filter(own)) {
             Some("joel" | "person") => Says::words(words.agents.word("you")),
             Some(other) => match self.realm.cell(other) {
                 Some(cell) => Says::words(

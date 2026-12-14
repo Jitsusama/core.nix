@@ -410,6 +410,18 @@ shipped and tested.
   shown in (see the terminal library's README). `reopen-sessions`
   refuses `machine` and `needs`: it reopens this machine's saved
   sessions.
+- **Who is behind a spawn**: a start the node is asked for says
+  the person is behind the session that spawns, where that
+  session holds a line of theirs or they asked its start
+  themselves (`verbs/spawn-behind.ts`), as a sprout's start does.
+  The session it starts may then act in their name as its
+  starter may. One started on that word says nothing with a
+  spawn of its own, so it goes one start and no further. A start
+  for a strict session says nothing, whether it was asked strict
+  or a strict session asked it, since that is the kind that reads
+  a stranger's text. Nor does a spawn that asks no
+  node: one that opens a window, and one a pi host takes, as
+  asked or where the node was not reached.
 - **Held by default**: a plain `spawn` naming no machine or needs
   asks the node where work needing nothing goes, and starts held
   there, this machine included, so a session runs as a cell of the
@@ -985,7 +997,12 @@ on a machine the name isn't, a label's case apart.
 The same section tells the projects whose runs the queue times, as
 `timedProjects` (`extensions/priority-workflow`), and `quest config`
 says them on a line of their own, that none is told, or why none is
-read. Each key is read on its own: a list out of shape leaves the
+read. It says the places the machine hides of its own on a third,
+as the fence reads them (`lib/internal/fence/fence-hidden.ts`): how
+many, from which file, and by its number each row whose place holds
+nothing or couldn't be looked in, which a fenced session isn't told,
+or the fence's own refusal where it doesn't take them. Each key
+is read on its own: a list out of shape leaves the
 person's own machine told, and a name out of shape leaves the list.
 A section that isn't an object tells neither, and the line says so. A `workplace` beside
 `sections` is a fault only of a key it names and the section in

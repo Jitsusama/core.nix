@@ -5,7 +5,7 @@
 // read it, which wait in For You to try and each one's drawer are the
 // agents daemon's (modules/agents/src/landed.rs), which serves them
 // ready; what is left here is saying their times. Said apart from
-// Agents.qml so tests/session-row.qml holds it in Qt's own engine.
+// Agents.qml so tests/landed.qml holds it in Qt's own engine.
 
 // How Landed stands, said at its row's right: how many landed today, "5
 // today", or "none today". What's still to read is For You's alone to
@@ -42,10 +42,88 @@ function landedSide(sides, at, day, said) {
 
 // A landing's side, `one` as the daemon serves it: while what Joel said of it is on its way,
 // the word its talk's stage says (`saying`), as a session's row says its talk's, so he sees it
-// go without opening it; otherwise when it landed, as landedSide says.
+// go without opening it; then how a review it approved for him stands once that is other than
+// approved (approvalSide, by `said.approval`, Landed's own words); otherwise when it landed,
+// as landedSide says.
 function sideOf(one, sides, day, said) {
     const saying = String(one?.saying ?? "");
-    return saying !== "" ? saying : landedSide(sides, one?.at, day, said);
+    if (saying !== "") {
+        return saying;
+    }
+    const stood = approvalSide(one?.approval ?? null, said.approval ?? {});
+    return stood !== "" ? stood : landedSide(sides, one?.at, day, said);
+}
+
+// How a review a session approved for him stands, `approval` as the agents daemon serves it
+// (modules/agents/src/approval.rs) and `said` Landed's words: taken back, which is its
+// session's word and no more; not taken back, with the host's words where it gave any.
+// Nothing while it stands approved, whether or not its session can be asked to take it back
+// now, or for a landing that approved nothing, whose rows say when they landed.
+function approvalSide(approval, said) {
+    if (approval === null || typeof approval !== "object") {
+        return "";
+    }
+    const withdrawn = approval.withdrawn ?? null;
+    if (withdrawn?.taken === true) {
+        return String(said.withdrawn ?? "");
+    }
+    if (withdrawn === null || typeof withdrawn !== "object") {
+        return "";
+    }
+    const why = String(withdrawn.why ?? "");
+    return why === "" ? String(said.notWithdrawnUnsaid ?? "")
+        : String(said.notWithdrawn ?? "").replace("{why}", () => why);
+}
+
+// The ask that takes back the review `one` approved, which the daemon lays whole on the
+// landing's record while it can be sent, so the shell sends nothing it made; null for any
+// other landing, once the review was taken back, and while its session isn't held live.
+function withdrawOf(one) {
+    const ask = one?.approval?.withdraw ?? null;
+    return ask !== null && typeof ask.ask === "string" ? ask : null;
+}
+
+// What his Withdraw on the landing `one` comes to: null where its record carries no ask;
+// `{ refused }`, in the words `outside` gives for it, where the Return wasn't his own
+// (`own` other than true, Sprouting.fromJoel's), since the ask speaks to the change's host
+// in his name; else `{ ask }`, the record's own ask, to be sent whole.
+function withdrawal(one, own, outside) {
+    const ask = withdrawOf(one);
+    if (ask === null) {
+        return null;
+    }
+    return own === true ? { ask } : { refused: String(outside ?? "") };
+}
+
+// Whether an ask of `daemon` (a Daemon.qml) would be written at all: it holds a wire to
+// write on. With none, Daemon.qml answers an ask with nothing at once, having sent nothing,
+// which is known, where an ask written and never answered isn't.
+function written(daemon) {
+    return (daemon?.wire ?? null) !== null;
+}
+
+// What Joel is told of his Withdraw, by the daemon's `answer` to it: nothing where it
+// says the ask was steered to a machine, as the node answers one it took
+// (mycelium/src/daemon), when the row says how it went once its session answers; where
+// the daemon itself refused it or never reached its node (code `unsteered`,
+// modules/agents/src/acts.rs, which the node says of nothing), its words of why in
+// Landed's sentence for words not sent (`said.unsent`); for any other error, a node sent
+// it and silent or the node's own answer, those words alone, since the ask left the daemon
+// and a far machine may have taken it, an error in no words told by its code. Null where
+// nothing is known of it: no answer came at all, the daemon gone before it answered, or
+// one came that says neither that it was steered nor an error in any words. The
+// vocabulary has no sentence for that.
+function unsentOf(answer, said) {
+    const refused = answer?.error ?? null;
+    if (refused === null) {
+        return typeof answer?.steered === "object" && answer.steered !== null ? "" : null;
+    }
+    const why = typeof refused === "string" ? refused
+        : String(refused.message ?? "") || String(refused.code ?? "");
+    if (refused.code === "unsteered") {
+        return String(said.unsent ?? "").replace("{why}", () => why);
+    }
+    return why === "" ? null : why;
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),

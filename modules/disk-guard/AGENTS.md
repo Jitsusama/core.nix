@@ -605,7 +605,14 @@ or launchd, and [`home.nix`][2] the account's.
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
   from nearly full taking the disk up at its next pass, since no
-  hold keeps a reach off there. It asks nothing short of
+  hold keeps a reach off there; by the disk as measured, and not
+  the band a forecast aimed the pass in. That is the worse of the
+  step's measure, which the status holds and a hold is judged by,
+  and the worst the pass's own measures found, which the status
+  keeps with its last pass (`measured`), since the step's is from
+  before the pass and a disk can fill under one. The notice's
+  summary and urgency go by the same band. It
+  asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
   next pass off. The step after thaws first and passes on the disk worst off
@@ -1197,7 +1204,17 @@ or launchd, and [`home.nix`][2] the account's.
   at a mebibyte a second or more, with a file open on that disk: it and its
   descendants move into a scope of their own, which is frozen. The
   scope is described by the writer's name, quoted, since a process
-  names itself and `systemctl status` draws what it is told. A freeze
+  names itself and `systemctl status` draws what it is told. A
+  writer is one whatever bytes it names itself in: a name that isn't
+  UTF-8 is read with one U+FFFD for each character cut short, as a
+  name the kernel cut inside one ends, and for each byte that begins
+  none, where reading it as text left its process unseen, never named
+  and never frozen. One
+  whose control group isn't text is counted and named with its group
+  unknown, and so is never frozen. A step that can't read a stat that
+  is there takes nobody for gone, since its process may write still:
+  who was seen stands, none is frozen at that step, and the guard
+  says so once until a sample reads. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
@@ -2149,10 +2166,28 @@ or launchd, and [`home.nix`][2] the account's.
   `days` is), read at the same beats: a least within a line says the
   disk came back under it and nothing of how far over it went, so
   that no beat read a disk at or over a line could be said of no day.
-  A day has a most only where its first reading was kept with one:
-  a file an earlier guard wrote has none, nor has a day such a guard
-  began, since a most of the beats since would read as the whole
-  day's and say the day never went over a line it did. A day let go
+  A day has a most only where its first reading was kept with one,
+  and a day is begun with one only where the place has an earlier
+  day kept of that disk and didn't turn to it at that beat. So a
+  file an earlier guard wrote has none, nor has a day such a guard
+  began, a place's first day, or a day begun again partway (after a
+  turn that let its days go, a file set aside, or a place let go
+  for another's room and watched again), since a most of the beats
+  since would read as the whole day's and say the day never went
+  over a line it did. What a most still leaves out is what no beat
+  of this guard read: a day the guard wasn't running for part of,
+  and the beats of an earlier guard gone back to and forward from
+  within one day, which raise no most. Two mosts say more than was
+  read: a day the guard before this rule began keeps the most it
+  was begun with until the day is let go, and a day left before
+  today by a clock that read behind stands as an earlier day does,
+  so a place first watched under one begins its first real day
+  with a most. A most a later guard keeps
+  in another shape (anything but whole numbers by the day, a null
+  apart, which is none kept) is written back as it was read, beside
+  the place or beside its days set by, and for as long
+  as it stands this guard keeps none of that place, which it says
+  once of each such place it watches. A day let go
   takes its most with it. Nothing the guard does reads it, so it
   changes no line a disk is held to. The file is written at a day's
   first reading and then 64 MiB under its least, so a disk being
@@ -2162,8 +2197,16 @@ or launchd, and [`home.nix`][2] the account's.
   is saved: while somebody watches, the disk-account daemon reads
   every disk again when the file moves, so a disk that fills moves
   it no more often than a disk that is written moves
-  `written.json`. A guard that stops
-  takes what rose since its last write with it. Each write is
+  `written.json`. A most risen 1 GiB over what the file holds is
+  written at its beat all the same, unless the last write tried
+  failed, when it waits as any rise does, so a disk with no room
+  isn't asked at every beat: that daemon reads every disk
+  again once one moved a tenth of a GiB, so such a write costs it
+  one read more at most, where it lands after the look that read
+  the move, and none on a disk that goes on filling. So a guard
+  that stops, however it is stopped, takes less than 1 GiB of a
+  day's most with it where its writes landed, and all that rose
+  since the last that did where they didn't. Each write is
   unflushed, as swap's most is: the heartbeat's thread never waits
   on a disk that's filling. A read or a write that fails is said
   once a day for as long as it fails the same way, each as its own,
@@ -3012,7 +3055,13 @@ or launchd, and [`home.nix`][2] the account's.
   the single quotation mark that looks like it, an `&` that could
   begin an entity as `?`, and what the terminal kit keeps from a
   terminal (a control, a line separator, a mark that turns a run of
-  text about) as a space. In a name a bare address is broken, so
+  text about) as a space. A writer's name is said between quotation
+  marks, so its own words don't read on as the guard's, and a run of
+  marks in it that would close the quotation to the eye (the plain
+  one, the apostrophe, and the look-alikes `closes_a_quotation`
+  lists) as one apostrophe, since two apostrophes draw as the mark;
+  nothing in it is escaped, since a person reads it. In a name a bare
+  address is broken, so
   the desktop's own server, which links an address begun `http://`
   or `https://`, links none; a server that links a bare host is not
   stopped. A tool's last words keep their address, its query's `&`
@@ -3073,6 +3122,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |
+| `src/least/keeper.rs`     | keeps those days at each heartbeat, and says when they are written |
 | `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
@@ -3093,6 +3143,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
 | `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
 | `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
+| `src/proc_files.rs`       | one file of a process read as bytes, gone told from unread |
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |

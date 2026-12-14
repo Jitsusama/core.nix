@@ -247,9 +247,12 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
 fn stood(realm: &Realm, cell: &Cell) -> Value {
     let (session, words) = (cell.session, &realm.inputs.words.agents);
     let jobs = realm.known.jobs;
-    let queued = Some(session.stands_wanting_nothing(jobs) == Stands::InLine)
-        .filter(|in_line| *in_line && cell.stands == Standing::Moving)
-        .and_then(|_| session::in_line(jobs, session.id()))
+    // Only of one that stands moving for it: one that needs him, or is
+    // stuck, says that.
+    let waits =
+        cell.stands == Standing::Moving && session.stands_wanting_nothing(jobs) == Stands::InLine;
+    let queued = (session::place_in_line(jobs, session.id()))
+        .filter(|_| waits)
         .map(|place| words.fill("inLine", &[("place", &session::ordinal(place))]));
     let said = queued.unwrap_or_else(|| words.word(cell.stands.id()).to_owned());
     let mut stands = json!({"said": said, "keep": 2});
@@ -257,6 +260,21 @@ fn stood(realm: &Realm, cell: &Cell) -> Value {
         stands["hue"] = json!(wrong);
     }
     stands
+}
+
+/// How full a cell's context is, for its row's side to lead with: only
+/// past four-fifths, where its row may wear the warning for it, since
+/// ink with no word can't be read. Said at the highest keep, so it is
+/// the last to go from a narrow row. Not of one ended, whose context
+/// is gone, nor of one out of reach, whose record is from before.
+fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
+    if matches!(cell.stands, Standing::Ended | Standing::Unreachable) {
+        return None;
+    }
+    let usage = (cell.session.presence()).and_then(|presence| presence.get("usage"));
+    Some(figures::full(usage, &realm.inputs.words.agents))
+        .filter(|full| !full.is_empty())
+        .map(|full| json!({"said": full, "keep": 4, "hue": "warning"}))
 }
 
 /// The role a cell's row wears: its standing's where that says something
@@ -380,7 +398,8 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
         .map(|_| words.agents.word("answered"))
         .or_else(|| waits.map(|talk| words.talk_stages.word(&talk.stage)))
         .map(|said| json!({"said": said, "keep": 3}));
-    let side: Vec<Value> = (answered.into_iter())
+    let side: Vec<Value> = (full(realm, cell).into_iter())
+        .chain(answered)
         .chain(std::iter::once(stands))
         .chain(lasted)
         .collect();

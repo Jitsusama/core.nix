@@ -5,13 +5,13 @@ use serde_json::json;
 
 use super::*;
 
-/// A source of threads kept in rooms, as a table might say one.
+/// A source of threads kept in channels, as a table might say one.
 const THREADS: &str = r#"{"threads": {
     "units": [[["harbour"], ["channels"], "id"],
               [["harbour"], ["channels"], "id", "stamp"],
               [["harbour"], ["said-to"], "id"]],
     "fields": {"latest": "stamp", "replies": "count", "where": "id",
-               "seen": "time", "digest": "hex", "kind": ["room", "thread"]}}}"#;
+               "seen": "time", "digest": "hex", "kind": ["channel", "thread"]}}}"#;
 
 const CHANNEL: &str = "threads/harbour/channels/C0123ABCD";
 const THREAD: &str = "threads/harbour/channels/C0123ABCD/1796497200.000200";
@@ -159,18 +159,18 @@ fn a_line_with_one_thing_outside_its_source_is_refused_whole_and_no_value_is_sai
             "the field digest of threads holds 7 to 64",
         ),
         (
-            json!({"kind": "channel"}),
-            "the field kind of threads holds one of room, thread",
+            json!({"kind": "dock"}),
+            "the field kind of threads holds one of channel, thread",
         ),
         (
-            json!({"kind": ["room"]}),
-            "the field kind of threads holds one of room, thread",
+            json!({"kind": ["channel"]}),
+            "the field kind of threads holds one of channel, thread",
         ),
     ] {
         let refused = fields(CHANNEL, &unsound).expect_err("none of its source's");
         assert!(refused.contains(why), "{unsound} says why: {refused}");
         // A word the table itself lists is the table's to say.
-        let listed = |value: &String| ["room", "thread"].contains(&&value[..]);
+        let listed = |value: &String| ["channel", "thread"].contains(&&value[..]);
         for value in leaves(&unsound).into_iter().filter(|value| !listed(value)) {
             assert!(
                 !refused.contains(&value),
@@ -193,7 +193,7 @@ fn leaves(said: &Value) -> Vec<String> {
 
 #[test]
 fn a_kind_holds_up_to_its_bound_and_nothing_past_it() {
-    let word = Kind::Words(BTreeSet::from(["room".to_owned()]));
+    let word = Kind::Words(BTreeSet::from(["channel".to_owned()]));
     let stamp = |whole: usize| json!(format!("{}.1", "1".repeat(whole)));
     for (kind, most, past) in [
         (Kind::Count, json!(999_999_999), json!(1_000_000_000)),
@@ -214,7 +214,7 @@ fn a_kind_holds_up_to_its_bound_and_nothing_past_it() {
             json!("9999-12-30T00:00:00Z"),
             json!("2026-12-05T20:00:00+00:00"),
         ),
-        (word, json!("room"), json!("rooms")),
+        (word, json!("channel"), json!("channels")),
     ] {
         let held = kind
             .held(&most)
@@ -479,19 +479,19 @@ fn a_table_names_its_sources_fields_and_words_as_a_sense_writes_them() {
             "field 1 of threads is named by none",
         ),
         (
-            one("threads", &shape, &json!({"kind": ["Room"]})),
+            one("threads", &shape, &json!({"kind": ["Channel"]})),
             "the field kind of threads is of no kind",
         ),
         (
-            one("threads", &shape, &json!({"kind": ["a room"]})),
+            one("threads", &shape, &json!({"kind": ["a channel"]})),
             "the field kind of threads is of no kind",
         ),
         (
-            one("threads", &shape, &json!({"kind": ["room", "room"]})),
+            one("threads", &shape, &json!({"kind": ["channel", "channel"]})),
             "the field kind of threads is of no kind",
         ),
         (
-            one("threads", &shape, &json!({"kind": ["room", 7]})),
+            one("threads", &shape, &json!({"kind": ["channel", 7]})),
             "the field kind of threads is of no kind",
         ),
         (
@@ -581,7 +581,7 @@ fn no_kind_holds_words_a_person_wrote() {
         Kind::Stamp,
         Kind::Hex,
         Kind::Id,
-        Kind::Words(BTreeSet::from(["room".to_owned(), "thread".to_owned()])),
+        Kind::Words(BTreeSet::from(["channel".to_owned(), "thread".to_owned()])),
     ];
     for kind in &kinds {
         for prose in [
@@ -593,8 +593,8 @@ fn no_kind_holds_words_a_person_wrote() {
             "SHIP-IT-AT-NOON",
             "SHIP_IT_AT_NOON",
             "SHIP.IT",
-            "room thread",
-            "rooms",
+            "channel thread",
+            "channels",
             "",
             " ",
             "12 34",
@@ -656,8 +656,8 @@ fn a_sense_its_source_can_never_answer_is_told_so() {
         (format!("{CHANNEL} on=title"), "threads has no field title"),
         (format!("{CHANNEL} text=hello"), "threads has no field text"),
         (
-            format!("{CHANNEL} kind=channel"),
-            "the field kind of threads holds one of room, thread, and its term names none",
+            format!("{CHANNEL} kind=dock"),
+            "the field kind of threads holds one of channel, thread, and its term names none",
         ),
         (
             format!("{CHANNEL} replies=many"),

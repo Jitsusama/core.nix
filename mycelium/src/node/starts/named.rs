@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Kept, Starts};
+use super::{Admitted, Kept, Starts};
 use crate::declared::Kind;
 use crate::wire::By;
 
@@ -116,6 +116,25 @@ pub(in crate::node) fn found_asking(
         (By::Person, _) => Some(Maker::Person),
         (By::Agent(_), Some(cell)) => Maker::Cell(cell.to_owned()).fit(),
         (By::Agent(_), None) => None,
+    }
+}
+
+impl Admitted {
+    /// `started`, what the start was answered, saying whether this
+    /// node's book names no starter of it
+    /// ([`crate::wire::Started::no_starter`]): an agent asked it at
+    /// this node's own socket, no session is proved to have, and it
+    /// brings none that left one behind. The book's own reading,
+    /// whatever the machine that began it said. Of a start relayed
+    /// here it leaves the word out, since the node that counted it
+    /// reads its own book and says.
+    #[must_use]
+    pub fn says_its_starter(&self, mut started: crate::wire::Started) -> crate::wire::Started {
+        let asked = &self.asked;
+        let named = asked.started_by.is_some() || asked.left_started_by.is_some();
+        let counted_here = asked.relayed_from.is_none();
+        started.no_starter = counted_here && !named && asked.by != By::Person;
+        started
     }
 }
 

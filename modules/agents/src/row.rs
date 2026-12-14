@@ -370,8 +370,10 @@ fn doing(stands: Stands, session: Session, known: &Known, words: &Words) -> Stri
             })
             .to_owned()
         }
+        // One whose waiting job says no place says nothing here: it is
+        // counted in line all the same, and may be held for memory.
         Stands::InLine => {
-            session::in_line(known.jobs, session.id()).map_or_else(String::new, |place| {
+            session::place_in_line(known.jobs, session.id()).map_or_else(String::new, |place| {
                 words
                     .agents
                     .fill("inLine", &[("place", &session::ordinal(place))])
@@ -1359,6 +1361,27 @@ mod tests {
         };
         let row = made(&working(), Place::default(), &queued);
         assert_eq!(row.side, "2nd in line \u{b7} $4.20");
+        let unplaced = Given {
+            jobs: vec![json!({"owner": {"session": "s-1"}, "state": "waiting"})],
+            ..given()
+        };
+        let row = made(&working(), Place::default(), &unplaced);
+        assert_eq!(
+            row.side, "$4.20",
+            "a waiting job that says no place gives none to say"
+        );
+        let behind = Given {
+            jobs: vec![
+                json!({"owner": {"session": "s-1"}, "state": "waiting"}),
+                json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 3}),
+            ],
+            ..given()
+        };
+        let row = made(&working(), Place::default(), &behind);
+        assert_eq!(
+            row.side, "3rd in line \u{b7} $4.20",
+            "the first of its waiting jobs that says a place says it"
+        );
     }
 
     #[test]

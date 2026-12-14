@@ -68,7 +68,7 @@
   place and walked as every outline is, by the
   kit's walk, its cursor ink and the kit's sprig, which comes in only as a hand moves it; an
   address naming a cell, a machine, a builder, the balance or what was spent landing on it, once
-  the node has told of it, and one naming a network landing nowhere; a machine or a builder in
+  the node has told of it, and one of no kind the page knows landing nowhere; a machine or a builder in
   trouble named at the foot only while it is, the realm out of balance said there only while it
   is, each leading to its row, a desk's foot never losing the end of what it says, and it and a
   phone's kept inside their room; broken while the node is
@@ -187,5 +187,24 @@
   two by name and the rest counted; a reading that lands in a step made by hand, the keys'
   mark out of sight, leaving the view where the step put it; a press on the scale leaving
   the keys with the map, where the arrows walk its marks; and the foot's words for the view
-  staying hidden under the outline while a glide still draws
+  staying hidden under the outline while a glide still draws; and, on node.json's realm told
+  that one of its machines no longer answers, a cell out of reach wearing a mark the browser
+  drew unlike a mark at work, one that waits, one that talks with no one and an ended maker's,
+  each drawn where it stands, at a desk and at a phone's smallest in both looks, its ring cut in
+  two in the soft ink and its machine's row alone in the alert's, its place and its tie kept,
+  out of reach said under its name and to a screen reader, and since when once it is opened,
+  as the node's feed passes it, with that it had parked, never that it waits or is parked, and
+  the outline listing it in a group of its own, first of the groups, every cell counted once;
+  and the page opened at the address the launcher opens it on one network at, on the fleet and
+  on node.json's realm, each telling its networks through that feed: every cell of the network
+  inside the window, clear of the head's words and the foot, at his own window, a desk's and a
+  phone's, a network in the web's middle gone closer to and its cells alone named, every other
+  mark drawn at under half the strength of its own and a tie off it painted at under half what
+  it is with none held, the keys on its lead or on no cell where the map draws none for it, a
+  network of no cell the map draws dimming nothing, the foot saying how many are on it and its
+  title in place of the pairs with no control added, Escape and a press on open ground letting
+  go of the cell and then of the network, minus stepping out of the view first, the address
+  going bare and the view staying, a name no network bears said so over the whole map, the
+  address followed as it changes, a reading keeping the network and following its cells, and
+  the outline keeping it, its cells leading each list and the rest standing back
 ''

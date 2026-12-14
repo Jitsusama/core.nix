@@ -132,7 +132,7 @@ pub(super) fn woken_for(wake: &Path) -> Option<String> {
 }
 
 /// Parks `count` more seats on the room, each in a hold of its own
-/// that its node marked: session `07sN`, which goes by `SEATN`, N
+/// that its node marked: session `07sN`, which goes by `HELDN`, N
 /// in hexadecimal. Answers each one's wake file. The node reads them
 /// as it next judges its sessions.
 pub(super) fn more_parked(shared: &Shared<Memory>, count: usize) -> Vec<PathBuf> {
@@ -157,7 +157,7 @@ pub(super) fn more_parked(shared: &Shared<Memory>, count: usize) -> Vec<PathBuf>
             let wake = crate::hold::wake(&shared.held, &id);
             let session = format!("07s{n:x}");
             fs::write(wake.with_extension("kept"), &session).expect("the node's mark");
-            let mut said = presence(&session, &format!("SEAT{n:X}"));
+            let mut said = presence(&session, &format!("HELD{n:X}"));
             said["state"] = json!("parked");
             said["wake"] = json!(wake);
             said["owner"] = json!({"pid": std::process::id()});
@@ -548,7 +548,7 @@ async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
     // (round council-20261206T222456442-000068, F13).
     open(0o770);
     for n in (0..7).rev() {
-        lands(&shared, &line(n, &format!("@SEAT{n}"), "question")).await;
+        lands(&shared, &line(n, &format!("@HELD{n}"), "question")).await;
         tokio::time::advance(Duration::from_millis(1)).await;
     }
     assert_eq!(woken(), 0, "a wake is written where another may write");
@@ -598,12 +598,12 @@ async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
     for n in 0..3 {
-        lands(&shared, &line(n, &format!("@SEAT{n:X}"), "question")).await;
+        lands(&shared, &line(n, &format!("@HELD{n:X}"), "question")).await;
     }
     assert_eq!(woken(), 3);
     tokio::time::advance(Duration::from_secs(30)).await;
     for n in 3..13 {
-        lands(&shared, &line(n, &format!("@SEAT{n:X}"), "question")).await;
+        lands(&shared, &line(n, &format!("@HELD{n:X}"), "question")).await;
     }
     assert_eq!(woken(), 6, "a minute's count is six");
     for (before, after) in [(6, 9), (9, 12), (12, 13)] {
@@ -682,7 +682,7 @@ async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
 
     open(0o700);
     for n in 0..5 {
-        lands(&shared, &line(2 + n, &format!("@SEAT{n}"), "question")).await;
+        lands(&shared, &line(2 + n, &format!("@HELD{n}"), "question")).await;
     }
     shared.read_sessions();
     assert_eq!(
@@ -717,7 +717,7 @@ async fn a_session_woken_is_not_woken_again_while_its_holder_waits_to_start_it()
     let beside = more_parked(&shared, 5);
     shared.read_sessions();
     for n in 0..5 {
-        lands(&shared, &line(10 + n, &format!("@SEAT{n}"), "question")).await;
+        lands(&shared, &line(10 + n, &format!("@HELD{n}"), "question")).await;
     }
     let woken = beside.iter().filter(|wake| wake.exists()).count();
     assert_eq!(

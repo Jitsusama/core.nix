@@ -16,9 +16,8 @@ pub(super) const QUEST: &str = "QEST-20261115-HARBOR";
 /// Skiff holding HARBOR's session, whose carry to tern it carried on
 /// for `by`: its line kept, told unfenced, its done file written
 /// since, and its session ended here, as one that carried and closed
-/// stands. What it
-/// answers as, the session as the carry held it, and when the carry
-/// began.
+/// stands. What it answers as, the session as the carry held it, and
+/// when the carry began.
 pub(super) fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff::Timestamp) {
     carried_on_saying(dir, by, &json!({}))
 }
@@ -71,39 +70,8 @@ fn carried_on_leaving(
     also: &Value,
     stands: Option<&Value>,
 ) -> (Shared<Memory>, Session, jiff::Timestamp) {
-    let mut skiff = forking_skiff(dir, &[("s-harbour", "HARBOR", "skiff")], By::Person);
-    skiff.carries = dir.join("carries.jsonl");
-    let scratch = dir.join("scratch");
-    skiff.scratch = Some(scratch.clone());
-    let began = jiff::Timestamp::now();
-    let mut carry = json!({"at": began.to_string(), "by": by, "session": "s-harbour",
-                           "address": "HARBOR", "quest": QUEST, "from": "skiff",
-                           "to": "tern", "why": "skiff is short of memory",
-                           "fence": "none"});
-    if let (Some(carry), Some(also)) = (carry.as_object_mut(), also.as_object()) {
-        carry.extend(also.clone());
-    }
-    ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
-    // As a node keeps it: its own account's alone to write, whatever
-    // this run's mask would leave open.
-    for (path, mode) in [(dir, 0o700), (skiff.carries.as_path(), 0o600)] {
-        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("it is closed");
-    }
-    let session = (skiff.lock().state.sessions().into_iter())
-        .find(|one| one.id == "s-harbour")
-        .expect("its session stands here as it is told");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
-    fs::create_dir_all(&handover).expect("its handover");
-    let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
-    fs::write(handover.join("s-harbour.done.json"), done.to_string()).expect("it left");
-    let mut ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none"});
-    if let (Some(ended), Some(stands)) = (ended.as_object_mut(), stands.and_then(Value::as_object))
-    {
-        ended.extend(stands.clone());
-        ended.insert("at".to_owned(), json!(jiff::Timestamp::now().to_string()));
-    }
-    skiff.store.start_here("s-harbour", ended, false);
-    skiff.read_sessions();
+    let harbour = [("s-harbour", "HARBOR")];
+    let (skiff, [session], began) = begun::each_carried_on(dir, by, harbour, (also, stands));
     (skiff, session, began)
 }
 
@@ -3828,8 +3796,8 @@ async fn arrival_asked_of_tern(skiff: &Shared<Memory>, refusal: Option<&str>) ->
 /// it nothing of.
 fn nothing_started_on_tern() -> String {
     format!(
-        "{}tern starts no arrival for skiff: nothing read here says the end that made \
-         tern told of a carry of {QUEST} from skiff to it",
+        "{}tern starts no arrival for skiff: nothing tern read says the end that made it \
+         told of a carry of {QUEST} from skiff to it",
         crate::wire::NOTHING_STARTED
     )
 }
@@ -4474,3 +4442,9 @@ async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
         "by pi's bare resume: {given:?}"
     );
 }
+
+// Kept apart for this file's length: a carry of two sessions that
+// fails, each started again.
+mod both;
+// And the node every case here begins on, its carry's lines laid.
+mod begun;

@@ -701,7 +701,7 @@ async fn a_full_tray_says_how_much_of_it_is_held_for_machines_alone() {
     }
     told(&shared, &[TERN], 0);
     // The cell turns to skiff and to one change of tern, so only a
-    // room senses any other change of tern.
+    // worker machine senses any other change of tern.
     tray.stand(&one(&[SKIFF, &format!("{TERN}/1")]), 3_000);
     let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
 
@@ -710,12 +710,14 @@ async fn a_full_tray_says_how_much_of_it_is_held_for_machines_alone() {
     assert_eq!(
         (said.moved, said.refused),
         (0, 1),
-        "what a room asks of is let go for no cell's unit"
+        "what a worker machine asks of is let go for no cell's unit"
     );
     assert!(
-        said.why[0].contains("4095 of them for rooms alone"),
-        "so why the cell's unit isn't kept says how much is held for rooms and no cell \
-         of this machine, the one change a cell senses left out: {:?}",
+        said.why
+            .first()
+            .is_some_and(|why| why.contains("4095 of them for worker machines alone")),
+        "so why the cell's unit isn't kept says how much is held for worker machines and \
+         no cell of this machine, the one change a cell senses left out: {:?}",
         said.why
     );
 }

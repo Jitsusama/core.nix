@@ -149,3 +149,26 @@ export function fakePi(overrides: Partial<ExtensionAPI> = {}): FakePi {
 	};
 	return { ...fake, ...overrides, recorded } as unknown as FakePi;
 }
+
+/** A log whose start handed it nothing, then a line the person typed. */
+export const TYPED_IN: readonly unknown[] = [
+	{
+		type: "custom",
+		customType: "session-start-handed",
+		data: { files: false, later: [] },
+	},
+	{
+		type: "message",
+		timestamp: "2026-12-14T04:19:46.000Z",
+		message: { role: "user", content: "review morgan's change" },
+	},
+];
+
+/** What a context is given for the session `id` the person typed in. */
+export const typedTo = (id: string) => ({
+	sessionManager: {
+		getSessionId: () => id,
+		isPersisted: () => true,
+		getEntries: () => TYPED_IN,
+	},
+});

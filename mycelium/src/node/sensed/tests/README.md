@@ -85,7 +85,9 @@ a module of `tests.rs` that shares its helpers:
 - `kept.rs`: the sources a node reads of itself, cells and
   machines. A line the node says of a cell some sense here is of is
   kept and told under a shut table, whole when first said and with
-  what moved after, and one no sense is of is dropped.
+  what moved after, and one no sense is of is dropped. A place
+  asking inside a second of a saying for any reads that one,
+  and once it is a second old the next has the lists said again.
 - `keys.rs`: a cell whose senses come to be kept under another key
   from one gathering to the next, its senses as they were, keeps
   each record whole at its count, a refusal too, so a wait hears no
@@ -174,9 +176,9 @@ a module of `tests.rs` that shares its helpers:
   units over every room, each source apart: a line said of it is
   held though no cell here senses it, a full tray lets it go no
   sooner than what a cell senses, and says how much of it is held
-  for rooms alone. A unit only a room asks of is one this node's
-  reader is asked to read, and counted as wanted of its source,
-  and one shut to the room is neither.
+  for worker machines alone. A unit only a worker machine asks of
+  is one this node's reader is asked to read, and counted as wanted
+  of its source, and one shut to that machine is neither.
 - `sources.rs`: a source the machine's table says. A line is held to
   the table's kinds, one outside them refused whole and said once with
   a count; what rested is taken up again only under a table that

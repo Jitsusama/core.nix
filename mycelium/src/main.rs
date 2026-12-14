@@ -8004,7 +8004,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         given,
         ..
     } = sharing;
-    let gift = if seat { Gift::Seat } else { given.gift() };
+    let gift = if seat { Gift::Session } else { given.gift() };
     let (_, membership, shares) = open(here, realm)?;
     let Some(to) = to else {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
@@ -8053,8 +8053,8 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
     let given_a_session = shares.given_a_session(to, quest);
     match (gift, given_a_session) {
-        (Gift::Seat, true) => {}
-        (Gift::Seat, false) => tell!(
+        (Gift::Session, true) => {}
+        (Gift::Session, false) => tell!(
             "mycelium: {quest} stays given to {to} to write whole, as it was: --seat \
              narrows no writing. `mycelium share {quest} --to {to} --wait --read` takes \
              it back, and --seat after that gives the seat alone"
@@ -8123,12 +8123,12 @@ fn given_as(
                  machine from now"
             );
         }
-        Gift::Stands | Gift::Seat if writes_it(shares, to, quest) => {
+        Gift::Stands | Gift::Session if writes_it(shares, to, quest) => {
             writing_stays(shares, (to, quest), gift);
         }
         // The seat's mark is written over the attachments', a seat
         // being sent what a plain reader is.
-        Gift::Seat if shares.given_attachments(to, quest) => tell!(
+        Gift::Session if shares.given_attachments(to, quest) => tell!(
             "mycelium: {quest}'s attachments are given to {to} whole no longer, as it is \
              given a seat: those over 256 KiB stay on this machine from now"
         ),
@@ -8174,7 +8174,7 @@ fn given_as(
     shares.offer_to(to, quest, scratch)?;
     match gift {
         Gift::Write => shares.give_to_write(to, quest),
-        Gift::Seat => shares.give_a_session(to, quest),
+        Gift::Session => shares.give_a_session(to, quest),
         _ => Ok(()),
     }
 }
@@ -9366,8 +9366,8 @@ fn run_where_taken(
 /// [`run_where_taken`] says where a machine turned it away. A worker machine's
 /// session can't open the node's own socket, so a run that is a
 /// session's ([`sessions_machine`]) asks the worker socket its node told it
-/// for the realm it is held in, `below` ([`run_below`]); any other
-/// asks the node's own as ever.
+/// for the realm it is held in, `below` ([`run_below`]); any other asks
+/// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
@@ -9387,7 +9387,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
         run_once(socket, &run)
     };
-    let code = run_where_taken(asked.work.into(), ask, |said| tell!("mycelium: {said}"))?;
+    let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
     Ok(ExitCode::from(code))
 }
 
@@ -9421,7 +9421,7 @@ fn run_fed(
     let mut input = Some(input);
     let ask = |_: &Work| asked_once(socket, &run, input.take());
     let code = run_where_taken(once, ask, |said| {
-        tell!("mycelium: {}", fed::refused(said));
+        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
     })?;
     Ok(ExitCode::from(code))
 }

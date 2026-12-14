@@ -7,15 +7,17 @@
 //! "a scrollable pi buffer so I can use solid vi motions in it and
 //! history").
 //!
-//! A page is given the record one entry at a time, each as the line
-//! of JSON pi's log keeps it as (`Page::take`), so it reads the same
-//! from a log on this machine and from a node that says another
-//! machine's entries. Its lines are made from what the entry holds
+//! A page's lines are made from what each entry holds
 //! (`talk::Entry`), which is read once for whatever shows the talk.
-//! A session whose log is here is read from it (`Log`), found and
-//! opened as the search across cells finds and opens one
-//! (wrote.rs): by the session its name ends in, as a plain file,
-//! no link followed.
+//! A session whose log is here is read as the window's own buffer
+//! of a session reads it (`talk::Talk`): its newest stretch, the
+//! talk before it and what it gains, each said to the page
+//! (`Page::says`). The log is found and opened as the search
+//! across cells finds and opens one (wrote.rs): by the session its
+//! name ends in, as a plain file, no link followed. A record a
+//! node says of another machine's session is still given one entry
+//! at a time, each as the line of JSON pi's log keeps it as
+//! (`Page::take`).
 //!
 //! A record is no straight line: each entry names the one it
 //! follows, and he may go back in a talk and carry on from there.
@@ -45,19 +47,19 @@ use terminal_kit::layout::one_line;
 use talk::Part;
 
 mod broken;
+mod ended;
 mod far;
-mod log;
 mod marked;
 mod notes;
 mod reported;
 mod resumed;
+mod said;
 mod shown;
 pub mod talk;
 mod told;
 mod when;
 
 pub use far::Far;
-pub use log::Log;
 pub use notes::Notes;
 pub use shown::{Inks, Shown};
 
@@ -258,9 +260,10 @@ impl Page {
 }
 
 /// The lines an entry holds: none unless it is something said to
-/// the session, something its model said, a call that failed or a
-/// summary the model was given in place of the talk. What a tool
-/// printed for a call that passed is no line, by the megabyte.
+/// the session, something its model said, a call that failed, a
+/// command he ran, a turn that ended early (`ended`) or a summary
+/// the model was given in place of the talk. What a tool printed
+/// for a call that passed is no line, by the megabyte.
 fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
     let lines = |part: &Part| match part {
         Part::Person(typed) => typed_at(typed, entry.at),
@@ -273,6 +276,8 @@ fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
         // command's first output.
         Part::Result { tool, printed, .. } => line(Kind::Failed, &format!("{tool} {printed}")),
         Part::Compacted { tokens, .. } => vec![(Kind::Compacted, compacted(*tokens))],
+        Part::Ran { command, code } => ended::ran(command, *code, entry.at),
+        Part::Halted { failed, said } => ended::halted(*failed, said),
     };
     entry.parts.iter().flat_map(lines).collect()
 }
@@ -716,7 +721,7 @@ mod tests {
             nameless,
             json!({"type": "message", "id": "e4", "message": {"role": "user", "content": 7}}),
             json!({"type": "message", "id": "e5", "message": {"role": "assistant",
-                "content": [], "stopReason": "aborted"}}),
+                "content": [], "stopReason": "stop"}}),
         ];
         assert_eq!(page(&entries), [""; 0], "entries that are nobody's words");
         // A line a log is still being written, or was cut short in.

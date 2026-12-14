@@ -12,7 +12,7 @@
 
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::{asks as session_asks, carry_to};
-use super::seated::QUEST;
+use super::run_whole::QUEST;
 use super::weighed::{asks_tern, skiff_given_a_session};
 use super::*;
 
