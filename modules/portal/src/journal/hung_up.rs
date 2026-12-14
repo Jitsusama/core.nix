@@ -5,13 +5,13 @@
 //! on, so a line said there is written across what he looks at.
 //! It is sent here in its place.
 
-use super::Journal;
+use super::{Journal, Weight, kept};
 
 impl Journal {
     /// Says `line`, what the socket's library wrote of a caller it
     /// hung up on: which process that was and what it left unread.
     pub fn hung_up(&self, line: &str) {
-        let _ = (&self.to, line);
+        self.send(Weight::Odd, &kept(line), &[]);
     }
 }
 

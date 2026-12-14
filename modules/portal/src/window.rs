@@ -84,6 +84,7 @@ mod pasting;
 mod recording;
 mod seeking;
 mod selecting;
+mod serving;
 mod typing;
 mod waiting;
 
@@ -699,6 +700,7 @@ impl<Out: Write> Window<Out> {
         self.ends_kept();
         self.shut_kept();
         self.stand();
+        self.serves();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
         // ends, or yanked just before he closes the window, is his.

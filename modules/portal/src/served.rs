@@ -32,10 +32,38 @@
 //! it began: opening it was his.
 
 use std::borrow::Cow;
+use std::fmt;
+use std::fs::{self, DirBuilder, Permissions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::journal::Journal;
+use daemon_serve::asks::Domain;
+use daemon_serve::serve::{self, Shared};
+use serde_json::{Value, json};
+
+use crate::journal::{self, Journal};
+
+mod hung_up;
+
+use hung_up::HungUp;
+
+/// Where the windows' sockets are, under the login's runtime folder.
+const FOLDER: &str = "portal/windows";
+
+/// The one kind of record a window holds.
+const KIND: &str = "window";
+
+/// A window as those who ask it know it.
+const DOMAIN: Domain = Domain {
+    name: "ostiole-window",
+    kinds: &[KIND],
+    sole: &[],
+    named_only: &[],
+};
 
 /// The cell a window shows, as its record says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,19 +88,61 @@ pub struct Stood<'a> {
     pub opening: Option<Cow<'a, str>>,
     /// Whether what he types goes to the cell and not the window.
     pub types_to_cell: bool,
-    /// Whether its terminal has the focus.
+    /// Whether its terminal has the focus, as the terminal last
+    /// said. One begun in a terminal that never had it says it has
+    /// until it is focused and left once (shows.rs), so two windows
+    /// may both say so: it breaks a tie and names no one window.
     pub focused: bool,
     /// The addresses of its buffers, in the order of their numbers.
     pub buffers: Vec<Cow<'a, str>>,
 }
 
+impl Stood<'_> {
+    /// The same, holding its own letters: what the record said last.
+    fn kept(&self) -> Stood<'static> {
+        let own = |said: &Cow<'_, str>| Cow::Owned(said.to_string());
+        Stood {
+            shows: self.shows.as_ref().map(|shown| Shown {
+                address: own(&shown.address),
+                session: own(&shown.session),
+                name: own(&shown.name),
+                machine: shown.machine.as_ref().map(own),
+            }),
+            opening: self.opening.as_ref().map(own),
+            types_to_cell: self.types_to_cell,
+            focused: self.focused,
+            buffers: self.buffers.iter().map(own).collect(),
+        }
+    }
+}
+
 /// This window's record and the socket it is served at, there
 /// until the portal ends.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Served {
     /// The socket, or none where none could be made: the portal
     /// runs all the same, and nothing asks how it stands.
     socket: Option<PathBuf>,
+    /// What answers those who ask, while there is a socket.
+    shared: Option<Arc<Shared>>,
+    /// Its terminal's process, where the terminal says one.
+    terminal: Option<u32>,
+    /// When it began, in milliseconds since 1970.
+    since: u64,
+    /// The second a key, a press or a paste of his last reached it
+    /// in, in milliseconds since 1970.
+    touched: u64,
+    /// How the record last said the window stands, and the second
+    /// it said he last touched it in.
+    told: Option<(Stood<'static>, u64)>,
+}
+
+impl fmt::Debug for Served {
+    /// Where it is served: what answers there says nothing of itself.
+    fn fmt(&self, said: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let served = &mut said.debug_struct("Served");
+        served.field("socket", &self.socket).finish_non_exhaustive()
+    }
 }
 
 impl Served {
@@ -82,37 +152,131 @@ impl Served {
     /// folder, or the sockets' folder isn't the account's own.
     #[must_use]
     pub fn open(folder: Option<&Path>, terminal: Option<u32>) -> Self {
-        let _ = (folder, terminal);
-        Self::default()
+        let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
+        Self::journalled(folder, terminal, journal)
     }
 
     /// Serves it as [`Served::open`] does, a caller it hangs up on
     /// said to `journal`.
     fn journalled(folder: Option<&Path>, terminal: Option<u32>, journal: Journal) -> Self {
-        let _ = journal;
-        Self::open(folder, terminal)
+        let bound = folder.and_then(|folder| bound(&folder.join(FOLDER)).ok());
+        let Some((listener, socket)) = bound else {
+            return Self::default();
+        };
+        // No ask is a window's own yet: each is the interface's.
+        let shared = Shared::new(DOMAIN, Box::new(|_| None));
+        // Its standard error is the terminal the window draws on.
+        shared.hear_hang_ups(HungUp::to(journal));
+        let since = milliseconds(SystemTime::now());
+        let mut served = Self {
+            socket: Some(socket),
+            shared: Some(Arc::clone(&shared)),
+            terminal,
+            since,
+            touched: second_of(since),
+            told: None,
+        };
+        // Its record stands before any caller is heard, so none
+        // lists a window and is answered no record.
+        served.tell(&Stood::default());
+        serve::accept(shared, listener);
+        served
     }
 
     /// Takes that a key, a press or a paste of his reached the
     /// window at `at`, which the record says once it is next told.
     pub fn touched(&mut self, at: SystemTime) {
-        let _ = (&self.socket, at);
+        self.touched = second_of(milliseconds(at));
     }
 
     /// Has the record say the window stands as `stood`, telling
     /// each watch where that, or the second he last touched it in,
     /// is not as the record said last.
     pub fn tell(&mut self, stood: &Stood<'_>) {
-        let _ = (&self.socket, stood);
+        let Some(shared) = &self.shared else {
+            return;
+        };
+        let said = self.told.as_ref();
+        if said.is_some_and(|(was, at)| was == stood && *at == self.touched) {
+            return;
+        }
+        shared.change(vec![self.record(stood)], json!({}));
+        self.told = Some((stood.kept(), self.touched));
     }
+
+    /// The record of a window that stands as `stood`.
+    fn record(&self, stood: &Stood<'_>) -> Value {
+        let process = std::process::id();
+        let shows = stood.shows.as_ref().map(|shown| {
+            json!({"address": shown.address, "session": shown.session,
+                "name": shown.name, "machine": shown.machine})
+        });
+        let typing = if stood.types_to_cell {
+            "cell"
+        } else {
+            "window"
+        };
+        json!({
+            "key": format!("{KIND}:{process}"), "kind": KIND, "process": process,
+            "terminal": self.terminal, "shows": shows, "opening": stood.opening,
+            "typing": typing, "focused": stood.focused, "touched": self.touched,
+            "buffers": stood.buffers, "since": self.since,
+        })
+    }
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        if let Some(socket) = self.socket.take() {
+            // One that can't be removed names a process that whoever
+            // follows the folder finds gone.
+            let _ = fs::remove_file(socket);
+        }
+    }
+}
+
+/// An instant in milliseconds since 1970: nought for one before it.
+fn milliseconds(at: SystemTime) -> u64 {
+    let since = at.duration_since(UNIX_EPOCH).unwrap_or_default();
+    u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// The whole second a time in milliseconds is in, in milliseconds.
+const fn second_of(milliseconds: u64) -> u64 {
+    milliseconds - milliseconds % 1000
+}
+
+/// Binds this portal's socket in the windows' `folder`, with whose
+/// each is held to what the door's are (`door`): the folder made
+/// for the account alone and refused where what is found there is a
+/// link or another account's, and the socket the account's alone,
+/// over whatever a killed process of this number left at its name.
+fn bound(folder: &Path) -> io::Result<(UnixListener, PathBuf)> {
+    let alone = Permissions::from_mode(0o700);
+    let mut made = DirBuilder::new();
+    made.recursive(true).mode(alone.mode()).create(folder)?;
+    let found = fs::symlink_metadata(folder)?;
+    // SAFETY: it reads this process's own account and changes nothing.
+    let account = unsafe { libc::geteuid() };
+    if found.uid() != account || !found.is_dir() {
+        let whose = "the windows' folder isn't this account's own";
+        return Err(io::Error::other(whose));
+    }
+    fs::set_permissions(folder, alone)?;
+    let socket = folder.join(std::process::id().to_string());
+    // Nothing listens at a name a killed process left.
+    let _ = fs::remove_file(&socket);
+    let listener = UnixListener::bind(&socket)?;
+    fs::set_permissions(&socket, Permissions::from_mode(0o600))?;
+    Ok((listener, socket))
 }
 
 /// The process a terminal says it is, as kitty gives every program
 /// in it (`KITTY_PID`): figures alone, and none where it says none.
 #[must_use]
 pub fn terminal(said: Option<String>) -> Option<u32> {
-    let _ = said;
-    None
+    let said = said.filter(|said| said.bytes().all(|figure| figure.is_ascii_digit()))?;
+    said.parse().ok()
 }
 
 #[cfg(test)]
