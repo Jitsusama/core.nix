@@ -569,8 +569,9 @@ def test_minus_on_a_page_found_by_typing_goes_back_to_what_was_typed(shell: Shel
 
     A page is walked to under Cells wherever it's found, so - climbed to Cells' list and what
     was typed was gone, where a session found in the old tree went back to the search, it
-    selected (VKCF3Z, 2026-10-29: "\u2190 is where you came from"). It goes back in one,
-    from the page and from a step inside it.
+    selected (VKCF3Z, 2026-10-29: "\u2190 is where you came from"). It goes back in one
+    from the page, before and after its rows come; a step inside the page is climbed out
+    of a step at a time.
     """
     typed, name = "listening quest", "Listening Quest"
 
@@ -1546,14 +1547,20 @@ def test_every_act_a_sessions_row_held_stands_on_its_cells_page_by_how_it_stands
 
 
 def held_page_follows_its_cell_to_work(shell: Shell, held: list[str]) -> None:
-    """Turn Listening Quest to work and wait for its page, held so, to offer Stop for Park."""
+    """Turn Listening Quest to work and wait for its page, held so, to offer Stop for Park.
+
+    An act no longer offered stands dimmed where it was while the page is held, as any row
+    gone does, so Park is read as gone, not as missing.
+    """
     listening = laid_record("LISTEN")
     try:
         at = datetime.now(UTC).isoformat()
         laid_whole("LISTEN", {**listening, "busy": True, "state": "busy", "at": at})
         shell.launcher_until(
             lambda shown: (
-                shown["held"] == held and "Stop" in shown["rows"] and "Park" not in shown["rows"]
+                shown["held"] == held
+                and "Stop" in shown["rows"]
+                and gone_from(shown, "row:cell/LISTEN:act:park")
             )
         )
     finally:
@@ -1600,7 +1607,9 @@ def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -
         lambda shown: shown["held"] == [*held, "Networks"] and "harbour" in shown["rows"]
     )
     shell.down_to("harbour")
-    shell.step_in()
+    # A door: it leads under Networks, a shorter way than the one held, so the key is sent
+    # and the way waited for, where a step in waits for a longer one.
+    shell.send_key("ret")
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents", "Networks", "harbour"] and shown["rows"] == NETWORK_PAGE
@@ -7192,6 +7201,11 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         shell.step_in()
         shell.launcher_until(lambda shown: "Asking Quest" in shown["rows"])
         shell.down_to("Asking Quest")
+        # The row is the daemon's and leads with its Answer until the shell's own record of
+        # the session comes, which on a loaded machine is after the row is listed: read at
+        # once, its foot said answer (VQWU3R's gate, 2026-12-14). A row never made again
+        # as its session comes ends this wait.
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "go to")
         listed = cast("Json", shell.showing()["selected"])
         assert (listed["verb"], listed["note"], listed["hue"]) == (
             "go to",
