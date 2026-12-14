@@ -3214,7 +3214,7 @@ mod tests {
         Kept(String),
     }
 
-    /// What this machine's node does once the starts there are waited for.
+    /// What the carry's node does once the starts there are waited for.
     #[derive(Clone, Copy, Default, PartialEq, Eq)]
     enum Node {
         #[default]
@@ -3368,7 +3368,7 @@ mod tests {
         /// What the carry waits for, its answer once told to wait afresh,
         /// as the answer step is.
         waiting: Waiting,
-        /// What this machine's node does once the starts there are waited
+        /// What the carry's node does once the starts there are waited
         /// for.
         node: Node,
         /// Who the node proves ordered an `ordered-carry`.
@@ -4429,8 +4429,8 @@ mod tests {
                 "{start:?}"
             );
         }
-        // What this machine's node judges is passed on as it was said,
-        // and whether it may cost is this machine's end's to take back.
+        // What skiff's node judges is passed on as it was said, and
+        // whether it may cost is skiff's end's to take back.
         let mut judged = siblings("s1", None);
         (judged.strict, judged.carries) = (true, true);
         judged.work.fence = Some(crate::placement::DeclaredFence {
@@ -7630,10 +7630,10 @@ mod tests {
         );
     }
 
-    // The same round: the done files a worker beside never said it
-    // holds were named for every start, one seen to run there among
-    // them, with the way to open it here again; and not at all where
-    // the node of the machine carried from stopped.
+    // A done file a worker beside never said it holds is named for
+    // the start still silent alone, never for one seen to run there,
+    // with the way to open it here again; and where the node of the
+    // machine carried from stopped it is named too.
     #[test]
     fn a_done_file_never_held_is_said_of_the_starts_still_silent_alone() {
         let beside = || {
@@ -7739,7 +7739,7 @@ mod tests {
                  it stands here, so no session was started there; each waits in the \
                  handover here. Carry again once skiff's node is back, or "
             ),
-            "the stop is this machine's, and so is what to wait for: {said}"
+            "the stop is said as skiff's node's, and so is what to wait for: {said}"
         );
     }
 
