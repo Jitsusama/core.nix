@@ -15,7 +15,8 @@ draws none for it; that the foot says which network in its own line, with no con
 added; that Escape, a press on open ground and minus each let the cell go first and then
 the network, the foot saying so and the address following; that a name no network bears
 is said so over the whole map; that a node which hasn't told its networks yet is waited
-on, its watch broken or refused, the address kept and nothing said of the name, and the
+on, its watch broken or refused, by a page that joins the watch once it is broken too,
+the address kept and nothing said of the name, and the
 network taken once it tells them; that a network the node stops telling is let go, said
 to be none and off the address; that the address changing is followed and a reading
 keeps the network; that the outline keeps it, its cells leading each list and the rest
@@ -446,6 +447,12 @@ def waited_on(page: Page) -> None:
     assert strong == {}, f"marks are dimmed for a network not told yet: {strong}"
 
 
+def a_cell_comes(node: StandIn) -> None:
+    """Have `node` tell of one cell more, so every page beside it takes a reading."""
+    came = {"key": "cell:WREN01", "name": "WREN01", "type": "session", "machine": "kestrel"}
+    node.tell("cell", changed=[{**came, "title": "Trim the Lamps", "standing": "quiet"}])
+
+
 def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_once_it_does(
     browser: Browser, served: Served, node: StandIn
 ) -> None:
@@ -458,8 +465,7 @@ def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_on
         is_told(page, '"broken"')
         waited_on(page)
         # A reading comes meanwhile, and the page still waits.
-        came = {"key": "cell:WREN01", "name": "WREN01", "type": "session", "machine": "kestrel"}
-        node.tell("cell", changed=[{**came, "title": "Trim the Lamps", "standing": "quiet"}])
+        a_cell_comes(node)
         at_rest(page, MARKS + 1)
         waited_on(page)
         node.answer("network")
@@ -469,13 +475,22 @@ def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_on
 
 
 def test_a_node_that_refuses_its_networks_is_not_said_to_name_none(
-    browser: Browser, networkless_served: Served
+    browser: Browser, networkless_served: Served, networkless: StandIn
 ) -> None:
-    with visiting(browser, home(networkless_served, SKIFFS), before=readied(FED)) as tab:
+    address = home(networkless_served, SKIFFS)
+    with visiting(browser, address, before=readied(FED)) as tab:
         page = tab.page
         at_rest(page)
         is_told(page, "no network here")
-        waited_on(page)
+        # A page that joins the watch once it stands broken is sent no record, and waits too.
+        with visiting(browser, address, before=readied(FED)) as late:
+            at_rest(late.page)
+            is_told(late.page, "no network here")
+            # Each is held after a reading that came once it read the refusal.
+            a_cell_comes(networkless)
+            for each in (page, late.page):
+                at_rest(each, MARKS + 1)
+                waited_on(each)
 
 
 def test_a_network_the_node_stops_telling_is_let_go_and_said_to_be_none(
