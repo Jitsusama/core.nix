@@ -438,7 +438,7 @@ listen({
   // ways out is, and so are the words at the foot.
   answersAt: (target) => {
     const control = target.closest("a, button, select, summary");
-    return control === null || control.matches("#outline .line, #outline .kid");
+    return control === null || control.matches("#outline :is(.line, .kid, .cells a)");
   },
 });
 
