@@ -304,6 +304,25 @@ QtObject {
             title: "Ada Lovelace",
             prose: "yes"
         }, now, said), { title: "Ada Lovelace", facts: [], body: "" });
+        // A cell's while it asks him: its name whole over its ask, which is cut to its
+        // lines at rest, and a landing's that asks, whole with its prose.
+        Expect.same("a drawer whose title is whole says so", Ready.drawerOf({
+            title: "A Quest Named at Length",
+            body: "Which way?",
+            prose: true,
+            wholeTitle: true
+        }, now, said), {
+            title: "A Quest Named at Length",
+            facts: [],
+            body: "Which way?",
+            prose: true,
+            wholeTitle: true
+        });
+        Expect.same("a drawer shown whole says so", Ready.drawerOf({
+            title: "A Landing",
+            prose: true,
+            whole: true
+        }, now, said), { title: "A Landing", facts: [], body: "", prose: true, whole: true });
         // An emoji's: its code points are raw, folded behind za.
         const code = [{ label: "Code Points", value: "U+1F469 U+200D U+1F4BB" }];
         Expect.same("a drawer keeps its nerdy bits", Ready.drawerOf({

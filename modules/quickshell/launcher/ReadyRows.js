@@ -225,9 +225,9 @@ function drawerOf(drawer, now, said) {
         }
     }
     // An eyebrow that names something from the world, a budget's, is set as
-    // written, and a body that's prose, a Slack message's, as every drawer's
-    // sentences are (Drawer's `prose`): each only where the daemon says so.
-    for (const flag of ["eyebrowNames", "prose"]) {
+    // written, a body that's prose is every drawer's sentences (Drawer's `prose`), and one
+    // asking him is shown `whole` or under a `wholeTitle`: each only where the daemon says so.
+    for (const flag of ["eyebrowNames", "prose", "whole", "wholeTitle"]) {
         if (drawer[flag] === true) {
             drawn[flag] = true;
         }
