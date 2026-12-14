@@ -224,6 +224,23 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
     ))
 }
 
+/// What a head that meets main at more than one commit and lands
+/// nothing that pins or judges is told, after `unread`, why no round
+/// counts for it: that it goes on, and that the host may not merge
+/// it. Git here merges such a head with no conflict by weighing every
+/// commit the two meet at. On 14 December the host refused one as a
+/// conflict all the same, after ready's yes, and its writer took main
+/// in and gated the head again with nothing having said it might.
+pub(super) fn told_crossed(unread: &str, commit: &str) -> String {
+    format!(
+        "{unread}; {} meets main at more than one commit and lands nothing that pins or \
+         judges; the host has refused such a head as a conflict where git merges it with \
+         none, so if it refuses this one, take origin's main in by a merge, push, and ask \
+         ready of that head",
+        short(commit)
+    )
+}
+
 /// Why merging a head into main made no tree to read.
 enum Unlanded {
     /// The two clash: git writes a tree with its marks in, which no

@@ -359,11 +359,14 @@ fn speaks(round: &Value) -> bool {
         && answered
 }
 
-/// That no round of ours read `commit`.
+/// That no round of ours read `commit`, among those looked in: a writer
+/// whose round ran on another machine is otherwise told no round read
+/// his head, as if that one had been looked for.
 pub fn unread(short: &str) -> String {
     format!(
         "no review round of ours read {short}, nor an earlier commit of the same change \
-         (a squash or a reworded subject is told as another)"
+         (a squash or a reworded subject is told as another; a round run on another \
+         machine is read here only through a mirror)"
     )
 }
 
