@@ -795,10 +795,12 @@ is gone too. Those words wear `hue` `text`, plain ink, so they read on
 a muted row, the row's own mark staying muted since one at rest needs
 nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
-(`keep` 2). One with nowhere to start, which the shell gives no act,
-carries its own `drawer`, titled by its name, its one fact Folder
-saying the same words: why Return does nothing on it. The row a search
-finds by name is the same row.
+(`keep` 2). One with nowhere to start, which the shell gives no act of
+its own, carries its own `drawer`, titled by its name, its one fact
+Folder saying the same words: why it can be neither reopened nor
+started afresh. The shell still lists what he said to it a step in, as
+it does for any closed one. The row a search finds by name is the same
+row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'
