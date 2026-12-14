@@ -26,7 +26,7 @@ use terminal_kit::layout::{cut, one_line, width};
 use crate::buffers::{Became, Returns};
 use crate::cells;
 use crate::line;
-use crate::record::Log;
+use crate::record::talk::Talk;
 use crate::window::Window;
 
 /// What opens the part of a note that says what a session was for.
@@ -195,7 +195,7 @@ impl<Out: Write> Window<Out> {
     fn read_by(&self, address: &str) -> Option<String> {
         let was = self.buffers.was(address)?;
         let number = self.buffers.number(address)?;
-        let here = !was.session.is_empty() && Log::here(self.logs.as_deref()?, &was.session);
+        let here = !was.session.is_empty() && Talk::held(self.logs.as_deref()?, &was.session);
         here.then(|| format!(":Record {number} reads it"))
     }
 
