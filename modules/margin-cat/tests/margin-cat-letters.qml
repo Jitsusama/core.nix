@@ -30,13 +30,13 @@ QtObject {
         Qt.exit(failures.length === 0 ? 0 : 1);
     }
 
-    // A cat 24 across, a pixel of its drawing a pixel of the screen, its
+    // A cat 32 across, a pixel of its drawing a pixel of the screen, its
     // middle at 400 on a window across the whole of a screen 1,000 wide,
-    // its feet 2 over the window's top edge at 26, with `more` over that.
+    // its feet 2 over the window's top edge at 34, with `more` over that.
     function sat(more) {
         return Object.assign({
-            seat: { x: 388, y: 0 }, wide: 24, tall: 24, pixel: 1, air: 2,
-            column: { left: 0, top: 26, width: 1000 }, across: 1000, corner: null,
+            seat: { x: 384, y: 0 }, wide: 32, tall: 32, pixel: 1, air: 2,
+            column: { left: 0, top: 34, width: 1000 }, across: 1000, corner: null,
             count: 0, duty: false, past: false
         }, more ?? {});
     }
@@ -78,12 +78,12 @@ QtObject {
         const apart = row(4).letters.slice(1).map((x, i) => x + left - (row(4).letters[i] + right));
         expect("each whole, never overlapped: a pixel of air between two", apart, [2, 2, 2]);
         expect("on her ground line, drawn as high as she is and standing where she stands",
-            [row(3).y, row(3).edge], [0, 26]);
+            [row(3).y, row(3).edge], [0, 34]);
         // Each letter begins a whole number of her pixels from her seat.
         // Her pixels are whole ones of the screen at 1.5 and at 2 and she
         // sits on one (margin-cat.qml), so each letter begins on one too.
-        const whole = ratio => Letters.laid(sat({ seat: { x: 388 / ratio, y: 4 / ratio },
-            wide: 24 / ratio, tall: 24 / ratio, pixel: 1 / ratio, air: 2 / ratio, count: 4 }))
+        const whole = ratio => Letters.laid(sat({ seat: { x: 384 / ratio, y: 4 / ratio },
+            wide: 32 / ratio, tall: 32 / ratio, pixel: 1 / ratio, air: 2 / ratio, count: 4 }))
             .letters.map(x => x * ratio);
         expect("each a whole number of her pixels from her seat, at 1.5 and at 2",
             [whole(1.5), whole(2)].map(all => all.every(x => Math.abs(x - Math.round(x)) < 1e-9)),
@@ -95,21 +95,21 @@ QtObject {
     // On her right, or her left where only that side has the room, short
     // of the corner's things.
     function sides(expect) {
-        const narrow = { left: 0, top: 26, width: 440 };
+        const narrow = { left: 0, top: 34, width: 440 };
         expect("on her right where there's room", Letters.laid(sat({ count: 4 })).side, 1);
         expect("on her left where only that side has the room, as far from her",
             [Letters.laid(sat({ count: 4, column: narrow })).side,
                 Letters.laid(sat({ count: 4, column: narrow })).letters],
-            [-1, [362, 343, 324, 305]]);
-        const tight = Letters.laid(sat({ count: 4, column: { left: 340, top: 26, width: 110 } }));
+            [-1, [354, 335, 316, 297]]);
+        const tight = Letters.laid(sat({ count: 4, column: { left: 340, top: 34, width: 110 } }));
         expect("with room on neither side for all, as many as lie whole on the side with more",
-            [tight.side, tight.fit, tight.letters], [-1, 2, [362, 343]]);
+            [tight.side, tight.fit, tight.letters], [-1, 2, [354, 335]]);
         // Things 50 pixels across stand 8 inside the right window's edge,
-        // itself a gap of 24 from the screen's: their ink from 918.
-        const corner = Letters.corner({ across: 1000, gap: 24, inside: 8, wide: 50, pixel: 1 });
+        // itself a gap of 32 from the screen's: their ink from 910.
+        const corner = Letters.corner({ across: 1000, gap: 32, inside: 8, wide: 50, pixel: 1 });
         expect("the corner the made things stand in: across from 4 short of their ink, a gap deep",
-            [corner, Letters.corner({ across: 1000, gap: 24, inside: 8, wide: 0, pixel: 1 })],
-            [{ from: 914, below: 24 }, null]);
+            [corner, Letters.corner({ across: 1000, gap: 32, inside: 8, wide: 0, pixel: 1 })],
+            [{ from: 906, below: 32 }, null]);
         const near = sat({ seat: { x: 838, y: 0 }, count: 4, corner });
         expect("short of the corner's things, the row lies on her other side",
             [Letters.laid(near).side, Letters.laid(sat({ count: 4, corner })).side], [-1, 1]);
@@ -118,10 +118,10 @@ QtObject {
         expect("she keeps off the corner and her row as she plays",
             [Letters.kept(near.seat, 1000, corner, Letters.laid(near).spans),
                 Letters.kept({ x: 388, y: 300 }, 1000, corner, null)],
-            [[{ from: 914, to: 1000 }, { from: 758, to: 835 }], []]);
-        // A top 95 pixels past her middle: four letters fit closed up,
+            [[{ from: 906, to: 1000 }, { from: 758, to: 835 }], []]);
+        // A top 99 pixels past her middle: four letters fit closed up,
         // and with the puppy among them only three.
-        const short = { left: 0, top: 26, width: 495 };
+        const short = { left: 0, top: 34, width: 499 };
         const held = Letters.laid(sat({ count: 4, duty: true, column: short, side: 1 }));
         const free = Letters.laid(sat({ count: 4, duty: true, column: short }));
         expect("with some of it up the row keeps its side, as many as lie whole there",
@@ -161,30 +161,31 @@ QtObject {
         const paws = puppy.map(inked).map(cols => cols.filter(x => over.includes(x) && x < 11))
             .map((cols, y) => (cols.length > 0 ? y : -1)).filter(y => y >= 0);
         expect("its forepaws rest on that letter's top edge",
-            [Math.max(...paws), letter.findIndex(line => inked(line).length > 0)], [13, 13]);
+            [Math.max(...paws), letter.findIndex(line => inked(line).length > 0)], [21, 21]);
         const tail = Math.max(...puppy.map(inked).filter(cols => cols.length > 0)
             .map(cols => cols[cols.length - 1]));
         expect("the other letters lie whole past it, a pixel clear of its tail",
             [row.letters, row.letters[1] + Letters.INK.left - (row.puppy.leans + tail)],
             [[414, 446, 465, 484], 2]);
-        // On all fours its nose is its drawing's first column, and the
-        // letter's ink ends at its 20th.
+        // On all fours its nose is the first column drawn of it, four
+        // clear before it in its square, and the letter's ink ends at
+        // its 25th.
         const nose = pose => Math.min(...Drawings.poses[pose].map(inked)
             .filter(cols => cols.length > 0).map(cols => cols[0]));
         expect("bowing, it stands a step back, its nose at the letter's edge, the letter whole",
             [row.puppy.stands - row.letters[0], nose("puppyBowing"),
                 row.puppy.stands + nose("puppyBowing") - (row.letters[0] + Letters.INK.right)],
-            [20, 0, 0]);
+            [20, 4, 0]);
         const left = Letters.laid(sat({ count: 2, duty: true, past: true,
-            column: { left: 0, top: 26, width: 440 } }));
+            column: { left: 0, top: 34, width: 440 } }));
         expect("on her left it's turned to face her, as far past the first letter",
             [left.side, left.puppy.facing, left.letters[0] - left.puppy.leans,
                 left.letters[0] - left.puppy.stands, left.letters],
-            [-1, 1, 10, 20, [362, 330]]);
+            [-1, 1, 10, 20, [354, 322]]);
         expect("the puppy takes its room: a row that fits without it may not with it",
-            [Letters.laid(sat({ count: 4, column: { left: 0, top: 26, width: 495 } })).side,
+            [Letters.laid(sat({ count: 4, column: { left: 0, top: 34, width: 499 } })).side,
                 Letters.laid(sat({ count: 4, duty: true,
-                    column: { left: 0, top: 26, width: 495 } })).side], [1, -1]);
+                    column: { left: 0, top: 34, width: 499 } })).side], [1, -1]);
     }
 
     // A letter comes up from behind the windows' edge and goes back down.
@@ -198,8 +199,12 @@ QtObject {
         // Its ink's top row is as far under her drawing's top as it sinks
         // short of the edge.
         const top = Drawings.things.letter.findIndex(line => inked(line).length > 0);
+        // The puppy's, in the drawing of it that stands tallest.
+        const tallest = Math.min(...[Letters.CARRYING, Letters.BOWING, Letters.LEANING]
+            .map(pose => Drawings.poses[pose].findIndex(line => inked(line).length > 0)));
         expect("a letter comes up from behind the windows' edge, never appearing in open space",
-            [row.y + top * 1 + row.sinks.letter >= row.edge, row.y + row.sinks.puppy >= row.edge,
+            [row.y + top * 1 + row.sinks.letter >= row.edge,
+                row.y + tallest * 1 + row.sinks.puppy >= row.edge,
                 all.every((frame, t) => t === 0 || frame.up[0] >= all[t - 1].up[0])],
             [true, true, true]);
         expect("nothing blinks: once up a letter lies till it's taken away",
@@ -317,19 +322,19 @@ QtObject {
         // Her workspace empty, she sits on the floor of a screen 800 high,
         // where something for him is for him still (Joel, 2026-12-14: "i need
         // to have some indication that something needs me").
-        const floor = { x: 488, y: 776 };
-        const empty = more => Object.assign({ emptied: true, still: true, height: 800, tall: 24 },
+        const floor = { x: 484, y: 768 };
+        const empty = more => Object.assign({ emptied: true, still: true, height: 800, tall: 32 },
             more ?? {});
         expect("on the screen's floor, with no window open, they lie beside her there",
             [Letters.floor(floor, empty()), Letters.floor(floor, empty({ emptied: false })),
                 Letters.floor(floor, empty({ still: false })),
-                Letters.floor({ x: 488, y: 300 }, empty()), Letters.floor(null, empty())],
+                Letters.floor({ x: 484, y: 300 }, empty()), Letters.floor(null, empty())],
             [floor, null, null, null, null]);
         const low = Letters.laid(sat({ seat: floor, column: null, count: 2 }));
         // Gone down, a letter's ink begins at the screen's bottom or under it.
-        const sunk = low.y + (24 - Letters.INK.tall) + low.sinks.letter;
+        const sunk = low.y + (32 - Letters.INK.tall) + low.sinks.letter;
         expect("there they come up from below the screen's own edge, the whole floor theirs",
-            [low.letters, low.y, sunk >= 800, low.side], [[514, 533], 776, true, 1]);
+            [low.letters, low.y, sunk >= 800, low.side], [[514, 533], 768, true, 1]);
         expect("walking to another window, moved, held, let go or carried by a scroll, it goes",
             ["departing", "moving", "held", "landed", "riding"].map(what =>
                 Letters.holds(home, doing({ [what]: true, sitting: false }))),

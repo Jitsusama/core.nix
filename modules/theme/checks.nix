@@ -308,9 +308,9 @@ in
     );
 
   # What stands in the gap's corner stands one height (docs/design.md,
-  # Marks one height): each thing's ink begins on its third row and it
+  # Marks one height): each thing's ink begins on its eleventh row and it
   # stands on its last (every-pixel-mark-stands-level), 22 rows of the
-  # animals' 24, so a row of them is level whichever are true. And every
+  # animals' 32, so a row of them is level whichever are true. And every
   # made thing, the letter too, is drawn only in letters the shell has a
   # shade for (modules/quickshell/home.nix's `made`), since one it has
   # none for would be drawn in the voice, as an animal. Read from the
@@ -323,7 +323,7 @@ in
       known = cells ".#=@+'o!vw";
       clear = row: lib.all (cell: cell == ".") (cells row);
       above = rows: lib.lists.findFirstIndex (row: !clear row) null rows;
-      uneven = lib.attrNames (lib.filterAttrs (name: rows: name != "letter" && above rows != 2) things);
+      uneven = lib.attrNames (lib.filterAttrs (name: rows: name != "letter" && above rows != 10) things);
       unknown = lib.attrNames (
         lib.filterAttrs (
           _: rows: !lib.all (row: lib.all (cell: lib.elem cell known) (cells row)) rows

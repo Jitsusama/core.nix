@@ -1046,12 +1046,15 @@ rested two seconds (`margin.rest`). Anything going goes at once, what's on
 air never waits, and what his own keys turned on stands at once, since
 he's looking for it.
 
-The corner's things are pixel art, 24 pixels square as the animals are,
-drawn by the theme (`modules/theme/things.nix`) and standing 22 rows tall
-on the cat's ground line, two of their pixels above the windows' top edge,
-so the corner is level with her. Each of their pixels is a whole device
-pixel at both of Joel's screens' scales, so a thing is as sharp at 1.5 as
-at 2. The last stands with its ink the mark rung inside the right window's
+The corner's things are pixel art, drawn 24 pixels square by the theme
+(`modules/theme/things.nix`) and stood in the animals' square of 32, as
+the letters and the puppy are, so each keeps its size beside a cat drawn
+finer. They stand 22 rows tall on the cat's ground line, which is two of
+their pixels above the windows' top edge where the gap has them to spare,
+as on his monitor, and the edge itself on his laptop, so the corner is
+level with her. Each of their pixels is hers: two device pixels on his
+laptop, where one was too small to be seen as one, and one on his
+monitor, whole at both scales, so a thing is as sharp at 1.5 as at 2. The last stands with its ink the mark rung inside the right window's
 right edge, a step in so it lines up with nothing by chance, and each
 before it four of its pixels to its left, ink to ink. They read from the
 edge inward by how much each asks: what's on air nearest the corner (a

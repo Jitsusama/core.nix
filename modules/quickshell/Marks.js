@@ -210,8 +210,8 @@ function inked(rows) {
 // two things: the margin
 // cat's own (modules/margin-cat/MarginCat.js), so a thing stands on her
 // ground line at her size, and a row of them is level with her.
-const STANDS = 2 / 3;
-const SQUARE = 24;
+const STANDS = 7 / 8;
+const SQUARE = 32;
 const AIR = 2;
 const APART = 4;
 

@@ -15,10 +15,15 @@
 .import "MarginCat.js" as MarginCat
 
 // A drawing's side, in its own pixels, the cat's and every made thing's.
-const SQUARE = 24;
+const SQUARE = 32;
+// What's clear in that square around a made thing and the puppy, each
+// drawn 24 square and stood in it on the ground line: the columns each
+// side of it, and the rows over it.
+const BESIDE = 4;
+const OVER = 8;
 // Where a letter's ink lies in its drawing (modules/theme/things.nix):
 // from its `left` column to its `right`, and `tall` on the ground line.
-const INK = { left: 3, right: 20, tall: 11 };
+const INK = { left: 7, right: 24, tall: 11 };
 // The row, in drawing pixels along the ledge from her middle: the first
 // letter's drawing begins FIRST past it, and each next NEXT past the last,
 // its ink and a pixel of air. Leaning, the puppy's drawing begins LEANS
@@ -36,6 +41,9 @@ const LEANS = 10;
 const STANDS = 20;
 const PAST = 32;
 const MOST = 4;
+// How far the puppy reaches from her middle on all fours, to the end of
+// what's drawn of it: its room, which the row needs to have it at all.
+const PUPPY = FIRST + STANDS + SQUARE - BESIDE;
 // How far short of the corner's things her room ends, in drawing pixels:
 // what they stand apart by themselves (modules/quickshell/Marks.js).
 const CLEAR = 4;
@@ -90,8 +98,7 @@ function reach(count, duty) {
     if (row.length === 0) {
         return 0;
     }
-    return Math.max(row[row.length - 1] + INK.right + 1,
-        duty ? FIRST + STANDS + SQUARE : 0);
+    return Math.max(row[row.length - 1] + INK.right + 1, duty ? PUPPY : 0);
 }
 
 // The most letters that lie whole within `room` drawing pixels of her
@@ -149,10 +156,11 @@ function laid(at) {
         fit,
         y: at.seat.y,
         edge: at.seat.y + at.tall + at.air,
-        sinks: { letter: INK.tall * at.pixel + at.air, puppy: SQUARE * at.pixel + at.air },
+        sinks: { letter: INK.tall * at.pixel + at.air,
+            puppy: (SQUARE - OVER) * at.pixel + at.air },
         letters: places(fit, at.past).map(from),
         places: places(most(room[side], at.past), at.past).map(from),
-        puppy: room[side] >= FIRST + STANDS + SQUARE ? { leans: from(FIRST + LEANS),
+        puppy: room[side] >= PUPPY ? { leans: from(FIRST + LEANS),
             stands: from(FIRST + STANDS), facing: -side } : null,
         spans: fit === 0 ? null : side > 0
             ? { from: middle + near * at.pixel, to: middle + far * at.pixel }
