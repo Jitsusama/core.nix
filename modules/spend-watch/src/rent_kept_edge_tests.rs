@@ -1,6 +1,7 @@
 //! What the rent reading says and writes at its edges: a clock that
 //! moves between passes, a kept sample that doesn't read, a pass let
-//! take nothing, and a file cut to where its reading stopped.
+//! take nothing, a file cut to where its reading stopped, and hours
+//! that can't be summed.
 
 use super::odd_tests::{a_line, lines, month};
 use super::tests::{NOW, add, line, renting_at, round};
@@ -15,8 +16,8 @@ use crate::rent::tests::{machine, sample};
 // holds still with it from pass to pass, over hours already kept, and
 // the history is written of once: one row at the pass that meets the
 // sample and none after. An hour on the note is the same and nothing
-// more is written, while the last twenty hours have moved on with the
-// clock's hour. Before a pass has met it the note says the stamp
+// more is written, while the last twenty hours have moved on by the
+// one clock hour, this hour's rent nothing yet. Before a pass has met it the note says the stamp
 // alone; once the sample isn't ahead the reading is forgotten, and one
 // met ahead again is said with the clock of that meeting.
 #[test]
@@ -65,11 +66,12 @@ fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
         (
             first.notes == hour_on.notes,
             history.written() - written,
-            first.hours == hour_on.hours
+            hour_on.hours[..19].to_vec(),
+            hour_on.hours.last().copied()
         ),
-        (true, 0, false),
+        (true, 0, first.hours[1..].to_vec(), Some(0.0)),
         "an hour on the note moved or the history was written of, or the last hours didn't \
-         move on with the clock's: {hour_on:?}"
+         move on by the one clock hour: {hour_on:?}"
     );
     passed(NOW + 36_000.0);
     let forgotten = history.meta(MET);
@@ -87,8 +89,9 @@ fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
 }
 
 // A reading kept for another sample, as a pass ended before it could
-// forget one leaves, or one that doesn't read, isn't said of this
-// sample: the pass that meets this one ahead keeps its own.
+// forget one leaves, one that doesn't read, one in the shape kept
+// before or one no clock behind the sample could have read isn't said
+// of this sample: the pass that meets this one ahead keeps its own.
 #[test]
 fn a_reading_kept_for_another_sample_is_not_said_of_this_one() {
     let said = |left: &str| {
@@ -130,7 +133,10 @@ fn a_reading_kept_for_another_sample_is_not_said_of_this_one() {
 // that doesn't read, one in the shape kept before and one no clock
 // behind the sample could have read each leave the stamp said alone. A
 // reading kept for this sample by another hand is said, to the second
-// and in the clock's own form, never as the text kept.
+// and in the clock's own form, never as the text kept. The bound is
+// the five minutes a sample may be ahead: a reading the five minutes
+// behind the stamp is one the sample wasn't ahead of, and one a second
+// further behind is said.
 #[test]
 fn the_notes_say_a_kept_reading_only_of_its_own_sample() {
     let said = |left: &str| {
@@ -158,7 +164,9 @@ fn the_notes_say_a_kept_reading_only_of_its_own_sample() {
             said("soon"),
             said("2026-10-14T14:31:00Z"),
             said("2026-10-15T00:30:00Z 2031-01-01T00:00:00Z"),
-            said("2026-10-15T00:30:00Z 2026-10-14T14:29:30.5Z")
+            said("2026-10-15T00:30:00Z 2026-10-14T14:29:30.5Z"),
+            said("2026-10-15T00:30:00Z 2026-10-15T00:25:00Z"),
+            said("2026-10-15T00:30:00Z 2026-10-15T00:24:59Z")
         ],
         [
             None,
@@ -166,10 +174,80 @@ fn the_notes_say_a_kept_reading_only_of_its_own_sample() {
             None,
             None,
             None,
-            Some("2026-10-14T14:29:30Z".to_owned())
+            Some("2026-10-14T14:29:30Z".to_owned()),
+            None,
+            Some("2026-10-15T00:24:59Z".to_owned())
         ],
         "the notes said a reading that wasn't this sample's or couldn't be, or one kept for \
-         it as the text kept"
+         it as the text kept, or held the reading to a bound that isn't the five minutes"
+    );
+}
+
+// A sample half a second past the five minutes, met by a pass whose
+// clock holds a fraction, is kept with what the clock read cut to its
+// whole second, never rounded: rounded up, the reading would sit the
+// five minutes from the stamp, be read as one the sample wasn't ahead
+// of, go unsaid and be kept again each pass. The next pass, a quarter
+// second on, says the same and writes nothing.
+#[test]
+fn a_sample_just_past_the_allowance_is_met_by_the_clock_s_whole_second() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, line(-5.0, "RUNNING").as_bytes());
+    take(&history, &renting, NOW + 36_000.0, MOST).expect("the sample is taken");
+    let zone = Zone::utc();
+    let passed = |now: f64| pass(&history, Some(&renting), &zone, now).expect("rent is said");
+    let first = passed(NOW - 0.5);
+    let (kept, written) = (history.meta(MET), history.written());
+    let later = passed(NOW - 0.25);
+    let met = "which read 2026-10-14T14:29:59Z when that was first seen";
+    assert_eq!(
+        (
+            kept.as_deref(),
+            first.notes.iter().any(|note| note.contains(met)),
+            first == later,
+            history.written() - written
+        ),
+        (
+            Some("2026-10-14T14:35:00Z 2026-10-14T14:29:59Z"),
+            true,
+            true,
+            0
+        ),
+        "a sample just past the five minutes wasn't kept with the clock's whole second, or \
+         its reading went unsaid or was kept again: {first:?} then {later:?}"
+    );
+}
+
+// Hours that can't be summed say rent unread and why, where the pass
+// said no rent at all and left the reason to the journal: a reader
+// took that for an account renting nothing. No sample seen and no rate
+// make it rent that lapsed, and its one note says the end of why.
+#[test]
+fn hours_that_cannot_be_summed_say_rent_unread_and_why() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    history
+        .db
+        .execute("CREATE TABLE rent_seen (other TEXT)", [])
+        .expect("a table of another shape is made");
+    let rent = pass(&history, Some(&renting), &Zone::utc(), NOW);
+    let opens = "The machines' rent couldn't be summed this pass, so none is said: ";
+    let said = rent.as_ref().map(|rent| {
+        (
+            (rent.rate, rent.seen.as_str(), rent.machines.len()),
+            rent.notes.len(),
+            rent.notes
+                .iter()
+                .all(|note| note.starts_with(opens) && note.contains("hour")),
+        )
+    });
+    assert_eq!(
+        said,
+        Some(((None, "", 0), 1, true)),
+        "hours that couldn't be summed said no rent at all, or rent without why: {rent:?}"
     );
 }
 
