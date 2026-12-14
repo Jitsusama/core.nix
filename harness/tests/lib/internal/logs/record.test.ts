@@ -459,34 +459,25 @@ describe("the newest of a session's record", () => {
 			},
 		};
 		const log = writeLog(folder, "t_one.jsonl", [FIVE[0], shown]);
+		const lean = {
+			type: "message",
+			id: "r1",
+			parentId: "e1",
+			timestamp: "2026-12-11T20:04:00.000Z",
+			message: { role: "toolResult", toolName: "bash", isError: false },
+		};
 
 		expect(
 			more(following(() => log, undefined, {}, { last: 1, lean: true })),
 		).toEqual([
 			{ type: "header", header: HEADER },
-			{
-				type: "entry",
-				entry: {
-					type: "message",
-					id: "r1",
-					parentId: "e1",
-					message: { role: "toolResult", toolName: "bash", isError: false },
-				},
-			},
+			{ type: "entry", entry: lean },
 			{ type: "caught-up", last: "r1", first: "r1", earlier: true },
 		]);
 		expect(
 			more(following(() => log, "e1", {}, { lean: true }))[1],
 			"an ask for what follows an entry is said lean too",
-		).toEqual({
-			type: "entry",
-			entry: {
-				type: "message",
-				id: "r1",
-				parentId: "e1",
-				message: { role: "toolResult", toolName: "bash", isError: false },
-			},
-		});
+		).toEqual({ type: "entry", entry: lean });
 	});
 });
 

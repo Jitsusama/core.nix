@@ -15,8 +15,9 @@
  * each thing pi keeps of a turn; a list of what is kept carries
  * nothing an entry gains later.
  *
- * Kept: every entry's `id`, `parentId` and `type`. Of a message its
- * `role`, and its `content` in the shape it had: what a person or a
+ * Kept: every entry's `id`, `parentId`, `type` and `timestamp`. Of a
+ * message its `role`, its own `timestamp`, and its `content` in the
+ * shape it had: what a person or a
  * model wrote whole, as a string or as `text` parts; of a call its
  * `id`, its `name` and the start of each argument that is a string;
  * of a model's turn why it ended (`stopReason`) and the start of its
@@ -26,8 +27,15 @@
  * of its `command` and its `exitCode`, never what it printed. Of a
  * note its `display` and the start of its
  * text. Of a compaction its `tokensBefore`. Of a rollover's record
- * the log it rolled from. A start is {@link START_BYTES}, cut on a
- * whole character.
+ * the log it rolled from and the entry that log's talk had come to.
+ * A start is {@link START_BYTES}, cut on a whole character.
+ *
+ * When a thing was said is kept since a page says it over what a
+ * person typed, and a record read lean said no day or hour: a far
+ * session's page told him what he said and never when. Where the
+ * talk had come to is kept since a log that rolled over holds only
+ * what its model still saw, and the talk before it is found from
+ * that entry in the log before.
  *
  * This is a cut for size and no redaction: the start of a command, of
  * a file's path, of a failed answer and of a note not shown still
@@ -48,7 +56,7 @@ export function leanEntry(
 	entry: Record<string, unknown>,
 ): Record<string, unknown> {
 	return {
-		...kept(entry, ["type", "id", "parentId"]),
+		...kept(entry, ["type", "id", "parentId", "timestamp"]),
 		...ofItsKind(entry),
 	};
 }
@@ -72,7 +80,7 @@ function ofItsKind(entry: Record<string, unknown>): Record<string, unknown> {
 		return {
 			customType: ROLLOVER,
 			...(isRecord(entry.data)
-				? { data: kept(entry.data, ["parentSession"]) }
+				? { data: kept(entry.data, ["parentSession", "parentLeaf"]) }
 				: {}),
 		};
 	}
@@ -83,6 +91,11 @@ function ofItsKind(entry: Record<string, unknown>): Record<string, unknown> {
 function leanMessage(
 	message: Record<string, unknown>,
 ): Record<string, unknown> {
+	return { ...ofItsRole(message), ...kept(message, ["timestamp"]) };
+}
+
+/** What is kept of `message` beyond when it was sent. */
+function ofItsRole(message: Record<string, unknown>): Record<string, unknown> {
 	const { role, content } = message;
 	if (role === "toolResult") {
 		const text = message.isError === true ? textOf(content) : undefined;
