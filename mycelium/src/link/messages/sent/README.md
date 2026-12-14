@@ -27,7 +27,9 @@ back from it, a file for each part of it.
   the sending of those the other end can use now, and the keeping
   of the rest for the next link. The count of those that wait on
   what a machine is known for, read again each minute, and their
-  keeping as a link ends. The rules a message is judged
+  keeping as a link ends. The lines held for a machine a reach
+  holds, by a count of their own and no hour, are in
+  `held_back/for_a_hold.rs`. The rules a message is judged
   usable by are in `usable.rs` in the folder above the one above
   until it moves in. Its cases are in `held_back/tests.rs`.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which
