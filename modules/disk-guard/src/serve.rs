@@ -340,7 +340,8 @@ pub fn steps(
 ) {
     let mut unheard = Unheard::default();
     // A notice the desktop didn't take, told again each step until it
-    // does or a newer one replaces it: the guard starts in the same second
+    // does or a newer one replaces it, a writer still frozen told
+    // before the newer: the guard starts in the same second
     // as the notification server at a boot or a switch, and a notice lost
     // then was never told.
     let mut untold: Option<crate::notices::Change> = None;
@@ -354,8 +355,8 @@ pub fn steps(
             let before = told_by.get_or_insert_with(|| guard.status(tick.wall));
             guard.step(&tick, &desk.senses())?;
             let after = guard.status(tick.wall);
-            let missed = untold.take();
-            let change = crate::notices::change(before, &after).or(missed);
+            let newer = crate::notices::change(before, &after);
+            let change = crate::notices::to_tell(newer, untold.take(), &after);
             told_by = Some(after);
             if let Some(change) = change {
                 let told = desk.tell(&change);

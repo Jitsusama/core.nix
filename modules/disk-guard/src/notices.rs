@@ -43,9 +43,9 @@ pub enum Change {
 /// frozen, else a finished pass on a disk its notice words as nearly
 /// full or worse, else a pass on a filling one that failed where the
 /// last didn't, else the worse band a nearly full disk entered, else
-/// the notice withdrawn once no disk is nearly full, or a failing that
-/// stands told in its place, or once a pass on the disk that failed
-/// frees some or finds it no longer filling.
+/// the notice withdrawn once no disk is nearly full, or a writer still
+/// frozen or a failing that stands told in its place, or once a pass on
+/// the disk that failed frees some or finds it no longer filling.
 pub fn change(before: &Status, after: &Status) -> Option<Change> {
     // A writer frozen stops somebody's work, so it's told before anything.
     if let Some(frozen) = after
@@ -126,20 +126,38 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
                 .iter()
                 .any(|filesystem| filesystem.band >= Band::NearlyFull)
     };
-    if !pressed(before) || pressed(after) {
+    // What was told stands while a disk presses, and a failing told
+    // once none does stands while its disk is held below healthy.
+    let told = pressed(before) || failing(before).is_some();
+    if pressed(after) || !told || !pressed(before) && failing(after).is_some() {
         return None;
     }
-    // A failing that stands is what there is to tell once no disk
-    // presses: a notice of a disk nearly full may have stood in its
-    // place, and a failing taken back here was never told again.
-    Some(after.failed.as_ref().map_or(Change::Withdraw, |failed| {
-        Change::Show(passed(failed, after))
-    }))
+    // A writer still frozen, or else a failing that stands, is what
+    // there is to tell once no disk presses: a notice of a disk nearly
+    // full may have stood in its place, and a failing taken back here
+    // was never told again.
+    Some(match (after.frozen.first(), failing(after)) {
+        (Some(frozen), _) => Change::Show(froze(frozen, after)),
+        (None, Some(failed)) => Change::Show(passed(failed, after)),
+        (None, None) => Change::Withdraw,
+    })
+}
+
+/// The failing that stands on a disk `status` holds below healthy.
+/// Only a pass on its own disk ends a failing, so one on a disk gone
+/// or healthy again stands with nothing left to end it, and says
+/// nothing true of now.
+fn failing(status: &Status) -> Option<&LastPass> {
+    let failed = status.failed.as_ref()?;
+    here(failed, status)
+        .filter(|here| here.band != Band::Healthy)
+        .map(|_| failed)
 }
 
 /// What stands to be told now, whoever is told it: a writer frozen, else
 /// a pass that ended short on a disk still below healthy, in that band or
-/// a milder one since, else the worst nearly full disk. Unlike
+/// a milder one since, else the worst nearly full disk, else a failing
+/// that stands on a disk still below healthy. Unlike
 /// `change`, it speaks once a disk is filling, since a pass on a filling disk that
 /// found nothing left is worth knowing to whoever can clear what the
 /// guard may not.
@@ -167,12 +185,28 @@ pub fn standing(status: &Status) -> Option<Notice> {
     {
         return Some(passed(last, status));
     }
-    status
+    let fullest = status
         .filesystems
         .iter()
         .filter(|filesystem| filesystem.band >= Band::NearlyFull)
-        .max_by_key(|filesystem| filesystem.band)
-        .map(full)
+        .max_by_key(|filesystem| filesystem.band);
+    let failing = || failing(status).map(|failed| passed(failed, status));
+    fullest.map(full).or_else(failing)
+}
+
+/// What the desktop is told at a step: the `newer` change, else the
+/// one it `missed` before. A newer change takes a missed one's place,
+/// since told after it the older stood on the desktop; but by the
+/// status `after` the step a writer still frozen is told first. A
+/// freeze is told only at the step that makes it, so one the desktop
+/// missed was dropped for good by any change after it, and it is the
+/// one notice that says how to let a writer go on.
+#[must_use]
+pub fn to_tell(newer: Option<Change>, missed: Option<Change>, after: &Status) -> Option<Change> {
+    match (newer, missed, after.frozen.first()) {
+        (Some(_), Some(_), Some(frozen)) => Some(Change::Show(froze(frozen, after))),
+        (newer, missed, _) => newer.or(missed),
+    }
 }
 
 /// The notice of a writer frozen, with how to let it go on.
@@ -286,10 +320,19 @@ fn named_by_itself(name: &str) -> String {
             within.push('\'');
         }
         marked = (marked || mark) && letter.is_none_or(parts_no_marks);
-        spaced = letter.is_some_and(|c| c.is_whitespace() || spaced && takes_no_room(c));
+        let blank = |c: char| c.is_whitespace() || draws_blank(c);
+        spaced = letter.is_some_and(|c| blank(c) || spaced && takes_no_room(c));
         within.extend(letter);
     }
     with_no_address(&format!("\"{within}\""))
+}
+
+/// Whether `c` is drawn as a blank though Unicode calls it no space
+/// and the kit keeps it: the blank braille cell and the Hangul fillers
+/// that open a syllable. An accent after one is drawn upon a blank, as
+/// a mark by itself.
+fn draws_blank(c: char) -> bool {
+    matches!(c, '\u{115f}'..='\u{1160}' | '\u{2800}')
 }
 
 /// Whether two marks either side of `c` still draw as one: it takes no
@@ -339,8 +382,10 @@ fn takes_no_room(c: char) -> bool {
 /// and accents that stand alone, by themselves and in pairs, the
 /// quotation marks single and double, the primes, the quotation
 /// ornaments light and heavy, the ditto marks, the voiced sound mark
-/// that stands alone, whole and half-width, the saltillo and the
-/// full-width forms.
+/// that stands alone, the saltillo and the full-width forms. The
+/// half-width voiced sound mark is none: it is how half-width kana
+/// spell a voiced syllable, and a name written in them is said as
+/// written.
 /// Those Unicode says are the same as one of these, or as one with a
 /// mark upon it, are among them: a server that makes its text of one
 /// form turns each into the mark after the guard let it by.
@@ -385,7 +430,6 @@ fn closes_a_quotation(c: char) -> bool {
             | '\u{ff02}'
             | '\u{ff07}'
             | '\u{ff40}'
-            | '\u{ff9e}'
     )
 }
 

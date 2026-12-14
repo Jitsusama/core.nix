@@ -339,9 +339,18 @@ fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
         "a pass on / was taken as measured again by a disk watched anew, or as not by one \
          a later step couldn't measure"
     );
-    // A disk watched no longer is looked at: nothing more is told of it.
-    assert!(
-        last.remeasured(&BTreeMap::new()),
-        "a pass on a disk watched no longer still stood by its own measure"
+    // A disk watched no longer is looked at: nothing more is told of
+    // it, whatever else is watched and whether a step measured that.
+    let other_alone = |measured: bool| {
+        let mut watched = watching([false, measured]);
+        watched.retain(|_, disk| disk.path.as_os_str() != "/");
+        watched
+    };
+    assert_eq!(
+        [BTreeMap::new(), other_alone(false), other_alone(true)]
+            .map(|watched| last.remeasured(&watched)),
+        [true, true, true],
+        "a pass on a disk watched no longer still stood by its own measure, with nothing \
+         watched, or with /other watched, measured since or not"
     );
 }

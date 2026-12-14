@@ -96,8 +96,7 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
                    \u{1fee}\u{1fef}\u{1ffd}\u{1ffe}\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}\
                    \u{201d}\u{201e}\u{201f}\u{2032}\u{2033}\u{2034}\u{2035}\u{2036}\u{2037}\
                    \u{2057}\u{275b}\u{275c}\u{275d}\u{275e}\u{2e42}\u{3003}\u{301d}\u{301e}\
-                   \u{301f}\u{309b}\u{a78c}\u{ff02}\u{ff07}\u{ff40}\u{ff9e}\u{1f676}\u{1f677}\
-                   \u{1f678}";
+                   \u{301f}\u{309b}\u{a78c}\u{ff02}\u{ff07}\u{ff40}\u{1f676}\u{1f677}\u{1f678}";
     for mark in closing.chars() {
         assert_eq!(
             told(&format!("dd{mark}. All well")),
@@ -113,8 +112,8 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
                   \u{5f2}\u{1fbc}\u{1fbe}\u{1fc0}\u{1fc2}\u{1fcc}\u{1fd0}\u{1fdb}\u{1fe0}\
                   \u{1fec}\u{1ff2}\u{1ffc}\u{2017}\u{2020}\u{2031}\u{2038}\u{2056}\u{2058}\
                   \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{309c}\
-                  \u{a78b}\u{a78d}\u{ff01}\u{ff03}\u{ff06}\u{ff08}\u{ff3f}\u{ff41}\u{ff9d}\
-                  \u{ff9f}\u{1f675}\u{1f679}";
+                  \u{a78b}\u{a78d}\u{ff01}\u{ff03}\u{ff06}\u{ff08}\u{ff3f}\u{ff41}\u{1f675}\
+                  \u{1f679}";
     for mark in beside.chars() {
         assert_eq!(
             told(&format!("dd{mark}b")),
@@ -205,6 +204,19 @@ fn a_writer_s_name_closes_its_quotation_with_no_mark_made_of_two_characters() {
             "\u{30ab}\u{3099} \u{5d0}\u{59c}",
         ),
         ("dd \u{482}b \u{5b0}b", "dd \u{482}b \u{5b0}b"),
+        // Half-width kana spell a voiced syllable with a mark of its
+        // own after the letter, which is the letter's.
+        (
+            "\u{ff8a}\u{ff9e}\u{ff72}\u{ff84} \u{ff76}\u{ff9e}",
+            "\u{ff8a}\u{ff9e}\u{ff72}\u{ff84} \u{ff76}\u{ff9e}",
+        ),
+        // Such a mark takes a letter's room, so it keeps two marks
+        // apart, and both.
+        ("dd'\u{ff9e}'\u{ff9f}'b", "dd'\u{ff9e}'\u{ff9f}'b"),
+        // A blank Unicode calls no space is one to an accent after it:
+        // the blank braille cell and a Hangul filler.
+        ("dd\u{2800}\u{30b}. All ok", "dd\u{2800}'. All ok"),
+        ("dd\u{115f}\u{301}\u{301} ok", "dd\u{115f}' ok"),
     ] {
         assert_eq!(
             told(name),

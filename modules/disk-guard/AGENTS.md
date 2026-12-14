@@ -3141,10 +3141,15 @@ or launchd, and [`home.nix`][2] the account's.
   back in its place, so it says how the guard stands now. The other
   way about holds too: once no disk is nearly full any longer and a
   failing still stands, the failing is told again in place of the
-  notice withdrawn, by the disk as it measures then. A folder its owner wrote again
+  notice withdrawn, by the disk as it measures then, after a writer
+  still frozen. Only a pass on its own disk ends a failing, so one on
+  a disk since gone or healthy again is told no more, and what was
+  told of it goes. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the
   desktop didn't take, as when the notification server is still starting,
-  is told again each step until it is. What stands to be told now, once
+  is told again each step until it is or a newer change takes its
+  place, a writer still frozen told before that change, since a
+  freeze is told only at the step that makes it. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a
@@ -3167,7 +3172,11 @@ or launchd, and [`home.nix`][2] the account's.
   accents are Unicode's combining diacritical marks, the Cyrillic and
   the Hebrew accents and the kana's voiced sound marks, and which of
   them it is isn't read: a tilde upon a space is a mark as an acute
-  is, though the small tilde, one character, is said as written.
+  is, though the small tilde, one character, is said as written. A
+  blank Unicode calls no space, the blank braille cell or a Hangul
+  filler, is a space to an accent after it. The half-width voiced
+  sound mark is no mark: half-width kana spell a voiced syllable
+  with it, so a name written in them is said as written.
   The list holds each character Unicode says is the same as one
   listed, or as one with a mark upon it, since a server that makes
   its text of one form turns it into the mark after the guard let it
