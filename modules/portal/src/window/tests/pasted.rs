@@ -1,5 +1,7 @@
 //! The clipboard pasted and put into a cell.
 
+use crossterm::event::KeyEventKind;
+
 use super::*;
 
 /// Has the node's watch of its cells say the gate runs on
