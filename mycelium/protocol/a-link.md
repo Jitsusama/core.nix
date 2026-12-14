@@ -4508,9 +4508,9 @@ Three seams shape a link:
   its sender's name: those past the most it tells another worker. That
   holds once the worker has heard this end a worker. One said while
   this end had yet to say its machine, or was held by its reach, is
-  said again whoever answers to its name: the end's next word says
-  which of them it is told. Lines said again go at most 200 between
-  two keeps, and the
+  not left out so, whoever answers to its name: the end's next word
+  says which of them it is told. Lines said again go at most 200
+  between two keeps, and the
   worker's log says how many went so. Each goes as it did the first
   time, and the worker judges it no more. This end judges it
   afresh, so one let go here at its two minutes is taken then. One
