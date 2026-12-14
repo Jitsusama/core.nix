@@ -115,7 +115,7 @@ impl<S: Read + Write> Session<S> {
         if size > FRAME {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "the accessory sent a frame longer than HAP allows",
+                "a frame said it was longer than HAP allows",
             ));
         }
         let mut frame = vec![0; size + TAG];
@@ -126,7 +126,7 @@ impl<S: Read + Write> Session<S> {
             opened(&self.keys.read, counted(self.heard), &length, &frame).ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
-                    "a frame from the accessory didn't open under the session's key",
+                    "a frame didn't open under the session's key",
                 )
             })?;
         self.heard += 1;

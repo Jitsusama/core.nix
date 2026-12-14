@@ -241,8 +241,8 @@ impl<S: Store> End<S> {
     /// only while it holds the word of the machine the stub names,
     /// and that machine's link stands, which a silent one does for
     /// three minutes, or dropped no longer ago than a stub stands
-    /// through ([`stubs`]), under a minute. So its stub is of a
-    /// machine the maker heard within four minutes, and the word
+    /// through ([`stubs`]), a little over two. So its stub is of a
+    /// machine the maker heard within six minutes, and the word
     /// held is of one this node has seen gone for ten: of the two
     /// the stub is the word that can still be so.
     ///

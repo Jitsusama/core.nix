@@ -108,7 +108,8 @@ impl Writers {
     /// stands, since a writer unread isn't one gone. True at the first
     /// such step since a sample read, for whoever says so to say it
     /// once.
-    pub fn unread(&mut self) -> bool {
+    #[must_use]
+    pub fn went_unread(&mut self) -> bool {
         !std::mem::replace(&mut self.unread, true)
     }
 
@@ -157,20 +158,42 @@ impl Writers {
 }
 
 /// Every process `proc` lists whose writes can be read, which for an
-/// account is its own and for root every one.
+/// account is its own and for root every one. A process whose files
+/// are refused is another account's, or one `/proc` is mounted to
+/// hide, and is left out as none of this guard's to sample; a `proc`
+/// that isn't there lists nobody.
 ///
 /// # Errors
 ///
-/// The stat that is there and wouldn't read, and why. Its process may
-/// run and write still, so a list without it would say it gone: its
-/// writes would leave the whole another writer is judged against, and
-/// whoever remembers a writer only while it lives would forget it.
+/// The listing, or the `stat` or `io` of a process that is there, that
+/// wouldn't read for any other reason, and why. Its process may run and
+/// write still, so a list without it would say it gone: its writes would
+/// leave the whole another writer is judged against, and whoever
+/// remembers a writer only while it lives would forget it. A listing
+/// that fails would say so of every writer at once.
 pub fn sample(proc: &Path) -> io::Result<Vec<Sample>> {
-    let Ok(entries) = fs::read_dir(proc) else {
-        return Ok(Vec::new());
-    };
+    match fs::read_dir(proc) {
+        Ok(entries) => sample_of(proc, entries),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(named(proc, &error)),
+    }
+}
+
+/// Every process among `entries`, what `proc` lists, as `sample` tells
+/// them. The listing is handed in so a case can cut one short, which
+/// no folder of files does on asking.
+///
+/// # Errors
+///
+/// As `sample` fails: an entry that won't list fails the whole, since
+/// every process listed after it would else read as gone at once.
+pub fn sample_of(
+    proc: &Path,
+    entries: impl Iterator<Item = io::Result<fs::DirEntry>>,
+) -> io::Result<Vec<Sample>> {
     let mut samples = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
+    for entry in entries {
+        let entry = entry.map_err(|error| named(proc, &error))?;
         let Some(pid) = entry
             .file_name()
             .to_str()
@@ -179,45 +202,88 @@ pub fn sample(proc: &Path) -> io::Result<Vec<Sample>> {
             continue;
         };
         let dir = entry.path();
-        let stat = dir.join("stat");
-        let said =
-            |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", stat.display()));
         // A process gone since it was listed is none to sample.
-        let Some(stat) = proc_files::told(stat.clone()).map_err(said)? else {
+        let Some(stat) = its(&dir, "stat")? else {
             continue;
         };
-        samples.extend(sampled(&dir, pid, &stat));
+        samples.extend(sampled(&dir, pid, &stat)?);
     }
     Ok(samples)
 }
 
-/// The process in `dir` as its `stat` tells it, or none where it is a
-/// kernel thread or a zombie, or what it wrote can't be read.
-fn sampled(dir: &Path, pid: u32, stat: &str) -> Option<Sample> {
-    let (name, fields) = stat_fields(stat)?;
-    let flags: u64 = fields.get(6)?.parse().ok()?;
-    if fields.first() == Some(&"Z") || flags & PF_KTHREAD != 0 {
-        return None;
+/// `error` as it is said of the file or folder at `path`.
+fn named(path: &Path, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+}
+
+/// What the file `name` in a process's folder `dir` tells, or none
+/// where the process is gone or the file is refused: a process of
+/// another account's, whose writes this guard neither reads nor
+/// freezes.
+fn its(dir: &Path, name: &str) -> io::Result<Option<String>> {
+    let path = dir.join(name);
+    match proc_files::told(path.clone()) {
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => Ok(None),
+        told => told.map_err(|error| named(&path, &error)),
     }
-    let io = fs::read_to_string(dir.join("io")).ok()?;
-    let written = io
-        .lines()
-        .find_map(|line| line.strip_prefix("write_bytes:")?.trim().parse().ok())?;
-    let cgroup = fs::read_to_string(dir.join("cgroup"))
-        .ok()
-        .and_then(|text| {
-            text.lines()
-                .find_map(|line| line.strip_prefix("0::").map(str::to_owned))
-        });
-    Some(Sample {
+}
+
+/// The process in `dir` as `told`, what its `stat` holds, tells it, or
+/// none where it is a kernel thread or a zombie, gone since its stat
+/// was read, or another account's, whose files are refused.
+fn sampled(dir: &Path, pid: u32, told: &str) -> io::Result<Option<Sample>> {
+    let Some((name, fields)) = stat_fields(told) else {
+        return Ok(None);
+    };
+    let field = |at: usize| fields.get(at).and_then(|field| field.parse::<u64>().ok());
+    let (Some(flags), Some(start), Some(parent)) = (field(6), field(19), field(1)) else {
+        return Ok(None);
+    };
+    let Ok(parent) = u32::try_from(parent) else {
+        return Ok(None);
+    };
+    if fields.first() == Some(&"Z") || flags & PF_KTHREAD != 0 {
+        return Ok(None);
+    }
+    let Some(io) = its(dir, "io")? else {
+        return Ok(None);
+    };
+    let wrote = |line: &str| line.strip_prefix("write_bytes:")?.trim().parse().ok();
+    let Some(written) = io.lines().find_map(wrote) else {
+        return Ok(None);
+    };
+    // A group is named in whatever bytes its maker chose, and is only
+    // asked whether it starts, ends or holds plain words: so it is
+    // read as its stat is, and a writer in a group of no text is
+    // frozen as any other.
+    //
+    // A group that won't read fails no sample, unlike what a process
+    // wrote: a process can nest its own group until the kernel refuses
+    // to tell a path that long, and would so end every freeze for as
+    // long as it lived. It is counted with no group known, which
+    // nothing freezes.
+    let cgroup = match proc_files::told(dir.join("cgroup")) {
+        Ok(None) => return Ok(None),
+        Ok(Some(told)) => told
+            .lines()
+            .find_map(|line| line.strip_prefix("0::").map(str::to_owned)),
+        Err(_) => None,
+    };
+    // A folder whose files just read tells its owner, unless its
+    // process ended since.
+    let Ok(folder) = fs::metadata(dir) else {
+        return Ok(None);
+    };
+    let uid = folder.uid();
+    Ok(Some(Sample {
         pid,
-        start: fields.get(19)?.parse().ok()?,
-        parent: fields.get(1)?.parse().ok()?,
-        uid: fs::metadata(dir).ok()?.uid(),
+        start,
+        parent,
+        uid,
         name: name.to_owned(),
         written,
         cgroup,
-    })
+    }))
 }
 
 /// A process and every process descended from it.

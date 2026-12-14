@@ -304,3 +304,62 @@ fn a_gateway_saying_no_ports_doesnt_hold() {
         "a gateway with no ports says nothing of its cables"
     );
 }
+
+#[test]
+fn a_game_console_is_one_by_eeros_word_or_steamos_name() {
+    let rows = [
+        (json!({"kind": "game_console"}), Role::GameConsole),
+        // An eero not knowing the Deck calls it generic, by SteamOS's name.
+        (
+            json!({"kind": "generic", "hostname": "steamdeck"}),
+            Role::GameConsole,
+        ),
+        (json!({"hostname": "SteamDeck-hall"}), Role::GameConsole),
+        (json!({"hostname": "steam"}), Role::Client),
+        (json!({"hostname": "my-steamdeck"}), Role::Client),
+        (json!({"kind": "phone", "hostname": "pixel"}), Role::Client),
+        (json!({}), Role::Client),
+    ];
+    for (client, role) in rows {
+        assert_eq!(client_roles(&client), [role], "{client} does otherwise");
+    }
+}
+
+#[test]
+fn only_game_consoles_off_the_network_are_kept_with_when_they_were_last_on() {
+    let mut record = laptop_record();
+    record["devices_off"] = json!([
+        {
+            "mac": "02:00:00:00:00:18", "name": "deck", "kind": "game_console",
+            "make": "Valve", "model": "Steam Deck",
+            "last_active": "2026-11-07T21:38:27.775Z"
+        },
+        {"mac": "02:00:00:00:00:19", "name": "phone", "kind": "phone"},
+        // Listed on and off between two of eero's reads, it's on.
+        {"mac": "02:00:00:00:00:01", "name": "laptop", "hostname": "steamdeck"},
+        // No address, no device.
+        {"name": "nameless", "kind": "game_console"},
+    ]);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    assert_eq!(
+        heard.offline,
+        [Offline {
+            id: "mac:02:00:00:00:00:18".into(),
+            name: "deck".into(),
+            roles: vec![Role::GameConsole],
+            source: NAME.into(),
+            vendor: Some("Valve".into()),
+            model: Some("Steam Deck".into()),
+            macs: vec!["02:00:00:00:00:18".into()],
+            since: Some(1_794_087_507),
+        }],
+        "what's kept off the network isn't the console alone, as eero last saw it"
+    );
+    assert!(
+        heard
+            .devices
+            .iter()
+            .all(|device| device.roles != [Role::GameConsole]),
+        "a device off the network was put on it"
+    );
+}

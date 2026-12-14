@@ -11,35 +11,38 @@ use std::collections::HashSet;
 use std::io;
 use std::time::Duration;
 
-/// How long a home node holds a worker's word that a session ended,
-/// or a Have of its that doesn't name one it had, before carrying it
-/// out, for the session's return ([`End::ending`]). Two measures size
-/// it, both of 4 December 2026. A worker's node that reads its own
-/// fenced session as ended says it again within a second: 170 returns
-/// in eleven minutes, the longest 670 ms. And a worker's node replaced
-/// as it runs has no session until each says its presence again, 12 to
-/// 14 s on: a session tries its socket again 1, 3, 7, 15 and 31 s
-/// after it went and every 30 s from then, and the socket was gone
-/// 6 s. So a node back within 15 s is covered however its word came:
-/// its sessions have said their presence again by 15 s after they
-/// went. One gone longer is covered only where its link dropped with
-/// it and it had said no end of the session before: the session is
-/// then first held by its next link's Have, the hold counts from
-/// there, and the sessions' next try is at most 16 s off for a node
-/// back within 31 s. An end the node said before its link dropped is
-/// counted from that word whatever links come, so it is covered for
-/// a node back within 15 s alone. Past those its sessions go at 20 s
-/// and come back at their next try, which the log says with the time
+/// How long a home node holds a worker's word that a session ended
+/// before carrying it out, for the session's return
+/// ([`End::ending`]). A worker's node that reads its own fenced
+/// session as ended says it again within a second: of 170 returns
+/// measured in eleven minutes, the longest took 670 ms. It is
+/// counted from that word, and a session that truly ended reads as
+/// living that much longer. One whose link drops inside it is left
+/// to the machine's watch, which carries it out at its time unless
+/// a link with the machine stands then: that link holds it from
+/// its Have, as one the Have left unnamed.
+pub(in crate::link) const ENDS_AFTER: Duration = Duration::from_secs(20);
+
+/// How long a home node holds a session a worker's Have left
+/// unnamed before carrying its end out ([`End::hold_unnamed`]). A
+/// worker's node replaced as it runs opens its next link naming
+/// none, and has no session until each says its presence again. A
+/// session tries its node's socket again 1, 3, 7, 15 and 31 s
+/// after it went and every 30 s from then, so its next try comes
+/// no more than 30 s after a node listens, and a minute is two
+/// whole turns of that wait. It is counted from the Have, not from
+/// when the link before dropped, so a node gone a while still has
+/// its sessions' next try inside it. One that says its presence
+/// later goes and comes back, which the log says with the time
 /// where the link that carried the end out also hears the return
 /// ([`End::returned`]); an end carried out with no link standing is
 /// said as it goes ([`settle_left`]), and its return is a new
-/// session's presence to the next link. And a session that truly
-/// ended reads as living that much longer. It is the least an end is
-/// held: one is carried out at the first look after, up to
-/// [`LOOK_EVERY`] and that look's length on.
+/// session's presence to the next link. A session that ended with
+/// its node stands that minute past the Have, out of reach all the
+/// while where its link dropped: only its presence clears that mark.
 ///
 /// [`settle_left`]: crate::link::presence::heard::left::settle_left
-pub(in crate::link) const ENDS_AFTER: Duration = Duration::from_secs(20);
+pub(in crate::link) const PRESENTS_WITHIN: Duration = Duration::from_secs(60);
 
 /// How long this end remembers an end it held and carried out, to say
 /// how long after it the session returned ([`End::ended`]): a return
@@ -77,6 +80,22 @@ impl HeldEnd {
             tries: 0,
             next: came,
             unnamed,
+        }
+    }
+
+    /// How long it is held from when it came: a session a Have
+    /// left unnamed has [`PRESENTS_WITHIN`] to say its presence,
+    /// and a worker's word that one ended is held [`ENDS_AFTER`].
+    /// Which of the two it is stays as it first came, so a word
+    /// that one a Have left unnamed ended moves nothing.
+    /// It is the least an end is held: one is carried out at the
+    /// first look after, up to [`LOOK_EVERY`] and that look's
+    /// length on.
+    pub(in crate::link) fn held_for(&self) -> Duration {
+        if self.unnamed {
+            PRESENTS_WITHIN
+        } else {
+            ENDS_AFTER
         }
     }
 }
@@ -275,19 +294,19 @@ impl<S: Store> End<S> {
         let Some(at) = (self.ended.iter()).position(|(ended, _)| ended == session) else {
             return;
         };
-        if let Some((_, came)) = self.ended.remove(at)
-            && came.elapsed() < RETURN_WATCHED
+        if let Some((_, held)) = self.ended.remove(at)
+            && held.came.elapsed() < RETURN_WATCHED
         {
-            let took = came.elapsed();
+            let took = held.came.elapsed();
             said!(
                 "{} said {} ended, or left it out of a Have, and said it again {} ms on, \
                  after its end was carried out, so it went and came back: {} ms past the \
-                 {} s an end is held",
+                 {} s its end was held",
                 self.other,
                 crate::declared::controls_escaped(session),
                 took.as_millis(),
-                took.saturating_sub(ENDS_AFTER).as_millis(),
-                ENDS_AFTER.as_secs()
+                took.saturating_sub(held.held_for()).as_millis(),
+                held.held_for().as_secs()
             );
         }
     }
@@ -326,8 +345,9 @@ impl<S: Store> End<S> {
         );
     }
 
-    /// Carries out each end held past [`ENDS_AFTER`] whose next try is
-    /// due, as it would have been as it came. One whose session has a
+    /// Carries out each end held as long as it is held for
+    /// ([`HeldEnd::held_for`]) whose next try is due, as it would
+    /// have been as it came. One whose session has a
     /// word waiting to be judged is left: that word, kept, is its
     /// return, and refused for good carries the end out
     /// ([`Self::put_unkept`]).
@@ -335,7 +355,7 @@ impl<S: Store> End<S> {
         let now = tokio::time::Instant::now();
         let due: Vec<String> = (self.ending.iter())
             .filter(|(session, held)| {
-                held.came.elapsed() >= ENDS_AFTER
+                held.came.elapsed() >= held.held_for()
                     && now >= held.next
                     && !self.unkept.contains_key(*session)
             })
@@ -368,12 +388,13 @@ impl<S: Store> End<S> {
                         held.tries + 1
                     );
                 }
-                (self.ended)
-                    .retain(|(ended, at)| ended != session && at.elapsed() < RETURN_WATCHED);
+                (self.ended).retain(|(ended, held)| {
+                    ended != session && held.came.elapsed() < RETURN_WATCHED
+                });
                 if self.ended.len() >= MOST_ENDED {
                     self.ended.pop_front();
                 }
-                self.ended.push_back((session.to_owned(), held.came));
+                self.ended.push_back((session.to_owned(), held));
                 if held.unnamed {
                     self.unnamed.went += 1;
                     self.unnamed_settled(0);

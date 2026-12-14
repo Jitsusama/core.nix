@@ -20,7 +20,7 @@ fn pinned_now() -> jiff::Timestamp {
 
 /// A node of the realm `work` on skiff, keeping its book in `dir`, that
 /// made `machine` for the agent QK4T7Z and named it a room.
-fn room_made(dir: &Path, machine: &str) -> (Shared<Memory>, Made) {
+fn machine_made(dir: &Path, machine: &str) -> (Shared<Memory>, Made) {
     let shared = made_for(dir, &[]);
     let mut made = made_by("/nowhere/lend", machine, a_day_out());
     made.asker = Some("QK4T7Z".to_owned());
@@ -91,7 +91,7 @@ fn world_tainted(machine: &facts::Machine) -> bool {
 #[tokio::test(start_paused = true)]
 async fn a_machine_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, made) = room_made(dir.path(), "tern");
+    let (shared, made) = machine_made(dir.path(), "tern");
     assert!(
         shared.kept_past_handover(&made)(),
         "a room's link keeps it as its first work hands over"
@@ -148,7 +148,7 @@ async fn a_machine_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_
 #[tokio::test(start_paused = true)]
 async fn a_machine_a_start_is_on_its_way_to_is_used() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _) = room_made(dir.path(), "tern");
+    let (shared, _) = machine_made(dir.path(), "tern");
     assert_eq!(
         shared.used("tern", pinned_now()),
         Use::Empty,
@@ -172,7 +172,7 @@ async fn a_machine_a_start_is_on_its_way_to_is_used() {
 #[tokio::test(start_paused = true)]
 async fn a_machine_holding_a_build_is_never_let_go_and_is_once_it_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, made) = room_made(dir.path(), "tern");
+    let (shared, made) = machine_made(dir.path(), "tern");
     holding(&shared, "tern", 1);
     let dial = shared.book_for(&made);
     let keeping = shared.keeping(&made);
@@ -201,7 +201,7 @@ async fn a_machine_holding_a_build_is_never_let_go_and_is_once_it_ends() {
 #[tokio::test(start_paused = true)]
 async fn a_machine_a_run_was_handed_on_to_is_used_till_it_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _) = room_made(dir.path(), "tern");
+    let (shared, _) = machine_made(dir.path(), "tern");
     let running = shared.demand.running_on("tern");
     let beside = shared.demand.running_on("tern");
     assert_eq!(
@@ -226,7 +226,7 @@ async fn a_machine_a_run_was_handed_on_to_is_used_till_it_ends() {
 #[tokio::test(start_paused = true)]
 async fn a_machine_whose_node_hasnt_said_what_it_holds_is_used() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _) = room_made(dir.path(), "tern");
+    let (shared, _) = machine_made(dir.path(), "tern");
     shared
         .store
         .put_machine(&claiming("tern", &[]))
@@ -243,7 +243,7 @@ async fn a_machine_whose_node_hasnt_said_what_it_holds_is_used() {
 #[tokio::test(start_paused = true)]
 async fn a_machine_used_only_by_sessions_ended_parked_idle_or_out_of_reach_is_empty() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _) = room_made(dir.path(), "tern");
+    let (shared, _) = machine_made(dir.path(), "tern");
     let gone = vec![
         session_on("TERNA1", "tern", "ended", Some("h1")),
         session_on("TERNA2", "tern", "unreachable", None),

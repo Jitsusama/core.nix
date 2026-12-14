@@ -1209,12 +1209,30 @@ or launchd, and [`home.nix`][2] the account's.
   UTF-8 is read with one U+FFFD for each character cut short, as a
   name the kernel cut inside one ends, and for each byte that begins
   none, where reading it as text left its process unseen, never named
-  and never frozen. One
-  whose control group isn't text is counted and named with its group
-  unknown, and so is never frozen. A step that can't read a stat that
-  is there takes nobody for gone, since its process may write still:
-  who was seen stands, none is frozen at that step, and the guard
-  says so once until a sample reads. A freeze
+  and never frozen. Its
+  control group is read the same way, since the guard only asks a
+  group whether it starts, ends or holds plain words, so a writer in a
+  group that isn't text is frozen as any other. A step that can't list
+  who runs, or can't read a file that is there of one that does (its
+  stat or what it wrote), takes nobody for gone, since its
+  process may write still: who was seen stands, none is frozen at that
+  step, and the guard says so once, as a warning, until a sample
+  reads; the look for what a freeze left behind says its own failure
+  once, as a warning, until who runs reads again at a look or at a
+  step's sample, whatever file fails meanwhile, since with descriptors
+  short that is another at each look. A group that won't read fails no
+  sample: a process can nest its own group until the kernel refuses
+  to tell a path that long, and would so end every freeze while it
+  lived, so it is counted with no group known, which nothing
+  freezes. A process whose stat or writes are refused is another
+  account's, or one `/proc` is mounted to hide, and is left out as none
+  of this guard's to sample. Known and left: a process of the account's
+  own that makes itself undumpable refuses its files as another
+  account's does, which is routine, so failing a sample for it would
+  end every freeze: it is never named or frozen, one the guard
+  remembered is forgotten as one gone, and what it writes is
+  outside the whole another writer is judged against, so a lesser
+  writer can be judged to have written more than half. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard

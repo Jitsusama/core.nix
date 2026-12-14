@@ -174,6 +174,16 @@ fn an_answer_that_isnt_http_is_a_broken_connection_not_a_refusal() {
         b"HTTP/1.1 99999\r\n\r\n".to_vec(),
         b"ICY 200 OK\r\n\r\n".to_vec(),
         b"EVENT/1.0 200 OK\r\n\r\n".to_vec(),
+        // A version without its number, a line opening blank, HTTP in
+        // lower case, and a status after a lone CR or LF, which ends a
+        // line to some readers, are no status line either.
+        b"HTTP/ 200\r\n\r\n".to_vec(),
+        b"HTTP/x 200\r\n\r\n".to_vec(),
+        b" HTTP/1.1 200 OK\r\n\r\n".to_vec(),
+        b"http/1.1 200 OK\r\n\r\n".to_vec(),
+        b"HTTP/1.1\n200\r\n\r\n".to_vec(),
+        b"HTTP/1.1\r200\r\n\r\n".to_vec(),
+        b"HTTP/1.1\x0c200\r\n\r\n".to_vec(),
     ] {
         let shown = String::from_utf8_lossy(&answer).into_owned();
         let mut stream = Scripted {
@@ -308,17 +318,48 @@ fn pair_goes_on_only_where_the_advert_says_it_takes_a_pairing_and_says_why_not_a
         !why.contains("another HomeKit home"),
         "an advert closed to pairing names a home as all that could hold it: {why:?}"
     );
-    // Flags that aren't there say so at every ask, so asking again won't
-    // help; a TXT that never came may come at the next.
-    let unsaid = open("hall", Pairable::Unsaid).expect_err("refused");
-    assert_eq!(
-        (unsaid.exit, unsaid.what.as_str()),
+    // Flags that aren't there, or aren't a byte in digits, say so at
+    // every ask, so asking again won't help; a TXT that never came may
+    // come at the next.
+    for (said, because) in [
         (
-            Exit::Refused,
-            "hall's advert doesn't say whether it takes a pairing"
+            Pairable::Unsaid,
+            "its TXT carries no status flags, which a HomeKit accessory's does",
         ),
-        "an advert without flags is said otherwise"
-    );
+        (
+            Pairable::Unread,
+            "its status flags aren't a number from 0 to 255 written in digits",
+        ),
+    ] {
+        let refused = open("hall", said).expect_err("refused");
+        assert_eq!(
+            (
+                refused.exit,
+                refused.what.as_str(),
+                refused.why.as_deref().unwrap_or_default()
+            ),
+            (
+                Exit::Refused,
+                "hall's advert doesn't say whether it takes a pairing",
+                because
+            ),
+            "an advert read as {said:?} is said otherwise"
+        );
+    }
+    // Each is the advert's word, never hedged as what answered, which
+    // HAP's errors are.
+    for said in [
+        Pairable::Closed,
+        Pairable::Unsaid,
+        Pairable::Unread,
+        Pairable::Untold,
+    ] {
+        let why = open("hall", said).expect_err("not open").to_string();
+        assert!(
+            !why.contains("what answered"),
+            "an advert {said:?} is said as what answered: {why:?}"
+        );
+    }
     let untold = open("hall", Pairable::Untold).expect_err("put off");
     assert_eq!(
         (
@@ -329,7 +370,7 @@ fn pair_goes_on_only_where_the_advert_says_it_takes_a_pairing_and_says_why_not_a
         (
             Exit::TryAgain,
             "hall's advert didn't say whether it takes a pairing now",
-            "its TXT didn't come in the two seconds it was given; if it keeps on, \
+            "its TXT didn't come though net asked for it; if it keeps on, \
              restarting the accessory has it advertise afresh"
         ),
         "an advert whose TXT never came is said otherwise, or without a way out"

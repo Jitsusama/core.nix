@@ -19,6 +19,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import QtQuick
+import "NoticeLine.js" as Line
 import "When.js" as When
 
 Scope {
@@ -87,11 +88,26 @@ Scope {
         }
         Notices.rest(notification.id);
         Report.say(`rests ${notification.summary}`);
-        // Counting this one, which the daemon has yet to say rests.
+        root.spare(notification);
+    }
+
+    // Closes the oldest resting past `rests` of them, counting this one,
+    // which the daemon has yet to say rests, so no program is asked to hold
+    // its notices for ever: as one's time is up, and as one held from the
+    // screen comes, which rests from the start and on a machine that draws
+    // no card is every one. Which go is NoticeLine.js's spared: never a
+    // critical one unread, nor a piece's own.
+    function spare(notification) {
         const resting = tracked
-            .filter(one => one.id in Notices.resting || one.id === notification.id)
-            .sort((a, b) => root.arrivedAt(a.id) - root.arrivedAt(b.id));
-        for (const oldest of resting.slice(0, Math.max(0, resting.length - root.rests)))
+            .filter(one => one.id in Notices.resting || one.id === notification.id);
+        const closing = Line.spared(resting.map(one => ({
+            id: one.id,
+            at: root.arrivedAt(one.id),
+            critical: one.urgency === NotificationUrgency.Critical,
+            read: Notices.made[one.id]?.read === true,
+            arrival: one.hints?.["x-arrival"] !== undefined
+        })), root.rests);
+        for (const oldest of resting.filter(one => closing.includes(one.id)))
             oldest.expire();
     }
 
@@ -195,6 +211,8 @@ Scope {
 
         function onCame(notification, notice) {
             Report.say(`${notice.held ? "held" : "shows card"} ${notification.summary}`);
+            if (notice.held)
+                root.spare(notification);
             root.launcher?.ledCame();
         }
     }
@@ -219,15 +237,17 @@ Scope {
     }
 
     // One said again in place that tells something new comes back on screen, as one arriving
-    // would, unless notices are held and it isn't urgent, when it keeps resting. Arrivals
-    // asks for it through Notices, and the daemon says it was raised.
+    // would, unless notices are held and it isn't urgent, when it keeps resting, or the
+    // machine draws no card, when it's unread again where it rests and what it tells lies
+    // as a letter (Margin.qml). Arrivals asks for it through Notices, and the daemon says it
+    // was raised.
     Connections {
         target: Notices
 
         function onRaisedChanged() {
             const id = Notices.raised?.id;
             const notification = root.tracked.find(one => one.id === id);
-            if (!notification
+            if (!notification || !Options.notices.cards
                 || Quiet.on && notification.urgency !== NotificationUrgency.Critical)
                 return;
             Notices.wake(id);

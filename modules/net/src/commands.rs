@@ -97,7 +97,7 @@ fn pair() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,
-        "the code isn't its own, it's paired elsewhere, or it takes no more tries",
+        "the code isn't its own, it's paired or out of tries, or its advert won't say",
     )
     .exit(
         Exit::Unavailable,

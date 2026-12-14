@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::stand_in::Does;
-use super::{PATIENCE, away, back, own_page, served, stands, watch};
+use super::{PATIENCE, ask, away, back, own_page, served, stands, told, watch};
 
 /// How long after the server could first ask a watch, in milliseconds,
 /// the stand-in may be done with it for its hang-up to reach the server
@@ -14,6 +14,37 @@ use super::{PATIENCE, away, back, own_page, served, stands, watch};
 /// the same outage's: the watch comes live on the stand-in's answer, no
 /// sooner than the server asked.
 const SAME_OUTAGE: u64 = 10_000;
+
+#[test]
+fn a_page_joining_the_outage_of_a_daemon_that_had_answered_is_told_what_it_holds() {
+    let served = served("rejoined");
+    let _daemon = back(&served, &[Does::AnswersOnce]);
+    let mut page = own_page(&served, "away");
+    watch(&mut page, "machine");
+    let mut live = false;
+    loop {
+        let stood = stands(&mut page);
+        assert!(
+            !stood.is_null(),
+            "a daemon that answers and then fails never told its page of both"
+        );
+        if live && stood["state"] == "broken" {
+            break;
+        }
+        live = live || stood["state"] == "live";
+    }
+    let mut later = own_page(&served, "away");
+    ask(
+        &mut later,
+        &json!({"id": 2, "ask": "watch", "kind": "machine"}),
+    );
+    let first = told(&mut later);
+    assert!(
+        first["records"].is_array(),
+        "a page joining a watch whose daemon had answered was first told {first}, not what \
+         the watch holds"
+    );
+}
 
 #[test]
 fn a_daemon_that_answers_and_fails_again_is_said_broken_since_its_first_break() {

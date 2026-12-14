@@ -2,14 +2,16 @@
 //! (modules/eero/home-network.json), read from its file so eero's cloud
 //! keeps one reader. Each node is one device, a router and an access point
 //! when it's the gateway and an access point otherwise; each device on
-//! them is a client; each backhaul and each client's join is a link. The
-//! whole of what eero says of each stays under `detail.eero`.
+//! them is a client, or a game console where eero says so; each backhaul
+//! and each client's join is a link. A game console eero lists as off is
+//! kept apart, with when it was last on. The whole of what eero says of
+//! each device on the network stays under `detail.eero`.
 
 use serde_json::{Map, Value};
 
 use crate::model::{
-    Carried, Device, End, Hour, Internet, Link, LinkState, Medium, Port, PortKind, Radio, Role,
-    Source, SourceState, Speed,
+    Carried, Device, End, Hour, Internet, Link, LinkState, Medium, Offline, Port, PortKind, Radio,
+    Role, Source, SourceState, Speed,
 };
 use crate::time;
 
@@ -18,12 +20,14 @@ pub const NAME: &str = "eero";
 
 /// What the record says of the home network: its nodes and the devices on
 /// them, and the links between them, including the gateway's cable to the
-/// modem when the record says it has one.
+/// modem when the record says it has one; and the game consoles it lists
+/// as off the network.
 pub struct Read {
     pub source: Source,
     pub devices: Vec<Device>,
     pub links: Vec<Link>,
     pub internet: Option<Internet>,
+    pub offline: Vec<Offline>,
 }
 
 /// How long a record that says eero is answering may go unwritten before
@@ -62,6 +66,7 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
                 devices: Vec::new(),
                 links: Vec::new(),
                 internet: None,
+                offline: Vec::new(),
             };
         }
     };
@@ -93,12 +98,79 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
         devices.push(client_device(client, read_at));
         links.extend(join(client, &nodes));
     }
+    // One on the network isn't also off it, should eero list it in both
+    // between two of its reads.
+    let mut offline = offline(&record);
+    offline.retain(|off| devices.iter().all(|device| device.id != off.id));
     Read {
         source,
         devices,
         links,
         internet: internet(&record),
+        offline,
     }
+}
+
+/// The game consoles eero lists as off the network, each with when eero
+/// last saw it on; a device off that only joins, as a phone gone out, is
+/// left out.
+fn offline(record: &Value) -> Vec<Offline> {
+    list(record, "devices_off")
+        .into_iter()
+        .filter_map(|device| {
+            let roles = client_roles(device);
+            if roles == [Role::Client] {
+                return None;
+            }
+            let mac = text(device, "mac")?;
+            Some(Offline {
+                id: format!("mac:{mac}"),
+                name: client_name(device, mac).into(),
+                roles,
+                source: NAME.into(),
+                vendor: client_vendor(device),
+                model: text(device, "model").map(Into::into),
+                macs: vec![mac.into()],
+                since: text(device, "last_active").and_then(time::parse),
+            })
+        })
+        .collect()
+}
+
+/// What a client does, by eero's word for its kind: a game console where
+/// eero says so, or where it goes by the name a Deck gives itself, `steamdeck`,
+/// which an eero not knowing the Deck calls generic; otherwise it only
+/// joins.
+fn client_roles(client: &Value) -> Vec<Role> {
+    let steam_os = text(client, "hostname")
+        .and_then(|name| name.get(..STEAM_OS.len()))
+        .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_OS));
+    if text(client, "kind") == Some("game_console") || steam_os {
+        vec![Role::GameConsole]
+    } else {
+        vec![Role::Client]
+    }
+}
+
+/// The name a Steam Deck gives itself, before any suffix it's given.
+const STEAM_OS: &str = "steamdeck";
+
+/// A client's name: the one Joel gave it in eero's app, else its own,
+/// else its host name, else its address.
+fn client_name<'a>(client: &'a Value, mac: &'a str) -> &'a str {
+    ["nickname", "name", "hostname"]
+        .into_iter()
+        .find_map(|key| text(client, key))
+        .unwrap_or(mac)
+}
+
+/// A client's maker, as its address's registry names it, else as eero
+/// knows the device.
+fn client_vendor(client: &Value) -> Option<String> {
+    ["manufacturer", "make"]
+        .into_iter()
+        .find_map(|key| text(client, key))
+        .map(Into::into)
 }
 
 /// The internet, from the record's block of that name: the provider eero
@@ -405,21 +477,15 @@ fn wan(node: &Value) -> Option<Link> {
 
 fn client_device(client: &Value, read_at: Option<u64>) -> Device {
     let mac = text(client, "mac").unwrap_or("?");
-    let name = ["nickname", "name", "hostname"]
-        .into_iter()
-        .find_map(|key| text(client, key))
-        .unwrap_or(mac);
+    let name = client_name(client, mac);
     let wifi = client.get("ethernet").and_then(Value::as_bool) != Some(true);
     Device {
         id: format!("mac:{mac}"),
         name: name.into(),
-        roles: vec![Role::Client],
+        roles: client_roles(client),
         source: NAME.into(),
         read_at,
-        vendor: ["manufacturer", "make"]
-            .into_iter()
-            .find_map(|key| text(client, key))
-            .map(Into::into),
+        vendor: client_vendor(client),
         model: text(client, "model").map(Into::into),
         hardware: None,
         firmware: None,

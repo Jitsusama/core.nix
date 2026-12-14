@@ -43,6 +43,7 @@
   "ForYouHolds.qml" = [
     "Hearing.js"
     "launcher/ForYouAsks.js"
+    "launcher/ForYouCells.js"
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
@@ -544,5 +545,8 @@
     "pieces/AwayMark.js"
     "pieces/Drawers.js"
   ];
-  "pieces/Waiting.qml" = [ "pieces/Drawers.js" ];
+  "pieces/Waiting.qml" = [
+    "launcher/Lately.js"
+    "pieces/Drawers.js"
+  ];
 }

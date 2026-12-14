@@ -390,7 +390,7 @@ async fn every_other_word_waits_until_its_node_has_read_its_store() {
 #[tokio::test]
 async fn a_read_that_ended_badly_holds_no_ask_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = skiff_a_room_beside(dir.path(), None, &[]);
+    let shared = skiff_a_machine_beside(dir.path(), None, &[]);
     let path = dir.path().join("node").join("work.sock");
     let socket = bind(&path).expect("it binds");
     let lost = tokio::spawn(std::future::pending::<()>());

@@ -1,5 +1,6 @@
-//! Who asked, for an ask only the shell may make: Start New Work, which
-//! begins new work as Joel (sprout.rs). The agents daemon's socket takes
+//! Who asked, for an ask only the shell may make, and for the one a
+//! portal may make too: Start New Work, which begins new work as Joel
+//! (sprout.rs). The agents daemon's socket takes
 //! any process of Joel's account, an agent's command among them, and the
 //! node judges the daemon as Joel, so a sprout an agent could ask here
 //! would start work with more than the agent's own reach. The kernel
@@ -14,9 +15,43 @@
 //! The shell in turn starts new work only from Joel's own Return, never
 //! a walk from outside (Agents.qml's sprout).
 //!
+//! A portal is the person's own window on a session, and starts new work
+//! at their `:Sprout`. It runs under no unit of its own: its terminal
+//! puts each window's program in a scope named for the terminal's pid
+//! and the window. One the person typed lives in a terminal of the
+//! account's app slice; one the shell opened for them, at a key or as
+//! the machine came up, in the sessions' terminal, a unit of the agents'
+//! slice, whose other windows each hold a session and what that runs in
+//! place, as a terminal an agent started holds an agent's. So a portal
+//! is taken by where it lives: a window of the app slice, or one of the
+//! sessions' terminal's own, that unit's main process as its manager
+//! names it, where the portal is that terminal's own child, the program
+//! its window was opened to run: what a session starts there is no child
+//! of the terminal's, and the session itself is one, told from a portal
+//! by its program alone.
+//! And by its program, a file of the store by the portal's name
+//! ([`portals`]). It replaces itself in place when a newer one is
+//! installed, the same process in the same scope. One the person typed
+//! that the sorter of busy work (the slices' jobs-sorter) has moved out
+//! of its window is refused from then on, and asks by its own road. So
+//! is one typed in a shell the person opened from a session's window,
+//! which the daemon can't tell from a shell a session opened there.
+//!
 //! What this holds to: a fenced command can't move itself out of its own
 //! cgroup, but an unfenced process of Joel's could write itself into the
 //! shell's, as any process of his may steer his sessions here already.
+//! A portal's proof holds to less: a scope's name is its starter's to
+//! choose, the store takes a build of any account's, a file named as
+//! the portal is among them, and the program is read as the ask is
+//! judged, so a process that asked and then became the portal passes.
+//! With nothing forged, an unfenced process can have a real portal
+//! opened and typed into for it, by the compositor or by the sessions'
+//! terminal's own socket, which opens a window and types into any. And
+//! a session the person runs in a terminal of their own shares its
+//! window with what it starts there, the portal's name the one line
+//! between them.
+//! Either proof is a fence against habit and mistakes, as the node's own
+//! of this daemon is (mycelium's declared.rs), and no boundary.
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
 //! the pidfd for more than this does.
 
@@ -33,8 +68,50 @@ const SHELL_PROGRAMS: [&str; 2] = [".quickshell-wrapped", "quickshell"];
 /// The shell's unit, whose main process alone may ask.
 const SHELL_UNIT: &str = "quickshell.service";
 
+/// The unit of the terminal the shell opens each session's window in: a
+/// window it opened to run a portal is the person's as one of their own
+/// terminal's is, and its others are sessions'.
+const SESSIONS_TERMINAL: &str = "sessions-kitty.service";
+
 /// What a refusal says, whichever check refused.
 pub const REFUSED: &str = "only the launcher starts new work here";
+
+/// The surface a sprout the shell asked comes from, as the node is told
+/// it. What the word says is that the shell's own process asked this
+/// daemon, which is what [`the_shell`] proves of its peer, and the node
+/// keeps it only where it proves the asker is this daemon, in the unit
+/// and of the program the machine declares for it (mycelium's
+/// declared.rs). It says nothing an asker's own line says. Whether the
+/// ask was the person's own Return is the shell's to hold (the launcher's
+/// Sprouting.js refuses a walk from outside), and a start the shell's
+/// talk line or a link's offer began is the shell's as well.
+pub const LAUNCHER: &str = "launcher";
+
+/// The surface a sprout a portal asked comes from: what the word says is
+/// that a portal's program, in a terminal window of the person's own,
+/// asked this daemon ([`a_portal`]), and no more than [`LAUNCHER`] does it
+/// say that the words were theirs.
+pub const PORTAL: &str = "portal";
+
+/// The names the portal's program goes by, the one it has and the one
+/// it is to take.
+const PORTAL_PROGRAMS: [&str; 2] = ["portal", "ostiole"];
+
+/// Where a program of the store lives, which holds what was built and
+/// nothing a program wrote in place.
+const STORE: &str = "/nix/store/";
+
+/// What a sprout's refusal says where what asked is neither surface.
+pub const UNPROVED: &str = "new work starts here only for the launcher and for a portal in a \
+     terminal window of the person's own, and what asked is neither, so nothing was started: \
+     `mycelium sprout` starts it as whoever runs it";
+
+/// What a sprout's refusal says where a portal asked and wasn't shown to
+/// be in such a window, so its journal says which half of the proof
+/// failed: the daemon's failing to show it, and not where the portal is.
+pub const UNWINDOWED: &str = "new work starts here for a portal only in a terminal window of \
+     the person's own, and this portal couldn't be shown to be in one, so nothing was \
+     started: `mycelium sprout` starts it as whoever runs it";
 
 /// `SO_PEERPIDFD` (Linux 6.5), the same on every architecture the
 /// machines run, which the libc crate names only in its newer layout.
@@ -48,12 +125,115 @@ const SO_PEERPIDFD: libc::c_int = 77;
 /// Why: it isn't the shell's, it ended before its cgroup could be known
 /// to be its own, or the kernel names no peer by pidfd.
 pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
+    proved(stream, |seen, uid| {
+        let shell = takes(seen, uid, || main_pid_of(SHELL_UNIT))?;
+        Ok(shell.then_some(()).ok_or(REFUSED))
+    })
+}
+
+/// Whether the process at the other end of `stream` is a portal in a
+/// terminal window of the person's own, or why it can't be taken for
+/// one, in words its asker is told.
+///
+/// # Errors
+///
+/// Why, as [`the_shell`] says it, a portal's refusal being one of
+/// [`portal_or_why`]'s.
+pub fn a_portal(stream: &UnixStream) -> Result<(), String> {
+    proved(stream, |seen, uid| {
+        portal_or_why(seen, uid, || main_pid_of(SESSIONS_TERMINAL))
+    })
+}
+
+/// Whether `seen` is a portal in a window of the person's ([`portals`]),
+/// or what a sprout's refusal says of it: the shell's own words where
+/// it is the shell's program in the shell's unit, as a shell not yet
+/// that unit's main process is; that it couldn't be shown to be in such
+/// a window where it is the portal's program; and else that it is
+/// neither surface.
+///
+/// # Errors
+///
+/// What `sessions_terminal` gave when the manager couldn't be asked.
+pub fn portal_or_why(
+    seen: &Seen,
+    uid: u32,
+    sessions_terminal: impl FnOnce() -> io::Result<u32>,
+) -> io::Result<Result<(), &'static str>> {
+    if portals(seen, uid, sessions_terminal)? {
+        return Ok(Ok(()));
+    }
+    Ok(Err(
+        if of_the_shell(&seen.cgroup, uid) && the_shells_program(&seen.exe) {
+            REFUSED
+        } else if the_portals_program(&seen.exe) {
+            UNWINDOWED
+        } else {
+            UNPROVED
+        },
+    ))
+}
+
+/// Whether `seen` is a portal in a window of the person's under account
+/// `uid`: the portal's program, in a window of a terminal of the app
+/// slice, or the sessions' terminal's own child in one of its windows,
+/// which `sessions_terminal` asks the manager for only once the rest
+/// holds.
+///
+/// # Errors
+///
+/// What `sessions_terminal` gave when the manager couldn't be asked.
+pub fn portals(
+    seen: &Seen,
+    uid: u32,
+    sessions_terminal: impl FnOnce() -> io::Result<u32>,
+) -> io::Result<bool> {
+    if !the_portals_program(&seen.exe) {
+        return Ok(false);
+    }
+    match window_of(&seen.cgroup, uid) {
+        Some(Window::Own) => Ok(true),
+        // What a session in such a window starts is no child of the
+        // terminal's; the session is one, and isn't the portal's program.
+        // 0 where the unit has no main process, which no terminal's pid is.
+        Some(Window::Agents(terminal)) => {
+            Ok(terminal != 0 && seen.parent == terminal && sessions_terminal()? == terminal)
+        }
+        None => Ok(false),
+    }
+}
+
+/// The surface the process at the other end of `stream` asks from:
+/// the launcher where `shell`, what [`the_shell`] made of it, took it
+/// for the shell, and else a portal where it is one.
+///
+/// # Errors
+///
+/// Why it is neither, as [`a_portal`] says it; and where `shell` says
+/// more than that it isn't the shell, as that the manager couldn't be
+/// asked, what `shell` says, which a launcher refused so is told.
+pub fn surface(shell: Result<(), String>, stream: &UnixStream) -> Result<&'static str, String> {
+    match shell {
+        Ok(()) => Ok(LAUNCHER),
+        Err(untold) => a_portal(stream)
+            .map(|()| PORTAL)
+            .map_err(|neither| if untold == REFUSED { neither } else { untold }),
+    }
+}
+
+/// Whether `judge` takes the process at the other end of `stream`, by
+/// what the kernel says of it and this daemon's account, or why not:
+/// what `judge` says of it where it judged it another's.
+fn proved(
+    stream: &UnixStream,
+    judge: impl FnOnce(&Seen, u32) -> io::Result<Result<(), &'static str>>,
+) -> Result<(), String> {
     let untold = |why: io::Error| format!("who asked can't be told: {why}");
     let (pidfd, seen) = peer_of(stream).map_err(untold)?;
     // SAFETY: getuid has no failure and touches no memory.
     let uid = unsafe { libc::getuid() };
-    if !takes(&seen, uid, shells_main_pid).map_err(untold)? {
-        return Err(REFUSED.to_owned());
+    if let Err(refusal) = judge(&seen, uid).map_err(untold)? {
+        return Err(refusal.to_owned());
     }
     // Read last, so a pid taken again since any read above can't answer.
     if alive(&pidfd) {
@@ -68,6 +248,9 @@ pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
 pub struct Seen {
     /// Its pid, as its pidfd names it.
     pub pid: u32,
+    /// What started it, or took it in once that ended, as
+    /// `/proc/<pid>/status` names it.
+    pub parent: u32,
     /// Its `/proc/<pid>/cgroup`.
     pub cgroup: String,
     /// Where its `/proc/<pid>/exe` points.
@@ -93,27 +276,21 @@ pub fn takes(
     Ok(main_pid()? == seen.pid)
 }
 
-/// The shell's unit's main process, as this account's manager says it.
-fn shells_main_pid() -> io::Result<u32> {
+/// The main process of this account's `unit`, as its manager says it.
+fn main_pid_of(unit: &str) -> io::Result<u32> {
     let said = Command::new("systemctl")
-        .args([
-            "--user",
-            "show",
-            "--property=MainPID",
-            "--value",
-            SHELL_UNIT,
-        ])
+        .args(["--user", "show", "--property=MainPID", "--value", unit])
         .output()?;
     if !said.status.success() {
         return Err(io::Error::other(format!(
-            "systemd couldn't say the shell's main process: {}",
+            "systemd couldn't say the main process of {unit}: {}",
             String::from_utf8_lossy(&said.stderr).trim()
         )));
     }
     String::from_utf8_lossy(&said.stdout)
         .trim()
         .parse()
-        .map_err(|_| io::Error::other("systemd named no main process for the shell"))
+        .map_err(|_| io::Error::other(format!("systemd named no main process for {unit}")))
 }
 
 /// Whether `exe`, as `/proc/<pid>/exe` points, is quickshell's own
@@ -148,8 +325,71 @@ pub fn of_the_shell(cgroup: &str, uid: u32) -> bool {
     }
 }
 
+/// Whether `exe`, as `/proc/<pid>/exe` points, is the portal's
+/// program by its name: a file of the store by one of its names, in a
+/// package's `bin`, so no copy written into a home or a build folder
+/// passes for it, though a build of the account's own by that name does.
+pub fn the_portals_program(exe: &str) -> bool {
+    let Some(steps) = exe.strip_prefix(STORE) else {
+        return false;
+    };
+    match steps.split('/').collect::<Vec<_>>().as_slice() {
+        [package, "bin", name] => !package.is_empty() && PORTAL_PROGRAMS.contains(name),
+        _ => false,
+    }
+}
+
+/// Which terminal a window's scope is of.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Window {
+    /// One of the account's app slice, where the person's own run.
+    Own,
+    /// One of the agents' slice, by the pid its scope names: the
+    /// sessions' terminal's where that is its main process, and else one
+    /// an agent started.
+    Agents(u32),
+}
+
+/// The window `cgroup`, as `/proc/<pid>/cgroup` says it, is under
+/// account `uid`, none where it is no window's: its unified line, that
+/// account's manager's app or agents' slice and in it a scope named as
+/// the terminal names a window's, never a unit inside one. The name is
+/// its starter's to choose, so it says where a portal was put and not
+/// who put it there.
+pub fn window_of(cgroup: &str, uid: u32) -> Option<Window> {
+    let path = cgroup.lines().find_map(|line| line.strip_prefix("0::"))?;
+    let steps: Vec<&str> = path.split('/').collect();
+    let ["", "user.slice", account, manager, slice, scope] = steps.as_slice() else {
+        return None;
+    };
+    if *account != format!("user-{uid}.slice") || *manager != format!("user@{uid}.service") {
+        return None;
+    }
+    let terminal = terminal_of(scope)?;
+    match *slice {
+        "app.slice" => Some(Window::Own),
+        "agents.slice" => Some(Window::Agents(terminal)),
+        _ => None,
+    }
+}
+
+/// The terminal's pid in `scope`, where that is the name the terminal
+/// gives a window's scope: `kitty-`, its pid, `-`, the window's count
+/// and `.scope`, each number digits alone.
+fn terminal_of(scope: &str) -> Option<u32> {
+    let digits =
+        |number: &str| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
+    let (pid, count) = scope
+        .strip_prefix("kitty-")
+        .and_then(|rest| rest.strip_suffix(".scope"))
+        .and_then(|numbers| numbers.split_once('-'))?;
+    (digits(pid) && digits(count))
+        .then(|| pid.parse().ok())
+        .flatten()
+}
+
 /// The pidfd of the process at the other end of `stream`, and its pid,
-/// cgroup and program, read through that pid: `alive` on the pidfd after
+/// parent, cgroup and program, read through that pid: `alive` on the pidfd after
 /// they're judged says whether they were its own.
 fn peer_of(stream: &UnixStream) -> io::Result<(OwnedFd, Seen)> {
     let mut fd: libc::c_int = -1;
@@ -191,11 +431,29 @@ fn peer_of(stream: &UnixStream) -> io::Result<(OwnedFd, Seen)> {
         .and_then(|pid| pid.trim().parse::<u32>().ok())
         .filter(|pid| *pid > 0)
         .ok_or_else(gone)?;
+    let parent = parent_in(&std::fs::read_to_string(format!("/proc/{pid}/status"))?)
+        .ok_or_else(|| io::Error::other("the kernel named no parent for the process asking"))?;
     let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))?;
     let exe = std::fs::read_link(format!("/proc/{pid}/exe"))?
         .to_string_lossy()
         .into_owned();
-    Ok((pidfd, Seen { pid, cgroup, exe }))
+    let seen = Seen {
+        pid,
+        parent,
+        cgroup,
+        exe,
+    };
+    Ok((pidfd, seen))
+}
+
+/// The parent's pid in `status`, as `/proc/<pid>/status` reads: its
+/// `PPid` line, the first that opens so, since the kernel writes the
+/// process's name above it with any line break in it escaped.
+fn parent_in(status: &str) -> Option<u32> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("PPid:"))
+        .and_then(|parent| parent.trim().parse().ok())
 }
 
 /// Whether the process a pidfd stands for still runs: its pidfd reads
@@ -216,128 +474,4 @@ fn gone() -> io::Error {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const SESSION: &str = "0::/user.slice/user-1000.slice/user@1000.service/session.slice";
-
-    #[test]
-    fn only_the_shells_own_unit_is_the_shell() {
-        assert!(
-            of_the_shell(&format!("{SESSION}/quickshell.service\n"), 1000),
-            "the shell's unit"
-        );
-        assert!(
-            !of_the_shell(&format!("{SESSION}/quickshell.service\n"), 1001),
-            "the shell's unit under another account"
-        );
-        for other in [
-            "0::/user.slice/user-1000.slice/user@1000.service/app.slice/pi-host.service\n"
-                .to_owned(),
-            format!("{SESSION}/quickshell.service/fenced.scope\n"),
-            format!("{SESSION}/not-quickshell.service\n"),
-            format!("{SESSION}/quickshell.service.d\n"),
-            "0::/user.slice/user-1000.slice/user@1000.service/app.slice/quickshell.service\n"
-                .to_owned(),
-            "0::/user.slice/user-1000.slice/user@1001.service/session.slice/quickshell.service\n"
-                .to_owned(),
-            "0::/system.slice/session.slice/quickshell.service\n".to_owned(),
-            "0::/x/user.slice/user-1000.slice/user@1000.service/session.slice/quickshell.service\n"
-                .to_owned(),
-            "0::/user.slice/user-someone.slice/user@someone.service/session.slice/quickshell.service\n"
-                .to_owned(),
-            "0::/user.slice/user-.slice/user@.service/session.slice/quickshell.service\n".to_owned(),
-            "0::/\n".to_owned(),
-            String::new(),
-            "1:name=systemd:/quickshell.service\n".to_owned(),
-        ] {
-            assert!(!of_the_shell(&other, 1000), "{other:?} isn't the shell");
-        }
-    }
-
-    #[test]
-    fn only_quickshells_own_program_is_the_shell() {
-        for shell in [
-            "/nix/store/2mr2gyg6-quickshell-0.3.2/bin/.quickshell-wrapped",
-            "/nix/store/2mr2gyg6-quickshell-0.3.2/bin/quickshell",
-        ] {
-            assert!(the_shells_program(shell), "{shell} is the shell's");
-        }
-        // What runs beside it in its unit: pi-ask's pi and bash, its helpers.
-        for other in [
-            "/nix/store/giny1jia-nodejs-22.23.5/bin/node",
-            "/nix/store/hasnvc0j-bash-5.3p20/bin/bash",
-            "/run/current-system/sw/bin/litra",
-            "/nix/store/x/bin/quickshell-helper",
-            "",
-        ] {
-            assert!(!the_shells_program(other), "{other:?} isn't the shell's");
-        }
-    }
-
-    fn in_the_shells_unit(pid: u32, exe: &str) -> Seen {
-        Seen {
-            pid,
-            cgroup: format!("{SESSION}/quickshell.service\n"),
-            exe: exe.to_owned(),
-        }
-    }
-
-    const WRAPPED: &str = "/nix/store/2mr2gyg6-quickshell-0.3.2/bin/.quickshell-wrapped";
-
-    #[test]
-    fn only_the_shells_main_process_is_the_shell() {
-        let shell = in_the_shells_unit(4_106_561, WRAPPED);
-        assert!(
-            takes(&shell, 1000, || Ok(4_106_561)).expect("asked"),
-            "the unit's main process"
-        );
-        // A helper in the unit, or its child or orphan, running a program
-        // named quickshell: the store's own with its own QML, or a copy.
-        assert!(
-            !takes(&in_the_shells_unit(4_200_000, WRAPPED), 1000, || Ok(
-                4_106_561
-            ))
-            .expect("asked"),
-            "a process beside the main one isn't the shell"
-        );
-        assert!(
-            !takes(&shell, 1000, || Ok(0)).expect("asked"),
-            "no main process, as while the shell restarts, is no shell"
-        );
-        assert!(
-            takes(&shell, 1000, || Err(io::Error::other("no bus"))).is_err(),
-            "a manager that can't be asked refuses"
-        );
-    }
-
-    #[test]
-    fn the_manager_is_asked_only_once_the_rest_holds() {
-        let asked = || -> io::Result<u32> { panic!("the manager was asked") };
-        let node = in_the_shells_unit(4_106_561, "/nix/store/giny1jia-nodejs-22.23.5/bin/node");
-        assert!(
-            !takes(&node, 1000, asked).expect("not asked"),
-            "pi-ask's pi"
-        );
-        let elsewhere = Seen {
-            cgroup: format!("{SESSION}/not-quickshell.service\n"),
-            ..in_the_shells_unit(4_106_561, WRAPPED)
-        };
-        assert!(
-            !takes(&elsewhere, 1000, asked).expect("not asked"),
-            "another unit"
-        );
-    }
-
-    #[test]
-    fn a_process_not_the_shells_is_refused() {
-        let (ours, _theirs) = UnixStream::pair().expect("a socket pair");
-        let refused = the_shell(&ours).expect_err("this test isn't the shell");
-        // The lent builders run Linux 6.1, where who asked can't be told;
-        // there that refusal is what's held to.
-        assert!(
-            refused == REFUSED || refused.contains("names no peer by pidfd"),
-            "it says why: {refused}"
-        );
-    }
-}
+mod tests;

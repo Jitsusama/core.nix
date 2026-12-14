@@ -403,9 +403,9 @@ screens themselves are the machine's, in Machine.
 | This Window | the launcher's first row in Desktop: the window Joel is in | | |
 | wallpaper | the picture behind every window | painting | |
 | page | of a terminal, the ground its text is typed on, clear by a little so the wallpaper hints through it | | kitty's `background`, `jitsusama.theme.window.opacity` |
-| notice | what a program said, on the arrival line as it comes and after in Now's Desktop, but Slack's in Slack's row and only while Slack's daemon can't answer, and the shell's own for a to-do or pi in neither | notification | `Notifications.qml`, `org.freedesktop.Notifications` |
+| notice | what a program said, kept in Now's Desktop and told by a letter where it wants Joel, with no card drawn as it comes unless the machine is set to draw one, but Slack's in Slack's row and only while Slack's daemon can't answer, and the shell's own for a to-do or pi in neither | notification | `Notifications.qml`, `org.freedesktop.Notifications` |
 | Now's Desktop | Lately's row, which reads "Desktop" on screen, for every notice but Slack's and the shell's own (a to-do's and pi's): those unread inside it and those read in its History; never home's Desktop, the place for the windows and what's made or played on them | | `Lately.js`'s `desktop` |
-| arrival line | one line at the top of the screen, where the launcher stands, showing the notice that waits on Joel as it comes, without taking the keys | | `NoticeLine.qml` |
+| arrival line | one line at the top of the screen, where the launcher stands, showing the notice that waits on Joel as it comes, without taking the keys, on a machine set to draw it; Joel's draws none | | `NoticeLine.qml`, `jitsusama.quickshell.notices.reach` |
 | notice kind | what a notice is about, as its program files it, said in its drawer's eyebrow: message, mail, device, network, status or transfer, with failed or bounced after it when it went wrong | | `notices:kind`, the notification's `category` hint |
 | Do Not Disturb | the setting that holds notices back while it's on, and on by itself while the screen may be shared | dnd, quiet | `session:quiet` |
 | Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart where the machine sets a knock's sound and sets the word's sender no level under a card | | `on:away` |
@@ -415,10 +415,10 @@ screens themselves are the machine's, in Machine.
 | margin | what the top of the screen says of the state Joel is in: the things standing in its corner, and the count of letters the cat lays beside her with whether somebody waits on one | | `Margin.qml`, `MarginSays.qml`, `margin.pieces`, `Pieces.qml` |
 | corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
 | corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
-| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most | | `MarginSays.letters`, `things.nix`'s `letter` |
+| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
-| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
@@ -633,7 +633,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | gateway node | the node the internet comes in through | base station, primary node | `gateway` |
 | backhaul | how a node reaches the node before it, over Ethernet or Wi-Fi | mesh link, backbone | |
 | device | one box on the home network, whatever it does, listed once with each role it plays | station | `clients`, net's `devices` |
-| role | what a device does on the home network: modem, router, access point, switch, receiver, printer, television, thermostat or client, one box playing several, as one eero is a router and an access point | | net's `roles` |
+| role | what a device does on the home network: modem, router, access point, switch, receiver, printer, television, thermostat, game console or client, one box playing several, as one eero is a router and an access point | | net's `roles` |
 | modem | the device that turns the internet provider's cable into Ethernet, with its channels and event log | cable modem | net's `modem` |
 | router | the device that hands out the home network's addresses and carries its traffic out to the internet | | |
 | access point | the device whose radios devices join over Wi-Fi; each node is one | AP | `access-point` |
@@ -642,6 +642,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | printer | a device that prints what's sent to it over the home network, with its ink and what it's doing | | net's `printer` |
 | television | a device that shows what it's sent on a screen of its own, with whether it's on or in standby | TV, smart TV | net's `television` |
 | thermostat | a device that keeps the house's heat and cooling, paired with this machine, with the temperature, humidity, what it's doing and what it's set to | | net's `thermostat` |
+| game console | a device that plays games, as a Switch or a Steam Deck does; when off the home network, how long since it was last on | gaming device | net's `game-console`, `offline` |
 | client | a device that only joins the home network, as a laptop or a phone does | | `client` |
 | port | a socket on a device that a cable plugs into, with its link and speed | | net's `ports` |
 | link | of the home network, a cable or a radio joining two devices, port to port or radio to radio; the home network's map is drawn from them | | net's `links` |

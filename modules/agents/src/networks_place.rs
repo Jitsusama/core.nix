@@ -439,8 +439,10 @@ pub fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
         let acts_of = (survey.acts_of)(lead).into_iter();
         acts.extend(acts_of.filter(|act| act["key"] != "verb:agent:map"));
     }
-    // A repository's network says which repository, by the key Code
-    // keys its row by, so that row can find how its cells stand here.
+    // A repository's network says which repository, by the key its
+    // cells' trees say, so Code's row of it can find how its cells stand
+    // here. The name's `repo.` is the whole gate: the node gives that
+    // start to a repository's network alone (`Shape::of_group`).
     let mut held = json!({"name": name, "shape": stood.shape()});
     if let Some(key) = network_repository::key(name, &cells) {
         held["repository"] = json!(key);
@@ -495,7 +497,7 @@ mod tests {
         assert_eq!(
             held(&place(&survey), "kelp"),
             json!({"name": "repo.kelp", "shape": "repository", "repository": "github:joel/kelp"}),
-            "the key its cells' trees name, as Code keys the repository's row"
+            "the key its cells' trees name, which is Code's for GitHub as commonly cloned"
         );
         assert_eq!(
             held(&rest(&survey, "repository"), "charts"),

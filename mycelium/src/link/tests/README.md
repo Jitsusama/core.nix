@@ -20,8 +20,6 @@ and `../README.md` says which file is its module:
   for one said while the other end has yet to say its machine: that
   word may have the session told, and its line goes again behind
   its presence then.
-- `dialled.rs`: how an end starts on a link another machine dialled,
-  apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
@@ -59,6 +57,17 @@ and `../README.md` says which file is its module:
 - `have_living.rs`: the sessions a Have names as living, held to
   its most. Which it names where their ids are long, which it leaves
   and says so of, and that those left are told of first.
+- `held_a_minute.rs`: how long a machine's sessions are held for
+  their return. A session a worker's Have left unnamed is held a
+  minute at the machine that made the worker, stands where it says
+  its presence again inside that, having never ended there, and is
+  let go at the look after; a return past the hold is said against
+  that minute, with how far past it. A stub told of a session out of
+  reach stands two minutes and two looks from its mark. A word that
+  a session held so ended, said inside its minute, moves nothing of
+  it. Another worker's word of a session held so, as one carried to
+  it says, waits that minute out and is kept, and waits out an end
+  said 24 seconds after it and held again by a link made anew.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end
@@ -137,8 +146,9 @@ and `../README.md` says which file is its module:
   in its way goes.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
-  tests and in those of the files beside `../mod.rs`, and the record
-  that tern made the machine a case keeps.
+  tests and in those of the files beside `../mod.rs`, the record
+  that tern made the machine a case keeps, and how an end starts on
+  a link another machine dialled, apart from its node.
 - `marks_ahead.rs`: a link let in while the millisecond past its
   machine's last drop is less than a keep ahead of the clock, as a
   clock set back leaves it. The link is let in at that millisecond,
