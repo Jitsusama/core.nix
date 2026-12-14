@@ -460,16 +460,33 @@ function listSaid(kept: Kept | undefined): string {
 const HTTPS = /^https:\/\//;
 
 /**
+ * A page of a machine's own sites, as the launcher reads one (its
+ * LookCopies.js, `SITE`, letter for letter): it names no account,
+ * holds no backslash and opens its path with one slash. A launcher
+ * opens such a page from any machine's look, on the machine the row
+ * is read on.
+ */
+const SITE = /^http:\/\/sites\.localhost:8484\/(?!\/)[^\s\\@]*$/u;
+
+/** What a session is told of a page of a machine's own sites. */
+const SITE_OPENS =
+	" Their launcher opens it from the own sites of the machine their row is read on, so it shows there only once those sites serve it.";
+
+/**
  * What the pointing agent reads of what a look raised as a want gives
  * the person on another machine, after where it stands: nothing more
  * for one their launcher opens as it is named. The session laid a
  * look and was told it was on the person's list, whatever of it
- * could open there (11 December).
+ * could open there (11 December). A page of a machine's own sites
+ * was told it opened nowhere else, which the launcher had opened
+ * since that day, so a session that laid the right look laid
+ * another in its place (14 December).
  */
 function carriedSaid(look: Look, carried: Carried | undefined): string {
 	if (carried === undefined) {
 		// A diff named by no path is named by an address, as these are.
 		const web = ["pr", "page", "diff"].includes(look.kind);
+		if (look.kind === "page" && SITE.test(look.target)) return SITE_OPENS;
 		return web && !HTTPS.test(look.target)
 			? " Its address is not https, which is all a launcher on another machine opens: their row leads only to this session's window."
 			: "";
