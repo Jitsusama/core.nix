@@ -23,8 +23,10 @@
 //! Every other end is a node that follows nothing now: one that
 //! refuses, as it does past eight follows at once; one from before
 //! the word, or with such a reader, which says the answer ended;
-//! one that failed or went quiet. Each but the last hangs up
-//! after what it said, which is what is heard. The record is then
+//! one that failed or went quiet. Each but the last says so, and
+//! its word ends the follow, whether or not it hangs up after:
+//! a node that kept the connection would else be heard for as
+//! one that follows, and the page stand still. The record is then
 //! asked what it gained every other second as it was, and asked
 //! to follow again after a minute, by which a node that was
 //! started again or a follow that another gave up is found.
@@ -213,10 +215,12 @@ impl Far {
             let stood = hearing.gained || hearing.asked.elapsed() >= STOOD;
             return Err(if stood { Ended::Again } else { Ended::Later });
         }
+        let over = said["Err"].is_string() || said["Failed"].is_string();
+        if over || said.as_str() == Some("Ended") {
+            return Err(Ended::Later);
+        }
         // That it is reading, `"Quiet"`, and what a later node says
-        // that isn't known. After a refusal, and after an answer
-        // that ended or failed, the node hangs up, and that is
-        // what ends the follow.
+        // that isn't known.
         Ok(false)
     }
 }
@@ -454,6 +458,35 @@ mod tests {
             json!({"after": "e3"}),
         ];
         assert_eq!(node.asked(), asked, "what each ask was for");
+    }
+
+    #[test]
+    fn a_follow_the_node_ends_by_its_word_is_let_go_though_the_node_holds_on() {
+        let [one, ..] = lines();
+        let ends = [
+            vec![json!({"Err": "no session of that name"}).to_string()],
+            vec![entering(), "\"Ended\"".to_owned()],
+            vec![
+                entering(),
+                json!({"Failed": "the reader ended"}).to_string(),
+            ],
+        ];
+        for (which, mut said) in ends.into_iter().enumerate() {
+            // A node that keeps the connection three seconds more.
+            said.extend(std::iter::repeat_n(PAUSE.to_owned(), 10));
+            let test = format!("record-far-follow-over-{which}");
+            let node = Node::of(&test, vec![answer(std::slice::from_ref(&one)), said]);
+            let mut far = read(&node, MINUTE);
+            assert_eq!(far.more().ok(), Some(false), "it is asked to follow");
+            // Its word may come a moment after its first line.
+            for _ in 0..2 {
+                if far.followed() {
+                    let _ = far.more();
+                }
+            }
+            assert!(!far.followed(), "a follow the node ended: {which}");
+            assert!(far.follows.until.is_some(), "asked again later: {which}");
+        }
     }
 
     #[test]
