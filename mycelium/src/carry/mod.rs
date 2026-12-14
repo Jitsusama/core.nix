@@ -4632,12 +4632,14 @@ mod tests {
         assert_eq!(by("2026-12-05T11:00:00Z"), kestrel, "an hour before");
         assert_eq!(
             by("2026-12-05T10:59:59.999Z"),
-            Err(of("was ordered more than an hour before now"))
+            Err(of("was ordered more than an hour before now")),
+            "one ordered a millisecond more than an hour before lets nothing"
         );
         assert_eq!(by("2026-12-05T12:05:00Z"), kestrel, "five minutes ahead");
         assert_eq!(
             by("2026-12-05T12:05:00.001Z"),
-            Err(of("is dated more than five minutes ahead of skiff's clock"))
+            Err(of("is dated more than five minutes ahead of skiff's clock")),
+            "one dated a millisecond past five minutes ahead lets nothing"
         );
         assert_eq!(by("soon"), Err(untold.clone()), "one of no time is no word");
         let lines = vec![
@@ -7651,8 +7653,9 @@ mod tests {
         let (done, lines) = carried(&mut realm, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let said = last_said(&lines);
+        assert!(said.contains(unheld), "the silent start is named: {said}");
         assert!(
-            said.contains(unheld) && !said.contains("s-busy01"),
+            !said.contains("s-busy01"),
             "one seen to run there is offered no way back: {said}"
         );
         assert_eq!(realm.noted, [unheld], "nor is it in the log");
@@ -7662,19 +7665,18 @@ mod tests {
         let (done, lines) = carried(&mut stops, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let said = last_said(&lines);
+        let stopped = "skiff's node stopped before it could see them run";
+        assert!(said.contains(stopped), "the stopped node is named: {said}");
         assert!(
-            said.contains("skiff's node stopped before it could see them run")
-                && said.contains("tern hasn't said it holds the done file of "),
+            said.contains("tern hasn't said it holds the done file of "),
             "a node that stops says what was never held too: {said}"
         );
         assert_eq!(stops.noted.len(), 1, "and the log does: {:?}", stops.noted);
     }
 
-    // The second council on the wait for done files (000002 of 8
-    // December 2026): nothing saw the wait begin afresh for a quest
-    // seen to cross, which is all that keeps a done file behind a
-    // large tree from failing its carry; a hub's carry of 7 December
-    // failed so at its last step.
+    // The wait for done files begins afresh for a quest seen to cross,
+    // which is all that keeps a done file behind a large tree from
+    // failing its carry; one that never moves fails saying what was left.
     #[test]
     fn the_wait_for_done_files_begins_afresh_while_the_quest_is_seen_to_cross() {
         let owed = |files| Uncrossed {
@@ -7722,9 +7724,8 @@ mod tests {
         realm
     }
 
-    // The same round: a node that stopped while the carry waited for
-    // done files was a branch nothing could reach, and its line laid
-    // the stop to the other machine's files.
+    // A node that stops while the carry waits for done files fails it
+    // at the share with nothing started, and its line says who stopped.
     #[test]
     fn a_node_that_stops_as_done_files_are_waited_for_is_said_as_why_nothing_started() {
         let mut realm = realm_owing_one();
@@ -7771,10 +7772,9 @@ mod tests {
 
     // What that word must leave be: a share that failed otherwise
     // says nothing of where, so nothing reads it as the other
-    // machine's doing. This machine's node stopping as the done
-    // files were waited for is this machine's; what the other holds
-    // that can't be told, and a gift that can't be said to stand,
-    // prove nothing of it.
+    // machine's doing. Skiff's node stopping as the done files were
+    // waited for is skiff's own; what the other holds that can't be
+    // told, and a gift that can't be said to stand, prove nothing of it.
     #[test]
     fn a_share_that_failed_on_this_machine_says_nothing_of_where() {
         let stops: fn(&mut Realm) = |realm| realm.node = Node::StopsHolding;

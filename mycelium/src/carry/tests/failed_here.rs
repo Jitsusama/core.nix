@@ -4,8 +4,8 @@
 //! Where a carry fails at a step by which a start may have been
 //! asked on the machine it went to, the node of the machine carried
 //! from starts nothing again, and says so behind how the carry
-//! ended. Whoever is told may stand on another machine, where «this
-//! machine» is their own, so that node is said by its machine's
+//! ended. Whoever is told may stand on another machine, where "this
+//! machine" is their own, so that node is said by its machine's
 //! name, the one the carry is handed as where it runs.
 //!
 //! Ahead of that it says which sessions run again where they were:
@@ -81,5 +81,15 @@ fn three_sessions_that_run_again_are_each_joined_by_and() {
         " Nothing was started on tern, so BUSY01 and NAPS02 and QUIET3 run again here, on \
          skiff, and were asked to go on.",
         "three are joined as the crate joins a list in a sentence"
+    );
+}
+
+#[test]
+fn one_session_that_runs_again_is_said_in_the_singular() {
+    assert_eq!(
+        ran_again(&["BUSY01"]),
+        " Nothing was started on tern, so BUSY01 runs again here, on skiff, and was asked to \
+         go on.",
+        "one session runs again and was asked to go on"
     );
 }
