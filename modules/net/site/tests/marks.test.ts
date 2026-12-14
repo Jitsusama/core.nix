@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { stripOf } from "../line.ts";
-import { lineIn, meter, signal, stop, storey, strip } from "../marks.ts";
+import { doing, lineIn, meter, signal, stop, storey, strip } from "../marks.ts";
 import type { Lit } from "../outline.ts";
 
 /** Each of `mark`'s shapes of `tag`, by its attributes. */
@@ -107,6 +107,35 @@ it("every mark but the strip is hidden from a screen reader, since its row says 
   for (const mark of [storey(["lit"], PLAIN), lineIn(true), signal(2), meter(0.5), stop("roof")]) {
     assert.ok(mark.includes('aria-hidden="true"'), mark);
   }
+});
+
+it("what a device is doing is one mark that says its word, lit while it runs or is on", () => {
+  const heating = doing({ mark: "heat", word: "heating" });
+  assert.ok(heating.startsWith('<svg class="mk doing"'), heating);
+  assert.ok(heating.includes('role="img" aria-label="heating"'), heating);
+  assert.ok(!heating.includes("aria-hidden"), "the one mark a row says its state by was hidden");
+  const lit = (mark: string) => shapes(mark, "path").map((each) => each["class"]);
+  assert.deepEqual(lit(heating), ["sig lit"]);
+  assert.deepEqual(lit(doing({ mark: "heat-off", word: "resting" })), ["sig"]);
+  assert.ok(lit(doing({ mark: "cool", word: "cooling" })).every((each) => each === "sig lit"));
+  assert.ok(lit(doing({ mark: "cool-off", word: "resting" })).every((each) => each === "sig"));
+  const on = doing({ mark: "screen-on", word: "on" });
+  assert.deepEqual(
+    shapes(on, "rect").map((each) => each["class"]),
+    ["sig lit glow"],
+    "a TV that is on wasn't drawn with its screen lit",
+  );
+  const standby = doing({ mark: "screen-off", word: "standby" });
+  assert.deepEqual(
+    shapes(standby, "rect").map((each) => each["class"]),
+    ["sig"],
+  );
+  assert.deepEqual(
+    shapes(standby, "circle").map((each) => each["class"]),
+    ["sig lit"],
+    "a TV in standby wasn't drawn with its standby light",
+  );
+  assert.ok(doing({ mark: "heat", word: '<b>"x"</b>' }).includes("&lt;b&gt;&quot;x&quot;"));
 });
 
 it("a meter is filled as far as its share", () => {

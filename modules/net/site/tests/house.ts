@@ -181,7 +181,7 @@ const IDS = {
   basement: "eero:1",
   kestrel: mac("20"),
   printer: mac("10"),
-  display: mac("11"),
+  office: mac("11"),
   tern: mac("21"),
   tv: mac("30"),
   wren: mac("22"),
