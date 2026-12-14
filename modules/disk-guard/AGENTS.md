@@ -1197,7 +1197,17 @@ or launchd, and [`home.nix`][2] the account's.
   at a mebibyte a second or more, with a file open on that disk: it and its
   descendants move into a scope of their own, which is frozen. The
   scope is described by the writer's name, quoted, since a process
-  names itself and `systemctl status` draws what it is told. A freeze
+  names itself and `systemctl status` draws what it is told. A
+  writer is one whatever bytes it names itself in: a name that isn't
+  UTF-8 is read with one U+FFFD for each character cut short, as a
+  name the kernel cut inside one ends, and for each byte that begins
+  none, where reading it as text left its process unseen, never named
+  and never frozen. One
+  whose control group isn't text is counted and named with its group
+  unknown, and so is never frozen. A step that can't read a stat that
+  is there takes nobody for gone, since its process may write still:
+  who was seen stands, none is frozen at that step, and the guard
+  says so once until a sample reads. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
@@ -3120,6 +3130,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
 | `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
 | `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
+| `src/proc_files.rs`       | one file of a process read as bytes, gone told from unread |
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |

@@ -7,8 +7,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// `PF_KTHREAD` in a process's flags: a kernel thread, which holds no files.
-const PF_KTHREAD: u64 = 0x0020_0000;
+use crate::proc_files::{PF_KTHREAD, stat_fields, told};
 
 /// What each process under `proc` has in hand, as Nix reads its runtime
 /// roots: its program, its folder, its descriptors' files and its maps',
@@ -121,30 +120,6 @@ pub fn started(proc: &Path, pid: u32) -> io::Result<Option<u64>> {
     Ok(ticks())
 }
 
-/// What `/proc` tells of a process in the file at `path`, or none when
-/// its process is gone. A process's name is any bytes it chose, cut at
-/// fifteen wherever that falls, so the file is read as bytes: held to
-/// text, a process named outside it would read as gone and hold nothing.
-///
-/// # Errors
-///
-/// Why the file wouldn't read, where its process isn't gone: descriptors
-/// run out part way through a scan, or a `/proc` mounted to hide it.
-fn told(path: PathBuf) -> io::Result<Option<String>> {
-    match fs::read(path) {
-        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
-        // Gone since it was listed or asked of: its file isn't there, or
-        // it ended as the file was read.
-        Err(error)
-            if error.kind() == io::ErrorKind::NotFound
-                || error.raw_os_error() == Some(libc::ESRCH) =>
-        {
-            Ok(None)
-        }
-        Err(error) => Err(error),
-    }
-}
-
 /// A process whose stat or status is there and won't read, so far as
 /// it was read, its start among that where its stat read: one that
 /// can't be judged, as one that hides its files is, rather than one
@@ -166,16 +141,6 @@ fn unjudged(
         name,
         ..crate::activity::Process::default()
     })
-}
-
-/// A stat's name and its fields from the state (the third) on, so field n
-/// is at n - 3. The name sits in parentheses and may hold any of them.
-fn stat_fields(stat: &str) -> Option<(&str, Vec<&str>)> {
-    let (open, close) = (stat.find('(')?, stat.rfind(')')?);
-    Some((
-        stat.get(open + 1..close)?,
-        stat.get(close + 1..)?.split_whitespace().collect(),
-    ))
 }
 
 /// One process, or none when it's gone, a kernel thread or a zombie.
