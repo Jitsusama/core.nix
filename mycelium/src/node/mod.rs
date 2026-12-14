@@ -21359,11 +21359,11 @@ impl<S: Store> Shared<S> {
         Box::pin(self.counted((by, charged), asked, waits, Whither::Placed, None)).await
     }
 
-    /// The fence a start relayed as the person's is judged in here: the
-    /// one it was sent declaring, which its sender placed it in, so an
-    /// agent's session carried or sent here starts in that fence or not at
-    /// all, as [`held_within`] fences it, and the person's own, which
-    /// declares none, starts as it always has.
+    /// The fence a start relayed as the person's declares, which its
+    /// sender placed it in, so an agent's session carried or sent here
+    /// starts in that fence or not at all, as [`held_within`] fences it,
+    /// but for a sprout ([`Self::relayed_begins_in`]), and the person's
+    /// own, which declares none, starts as it always has.
     fn persons_relay_fence(asked: &Start) -> Option<crate::declared::Kind> {
         asked.work.fence.map(|declared| declared.kind.into())
     }
@@ -24175,8 +24175,8 @@ impl<S: Store> Shared<S> {
     /// dial reached it, and `made` that `from` is the machine that made
     /// this one ([`Self::judged_relaying`]). Its maker's is started as
     /// the person's relay is where a person works: in the fence it
-    /// declares and no other, one declaring none as the person's own
-    /// start begins here, and booked as relayed from `from`.
+    /// declares, a sprout's as [`Self::relayed_begins_in`] says, one
+    /// declaring none as the person's own, and booked as from `from`.
     ///
     /// Who its relaying node says asked it ([`crate::wire::Asked`]) is kept
     /// in the book only of its maker's, and only where this node reads
@@ -24227,7 +24227,7 @@ impl<S: Store> Shared<S> {
             },
             None => None,
         };
-        let fence = Self::persons_relay_fence(&asked);
+        let fence = self.relayed_begins_in(from, taken, &asked);
         let relay = (from, proven);
         let left_started_by = self
             .persons_relay_left_with(relay, &claims, &mut asked)
