@@ -134,6 +134,13 @@ TRY = f"{TRY_FIRST} {TRY_REST}"
 ORCHESTRATING = "Orchestrating Quest"
 # How many times the drawer case goes down and back up between two sessions.
 ARROWS_PAST = 3
+# A dozen cells that share a word, by the word each has alone.
+DOZEN = (
+    "Anchor", "Buoy", "Cable", "Dory", "Eddy", "Floe",
+    "Gull", "Hull", "Isle", "Jetty", "Keel", "Lamp",
+)  # fmt: skip
+# What making a cell's row makes: the row, and its Return, an act of the shell's own.
+ROW_AND_RETURN = 2
 # The two seconds a session's drawer must stay on its row to read its answer, and a while longer.
 A_STAY = 2.0
 PAST_A_STAY = 2.5
@@ -1487,6 +1494,85 @@ def test_arrows_between_two_cells_found_make_none_of_agents_rows(shell: Shell) -
     # Named, so a run that makes one says which: the count alone told nothing of why.
     made = shell.rows_made_since("agents", before)
     assert not made, f"arrows between two cells found made of Agents' rows: {', '.join(made)}"
+
+
+def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agents(
+    shell: Shell,
+) -> None:
+    """A word a dozen cells share makes one of their rows at home, and each once in Agents.
+
+    Every cell an answer found was made at each letter typed, fifty at the most and each
+    with its Return, at home too, where one of them is listed; and the case that held a
+    letter typed at home to no row of Agents' went with the tree of sessions (a council,
+    2026-12-14). A letter more makes home the one row it lists and Agents each cell found,
+    each with its Return, and a found cell that changes is made again alone.
+    """
+    quiet = {"state": "listening", "busy": False}
+    today = datetime.now().astimezone().date().isoformat()
+    roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
+    cells = {f"DRFT{at:02d}": f"Drifting {name}" for at, name in enumerate(DOZEN, 1)}
+    more = f"{len(cells) - 1} more"
+
+    def all_found(shown: Json) -> bool:
+        return shown["typed"].startswith("driftin") and sorted(shown["rows"]) == sorted(
+            cells.values()
+        )
+
+    def best_and_more(shown: Json) -> bool:
+        return more in (shown["selected"] or {}).get("side", "")
+
+    def fills(shown: Json) -> bool:
+        return any(
+            thing["reads"].startswith("Drifting Anchor \u00b7 84% full")
+            for thing in shown["things"]
+        )
+
+    try:
+        for address, title in cells.items():
+            lay(address, title, {**quiet, "usage": roomy} if address == "DRFT01" else quiet)
+        # In Agents first, which lists every cell found, so the daemon holds them all by the
+        # time home is counted. All but the last letter is typed before the count, so what
+        # is counted is one letter's: the cells standing for its answer, then the answer.
+        opened(shell)
+        shell.type_in("driftin")
+        shell.launcher_until(all_found)
+        shell.made_settled("agents")
+        before = made_by_agents(shell)
+        shell.type_in("g")
+        shell.launcher_until(all_found)
+        shell.made_settled("agents")
+        listed = made_by_agents(shell) - before
+        assert listed <= ROW_AND_RETURN * len(cells), (
+            f"a letter more in Agents made {listed} rows for {len(cells)} cells found"
+        )
+        before = made_by_agents(shell)
+        lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})
+        shell.launcher_until(fills, timedelta(seconds=5))
+        shell.made_settled("agents")
+        made = shell.rows_made_since("agents", before)
+        assert len(made) <= ROW_AND_RETURN, (
+            f"one found cell changed, and Agents made {', '.join(made)}"
+        )
+        shell.close_launcher()
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.type_in("driftin", selecting="Drifting")
+        shell.launcher_until(best_and_more)
+        shell.made_settled("agents")
+        before = made_by_agents(shell)
+        shell.type_in("g", selecting="Drifting")
+        shell.launcher_until(best_and_more)
+        shell.made_settled("agents")
+        made = shell.rows_made_since("agents", before)
+        assert len(made) <= ROW_AND_RETURN, (
+            f"a letter more at home, where one cell found is listed, made {', '.join(made)}"
+        )
+    finally:
+        for one in cells:
+            (PRESENCE / f"{one.lower()}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        for one in cells:
+            left_the_node(f"s-{one.lower()}")
 
 
 def test_a_found_cells_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
