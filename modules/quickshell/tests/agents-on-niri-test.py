@@ -8040,6 +8040,55 @@ def test_cells_found_by_typing_follow_the_cells_as_they_come_and_change(
         left_the_node("s-drift")
 
 
+def test_a_cell_found_that_no_row_of_cells_lists_says_what_changed_with_no_key(
+    shell: Shell,
+) -> None:
+    """A cell found by typing that no row of Cells lists says how full it grew, no key typed.
+
+    Cells' rows count the cells by how they stand, so a found cell filling its context moves
+    none of them, and no watch serves a row for a cell that isn't shown: its found row kept
+    what it was found with until the next letter typed. Cells' headline says a stamp as
+    anything a found row says changes (the seam's Cells), at most once a second, and the
+    words found are asked again as it moves, said in place: the rows where they stood and
+    the cursor on its row. The seam's pace is a second and a round trip; the case gives it
+    five, on a builder shared with other checks.
+    """
+    quiet = {"state": "listening", "busy": False}
+    today = datetime.now().astimezone().date().isoformat()
+    roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
+
+    def fills(shown: Json) -> bool:
+        return any(
+            thing["reads"].startswith("Ebbing Quest \u00b7 84% full") for thing in shown["things"]
+        )
+
+    try:
+        lay("EBBONE", "Ebbing Quest", {**quiet, "usage": roomy})
+        lay("EBBTWO", "Ebbing Tide", quiet)
+        opened(shell)
+        shell.type_in("ebbing")
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == "ebbing"
+                and sorted(shown["rows"]) == ["Ebbing Quest", "Ebbing Tide"]
+            )
+        )
+        shell.down_to("Ebbing Tide")
+        stood = shell.showing()
+        assert not fills(stood), f"found roomy, it already reads full: {stood['things']}"
+        lay("EBBONE", "Ebbing Quest", {**quiet, "usage": {**FULL, "day": today}})
+        shell.launcher_until(fills, timedelta(seconds=5))
+        shown = shell.showing()
+        kept = [(one["typed"], one["rows"], one["selected"]["is"]) for one in (stood, shown)]
+        assert kept[0] == kept[1], f"said again, the rows or the cursor moved: {kept}"
+    finally:
+        for one in ("ebbone", "ebbtwo"):
+            (PRESENCE / f"{one}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        for one in ("ebbone", "ebbtwo"):
+            left_the_node(f"s-{one}")
+
+
 def stepped_into_its_acts(shell: Shell, name: str) -> None:
     """Open Agents, find the cell named and step into its page, where its acts stand."""
     rows = into_page(shell, name)
