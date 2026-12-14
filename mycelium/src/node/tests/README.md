@@ -433,6 +433,9 @@ areas sharing one would hide one from a reader:
   command takes the session up, its times unmoved, and keeps it; one
   noted longer ago than an outcome is kept is given none. On a room
   it is how the session's own seat's hold ended and no other's.
+- `said_stuck.rs`: that a session is stuck, said in its record by
+  the node that finds it so. None is said of one that said it
+  ended, that parked, or whose hold was ended as asked.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was
