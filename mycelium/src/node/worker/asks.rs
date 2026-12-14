@@ -106,6 +106,17 @@ pub(super) enum Asked {
     Sensed(sensed::Read),
     /// As `Sensed`, held open until a record of the cell's own moves.
     SensedWithin(sensed::Read),
+    /// What the node reads of itself, cells and machines, sensed as its
+    /// own socket takes it ([`crate::wire::Request::Sense`]), on a
+    /// connection of its own, for a process in a hold here
+    /// ([`sensed::sense`]).
+    Sense {
+        /// Each sense, as a cell says one.
+        senses: Vec<String>,
+        /// The count the asker has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+    },
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't

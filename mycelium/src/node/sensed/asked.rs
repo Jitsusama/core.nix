@@ -8,7 +8,14 @@
 //! and again to learn that one went idle. A place's senses hold units
 //! in the tray as a cell's do, so what no cell senses is kept for it
 //! too; each place holds a connection and a look at the tray a move,
-//! so [`MOST_ASKING`] of them sense the node at once.
+//! so [`MOST_ASKING`] of them sense the node at once through each
+//! socket. A session on a worker machine reaches only the worker
+//! socket, and asks there ([`Through::Worker`]); its places are its
+//! own, so however many sessions sense the node, the person's page
+//! still finds one free at the node's own. What the node says of its
+//! cells names each session's title and quest on every machine, so a
+//! session the realm's reads hold to its own machine is told only its
+//! own machine's units here too ([`Reads::Here`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,21 +32,40 @@ use crate::sense::{self, Event, Sense, Unit};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
-/// The most places that sense this node at once.
+/// The most places that sense this node at once through each socket.
 const MOST_ASKING: usize = 16;
 
-/// The senses of each place that senses this node now.
+/// Which socket a place asks through, each holding its own places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::node) enum Through {
+    /// The node's own socket, which only the node's account opens.
+    Own,
+    /// The worker socket, which the workers' sessions open.
+    Worker,
+}
+
+/// What a place is told of the units beneath its senses.
+pub(in crate::node) enum Reads<'judge> {
+    /// Each of them, for as long as its asker still may: where it may
+    /// no longer, why ends what it senses.
+    Realm(&'judge (dyn Fn() -> Result<(), Reply> + Sync)),
+    /// Only those of the node's own machine.
+    Here,
+}
+
+/// The senses of each place that senses this node now, and the
+/// socket it asked through.
 #[derive(Debug, Default)]
 pub(super) struct Asking {
     /// The id the next place is held by.
     next: u64,
-    senses: BTreeMap<u64, Vec<Sense>>,
+    senses: BTreeMap<u64, (Through, Vec<Sense>)>,
 }
 
 impl Asking {
     /// Whether some place's sense is of `unit` or of one above it.
     pub(super) fn senses(&self, unit: &Unit) -> bool {
-        let mut senses = self.senses.values().flatten();
+        let mut senses = self.senses.values().flat_map(|(_, senses)| senses);
         senses.any(|sense| sense.unit().holds(unit))
     }
 }
@@ -50,6 +76,8 @@ struct Place<'tray> {
     tray: &'tray Tray,
     id: u64,
     senses: Vec<Sense>,
+    /// The one machine whose units it is told, where it is held to one.
+    here: Option<String>,
 }
 
 impl Drop for Place<'_> {
@@ -67,7 +95,8 @@ impl Drop for Place<'_> {
 /// itself, is of another node, or could never be answered.
 fn read(here: &str, said: &[String]) -> Result<Vec<Sense>, String> {
     if said.is_empty() {
-        return Err("a Sense names at least one sense, as a cell says one".to_owned());
+        let named = "a Sense names at least one sense, as a cell says one";
+        return Err(format!("{named}: such as cells/{here} on=state"));
     }
     if said.len() > sense::MOST {
         return Err(format!("a Sense names at most {} senses", sense::MOST));
@@ -142,27 +171,41 @@ fn told(sense: &Sense, unit: &Unit, kept: &Kept, changed: &BTreeSet<String>) -> 
 }
 
 impl Tray {
-    /// Holds `senses` for a place, while it stays.
+    /// Holds `senses` for a place asking `through` a socket, while it
+    /// stays, told only the units of the machine `here` where it names
+    /// one.
     ///
     /// # Errors
     ///
-    /// Where [`MOST_ASKING`] places sense the node already.
-    fn ask(&self, senses: Vec<Sense>) -> Result<Place<'_>, String> {
+    /// Where [`MOST_ASKING`] places sense the node through that socket
+    /// already.
+    fn ask(
+        &self,
+        through: Through,
+        senses: Vec<Sense>,
+        here: Option<String>,
+    ) -> Result<Place<'_>, String> {
         let mut held = self.lock();
         let asking = &mut held.asking;
-        if asking.senses.len() >= MOST_ASKING {
+        let places = asking.senses.values().filter(|(by, _)| *by == through);
+        if places.count() >= MOST_ASKING {
+            let socket = match through {
+                Through::Own => "",
+                Through::Worker => " through its worker socket",
+            };
             return Err(format!(
-                "{MOST_ASKING} places sense this node already: one more is taken once one hangs \
-                 up"
+                "{MOST_ASKING} places sense this node{socket} already: one more is taken once \
+                 one hangs up"
             ));
         }
         let id = asking.next;
         asking.next += 1;
-        asking.senses.insert(id, senses.clone());
+        asking.senses.insert(id, (through, senses.clone()));
         Ok(Place {
             tray: self,
             id,
             senses,
+            here,
         })
     }
 
@@ -182,6 +225,11 @@ impl Tray {
         let after = if after > held.seq { 0 } else { after };
         let mut said = Vec::new();
         for (unit, kept) in &held.units {
+            // A machine's unit names it after the node, a cell's too.
+            let elsewhere = |here: &String| unit.parts().get(1) != Some(here);
+            if place.here.as_ref().is_some_and(elsewhere) {
+                continue;
+            }
             let beneath = place.senses.iter().filter(|sense| sense.unit().holds(unit));
             let senses: Vec<&Sense> = beneath.collect();
             if senses.is_empty() {
@@ -211,18 +259,33 @@ impl Tray {
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// Tells a place how each unit beneath `senses` stands, after the
-    /// count `after`, then a line as one moves, until it says anything
-    /// more, hangs up or falls too far behind; or why it can't sense
-    /// them, before hanging up.
+    /// Tells a place at the node's own socket how each unit beneath
+    /// `senses` stands, as [`Self::keep_sensing_through`] does.
     pub(in crate::node) async fn keep_sensing(
         &self,
+        asked: (Vec<String>, u64),
+        lines: Lines<BufReader<OwnedReadHalf>>,
+        writing: OwnedWriteHalf,
+    ) {
+        let reads = Reads::Realm(&|| Ok(()));
+        self.keep_sensing_through(asked, (Through::Own, reads), (lines, writing))
+            .await;
+    }
+
+    /// Tells a place asking `through` a socket how each unit beneath
+    /// `senses` that it `reads` stands, after the count `after`, then a
+    /// line as one moves, until it says anything more, hangs up, falls
+    /// too far behind or may read no more; or why it can't sense them,
+    /// before hanging up.
+    pub(in crate::node) async fn keep_sensing_through(
+        &self,
         (senses, after): (Vec<String>, u64),
-        mut lines: Lines<BufReader<OwnedReadHalf>>,
-        mut writing: OwnedWriteHalf,
+        (through, reads): (Through, Reads<'_>),
+        (mut lines, mut writing): (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
     ) {
         let tray = &self.sensing.tray;
-        let place = read(&self.machine, &senses).and_then(|senses| tray.ask(senses));
+        let here = matches!(reads, Reads::Here).then(|| self.machine.clone());
+        let place = read(&self.machine, &senses).and_then(|senses| tray.ask(through, senses, here));
         let place = match place {
             Ok(place) => place,
             Err(why) => {
@@ -254,6 +317,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 // A place says nothing more; anything it does send, or
                 // its hanging up, ends what it senses.
                 _ = lines.next_line() => return,
+            }
+            if let Reads::Realm(still) = reads
+                && let Err(why) = still()
+            {
+                let _ = write(&mut writing, &why).await;
+                return;
             }
             (read_to, line) = tray.look(&place, read_to, &mut seen, false);
         }

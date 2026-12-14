@@ -36,6 +36,10 @@ const SENT_WITHIN: i64 = 60_000;
 /// marker is first sent, when it names no count of its own.
 const SINCE_AT_MOST: usize = 1000;
 
+/// Why a connection opening with what only a presence's connection
+/// says is refused.
+const OPENS_WITH: &str = "a connection opens with a presence or a watch";
+
 /// The presences held through the worker socket, by connection.
 #[derive(Clone, Default)]
 pub(super) struct Holdings(Arc<Mutex<Held>>);
@@ -273,17 +277,18 @@ pub(super) async fn serve<S: Store>(
         Ok(asked @ (Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_))) => {
             sensed::keep(asked, &shared, answers.senses, client, lines, writing).await;
         }
+        Ok(Asked::Sense { senses, after }) => {
+            sensed::sense((senses, after), &shared, client, (lines, writing)).await;
+        }
         Ok(Asked::Lend(asked)) => {
             let reply = lend::lend(&shared, client, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies(_)) => {
-            let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
-            let _ = write(&mut writing, &refused).await;
+            let _ = write(&mut writing, &Reply::Err(OPENS_WITH.to_owned())).await;
         }
         Err(error) => {
-            let refused: Reply = Err(format!("{NO_SUCH_ASK}: {error}"));
-            let _ = write(&mut writing, &refused).await;
+            let _ = write(&mut writing, &Reply::Err(format!("{NO_SUCH_ASK}: {error}"))).await;
         }
     }
 }
@@ -351,9 +356,12 @@ impl<S: Store> Present<'_, S> {
                         | Asked::Wanted(_)
                         | Asked::SproutedOwn(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
-                    Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
-                        Err("what cells sense is asked on a connection of its own".to_owned())
-                    }
+                    Ok(
+                        Asked::Found(_)
+                        | Asked::Sensed(_)
+                        | Asked::SensedWithin(_)
+                        | Asked::Sense { .. },
+                    ) => Err("what cells sense is asked on a connection of its own".to_owned()),
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
                     }
