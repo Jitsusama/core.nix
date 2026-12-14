@@ -85,6 +85,11 @@ const ROUNDS: usize = 3;
 /// How long a wait that began counts against its cell's next.
 const OFTEN: Duration = Duration::from_secs(300);
 
+/// What the line says besides of a lone window's wait for its
+/// session: after a session he quit himself the window stays for
+/// the while with nothing else to show, and he may not want it.
+const CLOSES: &str = ":q closes";
+
 /// One wait for the session shown.
 #[derive(Debug)]
 struct Waited {
@@ -234,7 +239,10 @@ impl<Out: Write> Window<Out> {
             let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
             (format!("{name} ended"), waits)
         };
-        self.notes(&[&says, &waits]);
+        let alone = !lost && self.other_buffer().is_none();
+        let closes = alone.then_some(CLOSES);
+        let parts = [Some(says.as_str()), Some(waits.as_str()), closes];
+        self.notes(&parts.into_iter().flatten().collect::<Vec<_>>());
         let how = format!("{end}: {waits}");
         self.journal.rejoined(&self.cell, &how);
         self.rejoins.waited = Some(Waited {
