@@ -71,10 +71,10 @@ fn left_last(dir: &Path, lines: &mut usize) -> (bool, Value, Value) {
     )
 }
 
-/// The newest line of the book of starts in `dir`.
+/// The newest start's line in the book of starts in `dir`.
 fn booked_last(dir: &Path) -> Value {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
-    serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
+    serde_json::from_str(starts_said(&book).last().expect("a line")).expect("the book's line")
 }
 
 /// Stands the link's end that asks `room`, made in `dir` by [`a_machine`]

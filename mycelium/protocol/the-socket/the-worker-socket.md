@@ -648,7 +648,11 @@ it itself. It is a node's own reading of a hold it keeps, never a
 session's word. Beside it the answer says `"typed"`, what the asking
 session said the person typed, as the line keeps it and only where
 it does: that session's word alone, which proves nothing of a
-person. `typed` is never answered without `asked_of`. Of a sprout
+person. `typed` is never answered without `asked_of`. Beside them
+it says `"behind": true`, a key of its own, where the asking session
+said the person is behind it, as the line keeps it: that session's
+word alone too, which proves nothing of a person, left out where it
+said nothing, and never answered without `asked_of`. Of a sprout
 this node counted itself the answer says `asked_of` and no `asked`,
 which stays its maker's word alone. Each is the
 hold's first start's, and the node says it only until the hold may
@@ -656,7 +660,8 @@ have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
 next (`AgainOwn`). Once the node has found the hold for such an ask
 and said the agent fence of it, it marks the hold, and the answer
-leaves `asked`, `asked_of` and `typed` out of a marked hold whatever
+leaves `asked`, `asked_of`, `typed` and `behind` out of a marked
+hold whatever
 became of the naming after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
@@ -1689,7 +1694,8 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
+"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
+"unattended"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -1798,7 +1804,33 @@ what was typed, so it is asked once more without it: the lane is
 told nothing of what was typed`. Words after `--typed` that are no
 JSON are left out before anything is asked, and said so there. A
 sprout at the node's own socket says `typed` on these terms too
-(`"Sprout"`, [The Socket](../the-socket.md#the-socket)). Any other field
+(`"Sprout"`, [The Socket](../the-socket.md#the-socket)). It may say
+`"behind": true`, that the person is behind its session: that
+session's word alone, which the node keeps on the lane's start
+beside its own reading of the asking hold and judges nothing by, and
+which the lane's session is answered (`StartedOwn`). The node keeps
+it of the processes it keeps `typed` of and of no other. Where it
+can't tell the asking process is such a one, `behind` is dropped,
+the lane starts all the same, and the log's line above says `said
+that the person is behind it` and ends `as one that said nothing of
+who is behind it`; of a sprout that said both it says `said what was
+typed and that the person is behind it` and ends `as one that said
+neither`. Of a hold that counts no terminals that line ends `, nor
+of its word that the person is behind it`, and of a sprout that said
+both `, nor of what it said was typed or of its word that the person
+is behind it`. One that says `false` says nothing. A sprout that
+says the key twice, or as anything but `true` or `false`, is refused
+as an ask the socket can't read. A node from before it took the key
+refuses a sprout that says it and begins nothing; `mycelium sprout
+--behind` then asks once more without it, at once, and on no other
+refusal, saying on its error stream `mycelium sprout: the node here
+is from before a sprout said the person is behind it, so it is asked
+once more without it: the lane is told nothing of who is behind it`.
+A sprout that says both `typed` and `behind` is asked up to twice
+more, once without each, a node from before both naming one key at
+a time.
+A sprout at the node's own socket says `behind` on these terms too
+(`"Sprout"`, The Socket). Any other field
 refuses it, so it names no machine but such a worker machine, and no
 fence, variable or setting. It is refused where the process runs in no
 hold here or in more than one or can't be told from one that took

@@ -254,12 +254,19 @@
       switchDrawn = switchDrawn || page.querySelector(theSwitch) !== null;
       // A modal <dialog> closes on a real Escape by the browser's own hand,
       // which a made-up key never triggers, so it's asked to close the way
-      // that Escape asks it.
+      // that Escape asks it. A popover the browser dismisses is put away
+      // the same way, once the page has heard the key and not refused it;
+      // a page that hides its own on the key has done so by then.
       const dialog = keysList.closest("dialog");
+      const card = keysList.closest("[popover]");
       if (dialog?.matches(":modal") && typeof dialog.requestClose === "function") {
         dialog.requestClose();
-      } else {
-        press("Escape", "Escape");
+      } else if (
+        press("Escape", "Escape") &&
+        card?.popover === "auto" &&
+        card.matches(":popover-open")
+      ) {
+        card.hidePopover();
       }
       if (!(await within(() => !shown(keysList)))) {
         missing.push("Escape didn't close the Keys list");

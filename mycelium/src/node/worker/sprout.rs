@@ -119,7 +119,7 @@ pub(super) async fn sprout<S: Store>(
             (&record, &session.address),
             &first,
             client,
-            asked.typed.clone(),
+            asked.says(),
         ),
         command: command(first, beside, asked.model.as_ref()),
         may_cost: false,

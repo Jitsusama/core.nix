@@ -107,9 +107,12 @@
   shapes' headings with those at rest folded and the closed orchestrators among
   them, this machine first with the idle and those out of reach folded, nine checks
   in one order each judged as its own source judges, the machines as `system status`
-  does, the node's receptors by the state it says of each and the budgets as
-  spend-watch's own row does, one whose source is silent or too old or that a node
-  away last said saying so in its row, a hold or a measure summed only where
+  does, the node's receptors by the state it says of each, the budgets as
+  spend-watch's own row does, and Spec and Asked For by the counts cadence's own
+  headlines say, watched only while Health or Agents' top is on screen, with open
+  work's count of what should be moving summed into Asked For, one whose source is
+  silent or too old or that a node away last said saying so in its row, all well
+  said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines
   followed for the fields a row shows and made from ten seconds apart while no place
   is on screen, a node that doesn't answer said beside each of their headlines with

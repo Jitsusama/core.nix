@@ -202,17 +202,23 @@ Piece {
     property var keysTally: null
     // The time `keyed` last read the clock at, which a clock since set
     // back reads behind: the tally is dropped then (AwayKeys.js's
-    // clocked), and the coming back whose drop the journal was last
-    // told of, which is told once (`dropTold`).
+    // clocked); the coming back whose drop the journal was last told
+    // of, which withholds the line until five minutes are heard anew
+    // (AwayKeys.js's latched) or the mark is said again; and the one
+    // whose drop it is still owed a line for (`dropTold`).
     property real keysSeen: 0
     property real keysDropped: 0
+    property real keysOwed: 0
     // Whether his keys may ask the door at all: a mark stands, the door
     // is there, the machine keeps a mark and nothing has said him back.
     // An ask of theirs sits behind it, and so does the journal's line
     // for minutes dropped, which says they are asked for anew and names
     // the press: read by the ask alone, the line was written on a
     // machine with no door found, where the row offers no press, and
-    // after the door had said him back (a council, 2026-12-14).
+    // after the door had said him back (a council, 2026-12-14). The
+    // press's name is not held here: where a machine's vocabulary
+    // names none (`offered`), his keys still ask the door and do wait,
+    // and the line ends on a press its row doesn't offer.
     readonly property bool keysMay: active && there && !never && press?.kind !== "back"
         && (door.says ?? []).length > 0
     // Whether the row offers the press: while the mark stands, the door
@@ -315,6 +321,7 @@ Piece {
         const counted = AwayKeys.counts(ticked, keysFrom, now);
         if (counted > 0)
             keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);
+        keysDropped = AwayKeys.latched(keysDropped, keysTally, now);
         if (!keysMay || asking)
             return;
         const words = door.says ?? [];
@@ -334,20 +341,26 @@ Piece {
     }
     // Tells the journal that the minutes his keys were heard in are
     // dropped for a clock read behind at `now` (AwayKeys.js's behind),
-    // where they still waited on them: the tally is of the coming back
-    // that stands, after the mark (its counting), his keys may ask the
-    // door (`keysMay`) and may yet ask it for that coming back (its
-    // yet). Once for a coming back: with keys in use, each further
-    // read behind found the minute the last one left and wrote the
-    // line again (a council, 2026-12-14).
+    // where they wait on them: the tally was of a coming back they
+    // could say him back by (its counting), his keys may ask the door
+    // (`keysMay`) and may yet ask it for that coming back (its yet).
+    // A drop not told as it happened is weighed again at each call
+    // (its settled), so one made while their own ask was in flight or
+    // the door was looked for is told once they do wait. Once for a
+    // drop: the coming back it was told of withholds the line until
+    // five minutes are heard anew (`keyed`) or the mark is said again.
     function dropTold(now) {
-        const dropped = AwayKeys.behind(keysTally, keysSeen, now);
-        const since = AwayKeys.counting(keysTally, Still.all?.state, Sessions.markedSince);
-        if (dropped === "" || !keysMay || since === keysDropped
-            || !AwayKeys.yet(since, keysAsked, keysAgain))
+        const state = Still.all?.state;
+        const dropped = AwayKeys.behind(keysTally, keysSeen, now) !== "";
+        const of = dropped ? AwayKeys.counting(keysTally, state, Sessions.markedSince) : 0;
+        const since = AwayKeys.begun(state, Sessions.markedSince);
+        const became = AwayKeys.settled(of || keysOwed, since, { may: keysMay,
+            yet: AwayKeys.yet(since, keysAsked, keysAgain), asking: asking });
+        keysOwed = became.owed;
+        if (!became.tell || since === keysDropped)
             return;
         keysDropped = since;
-        console.warn(dropped);
+        console.warn(AwayKeys.behindSaid());
     }
     // Asks the door, for a press or for his keys (`keys`).
     function ask(words, keys) {
@@ -458,6 +471,7 @@ Piece {
         target: Sessions
         function onMarkedSinceChanged() {
             piece.press = null;
+            piece.keysDropped = 0;
         }
     }
     Component.onCompleted: look()

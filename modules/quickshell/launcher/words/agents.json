@@ -104,7 +104,10 @@
         "sentAway": "sent to whoever landed it",
         "toNoOne": "no one to tell: the landing names no quest or session",
         "noMesh": "not sent: the mesh isn't running",
-        "unsent": "not sent: {why}"
+        "unsent": "not sent: {why}",
+        "approvedOn": "on your words: {words}",
+        "withdrawn": "session says withdrawn",
+        "notWithdrawn": "not withdrawn"
       },
       "tells": {
         "holding": "What sessions landed in the past 30 days, newest first."
@@ -285,6 +288,14 @@
       "term": "Agents/read",
       "verb": "mark",
       "glyph": "read"
+    },
+    {
+      "id": "verb:agents:landed:withdraw",
+      "command": "undo",
+      "in": "agents:landed",
+      "name": "Withdraw",
+      "verb": "withdraw",
+      "glyph": "dismiss"
     },
     {
       "id": "agents:start",
@@ -932,6 +943,21 @@
       "id": "agents:answer",
       "in": "agents",
       "name": "Its Answer"
+    },
+    {
+      "id": "agents:approval-author",
+      "in": "agents",
+      "name": "Author"
+    },
+    {
+      "id": "agents:approval-withdrawn",
+      "in": "agents",
+      "name": "Withdrawn"
+    },
+    {
+      "id": "agents:approval-refused",
+      "in": "agents",
+      "name": "Not Withdrawn"
     },
     {
       "id": "agents:wants",

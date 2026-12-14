@@ -73,6 +73,14 @@ pub struct Sprout {
         deserialize_with = "Typed::or_none"
     )]
     pub typed: Option<Typed>,
+    /// Whether its asker says the person is behind it: a session's
+    /// word alone, which the node keeps and judges as it does what
+    /// that session says was typed, and tells the session the sprout
+    /// starts. On the wire `true`, and left out where it says
+    /// nothing. A node from before it refuses a sprout that says it,
+    /// as any field it doesn't know, naming the field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub behind: bool,
     /// The quest its session works, by that quest's id, where it
     /// names one ([`crate::sprout::a_quests_id`]): its session is told
     /// to load that quest and make none

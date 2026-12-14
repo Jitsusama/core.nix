@@ -86,6 +86,8 @@
 //! - `machine_page`: one machine's page, part by part.
 //! - `health`: the place Health, nine checks, each by its source's judgement.
 //! - `signs`: what Health reads of what other programs already judge.
+//! - `heads`: cadence's two headlines, watched while Health is on screen.
+//! - `open_work`: open work's count, heard as its file lands.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
@@ -116,6 +118,7 @@ pub mod figures;
 pub mod file;
 pub mod floor;
 pub mod footprint;
+pub mod heads;
 pub mod health;
 pub mod holds;
 pub mod inboxes;
@@ -138,6 +141,7 @@ pub mod networks;
 pub mod networks_place;
 pub mod node;
 pub mod offers;
+pub mod open_work;
 pub mod page;
 pub mod places;
 pub mod portals;

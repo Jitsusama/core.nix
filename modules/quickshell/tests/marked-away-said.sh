@@ -286,15 +286,16 @@ held="$held isn't asked over a mark that may have been said again: Say You're Ba
 # made bare, the door taking no mark's time.
 barely="(the door takes no mark's time, so it was asked as a press asks)"
 # What is written where the minutes his keys were heard in are dropped
-# for a clock read behind: once for a coming back, and only for
-# minutes his keys could still have counted by, those of the coming
-# back that stands, after the mark, where the door may yet be asked.
-# Each lay that sets the clock back is named above what it left
-# (\$lay, then the name the test said): a tick finding it and a key
-# leave the line, and so does a coming back left to ask again after
-# a door that failed; the seven lays beside them leave none. A lay
-# that only starts before the time the one before it last read is of
-# another coming back, and leaves none either.
+# for a clock read behind: once for a drop, again only after five
+# minutes heard anew or under a mark said again, and only for minutes
+# his keys could still have counted by, those of the coming back that
+# stands, after the mark, where the door may yet be asked. A drop his
+# keys come to wait on afterwards is told then: their own ask in
+# flight that failed, or a door found since. Each lay that sets the
+# clock back is named above what it left (\$lay, then the name the
+# test said), a line or none. A lay that only starts before the time
+# the one before it last read is of another coming back, and leaves
+# none either.
 behind="launcher: the clock reads behind where it was last read, so the minutes his keys"
 behind="$behind were heard in count for nothing and are asked for anew, the longer the"
 behind="$behind further it was set back: Say You're Back takes the mark off"
@@ -317,13 +318,30 @@ $behind
 $lay again for the same coming back
 $lay found by a key
 $behind
+$lay a first time in a coming back
+$behind
+$lay again after five minutes heard anew
+$behind
+$lay and again with one minute heard
 $lay keys in use from before the mark
 $lay no door found
 $lay a machine that keeps no mark
+$lay a start that found no line kept, five minutes after the mark
+$lay a start that found no line kept, ten minutes after the mark
+$behind
+$lay a door found after the minutes were dropped
+$behind
+$lay with the mark off and its time left standing
+$lay under one mark
+$behind
+$lay then under a mark said again
+$behind
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z$told
 $lay after the door said him back
 $keys 20: nothing was marked: nobody is there$told
 $lay a coming back the door refused
+$lay the coming back after one the door refused
+$behind
 $keys 20: nothing was marked: nobody is there$told
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z$told
@@ -342,7 +360,9 @@ $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $end 20: nothing was marked: asked between
 $end 20: nothing was marked: asked before his keys
 $keys 20: nothing was marked: asked before his keys$told
+$lay while his keys' ask was in flight
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$behind
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $lay a coming back left to ask again
 $behind

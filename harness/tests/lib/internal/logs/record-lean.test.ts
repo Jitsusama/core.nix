@@ -23,7 +23,8 @@ describe("an entry said lean", () => {
 			type: "message",
 			id: "e1",
 			parentId: null,
-			message: { role: "user", content: "x".repeat(3000) },
+			...AT,
+			message: { role: "user", content: "x".repeat(3000), timestamp: 1 },
 		});
 		expect(
 			leanEntry({
@@ -82,6 +83,7 @@ describe("an entry said lean", () => {
 			type: "message",
 			id: "e3",
 			parentId: "e2",
+			...AT,
 			message: {
 				role: "assistant",
 				content: [
@@ -204,22 +206,32 @@ describe("an entry said lean", () => {
 		});
 	});
 
-	it("keeps of a rollover's record the log it rolled from, and of any other record its kind alone", () => {
+	it("keeps of a rollover's record the log it rolled from and where its talk had come to, and of any other record its kind alone", () => {
+		const before = { parentSession: "/logs/before.jsonl", parentLeaf: "e5" };
 		expect(
 			leanEntry({
 				type: "custom",
 				id: "e8",
 				parentId: "e7",
 				customType: "session-rollover",
-				data: { parentSession: "/logs/before.jsonl", at: 7, why: "long" },
+				data: { ...before, at: 7, why: "long" },
 			}),
 		).toEqual({
 			type: "custom",
 			id: "e8",
 			parentId: "e7",
 			customType: "session-rollover",
-			data: { parentSession: "/logs/before.jsonl" },
+			data: before,
 		});
+		expect(
+			leanEntry({
+				type: "custom",
+				id: "e8",
+				customType: "session-rollover",
+				data: { parentSession: "/logs/before.jsonl" },
+			}).data,
+			"a record that names no entry",
+		).toEqual({ parentSession: "/logs/before.jsonl" });
 		expect(
 			leanEntry({
 				type: "custom",
@@ -331,6 +343,37 @@ describe("an entry said lean", () => {
 				exitCode: 1,
 			},
 		});
+	});
+
+	it("keeps when each entry was written and each message sent, whatever its kind", () => {
+		const written = (entry: Record<string, unknown>) =>
+			leanEntry({ id: "e13", parentId: "e12", ...AT, ...entry });
+		const sent = (message: Record<string, unknown>) =>
+			written({ type: "message", message: { ...message, timestamp: 7 } });
+
+		expect(written({ type: "compaction", tokensBefore: 9 })).toEqual({
+			type: "compaction",
+			id: "e13",
+			parentId: "e12",
+			...AT,
+			tokensBefore: 9,
+		});
+		expect(written({ type: "a-new-kind" }), "a kind not known").toEqual({
+			type: "a-new-kind",
+			id: "e13",
+			parentId: "e12",
+			...AT,
+		});
+		for (const role of ["toolResult", "bashExecution", "a-new-role"]) {
+			expect(sent({ role }).message, `a message of ${role}`).toEqual({
+				role,
+				timestamp: 7,
+			});
+		}
+		expect(
+			sent({ role: "assistant", content: "Done." }).message,
+			"a model's",
+		).toEqual({ role: "assistant", content: "Done.", timestamp: 7 });
 	});
 
 	it("cuts ahead of a character of four bytes, never through one", () => {

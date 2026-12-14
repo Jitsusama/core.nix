@@ -1,7 +1,8 @@
 //! What a hold's seat is told of the asking of its start: how the
-//! hold it was asked from stood and what that hold's session said
-//! was typed, as the book's line keeps them, and neither of a hold
-//! that named another program to start next.
+//! hold it was asked from stood, what that hold's session said was
+//! typed and whether it said the person is behind it, as the book's
+//! line keeps them, and none of them of a hold that named another
+//! program to start next.
 
 use serde_json::{Value, json};
 
@@ -85,6 +86,107 @@ async fn a_session_is_told_how_its_askers_hold_stood_and_what_that_asker_said_wa
     let own: &Value = &answer["Ok"]["StartedOwn"];
     assert_eq!(
         (own.get("asked_of"), own.get("typed")),
+        (None, None),
+        "once it named another ({named}): {answer}"
+    );
+}
+
+// A session the person is behind may start another to publish what
+// he asked for, and that one is held from it unless it is told he is
+// behind its asker. Its node tells it that session's word that he
+// is, beside how that session's hold stood as the start was counted
+// and never without that reading, and tells nothing of it to a hold
+// that named another program to start next.
+#[tokio::test]
+async fn a_session_is_told_its_asker_said_the_person_is_behind_it_beside_how_that_hold_stood() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let session = worker_machine(dir.path(), Some("\"fence\""));
+    let words = "0a".repeat(32);
+    let here = |at: i64, behind: Option<bool>| {
+        let mut asked = json!({"by": {"cell": "OSPREY"}, "at": at, "words": words, "joined": 1});
+        if let Some(behind) = behind {
+            asked["behind"] = json!(behind);
+        }
+        json!({"at": at, "by": {"Agent": "strict"}, "started_by": "OSPREY",
+               "sprouted_from": "b0b0d1ce", "asked": asked})
+    };
+
+    // A sprout this node counted for a hold of its own, whose asker
+    // said so.
+    booked(&session, here(AT, Some(true)), "skiff", "5e551011");
+    let answer = told(&session).await;
+    let own = &answer["Ok"]["StartedOwn"];
+    assert_eq!(
+        own.get("behind"),
+        Some(&json!(true)),
+        "the asking session's word: {answer}"
+    );
+    assert_eq!(
+        own["asked_of"]["joined"], 1,
+        "beside the node's own reading: {answer}"
+    );
+
+    // One whose asker said no, or nothing, is told no such key.
+    for (later, unsaid) in [(1, Some(false)), (2, None)] {
+        booked(&session, here(AT + later, unsaid), "skiff", "5e551011");
+        let answer = told(&session).await;
+        let own = &answer["Ok"]["StartedOwn"];
+        assert_eq!(own.get("behind"), None, "said {unsaid:?}: {answer}");
+        assert_eq!(
+            own["asked_of"]["joined"], 1,
+            "its asker's hold is told all the same: {answer}"
+        );
+    }
+
+    // Its maker's relay carries the word with the reading it is of.
+    let relayed = json!({
+        "at": AT + 3, "by": "Person", "started_by": null, "relayed_from": "kestrel",
+        "asked": {"by": {"cell": "HERON1"}, "at": AT + 3, "words": words,
+                  "joined": 2, "behind": true},
+    });
+    booked(&session, relayed, "skiff", "5e551011");
+    let answer = told(&session).await;
+    let own = &answer["Ok"]["StartedOwn"];
+    assert_eq!(
+        own.get("behind"),
+        Some(&json!(true)),
+        "as kestrel's node kept it: {answer}"
+    );
+    assert_eq!(
+        own["asked_of"]["from"], "kestrel",
+        "beside whose reading it is: {answer}"
+    );
+
+    // A line that keeps no count of terminals tells of no hold, so
+    // it tells nothing of who is behind one.
+    let uncounted = json!({
+        "at": AT + 4, "by": "Person", "started_by": null, "relayed_from": "kestrel",
+        "asked": {"by": {"cell": "HERON1"}, "at": AT + 4, "words": words, "behind": true},
+    });
+    booked(&session, uncounted, "skiff", "5e551011");
+    let answer = told(&session).await;
+    let own = &answer["Ok"]["StartedOwn"];
+    assert_eq!(
+        (own.get("asked_of"), own.get("behind")),
+        (None, None),
+        "no reading of a hold, no word beside it: {answer}"
+    );
+
+    // A hold that named another program to start next is told
+    // neither: which program asks now is not the node's to tell.
+    booked(&session, here(AT + 5, Some(true)), "skiff", "5e551011");
+    let answer = told(&session).await;
+    assert_eq!(
+        answer["Ok"]["StartedOwn"].get("behind"),
+        Some(&json!(true)),
+        "told until it names another: {answer}"
+    );
+    let naming = json!({"AgainOwn": {"command": ["pi", "--session", "another"]}});
+    let (_, named) = asked(client_with(&session, &Holdings::default()), naming).await;
+    let answer = told(&session).await;
+    let own: &Value = &answer["Ok"]["StartedOwn"];
+    assert_eq!(
+        (own.get("asked_of"), own.get("behind")),
         (None, None),
         "once it named another ({named}): {answer}"
     );

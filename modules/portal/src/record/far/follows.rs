@@ -37,8 +37,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::Far;
 use super::newest::Wants;
-use super::{Asked, Far, HELD, LINE, bytes};
+use super::wire::{Asked, HELD, LINE, Told, Wire, bytes};
 use crate::node::waited::{line, waits_on};
 
 /// How long a follow is waited on for the node to say anything,
@@ -113,46 +114,60 @@ impl Far {
         self.follows.heard.as_deref().is_some_and(settled)
     }
 
-    /// Hears what a follow of the record says, asking for one first
-    /// where none stands and it is time to, and says whether the
-    /// page's lines changed. None where the record isn't followed
-    /// now, and is to be asked what it gained: while the talk
-    /// before the entries read is still to come, and until a node
-    /// that followed nothing is asked again.
+    /// Gives the page what a follow of the record says, and says
+    /// whether its lines changed. None where the record isn't
+    /// followed now, and is to be asked what it gained: while the
+    /// talk before the entries read is still to come, and until a
+    /// node that followed nothing is asked again.
     pub(super) fn follows(&mut self) -> Option<bool> {
         if self.earlier.is_some() {
             return None;
         }
-        let mut hearing = match self.follows.heard.take() {
+        let heard = self.follows.hears(&mut self.wire)?;
+        let mut changed = false;
+        for entry in heard {
+            changed |= self.takes(entry);
+        }
+        Some(changed)
+    }
+}
+
+impl Follows {
+    /// Hears what a follow of the record asked by `wire` says,
+    /// asking for one first where none stands and it is time to:
+    /// the entries the record gained. None where it isn't followed
+    /// now.
+    pub(super) fn hears(&mut self, wire: &mut Wire) -> Option<Vec<String>> {
+        let mut hearing = match self.heard.take() {
             Some(hearing) => hearing,
-            None => self.follow()?,
+            None => self.follow(wire)?,
         };
-        let (changed, ended) = self.hears(&mut hearing);
-        self.follows.heard = match ended {
+        let (gained, ended) = hearing.hears(wire);
+        self.heard = match ended {
             None => Some(hearing),
-            Some(Ended::Again) => self.follow(),
+            Some(Ended::Again) => self.follow(wire),
             Some(Ended::Later) => {
-                self.follows.until = Some(Instant::now() + AGAIN);
+                self.until = Some(Instant::now() + AGAIN);
                 None
             }
         };
-        Some(changed)
+        Some(gained)
     }
 
     /// Asks the node to follow the record after the last entry
     /// read, where it is time to. A node that can't be asked is
     /// left as one that followed nothing: the ask for what the
     /// record gained is the one that says why.
-    fn follow(&mut self) -> Option<Box<Hearing>> {
+    fn follow(&mut self, wire: &Wire) -> Option<Box<Hearing>> {
         let now = Instant::now();
-        if self.follows.until.is_some_and(|until| now < until) {
+        if self.until.is_some_and(|until| now < until) {
             return None;
         }
-        let mut ask = self.ask(&Wants::Gained);
+        let mut ask = wire.ask(&Wants::Gained);
         ask["Entries"]["follow"] = json!(true);
-        let asked = UnixStream::connect(&self.socket)
+        let asked = UnixStream::connect(&wire.socket)
             .and_then(|mut node| writeln!(node, "{ask}").map(|()| node));
-        self.follows.until = asked.is_err().then_some(now + AGAIN);
+        self.until = asked.is_err().then_some(now + AGAIN);
         Some(Box::new(Hearing {
             node: BufReader::new(asked.ok()?),
             held: Vec::new(),
@@ -161,58 +176,70 @@ impl Far {
             heard: None,
         }))
     }
+}
 
-    /// Takes the lines the node has said of a follow, waiting a
-    /// beat for the first, and says whether the page's lines
-    /// changed and how the follow ended, where it did.
-    fn hears(&mut self, hearing: &mut Hearing) -> (bool, Option<Ended>) {
-        let (first, quiet) = self.waits;
-        let mut changed = false;
+impl Hearing {
+    /// Takes the lines the node has said of a follow of the record
+    /// asked by `wire`, waiting a beat for the first: the entries
+    /// the record gained, and how the follow ended, where it did.
+    fn hears(&mut self, wire: &mut Wire) -> (Vec<String>, Option<Ended>) {
+        let (first, quiet) = wire.waits;
+        let mut gained = Vec::new();
         let waits = std::iter::once(BEAT).chain(std::iter::repeat(MOMENT));
         for wait in waits.take(LINES) {
             // A line that has begun is waited on as any of the
             // node's is: read a part at a time, the part read when
             // a beat ran out would be lost, and the entry with it.
-            if !came(&mut hearing.node, wait) {
+            if !came(&mut self.node, wait) {
                 break;
             }
-            let Ok(Some(said)) = line(&mut hearing.node, quiet, LINE) else {
-                return (changed, Some(Ended::Later));
+            let Ok(Some(said)) = line(&mut self.node, quiet, LINE) else {
+                return (gained, Some(Ended::Later));
             };
-            hearing.heard = Some(Instant::now());
-            match self.heeds(hearing, &said) {
-                Ok(gained) => changed |= gained,
-                Err(ended) => return (changed, Some(ended)),
+            self.heard = Some(Instant::now());
+            if let Err(ended) = self.heeds(wire, &said, &mut gained) {
+                return (gained, Some(ended));
             }
         }
         // Its first line is waited on for longer, as any answer's.
-        let silent = match hearing.heard {
+        let silent = match self.heard {
             Some(heard) => heard.elapsed() > quiet,
-            None => hearing.asked.elapsed() > first,
+            None => self.asked.elapsed() > first,
         };
-        (changed, silent.then_some(Ended::Later))
+        (gained, silent.then_some(Ended::Later))
     }
 
-    /// Takes `said`, a line of the node's under a follow, and says
-    /// whether the page's lines changed, or how the follow ended.
-    fn heeds(&mut self, hearing: &mut Hearing, said: &str) -> Result<bool, Ended> {
+    /// Takes `said`, a line of the node's under a follow, adding
+    /// the entries it tells to `gained`, or says how the follow
+    /// ended.
+    fn heeds(
+        &mut self,
+        wire: &mut Wire,
+        said: &str,
+        gained: &mut Vec<String>,
+    ) -> Result<(), Ended> {
         let said: Value = serde_json::from_str(said).unwrap_or_default();
         if let Some(piece) = said["Out"].as_str() {
             // What is no piece leaves the next no line to be the
             // rest of: the record is asked for after the last
             // entry read whole.
-            hearing.held.extend(bytes(piece).ok_or(Ended::Later)?);
-            let last = self.last.clone();
-            let changed = self.takes(&mut hearing.held, &Wants::Gained, &mut Asked::default());
-            hearing.gained |= self.last != last;
-            return if hearing.held.len() > HELD {
+            self.held.extend(bytes(piece).ok_or(Ended::Later)?);
+            let last = wire.last.clone();
+            let told = wire.takes(&mut self.held, &Wants::Gained, &mut Asked::default());
+            let entry = |told| match told {
+                Told::Entry(entry) => Some(entry),
+                Told::Caught { .. } | Told::Piece => None,
+            };
+            gained.extend(told.into_iter().filter_map(entry));
+            self.gained |= wire.last != last;
+            return if self.held.len() > HELD {
                 Err(Ended::Later)
             } else {
-                Ok(changed)
+                Ok(())
             };
         }
         if said["Cut"].is_object() {
-            let stood = hearing.gained || hearing.asked.elapsed() >= STOOD;
+            let stood = self.gained || self.asked.elapsed() >= STOOD;
             return Err(if stood { Ended::Again } else { Ended::Later });
         }
         let over = said["Err"].is_string() || said["Failed"].is_string();
@@ -221,7 +248,7 @@ impl Far {
         }
         // That it is reading, `"Quiet"`, and what a later node says
         // that isn't known.
-        Ok(false)
+        Ok(())
     }
 }
 

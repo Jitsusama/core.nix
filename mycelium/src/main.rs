@@ -8609,7 +8609,8 @@ fn sprout(
         tolerates: asked.tolerates.clone(),
         cwd: Some(cwd.clone()),
         model: asked.model,
-        typed: typed_as_fits(asked.typed.as_deref()),
+        typed: sprouting::typed_as_fits(asked.typed.as_deref()),
+        behind: asked.behind,
         quest: asked.quest,
         unattended: asked.unattended.into(),
         once: None,
@@ -11386,9 +11387,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed` says goes with it, and where the node is from
-/// before it took that and refuses the ask for it, the ask goes
-/// once more without ([`before_typed`]). The quest `--quest` names
+/// What `--typed` and `--behind` say goes with it, and where the node
+/// is from before it took one and refuses the ask for it, the ask goes
+/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -11443,14 +11444,8 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     // first hears nothing after.
     tell!("mycelium sprout: {}", sprouting::waits_on(once.as_deref()));
     let mut answer = answered_below(worker, &ask, &again)?;
-    if before_typed(&ask, &answer) {
-        tell!(
-            "mycelium sprout: the node here is from before a sprout said what was typed, so \
-             it is asked once more without it: the lane is told nothing of what was typed"
-        );
-        if let Some(sprout) = ask["Sprout"].as_object_mut() {
-            sprout.remove("typed");
-        }
+    while let Some(without) = sprouting::below_before_word(&mut ask, &answer) {
+        tell!("mycelium sprout: {without}");
         answer = answered_below(worker, &ask, &again)?;
     }
     if before_quest(&ask, &answer) {
@@ -11505,64 +11500,20 @@ fn answered_below(
     serde_json::from_str(&answer).map_err(|error| again(&error))
 }
 
-/// What `--typed` says, as a sprout at the node's own socket carries
-/// it: read as the node reads it ([`mycelium::wire::Typed::or_none`]),
-/// so what is no JSON, or none a harness says, is left out here and
-/// said, where its asker reads it, and the lane asked all the same.
-fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed> {
-    let read = serde_json::from_str::<serde_json::Value>(said?)
-        .map_err(|error| format!("it is no JSON ({error})"))
-        .and_then(|said| {
-            let fit = mycelium::wire::Typed::or_none(said).ok().flatten();
-            fit.ok_or_else(|| {
-                "it is none a harness says: a line's hash, when it was typed and one to \
-                 eight changes"
-                    .to_owned()
-            })
-        });
-    match read {
-        Ok(typed) => Some(typed),
-        Err(why) => {
-            tell!(
-                "mycelium sprout: --typed is left out, since {why}: the lane is asked all the \
-                 same and is told nothing of what was typed"
-            );
-            None
-        }
-    }
-}
-
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed and that node is from before a sprout at its
-/// own socket said so, it refuses the ask as one it can't read,
-/// naming that key, so nothing of it began: it is asked once more
-/// without the key, and that is said. No other refusal is asked
-/// again, nor this one of an ask that said nothing typed.
+/// says what was typed or that the person is behind its asker, and
+/// that node is from before a sprout at its own socket said so, it
+/// refuses the ask as one it can't read, naming that key, so nothing
+/// of it began: it is asked once more without the key, and that is
+/// said ([`sprouting::before_word`]). No other refusal is asked
+/// again, nor this one of an ask that said no such word.
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
-    let answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
-    let before = |why: &str| why.starts_with("not a request: unknown field `typed`");
-    let refused = matches!(&answer, Answer::Err(why) if before(why));
-    if asked.typed.take().is_none() || !refused {
-        return Ok(answer);
+    let mut answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
+    while let Some(without) = sprouting::before_word(&mut asked, &answer) {
+        tell!("mycelium sprout: {without}");
+        answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     }
-    tell!(
-        "mycelium sprout: the node here is from before a sprout said what was typed, so it is \
-         asked once more without it: the lane is told nothing of what was typed"
-    );
-    Client::connect(socket)?.answer(&Request::Sprout(asked))
-}
-
-/// Whether `answer` is how a node from before a sprout said what was
-/// typed refuses the `ask` that says it: as an ask it can't read,
-/// naming that key, so nothing of it began and the same ask without
-/// the key is the one that node takes. No other refusal is this, nor
-/// this one of an ask that said nothing typed.
-fn before_typed(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
-    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
-    ask["Sprout"].get("typed").is_some()
-        && refused
-            .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
-            .is_some_and(|why| why.starts_with(": unknown field `typed`"))
+    Ok(answer)
 }
 
 /// Whether `answer` is how a node from before a sprout named its

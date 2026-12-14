@@ -42,7 +42,7 @@ pub(super) fn asks_as(dir: &Path, status: &str) {
 
 /// The status the kernel keeps of a process the hold's pi started by
 /// itself and fenced in nothing, as a harness starts its own tool's.
-fn its_harness() -> String {
+pub(super) fn its_harness() -> String {
     format!("Name:\tmycelium\nPPid:\t{P4242}\nNoNewPrivs:\t0\n")
 }
 
@@ -60,7 +60,7 @@ fn hash_of(first: &str) -> String {
 
 /// The line the book beside `socket` keeps of the start `answered`
 /// names the hold of.
-fn line_of(socket: &Path, answered: &Value) -> Value {
+pub(super) fn line_of(socket: &Path, answered: &Value) -> Value {
     let held = answered["Ok"]["Sprouted"]["held"].clone();
     assert!(held.is_string(), "it started: {answered}");
     let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
@@ -187,20 +187,7 @@ async fn a_sprout_keeps_what_was_said_typed_only_from_a_process_its_pi_started_u
     let typed = json!({"line": "7e".repeat(32), "at": 1, "changes": ["harbour#12"]});
     let said = json!({"Sprout": {"words": ["Review the change"], "typed": typed}});
     let dropped = format!("7WRKR1 in 5e551011 {DROPPED}");
-    for (how, status) in [
-        (
-            "barred from gaining privileges, as each fenced command is",
-            format!("Name:\tmycelium\nPPid:\t{P4242}\nNoNewPrivs:\t1\n"),
-        ),
-        (
-            "of a kernel that says nothing of privileges",
-            format!("Name:\tmycelium\nPPid:\t{P4242}\n"),
-        ),
-        (
-            "started by a shell its pi started",
-            format!("Name:\tmycelium\nPPid:\t{P5151}\nNoNewPrivs:\t0\n"),
-        ),
-    ] {
+    for (how, status) in not_its_harness() {
         asks_as(dir.path(), &status);
         let before = crate::lines::said().len();
         let kept = line_of(&socket, &asks(&worker, said.clone()).await);
@@ -232,9 +219,9 @@ pub(super) const DROPPED: &str = "said what was typed, and none of it is kept: t
 
 /// What the node's log says, after naming the asker, of a sprout
 /// asked from a hold whose terminals nothing counted.
-const UNCOUNTED: &str = "asked a sprout from a hold that counts no terminals joined to it, as \
-                         one whose holder is from before the count, so nothing is kept of how \
-                         that hold stood";
+pub(super) const UNCOUNTED: &str = "asked a sprout from a hold that counts no terminals joined to \
+                         it, as one whose holder is from before the count, so nothing is kept of \
+                         how that hold stood";
 
 /// Says in the stand-in for `/proc` under `dir` what this process
 /// sees as its root and that it stands in `cwd`, so the node judges
