@@ -46,6 +46,12 @@ import { takeStoppedFromOutside } from "../../../lib/internal/away/state.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import {
+	APPROVED_ENTRY,
+	DISMISSED,
+	takenBackOf,
+	WITHDRAWN_ENTRY,
+} from "../../../lib/internal/session/approvals.ts";
+import {
 	isRestartAsk,
 	RESTART_ASK,
 	type RestartAsk,
@@ -154,6 +160,34 @@ function compacted(): SessionManager {
 	manager.appendMessage(assistant(1));
 	const kept = manager.appendMessage(user("kept"));
 	manager.appendMessage(assistant(2));
+	manager.appendCompaction("early work", kept, 100);
+	return manager;
+}
+
+const CHANGE = "https://example.test/pull/3212";
+const APPROVED = {
+	at: "2026-12-14T08:00:00.000Z",
+	ref: "pull 3212 review 77",
+	what: "approved",
+	approval: { change: CHANGE },
+};
+const TAKEN_BACK = "2026-12-14T08:05:00.000Z";
+
+/**
+ * A compacted session that posted an approval and took it back before
+ * its kept tail, the person writing a line after that or not.
+ */
+function tookBack(then: "spoke" | "silent"): SessionManager {
+	const manager = SessionManager.create(dir, dir);
+	manager.appendMessage(user("approve it"));
+	manager.appendCustomEntry(APPROVED_ENTRY, APPROVED);
+	manager.appendCustomEntry(WITHDRAWN_ENTRY, {
+		approval: APPROVED.at,
+		at: TAKEN_BACK,
+		how: DISMISSED,
+	});
+	if (then === "spoke") manager.appendMessage(user("approve it again"));
+	const kept = manager.appendMessage(assistant(1));
 	manager.appendCompaction("early work", kept, 100);
 	return manager;
 }
@@ -374,6 +408,27 @@ describe("the command", () => {
 		});
 		expect(spend).toBe(3);
 		expect(notices).toEqual([expect.stringMatching(/^Rolled this session/)]);
+	});
+
+	it("carries that the person spoke since an approval was taken back", async () => {
+		const manager = tookBack("spoke");
+		expect(takenBackOf(manager.getEntries(), CHANGE)).toBeUndefined();
+		const { ctx, switched } = commandContext(manager);
+
+		await command?.handler("", ctx);
+
+		const fresh = switched[0] as SessionManager;
+		expect(takenBackOf(fresh.getEntries(), CHANGE)).toBeUndefined();
+	});
+
+	it("keeps an approval taken back where the person wrote nothing since", async () => {
+		const manager = tookBack("silent");
+		const { ctx, switched } = commandContext(manager);
+
+		await command?.handler("", ctx);
+
+		const fresh = switched[0] as SessionManager;
+		expect(takenBackOf(fresh.getEntries(), CHANGE)).toBe(TAKEN_BACK);
 	});
 
 	it("counts what the fresh log spends on top of what it carried", async () => {
