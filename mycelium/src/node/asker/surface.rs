@@ -53,6 +53,14 @@ impl Read {
             ),
         }
     }
+
+    /// The surface it proved asks, where it proved one.
+    pub(in crate::node) fn proved(self) -> Option<String> {
+        match self {
+            Self::Proved { surface, .. } => Some(surface),
+            Self::Dropped { .. } | Self::Misnamed => None,
+        }
+    }
 }
 
 /// What the node reads of the surface a sprout `said` asks it, none

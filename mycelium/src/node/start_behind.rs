@@ -48,7 +48,11 @@ impl<S: Store> Shared<S> {
         }
         // Asked as this client, saying how its hold stood.
         let mut asking = self.clone();
-        asking.sprout_stood = stood.map(Arc::new);
+        let read = asking_hold::Asking {
+            stood,
+            surface: None,
+        };
+        asking.sprout_asking = Some(Arc::new(read));
         asking.start(asked).await
     }
 }

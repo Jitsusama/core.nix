@@ -155,10 +155,13 @@ impl<S: Store> Shared<S> {
         .map(|(surface, judged)| {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
-            if let Some(surface) = surface {
+            if let Some(surface) = &surface {
                 said!("{}", surface.line());
             }
-            judged
+            (
+                surface.and_then(super::asker::surface::Read::proved),
+                judged,
+            )
         });
         let (
             (
@@ -168,9 +171,10 @@ impl<S: Store> Shared<S> {
                 moved,
             ),
             (stood, dropped),
+            surface,
         ) = match judged {
-            Ok((Ok(sprouted), stood)) => (sprouted, stood),
-            Ok((Err(refused), _)) => return self.refused_said(refused),
+            Ok((surface, (Ok(sprouted), stood))) => (sprouted, stood, surface),
+            Ok((_, (Err(refused), _))) => return self.refused_said(refused),
             Err(error) => {
                 let why = format!("the sprout couldn't be judged: {error}");
                 return self.refused_said(Answer::Err(why));
@@ -194,9 +198,10 @@ impl<S: Store> Shared<S> {
         // says them. One carrying a zone waits for a machine to cut its
         // tree too.
         let patience = cut::waits_for(&start, patience);
-        // Asked as this client, saying how its hold stood.
+        // Asked as this client, saying how its hold stood and the
+        // surface proved to ask it.
         let mut asking = self.clone();
-        asking.sprout_stood = stood.map(Arc::new);
+        asking.sprout_asking = Some(Arc::new(asking_hold::Asking { stood, surface }));
         let named = once.is_some();
         let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;

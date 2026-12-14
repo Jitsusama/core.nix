@@ -7047,13 +7047,13 @@ struct Shared<S> {
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
     vouched: Option<Arc<Vouched>>,
-    /// How the asker of a sprout at this node's own socket stood, as
-    /// the node read it while it judged that sprout
-    /// ([`asking_hold::of_client`]), which the start that sprout makes
-    /// says of its asking where it counts toward the cell that was read
-    /// for ([`asking_hold::Stood::of`]); none for every client, a start
+    /// What the node read of the asker of a sprout at its own socket
+    /// while it judged that sprout ([`asking_hold::Asking`]): how its
+    /// hold stood and the surface proved to ask, which the start that
+    /// sprout makes says of its asking
+    /// ([`asking_hold::said_asking`]); none for every client, a start
     /// one asks itself among them, and for every ask of the node's own.
-    sprout_stood: Option<Arc<asking_hold::Stood>>,
+    sprout_asking: Option<Arc<asking_hold::Asking>>,
     /// The start this node asks to bring back a session whose carry
     /// it carried on failed, with what that carry's line kept of the
     /// session's starter here ([`Self::back_here`]); none for every
@@ -10763,7 +10763,7 @@ impl<S: Store> Shared<S> {
             client_started: None,
             client_user: None,
             vouched: None,
-            sprout_stood: None,
+            sprout_asking: None,
             brings_back: None,
             tree_kept: None,
             carry_starts: None,
@@ -21681,7 +21681,7 @@ impl<S: Store> Shared<S> {
             relay_proven: relayed.is_some_and(|(_, proven)| proven),
             quest,
             sprouted_from: self.vouched_sprouted_from(),
-            asked: (asked.asked.clone()).filter(|said| said.asker.is_some()),
+            asked: (asked.asked.clone()).filter(crate::wire::Asked::kept_by_its_counter),
             ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
@@ -21759,9 +21759,9 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) {
         let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        let stood = || self.sprout_stood.as_deref().and_then(|stood| stood.of(who));
-        asked.asked = sprouted
-            .or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, stood()));
+        let asking = self.sprout_asking.as_deref();
+        asked.asked =
+            sprouted.or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, asking));
     }
 
     /// What this node says asked a sprout it asks itself, for a
