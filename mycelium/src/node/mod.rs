@@ -72423,9 +72423,11 @@ esac
     }
 
     /// Osprey as its provider stopped it, whatever asking to start it
-    /// again stands.
+    /// again stands: no dial of it is on its way, the node's loop having
+    /// booked what it was sent and its keeper ended on the stop.
     fn osprey_is_stopped(skiff: &Shared<Memory>) {
         osprey_reads(skiff, reads_stopped);
+        skiff.lock().makers.dialling.clear();
     }
 
     /// `osprey` as it reads once its provider stopped it.
