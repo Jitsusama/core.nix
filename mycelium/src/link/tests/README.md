@@ -20,8 +20,6 @@ and `../README.md` says which file is its module:
   for one said while the other end has yet to say its machine: that
   word may have the session told, and its line goes again behind
   its presence then.
-- `dialled.rs`: how an end starts on a link another machine dialled,
-  apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
@@ -137,8 +135,9 @@ and `../README.md` says which file is its module:
   in its way goes.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
-  tests and in those of the files beside `../mod.rs`, and the record
-  that tern made the machine a case keeps.
+  tests and in those of the files beside `../mod.rs`, the record
+  that tern made the machine a case keeps, and how an end starts on
+  a link another machine dialled, apart from its node.
 - `marks_ahead.rs`: a link let in while the millisecond past its
   machine's last drop is less than a keep ahead of the clock, as a
   clock set back leaves it. The link is let in at that millisecond,

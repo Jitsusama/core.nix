@@ -8153,7 +8153,6 @@ mod tests {
     mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
-    mod dialled;
     mod entries;
     mod fed_runs;
     mod guards_again;
@@ -8223,8 +8222,7 @@ mod tests {
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::{By, Ran, Run, Start, Started};
-    use dialled::dialled_starting;
-    use makers::made_by_tern;
+    use makers::{dialled_starting, made_by_tern};
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
