@@ -38,7 +38,8 @@ impl<S: Store> End<S> {
     /// other end whatever it is aimed at: this machine declares itself
     /// a worker, where no person reads, and the other end made this
     /// machine or last said a person works at its machine, and isn't
-    /// sent to as a worker is ([`Self::sends_to_a_worker`]), which
+    /// sent to as a worker is ([`Self::sends_to_a_worker`]) or held
+    /// by its reach ([`Self::holds_lines_for_a_hold`]), which
     /// neither of itself earns anything. A word one room's session
     /// says to a session of a room beside it crosses the link between
     /// the two, and every other end was kept from it as one it can't
@@ -69,6 +70,7 @@ impl<S: Store> End<S> {
         (self.homed.made || self.whole.attended)
             && matches!(self.homed.here, Here::Worker)
             && !self.sends_to_a_worker()
+            && !self.holds_lines_for_a_hold()
             && self.copies().is_none()
     }
 
@@ -213,6 +215,8 @@ impl<S: Store> End<S> {
             format!("{} says no person works there", self.other)
         } else if self.sends_to_a_worker() {
             format!("{} is sent to as a worker", self.other)
+        } else if self.holds_lines_for_a_hold() {
+            format!("{} is held by its reach", self.other)
         } else {
             format!("{} doesn't say it is a worker", self.here)
         }

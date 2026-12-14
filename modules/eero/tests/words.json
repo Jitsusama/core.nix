@@ -669,6 +669,11 @@
       "name": "Power"
     },
     {
+      "id": "eero:device:screen",
+      "in": "eero:device",
+      "name": "On Screen"
+    },
+    {
       "id": "eero:device:signal",
       "in": "eero:device",
       "name": "Signal",

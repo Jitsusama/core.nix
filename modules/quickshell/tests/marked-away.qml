@@ -521,22 +521,39 @@ ShellRoot {
         }
         return asked;
     }
+    // A clock read behind over a tally that holds minutes: his keys
+    // heard in three minutes of a coming back at `since`, then a key a
+    // minute before it. Each such lay says its name to the log, where
+    // marked-away-said.sh reads it and the journal's line under it, or
+    // that none follows: lines alike and unnamed couldn't say which lay
+    // left them, and six were left by the order the cases ran in (a
+    // council, 2026-12-14).
+    function setBack(name, since) {
+        console.info(`marked-away: a clock read behind, ${name}`);
+        typed("here", since, 0, 3);
+        return typed("here", since, -1, 1);
+    }
 
     // Nothing is asked of the door until his keys have been back in use
     // ten minutes after a stillness that ended once the mark was said,
-    // with a key in five of those minutes or more: "here since" ten
+    // with a key in five minutes that follow one another: "here since" ten
     // minutes old was all that was first asked, which a mouse nudged three
     // times in a night met (HBZALA, 2026-12-13).
     function keysWait() {
         Options.backDoor = door(true, 0, "marked here at 2026-12-13T19:29:00.000Z");
         marked(false, 0, answers);
+        // With no mark standing, minutes dropped for a clock read behind
+        // are told to nobody: the line ends on a press that takes a mark
+        // off, and there is none. Written all the same, every case
+        // passed.
+        setBack("with no mark standing", root.saidAway + 100 * root.minute);
         marked(true, root.saidAway, answers);
         const asked = [];
         asked.push(typed("still", root.came, 60, 6));
         asked.push(typed("here", root.saidAway - root.minute, 900, 6));
         const nudged = root.saidAway + 180 * root.minute;
         asked.push([1, 8, 12, 19].some(at => typed("here", nudged, at, 1)));
-        // The five minutes lie among the last ten: counted over all the
+        // The five minutes follow one another: counted over all the
         // minutes since his keys came back, six touches nine minutes apart
         // took the mark off, and so did five minutes of his own keys with
         // one stray touch after he had left (a council, 2026-12-13).
@@ -546,7 +563,7 @@ ShellRoot {
         // minutes of his own keys one touch in the eleventh still took
         // the mark off, with nobody there since the fifth: a key must
         // have come in one of the two minutes before it too. A touch in
-        // the fourteenth finds two keyed minutes of ten. Both lie inside
+        // the fourteenth is nine after the last of his. Both lie inside
         // ten minutes of his last key, as a desk gives them: the case
         // that stood here laid eleven with none, which the shell says as
         // a stillness and no key ever follows (a council, 2026-12-14).
@@ -556,11 +573,6 @@ ShellRoot {
         const gone = root.saidAway + 430 * root.minute;
         typed("here", gone, 1, 5);
         asked.push(typed("here", gone, 14, 1));
-        // The ten are ten: with a key in the first, eighth, ninth, tenth
-        // and eleventh minutes, four lie among the last ten at the
-        // eleventh, where a count over eleven found five.
-        const wide = root.saidAway + 460 * root.minute;
-        asked.push([1, 8, 9, 10, 11].some(at => typed("here", wide, at, 1)));
         // Asked for one more key in the two minutes before the newest,
         // two touches two minutes apart did the same, five minutes after
         // three of his own: the five newest keyed minutes must follow
@@ -583,15 +595,47 @@ ShellRoot {
         typed("here", stepped, 0, 9);
         Still.inUse = false;
         piece.keyedAt = () => stepped + 4 * root.minute;
+        console.info("marked-away: a clock read behind, found by a tick");
         piece.stoodAt = piece.readAt + 60000;
         piece.stoodAt = Number.NaN;
         asked.push(typed("here", stepped, 10, 1));
+        // The line is said once for a coming back: with keys in use,
+        // each further read behind found the minute the last one left
+        // and wrote it again (a council, 2026-12-14).
+        console.info("marked-away: a clock read behind, again for the same coming back");
+        typed("here", stepped, 9, 1);
+        // The same, found first by a key: nine minutes of keys, a tick
+        // with none in use reading the fourteenth minute, the clock set
+        // back four, and one touch before the next tick. Dropped only
+        // where a tick read the clock behind, the touch followed his
+        // nine as the tenth minute and asked, five and a half minutes
+        // after he left, and every case passed (a council, 2026-12-14).
+        const touched = root.saidAway + 580 * root.minute;
+        typed("here", touched, 0, 9);
+        Still.inUse = false;
+        piece.keyedAt = () => touched + 14 * root.minute;
+        piece.stoodAt = piece.readAt + 60000;
+        piece.stoodAt = Number.NaN;
+        console.info("marked-away: a clock read behind, found by a key");
+        asked.push(typed("here", touched, 10, 1));
         // Keys at a locked screen are nobody known to be him, so the nine
         // minutes of them count for nothing once it is unlocked.
         const shut = root.saidAway + 300 * root.minute;
         typed("here", shut, 1, 9, true);
         keysAt("here", shut, shut + 10 * root.minute);
         asked.push(key());
+        // The line says minutes are asked for anew and names the press.
+        // Written wherever a mark stood, it said so of keys in use from
+        // before the mark, which no minutes turn into an ask, and on a
+        // machine whose door wasn't found or that keeps no mark, where
+        // the row offers no press (a council, 2026-12-14).
+        setBack("keys in use from before the mark", root.saidAway - 30 * root.minute);
+        piece.there = false;
+        setBack("no door found", root.saidAway + 320 * root.minute);
+        piece.there = true;
+        piece.never = true;
+        setBack("a machine that keeps no mark", root.saidAway + 340 * root.minute);
+        piece.never = false;
         // The key that does ask, further down, is the fifth keyed minute,
         // each two after the last: the widest five that follow one
         // another, where a step of one alone finds a gap in each.
@@ -612,10 +656,10 @@ ShellRoot {
         Expect.same("his keys ask nothing of the door while they are still, while in use "
             + "from before he said he's away, where a key came in only four minutes of "
             + "twenty, in six minutes each nine after the last, in five and then one six "
-            + "minutes on or nine, in four of the last ten with a fifth one before them, "
+            + "minutes on or nine, "
             + "in three and then two touches five and seven minutes on, in five that "
             + "follow one another before the tenth minute back, in nine and one more "
-            + "after a clock set back, or "
+            + "after a clock set back, which a tick finds or the touch itself, or "
             + "in nine of ten at a locked screen, inside their first ten minutes "
             + "back, at a locked screen, with no key come, over a mark that bears no time, "
             + "over a time no mark stands by, or where no door was found",
@@ -626,6 +670,9 @@ ShellRoot {
         root.after("his keys to say him back", () => piece.press !== null && !piece.asking, () => {
             const saidBack = "said back, waiting for this machine's node to say so";
             const same = key();
+            // Said back, the mark waits on the node's word alone, and
+            // on no minutes of his keys.
+            setBack("after the door said him back", root.came + 200 * root.minute);
             const next = root.came + 20 * root.minute;
             const nextAsked = typed("here", next, 6, 4);
             keysAt("here", next, next + 10 * root.minute);
@@ -653,6 +700,10 @@ ShellRoot {
         const first = key();
         root.after("his keys' door to refuse", () => !piece.asking, () => {
             const again = key();
+            // The door has answered for this coming back, so his keys
+            // ask it no more and no minutes of theirs are waited for.
+            console.info("marked-away: a clock read behind, a coming back the door refused");
+            typed("here", second, 9, 1);
             const later = root.came + 90 * root.minute;
             const soon = typed("here", later, 6, 4);
             keysAt("here", later, later + 10 * root.minute);

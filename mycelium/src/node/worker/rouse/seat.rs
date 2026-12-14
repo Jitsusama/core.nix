@@ -473,7 +473,7 @@ mod tests {
     // against. A word too long to be a name, or broken by a space,
     // names no session: it is kept in no key.
     #[test]
-    fn a_word_too_long_or_broken_to_name_a_session_is_kept_in_no_seats_key() {
+    fn a_word_too_long_or_broken_to_name_a_session_is_kept_in_no_sessions_key() {
         let longest = "o".repeat(64);
         for name in ["7WRKR1", longest.as_str()] {
             let key = led_by(name).key;

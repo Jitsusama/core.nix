@@ -41,8 +41,8 @@ async fn an_address_that_goes_again_wakes_no_way_until_one_is_back_and_has_stood
     tokio::time::sleep_until(moved + Duration::from_secs(75)).await;
     let dialled = node.dialled(moved);
     let mut times = BTreeMap::new();
-    for (room, _) in &dialled {
-        *times.entry(*room).or_insert(0) += 1;
+    for (machine, _) in &dialled {
+        *times.entry(*machine).or_insert(0) += 1;
     }
     assert_eq!(
         times.values().copied().collect::<Vec<_>>(),

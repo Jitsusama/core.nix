@@ -186,9 +186,10 @@ areas sharing one would hide one from a reader:
   this node made is shown at its offer's cost and by its make's name
   until it is let go, and by its own name where its make gave none;
   one dialled `--via` at the cost its `--via-marks` say, unless this
-  node made it too; neither
-  where its make is in doubt; and a machine that declares nothing is
-  given neither.
+  node made it too; neither where a doubt names it or it is booked
+  under a book that can't be read, and its own where no make of it is
+  kept; and a machine that declares nothing is given neither, unless
+  its make's marks already have it declare.
 - `stood_asked.rs`: a room saying how the take of the build it runs
   went. The build and its commit, when it was taken and proved, how
   often its node started on it since, the sessions it held before and

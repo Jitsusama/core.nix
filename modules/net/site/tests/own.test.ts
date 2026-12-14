@@ -139,6 +139,25 @@ it("a TV draws its one mark and opens to its power in words", () => {
   assert.equal(said(silent), "&lt;b&gt;Den&lt;/b&gt; TV no answer \u00b7 5 GHz");
 });
 
+it("a TV opens to the app on its screen after its power, while it answers", () => {
+  const netflix = { id: "3201907018807", name: "Netflix" };
+  const showing = television({ power: "on", answering: true, app: netflix });
+  const tv = row(drawn({ path: [MAIN, idOf("device", IDS.tv)] }, showing), idOf("device", IDS.tv));
+  assert.deepEqual(pairs(tv).slice(0, 2), [
+    ["power", "on"],
+    ["on screen", "Netflix"],
+  ]);
+  const quiet = television({ power: null, answering: false, app: netflix });
+  const silent = row(
+    drawn({ path: [MAIN, idOf("device", IDS.tv)] }, quiet),
+    idOf("device", IDS.tv),
+  );
+  assert.ok(!silent.includes("Netflix"), "a quiet TV opens to an old answer's app");
+  const named = television({ power: "on", answering: true, app: { name: "<i>x</i>" } });
+  const told = row(drawn({ path: [MAIN, idOf("device", IDS.tv)] }, named), idOf("device", IDS.tv));
+  assert.deepEqual(pairs(told)[1], ["on screen", "&lt;i&gt;x&lt;/i&gt;"]);
+});
+
 it("a device found by a find wears its mark beside its band", () => {
   const office = row(drawn({ query: "offi" }), idOf("device", IDS.office));
   assert.ok(office.includes('aria-label="heating"'), office.slice(0, 600));

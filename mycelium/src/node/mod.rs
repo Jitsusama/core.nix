@@ -199,6 +199,7 @@ mod unattended;
 mod unbegun;
 mod uncounted;
 mod waiting_here;
+mod watches;
 mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
@@ -7743,12 +7744,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (messages, Vec::new()),
             (events, Vec::new()),
             (teams, vec!["title", "worst", "counts", "members", "landed"]),
-            (
-                networks,
-                vec![
-                    "title", "glyph", "within", "cells", "machines", "bridges", "counts",
-                ],
-            ),
+            (networks, crate::networks::LIVE.to_vec()),
             (cells, cell::LIVE.to_vec()),
             // A hold says nothing more until it ends, when it is gone.
             (open, vec!["waiting_on"]),
@@ -15514,6 +15510,7 @@ impl<S: Store> Shared<S> {
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
+            Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
             Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
@@ -26106,8 +26103,11 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Watch { groups, recent }) = request {
-            keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
+            watches::keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
+        }
+        if let Ok(Request::Sense { senses, after }) = request {
+            return shared.keep_sensing((senses, after), lines, writing).await;
         }
         if say_asked(&shared, request, &mut writing).await.is_err() {
             return;
@@ -27424,39 +27424,6 @@ async fn lent_on(
             _ = lines.next_line() => return Handed::Ended,
         }
     }
-}
-
-/// Send a watch's client the whole state, then each change, until it
-/// says anything more, hangs up or falls too far behind.
-async fn keep_watching<S: Store>(
-    shared: &Shared<S>,
-    groups: Option<&Pattern>,
-    recent: usize,
-    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
-    mut writing: tokio::net::unix::OwnedWriteHalf,
-) {
-    if write(&mut writing, &Reply::Ok(Response::Watching))
-        .await
-        .is_err()
-    {
-        return;
-    }
-    let (id, mut events) = shared.watch(groups, recent);
-    loop {
-        tokio::select! {
-            event = events.recv() => {
-                let Some(event) = event else { break };
-                let written = tokio::time::timeout(WATCH_PATIENCE, write(&mut writing, &event)).await;
-                if !matches!(written, Ok(Ok(()))) {
-                    break;
-                }
-            }
-            // A watch's client says nothing more; anything it does send,
-            // or its hanging up, ends the watch.
-            _ = lines.next_line() => break,
-        }
-    }
-    shared.unwatch(id);
 }
 
 /// Tells an asker whether a dial of `machine` has its turn
@@ -42653,7 +42620,7 @@ esac
     // record where it lands, and this node takes nothing a worker says
     // of a quest it wasn't given.
     #[tokio::test]
-    async fn a_carry_asked_of_another_node_seats_the_room_it_goes_to() {
+    async fn a_carry_asked_of_another_node_gives_the_worker_machine_it_goes_to_a_session() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = dir.path().join("skiffs");
         let shares = Places {
@@ -43092,7 +43059,7 @@ esac
     // record home was taken from the room that holds them. And nothing
     // held that a gift to read, raised to a seat, stands whatever comes.
     #[tokio::test]
-    async fn a_carry_asked_leaves_the_seat_where_the_sessions_run_and_one_raised_from_a_gift() {
+    async fn a_carry_asked_leaves_the_session_where_the_sessions_run_and_one_raised_from_a_gift() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");

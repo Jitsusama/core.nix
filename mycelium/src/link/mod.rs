@@ -1225,8 +1225,8 @@ async fn run_paced<S: Store>(
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
-    // ago that link was: it kept what it held within the hour of its
-    // sending, and what it let go within the week ([`End::keep_held_back`]).
+    // ago that link was: it kept what it held within its hour, or its week
+    // if held for a hold, and what it let go within the week ([`End::keep_held_back`]).
     let held_back = HeldBack::of(
         store
             .held_back(&other.machine, now() - millis(REACH))
@@ -5280,11 +5280,9 @@ impl<S: Store> End<S> {
     /// there, and a room that links its siblings sent each of them
     /// every such line it held.
     ///
-    /// Not so a machine a reach holds, though this end tells it few
-    /// ([`Homed::few_by_a_hold`]): it may be one of the person's own,
-    /// and a line kept from it would have to outlast its hour, the
-    /// link and this end to cost that machine nothing once the hold
-    /// lifts. So it is sent each line as it was before its hold.
+    /// Not so a machine a reach holds, though this end tells it few:
+    /// it may be one of the person's own. Its lines alone are judged
+    /// as a worker's ([`Self::holds_lines_for_a_hold`]).
     const fn sends_to_a_worker(&self) -> bool {
         self.worker || (self.homed.tells_few() && !self.homed.few_by_a_hold())
     }
@@ -6932,7 +6930,9 @@ impl<S: Store> End<S> {
     /// say what its machine declares would otherwise lose the other
     /// end every word heard over an hour before, on this link and, the
     /// reach moved on, on each after it. One that says before the link
-    /// first caught up is judged by that catch-up.
+    /// first caught up is judged by that catch-up. And so is all held
+    /// back as a hold of the other machine lifts, by an end that
+    /// waited on no word ([`Self::hold_lifted`]).
     async fn retell(
         &mut self,
         few: (bool, usize, bool),
@@ -6969,14 +6969,14 @@ impl<S: Store> End<S> {
         }
         let settled = waited && !self.waits_on_a_word() && self.hearing.caught_up.is_some();
         // It was sent to as a worker by what it was taken for, and
-        // is no more: a machine now held by its reach with them,
-        // which is told few and sent each line.
+        // is no more: a machine now held by its reach with them.
         let as_a_worker = self.homed.tells_few() && !self.homed.few_by_a_hold();
         let whole_now = few && !held && !as_a_worker;
-        if settled || (whole_now && !self.worker) {
+        let all = self.hold_lifted(held) || settled;
+        if all || (whole_now && !self.worker) {
             self.held_back.judge_aged_again();
         }
-        if settled && !self.held_back.is_empty() {
+        if all && !self.held_back.is_empty() {
             self.held_back.judged = true;
             let held = self.held_back.ids().cloned().collect();
             return self.send_messages(held, writing, true).await;
@@ -7325,7 +7325,7 @@ impl<S: Store> End<S> {
         self.parks_ended = ended;
         let living = self.living_in(&reading, &held);
         // No end told few is told what a holder counts, a machine a
-        // reach holds among them, though it is sent each line.
+        // reach holds among them, whatever it is sent.
         self.joined = if self.worker || self.homed.tells_few() {
             HashMap::new()
         } else {
@@ -12997,7 +12997,7 @@ mod tests {
     // says one of its sessions works on it reads no session on it
     // whole by that.
     #[tokio::test(start_paused = true)]
-    async fn a_carrys_seat_opens_no_session_on_a_quest_kept_home() {
+    async fn a_carrys_session_opens_no_session_on_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places_keeping_home(dir.path());
         (places.session_for_a_carry("tern", KEPT_HOME)).expect("a seat for a carry");
@@ -50615,7 +50615,7 @@ mod tests {
     // reaches the quest too, so a seat's own arrival started on a
     // room its maker never gave the quest.
     #[tokio::test]
-    async fn a_seats_own_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
+    async fn a_sessions_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
         let reaches = Seats {
             own: Own::Reaches,
             ..Seats::GIVEN
@@ -50671,7 +50671,7 @@ mod tests {
     // nothing of such a quest, and a stop's mark standing beside a
     // ledger was laid by no case.
     #[tokio::test]
-    async fn a_seats_own_arrival_of_a_quest_skiff_shares_not_in_its_own_right_starts_no_seat() {
+    async fn a_sessions_arrival_of_a_quest_skiff_shares_not_in_its_own_right_starts_no_session() {
         let own = |own| Seats {
             own,
             ..Seats::GIVEN

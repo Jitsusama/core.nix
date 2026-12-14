@@ -168,6 +168,49 @@ describe("the standing strip", () => {
 		).toEqual(["the fence fix", "the strip", "a review"]);
 	});
 
+	// 14 December: a strip read "Waiting on: merge machine" twenty
+	// minutes after what it waited on had landed.
+	it("says a Waiting on line stands as it was when a later call says what landed, and only then", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 14, 9, 0));
+		const session = loaded();
+		await session.start();
+		await session.call({ waitingOn: "the merge queue" });
+		vi.setSystemTime(new Date(2026, 11, 14, 9, 20));
+		const stands =
+			'The Waiting on line is as it was said at 09:00 ("the merge queue"). If that wait is over, clear it with waitingOn ""; if it still holds, leave it as it is.';
+
+		expect(
+			await session.call({ now: "the next change" }),
+			"a call that says nothing landed",
+		).not.toContain("as it was said");
+		expect(await session.call({ landed: "both changes merged" })).toContain(
+			stands,
+		);
+		expect(
+			await session.call({ now: "the change after" }),
+			"a call in the landing's own instant that says nothing landed",
+		).not.toContain("as it was said");
+		vi.setSystemTime(new Date(2026, 11, 14, 9, 25));
+		expect(
+			await session.call({ now: "the one after that" }),
+			"a later call over a Landed line that stands",
+		).not.toContain("as it was said");
+		expect(
+			await session.call({ landed: "" }),
+			"a Landed line cleared, which says nothing landed",
+		).not.toContain("as it was said");
+		expect(
+			await session.call({ landed: "a third", waitingOn: "the merge queue" }),
+			"a wait said in the same call",
+		).not.toContain("as it was said");
+		vi.setSystemTime(new Date(2026, 11, 14, 9, 30));
+		expect(
+			await session.call({ landed: "a fourth", waitingOn: "" }),
+			"a wait cleared in the landing's own call",
+		).not.toContain("as it was said");
+	});
+
 	// Council 000072, B: two calls, so an entry holding only what the last
 	// call said, or a left-out line's time lost, is caught.
 	// Council 000059, B: the calls are minutes apart, so a restamp shows.

@@ -451,16 +451,18 @@ fn a_network_of_ties_half_on_a_quest_is_titled_by_it_over_their_repository() {
 }
 
 #[test]
-fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_nothing() {
+fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_its_name() {
     let mycelium = tied_sessions().with_ties(&[
         // Tern on no quest, Gull on oars: the repository all share.
         woven("tern01", &["TERN01", "GULL01"], &[]),
     ]);
+    let called = |mycelium: &Mycelium, tied: &str| {
+        let title = titled::said(mycelium, tied, "title");
+        (title, titled::said(mycelium, tied, "title_by"))
+    };
     assert_eq!(
-        mycelium
-            .network("ties.tern01")
-            .and_then(|tied| tied.title.clone()),
-        Some("harbour".to_owned()),
+        called(&mycelium, "ties.tern01"),
+        (json!("harbour"), json!("given")),
         "oars holds half, but a quest of one cell is no network, so the repository titles it"
     );
     let apart = [
@@ -473,11 +475,10 @@ fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_nothing()
         &[],
     )]);
     assert_eq!(
-        mycelium
-            .network("ties.wren01")
-            .map(|tied| tied.title.clone()),
-        Some(None),
-        "cells sharing nothing title it with nothing"
+        called(&mycelium, "ties.wren01"),
+        (json!("wren01"), json!("name")),
+        "cells sharing nothing give it no title, so it goes by its name, without the \
+         `ties.` no one says"
     );
 }
 

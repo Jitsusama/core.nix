@@ -1,6 +1,7 @@
 //! What far.rs holds at its edges: whose word this machine's name is
 //! before the node gives one, which item names nothing or draws no
-//! title, where a line is cut, and the place a key said twice is cut by.
+//! title, where a line is cut, the place a key said twice is cut by, and
+//! which sessions an answer says were heard over a link.
 
 use super::*;
 
@@ -131,5 +132,37 @@ fn a_key_two_sessions_say_is_cut_by_the_lower_of_its_places() {
         (true, Some(&json!("Theirs"))),
         "one session's first, said by another as its sixteenth, is listed with more than \
          256 said, in the words of whichever is heard"
+    );
+}
+
+#[test]
+fn only_a_change_of_a_session_elsewhere_says_its_machine_is_reached() {
+    let skiff = far("SKIFF1", &json!([sign_in()]));
+    let mut unshaped = far("REEF02", &json!([]));
+    unshaped["address"] = json!("a-session-id-and-no-address");
+    let records = json!({"id": 2, "records": [skiff, unshaped, home()]});
+    let mut said = Said::default();
+    let _ = said.heard(&records);
+    let spoke = |said: &Said, answer: Value| said.spoke(&Heard::Sessions(answer));
+    assert_eq!(
+        spoke(&said, records),
+        Vec::<String>::new(),
+        "records said whole are what the node holds, heard lately or not"
+    );
+    let again = |session: &Value| change(session, &json!({"heard": 2}));
+    assert_eq!(
+        [&skiff, &unshaped, &home()].map(|session| spoke(&said, again(session))),
+        [vec!["SKIFF1".to_owned()], Vec::new(), Vec::new()],
+        "a change of one elsewhere says its address, and one of a session whose \
+         address is none, or of one here, says nothing"
+    );
+    let unheld = change(&far("OTHER1", &json!([])), &json!({"heard": 2}));
+    assert_eq!(
+        (
+            spoke(&said, unheld),
+            said.spoke(&Heard::Machines(again(&skiff)))
+        ),
+        (Vec::new(), Vec::new()),
+        "nor does a change of a session not held, or an answer of the machines' watch"
     );
 }

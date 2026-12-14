@@ -101,21 +101,29 @@ on it acts on the network.
   which lead to the first of their rows, and says that the realm is out
   of balance. A machine that isn't answering and holds no cell is no
   trouble. Machines and builders are not drawn on the map.
-- **The same cells stand as an outline,** a key away: a row for each cell
-  that needs him or is stuck, a row for a machine or builder in trouble,
-  the rest folded by how they stand, and last two closed rows, the
-  realm's balance and what the cells spent today, each opened in place.
+- **The same cells stand as an outline,** a key away, read as the map
+  is, marks first: an entry for each cell that needs him or is stuck,
+  its mark ringed as on the map, its name whole, under it what it asks
+  and its age at the line's end; a row for a machine or builder in
+  trouble, what is wrong first and its name short; the rest in groups by
+  how they stand, At work, Waiting, Parked and Receptors, each one line
+  of its name, its count and a mark for each of its cells, drawn as the
+  map draws them, the rest counted where a line has no room; and last
+  two quiet rows, the realm's balance and what the cells spent today,
+  each opened in place. A mark is its cell: the pointer or the keys on
+  it say its name beside it, and a press or Return opens that cell under
+  its group's line. A group opened lists its cells a line each: mark,
+  name, the end of its machine's name, and its age.
   The balance says one short sentence, even or what is uneven, and opens
   to a figure: a line for each machine that takes work, its load a thin
   bar against its room on one scale, its load and its cells in figures,
   the one that is over marked by its bar's colour and one word, what is
   held of a machine a quiet sentence under its line, twelve lines at the
   most with the rest counted, and when it was read said once.
-  A row is one line: a name or a phrase too long for it is cut at a
-  word's end, and whole once the row is open. What a row asks of him is
-  set to be read, on two lines where it takes them. A machine's row says
-  how many cells it holds and why it wants tending, whole, and its
-  figures once open.
+  A name wraps to a second line before it is cut, at a word's end, and
+  so does what a row asks of him; each is whole once the row is open. A
+  machine's row says how many cells it holds and why it wants tending,
+  whole, and its name whole and its figures once open.
 
 ## Keys
 
@@ -148,7 +156,9 @@ its address. As an outline the page answers the keys every outline of
 his sites does: j, k and the up and down arrows step a row, Home and End
 go to the first and the last, Return opens a row in place or shuts it,
 the right arrow and l open it, and minus, the left arrow, h and Esc step
-out a level. New work's line
+out a level. Tab on a group's line goes to its marks: the arrows, h and
+l step from mark to mark, Home and End go to the first and the last,
+Return opens that cell, and Esc or Shift and Tab come back. New work's line
 hands its words to the launcher's Start New Work as a `mycelium:sprout`
 link; the page starts nothing itself, and only Return there starts the
 work. Words handed on come back with s, to send again.

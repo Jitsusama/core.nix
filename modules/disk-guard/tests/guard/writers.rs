@@ -114,4 +114,12 @@ fn a_frozen_writer_s_scope_is_described_by_its_name_quoted() {
         "\"dd\\nActive: \\u{1b}[2J\" (pid 700), frozen by disk-guard for filling /",
         "a frozen writer's name broke the line its scope is described in"
     );
+    // systemd reads a `%` in a unit file as a specifier; a description
+    // handed over D-Bus is the manager's to escape, and this pins what
+    // the guard hands it: the name as it is.
+    assert_eq!(
+        described("%n%H", 700, Path::new("/")),
+        "\"%n%H\" (pid 700), frozen by disk-guard for filling /",
+        "a frozen writer's name holding a percent sign was described otherwise"
+    );
 }

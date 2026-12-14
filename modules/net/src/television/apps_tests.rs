@@ -107,6 +107,83 @@ fn a_tv_that_doesnt_answer_lists_nothing() {
     assert_eq!(apps, Err("timed out".to_owned()));
 }
 
+/// A TV with the apps `a` to `d` installed and `e` not, `b` running
+/// behind whichever of them `shown` says is on screen, asked through the
+/// look it returns, which writes each id it's asked after to `asked`.
+fn screen_of_a_tv<'a>(
+    shown: &'a Mutex<&'static str>,
+    asked: &'a Mutex<Vec<&'static str>>,
+) -> impl Fn(&'static str) -> Result<Option<App>, String> + Sync + 'a {
+    move |id| {
+        asked.lock().expect("the asks were kept").push(id);
+        let on = id == *shown.lock().expect("the screen was kept");
+        Ok((id != "e").then(|| app(id, &id.to_uppercase(), on || id == "b", on)))
+    }
+}
+
+/// The ids `asked` was asked after, in order, emptying it.
+fn taken(asked: &Mutex<Vec<&'static str>>) -> Vec<&'static str> {
+    let mut ids = std::mem::take(&mut *asked.lock().expect("the asks were kept"));
+    ids.sort_unstable();
+    ids
+}
+
+#[test]
+fn a_screen_is_asked_of_the_last_looks_apps_first_and_swept_once_theyve_gone() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let (shown, asked) = (Mutex::new("c"), Mutex::new(Vec::new()));
+    let ask = screen_of_a_tv(&shown, &asked);
+    let first = looked(&ids, &Screen::default(), &ask).expect("the TV answered");
+    assert_eq!(
+        (
+            first.on_screen.as_ref().map(|app| app.id.as_str()),
+            taken(&asked)
+        ),
+        (Some("c"), ids.to_vec()),
+        "a first look doesn't sweep every app for the one on screen"
+    );
+    assert_eq!(first.running, ["b", "c"], "the apps behind aren't kept");
+    let second = looked(&ids, &first, &ask).expect("the TV answered");
+    assert_eq!(
+        (
+            second.on_screen.as_ref().map(|app| app.id.as_str()),
+            taken(&asked)
+        ),
+        (Some("c"), vec!["b", "c"]),
+        "a look while the same app is on screen asks more than the last look's apps"
+    );
+    *shown.lock().expect("the screen was kept") = "d";
+    let third = looked(&ids, &second, &ask).expect("the TV answered");
+    assert_eq!(
+        (third.on_screen.map(|app| app.id), taken(&asked).len()),
+        (Some("d".to_owned()), 2 + ids.len()),
+        "an app new to the screen isn't found by the last look's apps, then a sweep"
+    );
+}
+
+#[test]
+fn a_screen_showing_no_app_net_knows_shows_none() {
+    let ids = ["a", "b", "e"];
+    let (shown, asked) = (Mutex::new("an input"), Mutex::new(Vec::new()));
+    let screen = looked(&ids, &Screen::default(), screen_of_a_tv(&shown, &asked));
+    assert_eq!(
+        screen,
+        Ok(Screen {
+            on_screen: None,
+            running: vec!["b".to_owned()],
+        }),
+        "a screen on an input is said to show an app"
+    );
+}
+
+#[test]
+fn a_tv_that_stops_answering_through_a_look_says_why() {
+    let screen = looked(&["a", "b"], &Screen::default(), |_| {
+        Err("timed out".to_owned())
+    });
+    assert_eq!(screen, Err("timed out".to_owned()));
+}
+
 #[test]
 fn the_app_on_screen_comes_first_then_those_running_then_the_rest_by_name() {
     let mut apps = vec![

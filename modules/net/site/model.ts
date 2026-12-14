@@ -83,10 +83,12 @@ interface Thermostat {
   readonly sensors: readonly Sensor[];
 }
 
-/** A TV as net last asked it itself: on, standby, or no word. */
+/** A TV as net last asked it itself: on, standby, or no word, and the app on its screen. */
 interface Television {
   readonly power: string | undefined;
   readonly answering: boolean;
+  /** The app's name, while it shows one net knows. */
+  readonly app: string | undefined;
 }
 
 /** One device on the network, by net's id for it. */
@@ -264,7 +266,11 @@ function thermostatOf(value: Fields | undefined): Thermostat | undefined {
 function televisionOf(value: Fields | undefined): Television | undefined {
   return value === undefined
     ? undefined
-    : { power: text(value, "power"), answering: value["answering"] === true };
+    : {
+        power: text(value, "power"),
+        answering: value["answering"] === true,
+        app: text(object(value, "app") ?? {}, "name"),
+      };
 }
 
 const MILLISECONDS = 1000;

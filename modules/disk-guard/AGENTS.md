@@ -602,8 +602,10 @@ or launchd, and [`home.nix`][2] the account's.
   own, since the phrase is as long as a sentence and for a thaw holds
   a name its writer chose; so
   `disk-guard status` says them after how it ended, and the notice
-  of a disk still short tells a pass that gave way as one, the guard
-  coming back after what it gave way to, and asks nothing short of
+  of a disk still short tells a pass that gave way as one: short of
+  nearly full the guard coming back after what it gave way to, and
+  from nearly full taking the disk up at its next pass, since no
+  hold keeps a reach off there. It asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
   next pass off. The step after thaws first and passes on the disk worst off
@@ -831,7 +833,10 @@ or launchd, and [`home.nix`][2] the account's.
   did and the settling once the two come to a second, and the row
   what went unmeasured first, ahead of its disk, and what its pacer
   did last, since a terminal cuts a row at its end: said after the
-  disk, eighty cells cut it short. A command lists no size, so one
+  disk, eighty cells cut it short. The row says it in two words
+  (`650.3 MiB unmeasured;`), which fit what a table leaves its last
+  column at eighty cells in any band, with the disk after them while
+  there is room. A command lists no size, so one
   stopped as its own measure settles still reads as having taken
   nothing.
   A pass says how many of its offers its windows made due as it last
@@ -2111,13 +2116,31 @@ or launchd, and [`home.nix`][2] the account's.
   (`src/least.rs`): each place its status names is measured at each
   heartbeat, with its disk asked before the measure and after, so
   the bytes of one disk are never kept as a day of another where a
-  mount lands between them: no reading is kept at such a beat. It is
-  written at a day's first reading and then only 64 MiB under its
-  least, so a disk being cleared writes a few times, and unflushed,
-  as swap's most is: the heartbeat's thread never waits on a disk
-  that's filling. A read or a write that fails is said once a day
-  for as long as it fails the same way, each as its own, and tried
-  again at the next beat: one that lasts stands in each day's log.
+  mount lands between them: no reading is kept at such a beat.
+  Beside each day's least stands its most (`most`, by the day as
+  `days` is), read at the same beats: a least within a line says the
+  disk came back under it and nothing of how far over it went, so
+  that no beat read a disk at or over a line could be said of no day.
+  A day has a most only where its first reading was kept with one:
+  a file an earlier guard wrote has none, nor has a day such a guard
+  began, since a most of the beats since would read as the whole
+  day's and say the day never went over a line it did. A day let go
+  takes its most with it. Nothing the guard does reads it, so it
+  changes no line a disk is held to. The file is written at a day's
+  first reading and then 64 MiB under its least, so a disk being
+  cleared writes a few times. A reading 64 MiB over the day's most
+  is kept in memory and written with the next such write, or ten
+  minutes from the last write tried, as what each disk was written
+  is saved: while somebody watches, the disk-account daemon reads
+  every disk again when the file moves, so a disk that fills moves
+  it no more often than a disk that is written moves
+  `written.json`. A guard that stops
+  takes what rose since its last write with it. Each write is
+  unflushed, as swap's most is: the heartbeat's thread never waits
+  on a disk that's filling. A read or a write that fails is said
+  once a day for as long as it fails the same way, each as its own,
+  and tried again at the next beat, a rise alone ten minutes on:
+  one that lasts stands in each day's log.
   Both guards keep it, each once it has a status of its own,
   since the status names only the disks a guard's own sources lie on
   and a home on a disk of its own is its account's alone; the account
@@ -2955,11 +2978,17 @@ or launchd, and [`home.nix`][2] the account's.
   desktop didn't take, as when the notification server is still starting,
   is told again each step until it is. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
-  the machine. A notice is plain text: a writer's name and a tool's
-  last words are another process's to choose, and a notification
-  server may read markup, so each `<`, `>`, `&` and unprintable
-  character is said as `?`, and a bare address in a name is broken so
-  no server links it. `src/notices.rs` holds both.
+  the machine. A notice is plain text on one line: a writer's name
+  and a tool's last words are another process's to choose, and a
+  notification server may read markup. So each `<` and `>` is said as
+  the single quotation mark that looks like it, an `&` that could
+  begin an entity as `?`, and what the terminal kit keeps from a
+  terminal (a control, a line separator, a mark that turns a run of
+  text about) as a space. In a name a bare address is broken, so
+  the desktop's own server, which links an address begun `http://`
+  or `https://`, links none; a server that links a bare host is not
+  stopped. A tool's last words keep their address, its query's `&`
+  with it. `src/notices.rs` holds both.
 - **A Mac.** The same daemons run under launchd, asking macOS through
   `crate::sys`, which is `linux.rs` or `macos.rs`. Nothing hears who opens a
   file there without Apple's entitlement, so no older build is dated or

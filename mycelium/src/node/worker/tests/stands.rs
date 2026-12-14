@@ -196,8 +196,8 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     // The node's look itself, over a room of its own: a held folder
     // that can't be read ends nothing, since every hold would read as
     // gone, and one read without the hold ends what stood for it.
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::worker_machine(room.path(), None);
+    let machine = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::reads::worker_machine(machine.path(), None);
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence("05f6", "3WRKR5"));

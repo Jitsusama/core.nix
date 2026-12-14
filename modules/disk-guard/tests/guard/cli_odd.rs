@@ -509,7 +509,7 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
             r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
             r#","rested":600.0,"settled":0.0,"batches":0,"unmeasured":0"#,
         ],
-        &["failed: settling", "B taken"],
+        &["failed: settling", "B unmeasured"],
         Room::Unbounded,
     );
     let failed = "failed: settling what went: it was stopped with the guard in 9 m 28 s";
@@ -518,17 +518,16 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
         [
             failed.to_owned(),
             failed.to_owned(),
-            format!("B taken unmeasured; {failed}"),
+            format!("B unmeasured; {failed}"),
             format!("{failed}, 2 s resting and 1 s settling once"),
-            format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 times"),
+            format!("B unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 times"),
             format!("{failed}, 10 m resting"),
         ],
         "a row from before, two of a pass in a hurry, one of one batch, one that waited and \
          one that never settled read otherwise: {said}"
     );
     assert!(
-        said.contains("  1.0 MiB taken unmeasured; ")
-            && said.contains("  650.3 MiB taken unmeasured; "),
+        said.contains("  1.0 MiB unmeasured; ") && said.contains("  650.3 MiB unmeasured; "),
         "a row said other than the size it took and never measured: {said}"
     );
 }
@@ -599,7 +598,8 @@ fn a_pass_s_row_cut_by_a_terminal_still_says_how_long_it_settled() {
 // what the pass took and never measured is said first, ahead of the
 // disk the pass ran on, so a terminal eighty cells wide still says the
 // figure that corrects `0 B`: said after the disk, a row naming `/`
-// read `650.3 MiB taken` and no more.
+// read `650.3 MiB taken` and no more. The disk follows it where the
+// row has room.
 #[test]
 fn a_pass_s_row_cut_by_a_terminal_still_says_what_it_never_measured() {
     let waited = r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#;
@@ -608,7 +608,7 @@ fn a_pass_s_row_cut_by_a_terminal_still_says_what_it_never_measured() {
         let words = ["650.3 MiB"];
         let rows = [waited, &on_root];
         let (ends, said) = rows_of_passes(STOPPED_SETTLING, &rows, &words, Room::Cells(cells));
-        let unmeasured = |end: &String| end.starts_with("650.3 MiB taken unmeasured;");
+        let unmeasured = |end: &String| end.starts_with("650.3 MiB unmeasured;");
         assert!(
             ends.len() == 2 && ends.iter().all(unmeasured),
             "a terminal {cells} cells wide cut what a pass took and never measured: {said}"
@@ -617,8 +617,48 @@ fn a_pass_s_row_cut_by_a_terminal_still_says_what_it_never_measured() {
     let rows = [on_root.as_str()];
     let (_, said) = rows_of_passes(STOPPED_SETTLING, &rows, &["650.3"], Room::Unbounded);
     assert!(
-        said.contains("650.3 MiB taken unmeasured; /: failed: settling"),
+        said.contains("650.3 MiB unmeasured; /: failed: settling"),
         "no disk named after it: {said}"
+    );
+}
+
+// A row's band and what set its pass going take cells from what it
+// says last, and a nearly full disk's rows are the ones read: said as
+// «650.3 MiB taken unmeasured;», the figure was cut again there at
+// eighty cells. In two words it fits what a table leaves its last
+// column in any band, and the disk follows while there is room.
+#[test]
+fn a_pass_s_row_cut_by_a_terminal_says_what_it_never_measured_in_any_band() {
+    let waited = concat!(
+        r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
+        r#","disk":"/""#,
+    );
+    let ends = [
+        ("healthy", "upkeep"),
+        ("nearly-full", "reach"),
+        ("critically-full", "reach"),
+    ]
+    .map(|(band, why)| {
+        let ended = format!(
+            concat!(
+                r#""band":"{band}","freed":0,"seconds":568.0,"why":"{why}","#,
+                r#""end":"failed: settling what went: it was stopped with the guard""#,
+            ),
+            band = band,
+            why = why,
+        );
+        let (ends, said) = rows_of_passes(&ended, &[waited], &["650.3 MiB"], Room::Cells(80));
+        assert_eq!(ends.len(), 1, "no row said what it never measured: {said}");
+        ends.concat()
+    });
+    assert_eq!(
+        ends,
+        [
+            "650.3 MiB unmeasured; /:\u{2026}",
+            "650.3 MiB unmeasured; /:\u{2026}",
+            "650.3 MiB unmeasured; /: failed:\u{2026}"
+        ],
+        "a terminal eighty cells wide cut what a pass took and never measured in some band"
     );
 }
 
@@ -670,16 +710,19 @@ fn a_freeze_s_row_keeps_its_writer_s_line_break_and_escape_from_the_terminal() {
         forged = forged,
     );
     fs::write(machine.env.state.join("journal.jsonl"), row + "\n").unwrap();
-    let (code, said, _) = machine.run_in("journal", Room::Unbounded);
-    assert_eq!(code, 0, "the journal wasn't read: {said}");
-    let rows = said.lines().filter(|line| line.contains(" ago")).count();
-    assert_eq!(
-        (
-            rows,
-            said.contains('\u{1b}'),
-            said.contains("/#dd 9 s ago  yours  healthy  pass[2J:700")
-        ),
-        (1, false, true),
-        "a writer's name drew a row of its own, or drove the terminal: {said:?}"
-    );
+    // Into a pipe, where nothing gives way, and in a terminal eighty
+    // cells wide, where the table weighs and cuts its columns.
+    for (room, drawn) in [
+        (Room::Unbounded, "/#dd 9 s ago  yours  healthy  pass[2J:700"),
+        (Room::Cells(80), "/#dd 9 s ago  yours \u{2026}"),
+    ] {
+        let (code, said, _) = machine.run_in("journal", room);
+        assert_eq!(code, 0, "the journal wasn't read: {said}");
+        let rows = said.lines().filter(|line| line.contains(" ago")).count();
+        assert_eq!(
+            (rows, said.contains('\u{1b}'), said.contains(drawn)),
+            (1, false, true),
+            "a writer's name drew a row of its own, or drove the terminal: {said:?}"
+        );
+    }
 }

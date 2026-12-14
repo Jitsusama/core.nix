@@ -6,3 +6,5 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   socket reads its answer and writes it back.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, as the socket writes the ask and reads it back.
+- `watch.rs`: what a watch asks, as the socket reads the ask and
+  writes it back.

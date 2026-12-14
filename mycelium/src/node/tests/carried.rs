@@ -407,14 +407,14 @@ async fn a_take_is_handed_only_to_a_link_that_says_it_carries_it() {
 async fn a_take_that_names_its_machine_is_handed_only_to_a_link_that_says_it_holds_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = node(dir.path());
-    let worded = |rooms: [&str; 2], named: bool| -> crate::take::Take {
-        let mut take = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "to": rooms});
+    let worded = |pair: [&str; 2], named: bool| -> crate::take::Take {
+        let mut take = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "to": pair});
         if named {
             take["named"] = json!(true);
         }
         serde_json::from_value(take).expect("a take reads")
     };
-    let naming = |rooms: [&str; 2]| worded(rooms, true);
+    let naming = |pair: [&str; 2]| worded(pair, true);
     let older = json!({"Carry": {
         "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
         "takes": true, "stood": true, "stays": true,

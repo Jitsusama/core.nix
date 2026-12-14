@@ -87,6 +87,7 @@ mod kept_less;
 mod least;
 #[cfg(target_os = "linux")]
 mod least_beats;
+mod least_most;
 mod least_turns;
 mod ledger;
 #[cfg(target_os = "linux")]
@@ -106,6 +107,7 @@ mod nix_builds;
 mod nix_database;
 #[cfg(target_os = "linux")]
 mod notices;
+#[cfg(target_os = "linux")]
 mod notices_plain;
 #[cfg(target_os = "linux")]
 mod opens;

@@ -442,7 +442,7 @@ async fn an_answer_is_cut_to_what_one_holds_with_the_units_it_says_shut() {
 
 #[tokio::test]
 async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
-    let (room, thread) = (
+    let (channel, thread) = (
         "threads/harbour/channels/C0123ABCD",
         "threads/harbour/channels/C0123ABCD/1796497200.000200",
     );
@@ -455,13 +455,13 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
     }}});
     let shared = asked_under(dir.path(), &table);
     let tray = &shared.sensing.tray;
-    tray.stand(&one(&[room]), 1_000);
+    tray.stand(&one(&[channel]), 1_000);
     let fields = json!({"latest": "1796497260.000300", "replies": 2, "state": "closed"});
     let said = json!({"unit": thread, "fields": fields});
     let taken = tray.found("threads", &[said], 2_000);
     assert_eq!(taken.map(|found| found.moved), Ok(1), "its line is held");
 
-    let answer = asks_of(&shared, "threads", &[room], 0);
+    let answer = asks_of(&shared, "threads", &[channel], 0);
 
     let fields = json!({"latest": "1796497260.000300", "replies": "2", "state": "closed"});
     let line = [json!({"unit": thread, "fields": fields})];
@@ -471,7 +471,7 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
          that source's own reader says a line, which holds no `ends` and every field \
          whole, one named state among them: {answer:?}"
     );
-    let why = refused(&shared, "threads", &[room, TERN]);
+    let why = refused(&shared, "threads", &[channel, TERN]);
     assert!(
         why.contains("is no unit of threads"),
         "and a unit of another source asked beside it refuses the ask: {why}"
@@ -480,7 +480,7 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
     // cell senses the room.
     let far = tempfile::tempdir().expect("a folder");
     let machines = asked_under(far.path(), &table);
-    machines.sensing.tray.stand(&one(&[room]), 3_000);
+    machines.sensing.tray.stand(&one(&[channel]), 3_000);
     let taken = machines.sensing.tray.found("threads", &line, 4_000);
     assert_eq!(
         taken.map(|found| (found.moved, found.refused)),
@@ -598,7 +598,7 @@ async fn a_machines_later_ask_of_a_source_takes_the_place_of_its_last() {
 
 #[tokio::test]
 async fn what_a_machine_asks_of_one_source_stands_beside_what_it_asks_of_another() {
-    let (room, thread) = (
+    let (channel, thread) = (
         "threads/harbour/channels/C0123ABCD",
         "threads/harbour/channels/C0123ABCD/1796497200.000200",
     );
@@ -619,7 +619,7 @@ async fn what_a_machine_asks_of_one_source_stands_beside_what_it_asks_of_another
     };
     told(&shared, &[TERN], 0);
 
-    asks_of(&shared, "threads", &[room], 0).expect("its ask of threads is answered");
+    asks_of(&shared, "threads", &[channel], 0).expect("its ask of threads is answered");
 
     assert_eq!(says(2), (1, 0), "what it asks of threads is kept");
     assert_eq!(

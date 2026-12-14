@@ -225,13 +225,15 @@
 }
 
 /* A cell a receptor fed, or one a husk made, is a row as a cell's is at
-   rest in the list, since it is one: its name in the names' weight at the
-   reading size, and what is said of it aside, in the words' ink. */
+   rest in the list, since it is one: its name at the reading size, light
+   and in the words' ink as a cell that asks nothing is named there, and
+   what is said of it aside, in that ink too. */
 .kid.cell .what {
-  font-weight: 480;
+  font-weight: 400;
   font-variation-settings:
     "SOFT" 100,
     "WONK" 0;
+  color: var(--text);
 }
 
 .kid.cell .says {

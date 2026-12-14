@@ -93,13 +93,19 @@ pub fn device(network: &Network, device: &Device, now: u64, pen: &Pen, room: Roo
         // or answering as something else, keeps its block, saying so
         // rather than an old answer's power. One answering without its
         // power says so too, since its block would otherwise be a bare
-        // label.
+        // label. The app on its screen is said only while it answers,
+        // since an old answer's app isn't on it now.
         let power = match (television.answering, television.power.as_deref()) {
             (false, _) => Some("not answering as a TV"),
             (true, None) => Some("not said by the TV"),
             (true, Some(power)) => Some(power),
         };
-        let facts = [("power", power)];
+        let app = television
+            .app
+            .as_ref()
+            .filter(|_| television.answering)
+            .map(|app| app.name.as_str());
+        let facts = [("power", power), ("on screen", app)];
         let mut block = vec![pen.label("television")];
         block.extend(known_facts(&facts, pen, room));
         blocks.push(block);
@@ -671,18 +677,57 @@ mod tests {
         else {
             panic!("the record has no television");
         };
-        // An old answer's power is still on the record, and isn't shown.
+        // An old answer's power and app are still on the record, and
+        // aren't shown.
         tv.television = Some(crate::model::Television {
             power: Some("on".into()),
             answering: false,
+            app: Some(netflix()),
         });
         let tv = find(&network, "Living Room").expect("the television");
         let text = device(&network, tv, now(), &Pen::plain(), ROOMS[0]);
         let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
-            words.contains("power not answering as a TV") && !words.contains("power on"),
-            "its silence isn't said, or an old answer's power is: {text}"
+            words.contains("power not answering as a TV")
+                && !words.contains("power on")
+                && !words.contains("Netflix"),
+            "its silence isn't said, or an old answer's power or app is: {text}"
         );
+    }
+
+    /// Netflix, as a TV says it's on its screen.
+    fn netflix() -> crate::model::ScreenApp {
+        crate::model::ScreenApp {
+            id: "3201907018807".into(),
+            name: "Netflix".into(),
+        }
+    }
+
+    #[test]
+    fn a_television_shows_the_app_on_its_screen() {
+        let mut network = network();
+        let Some(tv) = network
+            .devices
+            .iter_mut()
+            .find(|device| device.name == "Living Room")
+        else {
+            panic!("the record has no television");
+        };
+        tv.television = Some(crate::model::Television {
+            power: Some("on".into()),
+            answering: true,
+            app: Some(netflix()),
+        });
+        let tv = find(&network, "Living Room").expect("the television");
+        for room in ROOMS {
+            let text = device(&network, tv, now(), &Pen::plain(), room);
+            assert_eq!(layout::overrun(&text, room), None);
+            let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(
+                words.contains("power on") && words.contains("on screen Netflix"),
+                "the app on its screen isn't shown beside its power: {text}"
+            );
+        }
     }
 
     #[test]
@@ -698,6 +743,7 @@ mod tests {
         tv.television = Some(crate::model::Television {
             power: None,
             answering: true,
+            app: None,
         });
         let tv = find(&network, "Living Room").expect("the television");
         for room in ROOMS {

@@ -27,3 +27,4 @@ Its pages, one for each subject, read in this order:
 - [A Held Session](protocol/a-held-session.md)
 - [Coming Next](protocol/coming-next.md)
   - [Ending an Idle Cell](protocol/coming-next/ending-an-idle-cell.md)
+  - [A Session's Agent](protocol/coming-next/a-sessions-agent.md)
