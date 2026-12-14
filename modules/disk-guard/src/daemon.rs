@@ -93,7 +93,9 @@ struct Watched {
     /// which the status says. `band` and `space` stay the step's:
     /// every pass of a step is judged, rested and gives way by the
     /// one measure, so none takes another's leavings for where the
-    /// step began. The next step's measure moves from this band.
+    /// step began. The next step to measure it moves from this band
+    /// and spends it; one that can't measure it keeps it, the newest
+    /// known, so a writer that pass spared stays spared.
     left: Option<(Space, Band)>,
 }
 

@@ -377,7 +377,7 @@ fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
 // place: the passes after it in the step are judged, rested and give
 // way by the step's one measure. It is left on the pass's own disk
 // alone, in a band that leaves the one before only past the margin,
-// and the next step's measure moves from it once.
+// and the next step to measure the disk moves from it once.
 #[test]
 fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
     let bands = Bands {
@@ -439,16 +439,23 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
     let told = |disk: &Watched| disk.as_left().map(|(space, band)| (space.free, band));
     let first = watched.get_mut(&1).unwrap();
     let said = told(first);
-    let moved = [first.moves_from(), first.moves_from()];
+    // A step that can't measure it has no room to say, and keeps
+    // what the pass left for the freeze and the next to measure.
+    let stepped = first.space.take();
+    let unmeasured = (told(first), first.left_eased());
+    first.space = stepped;
+    let moved = [first.spend_left(), first.spend_left()];
     assert_eq!(
-        (said, moved, told(first)),
+        (said, unmeasured, moved, told(first)),
         (
             eased,
+            (None, true),
             [Band::NearlyFull, Band::CriticallyFull],
             Some((40, Band::CriticallyFull))
         ),
-        "the status isn't told the disk as its pass left it, or the next step's measure \
-         doesn't move from that band once and from the step's after"
+        "the status isn't told the disk as its pass left it, or a disk no step can \
+         measure is told with a room or loses what its pass left, or the next step's \
+         measure doesn't move from that band once and from the step's after"
     );
     first.space = None;
     assert_eq!(
