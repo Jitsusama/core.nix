@@ -1023,9 +1023,10 @@ and the daemon's own clock is at or after that record's `made` and at
 or before its `until`, judged each time a place is made; otherwise its
 check says "…". So one a hung
 cadence-spec stopped renewing, its socket still open, or one from
-before the machine slept, turns unread within the six minutes and ten
-seconds Spec's stands, or the two minutes and ten seconds Asked For's
-does. A cadence-spec from before it served that kind refuses a watch
+before the machine slept, turns unread once its `until` has passed:
+minutes, the span cadence gives a reading with its deadlines and a
+few seconds of slack, taken as cadence-spec writes it and worked out
+nowhere here. A cadence-spec from before it served that kind refuses a watch
 that names it; its headlines alone are then watched, and each is read
 as it stands for as long as the watch is held, which the journal is
 told once. A clock set back leaves both seconds ahead, so the
