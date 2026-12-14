@@ -189,7 +189,25 @@ in
   # a second and apps' memory fully stalled 0.75% of the time, up to 4.4%,
   # with seven missed turns of sound. Only those asked for took none of
   # the first, 9 stalls a second, and 0.04%, up to 0.54%, with none missed.
+  #
+  # Rank pages for reclaim the older way, by the active and inactive
+  # lists, not by the multi-gen LRU the kernel is built to use. On 14
+  # December 2026, on a 62 GiB laptop with hundreds of short-lived groups
+  # a day, kswapd under the multi-gen LRU gave up 112 times by 16:05 UTC:
+  # run after run that took nothing, set off by six unlike loads, with
+  # millions of idle file pages standing. Under the older ranking from
+  # 16:05 to 18:00 UTC that day it took 10.4 million pages and gave up not
+  # once, a 9 GiB fill among them, and took no page from the apps' own
+  # group, where the multi-gen LRU took 206 MiB in the twenty minutes
+  # before and 1040 MiB in the twenty after, giving up again in twelve.
+  # What that cost: the apps' memory stall ran at about twice the
+  # multi-gen LRU's rate that day (7.4 ms an hour against 3.9), and the
+  # waiting moved to the jobs, background and build groups, a sixth to
+  # half a second each in twenty minutes. One afternoon, loads not matched.
+  # Written at boot and at every switch, so a trial of the other is put
+  # back as huge pages are.
   systemd.tmpfiles.rules = [
+    "w ${lruGen} - - - - n"
     "w /sys/kernel/mm/lru_gen/min_ttl_ms - - - - 0"
     "w ${hugepages} - - - - madvise"
   ];
@@ -233,9 +251,9 @@ in
   # (in KiB), `memory-defrag-mode@1` or `memory-zswap-shrinker@n`. The most
   # one can do is make reclaim worse until it's put back, never reach
   # another setting. A switch that changes the sysctls writes them back,
-  # and every switch writes huge pages back; otherwise start the unit again
-  # with the value this file sets. At boot huge pages and the shrinker
-  # return to this file's choice, and the LRU to the kernel's own.
+  # and every switch writes huge pages and the LRU back; otherwise start
+  # the unit again with the value this file sets. At boot huge pages, the
+  # LRU and the shrinker return to this file's choice.
   security.polkit.enable = true;
   security.polkit.extraConfig = builtins.readFile ./memory-tune.rules;
   systemd.services."memory-watermarks@" = tune "watermark spacing" space;
