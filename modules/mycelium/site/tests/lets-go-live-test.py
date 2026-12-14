@@ -1,7 +1,7 @@
-"""The map lets go of a cell.
+"""The map lets go of a cell, and hides its names at a key.
 
 The page built by Nix, live in headless Chromium beside a stand-in node, as
-map-reads-live-test.py reads it, on node.json's small realm.
+map-reads-live-test.py reads it, on node.json's small realm and on the made-up fleet.
 
 Held here, of what holds a cell: that a first visit and a reload hold none, so nothing is
 ringed, named whole or lit; that Escape, and a press on open ground with nothing open, let
@@ -9,17 +9,29 @@ go of the cell the keys hold, and the foot says so; that a mark is named and lit
 while the pointer is on it, a key pressed meanwhile keeping it, and a touch pointing at
 none; that a walking key with nothing held takes the cell the page rests on, and the next
 walks from it.
+
+Of the map's names: that m hides every one and brings them back, says which, keeps the
+choice between visits, adds no button, and does nothing in the outline, the mark he is on
+still saying its one name.
 """
 
+import re
+from typing import TYPE_CHECKING
+
 from map_live import (
+    FLEET_MARKS,
     SOON_MS,
     at_rest,
     foot,
     here,
     mark,
     placed,
+    visiting_the_fleet,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Locator, Page, expect
+
+if TYPE_CHECKING:
+    from live_page import Served
 
 # node.json's realm: the cell that needs him, which the page rests on, and the busiest.
 NEEDS = "TERN02"
@@ -236,3 +248,120 @@ def test_a_walking_key_with_nothing_held_takes_the_cell_the_page_rests_on(page: 
     expect(foot(page), "a key with nothing its way said nothing").to_contain_text(
         "Nothing below Mend The Sails; the keys stay on it."
     )
+
+
+# What the foot says as the names go, and as they come back.
+HIDDEN, SHOWN = "Names hidden.", "Names shown."
+
+
+def names(page: Page) -> Locator:
+    """Find each name the map says."""
+    return page.locator("#names text[data-name]")
+
+
+def bare(page: Page, *, hidden: bool) -> None:
+    """Expect the page to say its names are hidden, or shown."""
+    root = page.locator("html")
+    if hidden:
+        expect(root, "the page doesn't say its names are hidden").to_have_attribute("data-bare", "")
+    else:
+        expect(root, "the page says its names are hidden").not_to_have_attribute("data-bare", "")
+
+
+def test_m_hides_every_name_on_the_map_and_brings_them_back_and_says_which(page: Page) -> None:
+    said = names(page).count()
+    assert said > 1, f"the map says {said} names at rest, so hiding them proves nothing"
+    marks = placed(page)
+    page.keyboard.press("m")
+    bare(page, hidden=True)
+    expect(foot(page), "the foot didn't say the names went").to_contain_text(HIDDEN)
+    expect(names(page), "a name still stands").to_have_count(0)
+    expect(page.locator("#names .hair"), "a hair leads to no name").to_have_count(0)
+    expect(mark(page, NEEDS).locator(".asks-ring"), "a ring went with the names").to_have_count(1)
+    expect(page.locator("#lines"), "a line went with the names").to_have_attribute(
+        "data-strokes", str(LINES)
+    )
+    assert placed(page) == marks, "hiding the names moved the map"
+    page.keyboard.press("m")
+    bare(page, hidden=False)
+    expect(foot(page), "the foot didn't say the names came back").to_contain_text(SHOWN)
+    expect(names(page), "the names didn't come back").to_have_count(said)
+
+
+def test_with_names_hidden_the_mark_he_is_on_says_its_one_name_with_no_line_under_it(
+    page: Page,
+) -> None:
+    page.keyboard.press("m")
+    expect(names(page), "a name still stands").to_have_count(0)
+    mark(page, BUSIEST).hover()
+    holds(page, BUSIEST, "pointed at, with names hidden")
+    expect(names(page), "the mark pointed at says no one name").to_have_count(1)
+    expect(page.locator("#names text.sub"), "a line stands under its name").to_have_count(0)
+    off_the_marks(page)
+    expect(names(page), "its name outlived the pointer").to_have_count(0)
+    page.keyboard.press("k")
+    walked = here(page)
+    expect(names(page), "the mark walked to says no one name").to_have_count(1)
+    expect(names(page)).to_have_attribute("data-name", walked)
+    expect(page.locator("#names text.sub"), "a line stands under its name").to_have_count(0)
+    page.keyboard.press("Enter")
+    expect(page.locator("#opened"), "Return opened nothing").to_be_visible(timeout=SOON_MS)
+    expect(names(page), "an opened cell's neighbours are named").to_have_count(0)
+
+
+def test_the_choice_to_hide_the_names_is_kept_between_visits(page: Page) -> None:
+    page.keyboard.press("m")
+    bare(page, hidden=True)
+    page.reload()
+    at_rest(page)
+    bare(page, hidden=True)
+    expect(names(page), "a reload brought the names back").to_have_count(0)
+    page.keyboard.press("m")
+    bare(page, hidden=False)
+    page.reload()
+    at_rest(page)
+    bare(page, hidden=False)
+    assert names(page).count() > 1, "the names stayed hidden after they were brought back"
+
+
+def test_m_adds_no_button_and_does_nothing_in_the_outline(page: Page) -> None:
+    controls = page.locator("button:visible, a:visible, [role=button]:visible")
+    before = controls.count()
+    page.keyboard.press("m")
+    bare(page, hidden=True)
+    assert controls.count() == before, "hiding the names added a control to the page"
+    page.keyboard.press("m")
+    page.keyboard.press(".")
+    expect(page.locator("html"), ". didn't show the outline").to_have_attribute(
+        "data-view", "outline"
+    )
+    page.keyboard.press("m")
+    bare(page, hidden=False)
+    expect(foot(page), "m said something in the outline").not_to_contain_text(HIDDEN)
+
+
+def test_a_key_tapped_in_the_list_of_keys_hides_the_names(page: Page) -> None:
+    page.keyboard.press("?")
+    keys = page.locator("#keys")
+    expect(keys, "? didn't open the list of keys").to_be_visible()
+    expect(keys, "the list doesn't say what m does").to_contain_text("Marks alone")
+    expect(keys, "the list doesn't say what lets go").to_contain_text("Let go of the cell")
+    keys.locator("kbd", has_text=re.compile("^m$")).click()
+    expect(keys, "a key tapped left the list open").to_be_hidden()
+    bare(page, hidden=True)
+    expect(names(page), "a name still stands").to_have_count(0)
+
+
+def test_with_names_hidden_the_foot_still_counts_who_needs_him(
+    browser: Browser, fleet_served: Served
+) -> None:
+    with visiting_the_fleet(browser, fleet_served) as tab:
+        page = tab.page
+        assert names(page).count() > 1, "the fleet says no names, so hiding them proves nothing"
+        page.keyboard.press("m")
+        expect(names(page), "a name still stands on the fleet").to_have_count(0)
+        expect(foot(page), "the count of who needs him went").to_contain_text("9 need you")
+        expect(page.locator("#cells .asks-ring"), "the rings went").to_have_count(9)
+        expect(page.locator("#web"), "the marks went").to_have_attribute(
+            "data-marks", str(FLEET_MARKS)
+        )
