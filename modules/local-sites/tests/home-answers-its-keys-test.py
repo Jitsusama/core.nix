@@ -147,13 +147,19 @@ PAST_TWICE_MS = 1000
 LIGHT = "@media (prefers-color-scheme: light)"
 DARK_STROKE = re.compile(r"dark\) \{ g \{ stroke: ([^;]+); \}")
 LIGHT_STROKE = re.compile(r"^    g \{ stroke: ([^;]+); \}", re.MULTILINE)
-# A face asked for once the page has loaded, under an address of its own that a test can
-# hold: the page's own are fetched ahead of its load, which waits for them.
+# A face the title is set in once the page has loaded, under an address of its own that a
+# test can hold: the page's own are fetched ahead of its load, which waits for them. Nothing
+# fetches this one until the page is next laid out, as with a face a page's styles name.
 LATE_FACE = """() => {
-  const late = new FontFace("Late", "url(/late.woff2)");
-  document.fonts.add(late);
-  void late.load();
+  document.fonts.add(new FontFace("Late", "url(/late.woff2)", { weight: "100 900" }));
+  const title = document.querySelector("h1");
+  title.style.fontFamily = `"Late", ${getComputedStyle(title).fontFamily}`;
 }"""
+# The title back in the face the home sets it in.
+OWN_FACE = "() => document.querySelector('h1').style.removeProperty('font-family')"
+# How each face named Late stands.
+LATE_STANDS = """() => [...document.fonts]
+  .filter((face) => face.family === "Late").map((face) => face.status)"""
 # Long enough for the checks to have measured, and well short of the page's own cap.
 SOON_MS = 500
 
@@ -414,17 +420,25 @@ def test_the_skills_checks_wait_for_a_face_on_its_way(
         held.append(route)
 
     opened = Opened(browser, home, SIZES[-1], "light")
-    expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
-    opened.page.route("**/late.woff2", hold)
-    opened.page.evaluate(LATE_FACE)
-    with monkeypatch.context() as sooner:
-        sooner.setattr("live_page.CAPPED_MS", SOON_MS)
-        with pytest.raises(AssertionError, match="short a face"):
-            opened.passes_the_skills_checks()
-    assert len(held) == 1, f"the page asked for its late face {len(held)} times"
-    held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
-    opened.passes_the_skills_checks()
-    opened.close()
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.page.route("**/late.woff2", hold)
+        opened.page.evaluate(LATE_FACE)
+        # The checks lay the page out themselves, so it's they that ask for the face, and
+        # the cap they name is the short one set here.
+        short = rf"the page was short the face Late past its cap, {SOON_MS} ms"
+        with opened.page.expect_request("**/late.woff2"), monkeypatch.context() as sooner:
+            sooner.setattr("live_page.CAPPED_MS", SOON_MS)
+            with pytest.raises(AssertionError, match=short):
+                opened.passes_the_skills_checks()
+        assert opened.page.evaluate(LATE_STANDS) == ["loading"], "the late face wasn't held"
+        assert len(held) == 1, f"the page asked for its late face {len(held)} times"
+        held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
+        # The title goes back to its own face, so what passes is the home as it's built.
+        opened.page.evaluate(OWN_FACE)
+        opened.passes_the_skills_checks()
+    finally:
+        opened.close()
 
 
 def test_with_scripts_off_the_home_stands_in_the_kits_faces(browser: Browser, home: str) -> None:
