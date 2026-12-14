@@ -363,8 +363,14 @@ where whoever runs the gate names a folder by its whole path in
 `HARNESS_GATE_OUT`, a run that passes writes there what that
 repository's own gate reads before it lets the head merge:
 `gate-HEAD8.log`, whose first line says the commit asked, main as it
-was judged against and that no tip was merged first and whose last
-says `rc=0`, then `rc.txt` saying the same. The folder is one run's:
+was judged against and that no tip was merged first, whose third says
+what was held against the base and whose last says `rc=0`, then
+`rc.txt` saying the same. The third line is
+`held against the base: nothing` where the check ran here and never
+ran the base's own checkout to excuse what the head showed, and
+`held against the base: its own checkout was run` everywhere else;
+that gate lets a pass made against an older main stand only on the
+first. The folder is one run's:
 a run takes away what an earlier one left there under those names as
 it begins, another commit's log with it, and finds there whether the
 folder can be written, so one that refuses leaves nothing. A gate
