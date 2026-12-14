@@ -64,6 +64,10 @@ pub struct Held {
     /// Whether a watch's keys name a screen's row, so the light is
     /// watched and said.
     pub looking: bool,
+    /// How many looks have begun, so the thread hearing the machine
+    /// daemon for one tells its own connection's end from the next
+    /// look's.
+    pub looks: u64,
     pub reading: Reading,
     /// The connection to the machine daemon while it's watched, hung up
     /// on once nothing looks.
@@ -75,6 +79,7 @@ impl Default for Held {
         Held {
             records: BTreeMap::new(),
             looking: false,
+            looks: 0,
             reading: Reading::Waiting,
             stream: None,
         }
@@ -103,6 +108,7 @@ impl Held {
         }
         self.looking = looking;
         if looking {
+            self.looks += 1;
             self.reading = Reading::Waiting;
         } else if let Some(stream) = self.stream.take() {
             let _ = stream.shutdown(Shutdown::Both);
@@ -117,6 +123,17 @@ impl Held {
         if ended || self.reading == Reading::Waiting {
             self.reading = Reading::Unread;
         }
+    }
+
+    /// The connection made for the look numbered `look` ended, the
+    /// machine daemon not answering or hanging up: the light is said not
+    /// read while a screen is looked at. Whether it was.
+    pub fn ended(&mut self, _look: u64) -> bool {
+        self.stream = None;
+        if self.looking {
+            self.lapsed(true);
+        }
+        self.looking
     }
 
     /// How long a connection may hear nothing before the drawer is said
