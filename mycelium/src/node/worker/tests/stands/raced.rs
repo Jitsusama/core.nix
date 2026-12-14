@@ -16,7 +16,7 @@ use std::time::Duration;
 use super::super::own_uid;
 use super::connects;
 use super::kept::{rests, said_as};
-use super::rouse::{hold_of, kept, lands, line, looked, parked_room, woken_for};
+use super::rouse::{hold_of, kept, lands, line, looked, parked_worker_machine, woken_for};
 use super::roused::{made_again, sent};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
@@ -50,7 +50,7 @@ fn sessions_stay_held(shared: &Shared<Memory>) -> bool {
 #[tokio::test]
 async fn a_look_goes_by_the_word_of_the_judgement_whose_sessions_it_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
 
     let word = shared.rousing.hold_judged();
     let judging = std::thread::spawn({
@@ -98,7 +98,7 @@ async fn woken_across_a_start_read_for(
     judged: bool,
 ) -> bool {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(dir.path()).await;
+    let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (hold, wake, _) = hold_of(&shared);
     // The seat is woken and runs on, so its node settles a line
     // and keeps a floor beside its holds.
@@ -198,7 +198,7 @@ async fn a_nodes_first_minutes_run_from_when_it_has_read_its_store() {
 /// left a floor beside its holds. The node made again has neither
 /// judged its sessions nor read its store.
 async fn ran_across_a_start(dir: &Path, apart: &Path) -> (Shared<Memory>, PathBuf) {
-    let (shared, holdings) = parked_room(dir).await;
+    let (shared, holdings) = parked_worker_machine(dir).await;
     let (hold, wake, _) = hold_of(&shared);
     let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
     assert_eq!(woken_for(&wake), Some(first));
@@ -388,7 +388,7 @@ async fn woken_again_past(mode: u32) -> Option<bool> {
         return None;
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let open = |mode| {
         fs::set_permissions(&shared.held, fs::Permissions::from_mode(mode))

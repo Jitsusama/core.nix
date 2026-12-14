@@ -8,7 +8,7 @@ use super::super::carried_beside::{
     as_its_links_end, skiff_seated_saying_a_host, tells_its_session,
 };
 use super::super::starter_said::{sessions_in_its_hold, starter_kept_first};
-use super::super::weighed::skiff_seated;
+use super::super::weighed::skiff_given_a_session;
 use super::*;
 
 // Fault 11. A hold that resumes a session a boot ended is given a
@@ -274,7 +274,7 @@ async fn a_session_the_person_carries_keeps_that_nobody_attends_it() {
 async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let session = listed(&machine, "01b2");
     assert_eq!(
         session.held.as_deref(),

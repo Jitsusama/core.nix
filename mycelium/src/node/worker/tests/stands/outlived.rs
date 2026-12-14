@@ -19,7 +19,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::kept::rests;
-use super::seated::{line_of, looks, minted, room_keeping};
+use super::seated::{line_of, looks, minted, worker_machine_keeping};
 use super::{connects, records, runs_below, stands};
 use crate::carry::through;
 use crate::node::Shared;
@@ -96,7 +96,7 @@ fn left(kept: Option<&Value>) -> bool {
 async fn a_hold_that_outlives_a_session_that_hung_up_and_left_ends_no_such_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 21);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(180), "idle")).expect("present");
@@ -123,7 +123,7 @@ async fn a_hold_that_outlives_a_session_that_hung_up_and_left_ends_no_such_sessi
 async fn a_hold_a_carried_session_left_parked_ends_no_such_session_hours_after() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 22);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let hold = machine.held.join(format!("{HOLD}.json"));
     rests(&hold, false);
@@ -159,7 +159,7 @@ async fn a_node_started_since_knows_what_a_session_last_said_as_the_one_before_k
     ];
     let laid: Vec<String> = sessions.iter().map(Value::to_string).collect();
     fs::write(dir.path().join("seats-work.jsonl"), laid.join("\n") + "\n").expect("laid");
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     for session in [&spoke, &taken] {
         carried(&machine, session, mins(150));
     }
@@ -177,7 +177,7 @@ async fn a_node_started_since_knows_what_a_session_last_said_as_the_one_before_k
 async fn what_a_session_last_said_is_kept_once_its_presence_is_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 25);
-    let (machine, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, _file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(180), "idle")).expect("present");
@@ -202,7 +202,7 @@ async fn what_a_session_last_said_is_kept_once_its_presence_is_gone() {
 async fn a_session_another_hold_says_is_judged_as_having_left_though_its_hold_ended_late() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 28);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(180), "idle")).expect("present");
@@ -233,7 +233,7 @@ async fn a_session_another_hold_says_is_judged_as_having_left_though_its_hold_en
 async fn an_end_a_machine_notes_keeps_the_rules_it_was_judged_by() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 29);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(20), "idle")).expect("present");
@@ -255,7 +255,7 @@ async fn an_end_a_machine_notes_keeps_the_rules_it_was_judged_by() {
 async fn a_session_that_spoke_on_past_its_carrys_hour_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 26);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(240), "idle")).expect("present");
@@ -278,7 +278,7 @@ async fn a_session_that_spoke_on_past_its_carrys_hour_is_ended_by_its_holds_end(
 async fn a_session_with_no_word_of_leaving_is_ended_as_its_hold_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 27);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(240), "idle")).expect("present");
@@ -303,7 +303,7 @@ async fn a_session_with_no_word_of_leaving_is_ended_as_its_hold_ended() {
 async fn a_session_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 30);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(5), "idle")).expect("present");
@@ -326,7 +326,7 @@ async fn what_was_kept_of_a_sessions_last_word_is_read_over_when_it_was_taken() 
     let kept = json!({"session": session, "hold": HOLD, "since": back(mins(390)).to_string(),
                       "seen": back(mins(390)).to_string(), "spoke": back(mins(20)).to_string()});
     fs::write(dir.path().join("seats-work.jsonl"), kept.to_string() + "\n").expect("laid");
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     carried(&machine, &session, mins(180));
     over(&machine, &Holdings::default(), HOLD, mins(10));
     looks(&machine);
@@ -342,7 +342,7 @@ async fn what_was_kept_of_a_sessions_last_word_is_read_over_when_it_was_taken() 
 async fn a_claimed_session_with_an_ended_presence_in_its_session_stands_by_one_reading() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 32);
-    let (node, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (node, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
     let holdings = Holdings::default();
     let present = connects(&node, &holdings, Some(500));
     present.be(said(&seat, mins(20), "idle")).expect("present");
@@ -382,7 +382,7 @@ async fn an_end_a_node_before_noted_keeps_the_rules_it_was_noted_by() {
         let laid = json!({"session": session, "hold": HOLD, "since": taken, "seen": taken,
                           "spoke": back(mins(180)).to_string()});
         fs::write(dir.path().join("seats-work.jsonl"), format!("{laid}\n")).expect("laid");
-        let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+        let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
         over(&machine, &Holdings::default(), HOLD, mins(10));
         let ended = fs::read(machine.held.join(format!("{HOLD}.ended"))).expect("how it ended");
         let ended: Value = serde_json::from_slice(&ended).expect("an outcome");
@@ -458,7 +458,7 @@ fn started(handover: &Path, session: &str, to: &str) {
 async fn a_leaving_seen_while_a_session_stood_is_kept_once_what_said_it_is_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 41);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -483,7 +483,7 @@ async fn a_leaving_seen_while_a_session_stood_is_kept_once_what_said_it_is_gone(
 async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 42);
-    let (mut machine, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, _file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let hold = machine.held.join(format!("{HOLD}.json"));
@@ -503,7 +503,7 @@ async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() 
     let since = tempfile::tempdir().expect("a temporary folder");
     let sessions = "seats-work.jsonl";
     fs::copy(dir.path().join(sessions), since.path().join(sessions)).expect("the seats it kept");
-    let (after, file) = room_keeping(since.path(), Some(P4242), &[]);
+    let (after, file) = worker_machine_keeping(since.path(), Some(P4242), &[]);
     over(&after, &Holdings::default(), HOLD, mins(10));
     looks(&after);
     let kept = line_of(&file, &seat);
@@ -518,7 +518,7 @@ async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() 
 async fn a_leaving_kept_of_a_session_is_kept_once_though_what_says_it_moves() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 46);
-    let (mut machine, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, _file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -542,7 +542,7 @@ async fn a_leaving_kept_of_a_session_is_kept_once_though_what_says_it_moves() {
 async fn a_leaving_kept_says_no_later_than_a_quarter_hour_past_its_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 52);
-    let (mut machine, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, _file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -570,7 +570,7 @@ async fn a_leaving_kept_says_no_later_than_a_quarter_hour_past_its_look() {
 async fn a_leaving_a_done_file_said_outlives_the_refusal_of_a_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 55);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -598,7 +598,7 @@ async fn a_leaving_a_done_file_said_outlives_the_refusal_of_a_carry() {
 async fn a_leaving_seen_after_a_session_spoke_past_the_one_kept_takes_its_place() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 56);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -630,7 +630,7 @@ async fn a_leaving_seen_after_a_session_spoke_past_the_one_kept_takes_its_place(
 async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (seat, other) = (minted(mins(200), 57), minted(mins(200), 58));
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -653,7 +653,7 @@ async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines
     // A mark is a file any program of the seat's account writes: a
     // word of it that is no machine's name is kept with no seat.
     let beside = tempfile::tempdir().expect("a temporary folder");
-    let (mut machine, _file) = room_keeping(beside.path(), Some(P4242), &[]);
+    let (mut machine, _file) = worker_machine_keeping(beside.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, beside.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -677,7 +677,7 @@ async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines
 async fn a_session_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 47);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -704,7 +704,7 @@ async fn a_session_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_en
 async fn a_session_that_refused_its_carry_and_ended_within_a_look_is_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 48);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -726,7 +726,7 @@ async fn a_session_that_refused_its_carry_and_ended_within_a_look_is_ended() {
 async fn a_session_that_runs_on_through_its_carrys_hour_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(20), 49);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -750,7 +750,7 @@ async fn a_session_that_runs_on_through_its_carrys_hour_stands() {
 async fn a_session_that_refused_a_later_carry_than_the_one_kept_of_it_is_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 53);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -776,7 +776,7 @@ async fn a_session_that_refused_a_later_carry_than_the_one_kept_of_it_is_ended()
 async fn a_session_that_left_later_than_the_leaving_kept_of_it_left_by_the_later() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 54);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let scratch = dir.path().join("scratch");
     let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
@@ -818,7 +818,7 @@ async fn a_session_that_left_later_than_the_leaving_kept_of_it_left_by_the_later
 async fn a_carrys_order_alone_keeps_nothing_with_its_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 45);
-    let (mut machine, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, _file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
@@ -842,7 +842,7 @@ async fn a_carrys_order_alone_keeps_nothing_with_its_session() {
 async fn a_session_that_refused_and_spoke_past_its_done_file_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 59);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let scratch = dir.path().join("scratch");
     let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
@@ -872,7 +872,7 @@ async fn a_session_that_refused_and_spoke_past_its_done_file_is_ended_by_its_hol
 async fn a_session_whose_kept_leaving_doesnt_read_is_a_session_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 60);
-    let (machine, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, _file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&seat, mins(180), "idle")).expect("present");
@@ -894,7 +894,7 @@ async fn a_session_whose_kept_leaving_doesnt_read_is_a_session_still() {
         })
         .collect();
     fs::write(since.path().join(sessions), marred.join("\n") + "\n").expect("the seats, marred");
-    let (after, file) = room_keeping(since.path(), Some(P4242), &[]);
+    let (after, file) = worker_machine_keeping(since.path(), Some(P4242), &[]);
     over(&after, &Holdings::default(), HOLD, mins(10));
     looks(&after);
     let kept = line_of(&file, &seat).expect("its seat was read, and its end is noted");

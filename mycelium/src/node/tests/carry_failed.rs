@@ -2696,12 +2696,12 @@ async fn a_carry_whose_start_went_where_it_was_going_and_was_refused_there_bring
 #[tokio::test]
 async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
     use super::super::worker::tests::presence;
-    use super::carries_itself::{listed, skiff_room};
+    use super::carries_itself::{listed, skiff_worker_machine};
     let believed = json!(["push", "share", "start-unsent"]);
     for says in [Some(&believed), None] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let machine = skiff_room(dir.path(), &store);
+        let machine = skiff_worker_machine(dir.path(), &store);
         let mut running = presence("01b2", "7WRKR1");
         if let Some(steps) = says {
             running["carryFailedSteps"] = steps.clone();
@@ -2729,7 +2729,7 @@ async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
 #[tokio::test]
 async fn a_carrys_line_keeps_of_its_harnesss_steps_only_those_this_node_knows() {
     use super::super::worker::tests::presence;
-    use super::carries_itself::{listed, skiff_room};
+    use super::carries_itself::{listed, skiff_worker_machine};
     let long = "x".repeat(4000);
     for (says, keeps) in [
         (
@@ -2742,7 +2742,7 @@ async fn a_carrys_line_keeps_of_its_harnesss_steps_only_those_this_node_knows() 
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let machine = skiff_room(dir.path(), &store);
+        let machine = skiff_worker_machine(dir.path(), &store);
         let mut running = presence("01b2", "7WRKR1");
         running["carryFailedSteps"] = says.clone();
         store.start_here("01b2", running, true);
