@@ -252,8 +252,10 @@ What counts as asking you, away or not (`here.ts`):
     only puts off ("nothing until the verdict is in"), which rings
     nothing either. A reason that holds something back ("nothing,
     but ...") or ends on a question asks after all, and so does a
-    put-off that names you ("nothing until you say go") or goes on
-    to another sentence.
+    put-off that names you ("nothing until you say go"), waits on
+    a yes ("nothing pending approval of the plan") or goes on to
+    another sentence. A reason no mark sets off ("nothing because
+    a peer answered it") asks nothing and takes nothing back.
   - Only the reply's last line counts, unquoted: a mark with a
     closing remark under it takes nothing back, and its row stands
     with no word why.
