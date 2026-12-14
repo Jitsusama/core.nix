@@ -1,7 +1,12 @@
-# Tests of the Starts Held Past the Bound
+# The Starts Held Past the Bound, Apart
 
-What `../lives.rs` is held to, apart from it for its length:
+What `../lives.rs` keeps apart from itself, and what it is held to,
+apart from it for its length:
 
+- `names.rs`: the sessions that name a hold, kept on the hold's
+  newest start, eight at the most; the line of its own the book's
+  file says each naming by; and that a start that keeps a session
+  lives while the node holds that session's presence.
 - `tests.rs`: a living hold's start outlasts the book's bound, by the
   one rule of a day from when it was last started or named and an
   hour's settling; the newest of a hold is the one kept and read,
