@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::thread;
 
+use agents::peered::Shell;
 use agents::said::Said;
 
 use super::*;
@@ -67,19 +68,26 @@ fn a_pressed_answer_and_a_pressed_act_each_name_their_surface_to_the_node() {
     }
 }
 
-/// A row's act on the daemon's own socket, from a connection a stand-in
-/// says is the shell's, is asked of the node as its socket says a steer,
-/// naming the launcher, and answered the surface the node laid: the
-/// road a press takes from the socket to the node, which the cases of
-/// `own` and of acts.rs each hold a part of.
-#[test]
-fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
-    let folder = std::env::temp_dir().join(format!("agents-shell-pressed-{}", std::process::id()));
+/// The daemon's socket stood up in a folder of its own, its answers
+/// wired as `serve` wires them (`answered_by`), beside a socket for a
+/// stand-in node.
+struct Stood {
+    folder: PathBuf,
+    node: UnixListener,
+    socket: PathBuf,
+    /// Held so what the answers tell the daemon's loop has a hearer.
+    _heard: mpsc::Receiver<Heard>,
+}
+
+/// The daemon's socket stood up under `name`, with `shell` saying whose
+/// connection is the shell's in place of the kernel, where given.
+fn stood(name: &str, shell: Option<Shell>) -> Stood {
+    let folder = std::env::temp_dir().join(format!("agents-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the sockets");
     let at_node = folder.join("node.sock");
     let node = UnixListener::bind(&at_node).expect("a node's socket");
-    let (told, _heard) = mpsc::channel();
+    let (told, heard) = mpsc::channel();
     let answers = own(
         told.clone(),
         Some(at_node.clone()),
@@ -87,24 +95,46 @@ fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
         (Landings::default(), Wants::default()),
         folder.join("feedback"),
     );
-    let shared = Shared::new(DOMAIN, Box::new(|_| None));
+    let kept = folder.join("kept.json");
+    let (shared, _, answers) = answered_by(answers, (&kept, Some(&at_node)), &told);
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
-    let stood = Arc::new(starts_stopped::Told::new(told.clone()));
-    let presses = Presses {
-        answers,
-        shell: |_| Ok(()),
+    let starts = Arc::new(starts_stopped::Told::new(told.clone()));
+    let presses = match shell {
+        Some(shell) => Presses { answers, shell },
+        None => Presses::by_the_shell(answers),
     };
     sprouts_for_the_shell(
         &shared,
         Some(at_node),
         keeping,
         told,
-        (stood, Said::default()),
+        (starts, Said::default()),
         presses,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
     serve::accept(shared, listener);
+    Stood {
+        folder,
+        node,
+        socket,
+        _heard: heard,
+    }
+}
+
+/// A row's act on the daemon's own socket, from a connection a stand-in
+/// says is the shell's, is asked of the node as its socket says a steer,
+/// naming the launcher, and answered the surface the node laid: the
+/// road a press takes from the socket to the node, which the cases of
+/// `own` and of acts.rs each hold a part of.
+#[test]
+fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
+    let Stood {
+        folder,
+        node,
+        socket,
+        ..
+    } = stood("shell-pressed", Some(|_| Ok(())));
     let standing_in = thread::spawn(move || {
         let (stream, _) = node.accept().expect("the act asks the node");
         let mut answering = stream.try_clone().expect("a stream to answer on");
@@ -143,37 +173,12 @@ fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
 /// is steered through the node's interface, naming no surface.
 #[test]
 fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
-    let folder = std::env::temp_dir().join(format!("agents-shell-walked-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a folder for the sockets");
-    let at_node = folder.join("node.sock");
-    let node = UnixListener::bind(&at_node).expect("a node's socket");
-    let (told, _heard) = mpsc::channel();
-    let answers = own(
-        told.clone(),
-        Some(at_node.clone()),
-        Routes::default(),
-        (Landings::default(), Wants::default()),
-        folder.join("feedback"),
-    );
-    let shared = Shared::new(DOMAIN, Box::new(|_| None));
-    let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
-    let stood = Arc::new(starts_stopped::Told::new(told.clone()));
-    let presses = Presses {
-        answers,
-        shell: |_| Ok(()),
-    };
-    sprouts_for_the_shell(
-        &shared,
-        Some(at_node),
-        keeping,
-        told,
-        (stood, Said::default()),
-        presses,
-    );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
+    let Stood {
+        folder,
+        node,
+        socket,
+        ..
+    } = stood("shell-walked", Some(|_| Ok(())));
     let standing_in = thread::spawn(move || {
         let (stream, _) = node.accept().expect("the act asks the node");
         let mut answering = stream.try_clone().expect("a stream to answer on");
@@ -208,33 +213,12 @@ fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
 /// refused nothing.
 #[test]
 fn the_daemons_socket_steers_an_act_it_cant_prove_pressed_and_marks_none() {
-    let folder = std::env::temp_dir().join(format!("agents-pressed-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a folder for the sockets");
-    let at_node = folder.join("node.sock");
-    let node = UnixListener::bind(&at_node).expect("a node's socket");
-    let (told, _heard) = mpsc::channel();
-    let answers = own(
-        told.clone(),
-        Some(at_node.clone()),
-        Routes::default(),
-        (Landings::default(), Wants::default()),
-        folder.join("feedback"),
-    );
-    let shared = Shared::new(DOMAIN, Box::new(|_| None));
-    let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
-    let stood = Arc::new(starts_stopped::Told::new(told.clone()));
-    sprouts_for_the_shell(
-        &shared,
-        Some(at_node),
-        keeping,
-        told,
-        (stood, Said::default()),
-        Presses::by_the_shell(answers),
-    );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
+    let Stood {
+        folder,
+        node,
+        socket,
+        ..
+    } = stood("pressed", None);
     let standing_in = thread::spawn(move || {
         let (stream, _) = node.accept().expect("the act asks the node");
         let mut answering = stream.try_clone().expect("a stream to answer on");

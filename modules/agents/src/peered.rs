@@ -28,6 +28,9 @@ use crate::starts_stopped;
 /// on, none where none was or the ask is no press.
 pub type Answers = Arc<dyn Fn(&Value, Option<&'static str>) -> Option<Value> + Send + Sync>;
 
+/// What says whether a connection is the shell's, and why it isn't.
+pub type Shell = fn(&UnixStream) -> Result<(), String>;
+
 /// What a press of a row's is answered by, and what says whether the
 /// connection it came on is the shell's.
 pub struct Presses {
@@ -35,7 +38,7 @@ pub struct Presses {
     pub answers: Answers,
     /// Whether a connection is the shell's: asker.rs's `the_shell`, and
     /// a stand-in's word in a case, which is no shell.
-    pub shell: fn(&UnixStream) -> Result<(), String>,
+    pub shell: Shell,
 }
 
 impl Presses {

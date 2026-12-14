@@ -547,6 +547,20 @@ fn follow_files(paths: &Paths, to: mpsc::Sender<Heard>) -> Result<(), Failure> {
     })
 }
 
+/// What the daemon's socket answers by, as `serve` wires `answers`: what
+/// serves its own asks, unpressed, with the places' among them, what
+/// keeps the places' own (asks.rs), and the answers a press is given.
+fn answered_by(
+    answers: Answers,
+    (kept, node): (&Path, Option<&Path>),
+    to: &mpsc::Sender<Heard>,
+) -> (Arc<Shared>, Arc<asks::Asks>, Answers) {
+    let unpressed = Arc::clone(&answers);
+    let own: Own = Box::new(move |said| unpressed(said, None));
+    let (shared, asks) = asks::shared(DOMAIN, own, (kept, node), to);
+    (shared, asks, answers)
+}
+
 /// Serves the rows until the sources it hears from are gone.
 ///
 /// # Errors
@@ -576,9 +590,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (landings.clone(), wants.clone()),
         kept,
     );
-    let unpressed = Arc::clone(&answers);
-    let own: Own = Box::new(move |said| unpressed(said, None));
-    let (shared, asks) = asks::shared(DOMAIN, own, (&args.kept, args.node.as_deref()), &to);
+    let (shared, asks, pressed) = answered_by(answers, (&args.kept, args.node.as_deref()), &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
     let keeping = Keeping::read(&args.kept.with_file_name(starts::FILE), clock::now_ms());
@@ -588,7 +600,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         keeping.clone(),
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
-        Presses::by_the_shell(answers),
+        Presses::by_the_shell(pressed),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
