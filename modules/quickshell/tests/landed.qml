@@ -190,24 +190,65 @@ QtObject {
             [{ name: "say \"this\": it" }, "say 'this': it"],
             [{ name: "caf\u00e9 \u2013 don\u2019t\u2026 ~!" },
                 "caf\u00e9 \u2013 don\u2019t\u2026 ~!"],
-            [{ name: "x".repeat(200) }, "x".repeat(80)],
-            [{ name: `${"x".repeat(79)} yz` }, "x".repeat(79)],
+            [{ name: "say \u201cthis\u201d \u00abthat\u00bb \u201eso\u201f" },
+                "say 'this' 'that' 'so'"],
+            [{ name: `\u00a0a\u00a1b\u024fc\u0250d\u05d0e\u0301f\u200cg${
+                ""}\u200dh\u2010i\u2027j\u007ek` },
+                "a\u00a1b\u024fc d e f g h\u2010i\u2027j~k"],
+            [{ name: "a\u009fb\u2028c\u2029d\u200fe\u202af\u1f60g" }, "a b c d e f g"],
+            [{ name: "x".repeat(80) }, "x".repeat(80)],
+            [{ name: "x".repeat(200) }, `${"x".repeat(79)}\u2026`],
+            [{ name: `${"x".repeat(78)} yz` }, `${"x".repeat(78)}\u2026`],
+            [{ name: "y".repeat(400) }, `${"y".repeat(79)}\u2026`],
+            [{ name: `short${" ".repeat(400)}tail` }, "short\u2026"],
+            [{ name: `${" ".repeat(400)}late`, what: "other" }, "other"],
             [{ name: `x${"\u{1f600}".repeat(100)}` }, "x"],
             [{ name: "\u{1f600}".repeat(100), what: "Approved" }, "Approved"],
             [{ name: `${" ".repeat(80)}late`, what: "other" }, "late"],
             [{ name: "\nreal" }, "real"], [{ name: 7, what: "\u200b", ref: "tide#7 review" },
-                "tide#7 review"], [{}, ""], [null, ""]]
-            .map(([one, wants]) => [one, Landed.named(one), wants])
+                "tide#7 review"], [{}, "Withdraw"], [null, "Withdraw"],
+            [{ name: "\u200b", what: "\u0434\u0430", ref: "\u4e2d" }, "Withdraw"]]
+            .map(([one, wants]) => [one, Landed.named(one, "Withdraw"), wants])
             .filter(([, name, wants]) => name !== wants)
             .map(([one, name, wants]) => `${shown(one)} named ${shown(name)}, not ${
                 shown(wants)}`);
         if (names.length > 0)
             failures.push(`a Withdraw's lines name its landing by at most 80 plain letters ${
-                ""}on one line, its name, else what landed, else its ref: ${
-                names.join("; ")}`);
+                ""}on one line, dots where cut, its name, else what landed, else its ref, ${
+                ""}else the launcher's own word: ${names.join("; ")}`);
+        if (Landed.named({}) !== "")
+            failures.push(`a landing with no name and no word given for it is named by ${
+                ""}nothing: ${shown(Landed.named({}))}`);
+        const opening = "launcher: a Withdraw on \"tide#12\" ";
+        const row = "its row in Landed says how it stands once its session answers";
+        const lines = [[false, went, `${opening}wasn't sent, the agents daemon not being ${
+            ""}connected: Withdraw on its row sends it once that daemon answers again`],
+            [undefined, null, `${opening}wasn't sent, the agents daemon not being ${
+                ""}connected: Withdraw on its row sends it once that daemon answers again`],
+            [true, { error: { code: "unanswered", message: "it \"hung\"\nup" } },
+                `${opening}was sent to its node, which gave the agents daemon no answer ${
+                    ""}("it 'hung' up"), so whether the review was taken back isn't ${
+                    ""}known: ${row}, and Withdraw there, while its row offers it, sends ${
+                    ""}it again`],
+            [true, null, `${opening}got no answer from the agents daemon that says it was ${
+                ""}sent or why not, so whether the review was taken back isn't known: ${row}`],
+            [true, {}, `${opening}got no answer from the agents daemon that says it was ${
+                ""}sent or why not, so whether the review was taken back isn't known: ${row}`],
+            [true, went, ""], [true, { error: { code: "unsteered", message: why } }, ""],
+            [true, { error: { message: silent } }, ""]]
+            .map(([wrote, answer, wants]) => [[wrote, answer],
+                Landed.journalled("tide#12", wrote, answer, words), wants])
+            .filter(([, line, wants]) => line !== wants)
+            .map(([given, line, wants]) => `${shown(given)} journalled ${shown(line)}, not ${
+                shown(wants)}`);
+        if (lines.length > 0)
+            failures.push(`the journal gets one line of a Withdraw never written, of one ${
+                ""}its node didn't answer and of one not known, and none of one sent or ${
+                ""}refused: ${lines.join("; ")}`);
         const unheard = [[{ error: { code: "unanswered", message: silent } }, silent],
             [{ error: { code: "unanswered", message: "it \"hung\"\nup" } }, "it 'hung' up"],
-            [{ error: { code: "unanswered", message: "y".repeat(300) } }, "y".repeat(200)],
+            [{ error: { code: "unanswered", message: "y".repeat(300) } },
+                `${"y".repeat(199)}\u2026`],
             [{ error: { code: "unanswered" } }, ""],
             [{ error: { code: "unsteered", message: silent } }, null],
             [{ error: silent }, null], [went, null], [{}, null], [null, null]]

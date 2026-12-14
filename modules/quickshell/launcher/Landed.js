@@ -157,8 +157,6 @@ const NAMED = 80;
 const QUOTED = 200;
 // A run of blanks.
 const BLANKS = / +/gu;
-// The double quote, which a line holds others' words between.
-const QUOTE = 0x22;
 
 // Whether a line of the launcher's may hold the UTF-16 unit `code` as it is: a
 // printable ASCII character, a Latin letter or mark past it, or a dash, a curled quote
@@ -170,10 +168,16 @@ function plain(code) {
         || (code >= 0x2010 && code <= 0x2027);
 }
 
-// The unit `code` of `letter` as such a line says it: a double quote a single one,
-// any other that isn't plain a space.
+// Whether the unit `code` is a double quote, the mark a line holds others' words
+// between, or one that reads as it: the curled ones and the angled.
+function quotes(code) {
+    return code === 0x22 || code === 0xab || code === 0xbb || (code >= 0x201c && code <= 0x201f);
+}
+
+// The unit `code` of `letter` as such a line says it: a double quote of any kind a
+// single one, any other that isn't plain a space.
 function plainly(code, letter) {
-    if (code === QUOTE) {
+    if (quotes(code)) {
         return "'";
     }
     return plain(code) ? letter : " ";
@@ -181,23 +185,32 @@ function plainly(code, letter) {
 
 // `words` that aren't the launcher's own, as a line of its may say them between double
 // quotes: on one line, each run of blanks one and none at its ends, `most` letters at
-// the most. Only the first of the words are read, four times as many.
+// the most, the last a row of dots where any were cut. Only the first of the words
+// are read, four times as many; words that say nothing so are no words.
 function quoted(words, most) {
-    const given = typeof words === "string" ? words.slice(0, most * 4) : "";
+    const all = typeof words === "string" ? words : "";
+    const given = all.slice(0, most * 4);
     let line = "";
     for (let at = 0; at < given.length; at += 1) {
         line += plainly(given.charCodeAt(at), given[at]);
     }
-    return line.replace(BLANKS, " ").trim().slice(0, most).trim();
+    const whole = line.replace(BLANKS, " ").trim();
+    if (whole === "" || (whole.length <= most && given.length === all.length)) {
+        return whole;
+    }
+    return `${whole.slice(0, most - 1).trim()}\u2026`;
 }
 
 // The name a Withdraw's lines say the landing `one` by, in the journal and on the
 // foot: its name, else what landed, else its ref, the first that says anything as
-// [quoted] gives it. The words are its session's own, a far machine's among them, and
-// the journal's line holds the name in quotes: a line break in it would begin a line
-// that reads as the shell's own.
-function named(one) {
-    return quoted(one?.name, NAMED) || quoted(one?.what, NAMED) || quoted(one?.ref, NAMED);
+// [quoted] gives it, else `last`, the launcher's own word for a landing it can't name,
+// since the foot draws nothing under a name of no letters and a Withdraw that failed
+// would then look like one sent. The words are its session's own, a far machine's
+// among them, and the journal's line holds the name in quotes: a line break in it
+// would begin a line that reads as the shell's own.
+function named(one, last) {
+    return quoted(one?.name, NAMED) || quoted(one?.what, NAMED) || quoted(one?.ref, NAMED)
+        || String(last ?? "");
 }
 
 // The daemon's words of why the node gave no answer to a Withdraw it was sent (code
@@ -205,6 +218,31 @@ function named(one) {
 function unheard(answer) {
     const refused = answer?.error ?? null;
     return refused?.code === UNANSWERED ? quoted(refused.message, QUOTED) : null;
+}
+
+// The line the journal gets of a Withdraw on the landing named `name`: that it wasn't
+// sent, where it was never written (`wrote` other than true); that the daemon sent it
+// and its node gave no answer, in the daemon's words, with the way on ([unheard]);
+// that nothing is known, where its answer says neither that it was sent nor why not
+// ([unsentOf] null); and none of one sent or refused, which the row or the foot says.
+function journalled(name, wrote, answer, said) {
+    const opening = `launcher: a Withdraw on "${name}" `;
+    const row = "its row in Landed says how it stands once its session answers";
+    if (wrote !== true) {
+        return `${opening}wasn't sent, the agents daemon not being connected: Withdraw on `
+            + "its row sends it once that daemon answers again";
+    }
+    const words = unheard(answer);
+    if (words !== null) {
+        return `${opening}was sent to its node, which gave the agents daemon no answer `
+            + `("${words}"), so whether the review was taken back isn't known: ${row}, `
+            + "and Withdraw there, while its row offers it, sends it again";
+    }
+    if (unsentOf(answer, said) !== null) {
+        return "";
+    }
+    return `${opening}got no answer from the agents daemon that says it was sent or why `
+        + `not, so whether the review was taken back isn't known: ${row}`;
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),
