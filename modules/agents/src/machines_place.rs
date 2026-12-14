@@ -11,12 +11,23 @@
 //! daemon's one judgement says it holds; a figure the node didn't say is
 //! left out rather than made up, as Machines has always done
 //! (RealmMachines.js).
+//!
+//! Where spend-watch says rent (rent.rs), the headline says the realm's
+//! rate in spend-watch's own words, each machine's row says its own
+//! last, where it gives way first, and Idle says what its machines that
+//! still run cost an hour: the most that stopping them could save,
+//! since a stopped machine's disks are paid for still.
+//!
+//! Long because the list, its two folds and each row's rent are one
+//! order and one row, and their cases stand beside them: two fifths of
+//! the file is the cases.
 
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
 use crate::page::{self, Glance, Row, hued, kept, said};
 use crate::ready::{self, Made};
+use crate::rent;
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, Survey};
@@ -136,15 +147,10 @@ pub fn place(survey: &Survey) -> Made {
         let more = spoken.count("more", rest.len());
         rows.push(fold("fold:holding", &more, side, "holding", spoken).made());
     }
-    let cores: u64 = all.idle.iter().map(|one| survey::cores(one.machine)).sum();
-    let idle = vec![
-        said(spoken.count("machines", all.idle.len())),
-        said(cores_said(spoken, cores)),
-    ];
     let idle = if all.idle.is_empty() {
         none(spoken)
     } else {
-        idle
+        idle_said(survey, &all.idle)
     };
     let name = spoken.name("agents:machines:idle");
     rows.push(
@@ -160,6 +166,32 @@ pub fn place(survey: &Survey) -> Made {
     let name = spoken.name("agents:machines:unreachable");
     rows.push(fold("fold:away", &name, away, "away", spoken).made());
     page::headed(PLACE, &glance_of(survey, &all), rows)
+}
+
+/// What Idle's fold says of its machines: how many, their processors,
+/// and what those of them that still run cost an hour where spend-watch
+/// says, which is kept longest, since it bounds what stopping them saves.
+/// A lent machine rent doesn't list leaves the sum short of it, and a
+/// sum short of a machine is not said as the whole's.
+fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
+    let spoken = survey.spoken;
+    let cores: u64 = idle.iter().map(|one| survey::cores(one.machine)).sum();
+    let rate = |one: &Stood| {
+        let rented = survey.rent?.machine(survey::name_of(one.machine));
+        match rented {
+            Some(rent) if rent.running => Some(rent.rate),
+            None if survey::lent(one.machine) => None,
+            _ => Some(0.0),
+        }
+    };
+    let rates: Option<Vec<f64>> = idle.iter().map(rate).collect();
+    let rate = rates.and_then(|rates| rent::an_hour(spoken, rates.iter().sum()));
+    let mut side = vec![
+        kept(spoken.count("machines", idle.len()), 1),
+        kept(cores_said(spoken, cores), 0),
+    ];
+    side.extend(rate.map(|rate| kept(rate, 2)));
+    side
 }
 
 /// What a fold holding nothing says.
@@ -208,8 +240,12 @@ fn glance_of(survey: &Survey, all: &Sorted) -> Glance {
         || spoken.unread(),
         |(_, share, cores)| share_said(spoken, share, cores),
     );
+    let mut side = vec![kept(spoken.count("hold", holding), 2), kept(of, 1)];
+    // The realm's rate in spend-watch's own words, the first to give way.
+    let rate = survey.rent.and_then(|rent| rent.said("rate"));
+    side.extend(rate.map(|rate| kept(rate, 0)));
     Glance {
-        side: vec![kept(spoken.count("hold", holding), 2), kept(of, 1)],
+        side,
         graph: busy.map(|(_, share, _)| page::bar(share)),
         hue: None,
     }
@@ -405,18 +441,25 @@ pub fn side_of<'a>(survey: &Survey<'a>, machine: &'a Value) -> Vec<Value> {
 }
 
 /// What a machine's row says at its right: what is wrong first, then how
-/// many cells it holds and how busy it is.
+/// many cells it holds and how busy it is, and last what it costs an
+/// hour where spend-watch lists it, one out of reach or stopped too,
+/// since its disks are paid for either way.
 fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     let spoken = survey.spoken;
     let machine = stood.machine;
     let cells = (stood.holds() > 0).then(|| kept(spoken.count("cells", stood.holds()), 2));
+    let rent = survey
+        .rent
+        .and_then(|rent| rent.machine(survey::name_of(machine)));
+    let rent = rent.and_then(|rent| rent::an_hour(spoken, rent.rate));
+    let rent = rent.map(|rate| kept(rate, 0));
     if !stood.reached() {
         let hue = if stood.holds() > 0 { "alert" } else { "muted" };
         // One stopped on purpose is said as one out of reach, as the
         // shell's Machines has always said it: neither answers.
         let state = spoken.word("machines/unreachable");
         let since = lost_at(survey, machine).map(|lost| at(lost, Form::Lasted));
-        return [Some(hued(state, hue, Some(3))), since, cells]
+        return [Some(hued(state, hue, Some(3))), since, cells, rent]
             .into_iter()
             .flatten()
             .collect();
@@ -425,15 +468,22 @@ fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     // Only a cell that needs him is said here; one stuck is its page's.
     let needing = stood.tally.count(Standing::Needs);
     let needs = (needing > 0).then(|| hued(spoken.count("needs", needing), "alert", Some(3)));
-    [short, needs, cells, busy_said(spoken, machine, Some(1))]
-        .into_iter()
-        .flatten()
-        .collect()
+    [
+        short,
+        needs,
+        cells,
+        busy_said(spoken, machine, Some(1)),
+        rent,
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rent::Rent;
     use crate::survey::fixture::{self, Read};
 
     #[test]
@@ -466,12 +516,132 @@ mod tests {
             json!([
                 {"said": "out of reach", "hue": "muted", "keep": 3},
                 {"as": "lasted", "at": 1_797_127_200_000_i64},
+                {"said": "about $0.04 an hour", "keep": 0},
             ]),
-            "it says since when, and holding no cell it is no alert"
+            "it says since when, holding no cell it is no alert, and its disks cost all the same"
         );
         assert_eq!(away.rows[0]["hue"], json!("muted"));
         assert!(away.rows[0].get("graph").is_none(), "nothing measures it");
         assert_eq!(names(&holding(&survey)), Vec::<String>::new());
+    }
+
+    /// What the row `key` of Machines says at its right.
+    fn said_by(survey: &Survey, key: &str) -> Value {
+        let rows = place(survey).rows;
+        let row = rows.iter().find(|row| row["key"] == key);
+        row.unwrap_or_else(|| panic!("Machines has no row {key}"))["side"].clone()
+    }
+
+    #[test]
+    fn a_machine_says_what_it_costs_an_hour_last_where_rent_lists_it() {
+        let read = Read::new();
+        let survey = read.survey();
+        assert_eq!(
+            said_by(&survey, "row:machines:machine:heron"),
+            json!([
+                {"said": "3 cells", "keep": 2},
+                {"said": "100% of 96 cores", "hue": "warning", "keep": 1},
+                {"said": "about $2.05 an hour", "keep": 0},
+            ]),
+            "its own rate comes last and gives way first"
+        );
+        assert_eq!(
+            said_by(&survey, "row:machines:machine:harbour"),
+            json!([
+                {"said": "1 needs you", "hue": "alert", "keep": 3},
+                {"said": "5 cells", "keep": 2},
+                {"said": "19% of 16 cores", "keep": 1},
+            ]),
+            "a machine rent doesn't list, as his own, says no rate and never a zero"
+        );
+    }
+
+    #[test]
+    fn idle_says_what_its_machines_that_still_run_cost_an_hour() {
+        let read = Read::new();
+        let survey = read.survey();
+        assert_eq!(
+            said_by(&survey, "row:machines:fold:idle"),
+            json!([
+                {"said": "1 machine", "keep": 1},
+                {"said": "96 cores", "keep": 0},
+                {"said": "about $2.05 an hour", "keep": 2},
+            ]),
+            "what the idle that still run cost is kept longest"
+        );
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["lighthouse"]["running"] = json!(false);
+        let stopped = Survey {
+            rent: Rent::read(Some(&spend), fixture::NOW),
+            ..read.survey()
+        };
+        assert_eq!(
+            said_by(&stopped, "row:machines:fold:idle"),
+            json!([{"said": "1 machine", "keep": 1}, {"said": "96 cores", "keep": 0}]),
+            "one the cloud says is stopped saves nothing more by stopping, so no sum is said"
+        );
+    }
+
+    #[test]
+    fn idle_sums_its_running_machines_and_says_no_sum_short_of_a_lent_one() {
+        let read = Read::new();
+        let lent = |name: &str| {
+            json!({"name": name, "state": "ready", "worker": true,
+                "cpu": {"cores": 8, "busy": 0.0}})
+        };
+        let (petrel, gannet) = (lent("petrel"), lent("gannet"));
+        let own = json!({"name": "kestrel", "state": "ready", "cpu": {"cores": 8, "busy": 0.0}});
+        let mut spend = read.spend().clone();
+        let listed = &mut spend["rent"]["machines"];
+        listed["petrel"] = json!({"rate": 1.5, "today": 9.0, "running": true});
+        listed["gannet"] = json!({"rate": 0.03, "today": 0.4, "running": false});
+        let with = |more: &[&Value]| {
+            let survey = read.survey();
+            let machines = survey.machines.iter().copied().chain(more.iter().copied());
+            let survey = Survey {
+                machines: machines.collect(),
+                rent: Rent::read(Some(&spend), fixture::NOW),
+                ..read.survey()
+            };
+            said_by(&survey, "row:machines:fold:idle")[2].clone()
+        };
+        assert_eq!(
+            with(&[&petrel, &gannet, &own]),
+            json!({"said": "about $3.55 an hour", "keep": 2}),
+            "the two that run summed; one stopped and one of his own add nothing"
+        );
+        let unlisted = lent("fulmar");
+        assert_eq!(
+            with(&[&petrel, &unlisted]),
+            Value::Null,
+            "a sum short of a lent machine rent doesn't list is not said as the whole's"
+        );
+    }
+
+    #[test]
+    fn rent_last_sampled_over_an_hour_ago_is_said_nowhere_on_machines() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
+        let stale = Survey {
+            rent: Rent::read(Some(&spend), fixture::NOW),
+            rent_lapsed: Rent::lapsed(Some(&spend), fixture::NOW),
+            ..read.survey()
+        };
+        let made = place(&stale);
+        assert_eq!(
+            made.beside[0]["head"]["said"],
+            json!("5 hold cells \u{b7} 37% of 400 cores"),
+            "a rate spend-watch no longer stands by is not the realm's now"
+        );
+        let costly = |row: &&Value| row["side"].to_string().contains("an hour");
+        let keys: Vec<&Value> = made
+            .rows
+            .iter()
+            .filter(costly)
+            .map(|row| &row["key"])
+            .collect();
+        assert_eq!(keys, Vec::<&Value>::new(), "and no row says a rate either");
     }
 
     /// A realm of made machines, each as the node says one.
@@ -606,6 +776,7 @@ mod tests {
         let machines = machines.map(|one| if one["name"] == "tern" { &tern } else { *one });
         let unmeasured = Survey {
             machines: machines.collect(),
+            rent: None,
             ..read.survey()
         };
         assert_eq!(

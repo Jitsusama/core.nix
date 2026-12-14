@@ -12,8 +12,10 @@ on it.
 - **The house is the outline.** Each storey is a row, named for its Wi-Fi
   point, top floor first: the roof is on the top one and the ground lies
   at the top of a basement. Under the storeys is the line in, the modem
-  and the provider. Every device drawn is heard now: net reads only the
-  devices that are on, so one that goes off leaves the house.
+  and the provider. Every device drawn in a storey is heard now, so one
+  that goes off leaves the house. A game console that's off stays, in one
+  quiet line under the storeys: its mark with nothing lit, its name and
+  when it was last on. Off is no fault, so nothing marks it.
 - **A window is a device heard on that floor now**: lit, brighter when it
   carries 5 Mb/s or more, and hollow in gold when it is faintly heard.
 - **A gold diamond means something there is worth a look**, and the row

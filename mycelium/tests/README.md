@@ -244,6 +244,14 @@ reader.
   started on and let go at its time or once it hands over, each node and
   link a process of its own; nothing of the asker's environment, or its
   node's, reaching the work there, as nothing of a carried session's does
+- `made_said.rs`: `mycelium made PLACE stopped|started|released --by
+  WORDS` saying a maker's word to this machine's node, a stand-in:
+  the line it is asked, its one line printed kept or not, a refusal
+  failing in the node's words, a node from before the word said so
+  and a refusal that only quotes one said as the node's own, no node
+  reached and one that never answers each ending as not now with the
+  call that says the word once more, and a word that is none of the
+  three refused before any ask
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it

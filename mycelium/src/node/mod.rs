@@ -93,6 +93,7 @@ mod kept_told;
 mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
+mod made_said;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod returning;
@@ -3191,7 +3192,7 @@ where
         starter.worker_socket = serving.as_ref().and_then(Worker::told_to_starts);
     }
     let (to_dial, mut made) = mpsc::unbounded_channel();
-    redial_standing(&given.book, &given.providers, &store, &to_dial);
+    let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
     let eases_onto = given.eases_onto.clone();
     let rests = given.rests;
@@ -3204,6 +3205,7 @@ where
         given,
         to_dial,
     );
+    shared.lock().makers.dialling.extend(sent);
     let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
     let signalling = tokio::spawn(shared.clone().signal_receptors());
@@ -4677,6 +4679,8 @@ struct Keeping {
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
     unbook: Box<dyn FnOnce() + Send>,
+    /// Run as what keeps the machine linked ends, however it ends.
+    ended: made_said::AtEnd,
     /// How it is used now, so a room made for agents is let go once it
     /// has stood empty a while ([`demand::emptied`]).
     used: Box<dyn Fn() -> demand::Use + Send>,
@@ -4696,18 +4700,19 @@ struct Keeping {
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
-/// programs it was given.
+/// programs it was given. Answers the place of each it told of,
+/// which the node takes as on its way until it is booked.
 fn redial_standing(
     book: &Book,
     providers: &[String],
     store: &impl Store,
     to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
-) {
+) -> Vec<String> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
             said!("the book of machines made can't be read, so none is linked again: {error}");
-            return;
+            return Vec::new();
         }
     };
     if standing.unread > 0 {
@@ -4722,7 +4727,7 @@ fn redial_standing(
             standing.unnamed.len()
         );
     }
-    let now = jiff::Timestamp::now();
+    let (now, mut sent) = (jiff::Timestamp::now(), Vec::new());
     for mut made in standing.made {
         if link::copies::says_its_name(store, &made.machine) {
             stands_as_copies(book, &made, now);
@@ -4753,6 +4758,7 @@ fn redial_standing(
             // Nothing is told on this Notify: no start waits on a machine
             // made before the node did, so none finds it unwanted, and it is
             // let go at its time or once its work hands over.
+            sent.push(made.place.clone());
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
             said!(
@@ -4762,6 +4768,7 @@ fn redial_standing(
             );
         }
     }
+    sent
 }
 
 /// The one of `providers` that is `provider`, or else the only one that is
@@ -4851,6 +4858,7 @@ async fn keep_made(
         leaves,
         stops,
         unbook,
+        ended: _ended,
         used,
     }: Keeping,
     unwanted: Arc<Notify>,
@@ -4872,7 +4880,7 @@ async fn keep_made(
                 let why = format!("its provider says it is stopped ({said})");
                 // It stays among the machines, read as stopped, rather than
                 // leaving, so nothing reads it as lost or gone.
-                let by = refused::stopped_by(&said).to_owned();
+                let by = made_said::by_kept(refused::stopped_by(&said));
                 return unlinked(&made, &why, Box::new(move |at| stops(at, &by)), unbook);
             }
             Linked::Unnamed => {
@@ -5163,7 +5171,10 @@ async fn stood_aside(
         named.afresh(write).await;
         return;
     };
-    let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));
+    let (at, by) = (
+        jiff::Timestamp::now(),
+        &made_said::by_kept(refused::stopped_by(said)),
+    );
     let kept = || dial.lasting().and_then(|way| store.named_over(&way));
     let Some(machine) = dial.machine().or_else(kept) else {
         said!(
@@ -8414,6 +8425,9 @@ struct Inner {
     /// it meanwhile share the one asking ([`Shared::started_again`]); kept
     /// only while the node runs.
     starting_again: HashMap<String, StartedAgain>,
+    /// What a maker's word and the node's own acts keep of its makes
+    /// by their places, only while the node runs.
+    makers: made_said::Marks,
     /// Each machine a start waited for that stayed unfed, by name, so
     /// a start it links for within [`UNFED_STANDS`] that minds a thing
     /// it lacked then, its room lacking all of that still, whatever
@@ -15481,7 +15495,7 @@ impl<S: Store> Shared<S> {
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::AgentMachines(_) => Err("answered by `machines_asked_later`".to_owned()),
+            Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
@@ -25108,13 +25122,15 @@ impl<S: Store> Shared<S> {
         let (looking, machine) = (self.clone(), made.machine.clone());
         let (leaving, left) = (self.clone(), made.clone());
         let (stopping, stopped) = (self.clone(), made.clone());
+        let (ending, place) = (self.clone(), left.place.clone());
         Keeping {
             book: self.book.clone(),
             leaves: Box::new(move |at, ends| {
-                leaving.leaves(&left, at, ends);
+                leaving.keeper_leaves(&left, at, ends);
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
+            ended: made_said::AtEnd::of(move || ending.keeper_ended(&place)),
             used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
     }
@@ -25209,41 +25225,6 @@ impl<S: Store> Shared<S> {
         ours
     }
 
-    /// Says that `made` is stopped since `at` on `by`
-    /// ([`store::stopped`]), as [`Shared::leaves`] says a leaving: only
-    /// where no make of the same name was booked at another place since,
-    /// and whole under the bookings' lock.
-    fn stops(&self, made: &Made, at: jiff::Timestamp, by: &str) {
-        let inner = self.lock();
-        let ours = inner
-            .booked
-            .get(&made.machine)
-            .is_none_or(|(place, _)| *place == made.place);
-        if ours && store::stopped(&self.store, &made.machine, at, by) == store::StopSaid::Held {
-            said!(
-                "{} is said stopped, but another link holds it, so it stays",
-                made.machine
-            );
-        }
-        drop(inner);
-    }
-
-    /// Takes away `made`'s booking, where the machine of its name is still
-    /// booked at its place rather than for a make of the same name since.
-    fn unbook(&self, made: &Made) {
-        let mut inner = self.lock();
-        if inner
-            .booked
-            .get(&made.machine)
-            .is_some_and(|(place, _)| *place == made.place)
-        {
-            inner.booked.remove(&made.machine);
-            inner.promised.remove(&made.machine);
-            inner.ends.remove(&made.machine);
-            self.demand.unbooked(made);
-        }
-    }
-
     /// Books `made` for whoever its make was told asked, so only that
     /// asker's starts and runs, and the person's, are placed there, and
     /// gives the dial that links it. Booked before it is dialled, so no
@@ -25259,6 +25240,7 @@ impl<S: Store> Shared<S> {
             None => inner.promised.remove(&made.machine),
         };
         inner.ends.insert(made.machine.clone(), made.until);
+        inner.makers.dialling.remove(&made.place);
         drop(inner);
         self.demand.booked(made);
         // A machine made again under a left one's name is a new machine,
@@ -26133,6 +26115,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
+        Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
         Ok(Request::Spawned {
             pid,
             started,
@@ -27867,6 +27850,7 @@ mod tests {
     mod begun_paced;
     // And a folder a boot took, made again for its session.
     mod made_again;
+    mod made_said;
     // And a session that ran in a cut tree, begun again in it.
     mod tree_again;
     // And what a session's row says of its return.

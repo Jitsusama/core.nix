@@ -6,8 +6,8 @@
 // 95% or when the row says it warns, never when it says it doesn't. Then
 // rows (Choice.qml) at a panel's width: their graphs stand in one column
 // clear of the words either side, and a figure wears no glyph unless it's
-// marked, while a row holding more wears its glyph muted, but for a
-// warning's or an alert's hue, which it keeps. A side of items beside a
+// marked, while a row holding more wears its glyph muted, as one that
+// does nothing does, but for a warning's or an alert's hue, which it keeps. A side of items beside a
 // graph gives way by keep, and then the graph, before the name loses a
 // letter, and a name too long for the row alone is cut, never dropped. An
 // item of a side that names an ink of its own is drawn in it, alone or
@@ -79,6 +79,12 @@ ShellRoot {
                 hue: Theme.muted; sort: "figure"; marked: true }
             Choice { id: markedWarning; name: "5 Hours"; side: "85%"; glyph: "$"
                 hue: Theme.warning; sort: "figure"; marked: true }
+            // Rows that do nothing and hold nothing, as Footprint's Traffic
+            // before anything reads it: at rest, and saying a warning.
+            Choice { id: idleResting; name: "Traffic"; side: "\u2026"; glyph: "$"
+                hue: Theme.machine; idle: true }
+            Choice { id: idleWarning; name: "Health"; side: "1 stuck"; glyph: "$"
+                hue: Theme.warning; idle: true }
             // Rows as the agents daemon serves them, a side of items beside
             // a graph: a machine named in 34 letters, two parts whose sides
             // run past the list's column, and a name no row could hold.
@@ -316,9 +322,11 @@ ShellRoot {
             // 2026-11-07, on the budgets); a figure marked wears its mark.
             for (const [row, hue, what] of [[holdsWarning, Theme.warning, "warning"],
                 [holdsAlert, Theme.alert, "alert"], [markedResting, Theme.muted, "muted"],
-                [markedWarning, Theme.warning, "warning"]]) {
+                [markedWarning, Theme.warning, "warning"], [idleResting, Theme.muted, "muted"],
+                [idleWarning, Theme.warning, "warning"]]) {
                 const glyph = glyphOf(row);
-                expect(`${row.name} (${row.sort}) wears its mark in the ${what} colour`,
+                const sort = row.idle ? "doing nothing" : row.sort;
+                expect(`${row.name} (${sort}) wears its mark in the ${what} colour`,
                     glyph !== undefined && Qt.colorEqual(glyph.color, hue),
                     glyph === undefined ? said(drawn(row, [])) : glyph.color);
             }

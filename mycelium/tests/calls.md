@@ -38,6 +38,7 @@ row of a call no source names, a case no test declares, and a count of
 | `hyphae show _ attachments` | `the_call_an_unnamed_attachment_ends_on_lists_the_attachments_as_lettered` | Said by the command to whoever asks for an attachment refused as a name no hypha holds; run as a worker machine's session told a worker socket, which a stand-in answers. |
 | `hyphae show _ --open` | `the_call_a_session_refused_a_quest_is_told_reads_its_open_view_as_lettered` | Said by the machine a worker machine hangs from, to a session there it reads no quest as it would at home; run as that session told a worker socket, which a stand-in answers. |
 | `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
+| `made _ _ --by _` | `made_says_a_makers_word_to_this_machines_node_and_prints_what_it_kept` | Said by the node's own socket to a maker's program whose place or words it refuses; the case runs it at the realm's own socket, which a stand-in answers. |
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `run --folder _ -- _` | `a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs` | Said by the node that would run it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |

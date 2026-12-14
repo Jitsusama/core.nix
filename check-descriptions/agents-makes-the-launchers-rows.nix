@@ -132,7 +132,14 @@
   them, a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
-  folded and each machine saying how many cells it holds as a number, nine checks
+  folded and each machine saying how many cells it holds as a number, what the
+  rented machines cost said in spend-watch's own figures on Machines, a machine's
+  page and Footprint's disk, each amount as about, a machine's by its name alone,
+  the idle's summed over those still running, its notes only in Machines' drawer,
+  no figure of it, nor ever a zero, where its last sample is over an hour old or
+  unread or it holds no hour or a watch on hold wrote none, Rent said there as unread
+  over those notes, and nothing of it where
+  spend-watch holds none or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own

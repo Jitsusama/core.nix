@@ -1,0 +1,151 @@
+//! What `mycelium made` takes, and the word it says to this
+//! machine's node for the program that made a machine.
+
+use std::io::{self, Write};
+use std::path::Path;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use mycelium::wire::{MadeSaid, MadeWord, Request, Response};
+
+use super::{Client, Exit, Lines};
+
+/// How long the connect to the node is given. What is left of it
+/// once connected is what the word is written in and, again, what
+/// its answer is read in, so the command ends within twice this,
+/// inside the five seconds a maker's program gives it.
+const WITHIN: Duration = Duration::from_secs(2);
+
+/// The most bytes of an answer read: two keys, one a line of words.
+const ANSWER_AT_MOST: u64 = 64 * 1024;
+
+/// What a node from before it took a maker's word says of one,
+/// behind the words every node opens with of a line it reads no
+/// request in ([`mycelium::stop_kept::UNREAD_BY_AN_OLDER_NODE`]).
+const UNKNOWN_TO_IT: &str = "unknown variant `MadeSaid`";
+
+/// What ends each word that the node kept nothing of, or may not
+/// have: the way in says the same as the node next dials the make,
+/// which may be no sooner than the node's next start.
+const AT_ITS_DIAL: &str = "the machine's way in says what it did when this node next dials the \
+                           make, which is at this node's next start where it keeps no link to it";
+
+/// What ends a word the node answered nothing to: that it may be
+/// said once more, by the call named, and what follows where it
+/// isn't. It orders no saying, since the command can't tell a first
+/// from a second.
+fn once_more(place: &str, said: MadeWord) -> String {
+    format!(
+        "it may be said once more, {}, which moves nothing twice; left unsaid, {AT_ITS_DIAL}",
+        said.call(place)
+    )
+}
+
+/// Whether `why` is a node from before it took a maker's word
+/// saying so: it opens as an unread line does and names the word
+/// straight after, so a refusal that only quotes those words back,
+/// as in a place or in whose words they are, is the node's own.
+fn from_before(why: &str) -> bool {
+    why.strip_prefix(mycelium::stop_kept::UNREAD_BY_AN_OLDER_NODE)
+        .is_some_and(|read| read.starts_with(UNKNOWN_TO_IT))
+}
+
+/// What a maker's program did to a machine it made.
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub(super) enum MadeWordAsked {
+    /// It stopped the machine, which keeps its disks.
+    Stopped,
+    /// It started the machine again.
+    Started,
+    /// It released the machine, which is gone for good.
+    Released,
+}
+
+impl From<MadeWordAsked> for MadeWord {
+    fn from(asked: MadeWordAsked) -> Self {
+        match asked {
+            MadeWordAsked::Stopped => Self::Stopped,
+            MadeWordAsked::Started => Self::Started,
+            MadeWordAsked::Released => Self::Released,
+        }
+    }
+}
+
+/// What `mycelium made` is asked to say.
+#[derive(clap::Args)]
+pub(super) struct MadeAsked {
+    /// The place the maker's program gave the machine as it made it.
+    /// One that opens with a dash is a place all the same.
+    #[arg(allow_hyphen_values = true)]
+    place: String,
+    /// What it did to the machine there.
+    #[arg(value_enum)]
+    said: MadeWordAsked,
+    /// Who or what did it: one line of at most 200 characters.
+    #[arg(long)]
+    by: String,
+    #[command(flatten)]
+    lines: Lines,
+}
+
+/// Says `asked` to the node at `socket` and prints the one line it
+/// answers, kept or not: a word the node kept nothing of is no
+/// failure, the maker having done nothing wrong. Where the node
+/// wasn't reached, or answered nothing whole in time, it says so
+/// and ends as not now ([`Exit::TryAgain`]), by which a maker's
+/// program tells a word it may say once more from one refused.
+///
+/// # Errors
+///
+/// The node's refusal, in its words, or that the node is from
+/// before it took a maker's word.
+pub(super) fn say(socket: &Path, asked: MadeAsked) -> io::Result<ExitCode> {
+    let MadeAsked {
+        place,
+        said,
+        by,
+        lines: Lines,
+    } = asked;
+    let said = said.into();
+    let again = once_more(&place, said);
+    let not_now = |why: String| -> io::Result<ExitCode> {
+        tell!("mycelium: {why}: {again}");
+        Ok(ExitCode::from(Exit::TryAgain.code()))
+    };
+    let request = Request::MadeSaid(MadeSaid { place, said, by });
+    let mut node = match Client::connect_bounded(socket, WITHIN, ANSWER_AT_MOST) {
+        Ok(node) => node,
+        Err(error) => {
+            return not_now(format!(
+                "this machine's node wasn't reached within {} s ({error}), so it took no word",
+                WITHIN.as_secs()
+            ));
+        }
+    };
+    let answered = match node.ask(&request) {
+        Ok(answered) => answered,
+        Err(error) => {
+            return not_now(format!(
+                "this machine's node was said a maker's word and didn't answer it whole in \
+                 the time this command gives a word, {} s at the most ({error}), so it may \
+                 have kept the word or not",
+                (WITHIN * 2).as_secs()
+            ));
+        }
+    };
+    match answered {
+        Ok(Response::MadeSaid(answered)) => {
+            writeln!(io::stdout().lock(), "{}", answered.words)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Ok(_) => Err(io::Error::other(format!(
+            "the node answered a maker's word as it answers another ask, so nothing is \
+             known kept: {AT_ITS_DIAL}"
+        ))),
+        Err(why) if from_before(&why) => Err(io::Error::other(format!(
+            "this machine's node runs a build from before it took a maker's word, so \
+             nothing is kept: {AT_ITS_DIAL}"
+        ))),
+        Err(why) => Err(io::Error::other(why)),
+    }
+}

@@ -1,6 +1,6 @@
 // What the network page draws, read from net's records (modules/net's
-// src/serve.rs): a record a device, a link, a source and a concern, and
-// the internet's one. They are rebuilt here into one Network, in the shape
+// src/serve.rs): a record a device, a link, a source, a concern and a game
+// console away, and the internet's one. They are rebuilt here into one Network, in the shape
 // net's own record has, its fields named as the page's code names things,
 // so the drawing reads one thing, and only the fields the page draws. net
 // tells a field a source didn't give as null, which is read as none.
@@ -159,6 +159,14 @@ interface Concern {
   readonly rank: number;
 }
 
+/** A game console off the network, as net keeps it: its name, and when it was last on. */
+interface Away {
+  readonly id: string;
+  readonly name: string;
+  /** When it was last on, where its source said. */
+  readonly since: number | undefined;
+}
+
 /** The whole network as the page draws it. */
 interface Network {
   readonly devices: readonly Device[];
@@ -166,6 +174,8 @@ interface Network {
   readonly sources: readonly Source[];
   readonly internet: Internet | undefined;
   readonly concerns: readonly Concern[];
+  /** The game consoles off the network, the one last on first and one with no time last. */
+  readonly away: readonly Away[];
   /** What the records held that couldn't be read, for the page to say. */
   readonly unread: readonly string[];
 }
@@ -177,9 +187,15 @@ interface Watched {
   readonly source: Held;
   readonly internet: Held;
   readonly concern: Held;
+  readonly away: Held;
 }
 
+/**
+ * The kinds the page waits for before it draws. The consoles away aren't among them: a daemon
+ * from before net served them tells none, and the house is drawn whole without them.
+ */
 const KINDS = ["device", "link", "source", "internet", "concern"] as const;
+const AWAY = "away";
 
 /** The objects in `record`'s field `field`, leaving out anything else. */
 function objects(record: Fields, field: string): readonly Fields[] {
@@ -380,6 +396,14 @@ function concernOf(record: Record): Concern | undefined {
       };
 }
 
+function awayOf(record: Record): Away | undefined {
+  const id = text(record, "id");
+  const name = text(record, "name");
+  return id === undefined || name === undefined
+    ? undefined
+    : { id, name, since: number(record, "since") };
+}
+
 /**
  * The network the watches hold, or none until each kind has been told
  * once, so a page never draws half a network as if it were all of it.
@@ -411,11 +435,15 @@ function networkOf(watched: Watched, told: ReadonlySet<string>): Network | undef
     concerns: each(watched.concern, concernOf, "concern").sort(
       (one, other) => one.rank - other.rank,
     ),
+    away: each(watched.away, awayOf, AWAY).sort(
+      (one, other) => (other.since ?? -1) - (one.since ?? -1),
+    ),
     unread,
   };
 }
 
 export type {
+  Away,
   Channel,
   Concern,
   Device,
@@ -428,4 +456,4 @@ export type {
   Thermostat,
   Watched,
 };
-export { KINDS, networkOf };
+export { AWAY, KINDS, networkOf };

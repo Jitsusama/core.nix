@@ -14,20 +14,39 @@ import { listed } from "./words.ts";
 /** The worst standing first, the one the page says. */
 const WORST_FIRST: readonly Standing["state"][] = ["broken", "stale", "connecting", "live"];
 
-/** Each of net's watches' standing, as its feed last said it. */
+/**
+ * Each of net's watches' standing, as its feed last said it. Only the kinds the page waits for
+ * are counted in the worst: a watch the page draws without, as of the consoles away, can't say
+ * the page isn't live, though what it holds is drawn only while it is.
+ */
 class Standings {
   readonly #each = new Map<string, Standing>();
+  readonly #counted: ReadonlySet<string>;
+
+  constructor(counted: readonly string[]) {
+    this.#counted = new Set(counted);
+  }
 
   /** Takes how the watch of `kind` stands now. */
   set(kind: string, stands: Standing): void {
     this.#each.set(kind, stands);
   }
 
-  /** How the worst of net's feeds stands, or undefined before any has said. */
+  /** How the worst of the kinds counted stands, or undefined before any has said. */
   worst(): Standing | undefined {
-    return [...this.#each.values()].sort(
-      (one, other) => WORST_FIRST.indexOf(one.state) - WORST_FIRST.indexOf(other.state),
-    )[0];
+    return [...this.#each.entries()]
+      .filter(([kind]) => this.#counted.has(kind))
+      .map(([, stands]) => stands)
+      .sort((one, other) => WORST_FIRST.indexOf(one.state) - WORST_FIRST.indexOf(other.state))[0];
+  }
+
+  /**
+   * `network` with the consoles away left out unless their watch stands live: what a feed
+   * that broke or went stale last held may be a console since switched on, and the foot,
+   * which counts only the kinds the house waits for, would pass it off as now.
+   */
+  awayAsNow(network: Network): Network {
+    return this.#each.get("away")?.state === "live" ? network : { ...network, away: [] };
   }
 }
 
