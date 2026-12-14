@@ -14,7 +14,9 @@
   an answer steered to the session that approved and found by its landing alone, says why
   where that can't be sent, reads taken back once any saying of it says so, serves no
   word of its session's or of why no ask can be sent, opens the change it approved where
-  that names a page, draws only facts the vocabulary names; what a session is for, the purpose of
+  that names a page, draws only facts the vocabulary names; new work asked of the node says
+  the surface the shell is, a node from before that word asked once more without it and told
+  of in the journal once, and no other answer asked again; what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
