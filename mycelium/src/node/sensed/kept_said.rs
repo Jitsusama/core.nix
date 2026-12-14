@@ -22,10 +22,17 @@ use crate::store::Store;
 /// How often every line is said again where nothing moved.
 const SAID_EVERY: Duration = Duration::from_secs(60);
 
-/// Whether what the node began to say of its lists at `last`, if it
+/// How long what the node ended saying of its lists for a place
+/// stands for any that begins to sense, itself asking again among
+/// them, in milliseconds: so places that ask again and again have
+/// the lists said once a second past each saying at the most, while
+/// a move of them is said as it comes whatever is asked.
+const SAID_STANDS: i64 = 1_000;
+
+/// Whether what the node ended saying of its lists at `last`, if it
 /// has, still stands at `now`, each in milliseconds since the epoch.
-fn stands(_last: Option<i64>, _now: i64) -> bool {
-    todo!("a saying of the node's lists stands a while")
+fn stands(last: Option<i64>, now: i64) -> bool {
+    last.is_some_and(|last| (0..SAID_STANDS).contains(&now.saturating_sub(last)))
 }
 
 /// `unit` and `fields` as a line, where `unit` is one a line may be
@@ -114,22 +121,45 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// Says each cell and machine the node lists now to its tray for a
-    /// place that begins to sense, unless a saying stands for it, by
-    /// the time `clock` reads, in milliseconds since the epoch.
-    pub(super) async fn say_kept_asking_by(&self, _clock: impl Fn() -> i64) {
-        todo!("a saying of the node's lists stands for a place that asks")
+    /// place that begins to sense, so its first line holds how things
+    /// stand: unless a saying for any place, itself among them, ended
+    /// within the second stands for it. A place asking while one is
+    /// under way waits for it to end, so of places asking at once only
+    /// the first has the lists said. A saying of the node's own, at a
+    /// move or each minute, stands for none, since it may be of the
+    /// lists before the node knew its own machine.
+    pub(super) async fn say_kept_for_one_asking(&self) {
+        self.say_kept_asking_by(|| jiff::Timestamp::now().as_millisecond())
+            .await;
+    }
+
+    /// As [`Self::say_kept_for_one_asking`], by the time `clock` reads,
+    /// in milliseconds since the epoch, as the saying begins and ends.
+    pub(super) async fn say_kept_asking_by(&self, clock: impl Fn() -> i64) {
+        let mut asked = self.sensing.tray.kept_said.lock().await;
+        if !stands(*asked, clock()) && self.say_kept_lists().await {
+            *asked = Some(clock());
+        }
+    }
+
+    /// Says each cell and machine the node lists now to its tray, once
+    /// any saying under way has ended.
+    async fn say_kept_now(&self) {
+        let _turn = self.sensing.tray.kept_said.lock().await;
+        self.say_kept_lists().await;
     }
 
     /// Says each cell and machine the node lists now to its tray, as
     /// the node's own word, on a thread of its own, saying where the
     /// tray refused any: a line the node says of itself is refused
-    /// only by a fault of its own.
-    pub(super) async fn say_kept_now(&self) {
+    /// only by a fault of its own. Whether the lists were said, the
+    /// thread saying them having run to its end.
+    async fn say_kept_lists(&self) -> bool {
+        let now = jiff::Timestamp::now().as_millisecond();
         let sessions = self.lock().state.sessions();
         let machines = self.as_heard(self.others());
         let lines = lines(&self.machine, &sessions, &machines);
         let sensing = Arc::clone(&self.sensing);
-        let now = jiff::Timestamp::now().as_millisecond();
         let taken = tokio::task::spawn_blocking(move || {
             let mut why = Vec::new();
             for (source, lines) in &lines {
@@ -143,7 +173,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             (why, sensing.tray.rested())
         });
         let Ok((why, unrested)) = taken.await else {
-            return;
+            return false;
         };
         if let Some(why) = why.first() {
             said!("the tray refused what the node says of its cells and machines: {why}");
@@ -151,6 +181,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if let Some(line) = unrested {
             said!("{line}");
         }
+        true
     }
 }
 
