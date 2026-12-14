@@ -21,13 +21,15 @@
 # before it took a time ends 2, asked wrongly as it sees it, and is
 # then asked bare as a press asks it, its line of that never passed on:
 # his keys still say him back on a machine whose harness is older, with
-# the guard it never had. It is known by its line of that (`older`
-# below), since a door that takes a time may end 2 for a cause of its
-# own, and asked bare then it took the mark off unweighed (a reader of
-# this, 2026-12-14). The time is held to the door's own shape here, so
-# a door that takes one doesn't end 2 over it. A signal that ends the
-# door ends this by the same one, as it does a press, which is the
-# door: the launcher tells a signal's end from an exit.
+# the guard it never had, and this says so on stderr under its own
+# name, for the launcher's journal (pieces/AwayKeys.js's BARE). It is
+# known by its line of that (`older` below), since a door that takes a
+# time may end 2 for a cause of its own, and asked bare then it took
+# the mark off unweighed (a reader of this, 2026-12-14). The time is
+# held to the door's own shape here, so a door that takes one doesn't
+# end 2 over it. A signal that ends the door ends this by the same
+# one, as it does a press, which is the door: the launcher tells a
+# signal's end from an exit.
 #
 # `say-back --there DOOR` says only whether the door is there to run, by
 # its exit and in no words, since the launcher asks it each minute a mark
@@ -63,6 +65,8 @@ EXIT
   An older door ends 1 for 20 and 3 for 21, and
   node itself ends 1 or 9 where it couldn't run DOOR.
   A signal that ends the door ends say-back too.
+  A door that takes no --marked is asked without it,
+  which stderr says.
 EOF
   exit 0
   ;;
@@ -148,25 +152,45 @@ fi
 # passed on as that exit the launcher read no signal in it, where a
 # press, which becomes the door, tells it one (a council, 2026-12-14).
 # This ends itself by the same signal, and by the exit where the
-# signal is one it doesn't die of. Stopped itself while the door runs,
+# signal is one it doesn't die of. A number that names a signal that
+# stops is no signal's end, since a stop ends nothing: it is the
+# door's own exit and passes on, where this sent itself that signal
+# and stopped, the launcher's ask never coming back (HBZALA,
+# 2026-12-14). Stopped itself while the door runs,
 # it leaves the door to end, which it does in a moment, waiting on
 # nothing; the launcher stops no ask.
 #
-# `older` is what the harness's door says of anything after `back` where
-# it takes nothing there (lib/internal/away/desk-word.ts in the
-# harness), which tests/say-back-marks-first.sh stands its older door
-# in by. A 2 said otherwise is the door's own and passes on as it is.
-older="back takes nothing after it"
+# `older` is the line the harness's door said of anything after `back`
+# while it took nothing there (lib/internal/away/desk-word.ts in the
+# harness, until its 9b8efe57), whole and under the door's name, which
+# tests/say-back-marks-first.sh stands its older door in by. It is
+# looked for as one line of what the door left, since node may say a
+# line of its own above it. Found anywhere in a line, a door that takes
+# a time and says of one it won't take a sentence built on those words
+# was asked bare (a council, 2026-12-14). A 2 said otherwise is the
+# door's own and passes on as it is.
+older="pi-here: back takes nothing after it: run \`pi-here back\`"
 ended=0
 { said=$("${asks[@]}" --marked "$marked" 2>&1 >&3 3>&-); } 3>&1 || ended=$?
-case "$ended:$said" in
-2:*"$older"*) exec "${asks[@]}" ;;
-*) ;;
-esac
+bare=false
+if [ "$ended" -eq 2 ]; then
+  while IFS= read -r one; do
+    if [ "$one" = "$older" ]; then
+      bare=true
+    fi
+  done <<< "$said"
+fi
+if [ "$bare" = true ]; then
+  echo "say-back: this door takes no mark's time, so it is asked as a press asks" >&2
+  exec "${asks[@]}"
+fi
 if [ -n "$said" ]; then
   printf '%s\n' "$said" >&2
 fi
 if [ "$ended" -gt 128 ]; then
-  kill -s "$((ended - 128))" "$$" 2> /dev/null || true
+  case "$(kill -l "$((ended - 128))" 2> /dev/null)" in
+  STOP | TSTP | TTIN | TTOU | '') ;;
+  *) kill -s "$((ended - 128))" "$$" 2> /dev/null || true ;;
+  esac
 fi
 exit "$ended"

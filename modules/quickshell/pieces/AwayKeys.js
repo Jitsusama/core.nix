@@ -134,9 +134,28 @@ function over(words, marked) {
 // same coming back ask again: a door that was gone, a program that
 // failed. Any answer of the door's own is its word for that coming
 // back, nobody at the keys among them: the door's keeper says to ask
-// that again only at his press (AwayMark.js's KINDS).
+// that again only at his press (AwayMark.js's KINDS). So is the
+// door's word that it was asked wrongly (`wrongly`), a fault of ours
+// that the same ask a minute on doesn't mend: read as a program that
+// failed, it was asked again for as long as he typed (a council,
+// 2026-12-14).
 function retries(became) {
-    return became.doorless === true || became.kind === "fault";
+    return became.doorless === true || (became.kind === "fault" && became.wrongly !== true);
+}
+
+// What the journal says beside the exit of an ask of his keys that
+// say-back made bare, and nothing where it made none so: a door from
+// before it took a mark's time is asked as a press asks, the mark
+// coming off unweighed, and the journal's line for that read as a
+// weighed ask's (a council, 2026-12-14). say-back says it did on
+// stderr (`err`) in a line under its name (../say-back.sh), known by
+// how it opens (BARE; tests/say-back-marks-first.sh reads the pattern
+// from this file and holds it to the line a run wrote, so it stays on
+// the one line and between its slashes).
+const BARE = /^say-back:\s+this door takes no mark's time\b/;
+const BARELY = "the door takes no mark's time, so it was asked as a press asks";
+function bare(err) {
+    return String(err ?? "").split("\n").some(one => BARE.test(one.trim())) ? BARELY : "";
 }
 
 // From when the same coming back may ask again, its ask at `asked`
