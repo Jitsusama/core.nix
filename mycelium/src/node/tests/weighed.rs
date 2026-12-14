@@ -158,7 +158,7 @@ const UNSAID: &str = "7WRKR1 isn't carried to tern, and still runs here: tern wa
                       whether it would let its arrival, and didn't say it would: ";
 
 #[tokio::test]
-async fn a_machine_asks_the_room_beside_once_before_its_session_is_told_and_carries_on_its_yes() {
+async fn a_machine_asks_the_one_beside_once_before_its_session_is_told_and_carries_on_its_yes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session_alone(dir.path(), &store).await;
@@ -209,7 +209,7 @@ async fn a_machine_asks_the_room_beside_once_before_its_session_is_told_and_carr
 }
 
 #[tokio::test]
-async fn a_no_from_the_room_beside_refuses_the_carry_with_its_session_told_nothing() {
+async fn a_no_from_the_worker_machine_beside_refuses_the_carry_with_its_session_told_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session_alone(dir.path(), &store).await;
@@ -401,7 +401,7 @@ async fn a_yes_that_comes_once_its_session_was_told_another_carry_lets_none() {
 // that differs in any of them, it is refused, so no yes is spent on
 // a carry its room was never asked of.
 #[tokio::test]
-async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
+async fn a_yes_lets_no_carry_but_the_one_its_worker_machine_was_asked_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
@@ -444,7 +444,7 @@ async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
 // counted across the ask: the second asking is refused at once and
 // the room beside is asked once.
 #[tokio::test]
-async fn a_session_that_asks_its_carry_again_while_its_room_is_asked_costs_that_machine_one_ask() {
+async fn a_session_that_asks_its_carry_again_while_the_machine_beside_is_asked_costs_it_one_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session_alone(dir.path(), &store).await;
@@ -488,7 +488,7 @@ async fn a_session_that_asks_its_carry_again_while_its_room_is_asked_costs_that_
 // that room was asked was not seen and the seat was told to leave
 // for a start nothing would make. It is read at each judging.
 #[tokio::test]
-async fn a_looks_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
+async fn a_looks_carry_sees_the_persons_stop_made_while_its_worker_machine_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session_alone(dir.path(), &store).await;
@@ -569,7 +569,7 @@ fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {
 // of its seat's quest itself, and tern, which would say yes, is
 // asked nothing.
 #[tokio::test]
-async fn a_carry_to_ease_a_machine_that_its_own_disk_refuses_asks_the_room_beside_nothing() {
+async fn a_carry_to_ease_a_machine_that_its_own_disk_refuses_asks_the_machine_beside_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session_alone(dir.path(), &store).await;

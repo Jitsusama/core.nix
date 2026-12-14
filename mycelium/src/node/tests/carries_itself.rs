@@ -178,7 +178,7 @@ fn found(store: &Memory) -> Vec<Message> {
 // asks its own node's worker socket, and the node tells it to carry
 // its work and end as it tells a session at home.
 #[tokio::test]
-async fn a_machines_session_asks_its_own_node_to_carry_it_to_the_room_beside() {
+async fn a_machines_session_asks_its_own_node_to_carry_it_to_the_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let node = weighed::skiff_given_a_session(dir.path(), &store).await;
@@ -616,7 +616,7 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
 // refuse is refused here, before the seat is told and ends: it would
 // have ended on skiff and started nowhere.
 #[tokio::test]
-async fn a_session_is_carried_only_where_its_machines_maker_gave_the_room_beside_its_quest() {
+async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_beside_its_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_given_a_session(dir.path(), &store).await;

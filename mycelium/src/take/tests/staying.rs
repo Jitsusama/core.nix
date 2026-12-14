@@ -437,7 +437,7 @@ async fn a_mark_laid_while_nix_holds_a_machines_first_passed_build_leaves_none_h
 // that the mark came after it, which nobody knows of one that only
 // can't be looked at now.
 #[tokio::test]
-async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
+async fn a_mark_laid_after_its_last_read_is_said_as_the_worker_machine_restarts() {
     let mut tern = stood();
     let path = tern.build("kkk-mycelium", true);
     let mark = tern.links().join("mycelium.stays");
@@ -486,7 +486,7 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
 // came before; and it was shown only of a mark that is a file, so
 // nothing held it whole for one that is no file or can't be looked at.
 #[test]
-fn a_late_mark_is_said_as_the_room_restarts_whatever_it_stands_as() {
+fn a_late_mark_is_said_as_the_worker_machine_restarts_whatever_it_stands_as() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let links = dir.path().join("links");
     std::fs::create_dir(&links).expect("its links");

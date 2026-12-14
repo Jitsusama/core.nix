@@ -153,7 +153,7 @@ async fn the_list_names_a_machine_whose_make_is_past_its_time_and_not_yet_let_go
 // makes: another realm's room is that realm's node's to stop, and
 // isn't named here.
 #[tokio::test]
-async fn the_stops_answer_names_no_room_another_realm_made() {
+async fn the_stops_answer_names_no_worker_machine_another_realm_made() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -540,7 +540,7 @@ async fn a_torn_book_names_a_make_naming_no_realm_it_could_read() {
 // A book that holds a torn line and no make it could read names no
 // room and says the names may be too few all the same.
 #[tokio::test]
-async fn a_torn_book_with_no_make_it_could_read_names_no_room_and_says_so() {
+async fn a_torn_book_with_no_make_it_could_read_names_no_worker_machine_and_says_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -658,7 +658,7 @@ async fn a_machine_made_since_the_last_read_is_named_only_once_the_book_is_read(
 // again where the stop stands has read none, and names none from a
 // book it can't read in time, though the node before it read them.
 #[tokio::test]
-async fn a_node_started_again_names_no_room_from_a_book_it_hasnt_read() {
+async fn a_node_started_again_names_no_worker_machine_from_a_book_it_hasnt_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     made_here(&shared, "wren");

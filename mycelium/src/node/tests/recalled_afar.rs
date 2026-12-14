@@ -64,7 +64,7 @@ async fn recalled_for(
 // relayed would be taken as its maker's for, whether a person works
 // there or none does, and its own reader reads it.
 #[tokio::test]
-async fn a_room_answers_the_machine_that_made_it_what_its_sessions_wrote() {
+async fn a_worker_machine_answers_the_machine_that_made_it_what_its_sessions_wrote() {
     for attended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);

@@ -234,7 +234,7 @@ fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
 // beside: here from the room that was dialled, the half that a run
 // could not cross from until #1222, with a flood coming back.
 #[tokio::test]
-async fn a_machines_session_runs_a_command_to_its_end_on_the_room_that_dialled_its_own() {
+async fn a_machines_session_runs_a_command_to_its_end_on_the_worker_machine_that_dialled_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = dir.path().join("skiff").join("work.sock");
     let tern = dir.path().join("tern").join("work.sock");

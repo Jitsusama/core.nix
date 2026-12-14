@@ -78,7 +78,7 @@ async fn a_machine_passed_another_build_of_the_revision_it_runs_keeps_its_own() 
 }
 
 #[tokio::test]
-async fn only_another_build_of_the_revision_it_runs_is_kept_from_the_room_that_passed_it() {
+async fn only_another_build_of_the_revision_it_runs_is_kept_from_the_machine_that_passed_it() {
     let (tern, _, same) = running_beside("2000\n");
     let said = passed_here(&tern.given, &mycelium_at(&same))
         .await

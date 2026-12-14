@@ -228,7 +228,7 @@ async fn one_whose_later_word_is_let_go_leaves_the_list() {
 // linked, that is a line for every such move of every session a room
 // tells of that the node can't take.
 #[tokio::test]
-async fn a_word_let_go_is_said_once_however_often_its_room_says_it() {
+async fn a_word_let_go_is_said_once_however_often_its_worker_machine_says_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);

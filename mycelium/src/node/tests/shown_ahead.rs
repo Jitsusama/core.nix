@@ -79,7 +79,7 @@ async fn marked(skiff: &Home, tern: &mut Room) {
 // was weighed by the links heard before them and let go, its row
 // in no list until the room said that session again.
 #[tokio::test]
-async fn one_said_in_a_breath_with_the_facts_that_first_name_its_room_is_listed() {
+async fn one_said_in_a_breath_with_the_facts_that_first_name_its_worker_machine_is_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
@@ -175,7 +175,7 @@ async fn one_said_in_a_breath_with_facts_of_another_machines_name_is_let_go() {
 // never heard it links: a word of a session on one is let go,
 // said in a breath with those facts as said after them.
 #[tokio::test]
-async fn one_said_in_a_breath_with_facts_that_name_its_room_past_the_cut_is_let_go() {
+async fn one_said_in_a_breath_with_facts_that_name_its_worker_machine_past_the_cut_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
@@ -211,7 +211,7 @@ async fn one_said_in_a_breath_with_facts_that_name_its_room_past_the_cut_is_let_
 // says it was let go; the facts that are heard end it, and the
 // list comes to hold no row of gull's.
 #[tokio::test]
-async fn one_said_between_facts_that_name_its_room_and_facts_that_dont_is_listed_no_more() {
+async fn one_said_between_facts_that_name_its_machine_and_facts_that_dont_is_listed_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
@@ -266,7 +266,7 @@ async fn one_said_after_two_facts_is_weighed_by_the_last_of_them() {
 // `Machine` that names that room, so the words that pass those
 // facts are many: each is weighed by them, not the first alone.
 #[tokio::test]
-async fn each_said_in_a_breath_after_the_facts_that_name_its_room_is_listed() {
+async fn each_said_in_a_breath_after_the_facts_that_name_its_worker_machine_is_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
@@ -297,7 +297,7 @@ async fn each_said_in_a_breath_after_the_facts_that_name_its_room_is_listed() {
 // let go by nothing: it was listed by the facts it was said after,
 // and its row went with the facts that name no gull.
 #[tokio::test]
-async fn one_whose_room_the_last_facts_heard_dont_name_is_listed_no_more() {
+async fn one_whose_worker_machine_the_last_facts_heard_dont_name_is_listed_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
@@ -375,7 +375,7 @@ fn retitled(session: &str, title: &str) -> link::Frame {
 // its row off, said as let go: read of the code after the mend,
 // and seen on no link. What moved is weighed as the whole word is.
 #[tokio::test]
-async fn what_moved_of_one_said_in_a_breath_with_the_facts_that_name_its_room_keeps_it_listed() {
+async fn what_moved_of_one_said_in_a_breath_with_the_facts_that_name_its_machine_keeps_it_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
@@ -495,7 +495,7 @@ fn those_said_before_facts_that_wait(tern: &Room) -> Vec<link::Frame> {
 // wait behind the share: each is let go, and none is listed once
 // those facts are heard.
 #[tokio::test]
-async fn those_said_before_facts_that_wait_are_lent_no_room_those_facts_name() {
+async fn those_said_before_facts_that_wait_are_lent_no_worker_machine_those_facts_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
