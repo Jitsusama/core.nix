@@ -4460,26 +4460,26 @@ mod tests {
         // What a machine may see is worked out here by hand for each count:
         // the round, the quick look, each search's merges twice over with
         // its ask of main's newest head, the six that settle alone and
-        // the four behind their rounds.
+        // the eight behind their rounds.
         let log =
             |state: &State| fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
         for (count, at_most) in [
-            (3, 3 + 3 + 2 * (3 + 1) + 6 + 4),
-            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6 + 4),
-            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6 + 4),
+            (3, 3 + 3 + 2 * (3 + 1) + 6 + 8),
+            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6 + 8),
+            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6 + 8),
             (
                 24,
-                24 + 24 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+                24 + 24 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 8,
             ),
             // Past 24 the searches take no more, so only the round and
             // the quick look grow.
             (
                 32,
-                32 + 32 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+                32 + 32 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 8,
             ),
             (
                 48,
-                48 + 48 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+                48 + 48 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 8,
             ),
         ] {
             assert_eq!(most(count), at_most, "the most at once at {count}");
@@ -6823,8 +6823,8 @@ mod tests {
         );
         assert!(
             told.contains(
-                "running long with no place behind the round, where 5 tests' runs wait or \
-                 go and 4 go at once, these run in it: vm-further"
+                "running long with no place behind the round, where 9 tests' runs wait or \
+                 go and 8 go at once, these run in it: vm-further"
             ),
             "a round didn't say how many runs wait or go where they are over the bound: \
              {told}"
