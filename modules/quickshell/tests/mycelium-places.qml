@@ -50,7 +50,7 @@ ShellRoot {
     }
     // Its drawer, served apart as every cell's is, and only once it's asked for by its key.
     readonly property var wreckDrawer: ({ key: "drawer:cell:WRCK01", kind: "drawer",
-        drawer: { title: "Reef Wreck", eyebrow: "on harbour \u00b7 cell", reads: "talk-1" } })
+        drawer: { title: "Reef Wreck", eyebrow: "WRCK01 \u00b7 harbour", reads: "talk-1" } })
     // The cells whose answers a stay on their drawers read, as Agents is told them.
     readonly property var reads: []
     // What each network asked for by name was said to be, in the order answered.
