@@ -61,6 +61,12 @@ mod tests {
     use super::*;
     use crate::contract;
 
+    /// One cell's day, and whether the collection read one that may be
+    /// shown.
+    fn today(inputs: &Inputs) -> (Span<'_>, bool) {
+        (span(inputs, "s-tide01", "today"), read(inputs).is_some())
+    }
+
     #[test]
     fn a_span_is_said_only_of_a_day_read_and_a_session_the_watch_names() {
         let inputs = contract::inputs();
@@ -94,10 +100,6 @@ mod tests {
             "s-tide01": {"today": {"said": "$9.00", "dollars": 9.0}}}}));
         let mut absent = contract::inputs();
         absent.spend = None;
-        /// Its day, and whether the collection read one that may be shown.
-        fn today(inputs: &Inputs) -> (Span<'_>, bool) {
-            (span(inputs, "s-tide01", "today"), read(inputs).is_some())
-        }
         assert_eq!(
             [
                 today(&shared),

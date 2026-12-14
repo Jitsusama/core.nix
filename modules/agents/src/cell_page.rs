@@ -664,7 +664,13 @@ impl<'a> Page<'_, 'a> {
         let id = self.session().id();
         let inputs = self.realm.inputs;
         let watch = cell_spend::read(inputs);
-        let unseen = || if inputs.sharing { Says::Unsaid } else { Says::Unread };
+        let unseen = || {
+            if inputs.sharing {
+                Says::Unsaid
+            } else {
+                Says::Unread
+            }
+        };
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
         let over = |period: &str| match cell_spend::span(inputs, id, period) {
