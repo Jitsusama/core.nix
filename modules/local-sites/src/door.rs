@@ -30,11 +30,26 @@ impl Door {
         port.parse() == Ok(self.port) && self.names.contains(&name.to_ascii_lowercase())
     }
 
+    /// The door, answering `acting` too where it is a name.
+    pub fn acting(self, _acting: Option<&str>) -> Self {
+        self
+    }
+
+    /// Whether a request's `Host` names this server by its acting name.
+    pub fn acts(&self, _host: &str) -> bool {
+        false
+    }
+
     /// Whether a WebSocket's `Origin` is a page this server served.
     pub fn admits(&self, origin: &str) -> bool {
         origin
             .strip_prefix("http://")
             .is_some_and(|host| self.hosts(host))
+    }
+
+    /// Where `path` is on the first of the plain names.
+    pub fn plainly(&self, _path: &str) -> String {
+        String::new()
     }
 }
 
@@ -75,5 +90,34 @@ mod tests {
         );
         assert!(!door().admits("http://evil.example"), "a stranger's page");
         assert!(!door().admits("null"), "a file or a sandboxed frame");
+    }
+
+    fn acting() -> Door {
+        door().acting(Some("Live.localhost"))
+    }
+
+    #[test]
+    fn the_acting_name_is_hosted_and_told_from_the_plain_ones() {
+        assert!(acting().hosts("live.localhost:8484"), "the acting name");
+        assert!(acting().acts("LIVE.localhost:8484"), "in a browser's case");
+        assert!(acting().hosts("sites.localhost:8484"), "a plain name still");
+        assert!(!acting().acts("sites.localhost:8484"), "a plain name");
+        assert!(!acting().acts("live.localhost:9000"), "another port");
+        assert!(
+            !door().hosts("live.localhost:8484") && !door().acts("live.localhost:8484"),
+            "a server given no acting name"
+        );
+        assert!(
+            !door().acting(None).acts(":8484"),
+            "no name is no acting name"
+        );
+    }
+
+    #[test]
+    fn what_the_acting_name_never_serves_is_on_the_first_plain_name() {
+        assert_eq!(
+            acting().plainly("/tern/?q=1"),
+            "http://sites.localhost:8484/tern/?q=1"
+        );
     }
 }

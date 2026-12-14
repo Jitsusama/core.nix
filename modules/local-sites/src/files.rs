@@ -77,6 +77,11 @@ pub fn find(config: &Config, path: &str) -> Found {
     Found::File(file)
 }
 
+/// Finds the file `path` names among what Nix built alone.
+pub fn find_built(config: &Config, path: &str) -> Option<Found> {
+    Some(find(config, path))
+}
+
 /// What a file is, by its name, as a browser is told it.
 pub fn kind_of(file: &Path) -> &'static str {
     match file.extension().and_then(|extension| extension.to_str()) {
@@ -169,6 +174,7 @@ mod tests {
         let config = Config {
             listen: "127.0.0.1:8484".parse().expect("an address"),
             names: vec!["localhost".to_owned()],
+            acting: None,
             documents,
             mounts: BTreeMap::from([("kit".to_owned(), kit), ("code".to_owned(), code)]),
             feeds: BTreeMap::new(),
@@ -282,5 +288,59 @@ mod tests {
         );
         assert_eq!(kind_of(Path::new("fonts/face.woff2")), "font/woff2");
         assert_eq!(kind_of(Path::new("blob")), "application/octet-stream");
+    }
+
+    #[test]
+    fn only_what_nix_built_is_found_for_the_acting_name() {
+        let folders = folders("built");
+        assert_eq!(
+            find_built(&folders.config, "/kit/theme.css"),
+            Some(Found::File(folders.top.join("kit/theme.css"))),
+            "a mount's own file"
+        );
+        assert_eq!(
+            find_built(&folders.config, "/code/"),
+            Some(Found::File(folders.top.join("code/index.html"))),
+            "a mount's page"
+        );
+        assert_eq!(
+            find_built(&folders.config, "/code"),
+            Some(Found::Folder("/code/".to_owned())),
+            "a mount named without its slash"
+        );
+        assert_eq!(
+            find_built(&folders.config, "/code/repos.json"),
+            Some(Found::Missing),
+            "what a mount doesn't hold is missing, not looked for elsewhere"
+        );
+        assert_eq!(
+            find_built(&folders.config, "/kit/.hidden"),
+            Some(Found::Refused),
+            "a hidden name in a mount is refused as on any name"
+        );
+        for document in [
+            "/",
+            "/mycelium/",
+            "/mycelium",
+            "/mycelium/index.html",
+            "/nothing",
+        ] {
+            assert_eq!(
+                find_built(&folders.config, document),
+                None,
+                "{document} is the documents', which the acting name never serves"
+            );
+        }
+        assert_eq!(
+            find_built(&folders.config, "/code/homes.json"),
+            None,
+            "a mount's homes kept in the documents are a document too"
+        );
+        fs::write(folders.top.join("code/homes.json"), "built").expect("its own homes");
+        assert_eq!(
+            find_built(&folders.config, "/code/homes.json"),
+            Some(Found::File(folders.top.join("code/homes.json"))),
+            "and a mount's own homes are its own"
+        );
     }
 }

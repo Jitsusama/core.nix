@@ -2,8 +2,9 @@
 //! told where the machine gives the server no thread for its connection,
 //! for the follower of its watch or for an ask asked once, with the
 //! server serving on and the watch followed once there are threads
-//! again; and how many asks asked once a socket that takes no connection
-//! may keep waiting, each on a thread of its own.
+//! again; the same of a connection on the acting name, whose answer
+//! still forbids its framing; and how many asks asked once a socket that
+//! takes no connection may keep waiting, each on a thread of its own.
 
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
@@ -118,6 +119,23 @@ fn a_connection_given_no_thread_is_told_so_and_the_server_serves_on() {
         (again.0.as_str(), again.1.as_str()),
         ("HTTP/1.1 200 OK", "<h1>map</h1>"),
         "a server given threads again didn't serve on"
+    );
+}
+
+#[test]
+fn a_connection_given_no_thread_on_the_acting_name_still_forbids_its_framing() {
+    held_to_a_limit("a connection on the acting name given no thread");
+    let served = served("unthreaded-live");
+    let host = format!("{}:{}", super::acting::LIVE, served.port);
+    let free = threadless(&served);
+    let (status, headers, _) = super::asked(served.port, &host, "GET /kit/theme.css", "");
+    limits(&served, Some(&free));
+    assert_eq!(status, "HTTP/1.1 503 Service Unavailable");
+    assert_eq!(
+        super::header(&headers, "content-security-policy"),
+        Some("frame-ancestors 'none'"),
+        "a connection on the acting name the server had no thread for was answered with \
+         its framing unsaid"
     );
 }
 

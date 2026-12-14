@@ -21,6 +21,8 @@ pub struct Config {
     /// request naming any other is refused, so a page elsewhere that
     /// rebinds its own name to this machine reads nothing.
     pub names: Vec<String>,
+    /// The acting name.
+    pub acting: Option<String>,
     /// The folder of documents sessions write, served below every mount.
     pub documents: PathBuf,
     /// Folders Nix built, each served at `/<name>/` ahead of the documents.
@@ -119,6 +121,7 @@ impl Config {
         Ok(Self {
             listen,
             names,
+            acting: None,
             documents,
             mounts,
             feeds,
@@ -325,5 +328,38 @@ mod tests {
         let none = WHOLE.replace(r#""kinds": {"#, r#""kinded": {"#);
         let why = Config::from_json(&none, Some(Path::new("/run"))).expect_err("refused");
         assert!(why.contains("names no kinds"), "{why}");
+    }
+
+    #[test]
+    fn the_acting_name_is_read_apart_from_the_plain_ones() {
+        let read = |acting: &str| {
+            let named = format!(r#""acting": {acting}, "names""#);
+            Config::from_json(
+                &WHOLE.replace(r#""names""#, &named),
+                Some(Path::new("/run")),
+            )
+            .map(|config| config.acting)
+        };
+        assert_eq!(
+            read(r#""live.localhost""#),
+            Ok(Some("live.localhost".to_owned()))
+        );
+        assert_eq!(read("null"), Ok(None), "null says what absence does");
+        let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
+        assert_eq!(unnamed.acting, None, "a config naming none has none");
+        for wrong in ["7", r#""""#, r#"["live.localhost"]"#] {
+            assert_eq!(
+                read(wrong),
+                Err("acting isn't a name".to_owned()),
+                "an acting name of {wrong}"
+            );
+        }
+        for plain in [r#""localhost""#, r#""Sites.Localhost""#] {
+            let why = read(plain).err().unwrap_or_default();
+            assert!(
+                why.contains("which names lists too"),
+                "an acting name that serves documents too, {plain}, wasn't refused: {why:?}"
+            );
+        }
     }
 }
