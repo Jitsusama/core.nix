@@ -4,7 +4,7 @@
 use super::*;
 
 /// HARBOR's carry to tern, ordered `hours` ago, as carried from `from`.
-fn carried_from(from: &str, hours: i64) -> Kept {
+pub(super) fn carried_from(from: &str, hours: i64) -> Kept {
     let mut carry = carried(hours);
     carry.line["from"] = json!(from);
     carry
@@ -81,7 +81,7 @@ fn trees_kept_by_a_why_that_only_opens_as_a_return_does_are_told_as_kept_for_goo
             Some(format!(
                 "The trees your carry from skiff to tern left on skiff weren't let go; \
                  pi-carry said: {why}. They stay for good: take what's in them, or let \
-                 them go there by hand."
+                 them go on skiff by hand."
             )),
             "a session is told its trees stay for good, and why as pi-carry said it"
         );

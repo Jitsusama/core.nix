@@ -914,6 +914,7 @@ mod tests {
     use crate::carry::kept::{Kept, State};
 
     mod back;
+    mod told;
 
     /// How long a test waits on a settling before it fails.
     const PATIENCE: Duration = Duration::from_secs(30);
