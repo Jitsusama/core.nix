@@ -38,7 +38,7 @@
             }
           },
           {
-            "name": "Spend",
+            "name": "AI Spend",
             "said": "$612 today · as usual",
             "figure": {
               "shape": "spark",
@@ -92,7 +92,7 @@
       "order": 1024,
       "depth": 0,
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "side": [
         {
           "said": "2 need you",
@@ -137,8 +137,8 @@
       "name": "Networks",
       "order": 2048,
       "depth": 0,
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "side": [
         {
           "said": "4 of 7 moving"
@@ -173,8 +173,8 @@
       "name": "Machines",
       "order": 3072,
       "depth": 0,
-      "glyph": "machine",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "side": [
         {
           "said": "5 hold cells",
@@ -211,11 +211,11 @@
       "key": "row:mycelium:spend",
       "place": "mycelium",
       "kind": "part",
-      "name": "Spend",
+      "name": "AI Spend",
       "order": 4096,
       "depth": 0,
-      "glyph": "spend",
-      "hue": "agent",
+      "glyph": "cost",
+      "hue": "program",
       "side": [
         {
           "said": "$612 today",
@@ -261,7 +261,7 @@
       "order": 5120,
       "depth": 0,
       "glyph": "processor",
-      "hue": "agent",
+      "hue": "machine",
       "side": [
         {
           "said": "146 cores",
@@ -305,8 +305,8 @@
       "name": "Health",
       "order": 6144,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "caution",
+      "hue": "alert",
       "side": [
         {
           "said": "Machines 1 out of reach",
@@ -352,8 +352,8 @@
       "name": "Landed",
       "order": 7168,
       "depth": 0,
-      "glyph": "landed",
-      "hue": "agent",
+      "glyph": "done",
+      "hue": "program",
       "side": [
         {
           "said": "3 today"
@@ -388,7 +388,7 @@
       "name": "Start New Work",
       "order": 8192,
       "depth": 0,
-      "glyph": "new",
+      "glyph": "agent",
       "hue": "action",
       "side": [],
       "acts": [
@@ -482,7 +482,7 @@
           "at": 1797208140000
         }
       ],
-      "glyph": "waiting",
+      "glyph": "waitsOnJoel",
       "hue": "alert",
       "drawer": "drawer:cell:REEF01",
       "acts": [
@@ -506,7 +506,7 @@
           "to": "cell/REEF01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -523,7 +523,7 @@
         "session": "s-reef01",
         "machine": "osprey",
         "standing": "needs",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -554,7 +554,7 @@
           "at": 1797209760000
         }
       ],
-      "glyph": "waiting",
+      "glyph": "waitsOnJoel",
       "hue": "alert",
       "drawer": "drawer:cell:LAMP01",
       "acts": [
@@ -578,7 +578,7 @@
           "to": "cell/LAMP01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -595,7 +595,7 @@
         "session": "s-lamp01",
         "machine": "harbour",
         "standing": "needs",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -626,7 +626,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:VOID01",
       "acts": [
         {
@@ -645,7 +645,8 @@
           "to": "cell/VOID01"
         },
         {
-          "key": "verb:agent:unpin"
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
         },
         {
           "key": "verb:agent:map"
@@ -663,7 +664,7 @@
         "session": "s-void01",
         "machine": "harbour",
         "standing": "quiet",
-        "pinned": true
+        "favourite": true
       }
     }
   },
@@ -694,7 +695,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
@@ -713,7 +714,8 @@
           "to": "cell/TIDE01"
         },
         {
-          "key": "verb:agent:unpin"
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
         },
         {
           "key": "verb:agent:map"
@@ -733,7 +735,7 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true
+        "favourite": true
       }
     }
   },
@@ -764,7 +766,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:SKIF01",
       "acts": [
         {
@@ -783,7 +785,7 @@
           "to": "cell/SKIF01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -801,7 +803,7 @@
         "session": "s-skif01",
         "machine": "harbour",
         "standing": "quiet",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -832,7 +834,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:REEF02",
       "acts": [
         {
@@ -851,7 +853,7 @@
           "to": "cell/REEF02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -871,7 +873,7 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -921,7 +923,7 @@
           "to": "cell/KELP01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -938,7 +940,7 @@
         "session": "s-kelp01",
         "machine": "tern",
         "standing": "quiet",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1170,7 +1172,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:REEF02",
       "acts": [
         {
@@ -1189,7 +1191,7 @@
           "to": "cell/REEF02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1209,7 +1211,7 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1240,7 +1242,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
@@ -1259,7 +1261,8 @@
           "to": "cell/TIDE01"
         },
         {
-          "key": "verb:agent:unpin"
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1279,7 +1282,7 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true
+        "favourite": true
       }
     }
   },
@@ -1310,7 +1313,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:LAMP02",
       "acts": [
         {
@@ -1329,7 +1332,7 @@
           "to": "cell/LAMP02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1349,7 +1352,7 @@
         "session": "s-lamp02",
         "machine": "osprey",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1392,7 +1395,7 @@
           "at": 1797208140000
         }
       ],
-      "glyph": "waiting",
+      "glyph": "waitsOnJoel",
       "hue": "alert",
       "drawer": "drawer:cell:REEF01",
       "acts": [
@@ -1416,7 +1419,7 @@
           "to": "cell/REEF01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1433,7 +1436,7 @@
         "session": "s-reef01",
         "machine": "osprey",
         "standing": "needs",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1484,7 +1487,7 @@
           "to": "cell/NETS01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1501,7 +1504,7 @@
         "session": "s-nets01",
         "machine": "heron",
         "standing": "stuck",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1532,7 +1535,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:REEF02",
       "acts": [
         {
@@ -1551,7 +1554,7 @@
           "to": "cell/REEF02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1571,7 +1574,7 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1602,7 +1605,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
@@ -1621,7 +1624,8 @@
           "to": "cell/TIDE01"
         },
         {
-          "key": "verb:agent:unpin"
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1641,7 +1645,7 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true
+        "favourite": true
       }
     }
   },
@@ -1672,7 +1676,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:LAMP02",
       "acts": [
         {
@@ -1691,7 +1695,7 @@
           "to": "cell/LAMP02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1711,7 +1715,7 @@
         "session": "s-lamp02",
         "machine": "osprey",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1808,7 +1812,7 @@
           "to": "cell/NETS01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1825,7 +1829,7 @@
         "session": "s-nets01",
         "machine": "heron",
         "standing": "stuck",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1856,7 +1860,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:REEF02",
       "acts": [
         {
@@ -1875,7 +1879,7 @@
           "to": "cell/REEF02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1895,7 +1899,7 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -1926,7 +1930,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
@@ -1945,7 +1949,8 @@
           "to": "cell/TIDE01"
         },
         {
-          "key": "verb:agent:unpin"
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
         },
         {
           "key": "verb:agent:map"
@@ -1965,7 +1970,7 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true
+        "favourite": true
       }
     }
   },
@@ -2000,8 +2005,8 @@
         "values": [0.3],
         "warn": false
       },
-      "glyph": "standing",
-      "hue": "agent",
+      "glyph": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -2278,8 +2283,8 @@
           "keep": 1
         }
       ],
-      "glyph": "work",
-      "hue": "agent",
+      "glyph": "document",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -2472,13 +2477,13 @@
     }
   },
   {
-    "key": "row:cell/TIDE01:heavy",
+    "key": "row:cell/TIDE01:queue",
     "kind": "row",
     "row": {
-      "key": "row:cell/TIDE01:heavy",
+      "key": "row:cell/TIDE01:queue",
       "place": "cell/TIDE01",
       "kind": "figure",
-      "name": "Heavy Work",
+      "name": "Queue",
       "order": 20480,
       "depth": 1,
       "side": [
@@ -2515,8 +2520,8 @@
           "keep": 1
         }
       ],
-      "glyph": "cells",
-      "hue": "agent",
+      "glyph": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -2535,7 +2540,8 @@
       "name": "Talks With",
       "order": 22528,
       "depth": 1,
-      "parent": "row:cell/TIDE01:cells"
+      "parent": "row:cell/TIDE01:cells",
+      "acts": []
     }
   },
   {
@@ -2565,7 +2571,7 @@
         }
       ],
       "glyph": "agent",
-      "hue": "agent",
+      "hue": "program",
       "drawer": "drawer:cell:REEF02",
       "acts": [
         {
@@ -2584,7 +2590,7 @@
           "to": "cell/REEF02"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -2605,7 +2611,7 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -2656,7 +2662,7 @@
           "to": "cell/NETS01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -2674,7 +2680,7 @@
         "session": "s-nets01",
         "machine": "heron",
         "standing": "stuck",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -2705,7 +2711,7 @@
           "at": 1797208140000
         }
       ],
-      "glyph": "waiting",
+      "glyph": "waitsOnJoel",
       "hue": "alert",
       "drawer": "drawer:cell:REEF01",
       "acts": [
@@ -2729,7 +2735,7 @@
           "to": "cell/REEF01"
         },
         {
-          "key": "verb:agent:pin"
+          "key": "verb:agent:favourite"
         },
         {
           "key": "verb:agent:map"
@@ -2747,7 +2753,7 @@
         "session": "s-reef01",
         "machine": "osprey",
         "standing": "needs",
-        "pinned": false
+        "favourite": false
       }
     }
   },
@@ -2796,7 +2802,7 @@
         }
       ],
       "glyph": "networks",
-      "hue": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -2837,8 +2843,8 @@
         "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "parent": "row:cell/TIDE01:networks",
       "acts": [
         {
@@ -2890,8 +2896,8 @@
         "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "parent": "row:cell/TIDE01:networks",
       "acts": [
         {
@@ -2938,8 +2944,8 @@
         "values": [0.85, 0.6, 0.6],
         "warn": false
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "parent": "row:cell/TIDE01:networks",
       "acts": [
         {
@@ -2991,8 +2997,8 @@
         "values": [1.0],
         "warn": true
       },
-      "glyph": "machine",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -3017,7 +3023,7 @@
       "key": "row:cell/TIDE01:spend",
       "place": "cell/TIDE01",
       "kind": "part",
-      "name": "Spend",
+      "name": "AI Spend",
       "order": 32768,
       "depth": 0,
       "side": [
@@ -3035,8 +3041,8 @@
         "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
         "warn": false
       },
-      "glyph": "spend",
-      "hue": "agent",
+      "glyph": "cost",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -3225,14 +3231,14 @@
       "depth": 1,
       "side": [
         {
-          "said": "94% read from cache"
+          "said": "94% read"
         }
       ],
       "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
-          "copy": "94% read from cache"
+          "copy": "94% read"
         }
       ]
     }
@@ -3319,8 +3325,8 @@
         "values": [0.1, 0.2, 0.3, 0.1, 0.1, 0.2, 1.0, 0.3, 0.1, 0.2],
         "warn": false
       },
-      "glyph": "footprint",
-      "hue": "agent",
+      "glyph": "processor",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -3522,8 +3528,8 @@
           "said": "1 today"
         }
       ],
-      "glyph": "landed",
-      "hue": "agent",
+      "glyph": "done",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -3640,7 +3646,7 @@
       "name": "Go To",
       "order": 57344,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "windows",
       "hue": "action",
       "acts": [
         {
@@ -3660,7 +3666,7 @@
       "name": "Talk",
       "order": 58368,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "reply",
       "hue": "action",
       "acts": [
         {
@@ -3670,20 +3676,21 @@
     }
   },
   {
-    "key": "row:cell/TIDE01:act:unpin",
+    "key": "row:cell/TIDE01:act:favourite",
     "kind": "row",
     "row": {
-      "key": "row:cell/TIDE01:act:unpin",
+      "key": "row:cell/TIDE01:act:favourite",
       "place": "cell/TIDE01",
       "kind": "act",
-      "name": "Unpin",
+      "name": "Favourite",
       "order": 59392,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "favourite",
       "hue": "action",
       "acts": [
         {
-          "key": "verb:agent:unpin"
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
         }
       ]
     }
@@ -3695,10 +3702,10 @@
       "key": "row:cell/TIDE01:act:map",
       "place": "cell/TIDE01",
       "kind": "act",
-      "name": "Open the Map",
+      "name": "Map",
       "order": 60416,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "web",
       "hue": "action",
       "acts": [
         {
@@ -3717,7 +3724,7 @@
       "name": "Pause",
       "order": 61440,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "pause",
       "hue": "action",
       "acts": [
         {
@@ -3736,7 +3743,7 @@
       "name": "Carry Home",
       "order": 62464,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "resume",
       "hue": "action",
       "acts": [
         {
@@ -3755,7 +3762,7 @@
       "name": "Stop",
       "order": 63488,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "stopped",
       "hue": "action",
       "acts": [
         {
@@ -3785,7 +3792,7 @@
           "said": "kelp#31 · the autumn tables"
         },
         {
-          "name": "Spend",
+          "name": "AI Spend",
           "said": "$7.88 today",
           "figure": {
             "shape": "spark",
@@ -3842,7 +3849,8 @@
       "kind": "heading",
       "name": "Working Together",
       "order": 1024,
-      "depth": 0
+      "depth": 0,
+      "acts": []
     }
   },
   {
@@ -3885,8 +3893,8 @@
         "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -3914,7 +3922,8 @@
       "kind": "heading",
       "name": "Repositories",
       "order": 3072,
-      "depth": 0
+      "depth": 0,
+      "acts": []
     }
   },
   {
@@ -3957,8 +3966,8 @@
         "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -3987,7 +3996,7 @@
       "name": "At Rest",
       "order": 5120,
       "depth": 0,
-      "glyph": "network",
+      "glyph": "networks",
       "hue": "muted",
       "side": [
         {
@@ -4015,7 +4024,8 @@
       "kind": "heading",
       "name": "Quests",
       "order": 6144,
-      "depth": 0
+      "depth": 0,
+      "acts": []
     }
   },
   {
@@ -4053,8 +4063,8 @@
         "values": [1.0, 0.6],
         "warn": true
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4082,7 +4092,8 @@
       "kind": "heading",
       "name": "Groups",
       "order": 8192,
-      "depth": 0
+      "depth": 0,
+      "acts": []
     }
   },
   {
@@ -4095,7 +4106,7 @@
       "name": "At Rest",
       "order": 9216,
       "depth": 0,
-      "glyph": "network",
+      "glyph": "networks",
       "hue": "muted",
       "side": [
         {
@@ -4123,7 +4134,8 @@
       "kind": "heading",
       "name": "Orchestrations",
       "order": 10240,
-      "depth": 0
+      "depth": 0,
+      "acts": []
     }
   },
   {
@@ -4161,8 +4173,8 @@
         "values": [0.85, 0.6, 0.6],
         "warn": false
       },
-      "glyph": "network",
-      "hue": "agent",
+      "glyph": "networks",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4190,7 +4202,8 @@
       "kind": "heading",
       "name": "Outside",
       "order": 12288,
-      "depth": 0
+      "depth": 0,
+      "acts": []
     }
   },
   {
@@ -4203,7 +4216,7 @@
       "name": "At Rest",
       "order": 13312,
       "depth": 0,
-      "glyph": "network",
+      "glyph": "networks",
       "hue": "muted",
       "side": [
         {
@@ -4253,8 +4266,8 @@
         "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
-      "glyph": "cells",
-      "hue": "agent",
+      "glyph": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4280,7 +4293,7 @@
         }
       ],
       "glyph": "networks",
-      "hue": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4304,8 +4317,8 @@
           "said": "on 2 machines"
         }
       ],
-      "glyph": "machines",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4321,7 +4334,7 @@
       "key": "row:network/ties.reef02:spend",
       "place": "network/ties.reef02",
       "kind": "part",
-      "name": "Spend",
+      "name": "AI Spend",
       "order": 4096,
       "depth": 0,
       "side": [
@@ -4334,8 +4347,8 @@
         "values": [0.1, 0.2, 0.2, 0.4, 0.6, 1.0, 0.8, 0.5, 0.6, 0.7],
         "warn": false
       },
-      "glyph": "spend",
-      "hue": "agent",
+      "glyph": "cost",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4364,8 +4377,8 @@
           "keep": 1
         }
       ],
-      "glyph": "footprint",
-      "hue": "agent",
+      "glyph": "processor",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4390,7 +4403,7 @@
           "hue": "warning"
         }
       ],
-      "glyph": "health",
+      "glyph": "caution",
       "hue": "warning",
       "acts": [
         {
@@ -4415,8 +4428,8 @@
           "said": "2 today"
         }
       ],
-      "glyph": "landed",
-      "hue": "agent",
+      "glyph": "done",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4480,14 +4493,14 @@
       "key": "row:network/ties.reef02:act:map",
       "place": "network/ties.reef02",
       "kind": "act",
-      "name": "Open the Map",
+      "name": "Map",
       "order": 10240,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "web",
       "hue": "action",
       "acts": [
         {
-          "key": "verb:network:map"
+          "key": "verb:agent:map"
         }
       ],
       "gap": true
@@ -4541,8 +4554,8 @@
         "values": [0.19],
         "warn": false
       },
-      "glyph": "machine",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4597,8 +4610,8 @@
         "values": [0.45],
         "warn": false
       },
-      "glyph": "machine",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4648,7 +4661,7 @@
           "keep": 2
         }
       ],
-      "glyph": "machine",
+      "glyph": "computer",
       "hue": "alert",
       "acts": [
         {
@@ -4701,8 +4714,8 @@
         "values": [1.0],
         "warn": true
       },
-      "glyph": "machine",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4752,8 +4765,8 @@
         "values": [0.04],
         "warn": false
       },
-      "glyph": "machine",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4782,7 +4795,7 @@
       "name": "Idle",
       "order": 6144,
       "depth": 0,
-      "glyph": "machine",
+      "glyph": "computer",
       "hue": "muted",
       "side": [
         {
@@ -4812,7 +4825,7 @@
       "name": "Out of Reach",
       "order": 7168,
       "depth": 0,
-      "glyph": "machine",
+      "glyph": "computer",
       "hue": "muted",
       "side": [
         {
@@ -4858,8 +4871,8 @@
         "values": [0.85, 0.6, 0.6],
         "warn": false
       },
-      "glyph": "cells",
-      "hue": "agent",
+      "glyph": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4885,7 +4898,7 @@
         }
       ],
       "glyph": "networks",
-      "hue": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4915,8 +4928,8 @@
           "keep": 1
         }
       ],
-      "glyph": "machines",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -4932,7 +4945,7 @@
       "key": "row:machine/heron:spend",
       "place": "machine/heron",
       "kind": "part",
-      "name": "Spend",
+      "name": "AI Spend",
       "order": 4096,
       "depth": 0,
       "side": [
@@ -4949,8 +4962,8 @@
           "keep": 1
         }
       ],
-      "glyph": "spend",
-      "hue": "agent",
+      "glyph": "cost",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -4989,8 +5002,8 @@
         "values": [1.0],
         "warn": true
       },
-      "glyph": "footprint",
-      "hue": "agent",
+      "glyph": "processor",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5088,25 +5101,73 @@
     }
   },
   {
-    "key": "row:machine/heron:footprint:pressure",
+    "key": "row:machine/heron:footprint:pressure:cpu",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint:pressure",
+      "key": "row:machine/heron:footprint:pressure:cpu",
       "place": "machine/heron",
       "kind": "figure",
-      "name": "Pressure",
+      "name": "Processor Pressure",
       "order": 9216,
       "depth": 1,
       "side": [
         {
-          "said": "4% processor · none memory · 1% disk"
+          "said": "4%"
         }
       ],
       "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
-          "copy": "4% processor · none memory · 1% disk"
+          "copy": "4%"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:footprint:pressure:memory",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:footprint:pressure:memory",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Memory Pressure",
+      "order": 10240,
+      "depth": 1,
+      "side": [
+        {
+          "said": "none"
+        }
+      ],
+      "parent": "row:machine/heron:footprint",
+      "acts": [
+        {
+          "key": "verb:copy",
+          "copy": "none"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:footprint:pressure:io",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:footprint:pressure:io",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Disk Pressure",
+      "order": 11264,
+      "depth": 1,
+      "side": [
+        {
+          "said": "1%"
+        }
+      ],
+      "parent": "row:machine/heron:footprint",
+      "acts": [
+        {
+          "key": "verb:copy",
+          "copy": "1%"
         }
       ]
     }
@@ -5119,7 +5180,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Agents' Slice",
-      "order": 10240,
+      "order": 12288,
       "depth": 1,
       "side": [
         {
@@ -5143,7 +5204,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Traffic",
-      "order": 11264,
+      "order": 13312,
       "depth": 1,
       "side": [
         {
@@ -5160,14 +5221,14 @@
     }
   },
   {
-    "key": "row:machine/heron:footprint:heavy",
+    "key": "row:machine/heron:footprint:queue",
     "kind": "row",
     "row": {
-      "key": "row:machine/heron:footprint:heavy",
+      "key": "row:machine/heron:footprint:queue",
       "place": "machine/heron",
       "kind": "figure",
-      "name": "Heavy Work",
-      "order": 12288,
+      "name": "Queue",
+      "order": 14336,
       "depth": 1,
       "side": [
         {
@@ -5191,7 +5252,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "What Holds Disk",
-      "order": 13312,
+      "order": 15360,
       "depth": 1,
       "side": [
         {
@@ -5215,15 +5276,15 @@
       "place": "machine/heron",
       "kind": "part",
       "name": "Health",
-      "order": 14336,
+      "order": 16384,
       "depth": 0,
       "side": [
         {
           "said": "ready"
         }
       ],
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -5240,15 +5301,15 @@
       "place": "machine/heron",
       "kind": "part",
       "name": "Landed",
-      "order": 15360,
+      "order": 17408,
       "depth": 0,
       "side": [
         {
           "said": "2 today"
         }
       ],
-      "glyph": "landed",
-      "hue": "agent",
+      "glyph": "done",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -5265,7 +5326,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Name",
-      "order": 16384,
+      "order": 18432,
       "depth": 0,
       "side": [
         {
@@ -5290,9 +5351,9 @@
       "place": "machine/heron",
       "kind": "act",
       "name": "Start a Session Here",
-      "order": 17408,
+      "order": 19456,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "agent",
       "hue": "action",
       "acts": [
         {
@@ -5310,9 +5371,9 @@
       "place": "machine/heron",
       "kind": "act",
       "name": "Update It",
-      "order": 18432,
+      "order": 20480,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "update",
       "hue": "action",
       "acts": [
         {
@@ -5338,7 +5399,7 @@
       "name": "Cells",
       "order": 1024,
       "depth": 0,
-      "glyph": "health",
+      "glyph": "caution",
       "hue": "warning",
       "side": [
         {
@@ -5368,7 +5429,7 @@
       "name": "Machines",
       "order": 2048,
       "depth": 0,
-      "glyph": "health",
+      "glyph": "caution",
       "hue": "alert",
       "side": [
         {
@@ -5398,8 +5459,8 @@
       "name": "Links",
       "order": 3072,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "all up"
@@ -5418,17 +5479,17 @@
     }
   },
   {
-    "key": "row:health:heavy",
+    "key": "row:health:queue",
     "kind": "row",
     "row": {
-      "key": "row:health:heavy",
+      "key": "row:health:queue",
       "place": "health",
       "kind": "check",
-      "name": "Heavy Work",
+      "name": "Queue",
       "order": 4096,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "1 running · 1 waiting"
@@ -5456,8 +5517,8 @@
       "name": "Receptors",
       "order": 5120,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "all taking in"
@@ -5485,8 +5546,8 @@
       "name": "Starts",
       "order": 6144,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "starting"
@@ -5513,8 +5574,8 @@
       "name": "Carries",
       "order": 7168,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "none today"
@@ -5542,7 +5603,7 @@
       "name": "Budgets",
       "order": 8192,
       "depth": 0,
-      "glyph": "health",
+      "glyph": "caution",
       "hue": "warning",
       "side": [
         {
@@ -5572,8 +5633,8 @@
       "name": "Spec",
       "order": 9216,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "all in spec"
@@ -5601,8 +5662,8 @@
       "name": "Asked For",
       "order": 10240,
       "depth": 0,
-      "glyph": "health",
-      "hue": "agent",
+      "glyph": "fine",
+      "hue": "program",
       "side": [
         {
           "said": "all with someone on it"
@@ -5630,11 +5691,11 @@
       "name": "Pause All Agents",
       "order": 11264,
       "depth": 0,
-      "glyph": "act",
+      "glyph": "pause",
       "hue": "action",
       "acts": [
         {
-          "key": "verb:agents:pause-all"
+          "key": "agents:pause-all"
         }
       ],
       "gap": true,
@@ -5674,7 +5735,7 @@
         "warn": false
       },
       "glyph": "processor",
-      "hue": "agent",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5703,8 +5764,8 @@
         "values": [0.18],
         "warn": false
       },
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "memory",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5733,8 +5794,8 @@
           "keep": 1
         }
       ],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "disk",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5758,8 +5819,8 @@
           "said": "…"
         }
       ],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "traffic",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5769,13 +5830,13 @@
     }
   },
   {
-    "key": "row:footprint:heavy",
+    "key": "row:footprint:queue",
     "kind": "row",
     "row": {
-      "key": "row:footprint:heavy",
+      "key": "row:footprint:queue",
       "place": "footprint",
       "kind": "part",
-      "name": "Heavy Work",
+      "name": "Queue",
       "order": 5120,
       "depth": 0,
       "side": [
@@ -5788,8 +5849,8 @@
           "keep": 1
         }
       ],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "timed",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5819,8 +5880,8 @@
           "keep": 1
         }
       ],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5841,8 +5902,8 @@
       "order": 7168,
       "depth": 0,
       "side": [],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "computer",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
@@ -5863,8 +5924,8 @@
       "order": 8192,
       "depth": 0,
       "side": [],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "agent",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -5885,8 +5946,8 @@
       "order": 9216,
       "depth": 0,
       "side": [],
-      "glyph": "processor",
-      "hue": "agent",
+      "glyph": "disk",
+      "hue": "machine",
       "acts": [
         {
           "key": "verb:more",
