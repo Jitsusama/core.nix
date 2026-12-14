@@ -645,13 +645,11 @@ fn a_step_that_fails_is_told_of_and_the_loop_goes_on() {
     assert!(said.ends_with(STOPPING), "{said}");
 }
 
-// A notice the desktop refused is kept only until a newer change is
-// told. Kept past one, a disk told as having room again was told as
-// critically full by the next step that changed nothing, and stayed so.
-#[test]
-fn a_notice_the_desktop_missed_gives_way_to_a_newer_change_it_heard() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut guard = guard_at(dir.path(), "50%");
+/// A guard over `root` whose one disk, of a hundred megabytes, reads
+/// as many free as the count given with it holds: ten, which is
+/// critically full, until a case stores another.
+fn short_of_room(root: &Path) -> (Guard, Arc<AtomicU64>) {
+    let mut guard = guard_at(root, "50%");
     let free = Arc::new(AtomicU64::new(10));
     let read = Arc::clone(&free);
     guard.measure_with(Arc::new(move |_| {
@@ -661,6 +659,16 @@ fn a_notice_the_desktop_missed_gives_way_to_a_newer_change_it_heard() {
             btrfs: None,
         })
     }));
+    (guard, free)
+}
+
+// A notice the desktop refused is kept only until a newer change is
+// told. Kept past one, a disk told as having room again was told as
+// critically full by the next step that changed nothing, and stayed so.
+#[test]
+fn a_notice_the_desktop_missed_gives_way_to_a_newer_change_it_heard() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut guard, free) = short_of_room(dir.path());
     let mut desk = Fake {
         deaf_for: 1,
         ..Fake::default()
@@ -694,16 +702,7 @@ fn a_notice_the_desktop_missed_gives_way_to_a_newer_change_it_heard() {
 #[test]
 fn a_notice_goes_though_the_step_that_measured_room_again_failed() {
     let dir = tempfile::tempdir().unwrap();
-    let mut guard = guard_at(dir.path(), "50%");
-    let free = Arc::new(AtomicU64::new(10));
-    let read = Arc::clone(&free);
-    guard.measure_with(Arc::new(move |_| {
-        Ok(Space {
-            total: 100 << 20,
-            free: read.load(Ordering::Relaxed) << 20,
-            btrfs: None,
-        })
-    }));
+    let (mut guard, free) = short_of_room(dir.path());
     let status = dir.path().join("status.json");
     let mut desk = Fake::default();
     let (mut waits, mut err) = (0, Vec::new());
