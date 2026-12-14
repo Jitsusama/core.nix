@@ -4,6 +4,7 @@ use super::*;
 
 mod beat;
 mod copies_named;
+mod gone_when;
 mod held;
 mod laid;
 mod reached;
