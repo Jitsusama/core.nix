@@ -8921,13 +8921,17 @@ LINK = "https://example.org/core.nix/pull/2150"
 
 
 def into_landing(shell: Shell, name: str, act: str) -> None:
-    """Open Agents, step into Landed and into the landing named, and rest on one of its acts."""
+    """Open Agents, step into Landed and into the landing named, and rest on one of its acts.
+
+    Return on a landing does its first act, so its acts are stepped into from normal.
+    """
     opened(shell)
     shell.down_to("Landed")
     shell.step_in()
     shell.launcher_until(lambda shown: name in shown["rows"])
     shell.down_to(name)
-    shell.step_in()
+    shell.normal()
+    shell.step_in("ctrl-bracketright")
     shell.launcher_until(
         lambda shown: shown["held"] == ["agents", "Landed", name] and act in shown["rows"]
     )
@@ -8990,9 +8994,10 @@ def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
     is put on the real node as his own command does, Health's Starts says so, the step into
     it lands on the one row, and his Return there asks the daemon. The daemon lifts a stop
     only for the shell's own process in the shell's own unit (asker.rs), and the sandbox
-    runs the shell under no unit, so here it refuses in Starts Stopped's own words, which
-    the row says in place: the Return reached the daemon and its answer came back, and the
-    stop stands. That a proved shell's ask lifts it is nothing this sandbox can show.
+    runs the shell under no unit, so here it refuses: the row is taken back, saying only
+    that it couldn't, the daemon's journal says why, and the stop stands. That a proved
+    shell's ask lifts it is held where a machine runs the shell as its unit, in the
+    goes-places desktop test.
     """
     assert starts_asked("stop"), "the node took his stop and says starts aren't stopped"
     try:
@@ -9012,11 +9017,7 @@ def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
         since = shell.mark()
         pressed_in_normal(shell)
         shell.reported("becoming ", bool, since)
-        shell.reported(
-            "not become ",
-            lambda rest: "only at your own word" in rest.replace("\xa0", " "),
-            since,
-        )
+        shell.reported("not become row:health:starts:stopped", bool, since)
         assert starts_asked("list"), "an ask the daemon refused lifted his stop all the same"
     finally:
         starts_asked("resume")
