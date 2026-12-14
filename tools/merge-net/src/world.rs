@@ -2499,6 +2499,60 @@ mod tests {
             Some(900),
             "the lengths are read again once they have stood their minutes"
         );
+        passed(10);
+        assert_eq!(
+            net.took(began + READ_AGAIN + Duration::from_secs(1), "vm-a"),
+            Some(900),
+            "a reading made anew stands its own minutes, not read at each ask after"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_run_that_builds_a_check_asks_by_what_its_passes_took() {
+        let (net, root) = a_net("building", &json!([]));
+        let state = crate::state::State::at(net.state.clone());
+        let passed = |check: &str, seconds| {
+            let log = state.log("aaaa", check, 1);
+            state
+                .record(
+                    "aaaa",
+                    check,
+                    crate::state::Ran::Passed,
+                    Some(0),
+                    &log,
+                    seconds,
+                )
+                .unwrap();
+        };
+        passed("rust-quick", 40);
+        passed("rust-slow", 900);
+        passed("vm-quick", 40);
+        let now = Instant::now();
+        let asks = |check: &str, narrowed: bool| -> Vec<Option<String>> {
+            net.building(now, check, narrowed, vec!["there".to_owned()])
+                .get_envs()
+                .filter(|(word, _)| word.to_str() == Some(CORES))
+                .map(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
+                .collect()
+        };
+        assert_eq!(
+            asks("rust-quick", false),
+            [Some("2".to_owned())],
+            "the run of a check whose passes took 40 seconds didn't ask for two cores"
+        );
+        for (check, narrowed, why) in [
+            ("rust-slow", false, "its passes took 900 seconds"),
+            ("rust-new", false, "no pass of it is kept"),
+            ("vm-quick", false, "it boots a machine"),
+            ("rust-quick", true, "it is narrowed to subtests"),
+        ] {
+            assert!(
+                asks(check, narrowed).is_empty(),
+                "the run of {check} said cores to a door, though {why}: {:?}",
+                asks(check, narrowed)
+            );
+        }
         let _ = fs::remove_dir_all(root);
     }
 
