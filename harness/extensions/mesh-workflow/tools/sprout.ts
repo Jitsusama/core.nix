@@ -9,7 +9,10 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { personBehind } from "../../../lib/internal/session/person-behind.ts";
+import {
+	handsOn,
+	personBehind,
+} from "../../../lib/internal/session/person-behind.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
 import {
 	freshName,
@@ -49,9 +52,10 @@ export interface Seat {
 	 */
 	readonly typed?: TypedClaim;
 	/**
-	 * The person is behind the session as it calls
+	 * The person is behind the session as it calls, by a line of
+	 * theirs or a start they asked themselves
 	 * (lib/internal/session/person-behind.ts), so each start it makes
-	 * says so.
+	 * says so. One they are behind by its starter's word says nothing.
 	 */
 	readonly behind?: true;
 }
@@ -72,7 +76,7 @@ export async function seatOf(
 	return {
 		worker: workerSocket() !== undefined,
 		...(typed === undefined ? {} : { typed }),
-		...(behind === undefined ? {} : { behind: true }),
+		...(handsOn(behind) ? { behind: true } : {}),
 	};
 }
 

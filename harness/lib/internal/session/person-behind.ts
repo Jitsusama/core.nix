@@ -25,10 +25,11 @@
  *   at their own machine, or of a cell they were joined to as it asked
  *   for a line they typed there, or of a session that said they
  *   were behind it as it asked. That last is a session's word about
- *   itself and passes from each start to the next, so a session
- *   started for their work may start another for it. Asked of a pi
- *   of its own alone: a host's node speaks of the host's start and
- *   of no conversation's.
+ *   itself and goes one start and no further ({@link handsOn}): a
+ *   session started for their work is one they are behind, and one
+ *   that session starts is not. Asked of a pi of its own alone: a
+ *   host's node speaks of the host's start and of no
+ *   conversation's.
  *
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
@@ -86,6 +87,21 @@ export type Behind =
 			 */
 			readonly cell?: string;
 	  };
+
+/**
+ * Whether who is behind a session is its own to say with a start it
+ * asks: its log holds a line of theirs, or they asked its start
+ * themselves. Where a cell stands between them and its start, by
+ * asking it for them or by saying they were behind it, the word ends
+ * here. Nothing counts the starts between a session and a line of
+ * theirs, so a word that passed from each to the next would let
+ * every session grown from one line act in their name.
+ */
+export function handsOn(behind: Behind | undefined): boolean {
+	return (
+		behind !== undefined && (behind.by === "line" || behind.cell === undefined)
+	);
+}
 
 /** How long a session's node gets to say who asked its start. */
 const NODE_WITHIN_MS = 3_000;

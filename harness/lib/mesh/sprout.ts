@@ -76,9 +76,10 @@ export interface Sprouting {
 	/**
 	 * The session's word that the person is behind it
 	 * (lib/internal/session/person-behind.ts), said with each start it
-	 * makes while that holds. A node keeps it beside its own reading of
-	 * the hold that asked, and the session started reads the person as
-	 * behind it too.
+	 * makes while that holds by a line of theirs or a start they asked
+	 * themselves. A node keeps it beside its own reading of the hold
+	 * that asked, and the session started reads the person as behind
+	 * it too, a word it hands on to no start of its own.
 	 */
 	readonly behind?: true;
 }
