@@ -8,7 +8,10 @@
 //! it forgets: stopped between the two, a watch says it again at its
 //! next pass, where forgetting first would have said it never. So too
 //! while the history can't be written: the place stays kept, and each
-//! pass says it again above the line of its own failing.
+//! pass says it again above the line of its own failing. That line
+//! claims no count: the pass that says it may take nothing, and the
+//! one that reads the file may have another clock. The count is said
+//! by the pass that makes it ([`recounts`]).
 
 use super::{LAST, LINE, LINE_AT, LINES_UNREAD, OPENING, READ, Sample, is_ahead, parse, sql};
 use crate::history::History;
@@ -117,9 +120,10 @@ pub(super) enum Mark {
     Stands,
     /// One is kept that reads and is stamped ahead of the clock: a
     /// reading from the file's start passes over all the file holds as
-    /// it begins (`took`), so nothing of it is counted, twice or once.
-    /// That is the verdict of the pass that begins the reading, by its
-    /// own clock: with the stamp no longer ahead it [`Self::Stands`].
+    /// it begins (`took`), so nothing of it is counted, twice or once,
+    /// by a pass whose clock is behind the stamp. Each pass of such a
+    /// reading judges by its own clock: with the stamp no longer ahead
+    /// it [`Self::Stands`].
     Ahead,
     /// None is kept that reads, so what was counted before is counted
     /// again from a file that still holds it: one kept that is no
@@ -153,33 +157,29 @@ impl Mark {
         }
     }
 
-    /// What it says of a second count of a file that left as `how`.
-    /// Of one emptied or gone nothing is counted at the pass that
-    /// says so, so a second count is said as what comes if the file
-    /// holds again what was counted; and under a stamp ahead, what
-    /// holds whichever clock the pass that reads it again has: still
-    /// ahead, it passes over all the file holds, and no longer ahead,
-    /// over every sample no later than it.
-    fn says(self, how: Left) -> &'static str {
-        match (self, how) {
-            (Self::Stands, _) => "no sample at or before the last one counted is counted again",
-            (Self::Ahead, Left::Unknown) => {
-                "the last sample counted is stamped ahead of the clock, so nothing the file \
-                 holds as its reading begins again is counted"
-            }
-            (Self::Ahead, Left::Empty | Left::Gone) => {
+    /// What it says of a second count as a place is forgotten,
+    /// however the file left. The pass that says it may count nothing:
+    /// the file is empty or gone, or holds no whole line yet, or can't
+    /// be read. So a second count is said as what comes if the file
+    /// holds what was counted; and under a stamp ahead, what holds
+    /// whichever clock the pass that reads the file has: still ahead,
+    /// it passes over all the file holds, and no longer ahead, over
+    /// every sample no later than it. Said of a file there as fact, a
+    /// pass that took no line claimed a count, and a later pass's
+    /// clock counted what it said wouldn't be (round 000432, F5, F2).
+    fn says(self) -> &'static str {
+        match self {
+            Self::Stands => "no sample at or before the last one counted is counted again",
+            Self::Ahead => {
                 "the last sample counted is stamped ahead of the clock, so no sample at or \
-                 before it is counted when the file is next read from its start"
+                 before it is counted when the file is read from its start, which is every \
+                 sample it holds while the clock is behind that stamp"
             }
-            (Self::Unread, Left::Unknown) => {
-                "no last sample counted is kept that reads, so any span it holds that was \
-                 counted before is counted again"
-            }
-            (Self::Unread, Left::Empty | Left::Gone) => {
+            Self::Unread => {
                 "no last sample counted is kept that reads, so a span counted before is \
-                 counted again if the file holds it again"
+                 counted again if the file read from its start holds it"
             }
-            (Self::Never, _) => "no sample was counted before, so none is counted again",
+            Self::Never => "no sample was counted before, so none is counted again",
         }
     }
 }
@@ -215,75 +215,74 @@ pub(super) fn said(place: u64, how: Left, mark: Mark, samples: &Path) -> String 
     format!(
         "{OPENS}{} {what}, where its reading had stopped {place} bytes in: {next}; {}",
         samples.display(),
-        mark.says(how)
+        mark.says()
     )
 }
 
-/// Tells `say` that `samples` is read from its start with no place in
-/// it kept, under no last sample that reads: the pass that counts
-/// again says so, where the one that forgot the place, of a file then
-/// empty or gone, could say only what would come. `took` asks it once
-/// it holds a line to take, as it goes to count: asked as the place
-/// was looked for, it spoke at every pass that then took nothing, as
-/// of a file holding no whole line yet or one that couldn't be read,
-/// of a count that hadn't come (round 000422, F1). So it is said once,
-/// by the pass that keeps a last sample or a place past the start,
-/// and again only while the history can't be written.
-pub(super) fn begins(history: &History, (samples, now): (&Path, f64), say: &mut dyn FnMut(String)) {
-    if Mark::of(history, now) == Mark::Unread {
-        say(format!(
-            "{OPENS}{} is read from its start, where no place in it was kept; {}",
-            samples.display(),
-            Mark::Unread.says(Left::Unknown)
-        ));
-    }
+/// Whether a first sample taken counts again what was counted before:
+/// no last sample counted is kept that reads, though hours counted
+/// may be. The pass that takes that sample says so ([`recount`]), as
+/// it takes it, whatever place it reads from: the one that forgot a
+/// place could say only what would come. Asked as the place was
+/// looked for, or once a line of any kind was held, it spoke on
+/// passes that counted nothing, as of a file holding no whole line
+/// yet, or a first line that is no sample, and was then silent on the
+/// pass that counted (rounds 000422, F1; 000432, F9). So it is said
+/// once, by the pass that keeps a last sample that reads, and again
+/// only while the history can't be written.
+pub(super) fn recounts(history: &History, now: f64) -> bool {
+    Mark::of(history, now) == Mark::Unread
+}
+
+/// What the journal is told as a first sample of `samples` is taken
+/// where a second count may be made ([`recounts`]).
+pub(super) fn recount(samples: &Path) -> String {
+    format!(
+        "{OPENS}{} has a sample taken where no last sample counted is kept that reads, so \
+         any span read from there on that was counted before is counted again",
+        samples.display()
+    )
 }
 
 /// Forgets where the reading of `samples` stopped ([`anew`]), having
 /// told `say` so first where it had stopped past the file's start
-/// ([`said`]), and answers whether it told: once the forgetting is
-/// kept, since the place it names is then forgotten, and at each pass
-/// until it is. Nothing is said here of a file never read past its
-/// start, which every pass before a first line is, nor of a place
-/// kept as no number ([`begins`]).
+/// ([`said`]): once the forgetting is kept, since the place it names
+/// is then forgotten, and at each pass until it is. Nothing is said of
+/// a file never read past its start, which every pass before a first
+/// line is, nor of a place kept as no number.
 pub(super) fn forget(
     history: &History,
     how: Left,
     (samples, now): (&Path, f64),
     say: &mut dyn FnMut(String),
-) -> Result<bool, String> {
+) -> Result<(), String> {
     let place = history.meta(READ).and_then(|kept| kept.parse::<u64>().ok());
-    let place = place.filter(|place| *place > 0);
-    if let Some(place) = place {
+    if let Some(place) = place.filter(|place| *place > 0) {
         say(said(place, how, Mark::of(history, now), samples));
     }
-    anew(history)?;
-    Ok(place.is_some())
+    anew(history)
 }
 
 /// Where a pass goes on from in `file`, `length` bytes long
 /// ([`read_to`]); where that is its start the history is made to say
 /// so, and `say` told if the file was read further before
-/// ([`forget`]). Answered beside it is whether the file, holding
-/// something, is begun with no place in it kept and nothing told: what
-/// [`begins`] speaks of, once a line of it is taken.
+/// ([`forget`]).
 pub(super) fn resumed(
     history: &History,
     file: &mut std::fs::File,
     length: u64,
     (samples, now): (&Path, f64),
     say: &mut dyn FnMut(String),
-) -> Result<(u64, bool), String> {
+) -> Result<u64, String> {
     let read = read_to(history, file, length)
         .map_err(|error| format!("{}: {error}", samples.display()))?;
-    if read > 0 {
-        return Ok((read, false));
+    if read == 0 {
+        let how = if length == 0 {
+            Left::Empty
+        } else {
+            Left::Unknown
+        };
+        forget(history, how, (samples, now), say)?;
     }
-    let how = if length == 0 {
-        Left::Empty
-    } else {
-        Left::Unknown
-    };
-    let told = forget(history, how, (samples, now), say)?;
-    Ok((0, length > 0 && !told))
+    Ok(read)
 }

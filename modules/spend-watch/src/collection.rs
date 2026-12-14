@@ -1610,7 +1610,7 @@ mod tests {
     // Each pi session that spent today is there by its whole id, even two
     // whose ids start alike, as the report's names cut them, with what it
     // spent today and nothing from before. One that spent under half a
-    // cent says nothing, though the sum of all holds it.
+    // cent says nothing; that the sum of all holds it is the next case's.
     #[test]
     fn each_session_says_what_it_spent_today() {
         let history = History::memory();
@@ -1668,6 +1668,35 @@ mod tests {
                 .starts_with(&format!("{} today", crate::money::dollars(15.75))),
             "{}",
             collected.today
+        );
+    }
+
+    // The sum of all sessions holds one that spent under half a cent,
+    // which has no row of its own: a row of a dollar under a sum of a
+    // dollar and a cent. Beside figures of ten dollars and more, said
+    // to the dollar, the sum read the same with it or without (round
+    // 000432, F4). Each figure is a whole count of 512ths, so the sum
+    // is exact.
+    #[test]
+    fn the_sum_of_all_sessions_holds_one_under_half_a_cent() {
+        let history = History::memory();
+        let turns = [
+            ("01a1271f-aaaa", NOW - 600.0, 1.0 + 1.0 / 512.0),
+            ("01a1271f-dddd", NOW - 300.0, 2.0 / 512.0),
+        ];
+        for (session, at, total) in turns {
+            super::over_tests::turn(&history, session, at, total);
+        }
+        let config = config();
+        let picture = Picture::read(&history, &config, NOW).expect("the history reads");
+        let collected = collection(&picture, &[], &config);
+        assert_eq!(
+            (collected.sessions, collected.agents_today.as_str()),
+            (
+                BTreeMap::from([("01a1271f-aaaa".to_owned(), "$1.00".to_owned())]),
+                "$1.01"
+            ),
+            "a session under half a cent had a row, or the sum of all left it out"
         );
     }
 
