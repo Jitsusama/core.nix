@@ -672,9 +672,10 @@ daemon's and its record as `held.closed`, which the shell reopens it
 from.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
-and for a repository's network `repository` too: the key Code keys
-that repository's row by (`github:owner/name`), so a row of Code finds
-how its cells stand without a rule of its own. It is read from the
+and for a repository's network `repository` too: the key its cells'
+trees say (`github:owner/name`), which for a remote on GitHub is the
+key Code keys that repository's row by, so a row of Code finds how its
+cells stand without a rule of its own. It is read from the
 trees the network's cells work in, the one key they name whose name the
 mesh spells as the network is named. Where no cell of it holds a tree
 of the repository, or two repositories spelled alike both have trees
@@ -684,7 +685,12 @@ agree on: where a fork and its upstream share a name and only one has a
 tree in view, the row says that one's key though cells of both stand in
 the network, and it comes and goes with the cells that hold trees. It
 is a cell's own word, to be matched against Code's keys and never built
-from, and a repository with no remote has none Code would know.
+from. The harness and Code key by two rules that agree on a remote on
+GitHub written with no port: another host is said as its remote writes
+it, where Code lower-cases it, drops `www.` and a port and says
+`gitlab.com` as `gitlab`, and a repository with no remote is said
+`local:` and its folder's name, where Code says the folder from home.
+Such a key is served all the same and matches no row of Code's.
 
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape
@@ -723,7 +729,10 @@ Idle and Out of Reach, each stepping in to its own place and saying how
 many it holds. A machine's note says what it is and how many cells it
 holds; its side says what it is short of first, then how busy its
 processors are, with a bar that warns from 95%. One out of reach is
-muted and says since when, as a time.
+muted and says since when, as a time. Its `held` is the `name` the node
+calls it by, whether it is `here`, and `cells`, how many living cells it
+holds as a number, so a door to this machine's cells elsewhere in the
+launcher is drawn only where it holds one, with no row's words read.
 
 `head:machines` says how many machines hold cells and the busy share of
 the reached machines' processors, which is "…" with no bar while one of
