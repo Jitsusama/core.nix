@@ -76,7 +76,9 @@
   with it once and one open as the daemon
   starts isn't, and a search asked on the socket is answered from the loop's realm with
   each found cell's row, by its name before what names it before what it works on, its
-  late answer dropped once its asker gave up; and the top of the mycelium is eight rows
+  late answer dropped once its asker gave up, waking the loop as nobody's doing and at
+  five thousand cells answered in under a quarter of one making of the rows; and the top
+  of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
   nothing reads yet, which say so and keep their rows, a part's drawer served only
   where it says more than its row, Home's row counting the answers he hasn't read

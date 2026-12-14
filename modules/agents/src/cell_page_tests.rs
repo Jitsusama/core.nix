@@ -161,6 +161,9 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
             ("s-chan01", "not an address", "TIDE01"),
             ("s-kelp01", "", "TIDE01"),
             ("s-hlog01", "", "Joel"),
+            ("s-dory01", "", "you"),
+            ("s-skif01", "", "person"),
+            ("s-lamp01", "Joel", "TIDE01"),
         ] {
             realm["session"][session]["started_by"] = json!(started);
             realm["session"][session]["presence"]["orchestratedBy"] = json!(leads);
@@ -185,6 +188,20 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
         ),
         "the record's word over its orchestrator; a word of no address's shape gives way to \
          it; and a presence, the session's own writing, can't say he started it"
+    );
+    assert_eq!(
+        (by("DORY01"), by("SKIF01"), by("LAMP01")),
+        (json!("YOU"), json!("\u{2026}"), json!("you")),
+        "an address no cell goes by is said in capitals, never as the word for him; a \
+         presence saying person names nobody; the record names him in any case"
+    );
+    let own = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["presence"]["addresses"] = json!(["TIDE01", "joel"]);
+    });
+    let page = contract::made_of(&own, "cell/TIDE01", &[]);
+    assert_eq!(
+        page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"], "you",
+        "a presence that lists his name as its own address doesn't un-say him"
     );
 }
 

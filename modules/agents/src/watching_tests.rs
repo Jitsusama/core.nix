@@ -336,15 +336,22 @@ fn a_presence_says_when_he_last_wrote_in_its_session() {
     );
 }
 
-#[test]
-fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
+/// A daemon on a socket in a folder of `case`'s own, its loop on a
+/// thread of its own taking each turn as main.rs does, the searches
+/// answered and then what moved served, from the inputs `held` makes
+/// there. Answers what asks it on one connection and reads the answer,
+/// with the folder to take away after.
+pub(crate) fn daemon(
+    case: &str,
+    held: impl FnOnce() -> Inputs + Send + 'static,
+) -> (impl FnMut(Value) -> Value, std::path::PathBuf) {
     const DOMAIN: Domain = Domain {
         name: "agents",
         kinds: &["row", "head"],
         sole: &[],
         named_only: &[],
     };
-    let folder = std::env::temp_dir().join(format!("agents-asked-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("agents-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the socket");
     let (to, heard) = mpsc::channel();
@@ -353,8 +360,9 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
     let mut places = follow(&shared, to, asks, &folder.join("steer"));
     let serving = Arc::clone(&shared);
     thread::spawn(move || {
-        let inputs = crate::contract::inputs();
+        let inputs = held();
         for _ in heard {
+            places.answer(&inputs);
             places.serve_moved(&serving, &inputs);
         }
     });
@@ -363,12 +371,18 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
     serve::accept(Arc::clone(&shared), listener);
     let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
     let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
-    let mut asked = |ask: Value| -> Value {
+    let asked = move |ask: Value| -> Value {
         writeln!(asking, "{ask}").expect("the ask is sent");
         let mut line = String::new();
         reading.read_line(&mut line).expect("an answer");
         serde_json::from_str(&line).expect("an answer in JSON")
     };
+    (asked, folder)
+}
+
+#[test]
+fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
+    let (mut asked, folder) = daemon("asked", crate::contract::inputs);
     let starred = asked(json!({"id": "star", "ask": "favourite", "address": "REEF02"}));
     assert_eq!(
         starred["favourite"], "REEF02",

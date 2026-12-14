@@ -28,7 +28,7 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
-use crate::address::shaped;
+use crate::address::{capitals, shaped};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
@@ -484,6 +484,8 @@ impl<'a> Page<'_, 'a> {
         let session = self.session();
         let other =
             |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        // He is no cell, so what a presence lists as its own addresses
+        // can't pass his name off as the cell's.
         let his = |by: &&str| {
             ["joel", "person"]
                 .iter()
@@ -492,15 +494,18 @@ impl<'a> Page<'_, 'a> {
         let leads = Some(session.led_by()).filter(|by| !his(by));
         let by = &session.0["started_by"];
         let by = by.as_str().or_else(|| by["address"].as_str());
-        let by = match by.filter(other).or(leads.filter(other)) {
-            Some("joel" | "person") => Says::words(words.agents.word("you")),
+        let by = by.filter(|by| his(by) || other(by));
+        let by = match by.or(leads.filter(other)) {
+            Some(by) if his(&by) => Says::words(words.agents.word("you")),
             Some(other) => match self.realm.cell(other) {
                 Some(cell) => Says::words(
                     cell_row::row(self.realm, cell, &self.place, None)["name"]
                         .as_str()
                         .unwrap_or(other),
                 ),
-                None => Says::words(other),
+                // An address no cell goes by is said as an address is,
+                // in capitals, so none reads as the word for him.
+                None => Says::words(capitals(other)),
             },
             None => Says::Unread,
         };
