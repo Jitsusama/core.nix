@@ -411,6 +411,11 @@ holds on a resume, a wake, an adoption and a replacement by an older
 log, and leaves pi's full open alone when anything fails or pi's
 privates aren't what it reads; a manager already holding a view is
 left as it stands.
+kept-carry.ts says what that record carries of the turns left on
+disk: their spend and first prompt, whether the person spoke in the
+log and which approvals taken back they have spoken since, which a
+post in their name is decided by and which no roll says of a hosted
+conversation.
 kept-history-session.ts has each session pi builds count and list the
 messages a held log left on disk: /session's message counts add the
 ones the view counted as it held, and /fork's list is the full text of
