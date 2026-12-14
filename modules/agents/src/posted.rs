@@ -24,9 +24,13 @@
 //! reason its record gives for its going out, and how many posts it
 //! stands for. The reason is one bare word of the record's, and the
 //! launcher says it in its own words, picked from a closed list: a word
-//! not on it is quoted after the launcher's own, cut and with no quote
-//! mark of its own, so nothing a session wrote reads as the launcher's
-//! voice (Y2YBTS's round on the words, 14 December).
+//! not on it is quoted after the launcher's own, cut and with no mark
+//! of its own that reads as a double quote, so no letter a session
+//! wrote reads as the launcher's voice (Y2YBTS's round on the words,
+//! 14 December). Which word the record holds is still the session's
+//! own claim, as the author is, and nothing here checks either: the
+//! fact's name says recorded. Where the landing stands for several
+//! posts the reason is the newest one's alone, all the record keeps.
 
 use serde_json::{Value, json};
 use terminal_kit::layout::blanked;
@@ -55,8 +59,10 @@ fn worded(value: &Value, most: usize) -> String {
 /// words give them under `agents:`, in the order they are drawn.
 pub(crate) const FACTS: [&str; 3] = ["approval-author", "posted-on", "posted-count"];
 
-/// The words a post's record may give for its going out, each beside the
-/// key of the launcher's phrase for it under Landed's own.
+/// The words a post's record gives for its going out, each beside the
+/// key of the launcher's phrase for it under Landed's own. A session
+/// says the first four today; `word` stands in records from before
+/// the harness stopped saying it.
 const REASONS: [(&str, &str); 5] = [
     ("own", "postedOwn"),
     ("list", "postedList"),
@@ -86,20 +92,30 @@ fn plain(letter: char) -> bool {
     )
 }
 
+/// Whether `letter` is a single mark, two of which side by side read
+/// as a double one.
+fn single(letter: char) -> bool {
+    matches!(letter, '\'' | '`' | '\u{b4}' | '\u{2018}'..='\u{201b}')
+}
+
 /// A reason the launcher has no phrase for, as it may stand inside the
 /// launcher's own quotation: on one line, each mark that would close the
-/// quotation made a single one, every letter that isn't plain a blank,
-/// each run of blanks one and none at its ends, and cut with a mark
-/// where it ran on.
+/// quotation and each single one made an apostrophe, a run of those one,
+/// since two read as a double mark, the two dots that read as one and
+/// every letter that isn't plain a blank, each run of blanks one and
+/// none at its ends, and cut with a mark where it ran on.
 fn quoted(reason: &str) -> String {
-    let line: String = reason
-        .chars()
-        .map(|letter| match letter {
-            mark if quotes(mark) => '\'',
-            kept if plain(kept) => kept,
+    let mut line = String::new();
+    for letter in reason.chars() {
+        let said = match letter {
+            mark if quotes(mark) || single(mark) => '\'',
+            kept if plain(kept) && kept != '\u{a8}' => kept,
             _ => ' ',
-        })
-        .collect();
+        };
+        if said != '\'' || !line.ends_with('\'') {
+            line.push(said);
+        }
+    }
     let whole = line.split_whitespace().collect::<Vec<_>>().join(" ");
     if whole.chars().count() <= REASON_MOST {
         return whole;
@@ -110,30 +126,39 @@ fn quoted(reason: &str) -> String {
 
 /// What the drawer says of the reason `posted`'s record gives for its
 /// going out, in the launcher's words (`said`, Landed's): the phrase
-/// of the word where it is one of the five a record may hold, matched
-/// whole; else the launcher's phrase for one it has no words for, with
-/// the word quoted in it, or its phrase for one it can't show where
-/// there is no word to quote. Nothing where the launcher lacks the
-/// phrase, since the record's word alone is never said as the launcher's.
+/// of the word where it is one of REASONS', matched whole against the
+/// word as served, which `of` cut, blanked and trimmed; else the
+/// launcher's phrase for one it has no words for, with the word quoted
+/// in it, or its phrase for one it can't show where the word leaves
+/// nothing to quote. Nothing where the record gives no word, since none
+/// was kept and nothing failed to show, and nothing where the launcher
+/// lacks the phrase that is true of the word, since the record's word
+/// alone is never said as the launcher's.
 fn reason(posted: &Value, said: &Said) -> String {
-    let on = posted["on"].as_str().unwrap_or("");
+    let Some(on) = posted["on"].as_str() else {
+        return String::new();
+    };
     if let Some((_, phrase)) = REASONS.iter().find(|(word, _)| *word == on) {
         return said.word(phrase).to_owned();
     }
     let shown = quoted(on);
-    let unknown = said.word("postedUnknown");
-    if shown.is_empty() || !unknown.contains("{word}") {
+    if shown.is_empty() {
         return said.word("postedUnshown").to_owned();
+    }
+    let unknown = said.word("postedUnknown");
+    if !unknown.contains("{word}") {
+        return String::new();
     }
     crate::said::fill(unknown, &[("word", &shown)])
 }
 
-/// What a landing's drawer says of the post it served as `posted`: its
-/// author, the reason its record gives, and how many posts the landing
-/// stands for where that is more than one. Each only where it has
-/// something to say and the vocabulary names it, and none of a landing
-/// that serves no post.
-pub fn facts(posted: &Value, words: &Words) -> Vec<Value> {
+/// What a landing's drawer says of the post it served as `posted`,
+/// which is `of`'s own answer, each word of it cut and blanked there:
+/// its author, the reason its record gives, and how many posts the
+/// landing stands for where that is more than one. Each only where it
+/// has something to say and the vocabulary names it, and none of a
+/// landing that serves no post.
+pub(crate) fn facts(posted: &Value, words: &Words) -> Vec<Value> {
     if !posted.is_object() {
         return Vec::new();
     }
