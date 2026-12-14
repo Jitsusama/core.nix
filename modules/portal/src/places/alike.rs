@@ -15,8 +15,9 @@
 //!
 //! Where none ends or begins as his does, one whose whole last step
 //! his own holds is listed, the one under his step before it first:
-//! `//system/scm/modworldtree`, typed on 14 December 2026, listed
-//! nothing though `//system/scm/worldtree` stood beside it. A step
+//! `//system/scm/modtidepool` listed nothing though
+//! `//system/scm/tidepool` stood beside it, as a name of that shape
+//! did when he typed it on 14 December 2026. A step
 //! of three letters or fewer is held by too much to be meant, and
 //! one held is a guess beside one that ends as his does, so it is
 //! listed with none of those.
@@ -206,22 +207,22 @@ mod tests {
     #[test]
     fn a_zone_whose_last_step_holds_a_zone_s_whole_lists_it_where_none_ends_as_it_does() {
         let zones = [
-            "//system/scm/worldtree",
-            "//areas/tools/worldtree",
-            "//system/scm/worldtree-machines/desk",
+            "//system/scm/tidepool",
+            "//areas/tools/tidepool",
+            "//system/scm/tidepool-machines/desk",
             "//system/scm/git",
             "//system/reef",
         ];
         let like = |typed: &str| alike(zones.into_iter(), typed);
         // A step with letters before a zone's own, or after it: the
         // one under his own step before first.
-        let held = ["//system/scm/worldtree", "//areas/tools/worldtree"];
-        assert_eq!(like("//system/scm/modworldtree"), held, "letters before");
-        let other = ["//areas/tools/worldtree", "//system/scm/worldtree"];
-        assert_eq!(like("//areas/tools/WorldTrees"), other, "letters after");
+        let held = ["//system/scm/tidepool", "//areas/tools/tidepool"];
+        assert_eq!(like("//system/scm/modtidepool"), held, "letters before");
+        let other = ["//areas/tools/tidepool", "//system/scm/tidepool"];
+        assert_eq!(like("//areas/tools/TidePools"), other, "letters after");
         // One that holds no zone's step whole lists none, and where
         // one begins as his does, none held is listed with it.
-        assert_eq!(like("//x/orldtree"), [""; 0], "one that holds none whole");
+        assert_eq!(like("//x/idepool"), [""; 0], "one that holds none whole");
         let begun = alike(ZONES.into_iter(), "//x/kelpi");
         assert_eq!(begun, ["//system/kelpie"], "one begun, and kelp held");
         // A step of four letters is held, and one of three is held
