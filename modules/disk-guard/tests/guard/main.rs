@@ -200,6 +200,7 @@ mod workspaces_listed;
 mod writers;
 #[cfg(target_os = "linux")]
 mod writers_marks;
+#[cfg(target_os = "linux")]
 mod writers_unread;
 mod written;
 
