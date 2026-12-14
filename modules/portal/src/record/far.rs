@@ -103,14 +103,14 @@ impl Far {
             follows: Follows::default(),
         };
         let mut from = None;
-        let (mut asked, _) = far.asks(&Wants::Newest, shows)?;
+        let (mut asked, _) = far.asks(Wants::Newest, shows)?;
         if far.wire.lean {
             return Ok(far);
         }
         // A reader from before the words that ask for less ends on
         // them having said nothing: it is asked as it always was.
         if asked.failed.is_some() && far.wire.last.is_none() {
-            (asked, _) = far.asks(&Wants::Gained, shows)?;
+            (asked, _) = far.asks(Wants::Gained, shows)?;
         }
         loop {
             if let Some(failed) = asked.failed {
@@ -127,7 +127,7 @@ impl Far {
                 return Err(io::Error::other(hung));
             }
             from.clone_from(&far.wire.last);
-            (asked, _) = far.asks(&Wants::Gained, shows)?;
+            (asked, _) = far.asks(Wants::Gained, shows)?;
         }
     }
 
@@ -150,7 +150,7 @@ impl Far {
         if let Some(heard) = self.follows() {
             return Ok(joined? || turned || heard);
         }
-        let (asked, changed) = self.asks(&Wants::Gained, &mut |_| Ok(()))?;
+        let (asked, changed) = self.asks(Wants::Gained, &mut |_| Ok(()))?;
         if let Some(failed) = asked.failed {
             return Err(io::Error::other(failed));
         }
@@ -165,15 +165,15 @@ impl Far {
     /// tells until the answer ends or stops, handing `shows` the
     /// page at each piece that changed its lines. Says how the ask
     /// ended, and whether the page's lines changed.
-    fn asks(&mut self, wants: &Wants, shows: &mut Shows<'_>) -> io::Result<(Asked, bool)> {
+    fn asks(&mut self, wants: Wants, shows: &mut Shows<'_>) -> io::Result<(Asked, bool)> {
         let mut answer = self.wire.asks(wants)?;
         // Whether the piece being told changed the page's lines,
         // and whether any piece did.
         let (mut changed, mut any) = (false, false);
-        while let Some(told) = self.wire.hears(&mut answer, wants)? {
+        while let Some(told) = self.wire.hears(&mut answer)? {
             match told {
                 Told::Caught { first, earlier } => {
-                    if let (Wants::Newest, Some(first)) = (wants, first) {
+                    if let (Wants::Newest, Some(first)) = (&answer.wants, first) {
                         self.begun(first, earlier);
                         changed |= earlier;
                     }

@@ -45,8 +45,9 @@ pub enum Said {
 /// Why a talk couldn't be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// The session has no log here: nothing was said in it yet, or
-    /// it is another machine's.
+    /// The session has no log here: nothing was said in it yet, it
+    /// is another machine's, or its log was swept from under a
+    /// talk being read.
     Absent,
     /// Its log couldn't be read, in the system's words.
     Unread(String),
@@ -89,8 +90,8 @@ impl Talk {
 
     /// Asks for the stretch before the oldest said.
     pub fn earlier(&self) {
-        // A read that has ended broke, which the window is told of
-        // by the thread that did.
+        // A read still held has ended only where `heard` panicked,
+        // and an ask of one that has is no ask.
         let _ = self.0.send(());
     }
 }

@@ -197,7 +197,7 @@ impl Far {
         let Some(before) = walked.as_ref().and_then(|walked| walked.last()) else {
             return Ok(false);
         };
-        let (asked, _) = self.asks(&Wants::Before(before.clone()), &mut |_| Ok(()))?;
+        let (asked, _) = self.asks(Wants::Before(before.clone()), &mut |_| Ok(()))?;
         if let Some(failed) = asked.failed {
             return Err(io::Error::other(failed));
         }
