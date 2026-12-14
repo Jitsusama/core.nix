@@ -57,6 +57,7 @@ pub const MAKERS: Makers = Makers {
         ("machine", crate::surveyed::machine),
         ("health", crate::surveyed::health),
         ("footprint", crate::surveyed::footprint),
+        (crate::carried_place::PLACE, crate::carried_place::made),
     ],
     keyed: &[
         (crate::mycelium::SUMMARY, crate::mycelium::summary),

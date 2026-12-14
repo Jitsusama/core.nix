@@ -114,5 +114,13 @@
   followed for the fields a row shows and made from ten seconds apart while no place
   is on screen, a node that doesn't answer said beside each of their headlines with
   since when and its last figures left standing, and the agents' slice read only
-  while a page or a drawer shows a hold
+  while a page or a drawer shows a hold; and Carried is a place of its own, made as
+  the contract writes it from the node's carries: a carry stuck or refused leading in
+  the alert's role and the rest newest first, each named as its cell's row is and
+  stepping in to that cell's page where the realm holds it, fifty at the most, its
+  headline counting them by how they stand and saying none on a day of none; a name
+  asked on the socket is answered from the loop's realm with its network's place,
+  letter for letter, or as no network's, and says so by that name where no loop
+  answers in time; and a cell whose ask he put off keeps the ask as its row's note
+  while it stands as it would wanting nothing
 ''

@@ -63,6 +63,7 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::makings::Makings;
+use agents::named;
 use agents::offers;
 use agents::places;
 use agents::reopen::Kept;
@@ -478,6 +479,7 @@ fn sprouts_for_the_shell(
         "answer",
         "feedback",
         "search",
+        named::ASK,
         sprout::ASK,
         places::ASK,
         offers::ASK,

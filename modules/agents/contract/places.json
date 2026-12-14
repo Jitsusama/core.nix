@@ -6929,19 +6929,6 @@
     "key": "row:health:carries",
     "kind": "row",
     "row": {
-      "key": "row:health:carries",
-      "place": "health",
-      "kind": "check",
-      "name": "Carried",
-      "order": 6144,
-      "depth": 0,
-      "side": [
-        {
-          "said": "none today"
-        }
-      ],
-      "glyph": "fine",
-      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -6949,9 +6936,22 @@
           "to": "carried"
         }
       ],
+      "depth": 0,
+      "glyph": "fine",
       "held": {
         "health": "good"
-      }
+      },
+      "hue": "program",
+      "key": "row:health:carries",
+      "kind": "check",
+      "name": "Carried",
+      "order": 6144,
+      "place": "health",
+      "side": [
+        {
+          "said": "3 today"
+        }
+      ]
     }
   },
   {
@@ -10167,6 +10167,145 @@
         }
       ],
       "thing": "cell:VOID01"
+    }
+  },
+  {
+    "head": {
+      "name": "Carried",
+      "said": "1 on its way · 1 arrived · 1 back"
+    },
+    "key": "head:carried",
+    "kind": "head"
+  },
+  {
+    "key": "row:carried:s-gull01:2026-12-14T11:58:00.000Z",
+    "kind": "row",
+    "row": {
+      "acts": [],
+      "depth": 0,
+      "glyph": "agent",
+      "held": {
+        "address": "GULL01",
+        "at": "2026-12-14T11:58:00.000Z",
+        "by": "TIDE01",
+        "from": "harbour",
+        "quest": "QEST-20261214-GULL01",
+        "state": "ordered",
+        "to": "osprey"
+      },
+      "hue": "program",
+      "key": "row:carried:s-gull01:2026-12-14T11:58:00.000Z",
+      "kind": "carry",
+      "name": "A Session on Its Way",
+      "note": "carried to osprey by Tide Tables · heron is full",
+      "order": 1024,
+      "place": "carried",
+      "side": [
+        {
+          "keep": 4,
+          "said": "about to go"
+        },
+        {
+          "as": "came",
+          "at": 1797249480000,
+          "keep": 1
+        }
+      ],
+      "thing": "carry:s-gull01:2026-12-14T11:58:00.000Z"
+    }
+  },
+  {
+    "key": "row:carried:s-kelp01:2026-12-14T09:30:00.000Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "ask": "carry",
+            "quest": "QEST-20261209-KELP01",
+            "to": "harbour"
+          },
+          "key": "verb:carry:back"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/KELP01"
+        }
+      ],
+      "depth": 0,
+      "glyph": "agent",
+      "held": {
+        "address": "KELP01",
+        "at": "2026-12-14T09:30:00.000Z",
+        "by": "TIDE01",
+        "from": "harbour",
+        "quest": "QEST-20261209-KELP01",
+        "state": "arrived",
+        "to": "tern"
+      },
+      "hue": "program",
+      "key": "row:carried:s-kelp01:2026-12-14T09:30:00.000Z",
+      "kind": "carry",
+      "name": "Kelp Count",
+      "note": "carried to tern by Tide Tables · tern has the room",
+      "order": 2048,
+      "place": "carried",
+      "side": [
+        {
+          "keep": 3,
+          "said": "arrived"
+        },
+        {
+          "as": "came",
+          "at": 1797240600000,
+          "keep": 1
+        }
+      ],
+      "thing": "carry:s-kelp01:2026-12-14T09:30:00.000Z"
+    }
+  },
+  {
+    "key": "row:carried:s-skif01:2026-12-13T20:00:00.000Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/SKIF01"
+        }
+      ],
+      "depth": 0,
+      "glyph": "agent",
+      "held": {
+        "address": "SKIF01",
+        "at": "2026-12-13T20:00:00.000Z",
+        "by": "person",
+        "from": "harbour",
+        "quest": "QEST-20261208-SKIF01",
+        "state": "back",
+        "to": "heron"
+      },
+      "hue": "program",
+      "key": "row:carried:s-skif01:2026-12-13T20:00:00.000Z",
+      "kind": "carry",
+      "name": "Skiff Repairs",
+      "note": "carried to heron by you · to build on more cores",
+      "order": 3072,
+      "place": "carried",
+      "side": [
+        {
+          "keep": 2,
+          "said": "back"
+        },
+        {
+          "as": "came",
+          "at": 1797192000000,
+          "keep": 1
+        }
+      ],
+      "thing": "carry:s-skif01:2026-12-13T20:00:00.000Z"
     }
   }
 ]

@@ -117,15 +117,24 @@ fn name_of(realm: &Realm, address: &str, title: &str) -> String {
         .unwrap_or_else(|| title.to_owned())
 }
 
+/// What `cell`'s row goes by, for a row that names it elsewhere, as a
+/// carry's does.
+pub fn name(realm: &Realm, cell: &Cell) -> String {
+    let title = session_row(realm, cell).name;
+    name_of(realm, cell.session.address(), &title)
+}
+
+/// Who carried `carry`, named as a cell's row names them; none where
+/// the realm holds no such cell.
+pub fn carrier(realm: &Realm, carry: &Value) -> Option<String> {
+    let by = carry["by"].as_str().and_then(|by| realm.cell(by))?;
+    Some(name(realm, by))
+}
+
 /// What a carry's own row notes of `carry` (carries.rs), whoever
 /// carried it named as a cell's row names them.
 fn carried(realm: &Realm, carry: &Value) -> String {
-    let by = carry["by"].as_str().and_then(|by| realm.cell(by));
-    let by = by.map(|by| {
-        let title = session_row(realm, by).name;
-        name_of(realm, by.session.address(), &title)
-    });
-    crate::carries::noted(carry, by, &realm.inputs.words)
+    crate::carries::noted(carry, carrier(realm, carry), &realm.inputs.words)
 }
 
 /// What holds a stuck cell, in words alone, as its page and its drawer
@@ -195,6 +204,16 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
             .or_else(|| Some(session.stands_for().to_owned()).filter(|what| !what.is_empty()))
             .unwrap_or_else(|| works(session, title))
     };
+    // A put-off has no undo, so one that stands as it does only for it
+    // keeps its ask on its row: typing its name still finds what it
+    // asks, though it shouts no longer.
+    let reached = !matches!(cell.stands, Standing::Unreachable | Standing::Ended);
+    if reached
+        && realm.put_off(cell)
+        && let Some(asked) = asked()
+    {
+        return asked;
+    }
     match cell.stands {
         Standing::Needs => asked().unwrap_or_else(rests),
         // What it asked can't be answered there, so it's said as what it

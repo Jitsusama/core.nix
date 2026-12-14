@@ -12,7 +12,7 @@ use crate::desk::Desk;
 use crate::inputs::Inputs;
 use crate::row::Known;
 use crate::session::Session;
-use crate::standing::{self, Beside, Standing, Stuck, stood};
+use crate::standing::{self, Beside, Standing, Stands, Stuck, stood};
 use crate::survey::Hold;
 
 /// A cell: a session as the node tells of it, and how it stands.
@@ -153,6 +153,14 @@ impl<'a> Realm<'a> {
             failed: &self.failed,
         };
         standing::stuck(cell.session, &beside)
+    }
+
+    /// Whether `cell` asks something of Joel that he put off, so it
+    /// stands as it would wanting nothing while its ask still waits.
+    pub fn put_off(&self, cell: &Cell<'a>) -> bool {
+        let (can, jobs) = (self.known.joel_can, self.known.jobs);
+        (self.known.put_off)(cell.session)
+            && cell.session.stands_to_joel(can, jobs) == Stands::Needs
     }
 
     /// The cells that haven't ended, which every count of the live is of.

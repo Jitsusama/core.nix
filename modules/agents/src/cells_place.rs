@@ -262,6 +262,25 @@ mod tests {
     }
 
     #[test]
+    fn one_whose_ask_he_put_off_keeps_the_ask_as_its_note_and_shouts_no_longer() {
+        let mut inputs = contract::inputs();
+        let now = u128::try_from(contract::now_ms()).expect("a moment after 1970");
+        let _ = (inputs.put_off).put("LAMP01 approval 2026-12-14T11:56:00.000Z", "", now);
+        let quiet = super::lens(crate::standing::Standing::Quiet);
+        let made = contract::made_of(&inputs, &quiet, &[]);
+        let row = &made["row:lens/standing/quiet:cell:LAMP01"]["row"];
+        assert_eq!(
+            (&row["note"], &row["held"]["standing"], &row["hue"]),
+            (
+                &serde_json::json!([{"said": "relight at dusk?"}]),
+                &serde_json::json!("quiet"),
+                &serde_json::json!("program")
+            ),
+            "it stands quiet in its own role, and its row still says what it asks: {row}"
+        );
+    }
+
+    #[test]
     fn only_a_cell_that_listens_in_reach_is_offered_park() {
         let mut quiet = 0;
         for stands in crate::standing::STANDINGS {

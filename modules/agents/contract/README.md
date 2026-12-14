@@ -218,7 +218,7 @@ another place, named as it is watched: `cells`, `cell/TIDE01`,
 thing's own, the step is a door, which the shell follows as Ctrl+] does,
 so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
 serves from elsewhere, which the shell follows to its own: `spend`,
-`landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
+`landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
 `quest/<id>`, `repository/<key>` and `budget/<name>`. A repository's key
 is the one Code keys its row by, less `row:code:`, as a cell's tree names
 it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
@@ -230,6 +230,10 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   The Standings); what it is doing while it moves; else what it last
   landed, else the line it tells its peers. A list of items, as a side
   is: words, and for a job past its time an instant after them.
+- `note`, of a cell whose ask he put off: the ask still, as Needs You
+  says it, while the cell stands as it would wanting nothing. A put-off
+  has no undo, so typing the cell's name finds what it asks on its row.
+  One stuck says why instead, and one out of reach what it last asked.
 - `note`, of an ended cell: where it ran, its machine and its repository
   or folder, as Recent's row of it said.
 - `side`: its standing, then how long it has stood so as a time; of an
@@ -621,6 +625,17 @@ and then by urgency, without the headings.
 with a strip of one stroke a network by the worst any of its cells
 stands.
 
+**A network by its name.** Something outside may name a network (`qs
+ipc call launcher network <name>`), and the shell holds no list of every
+network to know one by. It asks `{"ask": "named", "network": "<name>"}`
+on the daemon's socket, answered `{"network": "<name>", "place":
+"network/<name>"}` where the node says a network of that name, letter
+for letter, and `{"network": null}` where none does; the shell walks to
+the place or says there is none. It is answered by the loop on its next
+turn, on the road a search takes, so one not answered in two seconds is
+answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
+late answer dropped.
+
 ## Machines
 
 Rows of kind `machine`: this machine first, which is the one the node
@@ -740,6 +755,32 @@ is ill, it says "…": nothing ill is then not all well. Another check
 unread holds nothing back, since its source may not be on this machine
 at all.
 
+## Carried
+
+The place `carried` is every carry the node keeps, a day of them: the
+sessions an orchestrator or Joel carried to another machine. Health's
+Carried steps in to it, and typing finds its rows. It is made only
+while watched, from the `carry` records the daemon already hears.
+
+Rows of kind `carry`, keyed `row:carried:<session>:<at>`, with `thing`
+`carry:<session>:<at>`, at depth 0 under nothing, fifty at the most. A
+carry that is `stuck` or `refused` leads, its row in `alert`; the rest
+come newest first. Each is named as its cell's row is where the realm
+holds the cell, else by its quest's title, else "A Session on Its Way"
+or "A Session That Ended". Its side is how it stands and when it was
+ordered (`as: came`); its note who carried it where and why, or the
+node's reason where it went wrong; `held` is the carry's `address`,
+`state`, `from`, `to`, `quest`, `at` and `by`.
+
+Its acts: Carry Back (`verb:carry:back`, its ask whole) where it
+arrived, then a step to `cell/<ADDRESS>` where the realm holds that
+cell. That step is a door, another thing's own place, so Ctrl+O comes
+back to Carried.
+
+`head:carried` is named Carried and says how many stand each way, the
+ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
+day of none, when the place holds its headline alone.
+
 ## What the Shell Does
 
 The shell draws what is served and words only clocks. Whatever it would
@@ -755,7 +796,7 @@ finds itself doing one of those asks for the row instead.
   network's list, a machine on a cell's page) it is followed as Ctrl+] is,
   so Ctrl+O and Ctrl+T come back to where it was pressed. A `to` the
   launcher serves itself goes to that place of the launcher's: `spend`,
-  `landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
+  `landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
   `quest/<id>`, `repository/<key>` and `budget/<name>`.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
