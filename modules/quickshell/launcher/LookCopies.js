@@ -38,9 +38,19 @@ const OWN_FAULT = [SUMMED_OTHER, 77];
 const SAID_STEP = /^[\w.-]+$/u;
 // A page of this machine's own sites (modules/local-sites/home.nix's host and port, which
 // serve only on loopback): its address, naming no account and holding no backslash, as a
-// page on the web is held to, and no path that begins with a second slash, which the sites
-// may answer by sending the browser on to a host named as what follows it.
-const SITE = /^http:\/\/sites\.localhost:8484\/(?!\/)[^\s\\@]*$/u;
+// page on the web is held to; its path, after the slash that opens it, is read apart from
+// what follows a question mark or a hash.
+const SITE = /^http:\/\/sites\.localhost:8484\/([^\s\\@?#]*)(?:[?#][^\s\\@]*)?$/u;
+// Whether a browser asks for such a path as one that begins with a second slash, which the
+// sites may answer by sending the browser on to a host named as what follows it: one that
+// begins with one, holds two together, or has a step that opens with a dot, written out or
+// as %2e, since a browser folds a step of dots away before it asks and what is left may
+// begin with two.
+const FOLDS = /^[/.]|\/[/.]|%2[eE]/u;
+// A pull request's address, as ForYou.js's pointsAt reads one, and what a want may call
+// its look.
+const PULL = /^[a-z]+:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/u;
+const CALLED = ["pr", "page"];
 
 // Whether `code` is a character no path part or shown word may hold: a control, or one
 // that sets how text runs or hides in it, as the marks that turn its direction do.
@@ -55,7 +65,21 @@ function unseen(code) {
 // it, and its row led to the room's session, the page unopened (Joel, 2026-12-11: "it just
 // goes to the pi session, and does nothing").
 function sitePage(target) {
-    return typeof target === "string" && SITE.test(target);
+    const read = typeof target === "string" ? SITE.exec(target) : null;
+    return read !== null && !FOLDS.test(read[1]);
+}
+
+// What a look at `target` is, which its session called `kind`: a page where the target is
+// one of this machine's own sites, whatever it was called, since pages are all they serve;
+// else what it was called, a pull request or a page; else what its address reads as.
+function kindAt(kind, target) {
+    if (sitePage(target)) {
+        return "page";
+    }
+    if (CALLED.includes(kind)) {
+        return kind;
+    }
+    return PULL.test(target) ? "pr" : "page";
 }
 
 // Whether `part` is one step of a path within a folder: a name, never empty, a step up or
