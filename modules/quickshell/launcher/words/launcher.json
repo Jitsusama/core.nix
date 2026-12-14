@@ -17,7 +17,7 @@
         "agents:spec"
       ],
       "ask": "which cell?",
-      "empty": "No sessions running.",
+      "empty": "No cells running.",
       "none": "none running",
       "said": {
         "today": "{spent} today",

@@ -2,7 +2,7 @@
   "things": [
     {
       "ask": "which cell?",
-      "empty": "No sessions running.",
+      "empty": "No cells running.",
       "glyph": "agent",
       "id": "agents",
       "name": "Agents",

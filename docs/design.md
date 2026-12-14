@@ -1817,7 +1817,7 @@ works the same way everywhere.
   written as it's typed, in lowercase; every other row's name, and every
   step of the path, is in Title Case as the glossary sets it, and what an
   empty list says is a sentence, above the one act that fills it where
-  there is one ("No sessions running.", then Start a Session), or above
+  there is one ("No cells running.", then Start New Work), or above
   the one way elsewhere when that is all it holds ("Nothing unread from
   the desktop.", then History). The sentence is never a row the cursor
   lands on.
