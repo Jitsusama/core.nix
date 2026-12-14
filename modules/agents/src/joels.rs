@@ -407,9 +407,19 @@ mod tests {
         asks_joel(Some(&presence), can)
     }
 
+    /// Whether a session wanting an action, that has `quest` loaded,
+    /// owns nothing and goes by an address nobody counts for, reads as
+    /// waiting on Joel.
+    fn waits_on(can: &JoelCan, quest: &str) -> bool {
+        let presence = json!({"wants": {"kind": "action"}, "addresses": ["P"],
+            "questInfo": {"id": quest}});
+        asks_joel(Some(&presence), can)
+    }
+
     #[test]
-    fn a_to_do_said_elsewhere_counts_only_by_what_its_sayer_owns() {
+    fn a_to_do_said_elsewhere_counts_for_its_sayer_by_address_and_the_quest_it_keeps_as_loaded() {
         let records = [
+            said_elsewhere("REEF02", "REEF02/s", "REEF02"),
             said_elsewhere("QEST-20261106-reef01", "REEF01/s", "REEF01"),
             said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
             said_elsewhere("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
@@ -419,7 +429,8 @@ mod tests {
         let can = JoelCan::from_to_dos(&records);
         let owning = |name: &str| waits(&can, &[name], &["P"]);
         let going_by = |name: &str| waits(&can, &[], &[name]);
-        for name in ["REEF01", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2"] {
+        let loading = |quest: &str| waits_on(&can, quest);
+        for name in ["REEF01", "REEF02", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2"] {
             assert!(
                 going_by(name),
                 "a session that goes by {name}, who says a to-do elsewhere, has something now"
@@ -430,10 +441,16 @@ mod tests {
                  address, has nothing of the to-do a session elsewhere says by that address"
             );
         }
-        for quest in ["QEST-20261106-reef01", "QEST-20261110-SHOAL1"] {
+        for quest in ["QEST-20261106-reef01", "QEST-20261110-SHOAL1", "REEF02"] {
             assert!(
-                owning(quest),
-                "a session of {quest} has something now, its keeper having said the to-do"
+                loading(quest),
+                "a session that has {quest} loaded has something now, its keeper having said \
+                 the to-do"
+            );
+            assert!(
+                !owning(quest),
+                "a session that owns a name spelt {quest}, a folder's as it may be, and has \
+                 that quest not loaded has nothing of a to-do its keeper says elsewhere"
             );
         }
         for name in [
@@ -445,13 +462,69 @@ mod tests {
             "PIER01",
         ] {
             assert!(
-                !owning(name) && !going_by(name),
+                !owning(name) && !going_by(name) && !loading(name),
                 "{name} is a quest a session elsewhere named that isn't its own, and has nothing"
             );
         }
         assert!(
             !owning("OSPREY") && !going_by("OSPREY"),
             "an owner's address the sayer doesn't go by has nothing: its sayer alone is counted"
+        );
+    }
+
+    #[test]
+    fn a_quest_kept_elsewhere_counts_by_the_quest_a_session_reads_as_loaded() {
+        let quest = "QEST-20261122-BARN01";
+        let can = JoelCan::from_to_dos(&[said_elsewhere(quest, "BARN01/s", "BARN01")]);
+        let other = "QEST-20261122-OTHER1";
+        let presences = [
+            (json!({"questInfo": {"id": quest}}), true),
+            (json!({"quest": quest}), true),
+            (json!({"questInfo": {"id": quest}, "quest": other}), true),
+            (json!({"questInfo": {"id": other}, "quest": quest}), false),
+            (json!({"questInfo": {"id": 7}, "quest": quest}), true),
+            (
+                json!({"questInfo": {"id": other}, "owns": [quest, "BARN01"]}),
+                false,
+            ),
+            (json!({"owns": [quest, "BARN01"]}), false),
+            (json!({"questInfo": {"id": ""}}), false),
+        ];
+        for (mut presence, wanted) in presences {
+            presence["wants"] = json!({"kind": "action"});
+            presence["addresses"] = json!(["P"]);
+            let record = json!({"presence": presence});
+            let presence = &record["presence"];
+            assert_eq!(
+                Session(&record).quest() == quest,
+                wanted,
+                "the case itself: whether {presence} reads as having {quest} loaded"
+            );
+            assert_eq!(
+                asks_joel(Some(presence), &can),
+                wanted,
+                "a quest its keeper says a to-do on elsewhere counts for a session exactly \
+                 where that session reads as having it loaded, which {presence} was weighed \
+                 otherwise than"
+            );
+        }
+    }
+
+    #[test]
+    fn a_quests_keeper_is_folded_as_addresses_are() {
+        let quest = "QEST-20261125-\u{17f}KIFF3";
+        let folders = JoelCan::from_to_dos(&[json!({"state": "now", "item": {"quest": quest}})]);
+        assert!(
+            !waits(&folders, &[], &["SKIFF3"]) && !waits(&folders, &["SKIFF3"], &["P"]),
+            "a quest whose last part bears a long s isn't kept by SKIFF3, which only \
+             capitals beyond an address's own letters make of it, so a session of that \
+             name has nothing of the folder's to-do"
+        );
+        let said = JoelCan::from_to_dos(&[said_elsewhere(quest, "SKIFF3/s", "SKIFF3")]);
+        assert!(
+            !waits_on(&said, quest) && !waits(&said, &[quest], &["P"]),
+            "a sayer that goes by SKIFF3 doesn't keep a quest whose last part bears a long \
+             s, so no session of that quest has anything of the to-do it says"
         );
     }
 
@@ -529,6 +602,12 @@ mod tests {
             json!({"state": "now", "far": "true",
                 "item": {"quest": "QEST-20261118-MOLE01", "owner": {"address": "MOLE01"}}}),
             json!({"state": "now", "item": {"quest": ""}}),
+            json!({"state": "now", "of": null,
+                "item": {"quest": "QEST-20261123-WHELK1", "owner": {"address": "CONCH1"}}}),
+            json!({"state": "now", "far": null,
+                "item": {"quest": "QEST-20261124-LIMPET", "owner": {"address": "MUSSEL"}}}),
+            json!({"state": "now", "far": null, "of": "COCKLE/s",
+                "item": {"quest": "QEST-20261126-PRAWN1", "owner": {"address": "PRAWN1"}}}),
         ];
         let can = JoelCan::from_to_dos(&records);
         let owning = |name: &str| waits(&can, &[name], &["P"]);
@@ -553,11 +632,38 @@ mod tests {
         );
         for name in ["QEST-20261116-TIDE01", "TIDE01", "GULL01"] {
             assert!(
-                owning(name) || going_by(name),
-                "{name} has something now by a record marked as not said elsewhere, which is \
-                 the folder's own"
+                owning(name),
+                "a session that owns {name} has something now by a record marked as not said \
+                 elsewhere, which is the folder's own"
             );
         }
+        for name in ["TIDE01", "GULL01"] {
+            assert!(
+                going_by(name),
+                "a session that goes by {name} has something now by a record marked as not \
+                 said elsewhere, whose quest's keeper and whose owner both count"
+            );
+        }
+        for name in [
+            "QEST-20261123-WHELK1",
+            "WHELK1",
+            "CONCH1",
+            "QEST-20261124-LIMPET",
+            "LIMPET",
+            "MUSSEL",
+        ] {
+            assert!(
+                owning(name),
+                "a session that owns {name} has something now by a record whose mark of \
+                 being said elsewhere is null, which is a mark not laid: the folder's own"
+            );
+        }
+        assert!(
+            going_by("COCKLE") && !owning("QEST-20261126-PRAWN1") && !going_by("PRAWN1"),
+            "a record that names COCKLE as its sayer beside a mark that is null is said \
+             elsewhere all the same: it counts for its sayer, and not for a quest that \
+             sayer doesn't keep or for its owner"
+        );
         for name in [
             "QEST-20261117-CRAB01",
             "CRAB01",
