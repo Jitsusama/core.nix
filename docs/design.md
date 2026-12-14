@@ -1023,7 +1023,8 @@ the one Return goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
 puppy, are settled with what reaches him and how much it needs of him, not
 here. Where no card is drawn as a notice comes, the puppy comes up for
-a meeting too, from its start until its call opens or five minutes on:
+a meeting he made or answered too, from its start until its call opens
+or five minutes on:
 the people in it are waiting on him, and nothing else then says it has
 begun (2026-12-14: "maybe even introducing the puppy more for certain
 things"). A letter with no puppy is something for him that nobody waits
@@ -3702,8 +3703,10 @@ What each studio round settled, newest first, with the reason.
   a critical start would draw its card through Do Not Disturb: its
   letter lies from a reminder come within the hour before, where it lay
   from ten minutes before, and from its start the puppy comes up at his
-  next pause, as for an ask, since its notice sounds nothing, as it
-  never did, and its letter lies already. So that every letter leads
+  next pause, as for an ask, though not for an invitation he hasn't
+  answered, where nobody waits on him and anybody could send one,
+  since its notice sounds nothing, as it never did, and its letter
+  lies already. So that every letter leads
   to a row, a critical notice of pi's that had no card, from a session
   neither here nor to reopen, is listed in Desktop and counted once,
   and one naming no session, as a host gone down, even before the node
@@ -3729,7 +3732,12 @@ What each studio round settled, newest first, with the reason.
   Known, and left: a calm letter whose thing turns urgent, as tokens
   warned of that then run out, draws nothing new, the ledge showing a
   count and not which, where it had a card; a fifth thing lays no fifth letter; a notice of
-  pi's that isn't critical, from a session gone, is History's alone;
+  pi's that isn't critical, from a session gone, is in no list and
+  found only by a search, as a critical one is once read; a critical
+  one from a session he put off, or whose machine is out of reach,
+  lies nowhere until that ends; with the cat on one screen and a
+  fullscreen window on another, what needs him now lies beside her
+  and stands in no corner;
   one that only answers what he just did, as a recording saved, lays
   nothing and is a row of Desktop's; and while the cat is on no screen
   a calm letter, a session's ask and a meeting's start lie nowhere
