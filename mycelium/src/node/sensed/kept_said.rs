@@ -22,6 +22,12 @@ use crate::store::Store;
 /// How often every line is said again where nothing moved.
 const SAID_EVERY: Duration = Duration::from_secs(60);
 
+/// Whether what the node began to say of its lists at `last`, if it
+/// has, still stands at `now`, each in milliseconds since the epoch.
+fn stands(_last: Option<i64>, _now: i64) -> bool {
+    todo!("a saying of the node's lists stands a while")
+}
+
 /// `unit` and `fields` as a line, where `unit` is one a line may be
 /// of: a session or a machine whose name no unit holds is said of by
 /// no line, rather than one the tray refuses each minute.
@@ -105,6 +111,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             }
             self.say_kept_now().await;
         }
+    }
+
+    /// Says each cell and machine the node lists now to its tray for a
+    /// place that begins to sense, unless a saying stands for it, by
+    /// the time `clock` reads, in milliseconds since the epoch.
+    pub(super) async fn say_kept_asking_by(&self, _clock: impl Fn() -> i64) {
+        todo!("a saying of the node's lists stands for a place that asks")
     }
 
     /// Says each cell and machine the node lists now to its tray, as
@@ -211,5 +224,23 @@ mod tests {
                 assert!(crate::sense::kept::said(line).is_ok(), "{source}: {line}");
             }
         }
+    }
+
+    // A place that asks again and again has the node's lists said once
+    // a second at the most: a saying stands for a second from when it
+    // ended, and not at all where the clock reads before it.
+    #[test]
+    fn what_was_said_of_the_lists_stands_a_second_for_one_asking() {
+        assert!(!stands(None, 5_000), "nothing said yet stands");
+        assert!(stands(Some(5_000), 5_000), "a saying ended now stands");
+        assert!(stands(Some(5_000), 5_999), "a saying stands for a second");
+        assert!(
+            !stands(Some(5_000), 6_000),
+            "a second on, the lists are said again"
+        );
+        assert!(
+            !stands(Some(5_000), 4_000),
+            "a clock set back has them said again"
+        );
     }
 }

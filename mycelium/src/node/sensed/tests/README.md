@@ -85,7 +85,9 @@ a module of `tests.rs` that shares its helpers:
 - `kept.rs`: the sources a node reads of itself, cells and
   machines. A line the node says of a cell some sense here is of is
   kept and told under a shut table, whole when first said and with
-  what moved after, and one no sense is of is dropped.
+  what moved after, and one no sense is of is dropped. A place
+  asking inside a second of a saying for any reads that one,
+  and once it is a second old the next has the lists said again.
 - `keys.rs`: a cell whose senses come to be kept under another key
   from one gathering to the next, its senses as they were, keeps
   each record whole at its count, a refusal too, so a wait hears no
