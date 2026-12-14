@@ -431,7 +431,8 @@ fn an_item_whose_name_is_no_name_names_nothing() {
 }
 
 const ODD: &str = "a session on another machine says a to-do whose quest or id is no name, \
-                   which isn't listed, and no more of these are told of until this starts again";
+                   which isn't listed, and no more of these are told of until the to-do \
+                   daemon starts again";
 
 const OVER_ALL: &str = "sessions on other machines say more than 256 to-dos in all, and only \
                         256 are listed, each session's first ones before any session's later ones";
