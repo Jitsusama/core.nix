@@ -93,17 +93,22 @@ fn answer_floats_the_answers_to_what_the_cell_shown_asks_and_a_pick_tells_its_se
     assert_eq!(told(&opened), [pick]);
     assert!(in_normal(&opened), "the list stayed after a pick");
     notes(&opened, &["telling Gate on a Room you picked \"No\""]);
+    // The question he answered is his no more, though the node
+    // list it until its session has taken the answer.
+    answers(&mut opened, gate_asks(2));
+    assert!(in_normal(&opened), "an answered question floated again");
+    notes(&opened, &["Gate on a Room asks nothing to pick from here"]);
     // A question raised again while he reads its answers, or one
     // that has gone, is another: nothing is sent, and it says so.
-    answers(&mut opened, gate_asks(2));
-    opened.window.hear(gate_asks(3)).expect("it hears");
+    answers(&mut opened, gate_asks(3));
+    opened.window.hear(gate_asks(4)).expect("it hears");
     opened.type_in("j");
     opened.returns(went + Duration::from_secs(4));
     notes(
         &opened,
         &["Gate on a Room asks something else now: nothing was sent"],
     );
-    answers(&mut opened, gate_asks(3));
+    answers(&mut opened, gate_asks(4));
     opened
         .window
         .hear(gate_wants(&Value::Null))
