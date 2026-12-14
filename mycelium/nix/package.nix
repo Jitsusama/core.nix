@@ -26,6 +26,12 @@
   # no test runs as it builds. With `gateTests` it gives every test and
   # the pages.
   pageTests ? false,
+  # Whether its tests keep their temporary folder in memory, under the
+  # build's own /dev/shm, as a machine keeps a login's runtime folder,
+  # and not in the build's folder on disk. The gate's debug check asks
+  # it on Linux (nix/checks.nix), so a test that asks where its folder
+  # is kept is run both ways at one commit.
+  testsInMemory ? false,
 }:
 let
   # The tests that read PROTOCOL.md and its pages against the code. A
@@ -109,6 +115,17 @@ rustPlatform.buildRustPackage {
   # null is left out, so a machine's package is built by the derivation
   # it was before this line.
   ${if gateTests then "cargoTestFlags" else null} = [ "--no-fail-fast" ];
+  # Where asked, the tests are given a folder in memory made for them,
+  # and the build says that folder and the kind the system gives for
+  # it, and fails unless that kind is one kept in memory. Outside
+  # nix's sandbox the folder is under the machine's own /dev/shm and
+  # is left there, empty unless a test left a file in it. Named only
+  # where asked, as the flags above are.
+  ${if testsInMemory then "preCheck" else null} = ''
+    TMPDIR=$(mktemp -d /dev/shm/tests.XXXXXX)
+    stat -f -c "the tests' temporary folder %n is kept in %T, and this check wants it in tmpfs or ramfs" "$TMPDIR"
+    [[ $(stat -f -c %T "$TMPDIR") == @(tmpfs|ramfs) ]]
+  '';
   meta = {
     description = "A nimble core for agent networks";
     license = lib.licenses.mit;

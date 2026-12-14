@@ -58,6 +58,21 @@ export function queuesMerge(said: string): boolean {
 	return MERGE_COMMAND.test(said.replaceAll("\u0000", " "));
 }
 
+/**
+ * The command with nothing after it but its options, each opening
+ * with a hyphen. Read narrowly, where {@link queuesMerge} is read
+ * wide: what this misses is refused as a comment and queues nothing.
+ */
+const MERGE_ALONE = /^\s*\/merge(?:[ \t]+-\S+)*\s*$/i;
+
+/**
+ * Whether `said` is the command that queues a merge and nothing more,
+ * so that posting it says nothing under the change.
+ */
+export function onlyQueuesMerge(said: string): boolean {
+	return MERGE_ALONE.test(said.replaceAll("\u0000", " "));
+}
+
 /** How often the queued changes are looked at. */
 export const QUEUED_LOOK_MS = 5 * 60_000;
 

@@ -354,10 +354,14 @@
     '';
 
   # What stands in the margin's corner as a made thing, what lies as a letter
-  # and what the launcher alone says, nothing coming while Joel types; the
+  # and what the launcher alone says, each at once whatever his keys do; the
   # things on one ground line in whole screen pixels, from the corner by how
   # much each asks; and For You counting what waits on Joel, as
-  # modules/quickshell/tests/marks.qml holds them.
+  # modules/quickshell/tests/marks.qml holds them. The rule is told nothing
+  # of his keys, which only says the margin can't hand it any while it has
+  # none: so the margin, what it says and its rule are read too, and none
+  # may name what hears his keys, the idle monitor or the keys' times
+  # (Joel, 2026-12-14: "I really don't want my typing stopping anything").
   the-margins-things-stand-level =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -370,6 +374,8 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml marks.qml
+      if grep -nE 'IdleMonitor|KeyTimes' ${../Margin.qml} ${../MarginSays.qml} ${../Marks.js}; then
+        echo "the margin hears his keys in the lines above" >&2; exit 1; fi
       touch $out
     '';
 
@@ -436,7 +442,8 @@
   # timers and columns reaching its scenes, which Qt's engine holds beside its
   # module. Paused after 3 s, away after 8 s, and its scenes fifteen times
   # sooner than the laptop's, so each is seen in seconds; asleep only long after
-  # the cases end. It strolls none while keys come, since its cases press a key
+  # the cases end. Away, a trip next door leaps the gap between two real
+  # columns and walks back. It strolls none while keys come, since its cases press a key
   # and count on a cat that keeps its seat until the play they ask for; a
   # stroll's own choices are held in Qt's engine (margin-cat-scenes.qml).
   the-margin-cat-plays-more-the-less-he-types-on-niri = launcherOnNiri {

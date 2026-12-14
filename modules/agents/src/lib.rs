@@ -29,6 +29,7 @@
 //! - `places`: where Start New Work can begin, as the node lists them.
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
+//! - `peered`: the asks answered by the connection each came on.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `returning`: what this machine's node says of bringing each back
 //!   after a boot, laid on its record to reopen.
@@ -140,6 +141,7 @@ pub mod node;
 pub mod offers;
 pub mod open_work;
 pub mod page;
+pub mod peered;
 pub mod places;
 pub mod portals;
 pub mod posted;

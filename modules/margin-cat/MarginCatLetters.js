@@ -9,8 +9,10 @@
 // something cuter and less awkward looking"); and the corner the made
 // things stand in, which her
 // room ends before. The margin says how many letters and whether one is
-// waited on (modules/quickshell/MarginSays.qml), already held back while he
-// types; this works out where each lies, when it's laid and how it comes
+// waited on (modules/quickshell/MarginSays.qml), each as soon as it's true,
+// whether he's typing or not (Joel, 2026-12-14: "I really don't want my
+// typing stopping anything"); this works out where each lies, when it's laid
+// and how it comes
 // and goes: up from behind the windows' edge and back down behind it, as
 // the corner's things do, nothing sliding along and nothing blinking.
 // MarginCatLedge.qml draws what it says. Imported as Letters.

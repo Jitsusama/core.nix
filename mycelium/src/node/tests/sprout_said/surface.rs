@@ -28,7 +28,7 @@ fn asker(dir: &Path) -> PathBuf {
 
 /// Has the stand-in kernel under `dir` tell that [`ASKER`] runs in
 /// the control group `group`.
-fn grouped(dir: &Path, group: &str) {
+pub(in crate::node::tests) fn grouped(dir: &Path, group: &str) {
     fs::write(asker(dir).join("cgroup"), format!("0::{group}\n")).expect("its group is written");
 }
 

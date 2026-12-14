@@ -168,8 +168,9 @@ describe("an approving review on a change the list doesn't cover", () => {
 
 		await reviews("comment");
 		await reviews("request-changes");
-		await says();
+		const answered = await says();
 
+		expect(answered).toContain("replied to T1");
 		expect(posts()).toBe(3);
 		expect(landings()).toEqual([]);
 	});

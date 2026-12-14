@@ -330,13 +330,21 @@ feed speaks.
   `src/rent_kept/place.rs` keeps where the reading stopped and what
   the file is known by. A file not known is read again from its
   start, and what keeps it from counting twice is the last sample
-  counted, which every sample no later than is passed over: under a
-  last sample that doesn't read, what was counted before is counted
-  again. The pass that forgets where a reading stopped says so in the
-  journal, once, with what of the last sample stands: of a file begun
-  again, of one emptied and of one gone, under `the machines'
-  samples:`, where a pass that failed says `taking in the machines'
-  samples:`. It says nothing where the place kept was no number, as
+  counted, which every sample no later than is passed over: under no
+  last sample that reads, one kept that is no sample or none kept
+  though hours are, what was counted before is counted again. The
+  pass that forgets where a reading stopped says so in the journal,
+  with what of the last sample stands: of a file begun again, of one
+  emptied and of one gone. It says it once the forgetting is kept:
+  while the history can't be written the place stays kept, and each
+  pass says the line again above its own failing. Of a file emptied
+  or gone nothing is counted then, so a second count is said as what
+  comes if the file holds again what was counted, and the pass that
+  reads such a file from its start under no last sample that reads
+  says that it counts again. Each such line opens `the machines'
+  samples file`, where a pass that failed says `taking in the
+  machines' samples:`, neither holding the other. Nothing is said
+  where the place kept was no number and a last sample reads, as
   only other hands leave it, so a quiet journal isn't proof of that
   history. The file's writer only adds lines, so the line is rare.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
