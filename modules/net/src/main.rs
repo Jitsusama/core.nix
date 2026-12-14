@@ -96,6 +96,10 @@ fn run(context: &Context) -> Result<(), Failure> {
             let network = record()?;
             television::press(context, &network, views::find(&network, name)?, key)
         }
+        ["devices" | "device", name, "apps"] => {
+            let network = record()?;
+            television::apps::apps(context, &network, views::find(&network, name)?)
+        }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
             television::wake(context, &network, views::find(&network, name)?)
