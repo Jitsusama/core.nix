@@ -16,10 +16,11 @@ pragma ComponentBehavior: Bound
 // answers is waited for only so long. A cell with no window to open is
 // refused as it's pressed, no ostiole asked. One parked here is woken by
 // the press, and a new ostiole opens on it once the node takes the wake,
-// with no window of its own as it wakes, an earlier ask of one or not; a
-// wake the node refuses opens none; and one pressed with no wake of the
-// press's gets its new ostiole at once, the one used last not asked. It
-// exits 0 once that holds, and otherwise 1, saying what didn't.
+// with no window of its own as it runs though one was asked for; one
+// whose own window is still open has that raised and no ostiole; a wake
+// answered too late, or refused, opens none; and one pressed with no wake
+// of the press's gets its new ostiole at once, the one used last not
+// asked. It exits 0 once that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -63,11 +64,24 @@ ShellRoot {
     }
     // Whether a press ended in a new ostiole on `address`, in a window of
     // the sessions' terminal named for it, and raised none.
-    function opened(address, raised, spawned, opened) {
-        return spawned.length === 1 && opened.length === 1 && raised.length === 0
+    function opened(address, raised, spawned, named) {
+        return spawned.length === 1 && named.length === 1 && raised.length === 0
             && spawned[0].endsWith(` ${root.entry.join(" ")} -- ${address}`)
-            && Sessions.aPortalsName(opened[0]);
+            && Sessions.aPortalsName(named[0]);
     }
+    // A parked cell's record told again under another title: the node's
+    // stand-in tells it once it has answered that cell's wake, so a step
+    // that waits for the title has seen the shell hear the answer.
+    function again(id, address, fields) {
+        return { changed: [Object.assign(GoToCases.napping(Sessions.machine, id, address),
+            fields ?? {}, { told: "0000000000000002", presence: { session: id,
+                addresses: [address], state: "parked", title: "again" } })] };
+    }
+    // A window of a parked cell's own that the desk still lists.
+    readonly property var own: ({ key: "window:70", id: 70, pid: 900, opened: "pi-session.77",
+        workspace: 41, column: 1, down: 1, order: 2 })
+    // How long a Go To's window is waited for, as the shell began with.
+    property int patience: 0
     // A window niri lists, opened under `named`.
     function lists(id, named) {
         const window = { id, pid: 800, workspace_id: 41, opened: named,
@@ -92,6 +106,10 @@ ShellRoot {
             GoToCases.held(here, "s-own", "OWNHELD"),
             GoToCases.napping(here, "s-napped", "NAPSHOWN"),
             GoToCases.napping(here, "s-denied", "NAPDENIED"),
+            Object.assign(GoToCases.napping(here, "s-windowed", "NAPWINDOW"),
+                { window: { app_id: "pi-session.77" } }),
+            GoToCases.napping(here, "s-slow", "NAPSLOW"),
+            GoToCases.napping(here, "s-nap-own", "NAPOWN"),
             GoToCases.napping(here, "s-plain", "NAPPLAIN"),
             Object.assign(GoToCases.away(here, "s-wordless", "WORDLESS"), { attach: [] }),
             Object.assign(GoToCases.held(here, "s-unheld", "UNHELD"), { held: null }),
@@ -131,41 +149,61 @@ ShellRoot {
             ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0
                 && root.asked.some(one => one.slice(1).join(" ") === "--to 9001 LATELYSHOWN") },
         { address: "NAPSHOWN", path: "a cell parked here, woken by the press", wakes: true,
-            sets: () => Sessions.keepPlaces({ "s-napped": { workspace: 40, column: 1,
-                at: Date.now(), slept: true, asked: true } }),
-            ends: (raised, spawned, opened) => root.opened("NAPSHOWN", raised, spawned, opened)
+            sets: () => {
+                Sessions.keepPlaces({ "s-napped": { workspace: 41, column: 1, at: Date.now(),
+                    slept: true, asleep: true, asked: true } });
+                node.after = { NAPSHOWN: { changed: [Object.assign(GoToCases.held(
+                    Sessions.machine, "s-napped", "NAPSHOWN"), { told: "0000000000000001" })] } };
+            },
+            ends: (raised, spawned, named) => root.find("NAPSHOWN") !== undefined
+                && root.opened("NAPSHOWN", raised, spawned, named)
                 && node.steers.join() === "NAPSHOWN wake"
-                && root.asked.length === root.pressed.asked
-                && Sessions.keptPlaces["s-napped"]?.asked !== true },
-        { address: "NAPSHOWN", path: "that cell once it runs, no window of its own opened",
-            unpressed: true,
-            sets: () => node.tell({ changed: [Object.assign(GoToCases.held(Sessions.machine,
-                "s-napped", "NAPSHOWN"), { told: "0000000000000001" })] }),
-            ends: (raised, spawned) => root.find("NAPSHOWN") !== undefined
-                && raised.length === 0 && spawned.length === 0
                 && root.asked.length === root.pressed.asked },
+        { address: "NAPWINDOW", path: "a cell parked here whose own window is still open",
+            wakes: true,
+            sets: () => {
+                root.keep(root.terminals.concat([root.own]));
+                node.after = { NAPWINDOW: root.again("s-windowed", "NAPWINDOW",
+                    { window: { app_id: "pi-session.77" } }) };
+            },
+            ends: (raised, spawned) => raised.join() === "70" && spawned.length === 0
+                && Sessions.parkedAs("NAPWINDOW")?.presence?.title === "again"
+                && node.steers.join() === "NAPSHOWN wake,NAPWINDOW wake" },
+        { address: "NAPSLOW", path: "a cell parked here whose wake is answered too late",
+            wakes: true,
+            sets: () => {
+                root.keep(root.terminals);
+                Sessions.goToPatience = 0;
+                node.after = { NAPSLOW: root.again("s-slow", "NAPSLOW") };
+            },
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && Sessions.parkedAs("NAPSLOW")?.presence?.title === "again"
+                && node.steers.join() === "NAPSHOWN wake,NAPWINDOW wake,NAPSLOW wake" },
         { address: "NAPDENIED", path: "a cell parked here whose wake the node refuses",
             wakes: true,
+            sets: () => {
+                Sessions.goToPatience = root.patience;
+            },
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
-                && node.steers.join() === "NAPSHOWN wake,NAPDENIED wake"
+                && node.steers.length === 4
                 && root.told.slice(root.pressed.told).join() === "unsteered NAPDENIED wake"
                 && root.asked.length === root.pressed.asked },
         { address: "NAPPLAIN", path: "a cell parked here, pressed with no wake of the press's",
             atOnce: true,
-            ends: (raised, spawned, opened) => root.opened("NAPPLAIN", raised, spawned, opened)
-                && node.steers.length === 2 && root.asked.length === root.pressed.asked },
+            ends: (raised, spawned, named) => root.opened("NAPPLAIN", raised, spawned, named)
+                && node.steers.length === 4 && root.asked.length === root.pressed.asked },
         { address: "STALENONE", path: "a cell the file of an ostiole killed outright still names",
-            ends: (raised, spawned, opened) => root.opened("STALENONE", raised, spawned, opened) },
+            ends: (raised, spawned, named) => root.opened("STALENONE", raised, spawned, named) },
         { address: "WORDLESS", path: "a cell on another machine with no words to join it by",
             refused: "unjoined WORDLESS" },
         { address: "UNHELD", path: "a cell here that nothing holds", refused: "unopened UNHELD" },
         { address: "UNVIEWED", path: "a cell pi's host runs with no words to view it by",
             refused: "unhosted UNVIEWED hosted" },
         { address: "HELDNONE", path: "a cell held here that no ostiole answered for",
-            ends: (raised, spawned, opened) => root.opened("HELDNONE", raised, spawned, opened) },
+            ends: (raised, spawned, named) => root.opened("HELDNONE", raised, spawned, named) },
         { address: "HOSTREFUSED", path: "a cell pi's host runs here that the ostiole refused",
-            ends: (raised, spawned, opened) =>
-                root.opened("HOSTREFUSED", raised, spawned, opened) },
+            ends: (raised, spawned, named) =>
+                root.opened("HOSTREFUSED", raised, spawned, named) },
         { address: "HOSTREFUSED", path: "that cell again, the ostiole opened on it listed by then",
             sets: () => root.lists(61, Sessions.portalNamed("HOSTREFUSED")),
             ends: (raised, spawned) => raised.join() === "61" && spawned.length === 0 },
@@ -174,7 +212,7 @@ ShellRoot {
             atOnce: true,
             ends: (raised, spawned) => raised.join() === "60" && spawned.length === 0 },
         { address: "AWAYNONE", path: "a cell on another machine that no ostiole answered for",
-            ends: (raised, spawned, opened) => root.opened("AWAYNONE", raised, spawned, opened) },
+            ends: (raised, spawned, named) => root.opened("AWAYNONE", raised, spawned, named) },
         // No step after this one asks an ostiole, so the short patience it sets cuts
         // no other ask short.
         { address: "HUNGNEVER", path: "a cell held here whose ostiole never answers",
@@ -182,12 +220,12 @@ ShellRoot {
                 Sessions.ostiolePatience = 1000;
             },
             twice: true,
-            ends: (raised, spawned, opened) => root.opened("HUNGNEVER", raised, spawned, opened)
+            ends: (raised, spawned, named) => root.opened("HUNGNEVER", raised, spawned, named)
                 && Sessions.ostioleTurning === "" },
         { address: "UNTIEDSHOWN", path: "a cell held here with no ostiole in any window listed",
             sets: () => root.keep([root.terminals[2]]),
-            ends: (raised, spawned, opened) =>
-                root.opened("UNTIEDSHOWN", raised, spawned, opened) },
+            ends: (raised, spawned, named) =>
+                root.opened("UNTIEDSHOWN", raised, spawned, named) },
         { address: "BARESHOWN", path: "a cell on another machine with no Ostiole installed",
             sets: () => {
                 root.keep(root.terminals);
@@ -198,10 +236,15 @@ ShellRoot {
                 && spawned[0].endsWith(" ssh -t -- elsewhere mycelium attach s-bare") },
         { address: "OWNHELD", path: "a cell held here with no Ostiole installed",
             atOnce: true,
-            ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
-                && spawned[0].includes(`/pi-sessions/kitty.sock ${opened[0]} `)
-                && spawned[0].endsWith(" harbour s-own") && !Sessions.aPortalsName(opened[0])
-                && raised.length === 0 }
+            ends: (raised, spawned, named) => spawned.length === 1 && named.length === 1
+                && spawned[0].includes(`/pi-sessions/kitty.sock ${named[0]} `)
+                && spawned[0].endsWith(" harbour s-own") && !Sessions.aPortalsName(named[0])
+                && raised.length === 0 },
+        { address: "NAPOWN", path: "a cell parked here, woken with no Ostiole installed",
+            wakes: true,
+            ends: (raised, spawned, named) => spawned.length === 1 && named.length === 1
+                && spawned[0].endsWith(" harbour s-nap-own") && !Sessions.aPortalsName(named[0])
+                && raised.length === 0 && node.steers.length === 5 }
     ]
     property int step: -1
     // How much niri had been asked as the step's Go To was pressed, and
@@ -301,6 +344,7 @@ ShellRoot {
                 chosen();
                 listen();
                 Sessions.portalWords = entry;
+                patience = Sessions.goToPatience;
                 keep(terminals);
                 step = 0;
                 press(steps[step]);

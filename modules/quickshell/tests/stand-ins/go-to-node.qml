@@ -18,6 +18,10 @@ SocketServer {
     property var watch: null
     // Each steer it was asked, as «ADDRESS ACT», in the order asked.
     property var steers: []
+    // What it tells the shell's watch once it has answered a steer of the
+    // cell at an address, by that address: on the line that asked, so
+    // the shell hears it after the steer's answer and never before.
+    property var after: ({})
     function tell(change) {
         watch.socket.write(`${JSON.stringify(Object.assign({ id: watch.id }, change))}\n`);
         watch.socket.flush();
@@ -36,6 +40,9 @@ SocketServer {
                     node.watch = { id: ask.id, socket: asked };
                 const answer = GoToCases.answered(ask, node.sessions);
                 asked.write(`${JSON.stringify(answer)}\n`);
+                if (ask.ask === "steer" && node.after[ask.address] !== undefined)
+                    asked.write(`${JSON.stringify(Object.assign({ id: node.watch.id },
+                        node.after[ask.address]))}\n`);
                 asked.flush();
             }
         }
