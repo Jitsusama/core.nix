@@ -17,6 +17,7 @@
   "OpenBelow.qml"
   "pieces/AwayKeys.js"
   "pieces/AwayMark.js"
+  "pieces/DiskWords.js"
   "pieces/Drawers.js"
   "pieces/Holding.js"
   "pieces/HomeNetwork.js"

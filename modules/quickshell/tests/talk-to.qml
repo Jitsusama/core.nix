@@ -20,12 +20,11 @@ QtObject {
         }
     }
 
-    // What the launcher holds here: the void at VOID01, two sessions and
-    // a repository's network, named as the agents daemon names it.
+    // What the launcher holds here: the void at VOID01 and two sessions. A
+    // repository's network is none of them, since only the daemon knows one.
     readonly property var known: ({
         isVoid: said => said.toUpperCase() === "VOID01",
-        session: address => ["VOID01", "LISTEN", "PAUSED"].includes(address),
-        network: name => name === "repo.world"
+        session: address => ["VOID01", "LISTEN", "PAUSED"].includes(address)
     })
 
     function cases() {
@@ -37,8 +36,8 @@ QtObject {
             TalkTo.whom("  PAUSED send this now", known), { to: "session", address: "PAUSED" });
         Expect.same("the void is talked to on its line, never in a field of its own",
             TalkTo.whom("void01", known), { to: "void" });
-        Expect.same("a network is told apart, since it has no one to talk to",
-            TalkTo.whom("repo.world", known), { to: "network", name: "repo.world" });
+        Expect.same("a network is nobody the launcher holds, named for the daemon to be asked of",
+            TalkTo.whom("repo.world and more", known), { to: "none", said: "repo.world" });
         Expect.same("an address no session has is nobody",
             TalkTo.whom("GONE42", known), { to: "none", said: "GONE42" });
         Expect.same("nothing said is nobody",

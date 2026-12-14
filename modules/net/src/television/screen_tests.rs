@@ -363,7 +363,7 @@ fn a_tv_whose_leftover_asks_keep_failing_is_swept_at_doubling_gaps_and_the_hour(
     let mut swept = Vec::new();
     for minute in 1..=RESWEEP {
         screens.look(&mut [on()], false, |_, last| looked(&ids, last, AMPLE, ask));
-        if taken(&asked).len() > 1 {
+        if taken(&asked).len() == ids.len() {
             swept.push(minute);
         }
     }
@@ -372,6 +372,82 @@ fn a_tv_whose_leftover_asks_keep_failing_is_swept_at_doubling_gaps_and_the_hour(
         [1, 2, 4, 8, 16, 32, RESWEEP],
         "a TV asked only after a leftover that keeps failing wasn't swept whole at the \
          doubling gaps and the hour"
+    );
+}
+
+#[test]
+fn a_look_failing_whole_at_a_doubling_spends_none_of_its_sweeps() {
+    // As above, but the TV is silent the whole of minute 4, a doubling:
+    // that look fails, and the next minute sweeps whole rather than
+    // waiting for 8.
+    let ids = ["a", "b", "x", "d", "e"];
+    let asked = Mutex::new(Vec::new());
+    let silent = AtomicBool::new(false);
+    let ask = |id: &'static str| -> Result<Option<App>, String> {
+        asked.lock().expect("held").push(id);
+        if id == "x" || silent.load(Ordering::Relaxed) {
+            return Err("timed out".to_owned());
+        }
+        Ok(None)
+    };
+    let mut screens = Screens::default();
+    screens.look(&mut [on()], false, |_, _| {
+        Ok(Screen {
+            installed: Some(vec!["x".to_owned()]),
+            ..Screen::default()
+        })
+    });
+    let mut swept = Vec::new();
+    for minute in 1..=RESWEEP + 1 {
+        // How many asks a silent minute starts depends on which share
+        // fails first, so it's held to what follows it, not counted.
+        let silent_now = minute == 4;
+        silent.store(silent_now, Ordering::Relaxed);
+        screens.look(&mut [on()], false, |_, last| looked(&ids, last, AMPLE, ask));
+        if taken(&asked).len() == ids.len() && !silent_now {
+            swept.push(minute);
+        }
+    }
+    assert_eq!(
+        swept,
+        [1, 2, 5, 9, 17, 33, RESWEEP + 1],
+        "a look failing whole at a doubling spent that sweep"
+    );
+}
+
+#[test]
+fn a_doubling_sweep_asks_what_it_held_first() {
+    // Eight asks go two to a share, each share in turn, so the asks held
+    // going first share one: `b` then `h`, where in the TV's own order
+    // `b` would follow `a` and `h` follow `g`.
+    let ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let asked = Mutex::new(Vec::new());
+    let last = Screen {
+        installed: Some(vec!["b".to_owned(), "h".to_owned()]),
+        ..Screen::default()
+    };
+    let screen = looked(&ids, &last, AMPLE, |id| {
+        asked
+            .lock()
+            .expect("held")
+            .push((thread::current().id(), id));
+        Ok((id == "h").then(|| app(id, "H", false, false)))
+    });
+    let asked = asked.into_inner().expect("held");
+    let by_b: Vec<&str> = asked
+        .iter()
+        .filter(|(by, _)| asked.iter().any(|(one, id)| one == by && *id == "b"))
+        .map(|(_, id)| *id)
+        .collect();
+    assert_eq!(
+        by_b,
+        ["b", "h"],
+        "a doubling sweep didn't ask what it held first: {asked:?}"
+    );
+    assert_eq!(
+        screen.map(|screen| screen.installed),
+        Ok(Some(vec!["h".to_owned()])),
+        "what the sweep found wasn't kept in the TV's order"
     );
 }
 

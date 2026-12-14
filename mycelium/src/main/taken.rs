@@ -124,6 +124,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Follow { .. }
         | Action::Starts { .. }
         | Action::Rooms { .. }
+        | Action::Made(_)
         | Action::Send(_)
         | Action::Flows(_)
         | Action::Start(_)

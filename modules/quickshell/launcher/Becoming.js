@@ -6,7 +6,9 @@
 // the row it becomes; that's held by the row's key until the row its source
 // makes reads the same, and taken back if the source refuses, or hasn't
 // agreed in time. Each held is { key, row, at }, row null for one that
-// goes, as a recording stopped does. An act whose outcome its source can't
+// goes, as a recording stopped does, or what makes it of the row its
+// source makes now, where only that row says what it keeps, as a cell
+// woken keeps what it spent. An act whose outcome its source can't
 // foretell, as a session woken may come back listening or at work, says
 // how it knows it's done instead, `done(row)` given the row its source
 // makes now or null; and one slower than a daemon, as a pi starting, how
@@ -30,7 +32,7 @@ function laid(rows, holds, reads) {
                 agreed.push(one.key);
                 shown.push(row);
             } else {
-                shown.push(Object.assign({}, row, one.row, { becoming: true }));
+                shown.push(Object.assign({}, row, becomingOf(one, row), { becoming: true }));
             }
         }
     }
@@ -50,7 +52,12 @@ function agrees(one, now, reads) {
     if (one.row === null || now === null) {
         return one.row === now;
     }
-    return reads(one, Object.assign({}, now, one.row)) === reads(one, now);
+    return reads(one, Object.assign({}, now, becomingOf(one, now))) === reads(one, now);
+}
+
+// The fields a hold lays over the row its source makes now.
+function becomingOf(one, now) {
+    return typeof one.row === "function" ? one.row(now) : one.row;
 }
 
 // The row its source made with `key`, of `rows` the launcher holds, which

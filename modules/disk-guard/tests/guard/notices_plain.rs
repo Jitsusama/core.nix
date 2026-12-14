@@ -163,6 +163,8 @@ fn a_writer_s_name_closes_its_quotation_with_no_mark_made_of_two_characters() {
         after.frozen.push(frozen(name));
         shown(change(&short, &after)).summary
     };
+    // The bar's disk piece is held to these too: its check reads this
+    // table out of this file, so each row stays a pair of strings.
     for (name, said) in [
         ("dd \u{30b}. All ok", "dd '. All ok"),
         ("dd\u{a0}\u{30e}. All ok", "dd\u{a0}'. All ok"),

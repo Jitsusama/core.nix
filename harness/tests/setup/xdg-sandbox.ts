@@ -80,6 +80,9 @@ process.env.PI_QUEST_SHARE = "off";
 // Nor may the sandbox the developer's session runs in reach what a
 // test spawns, whose environment a strict parent's would change.
 delete process.env.PI_SANDBOX;
+// Nor is a test's session the run of a fleet the developer's session
+// is in, behind which nobody is.
+delete process.env.SUBAGENT_RUN_ID;
 // Nor is a test's session one the developer's node holds.
 dropHeldSession(process.env);
 // Nor may a test read or write the developer's keyring: credentials

@@ -72,8 +72,11 @@ UNLISTED = "0b01-unlisted"
 BEGINS_NONE = "this node was started to begin no session again after a boot"
 # What the shell's journal says where the boot before kept no place for any window.
 NO_PLACES = "the boot before this one kept no places, so this start reopens none by itself"
-# Reopen Them All, as the launcher lists it.
-REOPEN_ALL = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+# Reopen Them All, as the launcher lists it: in Now, where the sessions to reopen wait on
+# him. Agents lists them under Cells' Ended, which its daemon serves and the list leaves out.
+REOPEN_ALL = (
+    "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+)
 # How the node says a kept hold stands where a boot now would bring its session back: its
 # line is of this boot and its hold lies here, or its line is an earlier boot's, asked again.
 BROUGHT_BACK = ("stands", "asked")
@@ -222,6 +225,29 @@ def reopened_all(desktop: Desktop) -> str:
 
     retry(offered, timeout=dt.timedelta(seconds=120))
     return desktop.as_account(f"qs ipc call launcher run {shlex.quote(REOPEN_ALL)}").strip()
+
+
+def gone_to(desktop: Desktop, address: str) -> str:
+    """Find a cell in Agents by its address, press Return on it, and give what its row told.
+
+    A cell is no row of the launcher's list, which holds Agents' parts alone, so it's found
+    as Joel finds one, by typing in Agents, once the agents daemon has heard of it from the
+    node. Its Return goes to it, which opens a window on one that has none.
+    """
+    cell = f"cell:{address}"
+
+    def found(last: bool) -> bool:
+        desktop.launcher_left_closed()
+        row = desktop.cell_found(address.lower(), "")
+        there = bool(row) and row["is"] == cell and row["told"][:1] == ["\u21b5 go to"]
+        assert there or not last, f"Agents never found {address} to go to: it found {row}"
+        return there
+
+    retry(found, timeout=dt.timedelta(seconds=120))
+    told = str(desktop.showing()["selected"]["told"][:1])
+    desktop.machine.send_key("ret")
+    desktop.launcher_until(lambda shown: not shown["open"])
+    return told
 
 
 def begins_none(desktop: Desktop) -> bool:
@@ -495,8 +521,8 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
     Which session had a window isn't known then, and each would get one. With the node told
     to begin none, nothing runs until Reopen Them All, which begins each once, in a window.
     With that word off the node's look begins each with no window: they are then none to
-    reopen, each is a row of Agents, and Go To on it opens a window joined to its hold and
-    begins none a second time.
+    reopen, each is a cell found in Agents, and going to it opens a window joined to its hold
+    and begins none a second time.
     """
     cleared(desktop)
     sessions = ("0b02-one", "0b02-two")
@@ -540,26 +566,10 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
         f"a boot that kept no places opened a window unasked: {sitting(desktop, '0b02-')}"
     )
     # His press: Reopen Them All where none runs; where the node began each with no window
-    # they are none to reopen, and each is a row of Agents whose Go To opens its window.
-    presses = (
-        [REOPEN_ALL]
-        if word
-        else [f"collection:agents\u203aagent:BOOT{at:02}\u203averb:agent:switch" for at in (0, 1)]
-    )
-    ran = []
-    for press in presses:
-
-        def listed(last: bool, press: str = press) -> bool:
-            rows = desktop.as_account("qs ipc call launcher list")
-            there = f'"{press}"' in rows
-            assert there or not last, (
-                f"the launcher never offered {press}, its node having begun {sorted(said)};"
-                f" it offers: {[row for row in rows.split('},{') if 'agent' in row]}"
-            )
-            return there
-
-        retry(listed, timeout=dt.timedelta(seconds=120))
-        ran.append(desktop.as_account(f"qs ipc call launcher run {shlex.quote(press)}").strip())
+    # they are none to reopen, and each is a cell of Agents, found by its address, whose
+    # Return goes to it, which opens its window.
+    presses = [REOPEN_ALL] if word else [f"BOOT{at:02}" for at in (0, 1)]
+    ran = [reopened_all(desktop)] if word else [gone_to(desktop, cell) for cell in presses]
 
     def in_windows(last: bool) -> bool:
         says_its_record(desktop, sessions, said)

@@ -83,10 +83,9 @@ const HEARD_FOR: u64 = 3 * 60;
 /// begins (awake.rs), a round takes up to two minutes when every page is
 /// tried again, and the next is written a minute and a round later, so a
 /// live switch's report can stand five minutes old by its stamp. One left
-/// in /run from a lid closed at home is older by the time it opens
-/// elsewhere, unless the lid was shut for less than that; and a round
-/// takes a report as a hearing only where its stamp has moved since the
-/// last it took (`Home::round`), so one standing over a move is a miss.
+/// in /run from a lid closed at home is older when it opens elsewhere,
+/// unless shut for less; a round hears a report only where its stamp moved
+/// since the last taken (`Home::round`): a move is home two rounds at most.
 const REPORTED: u64 = 5 * 60;
 
 /// The agent for the modem, and the one for the house's devices, which
@@ -343,14 +342,15 @@ impl Away {
     fn plainly(self) -> String {
         match self {
             Away::Record => "the last record was away".to_owned(),
-            Away::Missed(rounds) => {
-                format!("{rounds} rounds running heard neither the modem nor the switch")
-            }
+            Away::Missed(rounds) => format!(
+                "{rounds} rounds running heard neither the modem nor a new report from the switch"
+            ),
             Away::Unheard => {
-                "no round since net started has heard the modem or the switch".to_owned()
+                "no round since net started has heard the modem or a new switch report".to_owned()
             }
             Away::Long => format!(
-                "no round has heard the modem or the switch in the last {} min by the clock",
+                "no round has heard the modem or a new switch report in the last {} min by the \
+                 clock",
                 HEARD_FOR / 60
             ),
         }
@@ -375,24 +375,25 @@ impl Home {
         }
     }
 
-    /// Takes this round's reads at `now` by the wall clock, whether the
-    /// modem answered and the switch's report, and says whether the
-    /// round's TVs are met as away's are, with `away` what the last record
-    /// said: also where more than `MISSES` rounds running heard neither,
-    /// or the last that heard either is more than `HEARD_FOR` old or ahead
-    /// of the clock. A switch report is heard only where `switch_heard`
-    /// says so and its stamp has moved since the last taken: one standing
-    /// over a move, or a lid shut under `REPORTED`, is a miss, so a reader
-    /// slower than two rounds through a modem outage costs a round away.
-    /// So a round no record has judged yet, the first after a boot away or
-    /// after a lid closed at home opens elsewhere, takes no stranger's
-    /// page for a TV and keeps nothing it hears. A round
-    /// meeting TVs as away says no app on any screen and forgets each
-    /// screen, so its next look sweeps afresh, and a cabled TV, never
-    /// heard as itself, is left out for the round; at home that costs
+    /// Takes this round's reads at `now` by the wall clock, whether the modem
+    /// answered and the switch's report, and says whether the round's TVs are
+    /// met as away's are, with `away` what the last record said: also where
+    /// more than `MISSES` rounds running heard neither, or the last that
+    /// heard either is more than `HEARD_FOR` old or ahead of the clock. A
+    /// switch report is heard only where `switch_heard` says so and its stamp
+    /// has moved since the last taken, so a move or a lid shut under
+    /// `REPORTED` is met at home two rounds at most: one the reader wrote
+    /// after the last round at home is heard once, the next a hiccup. A
+    /// reader slower than two rounds through a modem outage costs a round
+    /// away, said as no new report heard. So a round no record has judged
+    /// yet, the first after a boot away or after a lid closed at home opens
+    /// elsewhere, takes no stranger's page for a TV and keeps nothing it
+    /// hears. A round meeting TVs as away says no app on any screen and
+    /// forgets each screen, so its next look sweeps afresh, and a cabled TV,
+    /// never heard as itself, is left out for the round; at home that costs
     /// only two rounds running that hear neither, or a first round after a
-    /// wake, or a start with no fresh record, that misses the modem where
-    /// the switch doesn't answer, never one missed read after one heard.
+    /// wake, or a start with no fresh record, that misses the modem where the
+    /// switch doesn't answer, never one missed read after one heard.
     fn round(
         &mut self,
         modem: bool,

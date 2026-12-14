@@ -4,13 +4,25 @@
 //! session that runs on in a hold the book never started reads a
 //! quest here by the start that began it.
 
+use super::comes_back::{holds, keeping, stands_in};
 use super::names_here::carried;
-use super::reads_as_here::{NO_START, TERN, began, no, reads, the_persons, yes};
+use super::reads_as_here::{NO_START, TERN, asked_now, began, no, reads, the_persons, yes};
 use super::*;
 
 /// The hold on tern the book started, and one it never did.
 const STARTED: &str = "7e4a0b12";
 const ANOTHER: &str = "0f0f0f0f";
+
+/// A hold an agent in the strict fence started.
+const STRICTLY: &str = "5c1e77aa";
+
+/// A start a strict agent asked now, as the book keeps one.
+fn a_strict_agents() -> Value {
+    asked_now(
+        &json!({"Agent": "strict"}),
+        &json!({"started_by": "KESTRL"}),
+    )
+}
 
 /// Skiff's node and its store, its book holding the person's start
 /// of [`STARTED`] on tern.
@@ -188,5 +200,93 @@ async fn a_naming_the_file_cant_be_told_is_said_once_with_what_follows_and_kept_
     assert!(
         line.ends_with(ends),
         "wanted the line to end on what follows, {ends:?}: {line}"
+    );
+}
+
+// A parked session's process has gone and its holder keeps its
+// window: its presence names the hold by the wake file that holder
+// gave it, and the book keeps it on that hold's start as it would
+// one that runs.
+#[tokio::test]
+async fn a_parked_sessions_presence_names_its_hold_to_the_book() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    began(&skiff, a_strict_agents(), ("skiff", STRICTLY));
+    holds(dir.path(), STRICTLY, &json!({}));
+    let parked = json!({"state": "parked"});
+    stands_in(
+        &store,
+        dir.path(),
+        ("s-parked", "PARK01"),
+        STRICTLY,
+        &parked,
+    );
+
+    skiff.read_sessions();
+
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-parked")).await,
+        no("that hold was started strict"),
+        "the strict start of the hold it is parked in keeps it"
+    );
+}
+
+// A presence is its writer's word. One written under another
+// session's id, naming a hold started strict, leaves that session
+// read as before, by the hold it named first, and the log says once
+// that nothing was changed.
+#[tokio::test]
+async fn a_presence_under_a_sessions_id_naming_a_strict_hold_strictens_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    began(&skiff, a_strict_agents(), (TERN, STRICTLY));
+    names_it(&store, "s-wren", "WREN01");
+    skiff.read_sessions();
+
+    let forged = carried("s-wren", "WREN01", (TERN, STRICTLY, "QUAY01"));
+    store.start_elsewhere("s-wren", TERN, forged);
+    skiff.read_sessions();
+    skiff.read_sessions();
+
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-wren")).await,
+        yes(),
+        "the session reads by the hold it named first, whatever its presence names now"
+    );
+    let said = crate::lines::said_holding("which it named before");
+    let owed = format!(
+        "the session \"s-wren\" names tern's hold {STRICTLY}, and this node's book of \
+         starts keeps it on a start of tern's hold {STARTED}, which it named before, and on \
+         no start of tern's hold {STRICTLY}, whose newest start doesn't say it brought \
+         \"s-wren\" in or back. Nothing was changed: \"s-wren\" is found by the starts \
+         that keep it and by those of the hold it is asked in. This is said once of each \
+         session while this node holds its presence."
+    );
+    assert_eq!(said, [owed], "said once, over two judgements");
+}
+
+// A session that ended leaves a presence naming a process that has
+// gone, and a later hold's program may be given that number. Such a
+// presence names no hold to the book, so the session it is of is
+// kept by no start of the hold that has its number now.
+#[tokio::test]
+async fn a_dead_presence_whose_number_a_later_hold_was_given_names_no_hold_to_the_book() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    began(&skiff, a_strict_agents(), ("skiff", STRICTLY));
+    holds(dir.path(), STRICTLY, &json!({}));
+    // Ended and not parked: its process has gone, and it names no
+    // wake file.
+    let ended = json!({"state": "listening", "wake": null});
+    stands_in(&store, dir.path(), ("s-gone", "GONE01"), STRICTLY, &ended);
+
+    skiff.read_sessions();
+
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-gone")).await,
+        no(NO_START),
+        "no start keeps a session by the number its dead presence names"
     );
 }

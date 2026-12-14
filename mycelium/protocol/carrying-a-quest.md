@@ -1313,9 +1313,10 @@ session says of itself:
   one here's fence `accepts` for `to` by name. A
   session that names no fence, or a machine that declares none for it,
   is refused, since where it lands can't be told. A refusal names the
-  doors that are wider, as `tern's strictly fenced session opens
-  builders cloud, which here's doesn't`. The start that brings it
-  back there is an agent's, the orchestrator's or the node's own, so
+  doors that are wider and the machine that judged, as `tern's
+  strictly fenced session opens builders cloud, which skiff's
+  doesn't`. The start that brings it back there is an agent's, the
+  orchestrator's or the node's own, so
   each of `to`'s `fence` and `strict` fences it declares must declare
   its `runs` too, or the carry is refused before any session is told
   to carry and ends (The Socket). It is refused so too where `to`

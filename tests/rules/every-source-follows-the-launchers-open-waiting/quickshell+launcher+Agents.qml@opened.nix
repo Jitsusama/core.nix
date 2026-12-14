@@ -1,1 +1,1 @@
-{ "quickshell/launcher/Agents.qml opened" = 3; }
+{ "quickshell/launcher/Agents.qml opened" = 2; }

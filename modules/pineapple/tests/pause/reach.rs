@@ -177,7 +177,7 @@ fn a_machine_in_two_realms_says_which_its_stop_never_reached() {
     assert_eq!(
         pause::said("stopping", &both, Some(2)),
         format!(
-            "stopping 2 sessions on here and mac; mac in personal couldn't stop there: \
+            "stopping 2 sessions on here and mac; mac (in personal) couldn't stop there: \
              {NEVER_RAN}, so its agents run on"
         ),
         "Joel is told which of the Mac's realms runs on, not that the whole Mac does"
@@ -222,9 +222,12 @@ fn what_a_far_machine_says_or_calls_itself_reaches_joels_line_plain() {
     ];
     assert_eq!(
         pause::said("stopping", &took, Some(1)),
-        "stopping 1 session on mac <3>forged; far in work [2K couldn't stop there: \
+        "stopping 1 session on (not to the letter) 'mac <3>forged'; (not to the \
+         letter) 'far' (in (not to the letter) 'work [2K') couldn't stop there: \
          nowhere, so its agents run on",
-        "nor can a machine's name or realm break the line or turn it around"
+        "nor can a machine's name or realm break the line or turn it around: each \
+         is shown plain, in quotes and marked as not shown to the letter, so what \
+         it holds passes for none of the line's own words"
     );
 
     let long = "\u{e9}".repeat(pause::SAID_MOST);
@@ -241,7 +244,7 @@ fn what_a_far_machine_says_or_calls_itself_reaches_joels_line_plain() {
     let line = pause::said("stopping", &many, None);
     assert!(
         line.chars().count() <= pause::LINE_MOST + 5
-            && line.starts_with("stopping nothing fully; 0\u{e9}")
+            && line.starts_with("stopping nothing fully; (not to the letter) '0\u{e9}")
             && line.ends_with("so its agents run on"),
         "forty machines with long names, none of which took the stop, keep the line \
          under journald's bound, its opening that nothing was stopped fully, and its \

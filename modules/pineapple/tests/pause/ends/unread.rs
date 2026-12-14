@@ -15,6 +15,7 @@ use super::super::standing::tended;
 use super::super::{FORKS, Machine, asked_with, json, machine, plan, resumed, running, scratch};
 use super::{FROZEN_AGAIN, told};
 
+mod long;
 mod owed;
 mod unlisted;
 
@@ -665,16 +666,19 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
         format!(
             "resuming every session on here; mini its stop's record here can't be read, \
              and no look tries again until that record reads as resumed; mac (for one, \
-             two <3>forged, three), studio (in work, for one, three), studio (in home, \
-             for two <3>forged), air book (for one) and air book (for three) {HOLDS_ON}"
+             two <3>forged, three), studio (in work, for one, three), studio (in (not \
+             to the letter) 'home', for two <3>forged), (not to the letter) 'air book' \
+             (for one) and 'air book' (for three) {HOLDS_ON}"
         ),
         "what ends the wait of machines nothing here can ask is said once for them \
          all, after each other machine's own line, so a stop given to many leaves \
          none of them unnamed; each is named once, with each stop that reached it \
          with no record, by its id and once, since it is that stop's record that is \
-         owed back; an id or a realm can't break the line; a realm is bound to its own \
-         machine's name; and two machines whose names read alike on the line are \
-         two still, each with its own stop"
+         owed back; an id or a realm can't break the line, and a realm or a \
+         machine the line shows other than as it is is marked and in quotes; a \
+         realm is bound to its own machine's name; and two machines whose names \
+         would read alike are two still, each with its own stop, the one not \
+         shown to the letter marked apart from the one that is"
     );
 }
 

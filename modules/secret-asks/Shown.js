@@ -73,9 +73,10 @@ function kept(seen, key) {
 
 // Whether an ask is one a walk from outside is never sent: a yes, which
 // only his own key press on the drawn line grants. Its row says so to
-// the launcher (ReadyRows.qml's walkWithheld), so a walk runs it and is
-// told in the place's words rather than having it offered for a Return
-// he may have meant for something else.
+// the launcher (ReadyRows.qml's walkWithheld), and so does the ask's own
+// row, whose Return is the same yes, so a walk runs either and is told
+// in the place's words rather than having it offered for a Return he
+// may have meant for something else.
 function walkWithheld(ask) {
     return ask?.ask === "release";
 }

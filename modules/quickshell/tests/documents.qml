@@ -172,9 +172,17 @@ ShellRoot {
             standIn.open = true;
             Expect.expect("opened again, it makes none that reads the same",
                 documents.tally.rows === opened, documents.tally.rows - opened);
+            const toldBy = documents.tally.told;
             tell([row("d2", "Roadmap, Revised", 2048), drawer("d2", "Roadmap, Revised")]);
             Expect.expect("and one changed, only it", documents.tally.rows - opened === 1,
                 documents.tally.rows - opened);
+            // A row made as its telling is taken is counted as the telling's, so a check of
+            // what a key makes can leave it out: a held arrow in a fold of Agents' cells was
+            // held to the two rows the daemon's own clock told again (2026-12-14).
+            Expect.same("counted as the telling's", documents.tally.told - toldBy, 1);
+            const afterTold = documents.tally.told;
+            void titles();
+            Expect.same("and a read after it is no telling's", documents.tally.told, afterTold);
             Expect.expect("as it reads now", titles() === "Quarterly Plan, Roadmap, Revised",
                 titles());
             const ahead = documents.tally.rows;
@@ -415,6 +423,54 @@ ShellRoot {
             [oldestAsk, letGoAsk].forEach(answer => answer());
             Expect.expect("and an answer asked before the end is kept no more than taken",
                 borrower.foundKept.size === 0, [...borrower.foundKept.keys()].join(" "));
+            // A search that finds among more than its watch's rows, as Cells' finds among
+            // every cell while its watch counts them, keeps what it found as those rows
+            // move and asks its words again with nothing said: let go, the cells found
+            // went from under the cursor at every cell's turn, and never asked again, a
+            // cell come since the words were typed was never found (ZE2DMZ, 2026-12-14).
+            borrower.findsApart = true;
+            const apart = link.asked;
+            asked("cell")();
+            const saidApart = [];
+            const heardApart = words => saidApart.push(words);
+            borrower.searched.connect(heardApart);
+            const afresh = keys => {
+                const id = `find-${link.asked}`;
+                link.awaited[id]({ id, words: "cell", keys });
+            };
+            borrower.link.took([borrowed("mover", "", 9216)], []);
+            Expect.expect("a search apart keeps what it found as rows move, asked again",
+                borrower.found.words === "cell" && link.asked === apart + 2,
+                JSON.stringify([borrower.found.words, link.asked - apart]));
+            borrower.link.took([], ["row:calendar:mover"]);
+            Expect.expect("rows moving again while that's asked ask nothing more yet",
+                link.asked === apart + 2, link.asked - apart);
+            afresh(["row:calendar:own"]);
+            Expect.expect("the same found again says nothing, and is asked once more for "
+                + "the move that came meanwhile",
+                saidApart.length === 0 && link.asked === apart + 3,
+                JSON.stringify([saidApart, link.asked - apart]));
+            afresh(["row:calendar:own", "row:calendar:far"]);
+            Expect.expect("another found takes its place and is said, nothing more asked",
+                borrower.found.keys.length === 2 && JSON.stringify(saidApart) === '["cell"]'
+                    && link.asked === apart + 3 && borrower.foundKept.size === 0,
+                JSON.stringify([borrower.found.keys, saidApart, link.asked - apart]));
+            // Rows moving under a key's own ask may move after the daemon answered it, so
+            // its words are asked again once its answer is taken, and not before.
+            const keyed = asked("cells");
+            borrower.link.took([borrowed("mover", "", 9216)], []);
+            const held = link.asked === apart + 4 && borrower.found.words === "cell";
+            keyed();
+            Expect.expect("rows moving under a key's ask ask its words again once answered",
+                held && borrower.found.words === "cells" && link.asked === apart + 5,
+                JSON.stringify([held, borrower.found.words, link.asked - apart]));
+            afresh(["row:calendar:own"]);
+            borrower.searched.disconnect(heardApart);
+            borrower.ended();
+            borrower.link.took([], ["row:calendar:mover"]);
+            Expect.expect("and with the search ended, rows moving ask nothing",
+                link.asked === apart + 5, link.asked - apart);
+            borrower.findsApart = false;
             // A place that never says its search ended, as Programs, Code and Capture don't,
             // ends it by its rows going undrawn: what it found and kept stood for the shell's
             // life, and words typed at a later opening were listed from them unasked, a file
