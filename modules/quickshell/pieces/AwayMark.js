@@ -46,9 +46,15 @@ const OWN = {
 // What a press became, by what the door exited with (the harness's
 // scripts/pi-here.ts): 0 marked him back, 20 marked nothing and said
 // why, and 21 is a machine that keeps no mark, which is offered no press
-// again. Anything else is a fault of ours: 2 is the door asked wrongly,
-// 64 say-back asked wrongly, and the rest a program that couldn't run.
-const KINDS = { 0: "back", 20: "refused", 21: "never" };
+// again. 22 and 23 are refusals a later door tells apart from 20: a
+// mark said since the one it was asked over stands, and nobody is at
+// the keys by the desktop's mark. Each is the door's word until his
+// next press, as 20 is: a mark of the desktop's that its keeper left
+// behind reads as nobody there for good, so the door's own word is to
+// ask again only at a press (XL4N3E, 2026-12-14). Anything else
+// is a fault of ours: 2 is the door asked wrongly, 64 say-back asked
+// wrongly, and the rest a program that couldn't run.
+const KINDS = { 0: "back", 20: "refused", 21: "never", 22: "refused", 23: "refused" };
 
 // What an older door exited with for those two, before they had numbers
 // of their own: 1 and 3. Node itself ends 1 where the door never ran (a
@@ -342,9 +348,9 @@ function closing(from) {
 // (`faulted` above), which only the journal says. A program a signal
 // ended (`signalled`) is a fault whatever else is told of it: it
 // exited with nothing of its own. A press that found no door to ask
-// says so (`doorless`), for the row to forget the door by, and one
-// whose streams bore lines that say nothing says that (`unsaid`), for
-// the journal to tell it from a door that was silent.
+// says so (`doorless`), for the row to forget the door by, and
+// one whose streams bore lines that say nothing says that (`unsaid`),
+// for the journal to tell it from a door that was silent.
 function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);

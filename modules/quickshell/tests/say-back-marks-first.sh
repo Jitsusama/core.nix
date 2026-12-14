@@ -4,7 +4,9 @@
 # mark of someone at the keys stood fresh as it ran: the mark is written
 # before the door is asked, over one long stale and where there was none;
 # the door is asked as the harness's word is, and what it says and exits
-# with pass through; a door that isn't there is never run and is said
+# with pass through; his keys' ask tells the door the time of the mark
+# they were read over, and a door from before it took one is asked again
+# bare; a door that isn't there is never run and is said
 # with the way that works; `--there` only looks, and says nothing; one
 # asked wrongly is refused; and a mark that can't be written is said and
 # the door asked all the same, as it is where no runtime folder is told
@@ -34,7 +36,9 @@ touch -d '2001-01-01' "$before"
 
 # The node stood in: a line for how it was asked and one for the mark as
 # it ran, then the door's line on stderr and its exit, each as the case
-# set them.
+# set them, and as it set them for a door told a mark's time where it
+# set those apart, as a door from before it took one answers. A case
+# that sets a line for stdout has it said there first.
 runs=$(command -v bash)
 printf '#!%s\n' "$runs" > "$work/bin/node"
 cat >> "$work/bin/node" << 'EOF'
@@ -50,14 +54,24 @@ cat >> "$work/bin/node" << 'EOF'
     echo "mark: none"
   fi
 } >> "$LOG"
+if [ -n "${TELLS:-}" ]; then
+  echo "$TELLS"
+fi
+case " $* " in
+*" --marked "*)
+  echo "pi-here: ${SAYS_MARKED:-$SAYS}" >&2
+  exit "${EXITS_MARKED:-$EXITS}"
+  ;;
+*) ;;
+esac
 echo "pi-here: $SAYS" >&2
 exit "$EXITS"
 EOF
 chmod +x "$work/bin/node"
 
 failed=0
-# What a run left: its exit, then what the node logged, then its stderr.
-# Each exit is kept as it is seen, for the help's rows to be held to.
+# What a run left: its exit, then what the node logged, then its stdout
+# and its stderr. Each exit is kept as it is seen, for the help's rows to be held to.
 left() {
   local status=0
   : > "$log"
@@ -66,6 +80,7 @@ left() {
   echo "$status" >> "$work/seen"
   echo "exit $status"
   cat "$log"
+  cat "$work/out"
   cat "$work/err"
 }
 # A case: its name, what its run should have left, and the run's words.
@@ -81,7 +96,9 @@ holds() {
 
 export XDG_RUNTIME_DIR=$work/run SAYS="marked here" EXITS=0
 asked="asked: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON $door back"
-wrongly="say-back needs the door's path and nothing else
+over="$asked --marked 1797139536000"
+wrongly="say-back takes the door's path, with only --there before it or --marked and
+a whole count of milliseconds since 1970 after it, thirteen to fifteen digits
   try  say-back --help"
 absent="say-back: this machine's pi has no door for a press yet ($work/none isn't there): \
 tell a session on this machine you're back"
@@ -117,6 +134,97 @@ SAYS="back takes nothing after it" EXITS=2 holds "a door asked wrongly is passed
 $asked
 mark: fresh
 pi-here: back takes nothing after it" "$door"
+
+# His keys' ask, with no press: the door is told the time of the mark
+# they were read over, and what it says of a mark said since, or of
+# nobody at the keys, passes through as any line and exit of its does.
+# A door from before it took a time ends 2 and is asked again as a
+# press asks it, the line of its 2 dropped: passed on, it stood above
+# the answer that counted, and a door that then said nothing left it
+# the last line the launcher read.
+holds "his keys' ask tells the door the time of the mark they were read over" \
+  "exit 0
+$over
+mark: fresh
+pi-here: marked here" "$door" --marked 1797139536000
+
+# The launcher reads both of the door's streams, and stderr alone is
+# held back for the exit: stdout was no part of any case, so a say-back
+# that dropped it under a mark's time passed them all.
+TELLS="the mark is off" \
+  holds "what a door told a mark's time says on stdout is passed on beside its line" \
+  "exit 0
+$over
+mark: fresh
+the mark is off
+pi-here: marked here" "$door" --marked 1797139536000
+
+SAYS="a mark said since stands" EXITS=22 \
+  holds "a door that finds a mark said since is passed on, its line and its exit" \
+  "exit 22
+$over
+mark: fresh
+pi-here: a mark said since stands" "$door" --marked 1797139536000
+
+SAYS="nobody is at the keys" EXITS=23 \
+  holds "a door that finds nobody at the keys is passed on, its line and its exit" \
+  "exit 23
+$over
+mark: fresh
+pi-here: nobody is at the keys" "$door" --marked 1797139536000
+
+SAYS_MARKED="back takes nothing after it" EXITS_MARKED=2 \
+  holds "a door from before it took a time is asked again bare, and its line of being asked \
+wrongly is never passed on" \
+  "exit 0
+$over
+mark: fresh
+$asked
+mark: fresh
+pi-here: marked here" "$door" --marked 1797139536000
+
+SAYS_MARKED="back takes nothing after it" EXITS_MARKED=2 SAYS="nothing was marked" EXITS=20 \
+  holds "and what that door then answers, asked bare, is what is passed on" \
+  "exit 20
+$over
+mark: fresh
+$asked
+mark: fresh
+pi-here: nothing was marked" "$door" --marked 1797139536000
+
+holds "a time of fifteen digits is the longest the door takes, and is passed to it" \
+  "exit 0
+$asked --marked 123456789012345
+mark: fresh
+pi-here: marked here" "$door" --marked 123456789012345
+holds "--marked with no time is refused" "exit 64
+$wrongly" "$door" --marked
+holds "--marked with a time that is nothing is refused" "exit 64
+$wrongly" "$door" --marked ""
+holds "--marked with a time that isn't digits alone is refused" "exit 64
+$wrongly" "$door" --marked 17971395x6000
+holds "--marked with a time of sixteen digits is refused" "exit 64
+$wrongly" "$door" --marked 1234567890123456
+holds "a time of thirteen digits is the shortest the door takes, and is passed to it" \
+  "exit 0
+$asked --marked 1000000000000
+mark: fresh
+pi-here: marked here" "$door" --marked 1000000000000
+# A count of seconds, which the door ends 2 over, would be read as a door
+# too old to take a time and asked bare.
+SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
+  holds "--marked with a time of twelve digits, a count of seconds among them, is refused" \
+  "exit 64
+$wrongly" "$door" --marked 179713953600
+SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
+  holds "--marked with a count of seconds is refused, the door never asked" "exit 64
+$wrongly" "$door" --marked 1797139536
+holds "--marked before the door is refused" "exit 64
+$wrongly" --marked 1797139536000 "$door"
+holds "--marked with no door is refused" "exit 64
+$wrongly" "" --marked 1797139536000
+holds "--marked and --there together are refused" "exit 64
+$wrongly" --there "$door" --marked 1797139536000
 
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
 holds "a door that isn't there is never run, marks nothing, says the way that works and ends \

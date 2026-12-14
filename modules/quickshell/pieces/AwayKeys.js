@@ -109,6 +109,38 @@ function asks(since, asked, again, now) {
     return since !== asked || (again > 0 && now >= again);
 }
 
+// The door's words for his keys' ask over a mark said at `marked`: a
+// press's own (`words`), then the time of the mark his keys were read
+// over, which the door takes no later mark off by (../say-back.sh).
+// Asked as a press asks, a mark said as he left came off by keys back
+// before it, where the node hadn't yet told the shell of it (a
+// council, 2026-12-14).
+function over(words, marked) {
+    return words.concat(["--marked", String(Math.floor(marked))]);
+}
+
+// Whether what his keys' ask became (AwayMark.js's pressed) lets the
+// same coming back ask again: a door that was gone, a program that
+// failed. Any answer of the door's own is its word for that coming
+// back, nobody at the keys among them: the door's keeper says to ask
+// that again only at his press (AwayMark.js's KINDS).
+function retries(became) {
+    return became.doorless === true || became.kind === "fault";
+}
+
+// From when the same coming back may ask again, its ask at `asked`
+// having been the `tries`th in a row to end so: a minute on, then two,
+// four, and so on to an hour at most. Timed from the ask and not from
+// its end, a tick's ask was asked again two ticks on and not one; and
+// with a minute between each, a door broken for good was started, and
+// the journal told so, at every minute he typed (a council,
+// 2026-12-14).
+const AGAIN_AT_MOST = 60 * MINUTE;
+function leftTo(asked, tries) {
+    const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
+    return asked + Math.min(AGAIN_AT_MOST, doubled);
+}
+
 // Since when his keys have been back in use, where at `now` that says
 // him back over a mark said at `marked`, and 0 where it doesn't. `still`
 // is what the shell keeps of his keys (Stillness.js): "here" with
