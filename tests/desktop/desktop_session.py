@@ -198,14 +198,16 @@ def margin_sets(*wanted: tuple[str, str, str]) -> Callable[[str], bool]:
     """Test what the margin says stands at the top of the screen, as a thing or a letter.
 
     Each one's mark, kind and tone, the corner's things as they read and then what lies as
-    letters. What the margin holds for the launcher alone to say is left out.
+    letters. What the margin holds for the launcher alone to say is left out, and so is a
+    thing it hasn't drawn, one still waiting for the keys to rest or standing behind another
+    of the same picture: it says where each drawn one is, and nowhere for those.
     """
 
     def sets(rest: str) -> bool:
         stood = [
             (thing["mark"], thing["kind"], thing["tone"])
             for thing in json.loads(rest)
-            if thing["as"] != ""
+            if thing["as"] == "letter" or (thing["as"] == "thing" and thing["at"] is not None)
         ]
         return stood == list(wanted)
 
@@ -233,6 +235,28 @@ def margin_forgets(mark: str) -> Callable[[str], bool]:
         return all(thing["mark"] != mark for thing in json.loads(rest))
 
     return forgets
+
+
+def ledge_holds(letters: int, puppy: str | None) -> Callable[[str], bool]:
+    """Test the cat's report says this many letters lie whole beside her, and the puppy so.
+
+    As many as the margin asks for, so a row gone down as she changes windows, which the
+    margin still counts, is never taken for one that went because nothing is for him. The
+    puppy is the theme's name for the drawing it stands in, or None for no puppy. Read
+    from what follows "sits cat ": the screen's name, what the cat says of itself, then the
+    column it's over.
+    """
+
+    def holds(rest: str) -> bool:
+        _, _, said = rest.partition(" ")
+        at, _, _ = said.rpartition(" over ")
+        if not at.startswith("{"):
+            return False
+        ledge = json.loads(at)["ledge"]
+        lies = ledge["asked"] == letters and ledge["letters"] == letters
+        return lies and (ledge["puppy"] or {}).get("pose") == puppy
+
+    return holds
 
 
 def changed_where(before: bytes, now: bytes) -> str:

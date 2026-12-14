@@ -175,7 +175,13 @@ Item {
         Qt.callLater(ledge.settle);
     }
 
-    onAskedChanged: later()
+    // Her report says how many the margin asks for, so it's said again as
+    // that changes though nothing drawn does: a row already down, for her
+    // being off her seat, has nothing to take down for the last one read.
+    onAskedChanged: {
+        later();
+        changed();
+    }
     onDutyChanged: later()
     onHomeChanged: later()
     onDoingChanged: later()

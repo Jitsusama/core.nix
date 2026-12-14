@@ -28,6 +28,7 @@ from desktop_session import (
     NOTICES,
     for_you_lit,
     for_you_read,
+    ledge_holds,
     margin_forgets,
     margin_sets,
     margin_spares,
@@ -482,6 +483,8 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     since = desktop.mark()
     for_you_lit(desktop, "Paula")
     desktop.reported("sets margin ", margin_sets(("forYou", "wants", "strong")), since)
+    # Shot once the cat has laid it, on the floor of this empty workspace.
+    desktop.reported("sits cat ", ledge_holds(1, None), since)
     desktop.shoot("margin-for-you")
     for_you_read(desktop)
 
@@ -743,20 +746,6 @@ def test_whats_playing_is_held_for_the_launcher_and_a_media_key_shows_what_it_is
     desktop.as_account("systemctl --user stop player")
 
 
-def lying(letters: int) -> Callable[[str], bool]:
-    """Give whether the cat's report says this many letters lie whole beside her, no puppy up."""
-
-    def lie(rest: str) -> bool:
-        _, _, said = rest.partition(" ")
-        at, _, _ = said.rpartition(" over ")
-        if not at.startswith("{"):
-            return False
-        ledge = json.loads(at)["ledge"]
-        return ledge["letters"] == letters and ledge["puppy"] is None
-
-    return lie
-
-
 def test_something_for_joel_lies_as_a_letter_beside_the_cat(desktop: Desktop) -> None:
     """Something for Joel lies as a letter beside the cat on his window's edge, and goes read.
 
@@ -769,10 +758,10 @@ def test_something_for_joel_lies_as_a_letter_beside_the_cat(desktop: Desktop) ->
     try:
         since = desktop.mark()
         for_you_lit(desktop, "Lena")
-        desktop.reported("sits cat ", lying(1), since)
+        desktop.reported("sits cat ", ledge_holds(1, None), since)
         since = desktop.mark()
         for_you_read(desktop)
-        desktop.reported("sits cat ", lying(0), since)
+        desktop.reported("sits cat ", ledge_holds(0, None), since)
     finally:
         desktop.close(under)
 
@@ -807,8 +796,10 @@ def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Deskt
         # Notices show again, so one put away unread is something for him beside the camera.
         desktop.as_account("qs ipc call quiet toggle")
         for scale in JOELS_SCALES:
+            laid = desktop.mark()
             desktop.as_account(f"niri msg output winit scale {scale}")
             for_you_lit(desktop, f"Beside at {scale}")
+            desktop.reported("sits cat ", ledge_holds(1, None), laid)
             desktop.shoot(f"margin-for-you-beside-a-camera-at-{scale.replace('.', '-')}")
             for_you_read(desktop, "camera")
     finally:

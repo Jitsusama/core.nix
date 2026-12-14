@@ -31,6 +31,7 @@ from desktop_session import (
     drawn_held_still,
     kept,
     laid_out,
+    ledge_holds,
     retry,
 )
 
@@ -1081,7 +1082,11 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     session at For You's own level (Joel, 2026-11-25 21:52: "it also makes no sense for
     the agents to be top level"). Its Return steps in to the session, selected under its
     cell's heading, which says where it stands in the agents daemon's own words, and the
-    session's Return steps into what it asks, whose first goes to its window.
+    session's Return steps into what it asks, whose first goes to its window. With the
+    launcher shut, what it asks lies as a letter beside the cat on the window he's in, and the
+    puppy stands with its forepaws on it for as long as the session waits on his answer
+    (Joel, 2026-12-14: "i need to have some indication that something needs me and the
+    importance of that something").
     """
     machine = desktop.machine
     desktop.pi_session()
@@ -1094,8 +1099,27 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     )
     since = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
     question = {"kind": "question", "since": since, "said": "Which way?"}
+    asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
+        desktop.reported("sits cat ", ledge_holds(1, "puppyPawsUp"), asked)
+        stood = desktop.mark()
+        if desktop.values["shots"]:
+            # The cat goes to its seat anew at each scale and the row comes up beside it
+            # again, so each shot waits for the puppy to stand, then for all of it to rest.
+            # Back at 1 however a shot ends, as shoots_now_at_joels_scales says why.
+            try:
+                for scale in JOELS_SCALES:
+                    scaled = desktop.mark()
+                    desktop.as_account(f"niri msg output winit scale {scale}")
+                    desktop.reported("sits cat ", ledge_holds(1, "puppyPawsUp"), scaled)
+                    desktop.shoot(
+                        f"ledge-puppy-on-duty-at-{scale.replace('.', '-')}",
+                        dt.timedelta(seconds=30),
+                    )
+            finally:
+                desktop.as_account("niri msg output winit scale 1")
+            stood = desktop.mark()
         desktop.as_account("qs ipc call launcher collection on")
         desktop.launcher_ready()
         desktop.launcher_until(
@@ -1147,6 +1171,8 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+    # Nobody waits any more, so the puppy bows and goes, and its letter with it.
+    desktop.reported("sits cat ", ledge_holds(0, None), stood)
 
 
 def answered_in_place(desktop: Desktop, since: str) -> None:
