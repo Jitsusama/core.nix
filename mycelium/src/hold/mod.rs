@@ -550,6 +550,8 @@ mod record_tests;
 
 #[cfg(test)]
 mod tests {
+    mod kit_followed;
+
     use super::*;
     use notify::event::{AccessKind, AccessMode, CreateKind, EventKind, ModifyKind};
 
