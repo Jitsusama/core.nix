@@ -294,9 +294,12 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   answers are the shell's to do and carry neither. Close says what stays as
   `leaves`, whom it names as `askedAs`, and whether it is `costly`.
 
-Go To is one act wherever the cell runs. The shell does it: the cell's own
-window where it has one on this desk; else the ostiole last focused shows
-it (`ostiole show ADDRESS --to PID`); else a new ostiole opens on it.
+Go To is one act wherever the cell runs, and the shell does it. It ends in
+the cell's own window where one is open on this desk, raised; else in the
+ostiole he used last, where one is open and answers (`ostiole --to PID
+ADDRESS`); else, where this desk holds the cell (its hold here, or a pi
+host's viewer), in its own window, opened as before; and only a cell that
+runs on another machine opens a new ostiole, in place of its bare join.
 
 ### The Standings
 
@@ -957,10 +960,19 @@ finds itself doing one of those asks for the row instead.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.
-- **Go To** tries three things in order and does the first that holds: the
-  cell's own window on this desk is raised; the ostiole last focused shows
-  the cell (`ostiole show ADDRESS --to PID`: 0 shown, 77 refused, 69
-  none); a new ostiole opens on it.
+- **Go To** ends in the first of four windows that holds. (1) The cell's
+  own window, where one is open on this desk, is raised. (2) Else the
+  ostiole he used last shows the cell and is raised: the open ones are the
+  files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
+  ADDRESS» with `-` for none; the one whose window the desk says was used
+  last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
+  answered, 64 asked wrongly), and one already on the cell is raised
+  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  host's viewer), its own window opens as before, which the next Go To
+  raises by (1). (4) Only a cell that runs on another machine opens a new
+  ostiole, or its bare join where no Ostiole is installed. A press the
+  ostiole is asked for went; what (3) or (4) then can't open is told as it
+  comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

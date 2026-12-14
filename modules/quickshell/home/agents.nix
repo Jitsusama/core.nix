@@ -4,6 +4,8 @@
   "AgentSources.qml"
   "Away.qml"
   "GivingBack.js"
+  # Which ostiole a Go To turns to a cell, read by Sessions.qml.
+  "Ostioles.js"
   "PiSource.qml"
   "PiSource.js"
   "Reopening.js"

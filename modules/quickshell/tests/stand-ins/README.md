@@ -9,7 +9,8 @@ walks the launcher somewhere by itself, one that holds a row of its own
 becoming until it's asked to let it go, the words that join a session
 another machine holds with the shell that hears how they ended, and a
 program named as the portal is, or by a longer name that begins and ends with
-the portal's, running, and what the shell keeps of Joel's keys for the Marked
-Away piece, with a weighing a case can say finds the machine slept.
+the portal's, running, the Ostiole's own program asked to turn a window to a
+cell, and what the shell keeps of Joel's keys for the Marked Away piece, with
+a weighing a case can say finds the machine slept.
 Each script opens saying what it stands in for, and the checks that take them
 are in `../../checks/`, in the file of the place each serves.

@@ -1572,9 +1572,7 @@ Provider {
     // (Sessions.wakeToGo), with the why it was told where it didn't (refusedGoing), or null for
     // nobody here: the void and a network have no window to go to. `quiet`, the void's line's
     // thread asking, keeps a refusal off the launcher's foot and the launcher shut, and the
-    // thread says `said`, the why without the name, on its own foot (TalkLine's goFollowed);
-    // and a session on another machine with no window here opens in the portal rather than
-    // by a bare join (Sessions.portalOn).
+    // thread says `said`, the why without the name, on its own foot (TalkLine's goFollowed).
     function goToFor(said, quiet) {
         const address = TalkTo.goesTo(said, {
             isVoid: address => provider.isVoid(address),
@@ -1595,7 +1593,7 @@ Provider {
             // says of it before the press (TalkLine's followsSaid): another
             // parked one that only goes by its address isn't the one asked.
             went = Sessions.wakeToGo(Sessions.parked.includes(session) ? session : null,
-                sessionAt(session.address) ?? session, quiet === true);
+                sessionAt(session.address) ?? session);
         } finally {
             provider.refusalQuiet = false;
         }

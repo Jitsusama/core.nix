@@ -589,6 +589,66 @@ in
       touch $out
     '';
 
+  # Go To ends in the cell's own window, else in the ostiole Joel used last,
+  # else in the window it opened before, a new ostiole for a cell on another
+  # machine (modules/quickshell/tests/sessions-go-to-ostiole.qml), with the
+  # node and niri stood in and a program standing in for the Ostiole's own.
+  go-to-ends-in-the-ostiole-used-last =
+    let
+      inherit (reopenStandIns)
+        niri
+        options
+        quiet
+        notices
+        waiting
+        report
+        ;
+      # What the Ostiole's entry runs, asked to turn a window to a cell: it
+      # ends as the cell's name says a window answered.
+      ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "go-to-ends-in-the-ostiole-used-last" { } ''
+      export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
+      ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
+      ${copied [
+        "Daemon.qml"
+        "PiSource.qml"
+        "Sessions.qml"
+      ]}
+      cp ${waiting} WaitingOnYou.qml
+      cp ${report} Report.qml
+      cp ${../tests/sessions-go-to-ostiole.qml} shell.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${niri} Niri.qml
+      cp ${options} Options.qml
+      cp ${quiet} Quiet.qml
+      cp ${away} Away.qml
+      cp ${notices} Notices.qml
+      export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+      # Two ostioles that run, each saying its terminal and its cell, the
+      # second on none yet and the one used last; and what is no ostiole's
+      # file beside them: a line of another shape, a link to the second's,
+      # which read would give its terminal two, a pipe, which read would
+      # never end, and a name that is no process's, which read would put an
+      # ostiole in the window used after both.
+      open=$XDG_RUNTIME_DIR/portal/open
+      mkdir -p $open
+      echo "500 LATELY" > $open/9001
+      echo "600 -" > $open/9002
+      echo "a line of no ostiole" > $open/9003
+      ln -s 9002 $open/9004
+      mkfifo $open/9005
+      echo "700 LATELY" > $open/notes
+      export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
+
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with
   # niri and the decider stood in.
