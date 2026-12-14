@@ -412,3 +412,90 @@ fn a_refusal_for_a_ledger_unread_names_no_tree_of_another_accounts() {
     assert_eq!(said.len(), 1, "said once a run: {said:?}");
     assert!(said[0].starts_with(&opens), "by the folder asked: {said:?}");
 }
+
+/// Where a run tern asks in the folder outside every tree of
+/// `machine` stands, judged over `trees`.
+fn outside(machine: &Machine, trees: &Trees) -> Result<Ground, String> {
+    let (folder, shares) = (&machine.outside, Some(&machine.places));
+    ground("skiff", folder, "tern", trees, shares).map(|footing| footing.ground)
+}
+
+// A folder not there yet is no fault: no tree was cut, no session
+// worked a quest, and a machine told the folder that day says
+// nothing of them.
+#[test]
+fn folders_not_there_yet_are_no_fault_and_nothing_is_said() {
+    let machine = Machine::new();
+    let harness = machine.outside.join("worker").join("harness");
+    fs::create_dir_all(&harness).expect("the folder told");
+    let trees = found(&harness);
+    let before = crate::lines::said().len();
+    let plain = Ok(Ground::Plain(machine.outside.clone()));
+    assert_eq!(
+        outside(&machine, &trees),
+        plain,
+        "a run outside every tree is judged as in no work tree"
+    );
+    // Records taken away since read as ones no tree was cut for yet.
+    let (harness, apart) = a_workers_harness(&machine);
+    assert!(judged(&machine, &trees, &apart).is_err(), "recorded, held");
+    fs::remove_dir_all(harness.join("work/cut")).expect("taken away");
+    let quiet = plain_saying(&machine, &trees, &apart, "skiff's node");
+    assert!(quiet.is_empty(), "nothing is said of any: {quiet:?}");
+    let said = crate::lines::said().split_off(before);
+    assert!(said.is_empty(), "nor of a folder not there yet: {said:?}");
+}
+
+// A name above the three that is no folder leaves none of them
+// there, which the node said of the folder it was told as it was
+// made: a judging says no more of it.
+#[test]
+fn a_folder_told_that_is_a_file_is_judged_as_none_there_and_nothing_is_said() {
+    let machine = Machine::new();
+    let harness = machine.outside.join("worker").join("harness");
+    fs::create_dir_all(machine.outside.join("worker")).expect("the folder above it");
+    fs::write(&harness, "no folder").expect("a file at the folder told");
+    let trees = found(&harness);
+    let before = crate::lines::said().len();
+    assert_eq!(
+        outside(&machine, &trees),
+        Ok(Ground::Plain(machine.outside.clone())),
+        "a run is judged as in no work tree"
+    );
+    let said = crate::lines::said().split_off(before);
+    assert!(said.is_empty(), "and the judging says nothing: {said:?}");
+}
+
+// A root pointed at folders of another account's would else make
+// each a work tree no session holds, and refuse every run there.
+// This case alone holds that the two owners are compared, since a
+// root laid as a link is opened nowhere. It holds nothing where the
+// test runs as the account that owns the kernel's folder, and is
+// not built on a Mac.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_root_makes_a_tree_only_of_a_folder_the_roots_own_account_owns() {
+    let machine = Machine::new();
+    let (harness, _) = a_workers_harness(&machine);
+    let owner = |path: &str| fs::metadata(path).expect("read").uid();
+    // The kernel's folder of processes is its own account's, and
+    // this process's folder in it the test's.
+    let (root, own) = ("/proc", format!("/proc/{}", std::process::id()));
+    if owner(root) == owner(&own) {
+        return;
+    }
+    let mut trees = found(&harness);
+    trees.root = PathBuf::from(root);
+    let met = ground(
+        "skiff",
+        Path::new(&own),
+        "tern",
+        &trees,
+        Some(&machine.places),
+    );
+    assert_eq!(
+        met.map(|footing| footing.ground),
+        Ok(Ground::Plain(PathBuf::from(&own))),
+        "a folder under the root that another account owns is no tree"
+    );
+}

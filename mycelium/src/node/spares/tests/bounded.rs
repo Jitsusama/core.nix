@@ -645,3 +645,84 @@ fn a_record_of_the_nodes_own_unread_is_said_in_the_log_once() {
         "the node's own record unread is said once, by its name"
     );
 }
+
+// The node's own records are its own account's word wherever they
+// lie: read whatever the mode of their folder, however many sessions
+// one names.
+#[test]
+fn the_nodes_own_records_are_read_whatever_their_folders_mode_and_however_many_they_name() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let machine = Machine::new();
+    let many = sessions(65);
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    machine.cut("many", &many);
+    for session in &many {
+        machine.works(session, SHARED);
+    }
+    let anyones = fs::Permissions::from_mode(0o777);
+    fs::set_permissions(&machine.trees.records, anyones).expect("opened to anyone");
+    assert_eq!(
+        machine.ground(&machine.tree("many"), "tern"),
+        Ok(Ground::Shared {
+            folder: machine.tree("many"),
+            quests: vec![SHARED.to_owned()],
+        }),
+        "a tree its 65 holders all work a shared quest in is spared"
+    );
+}
+
+// Pi's record of a session is another account's too, and is read no
+// further than a record of a work tree is.
+#[test]
+fn pis_record_of_a_session_is_read_no_further_than_the_bound() {
+    let machine = Machine::new();
+    let (harness, apart) = a_workers_harness(&machine);
+    works(&harness, "s-apart", OTHER);
+    let record = harness.join("quest-workflow/sessions/s-apart.json");
+    let says = fs::read_to_string(&record).expect("read");
+    let padded = |bytes: usize| format!("{says}{}", " ".repeat(bytes - says.len()));
+    fs::write(&record, padded(1 << 20)).expect("written");
+    let trees = found(&harness);
+    let read = judged(&machine, &trees, &apart);
+    let quested = |why: &String| why.ends_with(", none of which is shared with tern");
+    assert!(
+        read.as_ref().is_err_and(quested),
+        "one of the very bound is read, so its quest refuses: {read:?}"
+    );
+    fs::write(&record, padded((1 << 20) + 1)).expect("written");
+    let long = judged(&machine, &trees, &apart);
+    let unquested = |why: &String| why.ends_with(", where pi keeps no quest for s-apart");
+    assert!(
+        long.as_ref().is_err_and(unquested),
+        "and one a byte past it names no quest: {long:?}"
+    );
+}
+
+// A record that says it holds more than the most is not read, so
+// however many lie there cost none of what the records of a folder
+// may hold together.
+#[test]
+fn records_that_say_they_are_long_count_nothing_toward_what_is_read_together() {
+    let machine = Machine::new();
+    let (harness, apart) = a_workers_harness(&machine);
+    works(&harness, "s-apart", OTHER);
+    for one in 0..17 {
+        let long = harness.join(format!("work/cut/long-{one:02}.json"));
+        let long = fs::File::create(long).expect("made");
+        long.set_len((1 << 20) + 1)
+            .expect("a byte past the most a record holds");
+    }
+    let before = crate::lines::said().len();
+    let trees = found(&harness);
+    let read = judged(&machine, &trees, &apart);
+    let quested = |why: &String| why.ends_with(", none of which is shared with tern");
+    assert!(
+        read.as_ref().is_err_and(quested),
+        "the record beside seventeen long ones is read, none having cost a read: {read:?}"
+    );
+    assert_eq!(
+        said_since(before, "reads no record"),
+        Vec::<String>::new(),
+        "and the folder is said past no bound"
+    );
+}
