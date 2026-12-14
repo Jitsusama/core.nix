@@ -103,7 +103,8 @@
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
   fifty, a lens shows twelve and its fold, a fold's place and a
   search list fifty, a search finding a closed orchestrator by its name as it
-  rests, after a cell found as well and never beside its own cell found too, and a
+  rests, after a cell found as well and never beside its own cell listed too, counting
+  as many found however many rows are asked for, and a
   cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files named for their day, the last thirty-two by name and
@@ -138,11 +139,12 @@
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
   while it stands as it would wanting nothing, but where it is stuck or out of
   reach; a talk of his still on its way says
-  how far it has come first on its cell's row and in its drawer, an ended cell that
+  how far it has come ahead of how its cell stands on its row and first in its
+  drawer, an ended cell that
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
   count out at none, a cell in line says its place where another says it is
-  moving, one past four-fifths of its context says how full first, and the
+  moving, one at or past four-fifths of its context says how full first, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

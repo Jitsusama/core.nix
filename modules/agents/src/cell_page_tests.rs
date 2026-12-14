@@ -156,6 +156,15 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
     let inputs = contract::inputs_but(|realm| {
         realm["session"]["s-reef02"]["started_by"] = json!("reef02");
         realm["session"]["s-nets01"]["presence"]["orchestratedBy"] = json!("nets01");
+        for (session, started, leads) in [
+            ("s-lamp02", "joel", "TIDE01"),
+            ("s-chan01", "not an address", "TIDE01"),
+            ("s-kelp01", "", "TIDE01"),
+            ("s-hlog01", "", "Joel"),
+        ] {
+            realm["session"][session]["started_by"] = json!(started);
+            realm["session"][session]["presence"]["orchestratedBy"] = json!(leads);
+        }
     });
     let by = |address: &str| {
         let page = contract::made_of(&inputs, &format!("cell/{address}"), &[]);
@@ -165,6 +174,27 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
         (by("REEF02"), by("NETS01")),
         (json!("Tide Tables"), json!("\u{2026}")),
         "no cell starts itself: its own address is passed over, in any case"
+    );
+    assert_eq!(
+        (by("LAMP02"), by("CHAN01"), by("KELP01"), by("HLOG01")),
+        (
+            json!("you"),
+            json!("Tide Tables"),
+            json!("Tide Tables"),
+            json!("\u{2026}")
+        ),
+        "the record's word over its orchestrator; a word of no address's shape gives way to \
+         it; and a presence, the session's own writing, can't say he started it"
+    );
+}
+
+#[test]
+fn a_pages_headline_says_what_its_cells_row_does_how_full_first() {
+    let head = contract::made("cell/KELP01", &[])["head:cell/KELP01"]["head"]["said"].clone();
+    assert_eq!(
+        head,
+        json!("84% full \u{b7} answered \u{b7} quiet"),
+        "the words its row says at its right wherever it is listed, in their order"
     );
 }
 
