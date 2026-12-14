@@ -41,7 +41,10 @@ function wanting(sessions) {
 // one of a session neither here nor to reopen (`lone`, a function of the
 // notice: ForYouCells.js's) counts, since Desktop then lists it
 // (Lately.js's ours); one of a session to reopen is that to-do, counted
-// once.
+// once. One kept to the history alone (`level`), as a sender Joel muted
+// is, counts for nothing however urgent it says it is: counted, it
+// would lie as a letter through his typing, the one thing its level is
+// set to stop.
 function held(sources) {
     const given = sources ?? {};
     const each = name => Array.isArray(given[name]) ? given[name] : [];
@@ -54,7 +57,7 @@ function held(sources) {
         given: each("given"),
         reopen: each("toReopen").length > 0 ? [each("toReopen")] : [],
         notices: each("notices").filter(one => one?.urgency === "critical"
-            && one.read !== true && !one.waits
+            && one.read !== true && !one.waits && one.level !== "history"
             && !shown.includes(String(one.id))
             && (one.app !== "pi" || one.held === true && lone(one))),
         joined: each("joined")

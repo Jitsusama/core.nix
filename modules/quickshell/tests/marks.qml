@@ -186,13 +186,16 @@ QtObject {
             shows(Marks.settled(Marks.settled(nothing, [rung], false), [eased], false)),
             [[], [], 1, false]);
         // Where no letter can lie, what can't wait stands in the corner as
-        // one letter, however many press; what can wait stands nowhere.
+        // one letter, however many press; what can wait stands nowhere, and
+        // the corner's letter goes once one can lie again.
         const inCorner = fact("post", "thing", { drawn: "letter", now: true });
+        const posted = Marks.settled(nothing, [urgent, rung], false, inCorner);
         expect("where no letter can lie, what presses stands in the corner as one thing",
-            [shows(Marks.settled(nothing, [urgent, rung], false, inCorner)),
-                shows(Marks.settled(nothing, [asks], true, inCorner)),
-                shows(Marks.settled(nothing, [urgent], false, null))],
-            [[["post"], [], 2, false], [[], [], 2, true], [[], [], 1, false]]);
+            [shows(posted), shows(Marks.settled(nothing, [asks], true, inCorner)),
+                shows(Marks.settled(nothing, [urgent], false, null)),
+                shows(Marks.settled(posted, [urgent, rung], false, null))],
+            [[["post"], [], 2, false], [[], [], 2, true], [[], [], 1, false],
+                [[], ["post"], 2, false]]);
         const low = fact("low", "thing");
         const up = Marks.settled(nothing, [low], true);
         const again = Marks.settled(up, [low], false);
@@ -370,6 +373,8 @@ QtObject {
             // gone is its card, which a critical one keeps up till Joel acts.
             ["a critical notice of pi's counts only as joined",
                 { notices: [Object.assign({ app: "pi" }, critical)] }, none],
+            ["nor does one of a sender kept to the history, however urgent it says it is",
+                { notices: [Object.assign({ level: "history" }, critical)] }, none],
             // Where the machine draws no card it never had one (`held`),
             // and Desktop lists one of a session gone, so it counts there;
             // one of a session here or to reopen is that session's still.
