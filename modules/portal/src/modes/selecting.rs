@@ -632,18 +632,21 @@ mod tests {
             letter('i'),
             key(KeyCode::Enter, NONE),
         ] {
-            let mut modes = normal();
+            let (mut modes, old) = (normal(), Instant::now());
+            // Another word of the line's was read long before.
+            modes.note = Some(vec!["Gate on a Room ended".to_owned()]);
+            modes.drawn(old);
+            let now = old + Duration::from_secs(9);
             pressed(&mut modes, &[letter('v')]);
             modes.unselected();
-            // No frame has drawn the line's word yet.
-            let did = modes.take(&typed, quiet, Instant::now());
+            // No frame has drawn the line's word of this yet.
+            let did = modes.take(&typed, quiet, now);
             assert_eq!(did, [], "{typed:?} with the word undrawn");
             assert_eq!(modes.mode, Mode::Normal, "{typed:?} got the keys");
             assert_eq!(noted(&modes), changed, "{typed:?}, word undrawn");
             // Nor has he read it in the half second after one has.
-            let drawn = Instant::now();
-            modes.drawn(drawn);
-            let soon = drawn + Duration::from_millis(500);
+            modes.drawn(now);
+            let (drawn, soon) = (now, now + Duration::from_millis(500));
             assert_eq!(modes.take(&typed, quiet, soon), [], "{typed:?} soon");
             assert_eq!(noted(&modes), changed, "{typed:?} soon after");
             // Past that the key is pressed for what it does.
