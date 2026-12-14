@@ -90,7 +90,9 @@ rule "every test under tests/package" env -u PI_HOST_WORKERS \
 rule "the load check" pnpm load-check
 
 if ((${#failed[@]} > 0)); then
-  echo "merged-rules: FAILED: $(listed "${failed[@]}")"
+  ran=$(listed "${failed[@]}")
+  echo "merged-rules: FAILED: $ran"
   exit 1
 fi
-echo "merged-rules: passed: $(listed "${passed[@]}")"
+ran=$(listed "${passed[@]}")
+echo "merged-rules: passed: $ran"

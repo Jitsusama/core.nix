@@ -39,12 +39,11 @@
 # reader of a gate's pass takes for one. It ends 96, weighing
 # nothing, where the two both moved a path of the package, where git
 # makes no one tree of them or one holding a path of the package as
-# neither left it, where main holds the package as the head left it,
-# which the head's own run speaks for, and where main holds no such
-# rules. What it doesn't weigh: the tests a change on one side
-# reaches through a file the other moved. Like every run it empties
-# ./out first, so it is laid in a folder of its own, never the one
-# that holds the head's pass.
+# neither left it, where main holds the package as the head left it
+# (the head's own run speaks for that), and where main holds no such
+# rules. It doesn't weigh the tests a change on one side reaches
+# through a file the other moved. Like every run it empties ./out
+# first, so it is laid in a folder apart from the head's pass.
 #
 # The gate that runs is main's, laid out apart from the checkout once
 # the install is done, never the head's own: a head that rewrote the
@@ -346,7 +345,8 @@ if [[ -n $MERGED ]]; then
     ended 96
   }
   was=$(package_tree "$parted") || was=
-  [[ $(package_tree "$main") != "$was" ]] || {
+  theirs=$(package_tree "$main") || theirs=
+  [[ $theirs != "$was" ]] || {
     say "stopped: origin's main $main holds the package as the head left it, so nothing was made of two: the head's own run, told no MERGED, is the one to ask"
     ended 96
   }
@@ -356,13 +356,14 @@ if [[ -n $MERGED ]]; then
     bare diff --name-only -z --no-renames "$1" "$2" -- "${PACKAGE:-.}" > "$3.unsorted" 2>> ../out/clone.log &&
       LC_ALL=C sort -z "$3.unsorted" > "$3" 2>> ../out/clone.log
   }
-  # The paths the lists `$1` and `$2` share, into `$3`, counted in
-  # `shared` and the first of them said in `such`, on one line: a
-  # name is the tree's to choose, and its newline would open a line.
+  # The paths lists `$1` and `$2` share, into `$3`: `shared` counts them
+  # and `such` is the first, on one line whatever its name holds.
   alike() {
     LC_ALL=C comm -z -12 "$1" "$2" > "$3" 2>> ../out/clone.log || return
-    shared=$(tr -cd '\0' < "$3" | wc -c) || return
-    such=$(head -z -n 1 "$3" | tr -d '\0' | tr '\n\t' '  ' | plain | cut -c1-160)
+    mapfile -d '' -t paths < "$3" || return
+    shared=${#paths[@]}
+    such=$(plain <<< "${paths[0]-}") || return
+    such=${such//[$'\n\t']/ }
   }
   unread() {
     say "stopped: what origin's main $main and the head each moved of the package couldn't be read, out/clone.log may say why, so nothing was weighed"
@@ -370,7 +371,7 @@ if [[ -n $MERGED ]]; then
   }
   { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
   [[ $shared == 0 ]] || {
-    say "stopped: origin's main $main and the head both moved $shared path(s) of the package since the head left main at $parted, such as $such, and the rules alone don't speak for a file two changes made: the head is made again on main and run whole"
+    say "stopped: origin's main $main and the head both moved $shared path(s) of the package since the head left main at $parted, such as ${such:0:160}, and the rules alone don't speak for a file two changes made: the head is made again on main and run whole"
     ended 96
   }
   made=$(bare merge-tree --write-tree "$main" HEAD 2>> ../out/clone.log)
@@ -387,7 +388,7 @@ if [[ -n $MERGED ]]; then
   made=${made%%$'\n'*}
   { differ "$main" "$made" "$T/of-main" && differ "$HEAD_SHA" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
   [[ $shared == 0 ]] || {
-    say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as $such, as where one moved a file over the package's edge and the other wrote to it: the head is made again on main and run whole"
+    say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as ${such:0:160}, as where one moved a file over the package's edge and the other wrote to it: the head is made again on main and run whole"
     ended 96
   }
   # A commit of the run's own, signed by nobody and pushed nowhere:
@@ -460,7 +461,8 @@ laid=$(gate_sum)
 say "gate ${from}'s own, laid apart from the checkout, sum $laid"
 # The rules a merged run starts are the copy git names in its line,
 # so one cut short as it was laid runs nothing.
-[[ -z $MERGED || $(git hash-object --no-filters "$gate/merged-rules.sh" 2>> ../out/clone.log) == "$ruled_by" ]] || {
+[[ -z $MERGED ]] || laid_rules=$(git hash-object --no-filters "$gate/merged-rules.sh" 2>> ../out/clone.log) || laid_rules=
+[[ -z $MERGED || ${laid_rules-} == "$ruled_by" ]] || {
   say "stopped: main's ${from}'s rules weren't laid as main holds them, which git names $ruled_by, out/clone.log may say why"
   ended 96
 }
@@ -564,12 +566,18 @@ if [[ -n $MERGED ]]; then
   began=$(clock)
   (cd "./$PACKAGE" && bash "$gate/merged-rules.sh") > ../out/rules.log 2>&1
   worst=$?
-  say "part rules rc=$worst began $began ended $(clock)"
+  ending=$(clock)
+  say "part rules rc=$worst began $began ended $ending"
   after=$(gate_sum)
-  grep -E "^merged-rules: " ../out/rules.log | tail -n 40 | plain | cut -c1-300 >> "$R"
-  say "tree $judging main $main load $(cut -d' ' -f1-3 /proc/loadavg 2> /dev/null)"
+  awk '/^merged-rules: /{said[n++]=substr($0,1,300)} END{for(i=(n>40?n-40:0);i<n;i++)print said[i]}' ../out/rules.log > "$T/said"
+  plain < "$T/said" >> "$R"
+  load=$(cut -d' ' -f1-3 /proc/loadavg 2> /dev/null) || load=
+  say "tree $judging main $main load $load"
   [[ -z $PACKAGE ]] || say "package $PACKAGE, whose tree $judging is in what git makes of the two, $made"
-  say "left $(git status --short | wc -l) changed files in the clone at $(git rev-parse HEAD)"
+  git status --short > "$T/dirty" 2>> ../out/clone.log
+  dirty=$(wc -l < "$T/dirty") || dirty=
+  stood=$(git rev-parse HEAD) || stood=
+  say "left $dirty changed files in the clone at $stood"
   if [[ $after != "$laid" ]]; then
     say "gate CHANGED while the rules ran, from sum $laid to $after, so what judged wasn't main's alone"
     worst=97
@@ -579,9 +587,8 @@ if [[ -n $MERGED ]]; then
     worst=90
   fi
   if [[ $worst == 0 ]]; then
-    # Written under a name of its own and moved over the line's (-T:
-    # into no folder), so a link the tree's code laid there since is
-    # replaced, to a file or a folder, and never written through.
+    # Moved over the line's name from one of its own (-T: into no folder),
+    # so a link the tree's code laid there is replaced, not written through.
     new=$(mktemp ../out/merged.XXXXXX) || new=
     if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
       say "merged-${HEAD_SHA:0:8}.log: head $HEAD_SHA main $main merged $judging rules $ruled_by"
