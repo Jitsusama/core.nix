@@ -481,17 +481,21 @@ fn anew(history: &History) -> Result<(), String> {
 
 /// How far into `file`, `length` bytes long, was read before: nothing
 /// where the last line read no longer opens, where it began, as it did
-/// then, as in a file cut short or written anew, or is kept as
-/// beginning past the file's end, which is no place to seek.
+/// then, as in a file cut short or written anew; where how it opened
+/// isn't kept, which is all a file is known by; or where it is kept
+/// as beginning past the file's end. No place past the end is sought:
+/// most read nothing there and began the file again all the same, but
+/// one past what a seek takes failed the pass, and every pass after.
 fn read_to(history: &History, file: &mut std::fs::File, length: u64) -> std::io::Result<u64> {
     let kept = |key: &str| {
         history
             .meta(key)
             .and_then(|value| value.parse::<u64>().ok())
     };
-    let opening = history.meta(LINE).unwrap_or_default();
     let within = |place: &u64| *place <= length;
-    let (Some(read), Some(at)) = (kept(READ).filter(within), kept(LINE_AT).filter(within)) else {
+    let places = (kept(READ).filter(within), kept(LINE_AT).filter(within));
+    let opening = history.meta(LINE).filter(|kept| !kept.is_empty());
+    let ((Some(read), Some(at)), Some(opening)) = (places, opening) else {
         return Ok(0);
     };
     let mut there = vec![0; opening.len() / 2];
