@@ -254,15 +254,17 @@ QtObject {
             "Home \u203a Speed Test, ready for Return; the words given were not kept");
         // Where his own Ask doesn't wait on it, an act is not offered, shut
         // or open, and the walk is told the call that works, as every
-        // refusal of a walk ends.
+        // refusal of a walk ends. Neither half says his Return alone does
+        // it or that he is the one asked: a terminal's do asks whoever
+        // types there, and does it told --yes (HBZALA, 2026-12-14).
         const unasked = Reached.offeredUnasked("Home \u203a Speed Test");
         expect("an act his Ask didn't ask for names its act and why it wasn't offered",
             unasked.split(" \u00b7 ")[0],
-            "Home \u203a Speed Test: it is done only at his own Return on its row, "
-                + "so it wasn't offered");
+            "Home \u203a Speed Test: a run never does it, and offers it only where "
+                + "he waits on Ask for it, so it wasn't offered");
         expect("and ends, after a middle dot, by the call that works",
             unasked.split(" \u00b7 ").slice(1),
-            ["from a terminal, `launcher do` asks him before it"]);
+            ["from a terminal, `launcher do` asks before it, and --yes does it"]);
         // While his own Ask answers, an offer comes over the launcher he
         // asked in and waits in, Ask's tool making the walk for him; at
         // any other stage of Ask's nothing is offered.
@@ -270,6 +272,16 @@ QtObject {
             ["", "asking", "answering", "answered", "stopped", "failed"]
                 .map(stage => Reached.awaited(stage)),
             [false, true, true, false, false, false]);
+        // And only where he still stands on what he asked: at home, the
+        // line holding the question as he put it. Gone from it, by a
+        // letter more or a step into anything, an offer took his place
+        // while the question he had left still answered (a council,
+        // 2026-12-14).
+        expect("an offer comes only where he stands on the question he put",
+            [["why so?", "why so?", 0], ["why so?", " why so? ", 0], ["why so?", "why so? x", 0],
+                ["why so?", "", 0], ["why so?", "why so?", 1], ["", "", 0]]
+                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2])),
+            [true, true, false, false, false, false]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
