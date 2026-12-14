@@ -59,8 +59,9 @@ fn gone(spoken: &Spoken, record: &Value) -> Option<(String, String)> {
 /// Where its folder is gone that leads, in plain ink so it reads on a
 /// muted row that needs nothing of him, and keeps its place the longest:
 /// that it's closed gives way before it, and the spend before both.
-/// The item names the folder it ran in as its `path`, so a row short of
-/// room folds the folder from its middle and still says it gone.
+/// The item names the folder it ran in as its `path`, so a shell that
+/// reads it folds the folder from its middle on a row short of room
+/// and still says it gone.
 pub fn side(words: &Said, spoken: &Spoken, record: &Value) -> Vec<Value> {
     let spent = record["closed"]["spent"].as_str();
     let spent = spent.filter(|spent| !spent.is_empty());

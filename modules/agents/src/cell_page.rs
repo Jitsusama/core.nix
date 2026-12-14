@@ -652,8 +652,12 @@ impl<'a> Page<'_, 'a> {
     /// the day, the week and the month, its own and its runs', and the
     /// budget it draws on. Its amounts stand as a network's and a
     /// machine's do (`surveyed.rs`'s `spend_seen`): nothing is said
-    /// while the screen is shared, a day spend-watch didn't read is
-    /// unread, and of a day it read a cell it says nothing of spent none.
+    /// while the screen is shared, and a day spend-watch didn't read is
+    /// unread. Of a day it read, a cell it says nothing of is unread
+    /// too, where a network's sum over such cells is none: its book of
+    /// spans holds only sessions that spent in the last seven days, on
+    /// the machines whose logs it is brought, so nothing in it tells a
+    /// cell that spent none from one it never read.
     fn spend(&self) -> Vec<Value> {
         const PART: &str = "spend";
         let words = self.words();
@@ -669,13 +673,10 @@ impl<'a> Page<'_, 'a> {
             let Some(watch) = watch else { return unseen() };
             let said = watch["sessionsOver"][id][period]["said"].as_str();
             let today = watch["sessions"][id].as_str().filter(|_| period == "today");
-            // The watch says a span under a cent as no words, and a
-            // session that spent nothing not at all: none, where it
-            // keeps the book that span would be in. A collection with
-            // no such book says nothing of this one, read or not.
-            let days = period == "today" && watch["sessions"].is_object();
-            let none = (days || watch["sessionsOver"].is_object()).then_some("");
-            said.or(today).or(none).map_or(Says::Unread, Says::words)
+            // The watch says a span under a cent as no words, which
+            // the figure then says as none. A watch that says no spans
+            // says each session's day alone, read in their stead.
+            said.or(today).map_or(Says::Unread, Says::words)
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
@@ -691,8 +692,15 @@ impl<'a> Page<'_, 'a> {
         // Spend-watch says what went on its councils and fleets in words
         // alone ("councils $4.00"), so its runs are said as it says
         // them, and what is left as its own is no figure it gives:
-        // not read until it says one, never worked out of words.
-        let runs = watch.map(|watch| drawer::helpers(Some(watch), id));
+        // not read until it says one, never worked out of words. That
+        // it has none is said only beside a Today that was read, of a
+        // watch that keeps such a book.
+        let runs = match (&today, watch) {
+            (Says::Words(_), Some(watch)) if watch["helpers"].is_object() => {
+                Says::words(drawer::helpers(Some(watch), id))
+            }
+            _ => unseen(),
+        };
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
             let name = budgets["sessions"][id].as_str()?;
             let all = budgets["budgets"].as_array()?;
@@ -711,11 +719,7 @@ impl<'a> Page<'_, 'a> {
             figure("spend:week", "spend:week", over("week")),
             figure("spend:month", "spend:month", over("month")),
             figure("spend:own", "own", Says::Unread),
-            figure(
-                "spend:runs",
-                "spend:runs",
-                runs.map_or_else(unseen, Says::words),
-            ),
+            figure("spend:runs", "spend:runs", runs),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
             figure("spend:turn", "spend:turn", Says::Unread),

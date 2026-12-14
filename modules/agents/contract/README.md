@@ -205,9 +205,10 @@ it has them `thing`, `note`, `side`, `graph`, `glyph`, `hue`, `drawer`,
 `acts`, `parent` and `held`. `side` and `note` are lists of
 `{said, hue?, keep?, path?}`, or a time as `{as, at}` for the shell to
 word. An item whose words hold a folder may name it as `path`, letter
-for letter as `said` holds it: short of room the shell folds that
-folder from its middle and keeps the words around it, where an item
-with none is cut from its right. The first act is Return's.
+for letter as `said` holds it: a shell that reads the key folds that
+folder from its middle on a row short of room and keeps the words
+around it, where an item with none, or a shell that drops the key, is
+cut from its right. The first act is Return's.
 
 | `kind`    | Is                                           | Return                                    |
 | --------- | -------------------------------------------- | ----------------------------------------- |
@@ -673,8 +674,13 @@ On a cell's page as the daemon makes it today:
   shared nothing is said, the row and each amount under it (Today, This
   Hour, This Week, This Month, Its Runs) keeping its place with an empty
   side; of a day spend-watch didn't read, or one a watch on hold wrote,
-  each says "…"; and of a day it read, a cell it says nothing of spent
-  "none". The row says what its Today does.
+  each says "…"; and of a day it read, a span it says in no words,
+  under a cent, is "none". A cell it says nothing of at all stays "…",
+  where a network's sum over such cells is none: its spans name only
+  sessions that spent in the last seven days, on the machines whose
+  logs it is brought, so they can't tell a cell that spent none from
+  one it never read. The row says what its Today does, and Its Runs
+  says "none" only beside a Today that was read.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -804,7 +810,7 @@ a muted row, the row's own mark staying muted since one at rest needs
 nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
 (`keep` 2). The item names the folder the session ran in as its `path`,
-so a row short of room folds the folder and still says it gone. One
+for a shell that reads it to fold on a row short of room. One
 with nowhere to start, which the shell gives no act of its own, has no
 drawer: its row says why, and a drawer would say the row over again.
 The shell still lists what he said to it a step in, as it does for any
