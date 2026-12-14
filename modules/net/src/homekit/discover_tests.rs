@@ -637,7 +637,12 @@ fn a_name_is_read_as_written_up_to_dnss_255_bytes() {
         "a name wasn't read as written"
     );
     let long = |last: usize| {
-        let labels = ["a".repeat(63), "b".repeat(63), "c".repeat(63), "d".repeat(last)];
+        let labels = [
+            "a".repeat(63),
+            "b".repeat(63),
+            "c".repeat(63),
+            "d".repeat(last),
+        ];
         name(&labels.join("."))
     };
     // Three labels of 63 and one of 61, each with its length, and the
