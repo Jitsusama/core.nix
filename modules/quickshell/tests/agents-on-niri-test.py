@@ -1405,6 +1405,35 @@ def test_a_paused_cells_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell)
     assert inks["Paused Quest"] != inks["Listening Quest"], f"paused looks live: {inks}"
 
 
+def test_a_part_that_does_nothing_wears_its_mark_as_quietly_as_those_beside_it(
+    shell: Shell,
+) -> None:
+    """Footprint's Traffic, which nothing reads yet, is never the one colour on its page.
+
+    It says only "…" and holds no act, so it is no act to wear a hue: its mark is muted as
+    Queue's is, which holds more (B3QV1X, 2026-12-14).
+    """
+    opened(shell)
+    shell.down_to("Footprint")
+    shell.step_in()
+    names = ("Traffic", "Queue")
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Footprint"]
+            and all(name in shown["rows"] for name in names)
+        )
+    )
+    laid = json.loads(shell.as_account(shell.ipc("laidOut")))
+    marks = {
+        name: row["words"][0]["ink"]
+        for row in laid["rows"]
+        for name in names
+        if row["reads"].startswith(f"{name} · ")
+    }
+    assert set(marks) == set(names), laid["rows"]
+    assert marks["Traffic"] == marks["Queue"], f"Traffic alone wears a colour: {marks}"
+
+
 def two_found(shell: Shell) -> tuple[str, str]:
     """Find the cells by the word their quests share, and give the first two the daemon found.
 
