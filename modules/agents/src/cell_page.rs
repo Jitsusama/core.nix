@@ -494,14 +494,11 @@ impl<'a> Page<'_, 'a> {
         // cell and reads as him in no spelling, and `made_by` and a
         // presence are a session's own writing.
         let session = self.session();
-        // The cell itself: the address it goes by, or one that finds no
-        // cell but this session. An address it lists that another cell
-        // goes by is that cell's, so a session can't un-say who started
-        // it by listing them among its own.
-        let own = |by: &str| {
-            session.address().eq_ignore_ascii_case(by)
-                || (self.realm.cell(by)).is_some_and(|cell| cell.session.id() == session.id())
-        };
+        // The cell itself is the address it goes by, and no other it
+        // lists: a presence is its session's own writing, so were a
+        // listed address its own it could un-say who started it by
+        // listing them.
+        let own = |by: &str| session.address().eq_ignore_ascii_case(by);
         let other = |by: &&str| shaped(by) && !own(by);
         let his = |by: &&str| {
             ["joel", "person"]
@@ -509,8 +506,14 @@ impl<'a> Page<'_, 'a> {
                 .any(|he| he.eq_ignore_ascii_case(by))
         };
         // A cell by its row's name; an address no cell goes by as an
-        // address is said, in capitals.
-        let cell = |by: &str| match self.realm.cell(by) {
+        // address is said, in capitals. The realm finds a cell by an
+        // address it only lists too, which names nobody here: whoever
+        // lists another's address would else be said to have started.
+        let goes_by = |by: &str| {
+            let found = self.realm.cell(by);
+            found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by))
+        };
+        let cell = |by: &str| match goes_by(by) {
             Some(cell) => {
                 let row = cell_row::row(self.realm, cell, &self.place, None);
                 Says::words(row["name"].as_str().unwrap_or(by))
@@ -519,23 +522,21 @@ impl<'a> Page<'_, 'a> {
         };
         let booked = &session.0["started_by"];
         let booked = booked.as_str().or_else(|| booked["address"].as_str());
-        // An object is the node saying somebody other than him asked.
         // The cell itself asking is none, as the node's own record of a
         // cell drops an asker that names it, and sessions of one quest
         // share an address, so one may truly start another. Any other
-        // object the page can name no cell from (an address past this
-        // crate's twelve letters, a shape a later node writes) names
-        // nobody: the session's own claim of an orchestrator doesn't
-        // stand in for a word of the node's the page can't use.
+        // word there the page can name nobody from (an address past
+        // this crate's twelve letters, a shape or a spelling a later
+        // node writes) names nobody. The node's own reader takes such
+        // a word as none, which costs it nothing; here none would let
+        // the session's own claim of an orchestrator stand in for a
+        // word of the node's, so it is held apart.
         let read = &session.0["asked_by"];
         let he = read.as_str() == Some("person");
-        let asking = read.as_object().map(|said| {
-            let cell = Some(said).filter(|said| said.len() == 1);
-            cell.and_then(|said| said.get("cell")?.as_str())
-        });
-        let itself = asking.flatten().is_some_and(own);
-        let asker = asking.flatten().filter(other);
-        let unnamed = asking.is_some() && !itself;
+        let asking = (read.as_object().filter(|said| said.len() == 1))
+            .and_then(|said| said.get("cell")?.as_str());
+        let asker = asking.filter(other);
+        let unnamed = !read.is_null() && !he && !asking.is_some_and(own);
         let leads = Some(session.led_by()).filter(|by| !he && !unnamed && other(by) && !his(by));
         let by = match booked.filter(other).or(asker).or(leads) {
             Some(by) => cell(by),

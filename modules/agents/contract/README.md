@@ -225,9 +225,9 @@ serves from elsewhere, which the shell follows to its own: `spend`,
 is the harness's, as a cell's tree names it: `github:joel/kelp`, so the
 place reads `repository/github%3Ajoel%2Fkelp`. It is the key Code keys
 that repository's row by, less `row:code:`, only for a remote named
-`origin` on a lower-case host with no `www.` and no port that is not
-`gitlab.com`; for any other, and for one with no remote (`local:` and
-its folder's name), the door finds no row of Code's.
+`origin` whose host is lower-case, has no `www.` and no port, and is
+not `gitlab.com`; for any other, and for one with no remote (`local:`
+and its folder's name), the door finds no row of Code's.
 
 ### A Cell's Row
 
@@ -556,12 +556,14 @@ On a cell's page as the daemon makes it today:
   the node reads it as new work names whoever brought the cell back; and
   a node the start was neither asked of nor landed on says none, so the
   figure can differ by machine. An address counts
-  only where it has an address's shape and is not the cell's own: the
-  address it goes by, or one that finds no cell but it, so listing
-  another cell's address un-says nobody. One no cell goes by is said in
+  only where it has an address's shape and is not the one the cell goes
+  by; one it only lists is not its own, so listing an address un-says
+  nobody. One no cell goes by, though cells list it, is said in
   capitals. The cell itself asking is none, as sessions of one quest
-  share an address. Any other asker the node said that no cell can be
-  named from says "…", and never the orchestrator. He is read from the node's
+  share an address. Any other `asked_by` the node says that nobody can
+  be named from, whatever its shape, says "…" and never the
+  orchestrator: the node's own reader takes such a word as none, and
+  here none would let the session's claim stand in for it. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
   and a presence that name him name nobody. "…" where none is said.
   After it, under the heading Started, come
