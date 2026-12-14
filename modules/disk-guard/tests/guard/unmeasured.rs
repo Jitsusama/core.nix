@@ -2,9 +2,9 @@
 //! desktop is told, and the lines the guard's process says.
 
 use crate::cli::{Machine, write_file};
-use crate::daemon::{CALM, Home, tick, wall};
+use crate::daemon::{CALM, Home, wall};
 use crate::giving_way_steps::{resting, room};
-use disk_guard::clock::Tick;
+use crate::surveying::after;
 use disk_guard::daemon::Guard;
 use std::fs;
 use std::sync::Arc;
@@ -29,15 +29,6 @@ fn watching(home: &Home) -> (Guard, Arc<AtomicU64>) {
     (guard, free)
 }
 
-/// The moment `seconds` after `start`, by both clocks.
-fn at(start: f64, seconds: f64) -> Tick {
-    Tick {
-        wall: start + seconds,
-        monotonic: 3600.0 + seconds,
-        ..tick()
-    }
-}
-
 // The status dropped a disk whose measure failed, so every reader saw
 // one disk fewer and nothing of why: the bar showed no disk where a
 // nearly full one had been. Its band is the newest thing known of it.
@@ -45,12 +36,12 @@ fn at(start: f64, seconds: f64) -> Tick {
 fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
     let (home, start) = (Home::new(), wall());
     let (mut guard, free) = watching(&home);
-    guard.step(&at(start, 0.0), &CALM).unwrap();
+    guard.step(&after(start, 0.0), &CALM).unwrap();
     free.store(0, Ordering::Relaxed);
     // Two steps that can't: the second has no room of the first's to
     // keep, and holds what the first kept.
-    guard.step(&at(start, 5.0), &CALM).unwrap();
-    guard.step(&at(start, 10.0), &CALM).unwrap();
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    guard.step(&after(start, 10.0), &CALM).unwrap();
     let status = home.status();
     let disk = &status["filesystems"][0];
     let says = " can't be measured; it was nearly full, with 10.0 MiB free when last measured.";
@@ -74,7 +65,7 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
          measured, said as unmeasured since the first of them and why: {status}"
     );
     free.store(60, Ordering::Relaxed);
-    guard.step(&at(start, 15.0), &CALM).unwrap();
+    guard.step(&after(start, 15.0), &CALM).unwrap();
     let status = home.status();
     let disk = &status["filesystems"][0];
     assert_eq!(
@@ -98,7 +89,7 @@ fn a_disk_a_step_cant_measure_is_said_with_no_fill_or_forecast() {
     // Filling for long enough to have a trend to tell.
     for (seconds, found) in [(0.0, 25), (400.0, 24), (800.0, 23)] {
         free.store(found, Ordering::Relaxed);
-        guard.step(&at(start, seconds), &CALM).unwrap();
+        guard.step(&after(start, seconds), &CALM).unwrap();
     }
     let told = |status: &serde_json::Value| {
         let disk = &status["filesystems"][0];
@@ -106,7 +97,7 @@ fn a_disk_a_step_cant_measure_is_said_with_no_fill_or_forecast() {
     };
     let measured = home.status();
     free.store(0, Ordering::Relaxed);
-    guard.step(&at(start, 805.0), &CALM).unwrap();
+    guard.step(&after(start, 805.0), &CALM).unwrap();
     assert_eq!(
         (told(&measured), told(&home.status())),
         ([true; 3], [false; 3]),
@@ -127,7 +118,7 @@ fn a_disk_unmeasured_again_is_said_since_the_first_failure_after_its_last_measur
     let (mut guard, free) = watching(&home);
     for (seconds, found) in [(0.0, 10), (5.0, 0), (10.0, 12), (15.0, 0), (20.0, 0)] {
         free.store(found, Ordering::Relaxed);
-        guard.step(&at(start, seconds), &CALM).unwrap();
+        guard.step(&after(start, seconds), &CALM).unwrap();
     }
     let status = home.status();
     let disk = &status["filesystems"][0];
@@ -158,9 +149,9 @@ fn a_disk_unmeasured_after_its_pass_stays_as_the_pass_left_it() {
         }
         Ok(room(if out.exists() { 10 } else { 60 }))
     }));
-    guard.step(&at(start, 0.0), &CALM).unwrap();
+    guard.step(&after(start, 0.0), &CALM).unwrap();
     fails.store(true, Ordering::Relaxed);
-    guard.step(&at(start, 5.0), &CALM).unwrap();
+    guard.step(&after(start, 5.0), &CALM).unwrap();
     let status = home.status();
     let disk = &status["filesystems"][0];
     assert_eq!(
@@ -189,10 +180,10 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
     let (home, start) = (Home::new(), wall());
     let (mut guard, free) = watching(&home);
     free.store(3, Ordering::Relaxed);
-    guard.step(&at(start, 0.0), &CALM).unwrap();
+    guard.step(&after(start, 0.0), &CALM).unwrap();
     // A step measures it after its pass: the pass's own measure is
     // the newer no longer.
-    guard.step(&at(start, 5.0), &CALM).unwrap();
+    guard.step(&after(start, 5.0), &CALM).unwrap();
     let told = home.status()["notice"].clone();
     assert!(
         told["urgency"] == "critical" && home.status()["remeasured"] == true,
@@ -201,10 +192,10 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
         home.status()
     );
     free.store(0, Ordering::Relaxed);
-    guard.step(&at(start, 10.0), &CALM).unwrap();
+    guard.step(&after(start, 10.0), &CALM).unwrap();
     let blind = home.status()["notice"].clone();
     free.store(3, Ordering::Relaxed);
-    guard.step(&at(start, 15.0), &CALM).unwrap();
+    guard.step(&after(start, 15.0), &CALM).unwrap();
     assert_eq!(
         (&blind, &home.status()["notice"]),
         (&told, &told),
@@ -224,7 +215,7 @@ fn said_over(named: &str, steps: &[(f64, u64)]) -> Option<Vec<(bool, String)>> {
         let (mut guard, free) = watching(&home);
         for &(seconds, found) in steps {
             free.store(found, Ordering::Relaxed);
-            guard.step(&at(start, seconds), &CALM).unwrap();
+            guard.step(&after(start, seconds), &CALM).unwrap();
         }
         return None;
     }
@@ -311,7 +302,7 @@ fn a_disk_nothing_has_measured_is_in_no_status_and_its_line_says_so() {
     let (home, start) = (Home::new(), wall());
     let (mut guard, free) = watching(&home);
     free.store(0, Ordering::Relaxed);
-    guard.step(&at(start, 0.0), &CALM).unwrap();
+    guard.step(&after(start, 0.0), &CALM).unwrap();
     let status = home.status();
     assert_eq!(
         status["filesystems"].as_array().map(Vec::len),
