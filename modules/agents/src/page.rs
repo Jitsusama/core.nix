@@ -294,7 +294,8 @@ pub fn moment(place: &str, id: &str, name: &str, time: &Value) -> Row {
 
 /// What a page's AI Spend says with no figure to say: none where
 /// spend-watch read a day and says none, unread where it read none
-/// (`SpendSeen::Unread`), as the top's AI Spend says it, and nothing
+/// (`SpendSeen::Unread`), as the top's AI Spend says it of a file
+/// that isn't there or a hold's, and nothing
 /// while the screen is shared, whatever was read, where the row keeps
 /// its place with an empty side.
 #[must_use]

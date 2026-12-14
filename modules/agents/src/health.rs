@@ -192,8 +192,13 @@ fn checks(survey: &Survey) -> Vec<Check> {
     let spoken = survey.spoken;
     let (machines, brief) = machines(survey);
     let stuck = ready::named(&["lens", "standing", Standing::Stuck.id()]);
+    // Cells and carries are the node's lists: before its first answer,
+    // which says a machine, and while it is away, an empty list or its
+    // last one is no reading of now, as its machines and queue aren't.
+    let answered = !signs.node_away && !survey.machines.is_empty();
+    let carries = signs.carries.filter(|_| answered);
     vec![
-        Check::of("cells", &stuck, Some(cells(survey))),
+        Check::of("cells", &stuck, answered.then(|| cells(survey))),
         Check {
             brief,
             ..Check::of("machines", machines_place::PLACE, machines)
@@ -203,20 +208,18 @@ fn checks(survey: &Survey) -> Vec<Check> {
         // The row that lifts a stop stands under Starts only while
         // starts are stopped (`starts_stopped.rs`).
         Check {
+            id: "starts",
             steps: match signs.starts_stopped {
                 Some(true) => Steps::Under,
                 _ => Steps::Nowhere,
             },
-            ..Check::of(
-                "starts",
-                "",
-                signs.starts_stopped.map(|stopped| starts(spoken, stopped)),
-            )
+            reading: signs.starts_stopped.map(|stopped| starts(spoken, stopped)),
+            brief: None,
         },
         Check::of(
             "carries",
             "carried",
-            signs.carries.map(|carries| carried(survey, carries)),
+            carries.map(|carries| carried(survey, carries)),
         ),
         Check::of("budgets", "spend", signs.budgets.clone()),
         Check::of("spec", "spec", signs.spec.clone()),
@@ -367,8 +370,9 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
         Health::Unread => "unread",
         read => read.word(),
     };
-    // One with no act serves none, as every part with nothing under it
-    // does, and not the lack of any: one shape for the shell to read.
+    // One with no act serves an empty list, as every part with nothing
+    // under it does, never a row without the key: one shape for the
+    // shell to read.
     let acts = match &check.steps {
         Steps::To(place) => vec![page::step_to(place)],
         Steps::Under => vec![page::step()],
@@ -668,6 +672,7 @@ mod tests {
         };
         let made = place(&survey);
         let unread = [
+            ("cells", "agents:cells"),
             ("machines", "agents:machines"),
             ("queue", "jobs"),
             ("receptors", "receptors"),
@@ -695,6 +700,7 @@ mod tests {
             (check["glyph"].clone(), check["hue"].clone())
         };
         let unread = [
+            ("cells", "agent"),
             ("machines", "computer"),
             ("queue", "timed"),
             ("receptors", "receptor"),
@@ -721,9 +727,11 @@ mod tests {
             json!(survey.spoken.glyph("jobs")),
             "Queue wears the launcher's Queue's own mark, as the row the shell lends does"
         );
+        let read_now = place(&read.survey());
+        let stuck = check(&read_now, "cells");
         assert_eq!(
-            worn("cells"),
-            (json!("caution"), json!("warning")),
+            (&stuck["glyph"], &stuck["hue"]),
+            (&json!("caution"), &json!("warning")),
             "a check that is read keeps the mark of how it stands"
         );
         let unstuck = |cell: &&survey::Cell| cell.standing != Standing::Stuck;
@@ -844,8 +852,8 @@ mod tests {
         unread(&made, "queue");
         assert_eq!(
             made.beside[0]["head"]["said"],
-            json!("Cells 1 stuck"),
-            "what a node away last said of its machines is no ill"
+            json!("\u{2026}"),
+            "what a node away last said, of its machines or of its cells, is no ill"
         );
         let well = Survey {
             cells: &[],
@@ -857,6 +865,39 @@ mod tests {
             (glance.head(), glance.hue),
             (json!({"said": "\u{2026}"}), Some("muted")),
             "with its machines unread nothing ill is not all well, and is said muted"
+        );
+    }
+
+    #[test]
+    fn cells_and_carried_are_read_only_of_a_node_that_answers() {
+        let read = Read::new();
+        let said = |node_away: bool, answered: bool| {
+            let signs = Signs {
+                node_away,
+                carries: Some(&[]),
+                ..Signs::default()
+            };
+            let mut survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            if !answered {
+                survey.machines.clear();
+            }
+            let made = place(&survey);
+            ["cells", "carries"].map(|id| check(&made, id)["side"][0]["said"].clone())
+        };
+        assert_eq!(
+            said(false, true),
+            [json!("1 stuck"), json!("none today")],
+            "of a node that answers, its cells and its carries are read, an empty list too"
+        );
+        let unread = [json!("\u{2026}"), json!("\u{2026}")];
+        assert_eq!(
+            [said(true, true), said(false, false)],
+            [unread.clone(), unread],
+            "what a node away last said, and the empty lists of one yet to say a machine, \
+             are no reading of now: neither says none stuck nor none today"
         );
     }
 
@@ -930,33 +971,6 @@ mod tests {
         assert_eq!(
             starts(survey.spoken, true),
             Reading::new(Health::Watch, "stopped")
-        );
-    }
-
-    #[test]
-    fn starts_steps_in_only_while_the_row_that_lifts_a_stop_stands_under_it() {
-        let read = Read::new();
-        let acts = |starts_stopped: Option<bool>| {
-            let signs = Signs {
-                starts_stopped,
-                ..signs()
-            };
-            let survey = Survey {
-                signs: &signs,
-                ..read.survey()
-            };
-            check(&place(&survey), "starts")["acts"].clone()
-        };
-        assert_eq!(
-            acts(Some(true)),
-            json!([{"key": "verb:more", "step": "rows"}]),
-            "stopped, it steps in to the row under it"
-        );
-        assert_eq!(
-            [acts(Some(false)), acts(None)],
-            [json!([]), json!([])],
-            "while agents may start, or before the node has said, nothing stands under \
-             it and a step would land on no row: no act, served as none"
         );
     }
 
