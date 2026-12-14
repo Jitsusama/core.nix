@@ -20,7 +20,10 @@ use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod gate;
 mod reads;
+
+use gate::Gate;
 
 /// A store in memory, shared by its clones as the folders are, with
 /// what the folders keep in memory alone for the process that opened
@@ -204,31 +207,6 @@ struct Held {
     /// folder does, until the test lets it go on, and what each read
     /// tells as it begins.
     machines_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
-}
-
-/// Shut while a test holds a store's reads, opened when it lets them go.
-#[derive(Default)]
-struct Gate {
-    shut: Mutex<bool>,
-    opened: Condvar,
-}
-
-impl Gate {
-    /// Tells `begun` a read begins, then waits there until the gate is
-    /// opened, if one is given: a gate taken from the store, so only the
-    /// read waits, not the store.
-    fn pass(gate: Option<(Arc<Self>, std::sync::mpsc::Sender<()>)>) {
-        if let Some((gate, begun)) = gate {
-            // A test no longer counting reads has let them go.
-            let _ = begun.send(());
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
-        }
-    }
 }
 
 /// A store's reads of messages held, each waiting until this is dropped.
