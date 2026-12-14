@@ -30,6 +30,23 @@ function foundOf(words, answer) {
     };
 }
 
+// Whether two answers to the same words found the same: the same keys in the same order,
+// as many past them, the same letters of each name and the same rows, as their daemon wrote
+// them. An answer asked again as the things searched changed is drawn only where it isn't
+// (ReadyRows.qml's `foundAfresh`), so a change that moves nothing found makes no row again.
+function same(one, other) {
+    return (
+        one.words === other.words &&
+        one.found === other.found &&
+        one.grade === other.grade &&
+        one.keys.join("\n") === other.keys.join("\n") &&
+        JSON.stringify(one.marks) === JSON.stringify(other.marks) &&
+        one.keys.every(
+            (key) => JSON.stringify(one.rows[key]) === JSON.stringify(other.rows[key]),
+        )
+    );
+}
+
 // What the find's head says it found among `matches`, the rows shown, in `field`'s words
 // (words.json's field.found and field.foundOf): "2 found", or "2 of 7 found" where the held
 // place's daemon found `past` more than it listed. A row a steadying refresh kept dimmed where it

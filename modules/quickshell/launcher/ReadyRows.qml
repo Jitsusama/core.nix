@@ -448,9 +448,13 @@ Scope {
         keys = Ready.placed(keys, held, said, dropped);
         placings += 1;
         // What was found was found among the rows before, so it's asked
-        // again of these, unless none of them moved (Found.reranks).
-        if ((found.words !== null || foundKept.size > 0)
-                && Found.reranks(before, keys, said.concat(dropped)))
+        // again of these, unless none of them moved (Found.reranks). A
+        // search that finds among more than these keeps what it found
+        // while it's asked again (`foundMoved`).
+        const rerank = Found.reranks(before, keys, said.concat(dropped));
+        if (findsApart && rerank)
+            foundMoved();
+        else if (rerank && (found.words !== null || foundKept.size > 0))
             letFoundGo();
         if (notes)
             link.noted("placing", placing);
@@ -604,6 +608,17 @@ Scope {
     // row (`foundMade`) and let go with the answer.
     property var found: Found.foundOf(null, null)
     readonly property var foundMade: ({})
+    // Whether the search finds among more than the rows the watch serves, as Cells' finds
+    // among every cell while its watch serves how many stand each way. Those rows moving
+    // then says the things searched changed, never that what was found is wrong: let go,
+    // as a search among the watch's own rows is, the cells found went from under the
+    // cursor at every cell's turn. So what was found stands while its words are asked
+    // again, quietly, and the answer is drawn only where it differs (`foundAfresh`).
+    property bool findsApart: false
+    // How that asking again stands, kept in place: whether an ask is out, whether the rows
+    // moved since it was made, so it's made once more as it's answered, and whether they
+    // moved under a key's own ask, whose answer may then be older than the change.
+    readonly property var afresh: ({ out: false, again: false, under: false })
     // The last few answers that aren't `found`, by their words: one `found` gave way to, and
     // one that came with nothing asked. Words searched that one of them answered take it
     // (`foundTakes`) rather than ask again, so typing back over what was typed lists at once,
@@ -917,6 +932,54 @@ Scope {
         lostTwice = "";
         searchAsks.unasked = null;
         searchesEnded += 1;
+        afresh.again = false;
+        afresh.under = false;
+    }
+
+    // The things a search apart finds among changed (`findsApart`): the answers kept beside
+    // what's found are let go, found among them as they were, and what's found is asked
+    // again, once a key's own ask still out is answered where there is one.
+    function foundMoved() {
+        foundKept.clear();
+        if (asking !== "")
+            afresh.under = true;
+        else
+            foundAfresh();
+    }
+
+    // The words found asked again with nothing said of it, no key waiting on the answer:
+    // one ask out at a time, a change come meanwhile asking once more as it's answered,
+    // since the daemon answers a search apart from what it tells of its rows, so an
+    // answer can be older than a change told before it. The answer takes what's found
+    // only where it differs and its words are still the ones found, and is then said as
+    // any answer is, so the place lists again; nothing stands kept of the one it follows.
+    function foundAfresh() {
+        if (found.words === null || !link)
+            return;
+        if (afresh.out) {
+            afresh.again = true;
+            return;
+        }
+        const words = found.words;
+        const most = searchAsks.most;
+        const ending = searchesEnded;
+        const ask = { ask: "search", place: ready.place, words: words };
+        afresh.out = true;
+        afresh.again = false;
+        link.find(most > 0 ? Object.assign(ask, { most: most }) : ask, answer => {
+            afresh.out = false;
+            const stands = ending === searchesEnded && found.words === words;
+            const one = stands && answer && !answer.error
+                ? Found.foundOf(words, answer) : null;
+            if (one !== null && !Found.same(found, one)) {
+                for (const key of Object.keys(foundMade))
+                    delete foundMade[key];
+                found = one;
+                searched(words);
+            }
+            if (afresh.again)
+                foundAfresh();
+        });
     }
 
     // What was found let go, as rows moving under it ask it again, with the answers kept
@@ -1020,6 +1083,11 @@ Scope {
         }
         foundTakes(one);
         searched(words);
+        // Rows that moved while this was asked may have moved after it was answered.
+        if (afresh.under) {
+            afresh.under = false;
+            foundAfresh();
+        }
     }
 
     // What the daemon made of words typed inside a step (ready-rows.md's within), read by

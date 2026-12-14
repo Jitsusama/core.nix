@@ -979,6 +979,19 @@ QtObject {
             [true, true]);
         Expect.same("a found row served whole with no order, or a drawer, leaves it standing",
             Found.reranks(["a"], ["a"], ["far", "drawer:taken:a"]), false);
+        // A search that finds among more than its watch's rows is asked again as they
+        // move, and its answer is drawn only where it found something else.
+        const cell = side => ({ keys: ["c"], rows: { c: { name: "Cell", side: side } } });
+        const stood = Found.foundOf("ce", cell("moving"));
+        Expect.same("an answer asked again that found the same is the same, and one whose "
+            + "row reads otherwise, that found another or none, or more past them, isn't",
+            [Found.same(stood, Found.foundOf("ce", cell("moving"))),
+                Found.same(stood, Found.foundOf("ce", cell("quiet"))),
+                Found.same(stood, Found.foundOf("ce", { keys: ["c", "d"], rows: {} })),
+                Found.same(stood, Found.foundOf("ce", { keys: [] })),
+                Found.same(stood, Found.foundOf("ce",
+                    Object.assign(cell("moving"), { found: 60 })))],
+            [true, false, false, false, false]);
     }
 
     // The find's head counted the rows a steadying refresh kept dimmed

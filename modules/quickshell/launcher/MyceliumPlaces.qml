@@ -168,7 +168,11 @@ Scope {
 
             socket: places.socket
             beside: ["head"]
-            live: places.open && places.wanted.includes(one.place)
+            // Cells is watched while a search stands too: its rows count the cells by
+            // how they stand, so they move as any cell does, which is what asks again
+            // for the cells found (ReadyRows' `findsApart`).
+            live: places.open && (places.wanted.includes(one.place)
+                || (one.findsApart && places.searchedLast !== ""))
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
             maker: places.maker
@@ -189,11 +193,12 @@ Scope {
     property int moved: 0
 
     // Cells is kept from the start, since a cell is found from home by its search, which
-    // is asked on its connection whether or not Cells is stepped into.
+    // is asked on its connection whether or not Cells is stepped into. Its search finds
+    // among every cell, where its watch lists how many stand each way.
     Component.onCompleted: {
         if (!Quickshell.env("XDG_RUNTIME_DIR"))
             return;
-        watched.cells = stepped.createObject(places, { place: "cells" });
+        watched.cells = stepped.createObject(places, { place: "cells", findsApart: true });
         moved += 1;
     }
     readonly property var cells: {
@@ -325,6 +330,7 @@ Scope {
     // What was found let go, as the launcher closing ends its search, and with it a page a
     // walk from outside offered and never reached.
     function searchRests() {
+        searchedLast = "";
         foundAhead = [];
         foundLast.keys = [];
         for (const key of Object.keys(foundDoors))

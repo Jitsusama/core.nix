@@ -7713,6 +7713,42 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         left_the_node("s-choose")
 
 
+def test_cells_found_by_typing_follow_the_cells_as_they_come_and_change(
+    shell: Shell,
+) -> None:
+    """Cells found by typing follow the cells with no key: one come since, one changed since.
+
+    The tree of sessions matched what the shell held, so a session that came or changed
+    while words stood typed was found and read as it stood at once. The daemon finds a
+    cell now, and it was asked once for each word typed: a cell the node heard a second
+    after its name was typed was never found («Nothing answers to "choosing"» for thirty
+    seconds, 2026-12-14), and one found kept the side it was found with however it stood
+    since. Its words are asked again as the cells change, what was found standing
+    meanwhile, so the cursor keeps its row.
+    """
+    try:
+        opened(shell)
+        shell.type_in("drifting")
+        shell.launcher_until(lambda shown: shown["typed"] == "drifting" and not shown["rows"])
+        lay("DRIFT", "Drifting Quest", {"state": "listening", "busy": False})
+
+        def reads(side: str) -> Callable[[Json], bool]:
+            return lambda shown: (
+                shown["typed"] == "drifting"
+                and shown["rows"] == ["Drifting Quest"]
+                and (shown["selected"] or {}).get("name") == "Drifting Quest"
+                and str(shown["selected"]["side"]).startswith(side)
+            )
+
+        shell.launcher_until(reads("quiet"))
+        lay("DRIFT", "Drifting Quest", {"state": "busy", "busy": True})
+        shell.launcher_until(reads("moving"))
+    finally:
+        (PRESENCE / "drift.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-drift")
+
+
 def stepped_into_its_acts(shell: Shell, name: str) -> None:
     """Open Agents, find the cell named and step into its page, where its acts stand."""
     rows = into_page(shell, name)
