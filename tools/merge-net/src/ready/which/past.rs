@@ -103,7 +103,7 @@ struct Since {
 
 /// Whether `older` is `newer` or under it in the repository at
 /// `repo`, by git's own word.
-fn under(repo: &Path, older: &str, newer: &str) -> Result<bool, String> {
+pub(in crate::ready) fn under(repo: &Path, older: &str, newer: &str) -> Result<bool, String> {
     let asked = ["merge-base", "--is-ancestor", older, newer];
     let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
     let ran = crate::gits::git()

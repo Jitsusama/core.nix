@@ -337,7 +337,8 @@ moved since that base none of the paths its gate judges by main's own copy.
 A gate names as its base main as it ran, which lies past where the head left
 main whenever main moved meanwhile: such a pass is read as one over that
 fork, where main moved nothing under `harness/` nor any of those paths from
-the fork to the base, and the line says both commits.
+the fork to the base, and the line says both commits. Only a commit main
+itself was at is such a base, never a pull's own commit that main took in.
 Main names those paths itself, a glob a line, in judged-by-main.txt among
 the harness's scripts, read from origin's main and never from the head; a
 main with no such list lets no early pass stand, nor does a list with a line
