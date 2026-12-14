@@ -183,10 +183,15 @@ function across(things) {
 // ground line, AIR above the windows' top edge, or as much as the gap
 // leaves. It gives the `pixel`, in logical pixels, each thing's `x` and
 // `y` (its drawing's top left) and how far the row `reaches` from the
-// screen's right edge, none where there are none.
+// screen's right edge, none where there are none. A screen with no width
+// yet, as a window is until its first frame, has nowhere to stand them, so
+// none is placed and its report says none drawn.
 function laid(things, at) {
     const cells = SQUARE;
     const dots = Math.max(1, Math.round((at.gap * STANDS * at.ratio) / cells));
+    if (at.across <= 0) {
+        return { pixel: dots / at.ratio, placed: [], reaches: 0 };
+    }
     const whole = logical => Math.round(logical * at.ratio);
     const ground = whole(at.gap) - Math.max(0, Math.min(AIR * dots, whole(at.gap) - cells * dots));
     let edge = whole(at.across - at.gap - at.inside);

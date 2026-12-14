@@ -185,6 +185,9 @@ QtObject {
             [laid.pixel, laid.placed[1].y], [1, 0]);
         expect("nothing stands, nothing is placed and nothing reached",
             Marks.laid([], at(2)), { pixel: 0.5, placed: [], reaches: 0 });
+        expect("a screen with no width yet has nothing placed on it, so none is said drawn",
+            Marks.laid(row, Object.assign(at(2), { across: 0 })),
+            { pixel: 0.5, placed: [], reaches: 0 });
         expect("the row is as wide as its inks and the four pixels between each",
             [Marks.across(row), Marks.across([row[0]]), Marks.across([])], [36, 12, 0]);
 

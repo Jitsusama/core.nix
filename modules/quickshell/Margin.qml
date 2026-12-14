@@ -292,6 +292,10 @@ Scope {
             readonly property string states: Options.reports
                 ? root.held.map(thing => thing.piece.value).join("\n") : ""
             onStatesChanged: later()
+            // Said again as the things are laid out anew, since the report
+            // says where each stands: this window has no width until its
+            // first frame, and one said then stood nowhere.
+            onLaidChanged: later()
 
             // A recording waits for its screen to be drawn, so its first
             // frame holds it (Recorder.qml). A frame begun before it came
