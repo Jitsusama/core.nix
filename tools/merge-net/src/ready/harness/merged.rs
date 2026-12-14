@@ -8,7 +8,7 @@
 //! and the head moved no path of it both, every file in it is one a
 //! gate judged, on one side or the other, and the run checks out what
 //! git makes of the two and runs main's copy of the rules that read
-//! the folder whole, `harness/scripts/merged-rules.sh`. At an end of
+//! the folder whole, `merged-rules.sh` among its scripts. At an end of
 //! 0 it leaves `merged-HEAD8.log` in its `out`, three lines: `head
 //! SHA main SHA merged TREE`, `rules ID` and `rc=0`, the tree being
 //! the folder's in what git made and the id the one git gives the
