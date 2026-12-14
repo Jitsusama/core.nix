@@ -413,15 +413,28 @@ def shell() -> Iterator[Shell]:
 launcher_closed_after = launcher_on_niri.launcher_closed_after
 
 
+# The parts of Agents' top, as the agents daemon serves them (the seam's `mycelium` place).
+TOP = [
+    "Cells",
+    "Networks",
+    "Machines",
+    "AI Spend",
+    "Footprint",
+    "Health",
+    "Landed",
+    "Start New Work",
+]
+
+
 def opened(shell: Shell) -> None:
-    """Open Agents, once it lists the orchestration as the daemon serves it, one row."""
+    """Open Agents, once it lists its top as the daemon serves it, Cells saying how they stand."""
     shell.as_account(shell.ipc("collection", "agents"))
     shell.launcher_ready()
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents"]
-            and shown["rows"][:2] == ["Orchestrating Quest", "Closed"]
-            and shown["selected"]["side"] == "1 of 3 working"
+            and shown["rows"] == TOP
+            and shown["selected"]["side"] == "1 moving · 3"
         )
     )
 
