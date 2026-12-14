@@ -25,8 +25,6 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing \u2014 answered through a peer",
 		"Needs you: nothing (a peer answered it)",
 		"Needs you: none; it was overtaken",
-		"Needs you: nothing because a peer answered it",
-		"Needs you: nothing because you answered it above",
 		"Needs you: nothing, while you were out a peer answered it",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {
@@ -54,6 +52,8 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing, until the gate ends",
 		"Needs you: nothing pending the gate",
 		"Needs you: nothing since my question above",
+		"Needs you: nothing because a peer answered it",
+		"Needs you: nothing because the question above still wants an answer",
 		"Needs you: nothing now that the gate passed",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
@@ -178,6 +178,8 @@ describe("a reply marked as needing its person", () => {
 		"nothing pending the gate",
 		"nothing before the gate ends",
 		"nothing because a peer answered it",
+		"nothing because you answered it above",
+		"nothing since you answered it",
 		"nothing yet. Your go comes once the gate ends.",
 		"nothing for now, the gate is still running",
 		"none yet (the council is out)",
@@ -205,6 +207,14 @@ describe("a reply marked as needing its person", () => {
 		"no decision can be made until you log in",
 		"nothing until you say which of the two?",
 		"nothing until you say go",
+		"nothing pending approval of the plan",
+		"nothing before the restart is approved",
+		"nothing until the gate ends, then approve the merge",
+		"nothing. Until then, please look at the change",
+		"nothing since no decision was made on the first",
+		"nothing until the plan has a sign-off",
+		"nothing while the go-ahead is out",
+		"nothing because the window is not confirmed",
 		"nothing, until you pick one of the two",
 		"nothing pending your approval",
 		"nothing until the gate ends, but confirm the window",
