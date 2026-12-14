@@ -40,6 +40,21 @@ const SINCE_AT_MOST: usize = 1000;
 /// says is refused.
 const OPENS_WITH: &str = "a connection opens with a presence or a watch";
 
+/// What a presence says where this machine's node presents its
+/// session itself, as its own process's, so the presence goes when
+/// that process does: the node's word of each it keeps so, and no
+/// session's, since a presence proves nothing.
+const BY_NODE: &str = "byNode";
+
+/// `body`, a presence the node keeps as its own, saying so
+/// ([`BY_NODE`]) whatever it said of that.
+fn by_node(mut body: Value) -> Value {
+    if let Some(fields) = body.as_object_mut() {
+        fields.insert(BY_NODE.to_owned(), Value::Bool(true));
+    }
+    body
+}
+
 /// The presences held through the worker socket, by connection.
 #[derive(Clone, Default)]
 pub(super) struct Holdings(Arc<Mutex<Held>>);
@@ -442,7 +457,7 @@ impl<S: Store> Present<'_, S> {
                 "{name} is a session living or parked here or elsewhere, so a worker can't be it"
             ));
         }
-        let mut body = presence;
+        let mut body = by_node(presence);
         if let Some(fields) = body.as_object_mut() {
             // What only the node, or a link, says of a presence. Its wake
             // names its hold, so a session's own word for it could claim
