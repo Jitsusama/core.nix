@@ -1,6 +1,9 @@
 //! The tests of who a room keeps as having asked a start relayed to
 //! it: what its maker's node says, kept only of a relay the room reads
 //! for itself as its maker's, and nothing of an asker it can't read.
+//!
+//! And the fence a start its maker relays begins in: the one it
+//! declares, or none where that fence holds no session of the agent's.
 
 use super::makers::{BESIDE, Keeps, MAKER, a_machine, booked_last, declaring_none, relayed_as};
 use super::*;
@@ -343,4 +346,104 @@ async fn a_machine_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
         "its maker's relay begins"
     );
     assert_eq!(asked_last(dir.path()), persons, "with who asked alone");
+}
+
+/// What skiff answers a start it refuses for its strict fence holding
+/// no session of the agent's, whole.
+const HOLDS_NONE: &str = "skiff can't start this held session strictly fenced: it declares \
+                          that no agent's session starts in that fence there, which runs \
+                          commands alone, so start it on another machine";
+
+/// `fenced` as a sprout's own command, declaring the fence `kind`.
+fn a_sprout_declaring(fenced: &Start, kind: FenceKind) -> Start {
+    Start {
+        work: Work {
+            fence: Some(DeclaredFence {
+                kind,
+                from: FenceFrom::Spawn,
+            }),
+            ..fenced.work.clone()
+        },
+        command: sprout::command("hello", None),
+        ..fenced.clone()
+    }
+}
+
+/// The lines the log holds of a sprout begun in another fence than the
+/// one it declares.
+fn said_begun_fenced() -> Vec<String> {
+    crate::lines::said_holding("a sprout relayed from")
+}
+
+// A start its maker relays begins in the fence it declares or not at
+// all, and each of these is one that must stay so. An agent fence
+// that opens a forge would hand a sprout begun in it something of the
+// person's. A machine that says nothing of its strict fence may hold
+// a session there. Any command but a sprout's own may reopen a
+// session that ran strict. A machine that keeps none as having made
+// it may be the person's own. And a sprout declaring the agent fence
+// begins in it with nothing to say.
+#[tokio::test]
+async fn a_start_its_maker_relays_is_held_to_the_fence_it_declares() {
+    let strict = |fenced: &Start| a_sprout_declaring(fenced, FenceKind::Strict);
+    let relayed = (MAKER, true, true);
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    declares_agent_fence(&link.declared, |doors| {
+        doors.forges.insert("github".to_owned());
+    });
+    declares_no_agent_held(&link.declared, "strict");
+    assert_eq!(
+        relayed_as(&link, dir.path(), relayed, strict(&fenced)).await,
+        Err(HOLDS_NONE.to_owned()),
+        "wanted: refused whole where the agent fence opens a forge"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    assert_eq!(
+        relayed_as(&link, dir.path(), relayed, strict(&fenced)).await,
+        Ok("FENCED=strict"),
+        "wanted: begun strict where the machine says nothing of its strict fence"
+    );
+    declares_no_agent_held(&link.declared, "strict");
+    let no_sprouts = Start {
+        command: vec![PERSONS_PI.to_owned()],
+        ..strict(&fenced)
+    };
+    assert_eq!(
+        relayed_as(&link, dir.path(), relayed, no_sprouts).await,
+        Err(HOLDS_NONE.to_owned()),
+        "wanted: the agent begun by no sprout's command is refused whole"
+    );
+    let command = Start {
+        command: ["sleep", "60"].map(str::to_owned).to_vec(),
+        ..strict(&fenced)
+    };
+    assert_eq!(
+        relayed_as(&link, dir.path(), relayed, command).await,
+        Ok("FENCED=strict"),
+        "wanted: a command that isn't the agent is held strict"
+    );
+    let agents = a_sprout_declaring(&fenced, FenceKind::Fence);
+    assert_eq!(
+        relayed_as(&link, dir.path(), relayed, agents).await,
+        Ok("FENCED=fence"),
+        "wanted: a sprout declaring the agent fence begins in it"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::None, true);
+    declares_no_agent_held(&link.declared, "strict");
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), strict(&fenced)).await,
+        Err(HOLDS_NONE.to_owned()),
+        "wanted: refused whole on a machine that keeps none as having made it"
+    );
+    assert_eq!(
+        said_begun_fenced(),
+        Vec::<String>::new(),
+        "wanted: no line of a sprout begun in another fence than it declares"
+    );
 }
