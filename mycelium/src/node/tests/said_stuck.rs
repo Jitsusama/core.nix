@@ -304,16 +304,18 @@ fn heard_of(store: &Memory, session: &str, at: &str, stuck: Option<&Value>) {
     use crate::store::Store as _;
     let says = json!({"session": session, "addresses": [session.to_ascii_uppercase()],
                       "groups": [], "busy": false, "state": "listening", "at": at});
-    // A stand-in until a store keeps such a word: the presence alone.
-    let _ = stuck;
-    store.put_presence(session, "tern", &says).expect("kept");
+    store
+        .put_presence_stuck(session, "tern", &says, stuck)
+        .expect("kept");
 }
 
 /// What `store`'s reading says each of its sessions is stuck on.
 fn kept_stuck(store: &Memory) -> BTreeMap<String, Value> {
-    // A stand-in until a reading holds such words: none is read.
-    let _ = store;
-    BTreeMap::new()
+    use crate::store::Store as _;
+    let reading = store.reading();
+    (reading.stuck.iter())
+        .map(|(session, stuck)| (session.clone(), Value::clone(stuck)))
+        .collect()
 }
 
 // What another machine's node says of its own session reaches this
