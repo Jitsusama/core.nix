@@ -63,6 +63,7 @@ use crate::wire::{
 };
 use crate::within;
 use crate::{unanswered, words};
+use held_here::{hold_of, session_held};
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
@@ -87,6 +88,7 @@ mod cell;
 mod comes_back;
 mod first_look;
 mod held_before;
+mod held_here;
 mod kept_told;
 mod line_kept;
 pub use kept_told::AfterBoot;
@@ -160,10 +162,10 @@ pub mod recall_bounds {
     };
 }
 mod dial_turn;
+mod machines_made;
+mod machines_stopped;
 mod rested;
 mod rests;
-mod rooms_made;
-mod rooms_stopped;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
@@ -3101,32 +3103,6 @@ fn lost_told_beside(runs: &Path, realm: &str) -> ended::lost::Telling {
     ended::lost::Telling::keeping(told, relayed)
 }
 
-/// A presence as a session, with what holds it here and the window it is
-/// in. A hosted session is held too when a holder here joins it, as
-/// Joel's own window does once its pi handed it to a host.
-fn session_held(presence: &store::Presence, machine: &str, held: &[hold::Held]) -> Option<Session> {
-    let mut session = mesh::session(presence, machine)?;
-    if let Some(one) = hold_of(presence, held) {
-        session.held = Some(one.id.clone());
-        // A held session is in whichever window joined it last and is
-        // still joined, or in none.
-        session.window = one.windows.last().cloned();
-        // And as many terminals are joined to it as its holder counts,
-        // said which window each is or not.
-        session.joined = one.joined;
-        session.unjoined_since = one.unjoined_since.clone().filter(|_| one.joined == Some(0));
-    }
-    Some(session)
-}
-
-/// What of `held` holds `presence`'s session here, or joins it.
-fn hold_of<'held>(
-    presence: &store::Presence,
-    held: &'held [hold::Held],
-) -> Option<&'held hold::Held> {
-    mesh::held_by(presence, held).or_else(|| mesh::joined_by(presence, held))
-}
-
 /// Tells each machine within this one, as its configuration declares
 /// them, this one's power and room as `here` measures them.
 fn tell_hosted(here: &facts::Machine) {
@@ -3411,7 +3387,7 @@ where
     saying_unread.abort();
     indexing.abort();
     judging_twice.abort();
-    shared.rooms.unwatched();
+    shared.machines_stopped.unwatched();
     // Neither the easing, the resting of links, the keeping of
     // receptors nor the tidying of messages outlives the node.
     for task in [&easing, &resting, &keeping_receptors, &tidying]
@@ -7141,7 +7117,7 @@ struct Shared<S> {
     carry_returns: Arc<carried::paced::Returns>,
     /// The rooms the person's stop of agents' starts, said here,
     /// reaches, and whose word each one's starts stand by.
-    rooms: Arc<rooms_stopped::Rooms>,
+    machines_stopped: Arc<machines_stopped::Machines>,
     /// Told when a start's book line may name a session, its title, owner,
     /// starter and maker with it, so the node's loop has the sessions
     /// judged again, apart from it.
@@ -9112,7 +9088,7 @@ enum Admits {
     /// ([`Shared::as_a_machine_takes`]). A machine not booked here at all is
     /// taken as every admits take it, so what holds that run to its room
     /// is the one machine it names.
-    Rooms,
+    ForAgents,
     /// Of the machines booked here, only those booked for this
     /// address, a room made for agents to share or not: what the line
     /// of a carry this node kept lends that carry's arrival
@@ -9145,7 +9121,7 @@ impl Admits {
             Self::Asker(told) if told == made::PERSON => the_persons,
             Self::Lent(told) => told != made::UNKNOWN && booked == Some(told.as_str()),
             _ if room => true,
-            Self::Rooms => false,
+            Self::ForAgents => false,
             Self::Granted => named && the_persons,
             Self::Asker(told) => told != made::UNKNOWN && booked == Some(told.as_str()),
         }
@@ -10661,7 +10637,7 @@ impl<S: Store> Shared<S> {
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
-        let rooms = Arc::new(rooms_stopped::Rooms::at(
+        let machines_stopped = Arc::new(machines_stopped::Machines::at(
             starts::beside(&runs.journal).with_file_name("starts.stopped.rooms"),
         ));
         let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
@@ -10738,7 +10714,7 @@ impl<S: Store> Shared<S> {
             kept_failed: Arc::default(),
             starts,
             carry_returns: Arc::default(),
-            rooms,
+            machines_stopped,
             rejudge: Arc::default(),
             onces: Arc::default(),
             runs: Arc::new(runs),
@@ -15481,7 +15457,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
-            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
+            Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
@@ -15532,7 +15508,7 @@ impl<S: Store> Shared<S> {
                 after,
                 fences,
                 ..
-            } => self.room_senses((&room, &source), &units, after, &fences),
+            } => self.machine_senses((&room, &source), &units, after, &fences),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
@@ -26029,7 +26005,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(asked @ Request::MachineSenses { .. }) = request {
-            return hold_room_senses(&shared, asked, lines, writing).await;
+            return hold_machine_senses(&shared, asked, lines, writing).await;
         }
         if let Ok(Request::DialTurn { machine, within }) = request {
             return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
@@ -26131,6 +26107,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             document,
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
+        Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Steer {
             address,
             steer,
@@ -26613,7 +26590,7 @@ enum Recast {
 /// ([`Shared::as_a_machine_takes`]).
 fn taken_as(recast: Option<Recast>, by: By, admits: Admits) -> (By, Admits) {
     match recast {
-        Some(_) => (By::Agent(crate::declared::Kind::Fence), Admits::Rooms),
+        Some(_) => (By::Agent(crate::declared::Kind::Fence), Admits::ForAgents),
         None => (by, admits),
     }
 }
@@ -27398,10 +27375,10 @@ async fn tell_dial_turn<S: Store>(
 }
 
 /// Holds `asked`, a room's ask of what it senses, until
-/// [`Shared::room_senses_held`] tells it something, and writes that.
+/// [`Shared::machine_senses_held`] tells it something, and writes that.
 /// A room's link says nothing more on an ask held; anything it does
 /// send, or its hanging up, ends the hold.
-async fn hold_room_senses<S: Store>(
+async fn hold_machine_senses<S: Store>(
     shared: &Shared<S>,
     asked: Request,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
@@ -27419,7 +27396,7 @@ async fn hold_room_senses<S: Store>(
         return;
     };
     tokio::select! {
-        told = shared.room_senses_held((&room, &source), &units, after, &fences) => {
+        told = shared.machine_senses_held((&room, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
         }
         _ = lines.next_line() => {}
@@ -27681,11 +27658,11 @@ mod tests {
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
-    mod rooms_stopped;
+    mod machines_stopped;
     // And which rooms the answer to that stop names.
-    mod rooms_named;
+    mod stop_reached;
     // And what that stop keeps of a room whose machine is gone.
-    mod rooms_gone;
+    mod machines_gone;
     mod stood_asked;
     mod stop_names;
     // And a carry's start asked under a name left unanswered before.
@@ -27821,6 +27798,8 @@ mod tests {
     mod guards;
     // And whether it says a hold on another machine reads as here.
     mod reads_as_here;
+    // And a document past one answer, asked of it a piece an ask.
+    mod long_document;
     // And which of those links it says it would let rest.
     mod rests;
     mod rests_asked;
@@ -59154,9 +59133,9 @@ exec sleep 30 >/dev/null 2>&1
             "and the person's own only where they name it"
         );
         assert!(
-            Admits::Rooms.takes(Some("P9R1KI"), true, true)
-                && !Admits::Rooms.takes(Some(made::PERSON), false, true)
-                && !Admits::Rooms.takes(None, false, true),
+            Admits::ForAgents.takes(Some("P9R1KI"), true, true)
+                && !Admits::ForAgents.takes(Some(made::PERSON), false, true)
+                && !Admits::ForAgents.takes(None, false, true),
             "of the machines booked here, the person's run sent to a room as an agent's takes \
              rooms alone, none booked for the person or for no asker told"
         );
@@ -60911,26 +60890,26 @@ exec sleep 30 >/dev/null 2>&1
         let reef = naming(&["reef"]);
         assert_eq!(
             shared.as_a_machine_takes(By::Person, &reef, person()),
-            (By::Agent(Kind::Fence), Admits::Rooms),
+            (By::Agent(Kind::Fence), Admits::ForAgents),
             "the person's run naming a room an agent's make booked runs there as an agent's"
         );
         assert_eq!(
             (
                 placed(&reef, &person()),
-                placed(&reef, &Admits::Rooms).as_deref()
+                placed(&reef, &Admits::ForAgents).as_deref()
             ),
             (None, Some("reef")),
             "so it reaches the room the person's own login never runs in"
         );
         assert_eq!(
             shared.as_a_machine_takes(By::Person, &naming(&["tern", "tern"]), person()),
-            (By::Agent(Kind::Fence), Admits::Rooms),
+            (By::Agent(Kind::Fence), Admits::ForAgents),
             "and one room named twice is one room, so naming it again keeps no login unfenced"
         );
         // Followup 501: the rooms-only admits the recast run carries take
         // a worker booked nowhere here, as every admits take one.
         assert_eq!(
-            placed(&naming(&["tern"]), &Admits::Rooms).as_deref(),
+            placed(&naming(&["tern"]), &Admits::ForAgents).as_deref(),
             Some("tern"),
             "so the person's run recast for tern reaches tern"
         );
@@ -60967,7 +60946,7 @@ exec sleep 30 >/dev/null 2>&1
             "an agent's machine that is no room stays out of the person's reach"
         );
         assert_eq!(
-            placed(&reef, &Admits::Rooms),
+            placed(&reef, &Admits::ForAgents),
             None,
             "and the rooms-only admits never take it, though it is named"
         );
@@ -61105,7 +61084,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         assert_eq!(
             shared.as_a_machine_takes(By::Person, &naming, Admits::Asker(made::PERSON.to_owned())),
-            (By::Agent(Kind::Fence), Admits::Rooms),
+            (By::Agent(Kind::Fence), Admits::ForAgents),
             "and runs there as an agent's, never through the person's own login"
         );
     }
@@ -61223,7 +61202,7 @@ exec sleep 30 >/dev/null 2>&1
         for admits in [Admits::Asker(made::PERSON.to_owned()), Admits::All] {
             assert_eq!(
                 shared.as_a_machine_takes(By::Person, &naming("tern"), admits.clone()),
-                (By::Agent(Kind::Fence), Admits::Rooms),
+                (By::Agent(Kind::Fence), Admits::ForAgents),
                 "a worker this node never booked runs the person's run as an agent's, as no \
                  booking here says it is the person's"
             );
@@ -61260,7 +61239,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         assert_eq!(
             shared.as_a_machine_takes(By::Person, &naming, Admits::All),
-            (By::Agent(Kind::Fence), Admits::Rooms),
+            (By::Agent(Kind::Fence), Admits::ForAgents),
             "and runs fenced, on rooms, as an agent's"
         );
     }
@@ -61281,7 +61260,7 @@ exec sleep 30 >/dev/null 2>&1
         for room in ["reef", "tern"] {
             assert_eq!(
                 shared.placing_asked(&naming(room), Counts::Never, By::Person, person()),
-                (Some(Kind::Fence), Screen::Run, Admits::Rooms),
+                (Some(Kind::Fence), Screen::Run, Admits::ForAgents),
                 "the person's run naming {room} is placed as its run is, on rooms, fenced"
             );
             assert_eq!(

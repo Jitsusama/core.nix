@@ -16,14 +16,34 @@
 # daemon follows none there, and serves only the sessions to reopen, which
 # pi keeps whether or not a node holds them. It reads Linux's inotify, so
 # it runs only there.
+#
+# The node proves a sprout came from this daemon, and so keeps the surface
+# the daemon says asked for it (src/sprout.rs), by what the machine
+# declares: the unit the daemon runs in, and its program by the link the
+# system keeps to the account's packages. Only root writes that link, and
+# the switch that moves it moves the program at once, so a new agents
+# package restarts no node (modules/mycelium's provesSurfaces; the pi
+# hosts' host-calls.nix names a-call-is-on the same way). A home that no
+# system holds has no such link and declares none, so no surface is proved
+# on it.
 {
   config,
   lib,
+  options,
+  osConfig ? { },
   pkgs,
   ...
 }:
 let
   package = pkgs.callPackage ./package.nix { };
+  # The slice the daemon's unit runs in, which is part of what names it to
+  # the node.
+  slice = "background.slice";
+  # The link the system keeps to the daemon's program for the account.
+  link = "/etc/profiles/per-user/${config.home.username}/bin/${package.meta.mainProgram}";
+  # Whether this account's mycelium takes what proves a surface: one may
+  # be imported that doesn't, or none.
+  proves = (options.jitsusama.mycelium or { }) ? provesSurfaces;
   realm = config.jitsusama.mycelium.realm or null;
   # Whether the account serves the realm's map (modules/local-sites, which
   # mounts it only in a realm). Read as it may not be there, since a
@@ -131,7 +151,7 @@ in
         ];
         Restart = "always";
         RestartSec = 5;
-        Slice = "background.slice";
+        Slice = slice;
       };
       Install.WantedBy = [ "default.target" ];
     };
@@ -147,6 +167,21 @@ in
         DirectoryMode = "0700";
       };
       Install.WantedBy = [ "sockets.target" ];
+    };
+
+    # Where the link to the daemon's program is laid, beside the unit that
+    # goes on starting it by its store path.
+    home.packages = [ package ];
+
+    # Said as a default, so a machine that names its own, or null to
+    # prove none, has its say with no clash.
+    jitsusama = lib.optionalAttrs proves {
+      mycelium.provesSurfaces = lib.mkIf (osConfig.home-manager.useUserPackages or false) (
+        lib.mkDefault {
+          unit = "${slice}/agents.service";
+          program = link;
+        }
+      );
     };
   };
 }

@@ -21,6 +21,7 @@ import {
 	foundSaid,
 	rowsFound,
 } from "../../../../lib/internal/fence/fence-hidden-rows.ts";
+import { namingRows } from "./support/hidden-words.ts";
 
 // A Mac's volume opens a name in another case, or folded otherwise, as
 // the folder it names, and its profile's rule is laid at the row's
@@ -35,21 +36,7 @@ describe("a machine's rows held against the disk's spelling", () => {
 
 	/** What the made-up machine hides, naming `rows`, on a disk told by `ask`. */
 	const hiddenBy = (rows: readonly { home: string }[], ask: MachineAsk) =>
-		machineHidden(HOME, {
-			load: (): ConfigLoadResult => ({
-				ok: true,
-				path: PATH,
-				config: { version: 1, sections: { workplace: { hidden: rows } } },
-			}),
-			links: {
-				pointsTo: () => undefined,
-				leads: (path) => path,
-				stands: () => true,
-			},
-			env: {},
-			followed: (path) => path,
-			...ask,
-		});
+		machineHidden(HOME, { ...namingRows(PATH, rows), ...ask });
 
 	const KEPT = { home: ".local/state/kestrel/" };
 

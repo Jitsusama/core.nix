@@ -7,7 +7,7 @@
 //! The earlier pair goes once every reader reads the later.
 
 use super::carried::{asks_to_carry, carried};
-use super::rooms_stopped::{
+use super::machines_stopped::{
     carries, lists, persons, stand, starts, stopped_with_ours, works_here, wren,
 };
 use super::*;

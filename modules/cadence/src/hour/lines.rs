@@ -78,6 +78,10 @@ fn line(m: &Measure) -> String {
 /// first, never judged: his rule on landings passes those over, so here
 /// is where a session none of whose landings say is seen. Its measure
 /// sums the rest in a line of its own, so every line it holds is shown.
+/// So is every session with work named for it, each on a line of its
+/// own with the work's name and its run, never judged: it is left out
+/// of his rule's count, so here is where it is seen, and a line each
+/// since a run's own line holds commas.
 /// So is what is
 /// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
@@ -90,7 +94,8 @@ fn line(m: &Measure) -> String {
 /// its own kind: counting the last away would hide the slices that wrote
 /// most behind who dirtied its pages.
 fn behind(m: &Measure) -> Vec<String> {
-    if m.key == spent::KEY || m.key == SAID_NONE || m.key == SAID_FIXED {
+    let each = [spent::KEY, SAID_NONE, SAID_FIXED, to_see::named::KEY];
+    if each.contains(&m.key.as_str()) {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
@@ -421,6 +426,32 @@ mod tests {
             ],
             "the sessions whose landings his rule passed over went off the card, or \
              the sum of the rest was counted away as one more"
+        );
+        // Every session on named work is said so too, each on a line of
+        // its own with the work's name, however many there are.
+        let runs = [
+            "4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more",
+            "3 in a row by OTHER1, on a page: b#3, b#2, b#1",
+            "1 in a row by THIRD01, on a rename: c#1",
+            "none in a row by IDLE01, on a move",
+            "none in a row by IDLE02, on a sweep",
+        ];
+        let mut named = measure(Class::Ship, 4.0, &runs);
+        named.key = to_see::named::KEY.to_owned();
+        named.says = "landings in a row on named work".to_owned();
+        named.target = None;
+        assert_eq!(
+            shown_lines(Class::Ship, &[&named]),
+            [
+                "· landings in a row on named work: 4, unjudged",
+                "  4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more",
+                "  3 in a row by OTHER1, on a page: b#3, b#2, b#1",
+                "  1 in a row by THIRD01, on a rename: c#1",
+                "  none in a row by IDLE01, on a move",
+                "  none in a row by IDLE02, on a sweep",
+            ],
+            "a session on named work went off the card, was counted away, or was joined \
+             onto another's line"
         );
         // Unread, it counts none and holds nothing behind it.
         let mut unread = crate::hour::measures::unread(unsaid, "no folder");

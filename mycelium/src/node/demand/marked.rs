@@ -108,6 +108,7 @@ pub(super) fn said_nothing() -> Declared {
         prefers_in: Vec::new(),
         trees: None,
         carry_takes: None,
+        proves_surfaces: None,
     }
 }
 

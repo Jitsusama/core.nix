@@ -68,6 +68,12 @@
 //! him that. One read as nothing by how it was worded is said again by
 //! whoever landed it, and those words are taken.
 //!
+//! A session with work named for it leaves the count of landings in a
+//! row, and its run is said apart with the work's name, as `named` says.
+//! An hour handed no file of named work is one run by hand, which
+//! can't tell work named from churn: it says so, and one that sends
+//! leaves his rule's line unjudged.
+//!
 //! Notes are folded in the order they were sent, by the stamp each
 //! message's id opens with, whatever order the folder lists them in. They
 //! are read a day further back than a landing counts, so a change landed
@@ -76,8 +82,10 @@
 
 use std::collections::BTreeMap;
 
+pub mod named;
 mod words;
 
+use named::Named;
 use words::gave;
 
 use super::causes::repo_named;
@@ -539,26 +547,87 @@ pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
     }
 }
 
-/// Whether `m` is the count of landings that didn't say, gone unread,
-/// which the card says in words alone: never judged, a count read ends
-/// in "unjudged" too, and a nought beside it would read as none passed
-/// over.
+/// Whether `m` is the count of landings that didn't say, or the run on
+/// named work, gone unread, which the card says in words alone: never
+/// judged, a count read ends in "unjudged" too, and a nought beside it
+/// would read as none passed over, or no run.
 #[must_use]
 pub fn unread_alone(m: &Measure) -> bool {
-    m.key == UNSAID && m.says.contains(" (unread: ")
+    [UNSAID, named::KEY].contains(&m.key.as_str()) && m.says.contains(" (unread: ")
 }
 
-/// The two measures as the hour reads them from the mesh at `now`: his
-/// rule, and the landings it passed over. Each is unjudged and says why
+/// The three measures as the hour reads them from the mesh at `now`: his
+/// rule, the landings it passed over, and the run of a session on work
+/// named for it in the file the hour's unit is told of; `sends` says
+/// whether this hour files what it finds. Each is unjudged and says why
 /// where the mesh couldn't be read, so an hour that read nothing closes
 /// no ask as back in.
 #[must_use]
-pub fn measures(mesh: &Mesh, now: i64, owner: &str) -> [Measure; 2] {
+pub fn measures(mesh: &Mesh, now: i64, owner: &str, sends: bool) -> [Measure; 3] {
+    told(mesh, now, owner, sends, |name| std::env::var(name).ok())
+}
+
+/// The three measures as an hour reads them that `lookup` tells of the
+/// file of named work, or of none. The timer's hour is always told of
+/// one, empty where nothing is named. An hour told of none is one run
+/// by hand: it names no work and says so, here and on the line of named
+/// work. One that `sends` leaves his rule's line unjudged too: it would
+/// ask the orchestrator to steer a session the timer's hour passes
+/// over, and the next timed hour would close that ask as back in.
+fn told(
+    mesh: &Mesh,
+    now: i64,
+    owner: &str,
+    sends: bool,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> [Measure; 3] {
+    let Some(path) = lookup(named::FILE) else {
+        let judged = if sends {
+            "leaves the landings in a row unjudged"
+        } else {
+            "counts every session's landings in a row"
+        };
+        eprintln!(
+            "cadence: {}, so it names none and {judged}: the timer's hour is told of their \
+             file in {}",
+            named::UNTOLD,
+            named::FILE
+        );
+        let [ruled, passed, on_named] = measured(mesh, now, owner, &Named::default());
+        let ruled = if sends { untold(ruled) } else { ruled };
+        return [ruled, passed, untold(on_named)];
+    };
+    measured(mesh, now, owner, &Named::read(Some(&path)))
+}
+
+/// `m`, unjudged and saying the hour was handed no named work, unless
+/// it already says why it is unread.
+fn untold(m: Measure) -> Measure {
+    if m.says.contains(" (unread: ") {
+        m
+    } else {
+        unread(m, named::UNTOLD)
+    }
+}
+
+/// The three measures with the work `named`: a session it names leaves
+/// his rule's count, whose run is said apart, and its landings that
+/// didn't say are still counted with the others'. A mesh unread says
+/// nothing of any session named, since none in a row would be a claim.
+fn measured(mesh: &Mesh, now: i64, owner: &str, named: &Named) -> [Measure; 3] {
     match read(mesh, now) {
-        Ok(landed) => [in_a_row(&landed, owner), didnt_say(&landed, owner)],
+        Ok(landed) => {
+            let (on_named, rest) = named.split(&landed);
+            [
+                in_a_row(&rest, owner),
+                didnt_say(&landed, owner),
+                named::in_a_row(&on_named, owner, named),
+            ]
+        }
         Err(why) => [
             unread(in_a_row(&[], owner), &why),
             unread(didnt_say(&[], owner), &why),
+            unread(named::in_a_row(&[], owner, &Named::default()), &why),
         ],
     }
 }

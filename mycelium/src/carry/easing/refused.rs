@@ -11,7 +11,7 @@
 
 use serde_json::Value;
 
-use crate::carry::ease::Rooms;
+use crate::carry::ease::SaidAhead;
 use crate::record::Session;
 
 /// The keys it is said under, in the order they are read.
@@ -24,14 +24,14 @@ const KEYS: [&str; 2] = ["refusesCarry", "refusesRooms"];
 /// any is. Said in any other shape, an empty line too, it can't be
 /// read, whatever the key after it says, which is read only where
 /// the one before it says nothing.
-pub(super) fn said_ahead(session: &Session) -> Rooms {
+pub(super) fn said_ahead(session: &Session) -> SaidAhead {
     let said = KEYS
         .iter()
         .filter_map(|key| session.presence.get(*key))
         .find(|said| !said.is_null());
     match said {
-        None => Rooms::Unsaid,
-        Some(Value::String(why)) if !why.trim().is_empty() => Rooms::Refused(why.clone()),
-        Some(_) => Rooms::Untold,
+        None => SaidAhead::Unsaid,
+        Some(Value::String(why)) if !why.trim().is_empty() => SaidAhead::Refused(why.clone()),
+        Some(_) => SaidAhead::Untold,
     }
 }

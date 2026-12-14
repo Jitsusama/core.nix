@@ -52,7 +52,7 @@ export const SWITCHED_OFF = `${WORK_SLUG}.${NODE_WORD_FREES_KEY} isn't true in $
 
 /**
  * The home folder's entry the file lies under, which the fence keeps
- * read-only (`READ_ONLY` in lib/internal/fence/fence-home.ts).
+ * read-only (`READ_ONLY` in lib/internal/fence/fence-read-only.ts).
  */
 const SETTINGS = ".config";
 

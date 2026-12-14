@@ -143,7 +143,7 @@ fn node(asked: &Value) -> Value {
             _ => json!({"id": id, "error": {"message": "no such kind"}}),
         };
     }
-    let named = &asked["Hypha"];
+    let named = asked.get("Hypha").unwrap_or(&asked["HyphaPiece"]);
     let (record, readme) = match named["quest"].as_str() {
         Some(KESTRL) => (kestrl(), README),
         Some(OSPREY) => (osprey(), STEERS),

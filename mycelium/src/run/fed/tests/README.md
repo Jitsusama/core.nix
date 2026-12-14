@@ -7,5 +7,6 @@ each a module of it:
   with, counted by a list each case makes for itself. Sixteen
   machines are named of each kind and each kind is closed once, so
   34 lines and no more; a list handed in counts apart from every
-  other; and an asker the log says nothing of is answered as the
-  first was.
+  other; an asker past the log's bound is answered in full, by the
+  name it asked of, the log left as it was; and a kind's closing
+  line says which kind it closes.

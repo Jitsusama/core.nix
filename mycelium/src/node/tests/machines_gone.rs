@@ -1,7 +1,7 @@
 //! The tests of what the person's stop of agents' starts keeps of a
 //! room whose machine is gone for good: one the node's book holds
 //! released, with none made under its name since, that no link
-//! reaches. They lean on the node and links of `rooms_stopped.rs`.
+//! reaches. They lean on the node and links of `machines_stopped.rs`.
 //!
 //! The node keeps which rooms its stop stopped until each is let go
 //! at the resume, asked as it links. A machine released links no
@@ -10,7 +10,7 @@
 //! stopped still, owed a resume nothing could bring it, ever after.
 
 use super::carried::carried;
-use super::rooms_stopped::{
+use super::machines_stopped::{
     answered, carries, lists, made_here, persons, stand, starts, stopped_with_ours, works_here,
     wren, wren_ended,
 };
@@ -44,7 +44,7 @@ async fn stopped_wren_and_ended(dir: &Path, resumed: bool) -> (Book, Made) {
     if resumed {
         assert_eq!(starts(&persons(&before), "resume").await, stand(false));
     }
-    before.rooms.unwatched();
+    before.machines_stopped.unwatched();
     (before.book.clone(), made)
 }
 
@@ -125,7 +125,7 @@ async fn a_machine_gone_for_good_is_struck_from_the_record_of_the_stop() {
         .expect("the release is booked");
     let shared = works_here(dir.path());
     let _ = answered(&persons(&shared), "list").await;
-    shared.rooms.unwatched();
+    shared.machines_stopped.unwatched();
     drop(shared);
     // The book is put where the next node can't read it: what that
     // one names, it names from the record alone.

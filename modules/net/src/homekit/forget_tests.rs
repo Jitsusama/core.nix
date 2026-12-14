@@ -17,6 +17,14 @@ fn broke_off() -> Missed {
     Missed::Unreached(io::Error::from(io::ErrorKind::ConnectionReset))
 }
 
+/// The accessory's answer to `path` with the HTTP `status`.
+fn answered(path: &str, status: u16) -> Missed {
+    Missed::Answered {
+        path: path.to_owned(),
+        status,
+    }
+}
+
 #[test]
 fn forget_takes_here_alone_after_it() {
     assert_eq!(here(&[]), Some(false), "plain forget asks the accessory");
@@ -56,8 +64,16 @@ fn forget_forgets_here_only_where_the_accessory_cant_still_hold_the_pairing() {
             "an impostor refusing before it proves itself",
         ),
         (
+            Unverified::Missed(answered("/pair-verify", 503)),
+            "one putting verify off",
+        ),
+        (
             Unverified::Removing(Missed::Said(Missed::AUTHENTICATION)),
             "one that proved itself and refused to forget",
+        ),
+        (
+            Unverified::Removing(Missed::Said(Missed::BUSY)),
+            "one that proved itself and put forgetting off",
         ),
         (
             Unverified::Removing(broke_off()),
@@ -74,91 +90,267 @@ fn forget_forgets_here_only_where_the_accessory_cant_still_hold_the_pairing() {
     );
 }
 
-#[test]
-fn a_kept_pairing_says_by_its_exit_and_its_offer_what_kept_it() {
+/// What forget offers once it kept a pairing.
+enum Offer {
+    Again,
+    Here,
+    Nothing,
+}
+
+/// Each of `rows` kept: the answer, the exit, the offer, what the
+/// accessory did by the line's opening, and words of the reason said.
+fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
     let device = device("mac:02:00:00:00:a0:00", "living-room");
-    let here = Some("net devices mac:02:00:00:00:a0:00 forget here");
-    let again = Some("net devices mac:02:00:00:00:a0:00 forget");
-    let verifying = Unverified::Missed;
-    let removing = Unverified::Removing;
-    for (unasked, exit, offered, what) in [
-        (unreached(), Exit::Unavailable, here, "unreached"),
-        (verifying(broke_off()), Exit::TryAgain, here, "broke off"),
-        (
-            verifying(Missed::Unkept),
-            Exit::Failed,
-            here,
-            "a key unkept",
-        ),
-        // Reset on its own screen, it signs with a new key.
-        (verifying(Missed::Forged), Exit::Refused, here, "forged"),
-        (
-            verifying(Missed::Said(Missed::AUTHENTICATION)),
-            Exit::Refused,
-            here,
-            "refused before proving itself",
-        ),
-        (
-            verifying(Missed::Said(Missed::UNAVAILABLE)),
-            Exit::Refused,
-            here,
-            "in another home",
-        ),
-        (
-            verifying(Missed::Answered(500)),
-            Exit::Refused,
-            here,
-            "verify refused over HTTP",
-        ),
-        (
-            verifying(Missed::Unlike("its answer isn't TLV8")),
-            Exit::Refused,
-            None,
-            "unlike HAP",
-        ),
-        (
-            verifying(Missed::Said(Missed::BUSY)),
-            Exit::TryAgain,
-            again,
-            "busy",
-        ),
-        (
-            verifying(Missed::Said(Missed::BACKOFF)),
-            Exit::TryAgain,
-            again,
-            "backing off",
-        ),
-        (
-            verifying(Missed::Unrandom),
-            Exit::Failed,
-            None,
-            "no randomness",
-        ),
-        (removing(broke_off()), Exit::TryAgain, again, "answer lost"),
-        (
-            removing(Missed::Said(Missed::AUTHENTICATION)),
-            Exit::Refused,
-            here,
-            "refused to forget",
-        ),
-        (
-            removing(Missed::Answered(470)),
-            Exit::Refused,
-            here,
-            "refused to forget over HTTP",
-        ),
-    ] {
+    for (unasked, exit, offer, did, because) in rows {
+        let row = format!("{unasked:?}");
+        let again = matches!(offer, Offer::Again);
         let kept = kept_because(&device, unasked);
+        let offered = match offer {
+            Offer::Again => Some("net devices mac:02:00:00:00:a0:00 forget"),
+            Offer::Here => Some("net devices mac:02:00:00:00:a0:00 forget here"),
+            Offer::Nothing => None,
+        };
         assert_eq!(
-            (kept.exit, kept.then.as_deref()),
-            (exit, offered),
-            "{what} exits or offers otherwise: {kept}"
+            (kept.exit, kept.then.as_deref(), kept.what.as_str()),
+            (
+                exit,
+                offered,
+                format!("living-room {did}, so its pairing is kept").as_str()
+            ),
+            "{row} exits, offers or says otherwise: {kept}"
         );
+        let why = kept.why.expect("a kept pairing says why");
+        assert!(why.contains(because), "{row} says why as {why:?}");
+        // Offered the same ask again, it's told the way out where the
+        // accessory keeps on, which no other offer needs, in words: the
+        // only command to type is the try line, which the kit draws
+        // whole.
+        let named =
+            why.ends_with("; if it keeps on, the same ask with here added forgets it here alone");
         assert!(
-            kept.to_string().contains("so its pairing is kept"),
-            "{what} doesn't say the pairing is kept: {kept}"
+            !why.contains("net devices"),
+            "{row} names a command outside the try line: {why:?}"
+        );
+        assert_eq!(
+            named, again,
+            "{row} names forget here otherwise than where forget is offered again: {why:?}"
         );
     }
+}
+
+#[test]
+fn a_pairing_kept_where_the_accessory_couldnt_be_asked_offers_forget_here_or_nothing() {
+    holds(vec![
+        (
+            unreached(),
+            Exit::Unavailable,
+            Offer::Here,
+            "couldn't be asked to forget this machine",
+            "can't be reached",
+        ),
+        // The kept key is mended only by pairing anew.
+        (
+            Unverified::Missed(Missed::Unkept),
+            Exit::Failed,
+            Offer::Here,
+            "couldn't be asked to forget this machine",
+            "net keeps for living-room doesn't open",
+        ),
+        // Reset on its own screen, it signs with a new key.
+        (
+            Unverified::Missed(Missed::Forged),
+            Exit::Refused,
+            Offer::Here,
+            "couldn't prove it's the accessory paired here (one reset since can't)",
+            "isn't the accessory it says it is",
+        ),
+        (
+            Unverified::Missed(Missed::Unlike("its answer isn't TLV8")),
+            Exit::Refused,
+            Offer::Nothing,
+            "couldn't prove it's the accessory paired here",
+            "its answer isn't TLV8",
+        ),
+        (
+            Unverified::Missed(Missed::Unrandom),
+            Exit::Failed,
+            Offer::Nothing,
+            "wasn't asked to forget this machine",
+            "couldn't make a HomeKit key",
+        ),
+        (
+            Unverified::Missed(Missed::Unsealed),
+            Exit::Failed,
+            Offer::Nothing,
+            "wasn't asked to forget this machine",
+            "seal a message",
+        ),
+    ]);
+}
+
+#[test]
+fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
+    holds(vec![
+        (
+            Unverified::Missed(Missed::Said(Missed::AUTHENTICATION)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "before proving it's the accessory",
+        ),
+        (
+            Unverified::Missed(Missed::Said(Missed::UNAVAILABLE)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "another HomeKit home",
+        ),
+        // It takes no more tries until it's reset, so a second ask can't
+        // land.
+        (
+            Unverified::Missed(Missed::Said(Missed::MAX_TRIES)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "takes no more",
+        ),
+        (
+            Unverified::Missed(answered("/pair-verify", 470)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "refused /pair-verify, answering HTTP 470",
+        ),
+        (
+            Unverified::Missed(Missed::Said(Missed::MAX_PEERS)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "as many pairings as it takes",
+        ),
+        (
+            // Inside the session it's the proven accessory's word.
+            Unverified::Removing(Missed::Said(Missed::MAX_TRIES)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room takes no more tries",
+        ),
+    ]);
+}
+
+#[test]
+fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_again() {
+    let yet = "wasn't asked to forget this machine yet";
+    holds(vec![
+        (
+            Unverified::Missed(broke_off()),
+            Exit::TryAgain,
+            Offer::Again,
+            "broke off before being asked",
+            "broke off",
+        ),
+        // An answer that isn't HTTP is a connection broken as far as
+        // forget can tell, and why tells of forgetting it here for one
+        // that keeps on.
+        (
+            Unverified::Missed(Missed::Unreached(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it doesn't start with an HTTP status",
+            ))),
+            Exit::TryAgain,
+            Offer::Again,
+            "broke off before being asked",
+            "doesn't start with an HTTP status",
+        ),
+        (
+            Unverified::Missed(Missed::Said(Missed::BUSY)),
+            Exit::TryAgain,
+            Offer::Again,
+            yet,
+            "pairing with something else",
+        ),
+        (
+            Unverified::Missed(Missed::Said(Missed::BACKOFF)),
+            Exit::TryAgain,
+            Offer::Again,
+            yet,
+            "waits before taking another",
+        ),
+        (
+            Unverified::Missed(answered("/pair-verify", 429)),
+            Exit::TryAgain,
+            Offer::Again,
+            yet,
+            "put off answering /pair-verify, with HTTP 429",
+        ),
+        (
+            Unverified::Missed(answered("/pair-verify", 503)),
+            Exit::TryAgain,
+            Offer::Again,
+            yet,
+            "HTTP 503",
+        ),
+        // The next ask finds out whether it forgot.
+        (
+            Unverified::Removing(broke_off()),
+            Exit::TryAgain,
+            Offer::Again,
+            "was asked to forget this machine, but its answer was lost",
+            "broke off",
+        ),
+        (
+            Unverified::Removing(Missed::Said(Missed::BUSY)),
+            Exit::TryAgain,
+            Offer::Again,
+            "put off forgetting this machine",
+            "pairing with something else",
+        ),
+        (
+            Unverified::Removing(answered("/pairings", 503)),
+            Exit::TryAgain,
+            Offer::Again,
+            "put off forgetting this machine",
+            "put off answering /pairings",
+        ),
+    ]);
+}
+
+#[test]
+fn a_pairing_kept_where_the_proven_accessory_refused_to_forget_says_so_and_offers_here() {
+    let rows = vec![
+        (
+            Unverified::Removing(Missed::Said(Missed::AUTHENTICATION)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "won't take remove-pairing from this machine",
+        ),
+        (
+            Unverified::Removing(answered("/pairings", 470)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "refused /pairings, answering HTTP 470",
+        ),
+        // Unlike HAP is what answered, not net, so it's a refusal by
+        // forget's exits.
+        (
+            Unverified::Removing(Missed::Unlike("it answered as another step")),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "doesn't speak HomeKit",
+        ),
+    ];
+    holds(rows);
+    let device = device("mac:02:00:00:00:a0:00", "living-room");
+    let refused = Unverified::Removing(Missed::Said(Missed::AUTHENTICATION));
+    let said = kept_because(&device, refused).to_string();
+    assert!(
+        !said.contains("before proving"),
+        "a refusal after the accessory proved itself is said as one before: {said}"
+    );
 }
 
 #[test]

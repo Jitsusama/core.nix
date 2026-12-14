@@ -26,18 +26,12 @@
   then what it became, before what the mark holds; and his keys say him back over a mark
   once they have been back in use ten minutes after a stillness that ended since the mark
   was said, the five newest minutes with a key in them following one another, each within
-  two of the next, and the newest this minute or the one before, a tally dropped once the
-  clock reads behind the last time it was read at or either time is none, the journal's
-  line of that made only for a tally that held minutes at a clock read behind, by times
-  that are numbers, naming no count of minutes, a tally counting only for the coming back
-  that stands where it is of that one and that one came after a mark that bears a time,
-  a start that found no line kept counting only ten minutes or more after the mark, a
-  drop owed a line told where his keys may yet ask the door and nothing is asked, kept
-  while their ask or a press is in flight or the door may not be asked and let go once the
-  door answered or another coming back stands, a drop told after it happened said in
-  words of its own, the coming back a drop was told of let go once its tally is hands at
-  the keys again and not by five minutes that don't follow one another or ended two ago,
-  and his keys left to ask only for a coming back not asked for or left to ask again; they
+  two of the next, and the newest this minute or the one before; a clock is set back by as
+  far as the steady time ran on that the clock's did not, a second or more, and by nothing
+  under a second, where the clock was set on, through a sleep, with no reading before or
+  with a time that is none; a time the clock gave is kept with how far the clock had been
+  set back as his keys first read it, the same through a step after it, and reads with
+  that added, no time and one that is none staying as they are; they
   say him back never while
   still, in use from before it or from as it was said, with a coming back that bears no
   time, over a mark with no time, by a time that is none, or by a tally of fewer minutes,
@@ -57,9 +51,7 @@
   of those kept for one coming back and begun anew for another; a tick is weighed at its
   clock's minute where it is handled before it, a press the door answered is its word for
   his keys too and one that found no door, was asked wrongly or failed is none, the
-  coming back a press answers for is the one that stands after the mark, and a clock read
-  behind leaves a coming back left to ask again as long again from its new reading where
-  that is sooner and as it was where the clock went back by less than the time left; and
+  coming back a press answers for is the one that stands after the mark; and
   what the journal
   says of that
   names his keys and never a press, and says that the ask was made bare where say-back's

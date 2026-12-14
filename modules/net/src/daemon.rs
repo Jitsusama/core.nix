@@ -8,8 +8,8 @@
 //! (src/sources/sony.rs), each only at the receiver's own address and
 //! never following a redirect, a printer's four status pages
 //! (src/sources/hp.rs), an Apple TV's and a TV's own page, the app on a
-//! TV's screen, asked four at a time, a second each and five seconds in
-//! all (src/television/apps.rs), and each `HomeKit` accessory paired with
+//! TV's screen, asked four at a time, a second each and none started past
+//! five seconds (src/television/apps.rs), and each `HomeKit` accessory paired with
 //! this machine, over the session its pairing verifies
 //! (src/homekit/heard.rs). The switch
 //! it reads from its reader's report, never from the switch itself, since
@@ -23,6 +23,7 @@
 //! daemon-serve, so a page or the launcher watches what moves rather
 //! than reading the file each minute.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -340,14 +341,36 @@ impl KeptTvs {
         // No file holds no TV: none heard yet. One that can't be read
         // costs only the names of TVs asleep at this start, and is
         // written anew, or said as failing, at the next TV heard.
-        let kept = fs::read_to_string(file.file()).unwrap_or_default();
-        let tvs = samsung::recalled(&kept);
+        let text = fs::read_to_string(file.file()).ok();
+        let tvs = samsung::recalled(text.as_deref().unwrap_or_default());
+        let entries = text
+            .as_deref()
+            .and_then(|text| serde_json::from_str::<BTreeMap<String, String>>(text).ok());
+        if let Some(entries) = &entries
+            && entries.len() > tvs.len()
+        {
+            eprintln!(
+                "net: {} of the TVs kept in {} aren't a TV's answer, so they're dropped",
+                entries.len() - tvs.len(),
+                file.file().display()
+            );
+        }
+        // Where the file is net's map of TVs, it stands as it is, so one
+        // holding what recalled refused is written anew at the first keep
+        // rather than kept as it was. Otherwise, as where there's none or
+        // one a later net kept in another shape, the TVs as they'd be
+        // written, so nothing is written until a TV says something, and
+        // a step back to this net doesn't empty a later one's file.
+        let kept = match (text, entries) {
+            (Some(text), Some(_)) => text,
+            _ => serde_json::to_string(&tvs).unwrap_or_default(),
+        };
         (KeptTvs { file, kept }, tvs)
     }
 
-    /// Keeps `tvs` where they've changed since last written, so the file
-    /// is written only when a TV says something new, and again each
-    /// minute while a write fails.
+    /// Keeps `tvs` where they differ from the file, so it's written when
+    /// a TV says something new or the file held what wasn't a TV's
+    /// answer, and again each minute while a write fails.
     fn keep(&mut self, tvs: &samsung::Heard) {
         let Ok(text) = serde_json::to_string(tvs) else {
             return;
@@ -444,3 +467,7 @@ fn read_receiver(agent: &Agent, address: &str) -> Result<sony::Answers, String> 
     answers.insert("description".into(), description);
     Ok(answers)
 }
+
+#[cfg(test)]
+#[path = "daemon_tests.rs"]
+mod tests;

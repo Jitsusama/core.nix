@@ -244,7 +244,9 @@ every such test shares lives once in `tests/`: the stand-in
 web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
 for its `browser`), and what a test of a page's list of keys reads
 the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
-map's `mycelium-site-reads-live`. `live-page-test.py` holds the budget
+map's `mycelium-site-reads-live`, which is built as five parts side by
+side, each running every fifth case (`live_parts.py`), and passes only
+where the parts ran each case the test holds once. `live-page-test.py` holds the budget
 `live_page.py` keeps a page to, on a tab standing in for the browser's, as
 `live-page-says-its-budget`, and `live-page-rests-test.py` the hold on what
 a page shows at rest, with the list of rules each page still breaks, as

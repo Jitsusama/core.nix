@@ -77,12 +77,14 @@ pub type Heard = BTreeMap<String, Answer>;
 
 /// The TVs a daemon before this one heard, from what it kept as `text`,
 /// so one asleep through an update keeps the name and role it had rather
-/// than waiting to wake for them. Only answers that are still a TV's are
-/// taken; a file that won't read is none, which the next TV heard
-/// writes anew.
+/// than waiting to wake for them. Only answers that are still a TV's,
+/// giving the hardware address they're kept under, are taken; a file
+/// that won't read is none, which the next TV heard writes anew.
 pub fn recalled(text: &str) -> Heard {
     let mut heard: Heard = serde_json::from_str(text).unwrap_or_default();
-    heard.retain(|_, answer| television(String::new(), answer).is_ok());
+    heard.retain(|mac, answer| {
+        television(String::new(), answer).is_ok() && answered_by(answer, mac)
+    });
     heard
 }
 
@@ -230,11 +232,15 @@ fn on(eero: &Value) -> impl Iterator<Item = (&str, Option<&str>)> {
         })
 }
 
-/// What `mac` answered this minute, beside its last answer as a TV; an
-/// answer that is a TV's becomes the one remembered.
+/// What `mac` answered this minute, beside its last answer as a TV. What
+/// `mac`'s box answered, kept as the TV's last answer where it's a
+/// TV's page giving `mac` as its own hardware address, so a stranger at
+/// its address while this machine is on another network is never kept in
+/// its place, nor makes a box that isn't a TV one.
 fn remember(heard: &mut Heard, mac: String, reply: Reply) -> Asked {
     if let Reply::Page(said) = &reply
         && television(String::new(), said).is_ok()
+        && answered_by(said, &mac)
     {
         heard.insert(mac.clone(), said.clone());
     }
@@ -263,14 +269,27 @@ fn forget_unknown(heard: &mut Heard, eero: &Value) {
 /// the source, or none when no box has answered as a TV. The source is
 /// unreachable only while no TV answers as one and a TV it has heard
 /// answers as something else; a TV that's silent is asleep, so the source
-/// still answers.
+/// still answers. A TV heard as itself before that now answers with
+/// another's hardware address keeps its own name and model, said as not
+/// answering as itself, so whatever holds its address can't rename it
+/// for the minute. One never heard as itself, as a cabled TV that gives
+/// only its Wi-Fi address, is taken as it answers.
 pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
     let mut found = Vec::new();
     let mut answering = false;
     let mut odd = None;
     for one in asked {
         let (heard, answered) = match one.reply {
-            Reply::Page(answer) => (television(one.mac.clone(), &answer), true),
+            Reply::Page(answer) => {
+                let heard = television(one.mac.clone(), &answer).and_then(|tv| {
+                    if one.earlier.is_none() || answered_by(&answer, &one.mac) {
+                        Ok(tv)
+                    } else {
+                        Err("a TV answers there by another's hardware address".to_owned())
+                    }
+                });
+                (heard, true)
+            }
             Reply::Refused(why) => (Err(format!("its answer isn't a TV's: {why}")), true),
             Reply::Silent(why) => (Err(why), false),
         };

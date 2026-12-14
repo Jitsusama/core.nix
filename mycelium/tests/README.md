@@ -206,6 +206,10 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
+- `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
+  document too long for one answer a piece an ask, of a worker socket
+  and of a node's own, and printing it whole; and the call a read cut
+  short ends on, run as it is lettered
 - `joined.rs`: `mycelium attach CELL`, a cell named by its address or
   by words of its title: the one session named joined on whichever
   machine holds it, and a name that joins nothing saying why, one
