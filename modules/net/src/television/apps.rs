@@ -54,6 +54,11 @@ const LONGEST: u64 = 4 * 1024;
 /// The longest name an app is said with: a TV's are a few words.
 const LONGEST_NAME: usize = 100;
 
+/// Why an id is unsaid where the TV refused to say of it, before its status.
+const REFUSED: &str = "it refused to say";
+/// Why an id is unsaid where the TV's page about it is no whole app's.
+const OTHERWISE: &str = "it answered otherwise than a TV does";
+
 /// An app the TV has installed, and how it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct App {
@@ -310,10 +315,10 @@ fn app_answered(id: &str, answer: Result<String, ureq::Error>) -> Result<Option<
         Ok(text) => match serde_json::from_str::<Value>(&text).map(|said| page(id, &said)) {
             Ok(Page::App(app)) => Ok(Some(app)),
             Ok(Page::NotIt) => Ok(None),
-            Ok(Page::Otherwise) | Err(_) => Err("it answered otherwise than a TV does".to_owned()),
+            Ok(Page::Otherwise) | Err(_) => Err(OTHERWISE.to_owned()),
         },
         Err(ureq::Error::StatusCode(404)) => Ok(None),
-        Err(ureq::Error::StatusCode(status)) => Err(format!("it refused to say: {status}")),
+        Err(ureq::Error::StatusCode(status)) => Err(format!("{REFUSED}: {status}")),
         Err(error) => Err(error.to_string()),
     }
 }
