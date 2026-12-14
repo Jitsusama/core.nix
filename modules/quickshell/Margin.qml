@@ -107,18 +107,7 @@ Scope {
         .filter(thing => thing.piece.app === ""
             || !root.carded.includes(thing.piece.app.toLowerCase()))
         .concat(kept.map(one => one.thing)))
-        .map(thing => {
-            const rows = Theme.pixels[thing.drawn] ?? null;
-            return Object.assign({}, thing, {
-                rows,
-                as: Marks.stands(thing, rows !== null, MarginSays.ledge),
-                arrives: thing.piece.arrives === true,
-                now: thing.piece.now === true,
-                letters: thing.piece.letters,
-                noticed: thing.piece.noticed,
-                waited: thing.piece.waited === true
-            });
-        })
+        .map(thing => Marks.heldAs(thing, Theme.pixels[thing.drawn] ?? null, MarginSays.ledge))
 
     // Whether the keys have rested long enough for something to come.
     readonly property bool rested: resting.isIdle

@@ -177,6 +177,20 @@ it("counts a double press only where both presses fell on open ground", () => {
   assert.equal(twice(false, true, true), true, "the last two are the ones counted");
 });
 
+it("counts no press spent on letting go as half of a double press", () => {
+  const presses = new Presses();
+  const press = (): void => {
+    presses.down(MOUSE, { x: 600, y: 400 }, true);
+    presses.up(MOUSE);
+  };
+  press();
+  presses.spent();
+  press();
+  assert.equal(presses.twice, false, "the first let go of what was held");
+  press();
+  assert.equal(presses.twice, true, "the two after it are a double press");
+});
+
 it("counts a second finger as no press of a double press", () => {
   const presses = new Presses();
   presses.down(FIRST, { x: 600, y: 450 }, true);

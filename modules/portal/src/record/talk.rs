@@ -61,8 +61,9 @@ pub enum Part {
     Thought(String),
     /// That a picture was there, in what was said to the session
     /// or what a tool printed, and the type its bytes are of. It
-    /// comes after the part it was given with, and alone where it
-    /// was given with no words.
+    /// comes after the part it was given with, which says whose
+    /// it was: a `Person` or a `Heard` that is empty where it was
+    /// given with no words, the one place either is held empty.
     Pictured { kind: String },
     /// A tool the model called, and what it was called with.
     Call {
@@ -124,19 +125,16 @@ impl Entry {
 /// place of the talk.
 fn held(entry: &Value) -> Vec<Part> {
     let message = &entry["message"];
-    let said = |part: fn(String) -> Part, text: String| {
-        let part = (!text.trim().is_empty()).then(|| part(text));
-        part.into_iter().collect()
-    };
     match (entry["type"].as_str(), message["role"].as_str()) {
         (Some("message"), Some("user")) => {
-            let text = text(&message["content"]);
-            let said = if wrote::own(&text) {
-                said(Part::Person, wrote::skill_typed(&text).unwrap_or(text))
+            let content = &message["content"];
+            let text = text(content);
+            if wrote::own(&text) {
+                let typed = wrote::skill_typed(&text).unwrap_or(text);
+                said(Part::Person, typed, content)
             } else {
-                said(Part::Heard, text)
-            };
-            with(said, &message["content"])
+                said(Part::Heard, text, content)
+            }
         }
         (Some("message"), Some("assistant")) => {
             let said = answered(&message["content"]).into_iter();
@@ -162,8 +160,7 @@ fn held(entry: &Value) -> Vec<Part> {
         // What an extension said to the model is on his screen only
         // where it says so: the rest is the model's alone to read.
         (Some("custom_message"), _) if entry["display"] == true => {
-            let said = said(Part::Heard, text(&entry["content"]));
-            with(said, &entry["content"])
+            said(Part::Heard, text(&entry["content"]), &entry["content"])
         }
         (Some("compaction"), _) => vec![Part::Compacted {
             tokens: entry["tokensBefore"].as_u64(),
@@ -189,6 +186,22 @@ fn halted(message: &Value) -> Option<Part> {
 /// A word of the log's, or none where it keeps something else.
 fn word(kept: &Value) -> String {
     kept.as_str().unwrap_or_default().to_owned()
+}
+
+/// What was said to the session in `content`: its `text` as the
+/// `part` it is, then each picture given with it. Words that say
+/// nothing are no part, but where a picture was given with them:
+/// they are then held empty, so a picture given alone still comes
+/// after the part that says whose it was.
+fn said(part: fn(String) -> Part, text: String, content: &Value) -> Vec<Part> {
+    let pictures = with(Vec::new(), content);
+    let text = if text.trim().is_empty() {
+        String::new()
+    } else {
+        text
+    };
+    let said = (!text.is_empty() || !pictures.is_empty()).then(|| part(text));
+    said.into_iter().chain(pictures).collect()
 }
 
 /// `parts` and, after them, each picture `content` holds, as that
@@ -388,7 +401,10 @@ mod tests {
         let held = [said, pictured("image/png"), pictured("image/jpeg")];
         assert_eq!(parts(his.clone()), held, "his words, then each picture");
         his["message"]["content"] = json!([picture("image/png")]);
-        assert_eq!(parts(his), [pictured("image/png")], "one given alone");
+        let alone = [Part::Person(String::new()), pictured("image/png")];
+        assert_eq!(parts(his.clone()), alone, "one he gave alone is his");
+        his["message"]["content"] = json!([{"type": "text", "text": " \n"}]);
+        assert_eq!(parts(his), [], "no words and no picture are no part");
         let shot = json!({"type": "message", "id": "e1", "message": {"role": "toolResult",
             "toolCallId": "c1", "toolName": "read", "content": [picture("image/webp")]}});
         let result = Part::Result {
@@ -403,7 +419,8 @@ mod tests {
             json!({"type": "custom_message", "id": "e1", "customType": "look",
                 "display": display, "content": [picture("image/png")]})
         };
-        assert_eq!(parts(shown(true)), [pictured("image/png")], "one shown him");
+        let heard = [Part::Heard(String::new()), pictured("image/png")];
+        assert_eq!(parts(shown(true)), heard, "one shown him was heard");
         assert_eq!(parts(shown(false)), [], "one the model alone was given");
     }
 

@@ -30,6 +30,23 @@ function stands(thing, pictured, ledged) {
     return ledged && thing.kind === "wants" && !thing.hushed ? "letter" : "";
 }
 
+// A thing the margin holds, as settled() reads one: with its drawing's
+// `rows` (null where the theme draws none), how it stands (`as`), and
+// what its piece says of how it comes and what it asks: whether it comes
+// true by itself, whether it needs him now, how many letters it lays, the
+// critical notices it counts and whether somebody waits on it.
+function heldAs(thing, rows, ledged) {
+    return Object.assign({}, thing, {
+        rows,
+        as: stands(thing, rows !== null, ledged),
+        arrives: thing.piece.arrives === true,
+        now: thing.piece.now === true,
+        letters: thing.piece.letters,
+        noticed: thing.piece.noticed,
+        waited: thing.piece.waited === true
+    });
+}
+
 // Of `things` as { kind, hushed, drawn }, those that stand as nothing at
 // the top of the screen, `pictured` saying whether the theme draws a mark
 // as a made thing and `ledged` whether letters are laid: the launcher's

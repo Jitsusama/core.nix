@@ -300,6 +300,30 @@ def test_letting_go_lets_the_cell_go_first_and_then_the_network(
     expect(foot(page), "the pairs didn't come back").not_to_contain_text(" on Rig The Harbour")
 
 
+def test_two_quick_presses_that_let_a_network_go_step_no_closer(on_the_middle: Page) -> None:
+    page = on_the_middle
+    web = page.locator("#web")
+    near = web.get_attribute("data-closer")
+    wide, x, y = page.evaluate(OPEN)
+    assert wide > 2 * THINNED, f"the map has no open ground to press twice: {wide} px"
+    # The first lets go of the keys' cell and the second of the network, which fits the
+    # whole web: no double press, which would step closer about a place that just moved.
+    page.mouse.dblclick(x, y)
+    expect(foot(page), "the second press let no network go").to_contain_text(
+        "No network held.", timeout=SOON_MS
+    )
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+    assert web.get_attribute("data-closer") == near, "two presses that let a network go went closer"
+    # With nothing left to let go, two presses there are a double press again.
+    page.mouse.dblclick(x, y)
+    expect(web, "a double press with nothing held went no closer").not_to_have_attribute(
+        "data-closer", near or "", timeout=SOON_MS
+    )
+
+
 def test_a_tie_off_the_network_is_painted_at_less_than_half_its_strength(
     on_the_middle: Page,
 ) -> None:
@@ -593,6 +617,25 @@ def test_his_first_act_ends_the_wait_on_a_network_not_told_yet(
         expect(foot(page), "it is said held").not_to_contain_text("4 on Rig the Skiff")
         if act == "a key":
             closer(page, None)
+
+
+def test_the_key_that_loads_the_page_again_keeps_the_wait_on_a_network(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    node.withhold("network")
+    with visiting(browser, home(served, SKIFFS), before=readied(FED)) as tab:
+        page = tab.page
+        at_rest(page)
+        waited_on(page)
+        # The key is the browser's though nothing is held with it: the address it loads
+        # again must still name the network.
+        page.keyboard.press("F5")
+        page.evaluate("() => new Promise(requestAnimationFrame)")
+        expect(page, "the key that loads the page again ended the wait").to_have_url(
+            re.compile("#network=")
+        )
+        at_rest(page)
+        waited_on(page)
 
 
 def test_the_address_changing_is_followed_and_a_reading_keeps_the_network(

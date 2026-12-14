@@ -8,10 +8,12 @@ use super::nix_garbage::min_free_again;
 use super::passes::pressed;
 use super::revived::{GaveUp, held_at, judged, revived_hold};
 use super::surveying::{heeds, upkept_after};
-use super::{Band, Decision, Goal, Walked, Why, aim};
+use super::{Band, Decision, Goal, LastPass, Walked, Watched, Why, aim};
 use crate::collected::Deletes;
+use crate::decide::Fill;
 use crate::pass::End;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 #[test]
 fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
@@ -280,4 +282,57 @@ fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() 
              {measured:?}, aren't the ones a hold that stood keeps from starting"
         );
     }
+}
+
+// A step measures every disk it watches and a pass ends on one of
+// them: what the pass's own measures found stands until a step
+// measures that disk again, whatever it has measured of the others
+// since.
+#[test]
+fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
+    let room = crate::band::Space {
+        total: 100,
+        free: 50,
+        btrfs: None,
+    };
+    let watching_as = |passed: [bool; 2], space: Option<crate::band::Space>| {
+        let disk = |(path, passed_since): (&str, bool)| Watched {
+            path: PathBuf::from(path),
+            band: Band::Healthy,
+            fill: Fill::default(),
+            space,
+            rest: None,
+            backing: None,
+            reach: None,
+            passed_since,
+        };
+        (1..)
+            .zip([("/", passed[0]), ("/other", passed[1])].map(disk))
+            .collect::<BTreeMap<u64, Watched>>()
+    };
+    let watching = |passed| watching_as(passed, Some(room));
+    let last = LastPass {
+        at: 0.0,
+        path: PathBuf::from("/"),
+        band: Band::Filling,
+        end: "exhausted".to_owned(),
+        freed: 0,
+        unmeasured: 0,
+        failing: None,
+        gave_way: None,
+        measured: None,
+    };
+    let again = [[true, false], [false, true], [true, true], [false, false]]
+        .map(|passed| last.remeasured(&watching(passed)));
+    assert_eq!(
+        again,
+        [false, true, false, true],
+        "a pass on / was taken as measured again, or not, by whether a pass ended on \
+         /other since a step measured that"
+    );
+    // A disk watched anew has had no pass since, and no measure.
+    assert!(
+        !last.remeasured(&watching_as([false, false], None)),
+        "a pass on / was taken as measured again by a disk no step holds a measure of"
+    );
 }
