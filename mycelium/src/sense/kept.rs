@@ -393,7 +393,10 @@ mod tests {
                 "cells/tern/skiff/AAAAAA/more",
                 "holds nothing beneath a cell",
             ),
-            ("machines/tern on=price", "machines has no field price"),
+            (
+                "machines/tern on=price",
+                "machines has no field price: its fields are reach, sessions",
+            ),
             ("cells/tern state=parked", "names none it could"),
         ] {
             let sense = Sense::parse(said).expect("a sense");
