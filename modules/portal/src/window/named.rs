@@ -27,10 +27,12 @@
 //! not here (his journal of 2026-12-14). Both asks were longer than
 //! the row, so it is the ask that is cut to leave the key its room
 //! ([`LEAST`]), as the row is drawn and to the window of that frame
-//! ([`noted`]): the note keeps the ask whole, which is what the
-//! journal holds. A cell the node holds no words for says nothing, as
-//! it did, and what a key refused says stays as his editor says it,
-//! with nothing after it.
+//! ([`noted`]). The note keeps more of the ask than any row says,
+//! its first [`KEPT`] squares, and no more: `:messages` and the
+//! journal each keep a note's start alone, and an ask longer than
+//! they keep lost the key from both. A cell the node holds no words
+//! for says nothing, as it did, and what a key refused says stays
+//! as his editor says it, with nothing after it.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -76,6 +78,30 @@ const LEAST: usize = 16;
 /// The mark that more of an ask follows what the row says of it.
 const MORE: &str = "\u{2026}";
 
+/// The most squares of an ask the note keeps: more than a row of
+/// his says, and with the key's name after it fewer than the 240
+/// `:messages` keeps of a note.
+const KEPT: usize = 200;
+
+/// The most letters of an ask that are read for the note, a
+/// letter that takes no square among them: with the key's name
+/// after them fewer than the 512 the journal keeps of a note.
+const READ: usize = 480;
+
+/// A cell's ask as the note keeps it: on one line, and its first
+/// [`KEPT`] squares of its first [`READ`] letters, cut as the row
+/// cuts it and marked as going on wherever any of it is left out.
+fn kept(asks: &str) -> String {
+    let asks = one_line(asks);
+    let asks = asks.trim();
+    let read: String = asks.chars().take(READ).collect();
+    let said = asked(&read, KEPT);
+    if read.len() < asks.len() && !said.ends_with(MORE) {
+        return format!("{said}{MORE}");
+    }
+    said
+}
+
 /// A cell's ask on one line in `room` squares: whole where it fits,
 /// or cut at the last whole word with room and marked as going on.
 /// An ask is a sentence, so it is cut after a small word as after
@@ -101,16 +127,22 @@ fn asked(asks: &str, room: usize) -> String {
 /// ([`line::noted`]), but for one that ends in the key that types.
 /// There the ask before the key is cut to the room this frame has
 /// beside the key's name, so the key is named at whatever width the
-/// window comes to and the note itself keeps the ask whole. With
-/// room for under [`LEAST`] squares of the ask the note is said as
-/// any other is, which gives up the key.
+/// window comes to and the note keeps what it kept of the ask. With
+/// room for under [`LEAST`] squares of the ask the key is given up
+/// and the ask is said alone, cut to the row as an ask is. What is
+/// said `whole` or not at all is the leader's verbs, of one part,
+/// and never an ask.
 pub(super) fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
     let named = width(&separator(theme)) + width(TYPES);
-    let room = usize::from(frame.columns).saturating_sub(named);
+    let columns = usize::from(frame.columns);
+    let room = columns.saturating_sub(named);
     match note {
         [asks, key] if key == TYPES && room >= LEAST => {
-            let fitted = [asked(one_line(asks).trim(), room), key.clone()];
+            let fitted = [asked(asks, room), key.clone()];
             line::noted(frame, row, &fitted, whole, theme);
+        }
+        [asks, key] if key == TYPES => {
+            line::noted(frame, row, &[asked(asks, columns)], whole, theme);
         }
         _ => line::noted(frame, row, note, whole, theme),
     }
@@ -143,7 +175,7 @@ impl<Out: Write> Window<Out> {
     /// turned to or first draws. A note too long for the row gives
     /// up its last part first, which is the key, so the row cuts an
     /// ask that leaves it no room ([`noted`]); the note holds the
-    /// cell's words as they are.
+    /// cell's words on one line, as many as are kept ([`kept`]).
     pub(super) fn says_its_ask(&mut self) {
         if self.modes.note.is_some() || self.sought().is_some() {
             return;
@@ -151,8 +183,8 @@ impl<Out: Write> Window<Out> {
         let asks = cells::wants(&self.held)
             .into_iter()
             .find(|want| want.address == self.cell.address)
-            .map(|want| want.asks)
-            .filter(|asks| !asks.trim().is_empty());
+            .map(|want| kept(&want.asks))
+            .filter(|asks| !asks.is_empty());
         if let Some(asks) = asks {
             self.modes.note = Some(vec![asks, TYPES.to_owned()]);
         }
