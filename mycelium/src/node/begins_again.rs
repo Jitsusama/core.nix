@@ -31,14 +31,14 @@
 //! A session's return is no new seat: the start that begins it
 //! tolerates every mark this machine declares to keep new work off
 //! itself ([`marks`]). What says the machine could run no session
-//! now, as a feed its room still lacks, holds every return back at
+//! now, as a feed it still lacks, holds every return back at
 //! that look and marks no line ([`held_now`]), so the look that
-//! finds it gone begins them. So does a record of its room's that
+//! finds it gone begins them. So does the machine's own record that
 //! this node is told of and that doesn't say what a session there
 //! would lack ([`Shared::unsaid`]): a boot empties the folder it is
 //! kept in and nothing orders its first write ahead of the node's
 //! first look, so a record that isn't there is no word that the
-//! room lacks nothing.
+//! machine lacks nothing.
 //!
 //! What a start came to is kept on its line with the boot it was
 //! asked in ([`Again`]). One that began, or was refused for its
@@ -136,8 +136,8 @@ pub(super) enum Came {
 /// The keys of the marks `here`, this machine, declares to keep new
 /// work off itself, which a session's return tolerates: it stood
 /// here when the boot took it, so it is no new seat. Never what its
-/// room says a session would lack, declared under that key or not,
-/// since that says the session could not run now. A session
+/// machine's own record says a session would lack, declared under that
+/// key or not, since that says the session could not run now. A session
 /// brought back after its carry failed tolerates the same
 /// ([`Shared::back_start`]).
 pub(super) fn marks(here: &facts::Machine) -> Vec<String> {
@@ -150,8 +150,8 @@ pub(super) fn marks(here: &facts::Machine) -> Vec<String> {
 
 /// Why `here`, this machine, could run no session now, where it
 /// couldn't: the first of what refuses a start there that a return
-/// doesn't tolerate ([`marks`]), as a feed its room lacks, and a
-/// count of the rest. What its room lacks is one cause however many
+/// doesn't tolerate ([`marks`]), as a feed it lacks, and a
+/// count of the rest. What it lacks is one cause however many
 /// things that is, since the words of the first count the others.
 fn held_now(here: &facts::Machine) -> Option<String> {
     let tolerated = marks(here);
@@ -386,9 +386,9 @@ impl<S: Store> Shared<S> {
         now.as_second().saturating_sub(at.as_second()) >= wait
     }
 
-    /// Why this machine's room doesn't say what a session started
-    /// there would lack, where this node is told of the record its
-    /// room's queue keeps and that record doesn't say: it isn't
+    /// Why this machine's own record doesn't say what a session started
+    /// there would lack, where this node is told of that record, which
+    /// another account keeps: it isn't
     /// there, as after a boot until its keeper first writes it; it
     /// can't be read as one; or nobody kept it within two minutes,
     /// as where its keeper stopped. Each reads elsewhere as a room
@@ -443,7 +443,7 @@ impl<S: Store> Shared<S> {
 
     /// Whether this look begins no more, since `held` says why this
     /// machine could run no session now ([`held_now`]), or why its
-    /// room doesn't say whether it could ([`Self::unsaid`]). The log is
+    /// own record doesn't say whether it could ([`Self::unsaid`]). The log is
     /// told once for each cause, and no line is marked, so each
     /// waits for the look that finds the cause gone.
     fn holds_back(&self, held: Option<String>) -> bool {
