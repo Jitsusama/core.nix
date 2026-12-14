@@ -31,10 +31,11 @@ said as now unless it was read now: not while eero is silent, net is
 stopped or the sites' server is gone.
 
 A thermostat or a TV net asks itself carries its own block in net's
-record, and the page draws it in place of the band: what it's doing as
-one mark, a thermostat's temperature as its figure, and its own facts
-first when opened. One that stopped answering is said in the page's quiet
-words, never gold, since a device gone quiet asks nothing of the network.
+record, and the page draws what it's doing as one mark against its band,
+which stays so a reader hears it as for any device; a thermostat's
+temperature is its figure, and its own facts come first when opened.
+One that stopped answering is said in the page's quiet words, never
+gold, since a device gone quiet asks nothing of the network.
 The page only reads them; acting on them is the launcher's and `net`'s.
 
 The house is what eero tells, so until it has told a Wi-Fi point the

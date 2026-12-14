@@ -165,7 +165,7 @@ function televisionDoing({ power }: Television): Doing | undefined {
 }
 
 /**
- * What a device net asks itself says in its band's place: what it's doing, or that it
+ * What a device net asks itself says beside its band: what it's doing, or that it
  * stopped answering, with its temperature as a thermostat's figure while it answers. A TV
  * answering with no word of its power is drawn as any other device, so none.
  */
@@ -191,8 +191,9 @@ function ownSaid(device: Device): Pick<DeviceSaid, "doing" | "quiet" | "figure">
 }
 
 /**
- * A device's row on its storey: its band, what is asked of it, and what it carries; or, for
- * a thermostat or a TV, what it's doing in place of its band.
+ * A device's row on its storey: its band, what is asked of it, and what it carries; and, for
+ * a thermostat or a TV, what it's doing ahead of its band, which stays so it is still seen
+ * and heard.
  */
 function deviceSaid(device: Device, network: Network): DeviceSaid {
   const concerns = about(network, device.id);
@@ -200,16 +201,17 @@ function deviceSaid(device: Device, network: Network): DeviceSaid {
     asks: concerns.map((concern) => onDevice(concern, network, device)).join(", "),
     whole: wholeOf(concerns),
   };
+  const says = hangsBy(device, network);
   const own = ownSaid(device);
   return own === undefined
     ? {
-        says: hangsBy(device, network),
+        says,
         ...asked,
         figure: carriedSaid(carried(device)),
         doing: undefined,
         quiet: undefined,
       }
-    : { says: "", ...asked, ...own };
+    : { says, ...asked, ...own };
 }
 
 /** What the line in's figure says on a read where eero told speeds and counted none of them. */

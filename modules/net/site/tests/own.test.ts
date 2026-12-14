@@ -37,7 +37,7 @@ function saidOf(id: string, these: readonly Told[] = records) {
 
 it("a thermostat's row says the temperature as its figure, what it's doing by one mark", () => {
   assert.deepEqual(saidOf(IDS.office), {
-    says: "",
+    says: "5 GHz",
     asks: "",
     whole: "",
     figure: "21.9\u00b0",
@@ -58,36 +58,36 @@ it("a thermostat that stopped answering says so with when it last did, and no fi
   const quiet = saidOf(IDS.office, thermostat({ answering: false, read_at: NOW - QUARTER_HOUR }));
   assert.deepEqual(
     [quiet.says, quiet.figure, quiet.doing, quiet.quiet],
-    ["", "", undefined, { since: NOW - QUARTER_HOUR }],
+    ["5 GHz", "", undefined, { since: NOW - QUARTER_HOUR }],
   );
   const office = row(
     drawn({ path: [UPSTAIRS] }, thermostat({ answering: false, read_at: NOW - QUARTER_HOUR })),
     idOf("device", IDS.office),
   );
-  assert.equal(said(office), "Office no answer for 15 minutes");
+  assert.equal(said(office), "Office no answer for 15 minutes \u00b7 5 GHz");
   assert.ok(!office.includes("asks"), "a thermostat gone quiet was said in gold");
 });
 
-it("a TV's row says on or standby by one mark in place of its band", () => {
+it("a TV's row says on or standby by one mark beside its band", () => {
   assert.deepEqual(
     [saidOf(IDS.tv).says, saidOf(IDS.tv).doing],
-    ["", { mark: "screen-on", word: "on" }],
+    ["5 GHz", { mark: "screen-on", word: "on" }],
   );
   const standby = saidOf(IDS.tv, television({ power: "standby", answering: true }));
   assert.deepEqual(standby.doing, { mark: "screen-off", word: "standby" });
   const silent = saidOf(IDS.tv, television({ power: null, answering: false }));
   assert.deepEqual(
     [silent.says, silent.doing, silent.quiet],
-    ["", undefined, { since: undefined }],
+    ["5 GHz", undefined, { since: undefined }],
   );
   // Answering with no word of its power, it is drawn as any other device.
   const unsaid = saidOf(IDS.tv, television({ power: null, answering: true }));
   assert.deepEqual([unsaid.says, unsaid.doing, unsaid.quiet], ["5 GHz", undefined, undefined]);
 });
 
-it("a thermostat's row draws its mark and its figure alone, the mark saying its word", () => {
+it("a thermostat's row draws its mark against its band, the mark saying its word", () => {
   const office = row(drawn({ path: [UPSTAIRS] }), idOf("device", IDS.office));
-  assert.equal(said(office), "Office 21.9\u00b0");
+  assert.equal(said(office), "Office 5 GHz 21.9\u00b0");
   assert.ok(office.includes('role="img" aria-label="heating"'), office.slice(0, 600));
   assert.ok(office.includes('<span class="num">21.9\u00b0</span>'), office.slice(0, 600));
 });
@@ -131,18 +131,18 @@ it("a thermostat gone quiet opens to what it last read and when, ahead of the re
 
 it("a TV draws its one mark and opens to its power in words", () => {
   const tv = row(drawn({ path: [MAIN, idOf("device", IDS.tv)] }), idOf("device", IDS.tv));
-  assert.equal(said(tv), "&lt;b&gt;Den&lt;/b&gt; TV");
+  assert.equal(said(tv), "&lt;b&gt;Den&lt;/b&gt; TV 5 GHz");
   assert.ok(tv.includes('role="img" aria-label="on"'), tv.slice(0, 600));
   assert.deepEqual(pairs(tv)[0], ["power", "on"]);
   const quiet = television({ power: null, answering: false });
   const silent = row(drawn({ path: [MAIN] }, quiet), idOf("device", IDS.tv));
-  assert.equal(said(silent), "&lt;b&gt;Den&lt;/b&gt; TV no answer");
+  assert.equal(said(silent), "&lt;b&gt;Den&lt;/b&gt; TV no answer \u00b7 5 GHz");
 });
 
-it("a device found by a find wears its mark where its band would be", () => {
+it("a device found by a find wears its mark beside its band", () => {
   const office = row(drawn({ query: "offi" }), idOf("device", IDS.office));
   assert.ok(office.includes('aria-label="heating"'), office.slice(0, 600));
-  assert.equal(said(office), "Offi ce Upstairs \u00b7 now");
+  assert.equal(said(office), "Offi ce Upstairs \u00b7 5 GHz now");
 });
 
 it("only a device net asks itself wears a mark of what it's doing", () => {

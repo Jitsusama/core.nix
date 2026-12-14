@@ -120,18 +120,20 @@ function gold({ asks, whole }: Said, diamond: boolean): string {
 }
 
 /**
- * What a thermostat or a TV is doing, as its one mark; or, once it stopped answering, that it
- * hasn't, and for how long where net heard it before, in the page's own quiet words.
+ * A device's band, led by what a thermostat or a TV is doing as its one mark, which sits
+ * against the band as its icon; or, once it stopped answering, that it hasn't, and for how
+ * long where net heard it before, in the page's own quiet words ahead of the band.
  */
-function own({ doing: shown, quiet }: DeviceSaid, now: number): string {
+function own({ doing: shown, quiet, says }: DeviceSaid, now: number): string {
+  const band = escaped(says);
   if (shown !== undefined) {
-    return doing(shown);
+    return [doing(shown), band].filter(Boolean).join(" ");
   }
   if (quiet === undefined) {
-    return "";
+    return band;
   }
   const long = quiet.since === undefined ? "" : ` for ${age(quiet.since, now, "for")}`;
-  return `no answer${long}`;
+  return dotted([`no answer${long}`, band]);
 }
 
 /** The cells of a row at the outline's own level: its drawing, name, words and one figure. */
@@ -170,7 +172,7 @@ function deviceNode(device: Device, drawing: Drawing): string {
   const { network, house, mycelium, shown } = drawing;
   const said = deviceSaid(device, network);
   const mark = signal(signalOf(device, network));
-  const words = dotted([own(said, drawing.now), escaped(said.says), gold(said, false)]);
+  const words = dotted([own(said, drawing.now), gold(said, false)]);
   return node(
     {
       id: idOf("device", device.id),
@@ -378,7 +380,6 @@ function foundSays({ device, by }: Found, drawing: Drawing): { says: string; fig
     says: dotted([
       named(whereOf(device, house)),
       own(said, drawing.now),
-      escaped(said.says),
       gold(said, false),
       matched,
     ]),

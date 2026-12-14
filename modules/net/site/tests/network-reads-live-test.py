@@ -472,7 +472,7 @@ def test_a_storey_opens_in_place_to_what_is_worth_a_look_and_its_devices(
     assert said == [
         f"Hall printer 2.4 GHz · faint, {MINUS}78 dBm idle",
         "kestrel 5 GHz 40.5 Mb/s",
-        "Office 21.9\u00b0",
+        "Office 5 GHz 21.9\u00b0",
     ], said
     heating = device(house_page, OFFICE).locator(".says svg.doing")
     expect(heating, "the thermostat didn't say it was heating by its mark").to_have_attribute(
@@ -889,7 +889,7 @@ def test_a_read_where_eero_counted_no_speed_says_no_figure_and_never_idle(
         f"Hall printer 2.4 GHz · faint, {MINUS}78 dBm",
         "kestrel 5 GHz",
         # The thermostat's figure is what net asked it, not what eero counted, so it stays.
-        "Office 21.9\u00b0",
+        "Office 5 GHz 21.9\u00b0",
     ], f"a device eero counted nothing of said a figure: {said}"
     expect(house_page.locator("#outline"), "a row said idle").not_to_contain_text("idle")
 
