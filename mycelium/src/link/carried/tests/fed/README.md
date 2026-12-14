@@ -15,5 +15,7 @@ of it that shares its helpers:
   piece of its input for 180 seconds, on a clock the cases hold
   still. The link is told to let the run go and its asker reads
   as its end that tern's end of the link said no word, for how
-  long and whether a piece went before. A word said before the
-  link answered its run is said in the log once a run.
+  long and whether a piece went before. A run the link never
+  answers is let go sooner, as its asker is answered that tern
+  didn't answer. A word said before the link answered its run is
+  said in the log once a run.

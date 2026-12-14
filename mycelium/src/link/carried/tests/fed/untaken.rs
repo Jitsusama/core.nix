@@ -105,3 +105,25 @@ async fn a_word_that_a_piece_is_taken_said_before_its_run_is_answered_is_said_in
         "the log says the word dropped, once for the run though it was said twice"
     );
 }
+
+// A link that never answers the run says no word for its input
+// either, and the wait for a word has nothing to stop: an ask is
+// waited on for less time than a word is, so the run's asker is
+// answered first that tern didn't answer, and the run is let go at
+// the link then.
+#[tokio::test(start_paused = true)]
+async fn a_fed_run_its_link_never_answers_is_let_go_there_as_its_asker_is_answered() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let (_feeder, pieces) = crate::run::fed::pieces();
+    let (ask, asking) = fed_handed(&asks, &mut link, pieces).await;
+    let Ok(Ok(answered)) = tokio::time::timeout(SILENT_AFTER, asking).await else {
+        panic!("the asker of a fed run its link never answered is answered inside 180 seconds");
+    };
+    assert_eq!(
+        answered.map(drop),
+        Err("tern didn't answer within 30s".to_owned()),
+        "the run's asker is answered that tern didn't answer, before a wait for a word ends"
+    );
+    the_link_is_told_to_let_go(&mut link, ask).await;
+}

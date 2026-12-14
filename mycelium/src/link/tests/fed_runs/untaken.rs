@@ -137,3 +137,63 @@ async fn a_fed_run_whose_far_end_takes_a_piece_and_says_no_word_more_is_stopped_
     );
     tern_is_told_to_let_go(&mut lines, ask).await;
 }
+
+// Each word in time buys its piece however long the words take
+// together: a run whose input is long is fed to its end so long as
+// no one word is waited on past the time a link may be silent.
+#[tokio::test(start_paused = true)]
+async fn a_word_that_a_piece_is_taken_come_in_time_begins_the_wait_for_the_next_anew() {
+    let (feeder, pieces) = fed::pieces();
+    let (turn, turns) = mpsc::channel(1);
+    let (says, mut said) = mpsc::unbounded_channel();
+    let says = move |feed| says.send(feed).is_ok();
+    let feeds = tokio::spawn(feeding(pieces, turns, says));
+    for nth in 0..3_u8 {
+        tokio::time::advance(NEARLY).await;
+        turn.send(())
+            .await
+            .expect("what feeds the run hears a word");
+        let given = feeder.send(Some(vec![nth])).await;
+        given.expect("what feeds the run takes a piece");
+        let went = tokio::time::timeout(PATIENCE, said.recv()).await;
+        assert_eq!(
+            went,
+            Ok(Some(piece(&[nth]))),
+            "piece {nth} goes for a word that came a second short of 180 from the one before, \
+             three such waits being 537 seconds together"
+        );
+    }
+    assert!(
+        !feeds.is_finished(),
+        "what feeds the run waits on its next word still"
+    );
+}
+
+// The clock is on the far end's word alone. A word once come, what
+// feeds a run waits on its asker's piece for as long as the asker
+// takes: input comes as its asker has it, and one typed by hand may
+// come minutes after the piece before.
+#[tokio::test(start_paused = true)]
+async fn what_feeds_a_run_waits_on_its_askers_piece_past_the_time_a_link_may_be_silent() {
+    let (feeder, pieces) = fed::pieces();
+    let (turn, turns) = mpsc::channel(1);
+    let (says, mut said) = mpsc::unbounded_channel();
+    let says = move |feed| says.send(feed).is_ok();
+    let mut feeds = tokio::spawn(feeding(pieces, turns, says));
+    turn.send(())
+        .await
+        .expect("what feeds the run hears a word");
+    let early = tokio::time::timeout(SILENT_AFTER * 2, &mut feeds).await;
+    assert!(
+        early.is_err(),
+        "what feeds a run waits on its asker's piece for 360 seconds and more: {early:?}"
+    );
+    let given = feeder.send(Some(b"one".to_vec())).await;
+    given.expect("what feeds the run takes a piece");
+    let went = tokio::time::timeout(PATIENCE, said.recv()).await;
+    assert_eq!(
+        went,
+        Ok(Some(piece(b"one"))),
+        "the piece goes for a word that came 360 seconds before it"
+    );
+}
