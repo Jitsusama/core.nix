@@ -452,7 +452,7 @@
         "notWithdrawn": "session says not withdrawn: {why}",
         "notWithdrawnUnsaid": "session says not withdrawn, and not why",
         "postedLine": "a line taken as yours in its log, or in the log it came from",
-        "postedList": "the change being yours or its author on your posting list, or none kept",
+        "postedList": "the change being yours or its author on your posting list, or with no reason kept",
         "postedOwn": "the change being your own",
         "postedStart": "its start, which its node says you asked for or a cell said you were behind",
         "postedUnknown": "one this launcher has no words for: \"{word}\"",
