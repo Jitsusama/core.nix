@@ -468,7 +468,13 @@ fn looked_by<'a>(
         // One owning to no app, holding only a cut-short sweep's asks, is
         // swept whole at the same doubling gaps, so a TV that timed out on
         // one just after it woke is found within minutes, not the hour.
-        Some(_) if !last.owned && next < RESWEEP && next.is_power_of_two() => (ids.to_vec(), next),
+        // Its held asks go first, so a TV still slow carries the cut-short
+        // sweep on rather than asking its head again.
+        Some(held) if !last.owned && next < RESWEEP && next.is_power_of_two() => {
+            let is_held = |id: &&str| held.iter().any(|one| one == id);
+            let (first, then): (Vec<&str>, Vec<&str>) = ids.iter().copied().partition(is_held);
+            ([first, then].concat(), next)
+        }
         Some(installed) if next < RESWEEP => {
             let has = |id: &&str| installed.iter().any(|one| one == id);
             (ids.iter().copied().filter(has).collect::<Vec<_>>(), next)
@@ -487,9 +493,11 @@ fn looked_by<'a>(
     let kept = |id: &&str| {
         sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
     };
-    let installed: Vec<String> = asking
+    // In the TV's own order, whatever order they were asked in.
+    let installed: Vec<String> = ids
         .iter()
         .copied()
+        .filter(|id| asking.contains(id))
         .filter(kept)
         .map(str::to_owned)
         .collect();
@@ -600,13 +608,16 @@ impl Screens {
                     // A TV owning to apps, or holding a cut-short
                     // sweep's asks to make again, counts it, so asks
                     // that keep failing still reach the hour's sweep of
-                    // every app. Only one owning to none and holding none
-                    // doesn't: its count is when it's next swept, and a
-                    // look failing at its doubling would spend that sweep
-                    // until the next, where uncounted it's swept again
-                    // the next minute.
+                    // every app. Only a look at a doubling sweep of one
+                    // owning to none doesn't: its count is when it's next
+                    // swept, and a look failing there would spend that
+                    // sweep until the next, where uncounted it's swept
+                    // again the next minute.
                     let counting = |last: &&mut Screen| {
-                        last.owned || last.installed.as_ref().is_some_and(|had| !had.is_empty())
+                        let next = last.since_swept.saturating_add(1);
+                        let doubling = !last.owned && next < RESWEEP && next.is_power_of_two();
+                        let holds = last.installed.as_ref().is_some_and(|had| !had.is_empty());
+                        !doubling && (last.owned || holds)
                     };
                     if let Some(last) = self.shown.get_mut(&tv.mac).filter(counting) {
                         last.since_swept = last.since_swept.saturating_add(1);
