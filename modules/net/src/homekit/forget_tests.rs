@@ -122,8 +122,15 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         let why = kept.why.expect("a kept pairing says why");
         assert!(why.contains(because), "{row} says why as {why:?}");
         // Offered the same ask again, it's told the way out where the
-        // accessory keeps on, which no other offer needs.
-        let named = why.contains("forget here forgets it here alone");
+        // accessory keeps on, which no other offer needs, in words: the
+        // only command to type is the try line, which the kit draws
+        // whole.
+        let named =
+            why.ends_with("; if it keeps on, the same ask with here added forgets it here alone");
+        assert!(
+            !why.contains("net devices"),
+            "{row} names a command outside the try line: {why:?}"
+        );
         assert_eq!(
             named, again,
             "{row} names forget here otherwise than where forget is offered again: {why:?}"
@@ -222,11 +229,12 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             "as many pairings as it takes",
         ),
         (
+            // Inside the session it's the proven accessory's word.
             Unverified::Removing(Missed::Said(Missed::MAX_TRIES)),
             Exit::Refused,
             Offer::Here,
             "refused to forget this machine",
-            "takes no more tries",
+            "living-room takes no more tries",
         ),
     ]);
 }
@@ -243,8 +251,8 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
             "broke off",
         ),
         // An answer that isn't HTTP is a connection broken as far as
-        // forget can tell, and why names forget here for one that
-        // keeps on.
+        // forget can tell, and why tells of forgetting it here for one
+        // that keeps on.
         (
             Unverified::Missed(Missed::Unreached(io::Error::new(
                 io::ErrorKind::InvalidData,
