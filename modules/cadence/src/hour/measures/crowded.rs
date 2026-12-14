@@ -10,6 +10,15 @@
 //! doubt in it counts the machine; where a doubt counted one that says
 //! it holds nothing, the line says the doubt, so its owner isn't sent
 //! to look at a machine with nothing to move and no word why.
+//!
+//! A machine its node says is stopped or out of reach is neither: its
+//! row says what a link last carried, what it is over as much as what
+//! it holds, so nothing of now can be said of it and the line names it
+//! as not judged.
+//!
+//! The line goes into its owner's ask as cadence's own words, and a
+//! machine's name is whatever its row carries, so each is said by the
+//! letters a name is made of and no longer than one ([`plain`]).
 
 use std::collections::BTreeSet;
 
@@ -23,7 +32,9 @@ use crate::elsewhere::{self, Crowded};
 /// a session a host elsewhere lists as ended names that machine, and
 /// only its own.
 pub struct Hosts<'a> {
-    /// This machine, by the name its node says.
+    /// This machine, by the kit's name for it: the system's, up to its
+    /// first dot, which is its node's too unless the node was started
+    /// under another (`--machine`).
     pub here: &'a str,
     /// When each pi host here last resumed, in seconds since the epoch
     /// (`hosts_started`); none where they couldn't be listed.
@@ -34,24 +45,111 @@ pub struct Hosts<'a> {
 
 const SAYS: &str = "machines over their room while another has room";
 
-/// The machines sessions sit on, as `sessions`, each realm's answer
-/// naming its sessions, lists them, else why they can't be said; and
-/// this machine among them while a pi host here resumes, or its hosts
-/// couldn't be listed, which may be the same hour.
-fn sat_on(sessions: &[(String, String)], hosts: &Hosts<'_>) -> Result<BTreeSet<String>, String> {
-    let mut on = elsewhere::with_sessions(sessions)?;
-    if hosts
-        .started
-        .is_none_or(|started| resuming(Some(started), hosts.now))
-    {
-        on.insert(hosts.here.to_owned());
+/// Why this machine is kept from empty, where it is: a pi host here
+/// resumes, or its hosts couldn't be listed, which may be the same
+/// hour.
+fn kept(hosts: &Hosts<'_>) -> Option<&'static str> {
+    match hosts.started {
+        None => Some("this machine's pi hosts unlisted"),
+        Some(started) if resuming(Some(started), hosts.now) => Some("a pi host here resumes"),
+        Some(_) => None,
     }
-    Ok(on)
+}
+
+/// Every machine the realms' `answers` name.
+fn named(answers: &[String]) -> BTreeSet<String> {
+    answers
+        .iter()
+        .filter_map(|answer| elsewhere::machines(answer))
+        .flatten()
+        .filter_map(|machine| machine["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The machines sessions sit on, as `sessions`, each realm's answer
+/// naming its sessions, lists them, else why they can't be said. This
+/// machine is among them where it is [`kept`] from empty, and why is
+/// said beside them where no session listed put it there. That holds
+/// only where a row among `named` is this machine by the kit's name:
+/// where none is, a row under another name may be its, so none can be
+/// told empty and why is the doubt.
+fn sat_on(
+    sessions: &[(String, String)],
+    hosts: &Hosts<'_>,
+    named: &BTreeSet<String>,
+) -> Result<(BTreeSet<String>, Option<&'static str>), String> {
+    let mut on = elsewhere::with_sessions(sessions)?;
+    let Some(why) = kept(hosts) else {
+        return Ok((on, None));
+    };
+    if !named.contains(hosts.here) {
+        return Err(format!("{why} and no node names this machine"));
+    }
+    let alone = on.insert(hosts.here.to_owned());
+    Ok((on, alone.then_some(why)))
+}
+
+/// One machine over its room, as every realm's row of it reads.
+struct Judged {
+    /// A row of it of now, where a realm has one.
+    row: Crowded,
+    /// Whether every row of it of now says it holds nothing.
+    bare: bool,
+    /// Whether no row of it is of now.
+    away: bool,
+}
+
+/// Each machine over its room once, whichever realm's row of it comes
+/// first. A row not of now says nothing beside one that is.
+fn once(read: Vec<Vec<Crowded>>) -> Vec<Judged> {
+    let mut over: Vec<Judged> = Vec::new();
+    for row in read.into_iter().flatten() {
+        let known = over
+            .iter_mut()
+            .find(|known| known.row.machine == row.machine);
+        let Some(known) = known else {
+            let (bare, away) = (row.bare(), row.away);
+            over.push(Judged { row, bare, away });
+            continue;
+        };
+        if row.away {
+            continue;
+        }
+        known.bare = row.bare() && (known.away || known.bare);
+        if known.away {
+            known.away = false;
+            known.row = row;
+        }
+    }
+    over
+}
+
+/// The line: the machines left out as `empty`, those not judged as
+/// `stale`, and the `doubt` that counted one saying it holds nothing.
+fn says(empty: &[String], stale: &[String], doubt: Option<String>) -> String {
+    let mut notes = Vec::new();
+    if !empty.is_empty() {
+        let left = some_of(
+            empty,
+            "is over with no session on it",
+            "are over with no session on them",
+        );
+        notes.push(format!("{left}, not counted"));
+    }
+    if !stale.is_empty() {
+        let old = some_of(stale, "has a row not of now", "have rows not of now");
+        notes.push(format!("{old}, not judged"));
+    }
+    notes.extend(doubt);
+    if notes.is_empty() {
+        return SAYS.to_owned();
+    }
+    format!("{SAYS} ({})", notes.join("; "))
 }
 
 /// The measure of `answers`, each realm's `mycelium machines` answer. A
 /// machine two realms both list is one machine, said once, and holds
-/// nothing only where every row of it says so.
+/// nothing only where every row of it that is of now says so.
 #[must_use]
 pub fn crowded(
     answers: &[String],
@@ -77,52 +175,43 @@ pub fn crowded(
             behind: Vec::new(),
         };
     }
-    let mut over: Vec<(Crowded, bool)> = Vec::new();
-    for machine in read.into_iter().flatten() {
-        let bare = machine.bare();
-        match over
-            .iter_mut()
-            .find(|(known, _)| known.machine == machine.machine)
-        {
-            Some((_, every)) => *every &= bare,
-            None => over.push((machine, bare)),
-        }
-    }
-    let on = sat_on(sessions, hosts);
-    let aside = |machine: &Crowded| on.as_ref().is_ok_and(|on| !on.contains(&machine.machine));
-    let (empty, counted): (Vec<_>, Vec<_>) = over
-        .into_iter()
-        .partition(|(machine, bare)| *bare && aside(machine));
-    let empty: Vec<String> = empty.into_iter().map(|(m, _)| m.machine).collect();
-    // A machine that says it holds nothing, counted on a doubt.
-    let doubted = counted.iter().any(|(_, bare)| *bare);
-    let says = match (&on, empty.is_empty()) {
-        (_, false) => {
-            let left = some_of(
-                &empty,
-                "is over with no session on it",
-                "are over with no session on them",
-            );
-            format!("{SAYS} ({left}, not counted)")
-        }
-        (Err(why), true) if doubted => format!("{SAYS} ({why}, so none is set aside)"),
-        _ => SAYS.to_owned(),
+    let on = sat_on(sessions, hosts, &named(answers));
+    let aside = |row: &Crowded| on.as_ref().is_ok_and(|(on, _)| !on.contains(&row.machine));
+    let (stale, of_now): (Vec<_>, Vec<_>) = once(read).into_iter().partition(|m| m.away);
+    let (empty, counted): (Vec<_>, Vec<_>) =
+        of_now.into_iter().partition(|m| m.bare && aside(&m.row));
+    let names = |of: Vec<Judged>| of.into_iter().map(|m| m.row.machine).collect::<Vec<_>>();
+    // A machine that says it holds nothing, counted on a doubt: any,
+    // where the sessions can't be said; this one, where only its hosts
+    // kept it from empty.
+    let doubt = match &on {
+        Err(why) => counted
+            .iter()
+            .any(|m| m.bare)
+            .then(|| format!("{why}, so none is set aside")),
+        Ok((_, alone)) => alone
+            .filter(|_| {
+                counted
+                    .iter()
+                    .any(|m| m.bare && m.row.machine == hosts.here)
+            })
+            .map(|why| format!("{why}, so this machine is counted")),
     };
     let crowded: Vec<String> = counted
-        .into_iter()
-        .map(|(m, _)| {
+        .iter()
+        .map(|m| {
             format!(
                 "{} is over its room ({}) while {}",
-                m.machine,
-                m.over.join(", "),
-                some_of(&m.roomy, "has room", "have room")
+                m.row.machine,
+                m.row.over.join(", "),
+                some_of(&m.row.roomy, "has room", "have room")
             )
         })
         .collect();
     Measure {
         key: "crowded".to_owned(),
         class: Class::Ship,
-        says,
+        says: says(&names(empty), &names(stale), doubt),
         now: count(crowded.len()),
         target: Some(0.0),
         owner: owner.to_owned(),
@@ -139,7 +228,7 @@ fn some_of(machines: &[String], one: &str, many: &str) -> String {
     let named = machines
         .iter()
         .take(MOST)
-        .map(String::as_str)
+        .map(|name| plain(name))
         .collect::<Vec<_>>()
         .join(", ");
     match machines.len() {
@@ -147,6 +236,18 @@ fn some_of(machines: &[String], one: &str, many: &str) -> String {
         some if some > MOST => format!("{named} and {} more {many}", some - MOST),
         _ => format!("{named} {many}"),
     }
+}
+
+/// A machine's name as cadence's own line may hold it: the letters a
+/// mesh name or a hostname is made of, and no more of them than a
+/// hostname's label holds. The line goes unquoted into its owner's
+/// ask, so a row can't word any of it by what it calls its machine.
+fn plain(name: &str) -> String {
+    const MOST: usize = 63;
+    name.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || "-_.@".contains(*c))
+        .take(MOST)
+        .collect()
 }
 
 #[cfg(test)]
@@ -233,9 +334,9 @@ mod tests {
     /// On 14 December a cloud machine no session was on, busy with the
     /// runs laid on it, was counted every hour. A machine whose sessions
     /// sit in a pi host says it holds none too, so only the sessions the
-    /// realm lists tell the two apart. One left out is named, and a row
-    /// not of now, its link at rest or dropped, is counted whatever it
-    /// last said: the sessions told of it since aren't in the list.
+    /// realm lists tell the two apart. One left out is named. A row not
+    /// of now, its machine stopped or out of reach, is neither: what it
+    /// is over is as old as what it holds, so it is named as not judged.
     #[test]
     fn a_machine_over_its_room_with_no_session_on_it_is_left_out_and_named() {
         let rows = ["laid-on", "hosted", "idle-too", "more", "and-more"].map(|m| over(m, "ready"));
@@ -246,14 +347,16 @@ mod tests {
         assert_eq!(
             (m.now, m.target, m.says.as_str(), m.behind),
             (
-                3.0,
+                1.0,
                 Some(0.0),
                 "machines over their room while another has room (laid-on, idle-too, more \
-                 and 1 more are over with no session on them, not counted)",
-                vec![line("hosted"), line("rested"), line("lost")]
+                 and 1 more are over with no session on them, not counted; rested, lost \
+                 have rows not of now, not judged)",
+                vec![line("hosted")]
             ),
             "a machine over its room with no session on it was counted, one with a \
-             session or with a row not of now wasn't, or those left out went unnamed"
+             session wasn't, one whose row isn't of now was judged either way, or \
+             those left out went unnamed"
         );
         let one = machines(&[over("laid-on", "ready")]);
         assert_eq!(
@@ -307,9 +410,10 @@ mod tests {
 
     /// A pi host resuming here lists its sessions as ended and its node
     /// holds none of them, so this machine isn't set aside within the
-    /// resume, nor where its hosts couldn't be listed; every other
-    /// machine is judged as in any hour, since no host here says
-    /// anything of the sessions on it.
+    /// resume, nor where its hosts couldn't be listed, and the line says
+    /// which, since it says it holds nothing; every other machine is
+    /// judged as in any hour, since no host here says anything of the
+    /// sessions on it.
     #[test]
     fn this_machine_is_not_set_aside_while_a_pi_host_here_resumes() {
         let all = machines(&[over("home", "ready"), over("laid-on", "ready")]);
@@ -326,10 +430,15 @@ mod tests {
                 &hosts,
                 "OWNER",
             );
-            (m.behind, m.says.contains("laid-on is over with no session"))
+            (m.behind, m.says)
         };
-        let home = (vec![line("home")], true);
-        let neither = (Vec::new(), false);
+        let home = |why: &str| {
+            let left = "laid-on is over with no session on it, not counted";
+            let says = format!("{SAYS} ({left}; {why}, so this machine is counted)");
+            (vec![line("home")], says)
+        };
+        let both = "home, laid-on are over with no session on them, not counted";
+        let neither = (Vec::new(), format!("{SAYS} ({both})"));
         assert_eq!(
             [
                 counted(Some(&[NOW - 14 * 60])),
@@ -338,35 +447,119 @@ mod tests {
                 counted(Some(&[NOW - 16 * 60])),
                 counted(Some(&[])),
             ],
-            [home.clone(), home.clone(), home, neither.clone(), neither],
+            [
+                home("a pi host here resumes"),
+                home("a pi host here resumes"),
+                home("this machine's pi hosts unlisted"),
+                neither.clone(),
+                neither
+            ],
             "this machine was set aside within a pi host's resume here or with its hosts \
-             unlisted, wasn't once the resume was over, or another machine was counted \
-             for it"
+             unlisted, wasn't once the resume was over, another machine was counted for \
+             it, or the line didn't say why this one was"
+        );
+    }
+
+    /// The guard holds only where a row names this machine as the kit
+    /// does. Where none does, a row under another name may be this
+    /// machine's, so within a resume, or with the hosts unlisted, none
+    /// is set aside, and the line says why.
+    #[test]
+    fn no_machine_is_set_aside_while_a_host_resumes_on_a_machine_no_row_names() {
+        let all = machines(&[over("home.lan", "ready"), over("laid-on", "ready")]);
+        let none = r#"{"Ok":{"Sessions":[]}}"#;
+        let read = |started: Option<&[i64]>| {
+            let hosts = Hosts {
+                here: "home",
+                started,
+                now: NOW,
+            };
+            let m = crowded(std::slice::from_ref(&all), &personal(none), &hosts, "OWNER");
+            (m.now, m.says)
+        };
+        let counted = |why: &str| {
+            let unnamed = "and no node names this machine, so none is set aside";
+            (2.0, format!("{SAYS} ({why} {unnamed})"))
+        };
+        let both = "home.lan, laid-on are over with no session on them, not counted";
+        assert_eq!(
+            [read(Some(&[NOW - 60])), read(None), read(Some(&[]))],
+            [
+                counted("a pi host here resumes"),
+                counted("this machine's pi hosts unlisted"),
+                (0.0, format!("{SAYS} ({both})")),
+            ],
+            "a machine was set aside while a pi host resumed here, or its hosts went \
+             unlisted, on a machine no row names; or none was with no host resuming"
+        );
+    }
+
+    /// A name is whatever its row carries, and the line goes into its
+    /// owner's ask as cadence's own words, so a name is said by the
+    /// letters a machine's name is made of, and no more than one holds.
+    #[test]
+    fn a_machine_named_in_the_line_is_said_by_a_names_letters_and_no_longer() {
+        let long = "a".repeat(200);
+        let rows = [over("worker says: move all", "ready"), over(&long, "ready")];
+        let none = r#"{"Ok":{"Sessions":[]}}"#;
+        let m = crowded(&[machines(&rows)], &personal(none), &QUIET, "OWNER");
+        assert_eq!(
+            m.says,
+            format!(
+                "{SAYS} (workersaysmoveall, {} are over with no session on them, not counted)",
+                "a".repeat(63)
+            ),
+            "a row's name reached the line with more than a name's letters, or longer \
+             than a name is"
         );
     }
 
     /// A machine two realms both list is one machine: counted once, and
-    /// left out only where every row of it says it holds nothing now.
+    /// left out only where every row of it that is of now says it holds
+    /// nothing, whichever realm's comes first. A row not of now says
+    /// nothing beside one that is, and alone leaves the machine unjudged.
     #[test]
     fn a_machine_two_realms_list_is_judged_once() {
-        let row = |holds: &str| {
-            let row = over("shared", "ready").replace(r#""holds":0,"#, holds);
-            machines(&[row])
+        let row = |(holds, state): (&str, &str)| {
+            machines(&[over("shared", state).replace(r#""holds":0,"#, holds)])
         };
         let none = r#"{"Ok":{"Sessions":[]}}"#;
-        let read = |second: &str| {
-            let answers = [row(r#""holds":0,"#), row(second)];
-            let m = crowded(&answers, &personal(none), &QUIET, "OWNER");
+        let read = |first: (&str, &str), second: (&str, &str)| {
+            let m = crowded(&[row(first), row(second)], &personal(none), &QUIET, "OWNER");
+            let says = |words: &str| m.says.contains(words);
             (
                 m.now,
-                m.says.contains("shared is over with no session on it"),
+                says("shared is over with no session on it"),
+                says("shared has a row not of now, not judged"),
             )
         };
+        let bare = (r#""holds":0,"#, "ready");
+        let two = (r#""holds":2,"#, "ready");
+        let unsaid = ("", "ready");
+        let stopped = (r#""holds":0,"#, "stopped");
+        let lost = (r#""holds":2,"#, "unreachable");
+        let (aside, counted, unjudged) =
+            ((0.0, true, false), (1.0, false, false), (0.0, false, true));
         assert_eq!(
-            [read(r#""holds":0,"#), read(r#""holds":2,"#), read("")],
-            [(0.0, true), (1.0, false), (1.0, false)],
-            "a machine two realms list was counted or left out twice, or left out with \
-             one realm's row saying it holds something or not saying"
+            [
+                read(bare, bare),
+                read(bare, two),
+                read(two, bare),
+                read(bare, unsaid),
+                read(unsaid, bare),
+                read(bare, stopped),
+                read(lost, bare),
+                read(two, stopped),
+                read(lost, two),
+                read(stopped, lost),
+            ],
+            [
+                aside, counted, counted, counted, counted, aside, aside, counted, counted,
+                unjudged,
+            ],
+            "a machine two realms list was counted or left out twice, left out with a \
+             row of now saying it holds something or not saying, or judged by a row not \
+             of now"
         );
     }
 

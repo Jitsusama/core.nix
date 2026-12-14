@@ -23,7 +23,10 @@
 //! whose link rests or dropped keeps the room and the count its link
 //! last carried, and the sessions told of it since are answered only to
 //! `mycelium shown` (`mycelium/src/link/shown.rs`), which this doesn't
-//! read. Every realm's list of sessions must have been read, and every
+//! read. A row its node says is stopped or out of reach isn't judged
+//! at all ([`Crowded::away`]): what it is over is as old as what it
+//! holds, and a machine that is off has nothing to move. Every realm's
+//! list of sessions must have been read, and every
 //! session in it not ended must name its machine. Two things it can't
 //! see: a node that can't search its hold folder says it holds none
 //! (`hold::running`), and a fenced pi on a worker has no presence, so
@@ -114,6 +117,12 @@ pub struct Crowded {
     /// carries what it says (its `state` is `ready`). One out of reach
     /// or stopped says what its link last carried.
     pub ready: bool,
+    /// Whether its node says the row is not of now: its `state` is
+    /// `stopped` or `unreachable`, as mycelium's `Readiness` says them.
+    /// What it's over is then what its link last carried too. A row
+    /// saying no state, or one not known here, is neither ready nor
+    /// away: over as it says, and holding nothing by no word of its.
+    pub away: bool,
 }
 
 impl Crowded {
@@ -207,6 +216,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                     roomy: roomy.clone(),
                     holds: m["holds"].as_u64(),
                     ready: m["state"].as_str() == Some("ready"),
+                    away: matches!(m["state"].as_str(), Some("stopped" | "unreachable")),
                 })
             })
             .collect(),
@@ -253,6 +263,7 @@ mod tests {
                     roomy: vec!["mac".into()],
                     holds: None,
                     ready: false,
+                    away: false,
                 },
                 Crowded {
                     machine: "also-over".into(),
@@ -260,6 +271,7 @@ mod tests {
                     roomy: vec!["mac".into()],
                     holds: None,
                     ready: false,
+                    away: false,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -341,15 +353,23 @@ mod tests {
             "what a machine over its room holds wasn't read as its node says it, one was \
              left unnamed, or a row not of now was read as holding nothing now"
         );
+        assert_eq!(
+            read.iter()
+                .filter(|c| c.away)
+                .map(|c| c.machine.as_str())
+                .collect::<Vec<_>>(),
+            ["rested", "lost"],
+            "a row stopped or out of reach wasn't read as not of now, or another was"
+        );
         let stateless = crowded(&format!(
             r#"{{"Ok":{{"Machines":[{},{}]}}}}"#,
             over("old-node", r#""holds":0,"#),
             machine("mac", "", 10),
         ));
         assert_eq!(
-            stateless.map(|read| read.iter().map(Crowded::bare).collect::<Vec<_>>()),
-            Some(vec![false]),
-            "a row that says no state was read as of now"
+            stateless.map(|read| read.iter().map(|c| (c.bare(), c.away)).collect::<Vec<_>>()),
+            Some(vec![(false, false)]),
+            "a row that says no state was read as of now, or as one its node says isn't"
         );
     }
 
