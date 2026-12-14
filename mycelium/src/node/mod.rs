@@ -27744,6 +27744,8 @@ mod tests {
     mod steer_asked;
     // And a sprout asked again under its asker's name for it.
     mod sprout_named;
+    // And what a sprout whose program ended early is told of its line.
+    mod ended_early;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.
@@ -67141,7 +67143,8 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     // A sprout whose program ended before any session of it was present
-    // says how it ended, at once, leaving its last words to an attach.
+    // says how it ended, at once, and what its asker can do; its file
+    // says a hold begun before this start, so no line of it is told.
     #[tokio::test]
     async fn a_sprout_whose_program_ended_says_how() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -67174,9 +67177,10 @@ exec sleep 30 >/dev/null 2>&1
             sprouted,
             Answer::Err(format!(
                 "it started on skiff as {held}, which exited 127 at 2026-12-03T19:00:01Z \
-                 before a session of it was present; `mycelium attach {held}` shows its \
-                 last words"
-            ))
+                 before a session of it was present; a sprout asked again naming another \
+                 machine begins it elsewhere"
+            )),
+            "how it ended and what its asker can do, and no line of another start's file"
         );
     }
 

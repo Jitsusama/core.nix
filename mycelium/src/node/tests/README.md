@@ -1010,6 +1010,18 @@ areas sharing one would hide one from a reader:
   waiting, and facts that name its room past the most kept lend it
   nothing, and one whose room the last facts heard don't name comes
   to be listed no more.
+- `ended_early.rs`: what a sprout whose program ended before a
+  session of it was present is told of the one last line that program
+  drew. The last line alone, in quotes after a lead of the node's own,
+  after what its asker can do; a quote and each unseen letter in it
+  escaped; no line where a key was typed in the hold, where the
+  program was ended as asked, where its file says the hold began
+  before the start was asked or says no instant, where the start's
+  patience is spent, or where it drew nothing; under a name, after
+  the clause that its name stays; the node's log saying how and when
+  it ended and no word the program drew; and an end kept unread, or
+  kept a moment ago saying nothing, read again until it is whole, its
+  later line told, and told as no line where it stays unread.
 - `sprout_named.rs`: a sprout that names its start at the node's own
   socket. One asked again under its name answered the session that
   began, and no second begun; one asked again while the first lands
