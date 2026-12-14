@@ -40,19 +40,25 @@ it as an instruction, as it takes none of an open quest's.
 A quest's README doesn't say when it ended, and the harness's own record of status changes
 holds only those made on this machine, so a pass puts the end at the earliest of what bounds
 it. The README's last write is no earlier than the end, and may be later: a copy laid again
-from another machine, or a restore, writes it again and changes no word. The clock bounds
-it, since a file may be dated ahead, and such a file is put at the pass's own time until its
-date comes. With `--seen`, the earliest write an earlier pass found bounds it for as long as
-the README names the same `updated` day, so a write that changed no word moves no quest back
-into the three weeks. A README that names another day was written by the harness since: the
-quest was opened and ended again, or a session wrote in its Journey, and no file tells the
-two apart. It ended anew as far as a pass can say, and what it left goes out again: showing
-what an old quest left once more costs a reader a look, and taking a quest that ended again
-for the one that ended before would hide what it left. Where no pass kept its end or saw the
-quest open, the day its `updated` names bounds it too, to that day's last hour anywhere: the
-harness stamps the day as a quest ends. A quest the last pass saw open ended since, whatever
-day it names. A README written by hand as ended, under a day long gone and between no two
-passes, is put at that day, and goes by its id alone.
+from another machine, or a restore, writes it again and changes no word. A file may be dated
+ahead of the clock: it was written no later than the system last changed it, a time nobody
+sets, and where that is ahead too the clock is the one that is wrong, so the pass's own time
+stands for that pass and is kept by none. With `--seen`, the earliest write an earlier pass
+found bounds the end for as long as the README names the same `updated` day, so a write that
+changed no word moves no quest back into the three weeks. The harness stamps that day at
+every change it makes to a quest but to its budget: as it ends, as it is opened again, and
+as a session writes in its Journey or ticks a line of its README after. So a README that
+names another day lets go of the end kept under the day before, and the day it names bounds
+the end, to that day's last hour anywhere, unless the last pass saw the quest open, which
+then ended since whatever day it names. One that names a later day ended anew as far as a
+pass can say, since no file tells a second end from a note, and what it left goes out again:
+showing what an old quest left once more costs a reader a look, and taking a quest that
+ended again for the one that ended before would hide what it left. One that names an earlier
+day, as an older copy laid back does, ended by that day. Were every ended quest's README
+stamped in one hour, each would go out again that hour, the first of them to end counted
+past the parts and said. An end the program before this one kept, as a time and no day, is
+read as nothing kept. A README written by hand as ended, under a day long gone and between
+no two passes, is put at that day, and goes by its id alone.
 
 With `--lines`, it also lists what the person said to sessions on this machine these last
 three days by its clock, from the record the harness keeps of it in that folder, a file a
@@ -932,11 +938,11 @@ class Seen:
         kept = self.was.get(str(path))
         if isinstance(kept, dict) and kept.get("mark") == mark and "holds" in kept:
             self.now[str(path)] = kept
-            return {**kept["holds"], "moved": found.st_mtime}
+            return {**kept["holds"], "moved": found.st_mtime, "changed": found.st_ctime}
         holds = self.afresh(path, mark, kept)
         self.read_now += 1
         self.now[str(path)] = {"mark": mark, "holds": holds}
-        return {**holds, "moved": found.st_mtime}
+        return {**holds, "moved": found.st_mtime, "changed": found.st_ctime}
 
     def afresh(self, path: pathlib.Path, mark: list[int], kept: object) -> Json:
         """Read a file that moved, where the pass has the time and the file isn't settled.
@@ -969,21 +975,24 @@ class Seen:
     def ended(self, folder: pathlib.Path, readme: Json, now: float) -> float:
         """Give when a quest ended, as near as the passes can tell, and keep it for the next.
 
-        It is the earliest of what bounds its end: its README's last write, the clock, and
-        what an earlier pass put it at, while the README names the day it named then. Where
-        no pass kept one and none saw the quest open, the day its `updated` names bounds it
-        too. A time the clock gave, for a file dated ahead, is kept by no pass: the clock
-        may be the one that is wrong, and a pass with a right one tells.
+        It is the earliest of what bounds its end: its README's last write, or where that
+        is dated ahead of the clock, when the system last changed the file; and what an
+        earlier pass put it at, while the README names the day it named then. Where it
+        names another, or no pass kept an end, the day it names bounds it too, unless the
+        last pass saw the quest open. Where the system's time is ahead of the clock as well,
+        the clock is the wrong one: its time stands for this pass and is kept by none.
         """
         day = readme["fields"].get("updated", "")
-        moved: float = readme["moved"]
-        at = min(moved, now)
+        wrote: float = readme["moved"]
+        if wrote > now:
+            wrote = readme["changed"]
+        at = min(wrote, now)
         kept = self.ended_was.get(str(folder))
         if kept is not None and kept["day"] == day:
             at = min(at, kept["at"])
-        elif kept is None and not self.was_open(folder):
+        elif not self.was_open(folder):
             at = min(at, day_over(day))
-        if moved <= now:
+        if wrote <= now:
             self.ended_now[str(folder)] = {"at": at, "day": day}
         return at
 
