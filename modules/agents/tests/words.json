@@ -949,6 +949,11 @@
       "name": "Started By"
     },
     {
+      "id": "agents:started",
+      "in": "agents",
+      "name": "Started"
+    },
+    {
       "id": "agents:folder",
       "in": "agents",
       "name": "Folder"

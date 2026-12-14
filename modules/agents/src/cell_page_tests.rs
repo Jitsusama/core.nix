@@ -1,7 +1,7 @@
 //! The cases of `cell_page.rs`, in a file of their own so the two stay
 //! short enough to read: a page as the contract writes it, what it lists
-//! at the most, what holds a stuck cell, and a quest held to an id's
-//! shape.
+//! at the most, those it started, what holds a stuck cell, and a quest
+//! held to an id's shape.
 
 use super::*;
 use crate::contract;
@@ -67,6 +67,139 @@ fn a_page_lists_twelve_networks_and_folds_the_rest_to_their_own_place() {
     );
 }
 
+/// The Cells part of TIDE01's page.
+const CELLS: &str = "row:cell/TIDE01:cells";
+
+/// The rows of those TIDE01 started on its `page`, under Cells, in
+/// their order: where each stands in it, its kind, and the address of
+/// its cell, or for the fold its name.
+fn it_started(page: &std::collections::BTreeMap<String, Value>) -> Vec<(i64, String, String)> {
+    let mut rows: Vec<(i64, String, String)> = page
+        .iter()
+        .filter(|(key, _)| key.starts_with("row:cell/TIDE01:started:"))
+        .map(|(_, record)| &record["row"])
+        .filter(|row| row["parent"] == CELLS && row["depth"] == 1)
+        .map(|row| {
+            let said = |field: &str| row.pointer(field).and_then(Value::as_str);
+            (
+                row["order"].as_i64().unwrap_or(0),
+                said("/kind").unwrap_or("").to_owned(),
+                said("/held/address")
+                    .or(said("/name"))
+                    .unwrap_or("")
+                    .to_owned(),
+            )
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[test]
+fn those_a_cell_started_are_listed_under_a_heading_of_their_own() {
+    let few = contract::made("cell/TIDE01", &[]);
+    let order = |id: &str| few[&format!("row:cell/TIDE01:{id}")]["row"]["order"].as_i64();
+    let heading = &few["row:cell/TIDE01:heading:started"]["row"];
+    assert_eq!(
+        (&heading["kind"], &heading["name"], &heading["parent"]),
+        (&json!("heading"), &json!("Started"), &json!(CELLS)),
+        "those it started stand under a heading of their own"
+    );
+    assert!(
+        order("started-by") < order("heading:started"),
+        "after who started it"
+    );
+    let listed = it_started(&few);
+    assert_eq!(
+        (listed.iter())
+            .map(|(_, kind, address)| (kind.as_str(), address.as_str()))
+            .collect::<Vec<_>>(),
+        [("cell", "NETS01"), ("cell", "REEF02")],
+        "each live cell it orchestrates a cell's row, in the one order of cells, \
+         apart from the same cell where it talks with it"
+    );
+    assert!(
+        listed
+            .iter()
+            .all(|(at, ..)| Some(*at) > order("heading:started")),
+        "under their heading"
+    );
+    let row = &few["row:cell/TIDE01:started:NETS01"]["row"];
+    assert!(
+        (row["acts"].as_array().into_iter().flatten())
+            .any(|act| act["key"] == "verb:more" && act["to"] == "cell/NETS01"),
+        "a door to that cell's page: {row}"
+    );
+    assert!(
+        contract::made("cell/REEF02", &[])
+            .keys()
+            .all(|key| !key.contains(":started:") && !key.ends_with("heading:started")),
+        "one that started none has no heading of them"
+    );
+    assert!(
+        contract::made("cell/REEF02/started", &[]).is_empty(),
+        "nor a place of them"
+    );
+}
+
+#[test]
+fn past_twelve_it_started_the_rest_fold_to_a_place_of_their_own() {
+    let inputs = contract::inputs_but(|realm| {
+        let like = realm["session"]["s-reef02"].clone();
+        for at in 0..20 {
+            let (session, address) = (format!("s-crew{at:02}"), format!("CREW{at:02}"));
+            let mut one = like.clone();
+            one["presence"]["addresses"] = json!([address]);
+            one["presence"]["session"] = json!(session);
+            realm["session"][&session] = one;
+        }
+    });
+    let many = contract::made_of(&inputs, "cell/TIDE01", &[]);
+    let listed = it_started(&many);
+    assert_eq!(
+        listed.iter().filter(|(_, kind, _)| kind == "cell").count(),
+        LISTED_MOST,
+        "of twenty-two it started the page lists twelve"
+    );
+    assert_eq!(
+        listed.first().map(|(_, _, address)| address.as_str()),
+        Some("NETS01"),
+        "the most urgent first"
+    );
+    let fold = &many["row:cell/TIDE01:started:rest"]["row"];
+    assert_eq!(
+        (&fold["kind"], &fold["name"], &fold["acts"][0]["to"]),
+        (
+            &json!("fold"),
+            &json!("10 More"),
+            &json!("cell/TIDE01/started")
+        ),
+        "and one row stands for the rest, a step in to the place that lists them all"
+    );
+    assert_eq!(
+        listed.last().map(|(_, kind, _)| kind.as_str()),
+        Some("fold"),
+        "after those listed"
+    );
+    let part = &many[CELLS]["row"]["side"];
+    assert!(
+        part.to_string().contains("started 22"),
+        "the part still counts every one: {part}"
+    );
+    let all = contract::made_of(&inputs, "cell/TIDE01/started", &[]);
+    assert_eq!(all.len(), 22, "its place lists every cell it started");
+    assert!(
+        all.iter().all(|(key, record)| {
+            let row = &record["row"];
+            key.starts_with("row:cell/TIDE01/started:cell:")
+                && row["kind"] == "cell"
+                && row["depth"] == 0
+                && row.get("parent").is_none()
+        }),
+        "each a cell's row of that place, under nothing"
+    );
+}
+
 #[test]
 fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     let now = contract::now_ms();
@@ -105,12 +238,13 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
         "a carry stuck is noted as Carried's own row notes it"
     );
     assert_eq!(
-        row("LAMP02").map(|row| (&row["note"], &row["side"][1])),
-        Some((
-            &json!([{"said": "refused to go to tern \u{b7} tern has no room"}]),
-            &json!({"as": "lasted", "at": ordered})
-        )),
-        "and one refused likewise, since it was ordered"
+        row("REEF02").map(|row| &row["side"][1]),
+        Some(&json!({"as": "lasted", "at": ordered})),
+        "since it was ordered"
+    );
+    assert!(
+        row("LAMP02").is_none(),
+        "one whose carry was refused never left, and isn't stuck"
     );
     assert_eq!(
         row("NETS01").map(|row| &row["note"]),

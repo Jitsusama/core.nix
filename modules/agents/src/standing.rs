@@ -361,7 +361,7 @@ pub enum Stuck<'a> {
     /// A job it waits on is past its time: the wait as its presence
     /// says it, and when its time ended, in milliseconds.
     Late(&'a Value, i64),
-    /// Its carry is stuck or was refused: the node's record of it.
+    /// Its carry stands unfinished: the node's record of it.
     Carry(&'a Value),
 }
 
@@ -379,9 +379,11 @@ impl Stuck<'_> {
 }
 
 /// The node's carries that failed, of all it keeps (`carries`): each
-/// session's newest where that is stuck or was refused, which is what
-/// Health's Carried check counts as wrong (health.rs), so the two never
-/// disagree. A session carried again since is judged by that carry.
+/// session's newest where that stands unfinished, on its way and never
+/// answered, which the node's record calls stuck. A session carried
+/// again since is judged by that carry. One refused holds no cell: it
+/// never left and may be working where it is, so the refusal is the
+/// carry's fault, said by Health's Carried and on Carried's own row.
 pub fn failed<'a>(carries: impl Iterator<Item = &'a Value>) -> Vec<&'a Value> {
     let mut newest: Vec<&Value> = Vec::new();
     for carry in carries {
@@ -395,7 +397,7 @@ pub fn failed<'a>(carries: impl Iterator<Item = &'a Value>) -> Vec<&'a Value> {
             None => newest.push(carry),
         }
     }
-    newest.retain(|carry| carry["state"] == "stuck" || carry["state"] == "refused");
+    newest.retain(|carry| carry["state"] == "stuck");
     newest
 }
 
@@ -866,6 +868,8 @@ mod tests {
             carry("s-3", "KELP01", "carrying", NOON - 3 * HOUR),
             carry("s-4", "SKIF01", "arrived", NOON - 2 * HOUR),
             carry("s-4", "SKIF01", "refused", NOON - HOUR),
+            carry("s-6", "CHAN01", "arrived", NOON - 2 * HOUR),
+            carry("s-6", "CHAN01", "stuck", NOON - HOUR),
         ];
         let failed = failed(carries.iter());
         assert_eq!(
@@ -873,9 +877,9 @@ mod tests {
                 .iter()
                 .map(|carry| carry["address"].as_str())
                 .collect::<Vec<_>>(),
-            [Some("TIDE01"), Some("SKIF01")],
-            "each session's newest carry where that is stuck or was refused, as Health's \
-             Carried counts them wrong: not one carried again since, nor one on its way"
+            [Some("TIDE01"), Some("CHAN01")],
+            "each session's newest carry where that stands unfinished: not one refused, \
+             which never left, nor one carried again since, nor one on its way"
         );
         let cell = |session: &str, address: &str| {
             live(&json!({"busy": true, "session": session, "addresses": [address]}))
@@ -888,9 +892,14 @@ mod tests {
                 "stuck",
             ),
             (
-                "one whose carry was refused",
-                cell("s-4", "SKIF01"),
+                "one whose newest carry is stuck",
+                cell("s-6", "CHAN01"),
                 "stuck",
+            ),
+            (
+                "one whose carry was refused, which never left",
+                cell("s-4", "SKIF01"),
+                "moving",
             ),
             (
                 "one carried again since its refusal",

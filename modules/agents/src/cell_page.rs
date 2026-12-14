@@ -5,11 +5,12 @@
 //! its acts as rows. Every figure has a steady id, so the shell keeps
 //! his place as the figures move.
 //!
-//! The page lists two things that grow with the realm, the cells it
-//! talks with and the networks holding it, and lists `LISTED_MOST` of
-//! each at the most, so a page is no longer in a realm of thousands.
-//! The networks past those fold to a place of their own,
-//! `cell/<ADDRESS>/networks`, which lists them as every list is bound.
+//! The page lists three things that grow with the realm, the cells it
+//! talks with, the cells it started and the networks holding it, and
+//! lists `LISTED_MOST` of each at the most, so a page is no longer in a
+//! realm of thousands. The started and the networks past those fold to
+//! places of their own, `cell/<ADDRESS>/started` and
+//! `cell/<ADDRESS>/networks`, which list them as every list is bound.
 //!
 //! A row holds its place whatever it has to say: a figure with nothing
 //! to say says "none", and one nothing reads yet says "…", so the page
@@ -19,6 +20,10 @@
 //! Beside the rows it makes the cell's drawer (`drawer:cell:<ADDRESS>`)
 //! from the session's drawer as today's rows make it, so what gives way
 //! to an ask and what its prose is are judged once.
+//!
+//! Long because a page is one place made in one pass: eight parts, each
+//! with its figures, read from the one cell, and its cases are in a
+//! file of their own already.
 
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
@@ -36,13 +41,27 @@ pub const PLACE: &str = "cell";
 /// The start of a cell's drawer's key, ahead of its address.
 pub const DRAWER: &str = "drawer:cell:";
 
-/// How many of the cells it talks with, and of the networks holding
-/// it, the page lists at the most.
+/// How many of the cells it talks with, of the cells it started and of
+/// the networks holding it, the page lists at the most.
 pub const LISTED_MOST: usize = 12;
 
 /// The last part of the name of the place listing every network that
 /// holds a cell, after the cell's own.
 const NETWORKS: &str = "networks";
+
+/// The last part of the name of the place listing every cell a cell
+/// started, after the cell's own.
+const STARTED: &str = "started";
+
+/// The live cells the cell at `address` orchestrates, in the one order
+/// of cells, so the most urgent lead.
+fn started<'r, 'a>(realm: &'r Realm<'a>, address: &str) -> Vec<&'r Cell<'a>> {
+    let mut cells: Vec<&Cell<'a>> = (realm.live())
+        .filter(|cell| cell.session.under().eq_ignore_ascii_case(address))
+        .collect();
+    cell_row::in_order(&mut cells, realm);
+    cells
+}
 
 /// The acts of a cell that its page lists as rows: all but those that
 /// only step about the page itself.
@@ -353,16 +372,65 @@ impl<'a> Page<'_, 'a> {
         ordered
     }
 
-    /// Cells: whom it works with, each as its own row, how many it
-    /// started, and who started it.
+    /// Those it started, under a heading of their own: each a cell's
+    /// row, a door to that cell's page, `LISTED_MOST` of them and past
+    /// those one row counting the rest, a step in to the place that
+    /// lists them all. A count with nothing under it would be a door to
+    /// nowhere. Each is keyed as one started, since the same cell may
+    /// stand above among those it talks with.
+    fn started(&self, cells: &[&Cell<'a>], parent: &str) -> Vec<Value> {
+        let Some(worst) = cells.get(LISTED_MOST..).and_then(|rest| rest.first()) else {
+            return self.started_rows(cells, parent);
+        };
+        let words = self.words();
+        let mut rows = self.started_rows(&cells[..LISTED_MOST], parent);
+        let count = (cells.len() - LISTED_MOST).to_string();
+        let name = words.agents.fill("moreCount", &[("count", &count)]);
+        let to = ready::named(&[PLACE, self.session().address(), STARTED]);
+        let mark = words.part_glyphs.word("cells");
+        // The folded are in the one order, so the first of them is the
+        // worst, and the row wears its role while it's awake, as a
+        // lens's fold does.
+        let hue = match worst.stands {
+            stands if stands.rests() => "muted",
+            stands => stands.hue().unwrap_or("program"),
+        };
+        let fold = page::fold(&self.place, "started:rest", &name, mark, &to)
+            .under(parent)
+            .with("depth", 1)
+            .with("hue", hue);
+        rows.push(fold.made());
+        rows
+    }
+
+    /// The heading of those it started and a row for each of `cells`,
+    /// or nothing where it started none.
+    fn started_rows(&self, cells: &[&Cell<'a>], parent: &str) -> Vec<Value> {
+        if cells.is_empty() {
+            return Vec::new();
+        }
+        let name = self.words().names.word("started");
+        let heading = page::heading(&self.place, "started", name)
+            .under(parent)
+            .with("depth", 1);
+        let rows = cells.iter().map(|cell| {
+            let mut row = cell_row::row(self.realm, cell, &self.place, Some(parent));
+            row["key"] = json!(self.key(&format!("started:{}", cell.session.address())));
+            row["depth"] = json!(1);
+            row
+        });
+        std::iter::once(heading.made()).chain(rows).collect()
+    }
+
+    /// Cells: whom it works with, each as its own row, who started it,
+    /// and those it started, each as its own row too.
     fn cells(&self) -> Vec<Value> {
         const PART: &str = "cells";
         let words = self.words();
         let address = self.session().address();
         let with = self.talks_with();
-        let started = (self.realm.live())
-            .filter(|cell| cell.session.under().eq_ignore_ascii_case(address))
-            .count();
+        let led = started(self.realm, address);
+        let started = led.len();
         let mut side = Vec::new();
         if !with.is_empty() {
             let count = with.len().to_string();
@@ -412,6 +480,7 @@ impl<'a> Page<'_, 'a> {
             None => Says::Unread,
         };
         rows.push(self.figure(Some(PART), "started-by", "started-by", by));
+        rows.extend(self.started(&led, &self.key(PART)));
         rows
     }
 
@@ -672,9 +741,9 @@ impl<'a> Page<'_, 'a> {
 /// The page of the cell `rest` names, with its headline: how it stands
 /// and what it's called.
 pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
-    let (address, listed) = match rest {
-        [address] => (address, false),
-        [address, list] if list == NETWORKS => (address, true),
+    let (address, list) = match rest {
+        [address] => (address, None),
+        [address, list] if list == NETWORKS || list == STARTED => (address, Some(list)),
         _ => return None,
     };
     // A page is told to whoever watches the place it's keyed by, so one
@@ -682,8 +751,10 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
     // cell only lists after its own, is no page: its watch would be
     // answered nothing.
     let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
-    if listed {
-        return Some(networks(realm, address));
+    match list {
+        Some(list) if list == NETWORKS => return Some(networks(realm, address)),
+        Some(_) => return led(realm, address),
+        None => {}
     }
     let page = Page {
         realm,
@@ -733,6 +804,22 @@ fn networks(realm: &Realm, address: &str) -> ready::Made {
         rows,
         beside: Vec::new(),
     }
+}
+
+/// Every live cell the cell at `address` started, the place its page's
+/// fold of them steps in to: each a cell's row as every list of cells
+/// makes it, a list under a page, which has no headline of its own.
+/// No place where it started none.
+fn led(realm: &Realm, address: &str) -> Option<ready::Made> {
+    let place = ready::named(&[PLACE, address, STARTED]);
+    let rows: Vec<Value> = started(realm, address)
+        .into_iter()
+        .map(|cell| cell_row::row(realm, cell, &place, None))
+        .collect();
+    (!rows.is_empty()).then(|| ready::Made {
+        rows: page::bounded(&place, rows, &realm.inputs.words.places),
+        beside: Vec::new(),
+    })
 }
 
 /// A fact of the session's drawer as the mycelium's places say one: its

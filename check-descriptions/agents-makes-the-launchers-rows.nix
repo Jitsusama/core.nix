@@ -50,7 +50,8 @@
   reach asking nothing, the node's word for it read ahead of any want, one that parked
   while paused still paused, a pause read from the presence whatever the node calls its
   cell, one whose job is more than five minutes past its time or whose newest carry
-  failed stuck behind the node's own word, each said on its row, its page and its
+  stands unfinished stuck behind the node's own word, and one whose carry was refused
+  not, each said on its row, its page and its
   drawer, and one the node closed or passed over, or with no presence,
   ended; and a place of the mycelium's is named by its parts with
   no colon of its own, made only while a watch holds its rows or its headline, a second page
@@ -78,6 +79,7 @@
   the contract writes it, with the same parts and figures whatever its cell has to say,
   and none for a cell the realm doesn't hold nor by another spelling of its address,
   twelve of the networks holding it listed and the rest folded to a place of their own,
+  those it started listed likewise under a heading of their own, the most urgent first,
   and a quest of no id's shape copied, stepped in to and reopened nowhere; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
   lead with the sessions to reopen, each holding what it's reopened from, and the

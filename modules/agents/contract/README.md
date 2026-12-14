@@ -88,6 +88,7 @@ leads its `side` with the same two items, its line as it last stood.
 | `cells`                 | needs you, favourites, lately, seven counts; `search`           | while Cells shows     |
 | `cell/<ADDRESS>`        | one cell's page                                                 | while stepped in      |
 | `cell/<ADDRESS>/networks` | every network holding it, past the twelve its page lists      | while stepped in      |
+| `cell/<ADDRESS>/started` | every live cell it started, past the twelve its page lists     | while stepped in      |
 | `lens/<holder>`         | one list of cells, by what holds them                           | while that list shows |
 | `lens/<holder>/rest`    | the cells a lens folded, at rest                                | while stepped in      |
 | `networks`              | every network under its shape's heading                         | while Networks shows  |
@@ -293,13 +294,15 @@ reason in the row's note:
    the words Asked For's row says of a time gone by, and it stands since
    its `until`. The job's label is said on the page's Waiting On and in
    the drawer, never on the row.
-3. **A carry that failed**: the session's newest `carry` record, by its
-   session or an address it goes by, where that is `stuck` or `refused`,
-   which is what Health's Carried counts as wrong, so the two never
-   disagree. The note is what Carried's own row notes ("carried to tern
-   by Tide Tables · tern never answered", "refused to go to tern · tern
-   has no room"), and it stands since the carry was ordered. One carried
-   again since is judged by that carry.
+3. **A carry that stands unfinished**: the session's newest `carry`
+   record, by its session or an address it goes by, where that is
+   `stuck`: on its way and never answered. The note is what Carried's
+   own row notes ("carried to tern by Tide Tables · tern never
+   answered"), and it stands since the carry was ordered. One carried
+   again since is judged by that carry. A carry `refused` holds no cell
+   stuck: the cell never left and may be working where it is, so the
+   refusal is the carry's fault, ill in Health's Carried and on
+   Carried's own row and nowhere on the cell.
 
 Not judged here, and the node's to say with its field: a step silent
 for fifteen minutes, a peer's question unanswered, a process gone, calls
@@ -468,8 +471,17 @@ On a cell's page as the daemon makes it today:
   next item as its note; no source says a plan's stage or how many items
   are done.
 - Talks With lists the live cells of the networks of shape `ties` that
-  hold it, twelve at the most; Started counts the live cells it orchestrates; Started By is
-  the record's `started_by`, "…" where a node says none.
+  hold it, twelve at the most; Started By is the record's `started_by`,
+  "…" where a node says none. After it, under the heading Started, come
+  the live cells it orchestrates, which the part counts: each a cell's
+  row and a door to that cell's page, in the one order of cells so the
+  most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`
+  since the same cell may stand above among those it talks with; twelve
+  at the most, then one row of kind `fold`,
+  `row:cell/<ADDRESS>:started:rest`, named "{count} More" in the role of
+  the worst it folds, a step in to `cell/<ADDRESS>/started`, which lists
+  every one as each list is bound and has no headline. One that started
+  none has no heading and no such place.
 - Networks names the first network that holds it and how many more. The
   rows under it are the networks' own, each as Networks makes its row,
   in the order of Networks' headings: twelve at the most, then one row
