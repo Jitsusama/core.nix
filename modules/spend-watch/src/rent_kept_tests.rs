@@ -52,7 +52,7 @@ pub(super) fn round(dollars: f64) -> f64 {
 // hours it lay in, the machine's own apart from the loose disks'.
 // Before any sample, with no file there, rent says nothing spent, no
 // rate, and why: rent read, its zeros counted over twenty hours, and
-// so not marked unread.
+// so not marked unread, with no stamp of a sample to date it by.
 #[test]
 fn rent_is_summed_from_the_spans_between_samples() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -60,9 +60,10 @@ fn rent_is_summed_from_the_spans_between_samples() {
     let (history, zone) = (History::memory(), Zone::utc());
     let before = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
     assert_eq!(
-        (before.unread, before.hours.len()),
-        (false, 20),
-        "rent before any sample was marked unread, or didn't say its twenty hours"
+        (before.unread, before.hours.len(), before.seen.as_str()),
+        (false, 20, ""),
+        "rent before any sample was marked unread, didn't say its twenty hours, or said \
+         when a sample was seen"
     );
     assert_eq!(
         (before.rate, before.month, &before.notes[2..]),
@@ -134,7 +135,10 @@ fn rent_is_summed_from_the_spans_between_samples() {
 
 // Two samples more than an hour apart say nothing of what ran between
 // them: the span counts nothing and is said as minutes unseen, and a
-// list last read over an hour ago says no rate now.
+// list last read over an hour ago says no rate now. Each machine of
+// it goes on being said as that list had it, its own rate and that it
+// runs, and the loose disks with them, under the stamp of that last
+// list, which is the one handle a reader of a machine has on it.
 #[test]
 fn a_gap_past_an_hour_counts_nothing_and_is_said() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -149,10 +153,51 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
         (None, 0.583, ""),
         "a span past an hour was counted, or a list long unread said a rate now"
     );
+    let own = |one: &Rented| (round(one.rate), one.running);
+    let own: Vec<(f64, bool)> = rent.machines.values().map(own).collect();
+    assert_eq!(
+        (own, round(rent.loose), rent.seen.as_str()),
+        (vec![(3.0, true)], 0.5, "2026-10-14T13:00:00Z"),
+        "a list long unread didn't go on saying each machine as it had it, and the loose \
+         disks, under its stamp"
+    );
     let said = rent.notes.join(" ");
     assert!(
         said.contains("last listed at 13:00") && said.contains("770 minutes"),
         "the notes didn't say when the list was last read and how long went unseen: {said}"
+    );
+}
+
+// The hour past which a list says no rate now is an hour to the
+// second: a list read an hour ago still says what the account costs an
+// hour, and one read six seconds before that says none, each machine's
+// own still said and the notes saying when it was last listed. The
+// guide gives a reader that hour as its bound, so it is held from both
+// sides here, where nothing between ten and ninety minutes was.
+#[test]
+fn a_list_says_a_rate_now_for_an_hour_and_no_longer() {
+    let said = |minutes: f64| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let (history, zone) = (History::memory(), Zone::utc());
+        add(&renting.samples, line(minutes, "RUNNING").as_bytes());
+        let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+        let own: Vec<f64> = rent.machines.values().map(|one| round(one.rate)).collect();
+        let listed = rent
+            .notes
+            .iter()
+            .any(|note| note.contains("last listed at"));
+        (rent.rate.map(round), own, listed)
+    };
+    assert_eq!(
+        [said(59.9), said(60.0), said(60.1)],
+        [
+            (Some(3.5), vec![3.0], false),
+            (Some(3.5), vec![3.0], false),
+            (None, vec![3.0], true)
+        ],
+        "a list an hour old or less didn't say a rate now, or one older said it, dropped \
+         its machines' own or didn't say when it was last listed"
     );
 }
 

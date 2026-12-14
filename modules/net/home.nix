@@ -3,8 +3,8 @@
 # eero daemon's record and the cable modem's status pages once a minute and
 # keeps $XDG_RUNTIME_DIR/net/network.json, the record every view of net
 # reads (tests/network.json is its shape), and keeps a day of the figures
-# that swing in $XDG_STATE_HOME/net/day.jsonl. It serves the same record,
-# a record a device, link, source and concern, on its socket in the
+# that swing in $XDG_STATE_HOME/net/day.jsonl. It serves the record, a
+# record a device, link, source, concern and console away, on its socket in the
 # runtime folder, in the daemon interface every daemon speaks
 # (docs/daemons.md), so a page or the launcher watches what moves rather
 # than reading the file. It listens on nothing else, and its only requests

@@ -650,10 +650,20 @@ QtObject {
             return one === null ? null : [one.kind, one.target];
         };
         expect("a want pointing at a page of this machine's own sites opens it here, and at "
-            + "another port of it, or an account ahead of it, nothing",
+            + "another port of it, an account ahead of it, a path with an empty step or a "
+            + "tab in it, nothing",
             [sited("http://sites.localhost:8484/disk/"), sited("http://sites.localhost:9/disk/"),
-                sited("http://sites.localhost:8484@evil.example/")],
-            [["page", "http://sites.localhost:8484/disk/"], null, null]);
+                sited("http://sites.localhost:8484@evil.example/"),
+                sited("http://sites.localhost:8484/.//evil.example/"),
+                sited("http://sites.localhost:8484/\t/evil.example/")],
+            [["page", "http://sites.localhost:8484/disk/"], null, null, null, null]);
+        expect("a want naming no kind at a page of this machine's own sites is that page, "
+            + "though its path reads as a pull request's",
+            carrying({ title: "Hull", target: "http://sites.localhost:8484/o/r/pull/9" })?.kind,
+            "page");
+        expect("a want calling a page of this machine's own sites a pull request is that page",
+            carrying({ kind: "pr", title: "Hull", target: "http://sites.localhost:8484/disk/" })
+                ?.kind, "page");
         // A room's file whose want carries its words is a look here, which a copy of them
         // written on this machine opens: it was a row of choices with nothing to read them
         // against (WCJQSG, 2026-12-10).
@@ -1103,20 +1113,39 @@ QtObject {
         // A page of this machine's own sites, which serve on loopback alone, is opened
         // here whichever machine's session points at it: a room said "The disk's page is
         // on your laptop" and its row led to the room's session, the page unopened
-        // (2026-12-11). Only a page, at that host and port, naming no account.
+        // (2026-12-11). At that host and port, naming no account; and a page whichever of a
+        // page or a pull request its session called it, as a want's look is read.
         const site = "http://sites.localhost:8484";
-        expect("a page of this machine's own sites opens here as one on the web does, and "
-            + "nothing near it: another port or host, an account ahead of it or in it, a "
-            + "backslash, a path begun by a second slash, anything ahead of the address, or "
-            + "a pull request said there",
-            [led(`${site}/disk/`), led(`${site}/`), led("http://sites.localhost:8485/disk/"),
-                led(`${site}//evil.example/`), led(`steam://run/1?u=${site}/`),
-                led("http://sites.localhost/disk/"), led(`${site}@evil.example/`),
-                led(`${site}/a@b`), led(`${site}/a\\b`), led("http://localhost:8484/disk/"),
-                listed([seat("ROOM01", [said({ kind: "pr", target: `${site}/disk/` })])])
-                    .waiting.map(each => each.kind)],
-            [[["page", `${site}/disk/`]], [["page", `${site}/`]]].concat(
-                Array.from({ length: 8 }, () => [["terminal", "ROOM01"]]), [["terminal"]]));
+        const opens = [`${site}/disk/`, `${site}/`, `${site}/disk/?u=//x/./y`,
+            `${site}/mycelium/#cell=P`, `${site}/disk/#x//y/./z`,
+            `${site}/becoming-a-mycelium/map.html`, `${site}/a/v1.2/`, `${site}/./disk/`,
+            `${site}/disk/../system/`, `${site}/disk/..`, `${site}/notes/v1%2e2.html`,
+            `${site}/.hidden`, `${site}/%2fdisk`, `${site}/a/%2F/b`];
+        expect("a page of this machine's own sites opens here as one on the web does: a "
+            + "query or a fragment after it free, a dot in a step, a step of dots, a name "
+            + "that opens with a dot or an escaped slash in it",
+            opens.map(led), opens.map(one => [["page", one]]));
+        const shut = ["http://sites.localhost:8485/disk/", `steam://run/1?u=${site}/`,
+            "http://sites.localhost/disk/", `${site}@evil.example/`, `${site}/a@b`,
+            `${site}/a\\b`, "http://localhost:8484/disk/", "HTTP://sites.localhost:8484/disk/",
+            `${site}/disk/?a@b`, `${site}/disk/#a b`, `${site}/disk/?a\\b`,
+            "http://sitesxlocalhost:8484/disk/", `${site}/a b`];
+        expect("nothing near a page of this machine's own sites opens here: another port or "
+            + "host, an account ahead of it or in it, a backslash, a blank, or anything "
+            + "ahead of the address, in its path or after it",
+            shut.map(led), shut.map(() => [["terminal", "ROOM01"]]));
+        // A path with an empty step may be asked for as one begun by two slashes, at once
+        // or once a browser has folded the steps of dots ahead of it away.
+        const empty = [`${site}//evil.example/`, `${site}/.//evil.example/`,
+            `${site}/x/..//evil.example/`, `${site}/a//b`, `${site}/disk//`,
+            `${site}/a/%2e%2e//evil.example/`, `${site}/%2E//evil.example/`];
+        expect("no path with an empty step opens here: one begun by a second slash, or "
+            + "holding two together, whatever steps of dots stand ahead of them",
+            empty.map(led), empty.map(() => [["terminal", "ROOM01"]]));
+        expect("a pull request said at a page of this machine's own sites opens as that page",
+            listed([seat("ROOM01", [said({ kind: "pr", target: `${site}/disk/` })])])
+                .waiting.map(each => [each.kind, each.target]),
+            [["page", `${site}/disk/`]]);
         // What Return does on one that asks nothing and would open only its session's
         // window: it reads it, where one that asks, or names a thing that opens here, or
         // waits no longer, is opened or gone to as before.

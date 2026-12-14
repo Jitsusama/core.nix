@@ -361,6 +361,26 @@
 # network stays joined (what d weighs of an act is proven with no
 # machine, in modules/quickshell/tests/catalogue.qml): VM tests' lines
 # rose by 17, to the 48872 counted with it.
+# The same day the launcher's Agents became the places its daemon serves,
+# and the VM tests that read its tree of sessions were rewritten to them.
+# Repeated lines fell to the 37748 counted with it, the tree's own rows
+# gone. VM tests' lines rose to the 48939 counted with it, 67 over the
+# 48872 held before: the held arrow's test walks into a lens's fold for
+# the fifty rows it is timed over, a row at a time since each key places
+# the lens afresh, where a step into the tree listed them, hears a freeze
+# out by the rows Agents makes, its daemon hearing the node on a watch of
+# its own, and counts apart the rows made as that daemon tells them,
+# which no key asked for, naming the last rows made where a key's count
+# should be none; and an earlier talk is found by its line among those
+# sent since, where the tree's page listed it alone. Only a desktop with
+# its node, daemon and sessions says any of them.
+# The same day the switch's reader, sending the switch's password only to
+# the box whose hardware address it kept, brought the switch's VM test a
+# case for what only a real neighbour table and a second box at the
+# switch's address show: that box is sent no password and the reader says
+# why (which address answers, and how a kept one is learned, are proven
+# with no machine, in modules/net/src/switch_reader_tests.rs): VM tests'
+# lines rose by 27, to the 48966 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -375,12 +395,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37778;
+    duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 48872;
+    vm-test-lines = 48966;
   };
   setOn = {
-    duplicated-lines = "2026-12-13";
+    duplicated-lines = "2026-12-14";
     suppressions = "2026-12-13";
     vm-test-lines = "2026-12-14";
   };

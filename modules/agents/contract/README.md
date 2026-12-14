@@ -228,8 +228,12 @@ so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
 serves from elsewhere, which the shell follows to its own: `spend`,
 `landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
 `quest/<id>`, `repository/<key>` and `budget/<name>`. A repository's key
-is the one Code keys its row by, less `row:code:`, as a cell's tree names
-it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
+is the harness's, as a cell's tree names it: `github:joel/kelp`, so the
+place reads `repository/github%3Ajoel%2Fkelp`. It is the key Code keys
+that repository's row by, less `row:code:`, only for a remote named
+`origin` whose host is lower-case, has no `www.` and no port, and is
+not `gitlab.com`; for any other, and for one with no remote (`local:`
+and its folder's name), the door finds no row of Code's.
 
 ### A Cell's Row
 
@@ -300,9 +304,12 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   answers are the shell's to do and carry neither. Close says what stays as
   `leaves`, whom it names as `askedAs`, and whether it is `costly`.
 
-Go To is one act wherever the cell runs. The shell does it: the cell's own
-window where it has one on this desk; else the ostiole last focused shows
-it (`ostiole show ADDRESS --to PID`); else a new ostiole opens on it.
+Go To is one act wherever the cell runs, and the shell does it. It ends in
+the cell's own window where one is open on this desk, raised; else in the
+ostiole he used last, where one is open and answers (`ostiole --to PID
+ADDRESS`); else, where this desk holds the cell (its hold here, or a pi
+host's viewer), in its own window, opened as before; and only a cell that
+runs on another machine opens a new ostiole, in place of its bare join.
 
 ### The Standings
 
@@ -550,17 +557,31 @@ On a cell's page as the daemon makes it today:
   the number ("none" where the item has none). No record the daemon
   hears says how many items a plan has, how many are done or its stage:
   that is read through the Quest door (`quest/<id>`), where the
-  launcher's Quests place says it.
+  launcher's Quests place says it. Where its record says what it last
+  chose, the newest line of its quest's Journey, Plan has a drawer,
+  `drawer:cell:<ADDRESS>:plan`, titled Plan, its one fact Journey with
+  that line whole, and Peek is Plan's first act; a record that says
+  none has no such drawer and no Peek.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
   `started_by` names, the book of its machine's node; else who the record's
   `asked_by` says, that node's own reading of who asked: "you" where
   it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
-  else the cell its presence says orchestrates it. The node says
-  `asked_by` of a hold's booked start only, so a cell brought back
-  or carried says none from then on and falls to its orchestrator. An address counts
-  only where it has an address's shape and is not the cell's own, and
-  one no cell goes by is said in capitals. He is read from the node's
+  else the cell its presence says orchestrates it. `asked_by` is each
+  node's reading of the words of a hold's booked start, from its own
+  book, and no proof: a start that brings a cell back or carries it
+  says none, so the page then falls to its orchestrator; one worded so
+  the node reads it as new work names whoever brought the cell back; and
+  a node the start was neither asked of nor landed on says none, so the
+  figure can differ by machine. An address counts
+  only where it has an address's shape and is not the one the cell goes
+  by; one it only lists is not its own, so listing an address un-says
+  nobody. One no cell goes by, though cells list it, is said in
+  capitals. The cell itself asking is none, as sessions of one quest
+  share an address. Any other `asked_by` the node says that nobody can
+  be named from, whatever its shape, says "…" and never the
+  orchestrator: the node's own reader takes such a word as none, and
+  here none would let the session's claim stand in for it. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
   and a presence that name him name nobody. "…" where none is said.
   After it, under the heading Started, come
@@ -1047,10 +1068,19 @@ finds itself doing one of those asks for the row instead.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.
-- **Go To** tries three things in order and does the first that holds: the
-  cell's own window on this desk is raised; the ostiole last focused shows
-  the cell (`ostiole show ADDRESS --to PID`: 0 shown, 77 refused, 69
-  none); a new ostiole opens on it.
+- **Go To** ends in the first of four windows that holds. (1) The cell's
+  own window, where one is open on this desk, is raised. (2) Else the
+  ostiole he used last shows the cell and is raised: the open ones are the
+  files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
+  ADDRESS» with `-` for none; the one whose window the desk says was used
+  last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
+  answered, 64 asked wrongly), and one already on the cell is raised
+  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  host's viewer), its own window opens as before, which the next Go To
+  raises by (1). (4) Only a cell that runs on another machine opens a new
+  ostiole, or its bare join where no Ostiole is installed. A press the
+  ostiole is asked for went; what (3) or (4) then can't open is told as it
+  comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.
@@ -1063,6 +1093,24 @@ finds itself doing one of those asks for the row instead.
 - **Clocks.** A time served as an instant is worded by the shell as the
   launcher words every clock, and re-worded as it ages; nothing else on a
   row changes without the daemon saying so.
+- **A node away is said where he stands.** A place's headline is watched
+  beside its rows, and while it has a `side` the launcher's field says it
+  in its ask's place, words only: "tide not answering · 12 min". Agents'
+  own top says `head:mycelium`'s the same way. A headline with no `side`
+  leaves the field as it was, and nothing else of a headline is drawn.
+  Shut, the launcher watches `summary:mycelium` alone, so the daemon is
+  never kept at its on-screen pace by a launcher nobody sees.
+- **Two older places are still read**, beside these and not in their
+  stead, so neither is retired blind:
+  - `agents`, a record for each session: its standing, what it wants of
+    him, its talks, its landings and the starts that stopped. Now's and
+    For You's rows are made of it, an ask is answered through it, and
+    Talk, Go To and a carry read their session from it. It stays.
+  - `agents-top`, for two things only: its Carried row, which Health's
+    Carried steps to, and whether a name a `mycelium:` link gives is a
+    network's, read before Networks is watched. Both go once the daemon
+    serves Carried as a place of its own and the shell asks
+    `network/<name>` instead.
 
 ## Where Today's Acts Go
 

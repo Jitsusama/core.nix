@@ -3,7 +3,7 @@
 
 use super::{First, Shared, claims};
 use crate::declared::Kind;
-use crate::store::Store;
+use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
 impl<S: Store> Shared<S> {
@@ -26,15 +26,26 @@ impl<S: Store> Shared<S> {
     /// ([`super::starts::Starts::names`]), then the holds that live
     /// ([`super::starts::Starts::lives`]); `first` is what the
     /// judgement made of each presence and `holds` those held on this
-    /// machine. The log is told of a session a start keeps the most
-    /// without, once a hold, and of starts let go for being too
-    /// many past the bound.
-    pub(super) fn tell_book(&self, first: &[First<'_>], holds: &[crate::hold::Held]) {
+    /// machine. A presence in `presences`, each the one `first` was
+    /// made of at its place, that neither lives nor waits parked
+    /// names no hold to the book: the process it names has gone, and
+    /// whatever holds that number since is another's. The log is
+    /// told of a session a start keeps the most without, once a
+    /// hold, and of starts let go for being too many past the bound.
+    pub(super) fn tell_book(
+        &self,
+        first: &[First<'_>],
+        presences: &[Presence],
+        holds: &[crate::hold::Held],
+    ) {
         let now = jiff::Timestamp::now().as_millisecond();
         let here = &self.machine;
-        let named = first.iter().filter_map(First::session).map(|one| {
-            let hold = (one.held.as_deref()).map(|held| (one.machine.as_str(), held));
-            (one.id.as_str(), hold)
+        let named = first.iter().zip(presences).filter_map(|(first, presence)| {
+            let one = first.session()?;
+            let machine = one.machine.as_str();
+            let told = super::stands_or_parked(presence);
+            let held = one.held.as_deref().filter(|_| told);
+            Some((one.id.as_str(), held.map(|held| (machine, held))))
         });
         for ninth in self.starts.names(named, now) {
             let (machine, held, session) = (&ninth.machine, &ninth.held, &ninth.session);

@@ -101,7 +101,8 @@
   those it started listed likewise under a heading of their own, the most urgent first,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
-  which its row says first until he has; only a cell that listens in reach is
+  which its row says first until he has, what it last chose peeked at from its
+  plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended

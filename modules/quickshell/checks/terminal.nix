@@ -71,6 +71,27 @@
     beside."quickshell/launcher/Caught.js" = ../../to-do/Caught.js;
   };
 
+  # A walk from outside offers an act that is his own Return's alone and
+  # never does it, and a terminal's do asks before it, of a real row: the
+  # Home Network's speed test, which starts something, served by the eero
+  # daemon's stand-in, which says each act it's asked
+  # (modules/quickshell/tests/walks-offered-on-niri-test.py). The rule's
+  # cases are tests/walked.qml's.
+  a-walk-from-outside-offers-his-own-acts-on-niri = launcherOnNiri {
+    name = "a-walk-from-outside-offers-his-own-acts-on-niri";
+    tests = ../tests/walks-offered-on-niri-test.py;
+    given = [
+      "EERO=${
+        pkgs.writers.writePython3 "stand-in-eero" {
+          doCheck = false;
+        } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-eero.py)
+      }"
+      "EERO_NETWORK=${../../eero/home-network.json}"
+      "EERO_ROWS=${../../eero/tests/rows.json}"
+    ];
+    shell.launcher.providers.eero.enable = true;
+  };
+
   # clippy finds nothing in launcher-say, its tests included.
   launcher-say-passes-clippy = passesClippy "launcher-say-passes-clippy" (
     pkgs.callPackage ../launcher-say/package.nix { }

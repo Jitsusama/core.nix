@@ -306,14 +306,16 @@ impl Axis {
         }
     }
 
-    /// Whether every reading that could be read says the axis is in
-    /// spec: one nothing counts yet could never be read, so it is left
-    /// out, as the headline leaves it out of how many could be, where
-    /// one of his whose source failed keeps the axis from in spec. An
+    /// Whether every reading says the axis is in spec. One nothing
+    /// counts yet says nothing, so it keeps its axis from in spec, as
+    /// one of his whose source failed does: a reading nothing measures
+    /// doesn't leave its axis looking fine. For an hour (core#11453) it
+    /// was left out, as the headline leaves it out of how many could be
+    /// read, and polish, whose design reading nothing counts, said in
+    /// spec on the launcher's miss rate alone (round 000385, F14). An
     /// axis with nothing read is asked before this, and is unread.
     fn judged(&self) -> bool {
-        let could = self.readings.iter().filter(|r| !r.uncounted);
-        could.into_iter().all(Reading::judges)
+        self.readings.iter().all(Reading::judges)
     }
 }
 

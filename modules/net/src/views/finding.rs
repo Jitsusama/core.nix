@@ -1,0 +1,144 @@
+//! The device a word names, for `net devices NAME` and each command that
+//! acts on one: by id, address or name, telling apart devices that share
+//! a name, and refusing one off the network as off.
+
+use terminal_kit::layout::ITEMS;
+use terminal_kit::{Exit, Failure, flags};
+
+use super::{count, offline, touching};
+use crate::model::{Device, Network, Offline};
+
+/// One of several devices sharing a name, told apart as a person would:
+/// its first address and what it reaches the network through, where the
+/// record says them, then its id only where no address of its own picks
+/// it out.
+fn told_apart(network: &Network, device: &Device) -> String {
+    let through = touching(network, device).find_map(|link| {
+        let other = if link.a.device == device.id {
+            &link.b
+        } else {
+            &link.a
+        };
+        network.devices.iter().find(|each| each.id == other.device)
+    });
+    let place: Vec<String> = device
+        .addresses
+        .first()
+        .cloned()
+        .into_iter()
+        .chain(through.map(|through| format!("on {}", through.name)))
+        .collect();
+    let id = (picking(network, device) == device.id).then(|| format!("id {}", device.id));
+    match (place.as_slice(), id) {
+        ([], id) => id.unwrap_or_default(),
+        (place, None) => place.join(" "),
+        (place, Some(id)) => format!("{}, {id}", place.join(" ")),
+    }
+}
+
+/// The word that picks out one device of several: its first address, as
+/// a person reads and types it, unless another device answers there too,
+/// and then its id.
+fn picking(network: &Network, device: &Device) -> String {
+    device
+        .addresses
+        .first()
+        .filter(|address| {
+            network
+                .devices
+                .iter()
+                .filter(|each| each.addresses.contains(address))
+                .count()
+                == 1
+        })
+        .unwrap_or(&device.id)
+        .clone()
+}
+
+/// `find_at` as of the record's own read, for the tests.
+#[cfg(test)]
+pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure> {
+    find_at(network, word, network.collected_at)
+}
+
+/// The device a word names: its id first, so a try line naming a device
+/// by its id reaches it, then any of its addresses or a hardware one in
+/// any case, then its name in any case. Two devices can share a name, as
+/// eero gives two phones the same one, and then the word is refused with
+/// where each one is and its id, offering the first one's address to
+/// choose by. One off the network is refused as off, since when as of
+/// `now`: by its id or a hardware address before any name of a device
+/// on, as eero's finder does, so a device on whose name spells an off
+/// one's address isn't taken for it, and by its own name only after.
+pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Device, Failure> {
+    let devices = &network.devices;
+    // A hardware address is found bare or as the id net gave it, so an
+    // id said while a console was off still finds it once its address
+    // is another's too, docked.
+    let hardware = word.strip_prefix("mac:").unwrap_or(word);
+    let at = |device: &&Device| {
+        device.addresses.iter().any(|address| address == word)
+            || device
+                .macs
+                .iter()
+                .any(|mac| mac.eq_ignore_ascii_case(hardware))
+    };
+    let by_id = devices.iter().find(|device| device.id == word);
+    if let Some(device) = by_id.or_else(|| devices.iter().find(at)) {
+        return Ok(device);
+    }
+    let addressed = |off: &Offline| {
+        off.id == word
+            || off
+                .macs
+                .iter()
+                .any(|mac| mac.eq_ignore_ascii_case(hardware))
+    };
+    if let Some(off) = offline::refusal(network, now, addressed) {
+        return Err(off);
+    }
+    let sharing: Vec<&Device> = devices
+        .iter()
+        .filter(|device| device.name.eq_ignore_ascii_case(word))
+        .collect();
+    match sharing.as_slice() {
+        [device] => return Ok(device),
+        [first, ..] => {
+            let each: Vec<String> = sharing
+                .iter()
+                .map(|device| told_apart(network, device))
+                .collect();
+            return Err(Failure::new(
+                Exit::Usage,
+                format!("{} devices are called {word}", count(sharing.len() as u64)),
+            )
+            .because(each.join(ITEMS))
+            .try_this(format!(
+                "net devices {}",
+                terminal_kit::failure::shell_word(&picking(network, first))
+            )));
+        }
+        [] => {}
+    }
+    if let Some(off) = offline::refusal(network, now, |off| off.name.eq_ignore_ascii_case(word)) {
+        return Err(off);
+    }
+    let names: Vec<String> = devices
+        .iter()
+        .map(|device| device.name.to_lowercase())
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let failure = Failure::new(Exit::NotFound, format!("no device is called {word}"));
+    let near = flags::nearest(&word.to_lowercase(), &names).and_then(|near| {
+        devices
+            .iter()
+            .find(|device| device.name.to_lowercase() == near)
+    });
+    Err(match near {
+        Some(device) => failure.try_this(format!(
+            "net devices {}",
+            terminal_kit::failure::shell_word(&device.name)
+        )),
+        None => failure.try_this("net devices"),
+    })
+}

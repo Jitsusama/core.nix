@@ -57,6 +57,11 @@ BACK = 240
 # more for the shell to take in what it is told, stretched on a loaded host as every wait is
 # (vm_helpers.pace).
 WATCH_TELLS = dt.timedelta(seconds=3)
+# Reopen Them All, as the launcher lists it: in Now, where the sessions to reopen wait on
+# him. Agents lists them under Cells' Ended, which its daemon serves and the list leaves out.
+REOPEN_ALL = (
+    "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+)
 
 
 def kept_before(
@@ -143,7 +148,7 @@ def test_two_orchestrations_come_back_each_where_it_sat(desktop: Desktop) -> Non
     }
     desktop.as_account("touch $XDG_RUNTIME_DIR/pi-stays && mkdir -p ~/reef")
     since = desktop.mark()
-    reopen_all = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+    reopen_all = REOPEN_ALL
     try:
         kept_before(desktop, listed)
         desktop.machine.wait_until_succeeds(
@@ -282,7 +287,7 @@ def test_a_list_kept_on_numbers_since_taken_comes_back_alone_moving_nothing(
         "01d3-lead-b": (empty + 1, 1, 1),
         "01d3-b-one": (empty + 1, 2, 1),
     }
-    reopen_all = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+    reopen_all = REOPEN_ALL
     try:
         since = desktop.mark()
         kept_before(desktop, listed)
@@ -469,7 +474,7 @@ def test_a_hosted_session_comes_back_as_its_viewer_beside_its_kin(desktop: Deskt
             "view": ["sleep", "603"],
         },
     }
-    reopen_all = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+    reopen_all = REOPEN_ALL
     try:
         kept(desktop, f"{PI_PRESENCE}/hostvw.json", presence)
         machine.wait_until_succeeds(
@@ -577,7 +582,6 @@ def said_since(desktop: Desktop, since: str) -> str:
 # each workspace (item 11's run sheet, attachments of QEST-20261109-5KBYD7).
 GIVEN = 10
 ACROSS = 5
-REOPEN_ALL = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
 
 
 def test_a_shell_started_again_opens_no_viewer_kept_before_it(desktop: Desktop) -> None:

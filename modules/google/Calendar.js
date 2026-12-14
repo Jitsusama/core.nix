@@ -87,6 +87,39 @@ function lettered(meeting, now) {
         || (telling(meeting, now) !== "" && meeting.start - told(meeting, now) <= SOON);
 }
 
+// Whether its letter lies: as its mark does where a card says its
+// reminders (`cards`), and as `lettered` says where none does.
+function lies(meeting, now, cards) {
+    return cards ? marked(meeting, now) : lettered(meeting, now);
+}
+
+// Whether Joel is in a meeting with others: he said he'd come, or might,
+// or he holds it with somebody else asked. An invitation he hasn't
+// answered is anybody's to send; one with no answer is his own only
+// where the daemon says he holds it, since it says none as well for one
+// somebody else holds that asks him by no name; and nobody waits in one
+// he holds alone.
+function attending(meeting) {
+    return meeting.answer === "yes" || meeting.answer === "maybe"
+        || (meeting.holds === true && (meeting.guests ?? []).length > 0);
+}
+
+// Whether the people in it are waiting on him, which brings the puppy:
+// from its start until five minutes on, where no card says it, and only
+// for one he's in with others.
+function awaited(meeting, now, cards) {
+    return !cards && telling(meeting, now) === "start" && now <= meeting.start + AFTER
+        && attending(meeting);
+}
+
+// Whether the people in any of `meetings` are waiting on him. Each that
+// could be next is asked, not the one told alone (`wanting`), which is
+// the first to start: an unanswered invitation at the same start, or up
+// to five minutes before, would otherwise hide one he said yes to.
+function anyAwaited(meetings, now, cards) {
+    return coming(meetings, now).some(meeting => awaited(meeting, now, cards));
+}
+
 // What its notice tells by now, which says it again each time it changes:
 // its last reminder come, by its minutes ("10 min"), "start" once it
 // starts, and nothing before its first reminder.

@@ -414,7 +414,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
             let sample = serde_json::from_slice::<Sample>(line).ok();
             let timed = sample.and_then(|sample| Some((parse(&sample.at)?, sample)));
             let Some((at, sample)) = timed.filter(|(at, _)| !is_ahead(*at, now)) else {
-                passed += 1;
+                passed = passed.saturating_add(1);
                 continue;
             };
             let sample = renting.of_ours(sample);
@@ -481,7 +481,8 @@ fn anew(history: &History) -> Result<(), String> {
 
 /// How far into `file`, `length` bytes long, was read before: nothing
 /// where the last line read no longer opens, where it began, as it did
-/// then, as in a file cut short or written anew.
+/// then, as in a file cut short or written anew, or is kept as
+/// beginning past the file's end, which is no place to seek.
 fn read_to(history: &History, file: &mut std::fs::File, length: u64) -> std::io::Result<u64> {
     let kept = |key: &str| {
         history
@@ -489,7 +490,8 @@ fn read_to(history: &History, file: &mut std::fs::File, length: u64) -> std::io:
             .and_then(|value| value.parse::<u64>().ok())
     };
     let opening = history.meta(LINE).unwrap_or_default();
-    let (Some(read), Some(at)) = (kept(READ).filter(|read| *read <= length), kept(LINE_AT)) else {
+    let within = |place: &u64| *place <= length;
+    let (Some(read), Some(at)) = (kept(READ).filter(within), kept(LINE_AT).filter(within)) else {
         return Ok(0);
     };
     let mut there = vec![0; opening.len() / 2];

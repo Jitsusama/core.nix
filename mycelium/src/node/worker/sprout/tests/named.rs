@@ -316,8 +316,12 @@ async fn a_machine_the_makers_record_names_declares_an_agent_fence_that_opens_no
         .await
         .expect_err("a fence opening more than skiff's");
     assert!(
-        placed.contains("would land looser there") && !placed.contains("no room beside"),
+        placed.ends_with("which skiff's doesn't, so the session would land looser"),
         "named a room, and refused where it is placed: {placed}"
+    );
+    assert!(
+        !placed.contains("no room beside"),
+        "and not as a machine none stands beside: {placed}"
     );
     keeps(Attended::ByNone, each[1].1);
     let unplaced = sprouts(&machine, beside("tern")).await;

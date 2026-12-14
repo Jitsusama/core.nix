@@ -228,11 +228,12 @@ impl<S: Store> Shared<S> {
             return Ok(offers);
         };
         let here = crate::declared::kept(&self.declared);
+        let here = (self.machine.as_str(), here.as_ref());
         let mut firm = Vec::new();
         let mut why = Vec::new();
         for offer in offers {
             let said = offer.facts.declared.as_ref();
-            let refused = ground::looser_offered(kind, here.as_ref(), &offer.shape, said)
+            let refused = ground::looser_offered(kind, here, &offer.shape, said)
                 .or_else(|| ground::runs_nothing_offered(kind, &offer.shape, said))
                 .or_else(|| {
                     ground::lifts_fence_offered(kind, &offer.shape, offer.facts.system.as_deref())
@@ -334,7 +335,7 @@ impl<S: Store> Shared<S> {
         }
         let unwanted = Arc::new(Notify::new());
         // The loop runs for as long as the node answers anything.
-        let _ = self.to_dial.send((made.clone(), unwanted.clone()));
+        self.dial_made(made.clone(), unwanted.clone());
         let started = self.start_once_linked(asked, &made, fence, &MADE).await;
         let used = || {
             let inner = self.lock();

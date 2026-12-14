@@ -124,8 +124,9 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
 // read before the next turn writes over them, and each turn has a
 // shape and a clock of its own, so a row read from the other turn
 // doesn't pass for this one's; the shapes are ones past this build's
-// own, as a newer watch's are, and the row's copy is held whole, so a
-// failure shows the words written.
+// own, as a newer watch's are. The row's words are the collection's to
+// hold, in its own case: here the copy is held to name the turn's
+// shape, and a failure shows the words written.
 #[test]
 fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -136,9 +137,11 @@ fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
             file_written(dir.path(), "collection.json"),
             file_written(dir.path(), "status.json"),
         );
+        let copy = held["findings"][0]["copy"].as_str().unwrap_or_default();
         let row = (
             held["findings"][0]["name"].clone(),
-            held["findings"][0]["copy"].clone(),
+            copy.contains(&format!("at shape {shape} ")),
+            copy.to_owned(),
             status["heartbeat"].clone(),
             status["open"]["value"].clone(),
         );
@@ -154,28 +157,20 @@ fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
         "machines": {}, "loose": 0.0, "seen": "", "from": "",
         "said": {"rate": "", "today": "", "month": ""}, "notes": [why],
     });
-    let row = |shape: i64, now: f64| {
-        let copy = format!(
-            "spend-watch is on hold: a newer one keeps its history, at shape {shape} where \
-             this one reads up to {SCHEMA}"
-        );
-        (
-            json!("Watch on hold"),
-            json!(copy),
-            json!(now),
-            json!("on hold"),
-        )
+    let row = |now: f64| (json!("Watch on hold"), true, json!(now), json!("on hold"));
+    let said = |turn: &(Option<Value>, (Value, bool, String, Value, Value))| {
+        let (rent, (name, shaped, _, heartbeat, open)) = turn.clone();
+        (rent, (name, shaped, heartbeat, open))
     };
     assert_eq!(
-        (renting, renting_nothing),
-        (
-            (Some(unread), row(SCHEMA + 1, NOW)),
-            (None, row(SCHEMA + 2, NOW + 300.0))
-        ),
+        (said(&renting), said(&renting_nothing)),
+        ((Some(unread), row(NOW)), (None, row(NOW + 300.0))),
         "a watch on hold wrote no rent where the config rents, rent that isn't marked \
          unread and whole, or rent where the config rents nothing; or a turn didn't \
          write, beside its rent, the hold's own row with the history's shape and the \
-         status of a watch on hold at the turn's clock"
+         status of a watch on hold at the turn's clock: the rows' words were {:?} and {:?}",
+        renting.1.2,
+        renting_nothing.1.2
     );
 }
 
@@ -186,8 +181,10 @@ fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
 // it writes none. Said with each pass's clock, the note differed and
 // every idle pass wrote the file again and woke what follows it. The
 // file is read by its bytes, as the writer compares them, and by its
-// inode, which a write changes whatever it writes: a file written
-// again with the same bytes wakes its followers as much.
+// inode, which a write by rename changes whatever it writes: a file
+// written again with the same bytes wakes its followers as much. The
+// inode is a witness only while the writer renames, so the pass that
+// did write, the second, is held to have moved it.
 #[test]
 fn a_sample_kept_ahead_does_not_write_the_collection_each_pass() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -211,14 +208,20 @@ fn a_sample_kept_ahead_does_not_write_the_collection_each_pass() {
         (text, file.ino())
     };
     let (early, met, idle) = (passed(NOW + 36_000.0), passed(NOW), passed(NOW + 300.0));
+    assert!(
+        early.0 != met.0 && early.1 != met.1,
+        "the pass that met the sample ahead didn't write the collection anew by a rename, \
+         so an inode that stays proves no pass idle: inodes {} and {}",
+        early.1,
+        met.1
+    );
+    assert!(
+        met.0.contains("ahead of the clock"),
+        "the pass under the true clock didn't say the sample kept ahead: {}",
+        met.0
+    );
     assert_eq!(
-        (
-            early.0 != met.0,
-            met.0.contains("ahead of the clock"),
-            met.0 == idle.0,
-            met.1 == idle.1
-        ),
-        (true, true, true, true),
+        met, idle,
         "a sample kept ahead made the collection's bytes differ from one idle pass to the \
          next, or the idle pass wrote the file again"
     );

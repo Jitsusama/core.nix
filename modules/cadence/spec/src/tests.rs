@@ -579,6 +579,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
         ranks: Vec::new(),
     };
     let [asked, spec] = &PLACES;
+    let at = SystemTime::UNIX_EPOCH;
     let mut asked_kept = Kept::default();
     asked_kept.take(vec![json!({"key": "row:asked:a"})], vec![]);
     let stopped = |moved: bool| Took {
@@ -587,7 +588,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     };
     assert_eq!(
         (
-            read(&mut asked_kept, &asking, asked),
+            read(&mut asked_kept, &asking, asked, at),
             last_rows(&asked_kept).len()
         ),
         (stopped(true), 1),
@@ -606,7 +607,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
         vec![json!({"key": "row:spec:a"})],
         vec![json!({"key": "head:spec", "kind": "head", "head": {"said": "1 due"}})],
     );
-    let reads = [(); 2].map(|()| read(&mut spec_kept, &asking, spec));
+    let reads = [(); 2].map(|()| read(&mut spec_kept, &asking, spec, at));
     assert_eq!(
         (
             reads,

@@ -1,0 +1,861 @@
+pragma ComponentBehavior: Bound
+// Agents' places as the agents daemon serves them ready, each a watch of its own
+// (modules/agents/contract/README.md's The Places): the top's eight parts while the launcher
+// is open, each place a step holds for as long as it's held, and Home's one record while the
+// launcher is shut. A row is drawn as served and nothing here orders, counts or words one. The
+// one thing chosen is where a step goes, which Mycelium.js says: under its row, through a door
+// to another thing's page, or to a place of the launcher's own, whose row Agents lends. Apart
+// from Agents.qml so tests/mycelium-places.qml holds it over the seam's fixture with the
+// provider stood in. Long because a step, a door, a row lent and a cell found all read the
+// one set of watches held and the rows made of them: split, each part would be handed the
+// others' state, and a watch let go would have to be told to them all.
+import QtQuick
+import Quickshell
+import qs
+import "Mycelium.js" as Mycelium
+import "ReadyRows.js" as Ready
+import "../Fuzzy.js" as Fuzzy
+
+Scope {
+    id: places
+
+    // Agents' provider, which makes each row as every place's are and holds the launcher.
+    required property var maker
+    // Whether the launcher shows anything, or its catalogue is walked, so the top is watched.
+    property bool open: false
+    // Agents' own make of an act, `(ready, key, act, row)` to its row, else null: Go To,
+    // Talk and an answer are the shell's to do, which no served act form says.
+    property var actMade: null
+    // The launcher's own row for a step it serves itself, `(ours, row)` to that row, `ours`
+    // as Mycelium.ours says it, else null where the launcher holds none.
+    property var lent: null
+    // An act of the shell's own a row leads with, `(row)` to the act as one served, else
+    // null: the daemon serves no Reopen, since reopening opens a window.
+    property var leads: null
+    // The key of the served act Return does on a row where the shell does another than the
+    // first served, `(row, acts)` to that key, else "": a cell asking what he can't answer
+    // here is gone to, and its drawer's line says so as its foot does.
+    property var returns: null
+    // What a row holds beyond the acts served it, `(row)` to a function of its acts' rows
+    // giving the rows a step into it shows, else null: a closed orchestrator's talks are
+    // the shell's to list, as Talk's field is.
+    property var under: null
+    // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
+    // for an act's own row whose act it can't; its `unreturned` says the act left out was
+    // Return's (SessionRow.js's worded).
+    property var worded: null
+    // Tells the daemon he has read what the cell at an address answered him, `(address)`.
+    property var read: null
+    // How often Home's record is told while the launcher is shut, in milliseconds.
+    property int shutPace: 10000
+
+    readonly property string socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+    // What a step says it holds until its place's rows come, a round trip after it's held.
+    readonly property string unread: String(Words.of("agents").said?.unread ?? "")
+
+    // The top: eight parts, never more and never re-ordered, watched while the launcher is
+    // open and held meanwhile, so an opening draws them at once and is brought up to now a
+    // frame later.
+    ReadyRows {
+        id: top
+
+        socket: places.socket
+        place: "mycelium"
+        beside: ["head"]
+        live: places.open
+        paced: places.maker.launcher
+        make: (row, key) => places.made(top, row, key)
+        actMade: (key, one, row) => places.own(top, key, one, row)
+        maker: places.maker
+        drawn: places.maker.launcherOpen
+    }
+    // Whether the daemon serves the top, which one built before the places doesn't.
+    readonly property bool served: top.keys.length > 0
+    function rows() {
+        return top.rows();
+    }
+    // The parts' names in the daemon's order, read from its records, which makes no row.
+    function names() {
+        void top.placings;
+        return top.keys.filter(key => !top.served(key)?.parent)
+            .map(key => String(top.served(key)?.name ?? ""));
+    }
+
+    // Home's row: the one record watched while the launcher is shut, told once a pace then,
+    // so a shut launcher hears one line a pace of all the agents do.
+    readonly property var home: homeLink.item
+    LazyLoader {
+        id: homeLink
+
+        active: !!Quickshell.env("XDG_RUNTIME_DIR")
+
+        Daemon {
+            socket: places.socket
+            kind: ["summary"]
+            watching: places.open ? ({ place: "mycelium" })
+                : ({ place: "mycelium", every: places.shutPace })
+            paced: places.maker.launcher
+            answersWhole: true
+            ahead: places.open ? places.foundAhead : []
+            onHeard: (changed, gone) => places.foundDrawersHeard(changed.concat(gone))
+        }
+    }
+    readonly property var summary: {
+        void home?.revision;
+        return home?.held?.["summary:mycelium"]?.summary ?? null;
+    }
+
+    // The top is read once as the daemon first tells Home's record, though nothing shows
+    // it: a link from outside walks by its parts' rows, and one followed before the launcher
+    // was first opened found none to walk by, so it opened nothing. Its parts never change,
+    // and an opening brings what each says up to now.
+    readonly property bool told: summary !== null
+    onToldChanged: {
+        if (told && !served)
+            top.link?.refresh();
+    }
+
+    // What Home's row says at its right as items, each giving way by what it keeps, as a
+    // served row's side does; none before the record is told.
+    function homeItems() {
+        return summary === null ? [] : top.itemsOf({ side: summary.side });
+    }
+    // What the record lays over Home's row: its strip, the waiting mark while a cell needs
+    // him, its drawer titled by its row, since it has no title of its own, and its acts in
+    // reach of the row, as Map. Nothing before the record is told, so the row stands as
+    // the launcher makes any place's.
+    function homeLays(title) {
+        if (summary === null)
+            return {};
+        const acts = (Array.isArray(summary.acts) ? summary.acts : [])
+            .filter(one => Ready.actForm(one) !== "");
+        return Object.assign({
+            graph: summary.graph ?? null,
+            drawer: () => top.drawerOf({
+                drawer: Object.assign({ title: title }, summary.drawer ?? {})
+            })
+        }, summary.waits === true ? { glyph: Theme.glyph.waitsOnJoel } : {},
+            acts.length === 0 ? {} : {
+                operands: () => acts.map(one => top.actRow("summary:mycelium", one,
+                    `agents:home:${one.key}`))
+            });
+    }
+
+    // He went to a cell, which only the shell knows, since Go To is its own doing: the
+    // daemon keeps Lately from it (the seam's Cells). A daemon built before the places
+    // has no such ask, so it's asked only of one serving them.
+    function went(address) {
+        if (served)
+            home?.ask({ ask: "went", address: String(address) });
+    }
+
+    // Whether the node says a network called `name`, asked of the daemon on the link kept
+    // to it throughout, since the shell holds no list of every network (the seam's A
+    // Network by Its Name): `then` is given its place, "" for none, or null where that
+    // can't be told (Mycelium.named). It comes a round trip on, so nothing asked from
+    // outside is told at once whether it names one.
+    function networkNamed(name, then) {
+        if (!served || !home) {
+            then(null);
+            return;
+        }
+        // Asked as a search is, its answer given here and nothing of it held.
+        home.find({ ask: "named", network: name },
+            answer => then(Mycelium.named(answer, name)));
+    }
+
+    // A place a step holds, watched while it's held. Its rows stay held once it's left, so a
+    // step back draws them at once, and the least lately held is let go past `keptMost`.
+    Component {
+        id: stepped
+
+        ReadyRows {
+            id: one
+
+            socket: places.socket
+            beside: ["head"]
+            // Cells is watched while a search stands too: its rows count the cells by
+            // how they stand, so they move as any cell does, which is what asks again
+            // for the cells found (ReadyRows' `findsApart`).
+            live: places.open && (places.wanted.includes(one.place)
+                || (one.findsApart && places.searchedLast !== ""))
+            make: (row, key) => places.made(one, row, key)
+            actMade: (key, act, row) => places.own(one, key, act, row)
+            maker: places.maker
+            drawn: places.maker.launcherOpen
+            onHeard: {
+                places.doorNamed(one);
+                places.moved += 1;
+            }
+            onSearched: words => places.answered(one, words)
+            onLeftUnanswered: places.maker.leftUnanswered()
+        }
+    }
+    // Each place watched, by its name, and their names from the least lately held. Plain,
+    // so holding one notifies nothing; `moved` says a place's rows changed.
+    readonly property var watched: ({})
+    readonly property var heldLately: []
+    readonly property int keptMost: 8
+    property int moved: 0
+
+    // Cells is kept from the start, since a cell is found from home by its search, which
+    // is asked on its connection whether or not Cells is stepped into. Its search finds
+    // among every cell, where its watch lists how many stand each way.
+    Component.onCompleted: {
+        if (!Quickshell.env("XDG_RUNTIME_DIR"))
+            return;
+        watched.cells = stepped.createObject(places, { place: "cells", findsApart: true });
+        moved += 1;
+    }
+    readonly property var cells: {
+        void moved;
+        return watched.cells ?? null;
+    }
+
+    // What's typed, as the daemon finds it among every cell, the ended too, fifty at the
+    // most (the seam's Cells): no watch serves a row for a cell that isn't shown, so each
+    // comes with its row. While its answer is asked, the cells last found that still hold
+    // every letter typed stand, and the answer takes their place a moment later.
+    property string searchedLast: ""
+    function search(typed) {
+        const ready = cells;
+        const asked = Fuzzy.words(typed).join(" ");
+        const answer = ready?.link ? ready.search(asked) : null;
+        searchedLast = asked;
+        if (answer !== null) {
+            foundLast.keys = answer.keys;
+            const rows = ready.foundKeyed(answer)
+                .map(one => places.foundDoor(one.row, one.key));
+            return { rows: rows, grade: answer.keys.length > 0 ? 0 : 3 };
+        }
+        const need = Fuzzy.letters(Fuzzy.words(typed));
+        const holds = item => !!item && (item.mask & need) === need;
+        const last = ready && ready.found.words !== null && asked.startsWith(ready.found.words)
+            ? ready.foundKeyed(ready.found) : [];
+        const rows = last.filter(one => holds(one.row.prepared) || holds(one.row.also))
+            .map(one => places.foundDoor(one.row, one.key));
+        // These only stand for the answer asked, which home is told so the best of them
+        // gives its place to the answer's (Awaited.js's stoodTakes).
+        return { rows: rows, grade: rows.length > 0 ? 0 : 3, stands: true };
+    }
+
+    // A cell found by typing is a door: it is met outside its own place, so Tab and Ctrl+]
+    // go to its page under Cells, from home as from Agents, and Return is what its row's
+    // is: its first act where Agents makes that, else the door. Each is kept by its key
+    // while the row it stands for is the same one, so a list made again for the next
+    // letter holds the rows it held. `served` is the key its row was served by.
+    readonly property var foundDoors: ({})
+    function foundDoor(row, served) {
+        if (!row.watches)
+            return places.foundSaying(row);
+        const kept = foundDoors[row.key];
+        const drawn = foundDrawerHeld(served);
+        if (kept?.of === row && kept.drawn === drawn)
+            return kept.door;
+        // Its own Return, where the row runs it itself rather than naming it: a cell that
+        // asks him is answered from where it is found, as from where it is listed.
+        const answers = row.returns === undefined && row.returnsFirst === true
+            ? row.operands()[0] ?? null : null;
+        const door = Object.assign({}, row, {
+            lands: true,
+            stays: true,
+            // Gathered at home, it still says how it stands, which leads what home
+            // says at a found row's right as whom a row belongs to does: the old
+            // tree's cell said it there, and a cell is found there by this alone.
+            belongs: row.side ?? "",
+            run: () => places.through(row, cells.place, false)
+        }, answers === null ? {} : { returns: answers },
+        cells.drawerNamed(served) === "" ? {} : {
+            drawer: () => places.foundDrawer(served, row),
+            drawerUnread: () => places.foundDrawerHeld(served) === null
+        });
+        foundDoors[row.key] = { of: row, door: door, drawn: drawn };
+        return door;
+    }
+
+    // One found that is no door, as a closed orchestrator is, since no cell holds it:
+    // gathered at home it still says how it stands, as a cell found does, and is kept by
+    // its key as a door is.
+    function foundSaying(row) {
+        const kept = foundDoors[row.key];
+        if (kept?.of === row)
+            return kept.door;
+        const saying = Object.assign({}, row, { belongs: row.side ?? "" });
+        foundDoors[row.key] = { of: row, door: saying, drawn: null };
+        return saying;
+    }
+
+    // A cell found is met where no watch of Cells runs, from home as from Agents, and a
+    // drawer is served only when asked (the seam's records), so the drawer of the one drawn
+    // is asked ahead on the link the launcher keeps to the daemon throughout, with those
+    // of the cells found beside it, which an arrow reaches next. Its record changing makes
+    // its door again, so the drawer drawn is the one served now.
+    property var foundAhead: []
+    // The keys last found, in the daemon's order. Plain, so a list made again tells no
+    // drawer to be made again.
+    readonly property var foundLast: ({ keys: [] })
+    function foundDrawerHeld(key) {
+        const name = cells?.drawerNamed(key) ?? "";
+        return name === "" ? null : home?.held?.[name] ?? null;
+    }
+    function foundDrawer(key, row) {
+        const at = foundLast.keys.indexOf(key);
+        const near = (at < 0 ? [key] : foundLast.keys.slice(Math.max(0, at - 1), at + 2))
+            .map(one => cells.drawerNamed(one)).filter(name => name !== "");
+        if (near.join("\n") !== foundAhead.join("\n"))
+            Qt.callLater(() => {
+                places.foundAhead = near;
+            });
+        const served = foundDrawerHeld(key)?.drawer ?? null;
+        stays(row.key, served);
+        return naming(Ready.drawerOf(served, Date.now(), cells.timeWords),
+            typeof row.drawerActs === "function" ? row.drawerActs() : []);
+    }
+    function foundDrawersHeard(keys) {
+        if (keys.some(key => foundAhead.includes(key)))
+            maker.foundMore(false);
+    }
+
+    // Whether a search of these letters waits on the daemon's answer, asked now if it isn't
+    // yet, so the launcher holds the key's list for it a moment.
+    function awaits(letters) {
+        const ready = cells;
+        const asked = Fuzzy.words(letters).join(" ");
+        if (asked === "" || !ready?.link || ready.searchless)
+            return false;
+        searchedLast = asked;
+        return ready.search(asked) === null && ready.answerComing(asked);
+    }
+
+    // An answer come: the launcher lists again where it answers the words searched last,
+    // and is told one to words typed over came, so a key held for it waits no longer.
+    function answered(ready, words) {
+        if (words === searchedLast)
+            maker.foundMore(false);
+        else if (ready.asking === "")
+            maker.answerDropped(true);
+    }
+
+    // What was found let go, as the launcher closing ends its search, and with it a page a
+    // walk from outside offered and never reached.
+    function searchRests() {
+        searchedLast = "";
+        foundAhead = [];
+        foundLast.keys = [];
+        for (const key of Object.keys(foundDoors))
+            delete foundDoors[key];
+        for (const part of Object.keys(walked)) {
+            delete walked[part];
+            delete doors[part];
+        }
+        cells?.ended();
+    }
+
+    // The places the steps held open, in the order held.
+    readonly property var wanted: Mycelium.opened(open
+        ? (maker.launcher?.held ?? []).map(step => step.row) : [])
+    readonly property string wantedSaid: wanted.join("\n")
+    onWantedSaidChanged: follow()
+
+    // What the field says in its ask's place while he stands in a place whose headline has
+    // a side, which it has only while the node doesn't answer: that side as words, so the
+    // figures under it are said to be old where he reads them (B3QV1X, 7e8187a6). The top's
+    // is said in Agents itself, and "" for a headline with none leaves the ask. Its instant
+    // is worded as of now, so it's read again as each minute turns.
+    property int minute: 0
+    readonly property string headSaid: {
+        void moved;
+        void minute;
+        const stood = (maker.launcher?.held ?? []).slice(-1)[0]?.row;
+        const place = String(stood?.watches ?? "")
+            || (stood?.from === maker && stood?.opens ? "mycelium" : "");
+        const ready = place === "mycelium" ? top : watched[place] ?? null;
+        void ready?.placings;
+        return ready === null ? "" : ready.sideOf(ready.held[`head:${place}`]?.head);
+    }
+    Timer {
+        running: places.open && places.headSaid !== ""
+        repeat: true
+        interval: places.minuteLong - Date.now() % places.minuteLong
+        onTriggered: {
+            places.minute += 1;
+            interval = places.minuteLong - Date.now() % places.minuteLong;
+        }
+    }
+    readonly property int minuteLong: 60000
+
+    // Watches each place newly held, and lets go the doors and the places left longest.
+    function follow() {
+        for (const place of wanted) {
+            if (!Mycelium.served(place))
+                continue;
+            if (!(place in watched))
+                watched[place] = stepped.createObject(places, { place: place });
+            const at = heldLately.indexOf(place);
+            if (at >= 0)
+                heldLately.splice(at, 1);
+            heldLately.push(place);
+        }
+        actsSoon();
+        const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
+        // A door stands in its part while that part is held, so - from its page lands on
+        // the row he came by, as it does from any step, though the part lists no such row,
+        // as Networks lists none of a network at rest; it goes once the part is left.
+        for (const part of Object.keys(doors)) {
+            if (held.includes(doors[part].key))
+                delete walked[part];
+            else if (!walked[part] && !held.includes(partRow(part)?.key ?? ""))
+                delete doors[part];
+        }
+        while (heldLately.length > keptMost) {
+            const at = heldLately.findIndex(place => !wanted.includes(place)
+                && place !== "cells");
+            if (at < 0)
+                break;
+            const [left] = heldLately.splice(at, 1);
+            watched[left].destroy();
+            delete watched[left];
+        }
+    }
+
+    // The rows of a place as served, none until it's watched and answered. Under a part of
+    // the top, the page a door stands on is offered too while it's held there, so the
+    // launcher makes its step again as its rows change.
+    function rowsOf(place) {
+        const rows = watched[place]?.rows() ?? [];
+        const door = doors[place];
+        return door && !rows.some(row => row.key === door.key) ? rows.concat([door]) : rows;
+    }
+
+    // What a row stepping to another place holds: that place's rows, read as they're asked
+    // for, so a step taken before they come fills a round trip later. Its rows are things,
+    // so the foot reads none of them for its keys. The catalogue lists Cells' cells but
+    // not what each holds, and a lens only as a place (Catalogue.js).
+    function stepping(to) {
+        const inside = () => places.rowsOf(to);
+        const lists = Mycelium.catalogued(to);
+        return Object.assign({ verbs: inside, targets: inside, watches: to, nested: true,
+            empty: places.unread }, lists === "" ? {} : { [lists]: true });
+    }
+
+    // A cell's acts as rows, made once they're first asked for and kept with its row: what
+    // d, an act's own key and the command line reach from its row, its step in being its
+    // page.
+    function acted(ready, row, key) {
+        let made = null;
+        return () => {
+            if (made === null) {
+                const acts = ready.actsOf(row);
+                ready.repeats[key] = ready.repeats[key] ?? {};
+                const kept = Ready.actKeys(acts, ready.repeats[key]);
+                made = acts.map((one, at) => places.own(ready, key, one, row)
+                    ?? ready.actRow(key, one, kept[at]));
+            }
+            return made;
+        };
+    }
+
+    function own(ready, key, one, row) {
+        return typeof actMade === "function" ? actMade(ready, key, one, row) ?? null : null;
+    }
+
+    // A cell's acts are made as its row is first landed on, eight rows a cell, so a held
+    // arrow paid for 40 in one frozen turn of the keeps-up test, its cells told again before
+    // it (2026-12-14), where the tree's rows were wrapped ahead of the key that would pay
+    // for them. So those of a place he holds are made ahead, a few cells' a frame after the
+    // one that drew their rows. A place not held waits until it is; a row let go since is
+    // passed over, as is one a search found, which is made apart; and the oldest owed go
+    // past `actsKept`, so a place never held again holds nothing. They're counted as a
+    // telling's (the provider's tally's `told`), being no key's.
+    readonly property var actsOwed: []
+    property bool actsWaiting: false
+    property int actsEachFrame: 2
+    readonly property int actsKept: 512
+    function owes(ready, key, acts) {
+        actsOwed.push({ place: ready.place, key: key, acts: acts });
+        if (actsOwed.length > actsKept)
+            actsOwed.shift();
+        // After this turn, the row made by then, which a launcher with no frame to wait for
+        // would otherwise be asked of before it is.
+        Qt.callLater(actsSoon);
+    }
+    function actsSoon() {
+        if (actsWaiting || !open || typeof maker.launcher?.afterFrame !== "function"
+            || !actsOwed.some(owed => wanted.includes(owed.place)))
+            return;
+        actsWaiting = true;
+        maker.launcher.afterFrame(() => {
+            actsWaiting = false;
+            if (typeof maker.felt === "function")
+                maker.felt("ahead", actsAhead);
+            else
+                actsAhead();
+        });
+    }
+    function actsAhead() {
+        if (!open)
+            return;
+        const before = maker.tally?.rows ?? 0;
+        let count = 0;
+        for (const owed of actsOwed.splice(0)) {
+            if (watched[owed.place]?.made[owed.key]?.operands !== owed.acts)
+                continue;
+            if (count >= Math.max(1, actsEachFrame) || !wanted.includes(owed.place)) {
+                actsOwed.push(owed);
+                continue;
+            }
+            count += 1;
+            owed.acts();
+        }
+        if (maker.tally)
+            maker.tally.told += maker.tally.rows - before;
+        actsSoon();
+    }
+
+    // The rows a step into a row shows where Agents lists more than its acts (`under`).
+    function beneath(ready, row, key) {
+        const more = typeof under === "function" ? under(row) ?? null : null;
+        if (more === null)
+            return {};
+        const acts = acted(ready, row, key);
+        const rows = () => more(acts());
+        return { verbs: rows, targets: rows };
+    }
+
+    // A served row as Agents draws it: its step taken as Mycelium.js says, a cell's acts
+    // within reach of its row, everything else as served.
+    function made(ready, served, key) {
+        const led = typeof leads === "function" ? leads(served) ?? null : null;
+        const whole = led === null ? served
+            : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
+        const row = typeof worded === "function" ? worded(whole, ready) : whole;
+        if (row === null)
+            return null;
+        const to = Mycelium.stepTo(ready.actsOf(row))?.to ?? "";
+        const how = to === "" ? "" : Mycelium.taken(ready.place, row.thing, to);
+        if (how === "ours")
+            return lentRow(ready, row, key, Mycelium.ours(to));
+        // Whether its Return is an act of its own rather than its step, which a door made of
+        // it reads (foundDoor). One that leads with its drawer has none: a door to its page
+        // says more than the drawer beside it.
+        const first = ready.actsOf(row)[0] ?? null;
+        const cell = row.kind === "cell" ? { operands: acted(ready, row, key),
+            returnsFirst: first !== null && first.to !== to && first.step !== "drawer" }
+            : beneath(ready, row, key);
+        if (row.kind === "cell")
+            owes(ready, key, cell.operands);
+        if (how === "under")
+            return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
+                ready, row), row);
+        // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
+        // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
+        // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14).
+        const idle = first === null && typeof cell.verbs !== "function" ? { idle: true } : {};
+        if (how !== "door")
+            return stood(ready.thing(row, key, Object.assign(idle, ending(first, cell))), row);
+        const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
+            lands: true,
+            stays: true,
+            run: () => places.door(ready, key, to, false)
+        })), ready, row);
+        if (door === null)
+            return null;
+        // Return is the first act where Agents makes it, which the row then says itself;
+        // else what `returned` says, said here so no row makes its acts to be drawn. A row
+        // whose Return act the shell can't say has none, so its Return steps to its page.
+        if (row.unreturned === true)
+            door.returns = undefined;
+        else if (door.returns === undefined)
+            door.returns = returned(ready, row, key, to, cell.operands);
+        return door;
+    }
+    // What a row's Return ends is its act's to ask for, as on the act's own row: whether a
+    // Return ends something is read from the act a row returns, never from a row holding
+    // verbs (Catalogue.js's endsSomething). So a session to reopen whose folder is gone,
+    // which Return forgets, writes :forget for a second Return to run, rather than
+    // forgetting at the first.
+    function ending(first, fields) {
+        const ends = first !== null && typeof fields.operands === "function"
+            && (Words.ending(first.key).ends ?? "") !== "";
+        return ends ? Object.assign({}, fields, { returns: fields.operands()[0] }) : fields;
+    }
+
+    // A row that steps to a page names no acts on its drawer: the page holds each as a row
+    // (the seam's "Where Today's Acts Go"), and the launcher names a row's verbs there
+    // where its drawer gives none, which for such a row are its page's rows. A cell's
+    // drawer names the acts its row serves, by their words and never by making them, as a
+    // session's did: nothing he could read there is lost (Mycelium.js's drawerActs).
+    function paged(one, ready, row) {
+        const drawn = one?.drawer;
+        if (typeof drawn !== "function")
+            return one;
+        // Its drawer as served, apart by its key or with its row.
+        const served = () => (typeof row.drawer === "string"
+            ? ready.held[row.drawer]?.drawer : row.drawer) ?? null;
+        if (row.kind !== "cell")
+            return Object.assign(one, { drawer: () => places.naming(drawn(), []) });
+        // Named as its drawer is asked for, and by a cell found too, whose drawer comes
+        // apart from its row (foundDrawer).
+        const acts = () => Mycelium.drawerActs(ready.actsOf(row), places.actNamed,
+            typeof returns === "function" ? returns(row, ready.actsOf(row)) : "");
+        return Object.assign(one, {
+            drawerActs: acts,
+            drawer: () => {
+                places.stays(one.key, served());
+                return places.naming(drawn(), acts());
+            }
+        });
+    }
+    // An act's name as its row says it (ReadyRows.qml's actRow): the daemon's own where it
+    // serves one, else its key's words as the act stands.
+    function actNamed(act) {
+        return typeof act.name === "string" && act.name !== "" ? act.name
+            : Words.name(act.key, typeof act.wordState === "string" ? act.wordState : "");
+    }
+    function naming(drawer, acts) {
+        return drawer ? Object.assign({}, drawer, { acts: acts }) : drawer;
+    }
+
+    // Keeping a cell's drawer under the cursor two seconds is reading what it answered him,
+    // which the daemon says in the talk's own file; one only passed over on the way down
+    // isn't read, as a window must stay before the sorter holds it (VKCF3Z, 2026-11-12, on
+    // #3547). The stay is counted from when the drawer shows what it holds, which comes a
+    // moment after it's asked for, and it is a stay on the answer the drawer says its
+    // glance leads with (`reads`, the daemon's drawer.rs), and on none where it names none:
+    // one asking him at length folds its talk, and a stay there told an answer read that
+    // was never drawn. So it begins again when a drawer comes to lead with an answer under
+    // a cursor that never left (a council, 2026-12-11). `key` is the row's, the launcher's
+    // name for what is selected, a cell's being its address after `cellKeyed`; the cursor
+    // may have left it by the time this runs, as keys come in a burst.
+    readonly property string cellKeyed: "cell:"
+    function stays(key, served) {
+        const reads = String(served?.reads ?? "");
+        if (served && (staying.key !== key || staying.reads !== reads))
+            Qt.callLater(() => {
+                if ((staying.key === key && staying.reads === reads)
+                    || String(places.maker.launcher?.selected?.key ?? "") !== key)
+                    return;
+                staying.key = key;
+                staying.reads = reads;
+                staying.restart();
+            });
+    }
+    Timer {
+        id: staying
+
+        property string key: ""
+        // The talk whose answer the drawer leads with, unread; "" where it leads with
+        // none, and no stay is counted.
+        property string reads: ""
+
+        interval: 2000
+        onTriggered: {
+            const launcher = places.maker.launcher;
+            if (reads !== "" && launcher?.open && String(launcher.selected?.key ?? "") === key
+                && typeof places.read === "function")
+                places.read(key.slice(places.cellKeyed.length));
+        }
+    }
+    // The cursor leaving the row ends the stay, so coming back counts two seconds afresh.
+    Connections {
+        target: places.maker?.launcher ?? null
+
+        function onSelectedChanged() {
+            if (staying.key !== ""
+                && String(places.maker.launcher?.selected?.key ?? "") !== staying.key) {
+                staying.stop();
+                staying.key = "";
+                staying.reads = "";
+            }
+        }
+    }
+
+    // A row whose Return act the shell can't say, and left out, steps in among the acts it
+    // has, as the right arrow does, so Return does none of the acts after it. Any other
+    // row is as made.
+    function stood(one, row) {
+        if (one === null || row.unreturned !== true)
+            return one;
+        return Object.assign(one, { verb: "more", now: false, later: false, stays: true,
+            targets: one.verbs, wordsId: undefined, returns: undefined,
+            run: () => places.maker.launcher?.enter(one) });
+    }
+
+    // A row of the launcher's own, standing where the daemon serves its step: the row that
+    // place has, so the step is into the place itself, saying what the daemon serves of it.
+    // Where the launcher holds none, the row stands as served without the step, which
+    // would lead into nothing: a figure still copies and a part still shows its drawer.
+    function lentRow(ready, row, key, ours) {
+        const lend = () => typeof lent === "function" ? lent(ours, row) ?? null : null;
+        const own = lend();
+        // While the launcher holds none, the row as served without its step.
+        if (own === null)
+            return ready.thing(Object.assign({}, row, {
+                acts: ready.actsOf(row).filter(one => one.step !== "rows")
+            }), key, {});
+        // One thing of a collection's, as a cell's quest, stands as served and holds what
+        // its own row holds, read as it's asked for: that row is made again as its thing
+        // moves, a quest's session parking, which this place isn't told.
+        if (Mycelium.oneOf(ours)) {
+            const inside = () => lend()?.verbs?.() ?? [];
+            return ready.thing(row, key, { verbs: inside, targets: inside });
+        }
+        // Made anew rather than copied, so its name is made ready to match from the name
+        // served (Member.js). It wears the mark its part is served with, as that part's
+        // row does on a page, where the launcher's own row wore its place's: the top's AI
+        // Spend wore the agent's (B3QV1X, 2026-12-14).
+        const marked = row.glyph === undefined ? {}
+            : { glyph: Ready.glyphOf(row.glyph, Theme.glyph), hue: row.hue ?? "" };
+        return maker.member(Object.assign({}, own, {
+            name: row.name ?? own.name,
+            side: ready.sideOf(row),
+            sideItems: ready.itemsOf(row),
+            note: ready.noteOf(row),
+            graph: row.graph ?? null
+        }, marked, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
+    }
+    // The rows lent are made again, as the launcher's own row for one changes: the top's,
+    // and those of each place held, where Health and a cell's page stand on them too.
+    function lentMoved() {
+        remade();
+    }
+    // Every row made is let go, so each is made again as it's next read, from what its
+    // making reads as that now stands: the launcher's own row lent for it, or the session
+    // an act of the shell's is made of. Says how many it let go.
+    function remade() {
+        const readies = [top].concat(Object.keys(watched).map(place => watched[place]));
+        const early = readies.reduce((sum, ready) => sum + Object.keys(ready.made).length, 0);
+        for (const ready of readies)
+            ready.remade();
+        moved += 1;
+        return early;
+    }
+
+    // The page each door stands on, by the part of the top it stands under.
+    readonly property var doors: ({})
+    // The parts whose page a walk from outside offered and hasn't stepped into yet, so the
+    // step into the part on its way there doesn't let the page go.
+    readonly property var walked: ({})
+
+    // A part of the top's own row, by the name the daemon keys it with, or null where it
+    // serves none.
+    function partRow(name) {
+        return top.served(`row:mycelium:${name}`) ? top.rowAt(`row:mycelium:${name}`) : null;
+    }
+
+    // The rows a walk from outside takes to the page of the cell at `address`: Cells, then
+    // its page, keyed as every row of the cell is and saying `name` until its head is read
+    // (pageWalk). None where the daemon serves no Cells.
+    function cellWalk(address, name) {
+        return pageWalk("cells", `cell/${address}`, {
+            key: `${cellKeyed}${address}`,
+            name: name,
+            glyph: Theme.glyph.agent
+        });
+    }
+
+    // The same to the page of the network the node calls `name`: Networks, then its page.
+    // One at rest behind its shape's fold is no row of Networks' own, and is still walked
+    // to, as a cell Cells doesn't list is.
+    function networkWalk(name) {
+        return pageWalk("networks", `network/${name}`, {
+            key: `network:${name}`,
+            name: name,
+            glyph: Theme.glyph.networks
+        });
+    }
+
+    // The rows a walk from outside takes to a thing's page at the place `to`: the `part` of
+    // the top its pages stand under, then the page, offered there as a door's is and keyed
+    // as every row of the thing is (`door.key`), so the walk finds it whether or not the
+    // part lists the thing. No row of it is served to make it of, so it says `door.name`
+    // until its page's head is read (doorNamed). None where the daemon serves no such part.
+    function pageWalk(part, to, door) {
+        const under = partRow(part);
+        if (under === null)
+            return [];
+        const page = maker.thing(Object.assign({
+            thing: true,
+            verb: "more",
+            hue: "program",
+            stays: true
+        }, door, { name: headName(watched[to] ?? null) || door.name }, stepping(to)));
+        doors[part] = page;
+        walked[part] = true;
+        moved += 1;
+        return [under, page];
+    }
+
+    // A page walked to from outside is named as its head serves it once that's read, as
+    // the page of a row found is, so the daemon says what it's called, never the walk.
+    function doorNamed(ready) {
+        const name = headName(ready);
+        for (const part of Object.keys(doors)) {
+            const door = doors[part];
+            if (door.watches === ready.place && name !== "" && door.name !== name)
+                doors[part] = Object.assign({}, door, { name: name });
+        }
+    }
+
+    // What a place watched is called in the head it was served, "" before one is read.
+    function headName(ready) {
+        return String(ready?.held[`head:${ready.place}`]?.head?.name ?? "");
+    }
+
+    // A door is another thing's page, met in a place that is some thing's: it is followed
+    // as Ctrl+] is, so it stands under its own part of the top and Ctrl+O and Ctrl+T come
+    // back to where it was pressed. Tab and Ctrl+] land through the row's `run`, the
+    // launcher keeping where they left. This is what Return does on one: a cell's first
+    // act, as on any cell's row, and on a network or a machine the door itself, keeping
+    // where it was pressed.
+    function returned(ready, row, key, to, acts) {
+        const first = ready.actsOf(row)[0] ?? null;
+        if (typeof acts === "function" && first !== null && first.to !== to)
+            return acts()[0];
+        return maker.thing({
+            key: `${key}:door`,
+            verb: "more",
+            name: row.name ?? "",
+            stays: true,
+            run: () => places.door(ready, key, to, true)
+        });
+    }
+
+    // Goes through a door: to the top's part the thing's pages stand under, then into its
+    // page, as one jump. `tagged` keeps where it was pressed for Ctrl+T, which the launcher
+    // does itself for Tab and Ctrl+]. Where the top serves no such part, the page opens
+    // under its row.
+    function door(ready, key, to, tagged) {
+        const row = ready.served(key);
+        const page = row ? ready.thing(row, key, stepping(to)) : null;
+        if (page !== null)
+            through(page, Mycelium.partOf(row.thing), tagged);
+    }
+
+    // Lands on `page`, a thing's own, under `part` of the top, as a door does.
+    function through(page, part, tagged) {
+        const launcher = maker.launcher;
+        if (!launcher)
+            return;
+        const under = partRow(part);
+        if (under === null) {
+            launcher.enter(page);
+            return;
+        }
+        const came = { held: launcher.held, here: launcher.placeLeft() };
+        launcher.oneJump(() => {
+            launcher.walkTo({ trail: ["collection:agents", launcher.steadyId(under)],
+                spot: "" });
+            doors[part] = page;
+            launcher.enter(page);
+        });
+        // Walked to from what he typed, - goes back to that in one, past the steps the
+        // walk took, as it did from a session found in the old tree (VKCF3Z, 2026-10-29:
+        // "← is where you came from"); a door on a page is climbed out of step by step.
+        const stood = launcher.held;
+        if ((came.here?.typed ?? "") !== "" && stood !== came.held && stood.length > 0)
+            stood[stood.length - 1].came = came;
+        if (tagged)
+            launcher.tagsBack = launcher.tagsBack.concat([came]);
+    }
+}

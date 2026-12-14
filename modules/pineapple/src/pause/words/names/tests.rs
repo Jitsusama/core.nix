@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use super::{machine, near, worded};
+use super::{NAMELESS, machine, nameless, near, worded};
 use crate::pause::SAID_MOST;
 
 #[test]
@@ -27,6 +27,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "a room",
             "room",
             "nothing",
+            "room:1",
         ]
         .map(near),
         [
@@ -44,6 +45,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "'a room'".to_owned(),
             "room".to_owned(),
             "nothing".to_owned(),
+            "'room:1'".to_owned(),
         ],
         "a name holding a single quote, or a backtick or a character from outside \
          ASCII that may be drawn as one, is marked ahead of its quotes, so what \
@@ -56,8 +58,10 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
          other than as it is, a blank or what is never drawn closed, is marked as \
          not to the letter, so it reads as no whole name's, though two such are \
          said alike here; a name holding a mark's words has them inside its \
-         quotes, and a whole one is said unmarked, bare where it is one word, \
-         whatever word it is, one of a line's own among them"
+         quotes, and a whole one is said unmarked, bare where it is one word \
+         of letters, digits, dots, dashes and underscores, whatever word it \
+         is, one of a line's own among them, and in quotes where it is one \
+         word holding any other mark"
     );
 }
 
@@ -89,14 +93,39 @@ fn a_machine_of_whose_name_nothing_is_drawn_is_said_in_words() {
     assert_eq!(
         ["", " ", "\u{200b}", "room", "it's"].map(machine),
         [
-            "a machine with no name to go by",
-            "a machine with no name to go by",
-            "a machine with no name to go by",
+            "a machine with no usable name",
+            "a machine with no usable name",
+            "a machine with no usable name",
             "room",
             r"(perhaps not to the letter) 'it'\''s'"
         ],
         "a machine of whose name nothing is drawn is said in words as one of no \
          name, and any other as a name is"
+    );
+}
+
+#[test]
+fn machines_of_no_name_said_alike_are_said_by_their_number() {
+    let in_realm = format!("{NAMELESS} (in 'a realm')");
+    let named = machine(NAMELESS);
+    assert_eq!(
+        (
+            [NAMELESS, &in_realm, "room", &named].map(|said| nameless(said, 3)),
+            named.as_str()
+        ),
+        (
+            [
+                Some("3 machines with no usable name".to_owned()),
+                Some("3 machines with no usable name (in 'a realm')".to_owned()),
+                None,
+                None
+            ],
+            "'a machine with no usable name'"
+        ),
+        "several machines of whose names nothing is drawn are said by their number, \
+         a realm after them as it was, so a count never follows words that say \
+         one machine; a machine that is named is left as it is said, one calling \
+         itself by those words among them, which stands in quotes"
     );
 }
 

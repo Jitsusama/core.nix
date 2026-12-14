@@ -173,6 +173,42 @@ function listsAgain(held) {
     return held === null;
 }
 
+// What a source's one row at home is to the row that stood for its answer.
+// While its answer is asked, what a source lists may only stand for it
+// (`stands`), as Agents lists the cells its last answer found that still
+// hold the letters, and home shows the best of those as that source's row.
+// An answer come late is said again in place, where a row gone stays,
+// dimmed, and what was found comes in after it: "lat 1998" typed at home
+// among 2,000 cells led with Lat 1990 Quest, dimmed and under the cursor,
+// the cell asked for below it, so Return went nowhere (a hand run,
+// 2026-12-14). So the row listed for a source takes the place of the one
+// that stood for it at the key's own listing, the cursor with it. `stood`
+// is that row's id, undefined where none of the source's has been listed
+// since the key, and `id` the id of its row now. Says `stood`, what to
+// keep as having stood, and `as`, the id the row takes the place of, or
+// null where it is its own.
+function stoodTakes(stood, stands, id) {
+    return {
+        stood: stood ?? (stands ? id : undefined),
+        as: stood === undefined || stood === id ? null : stood,
+    };
+}
+
+// The rows shown, but for one that only stood for its source's answer and
+// that nothing listed now takes the place of: the source answered with
+// nothing, so it goes, where a row that went stays dimmed. `id` is what
+// pairs a row with the one it takes the place of.
+function stoodLeft(shown, now, id) {
+    if (!shown.some(row => row.stands === true)) {
+        return shown;
+    }
+    const listed = Object.create(null);
+    for (const row of now) {
+        listed[id(row)] = true;
+    }
+    return shown.filter(row => row.stands !== true || listed[id(row)] === true);
+}
+
 // What the end of one of a source's asks says to whoever waits on that
 // source, where several may be out at once and only the words searched
 // last are wanted (NoticeAsks.qml's searchAnswered), as { says, told }:

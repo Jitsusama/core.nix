@@ -34,7 +34,7 @@ use taints::Taints;
 pub use taints::{Tainted, taint, taints_said};
 
 /// How long a room made for agents stands with no work in it or on its
-/// way ([`Seen::room_use`]) before it is let go: long enough that a cell
+/// way ([`Seen::how_used`]) before it is let go: long enough that a cell
 /// between two pieces of work, or one whose start is a while coming, finds
 /// it still there, and short enough that an hour of an idle machine is
 /// never paid for.
@@ -284,7 +284,7 @@ pub enum Use {
 }
 
 /// What this node sees of the work in a room it made, from which
-/// [`Seen::room_use`] judges it as the room's own handover would
+/// [`Seen::how_used`] judges it as the room's own handover would
 /// ([`handover::running`]), since this node can't run that check itself.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Seen {
@@ -310,7 +310,7 @@ impl Seen {
     /// while it may hold work. A session ended, parked, idle and unheld,
     /// or out of reach is no work, so a room holding only those is empty.
     #[must_use]
-    pub fn room_use(&self) -> Use {
+    pub fn how_used(&self) -> Use {
         let holds_work = self
             .holds
             .is_none_or(|holds| usize::try_from(holds).unwrap_or(usize::MAX) > self.idle_held);

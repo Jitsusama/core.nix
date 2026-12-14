@@ -12,9 +12,14 @@ its path, since the crate's own modules sit beside `../main.rs`.
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
+- `made_said.rs`: what `mycelium made` takes, and the word it says
+  to this machine's node for the program that made a machine.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.
+- `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
+  asked to have a machine it made stop, resume or list its agents'
+  starts.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
 - `taken.rs`: what a worker socket takes of each of the command's

@@ -306,7 +306,7 @@ fn a_gateway_saying_no_ports_doesnt_hold() {
 }
 
 #[test]
-fn a_game_console_is_one_by_eeros_word_or_steamos_name() {
+fn a_game_console_is_one_by_eeros_word_or_a_deck_name_eero_has_no_kind_for() {
     let rows = [
         (json!({"kind": "game_console"}), Role::GameConsole),
         // An eero not knowing the Deck calls it generic, by SteamOS's name.
@@ -315,9 +315,33 @@ fn a_game_console_is_one_by_eeros_word_or_steamos_name() {
             Role::GameConsole,
         ),
         (json!({"hostname": "SteamDeck-hall"}), Role::GameConsole),
+        // eero's daemon writes a kind it doesn't know as null, and a
+        // computer it can't place as an unknown one.
+        (
+            json!({"kind": null, "hostname": "steamdeck"}),
+            Role::GameConsole,
+        ),
+        (
+            json!({"kind": "unknown_computer", "hostname": "steamdeck"}),
+            Role::GameConsole,
+        ),
+        (json!({"kind": "unknown_computer"}), Role::Client),
         (json!({"hostname": "steam"}), Role::Client),
         (json!({"hostname": "my-steamdeck"}), Role::Client),
         (json!({"kind": "phone", "hostname": "pixel"}), Role::Client),
+        // A name is the device's own choice: it never outranks a kind
+        // eero knows.
+        (
+            json!({"kind": "phone", "hostname": "steamdeck-x"}),
+            Role::Client,
+        ),
+        (
+            json!({"kind": "laptop_computer", "hostname": "SteamDeck"}),
+            Role::Client,
+        ),
+        // A name whose ninth byte falls inside a character is no Deck's,
+        // and is read without slicing through it.
+        (json!({"hostname": "steamdec\u{e9}"}), Role::Client),
         (json!({}), Role::Client),
     ];
     for (client, role) in rows {
@@ -335,24 +359,37 @@ fn only_game_consoles_off_the_network_are_kept_with_when_they_were_last_on() {
             "last_active": "2026-11-07T21:38:27.775Z"
         },
         {"mac": "02:00:00:00:00:19", "name": "phone", "kind": "phone"},
-        // Listed on and off between two of eero's reads, it's on.
+        // eero's reader can't list one address on and off, but a guard
+        // holds it on should it.
         {"mac": "02:00:00:00:00:01", "name": "laptop", "hostname": "steamdeck"},
+        // eero gave no time it was last on.
+        {"mac": "02:00:00:00:00:1a", "name": "switch", "kind": "game_console",
+         "last_active": null},
         // No address, no device.
         {"name": "nameless", "kind": "game_console"},
     ]);
     let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let console = |mac: &str, name: &str| Offline {
+        id: format!("mac:{mac}"),
+        name: name.into(),
+        roles: vec![Role::GameConsole],
+        source: NAME.into(),
+        vendor: None,
+        model: None,
+        macs: vec![mac.into()],
+        since: None,
+    };
     assert_eq!(
         heard.offline,
-        [Offline {
-            id: "mac:02:00:00:00:00:18".into(),
-            name: "deck".into(),
-            roles: vec![Role::GameConsole],
-            source: NAME.into(),
-            vendor: Some("Valve".into()),
-            model: Some("Steam Deck".into()),
-            macs: vec!["02:00:00:00:00:18".into()],
-            since: Some(1_794_087_507),
-        }],
+        [
+            Offline {
+                vendor: Some("Valve".into()),
+                model: Some("Steam Deck".into()),
+                since: Some(1_794_087_507),
+                ..console("02:00:00:00:00:18", "deck")
+            },
+            console("02:00:00:00:00:1a", "switch"),
+        ],
         "what's kept off the network isn't the console alone, as eero last saw it"
     );
     assert!(
@@ -362,4 +399,196 @@ fn only_game_consoles_off_the_network_are_kept_with_when_they_were_last_on() {
             .all(|device| device.roles != [Role::GameConsole]),
         "a device off the network was put on it"
     );
+}
+
+/// The laptop's record with its one device on made a console named
+/// `name` of eero's `kind`, by a wire where `wired`, beside a console off
+/// named `switch` last on Wi-Fi.
+fn beside_a_switch_off(name: &str, kind: &str, wired: bool) -> Value {
+    let mut record = laptop_record();
+    record["devices"][0]["name"] = json!(name);
+    record["devices"][0]["kind"] = json!(kind);
+    record["devices"][0]["ethernet"] = json!(wired);
+    record["devices_off"] = json!([{
+        "mac": "02:00:00:00:00:1b", "name": "switch", "kind": "game_console",
+        "ethernet": false
+    }]);
+    record
+}
+
+#[test]
+fn a_console_docked_on_a_wire_is_on_with_the_wifi_address_eero_keeps_off() {
+    let heard = read(
+        Ok(beside_a_switch_off("Switch", "game_console", true)),
+        1_794_092_100,
+        Some(0),
+    );
+    let docked = heard.devices.iter().find(|device| device.name == "Switch");
+    assert_eq!(
+        (
+            heard.offline.len(),
+            docked.map(|device| device.macs.clone())
+        ),
+        (
+            0,
+            Some(vec![
+                "02:00:00:00:00:01".to_owned(),
+                "02:00:00:00:00:1b".to_owned()
+            ])
+        ),
+        "a console on by the dock's address was said off, or lost its Wi-Fi one"
+    );
+}
+
+#[test]
+fn a_console_off_stays_off_unless_one_on_is_it_by_the_other_of_a_wire_and_wifi() {
+    for (case, name, kind, wired) in [
+        (
+            "a second console of its name on Wi-Fi",
+            "switch",
+            "game_console",
+            false,
+        ),
+        ("a phone of its name on a wire", "Switch", "phone", true),
+        (
+            "a console of another name on a wire",
+            "Switch 2",
+            "game_console",
+            true,
+        ),
+    ] {
+        let heard = read(
+            Ok(beside_a_switch_off(name, kind, wired)),
+            1_794_092_100,
+            Some(0),
+        );
+        let off: Vec<&str> = heard.offline.iter().map(|off| off.id.as_str()).collect();
+        assert_eq!(off, ["mac:02:00:00:00:00:1b"], "{case} hid the console off");
+    }
+}
+
+#[test]
+fn a_console_put_away_from_its_dock_is_one_off_by_both_addresses_last_on_first() {
+    let mut record = laptop_record();
+    record["devices_off"] = json!([
+        {
+            "mac": "02:00:00:00:00:1d", "name": "steamdeck", "kind": "game_console",
+            "ethernet": true, "last_active": "2026-11-07T21:38:27.775Z"
+        },
+        {
+            "mac": "02:00:00:00:00:1e", "name": "SteamDeck", "kind": "game_console",
+            "ethernet": false, "last_active": "2026-11-05T21:38:27.775Z"
+        },
+    ]);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let off: Vec<(&[String], Option<u64>)> = heard
+        .offline
+        .iter()
+        .map(|off| (off.macs.as_slice(), off.since))
+        .collect();
+    assert_eq!(
+        off,
+        [(
+            &[
+                "02:00:00:00:00:1d".to_owned(),
+                "02:00:00:00:00:1e".to_owned()
+            ][..],
+            Some(1_794_087_507)
+        )],
+        "one console off by its dock's and its Wi-Fi address was listed twice"
+    );
+}
+
+/// The hardware address `02:00:00:00:00:<last>`.
+fn switch_mac(last: &str) -> String {
+    format!("02:00:00:00:00:{last}")
+}
+
+/// What eero's record reads as with a console of the maker's name on by
+/// `on` (a wire where true, none on where `None`) and each of `off` a
+/// console of that name off by its address's last part and a wire.
+fn switches(on: Option<bool>, off: &[(&str, bool)]) -> (Vec<Vec<String>>, Option<Vec<String>>) {
+    let mut record = match on {
+        Some(wired) => beside_a_switch_off("Switch", "game_console", wired),
+        None => laptop_record(),
+    };
+    let rows: Vec<Value> = off
+        .iter()
+        .map(|(last, wired)| {
+            json!({
+                "mac": switch_mac(last), "name": "switch", "kind": "game_console",
+                "ethernet": wired
+            })
+        })
+        .collect();
+    record["devices_off"] = json!(rows);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let on = heard
+        .devices
+        .iter()
+        .find(|device| device.name == "Switch")
+        .map(|device| device.macs.clone());
+    (heard.offline.into_iter().map(|off| off.macs).collect(), on)
+}
+
+#[test]
+fn a_console_takes_one_address_of_the_other_of_a_wire_and_wifi_so_a_second_stays_off() {
+    let macs = |lasts: &[&str]| -> Vec<String> { lasts.iter().copied().map(switch_mac).collect() };
+    for (case, on, off, listed, docked) in [
+        (
+            "two off on Wi-Fi beside one docked",
+            Some(true),
+            vec![("1b", false), ("1c", false)],
+            vec![macs(&["1c"])],
+            Some(macs(&["01", "1b"])),
+        ),
+        (
+            "the dock's address off beside one on Wi-Fi",
+            Some(false),
+            vec![("1b", true)],
+            vec![],
+            Some(macs(&["01", "1b"])),
+        ),
+        (
+            "two docks' addresses off beside one on Wi-Fi",
+            Some(false),
+            vec![("1b", true), ("1c", true)],
+            vec![macs(&["1c"])],
+            Some(macs(&["01", "1b"])),
+        ),
+        (
+            "a dock's address off beside one docked",
+            Some(true),
+            vec![("1b", true)],
+            vec![macs(&["1b"])],
+            Some(macs(&["01"])),
+        ),
+        (
+            "a dock's, then two Wi-Fi, all off",
+            None,
+            vec![("1d", true), ("1e", false), ("1f", false)],
+            vec![macs(&["1d", "1e"]), macs(&["1f"])],
+            None,
+        ),
+        (
+            "Wi-Fi last on first, then a dock's, all off",
+            None,
+            vec![("1e", false), ("1d", true)],
+            vec![macs(&["1e", "1d"])],
+            None,
+        ),
+        (
+            "two off both on Wi-Fi",
+            None,
+            vec![("1e", false), ("1f", false)],
+            vec![macs(&["1e"]), macs(&["1f"])],
+            None,
+        ),
+    ] {
+        assert_eq!(
+            switches(on, &off),
+            (listed, docked),
+            "{case} was listed or folded otherwise"
+        );
+    }
 }

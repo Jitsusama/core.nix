@@ -380,6 +380,72 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
 }
 
+/// What is said of a talk the node answered for and said none of.
+const NOTHING: &str = "the node says none of its talk: the machine that ran it holds no log \
+    of it, or one with nothing to show yet";
+
+#[test]
+fn a_talk_the_node_says_none_of_is_said_so_until_the_node_says_any() {
+    let folder = Folder::of("nothing-shown");
+    let heard = journal(&folder);
+    // The machine that ran it finds no log of it and ends its
+    // answer well, and has one by the time it is asked again.
+    let answers = vec![saying(&[]), saying(&[TYPED])];
+    let mut running = Running::on_a_terminal(afar(&folder, Answers::to(answers)), 139);
+    running.until("this session's record can't be read from here");
+    running.until("the node says none of its talk");
+    running.until("The node is asked again");
+    let (entries, words) = recorded(&heard, 2);
+    assert_eq!(words, ["asked", "refused"], "no page is told: {entries:?}");
+    assert!(entries[1].contains(NOTHING), "why: {entries:?}");
+    running.until("Run the gate");
+    // Into a pipe it is the one line the program ends on.
+    let folder = Folder::of("nothing-piped");
+    let ran = afar(&folder, Answers::to(vec![saying(&[])])).output();
+    let ran = ran.expect("the program runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(66), "how it ended: {said}");
+    assert_eq!(said, format!("{NOTHING}\n"), "what it said");
+    assert_eq!(ran.stdout, b"", "it wrote a page of no talk");
+}
+
+#[test]
+fn a_node_that_stops_under_the_words_for_no_talk_is_why_until_it_answers_again() {
+    let folder = Folder::of("nothing-stopped");
+    // It says none of the talk and follows nothing; the link is
+    // down at the next ask, said in another machine's words of
+    // two lines; then it says none again, and then some.
+    let down = NO_LINK.replace(": ", ":\n");
+    let answers = Answers {
+        asked: vec![saying(&[]), refusing(&down), saying(&[]), saying(&[TYPED])],
+        before: Vec::new(),
+        followed: vec![saying(&[])],
+    };
+    let mut running = Running::on_a_terminal(afar(&folder, answers), 139);
+    running.until("the node says none of its talk");
+    running.until(NO_LINK);
+    running.until("Run the gate");
+    let none = running.written.iter();
+    let none = none.filter(|row| row.contains("the node says none of its talk"));
+    assert_eq!(none.count(), 2, "said again: {:?}", running.written);
+}
+
+/// What the model thought after e1, e2 as the node says it: an
+/// entry a record's page has no line of.
+const THOUGHT: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTIiLCJwYXJlbnRJ\
+    ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRo\
+    aW5raW5nIiwidGhpbmtpbmciOiJXaGljaCBnYXRlPyJ9XX19fQo=";
+
+#[test]
+fn a_newest_stretch_with_no_line_isn_t_said_as_none_while_the_talk_before_is_read() {
+    let folder = Folder::of("nothing-newest");
+    // Into a pipe, which a talk said as none would end.
+    let answers = Answers::of(&[THOUGHT, NEWEST], &[&[TYPED, FIRST]], &[]);
+    let mut running = Running::start(afar(&folder, answers));
+    running.until("Run the gate");
+}
+
 #[test]
 fn a_record_with_the_talk_before_it_owed_isn_t_told_the_journal_as_read_whole() {
     let folder = Folder::of("journalled-owed");

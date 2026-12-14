@@ -45,7 +45,7 @@ impl<Out: Write> Window<Out> {
         let runs = cells
             .iter()
             .any(|cell| cells::at(&self.held, &cell.address).is_some());
-        let unlisted = |cell: &&&Cell| self.buffers.deleted(&cell.address).is_some();
+        let unlisted = |cell: &&&Cell| self.takes_off(&cell.address).is_some();
         let mut deleted = others.iter().filter(unlisted).count();
         if others.len() < cells.len() {
             // The one shown goes last, so the window turns to a
@@ -72,7 +72,7 @@ impl<Out: Write> Window<Out> {
     /// whose they are, so over the list of buffers the list stays
     /// up, a buffer the fewer.
     fn unlists(&mut self, address: &str) {
-        let Some(number) = self.buffers.deleted(address) else {
+        let Some(number) = self.takes_off(address) else {
             let unlisted = format!("no buffer: {}", cut(&self.cell.name, NAMED));
             self.notes(&[&unlisted, ":ls lists them"]);
             return;

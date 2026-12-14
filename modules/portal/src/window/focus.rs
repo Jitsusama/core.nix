@@ -44,12 +44,22 @@
 //! sat watching a cell work: what he would see is one frame drawn
 //! anew and the row that says so. The one in its place has the
 //! focus as this one had.
+//!
+//! And the focus is what the desktop's shell is told he looks at
+//! the cell by ([`crate::shows`]), which rings no bell for one he
+//! looks at. A focus passes over a window on its way to another,
+//! carried by the pointer where the focus follows it: one such
+//! pass of 2026-12-14 was said as his look for 1.3 s. So a focus
+//! the terminal gains is his look only once it has stood a
+//! glance's length, or at once at a key, a press of the pointer
+//! or a paste of his; the pointer crossing the window is no more
+//! than the pass itself.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
 
 use alacritty_terminal::term::TermMode;
-use crossterm::event::Event;
+use crossterm::event::{Event, MouseEvent, MouseEventKind};
 
 use super::{Told, Window};
 use crate::modes::Mode;
@@ -63,6 +73,22 @@ pub(super) const AWAY: Duration = Duration::from_secs(300);
 /// his reaching the window before he is taken to be away from it
 /// all the same.
 pub(super) const STILL: Duration = Duration::from_mins(15);
+
+/// How long a focus the terminal gains stands before he is taken
+/// to look at the window, with nothing of his reaching it sooner.
+pub(super) const GLANCE: Duration = Duration::from_secs(2);
+
+/// Whether he is taken to look at the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Look {
+    /// Its terminal is without the focus.
+    Away,
+    /// Its terminal gained the focus, and he looks at it from this
+    /// time where it has the focus still.
+    From(Instant),
+    /// He looks at it.
+    Here,
+}
 
 /// Whether the window's terminal has the focus, and what the cell
 /// shown has been told of it.
@@ -80,6 +106,9 @@ pub(super) struct Focus {
     /// long after its terminal lost the focus as he is away in, or
     /// after the last thing of his to reach it as he is still in.
     looks: Instant,
+    /// Whether he is taken to look at the window, which its
+    /// terminal having the focus doesn't say by itself.
+    look: Look,
 }
 
 impl Focus {
@@ -87,7 +116,13 @@ impl Focus {
     /// place of one left in front.
     pub(super) fn taken(now: Instant) -> Self {
         let (has, said, looks) = (true, None, now + STILL);
-        Self { has, said, looks }
+        let look = Look::Here;
+        Self {
+            has,
+            said,
+            looks,
+            look,
+        }
     }
 
     /// The focus of a window that took another's place at `now`
@@ -95,13 +130,55 @@ impl Focus {
     /// opens, and is without the focus still.
     pub(super) fn left(now: Instant) -> Self {
         let (has, said, looks) = (false, None, now + AWAY);
-        Self { has, said, looks }
+        let look = Look::Away;
+        Self {
+            has,
+            said,
+            looks,
+            look,
+        }
     }
 
     /// Takes what the terminal said of the focus at `at`.
     fn heard(&mut self, has: bool, at: Instant) {
         self.has = has;
         self.looks = at + if has { STILL } else { AWAY };
+        self.look = match (has, self.look) {
+            (false, _) => Look::Away,
+            (true, Look::Away) => Look::From(at + GLANCE),
+            (true, look) => look,
+        };
+    }
+
+    /// Takes that a key, a press of the pointer or a paste of his
+    /// reached the window: where its terminal has the focus he
+    /// looks at it, however lately it gained it.
+    fn acted(&mut self) {
+        if self.has {
+            self.look = Look::Here;
+        }
+    }
+
+    /// Takes that the time is `now`: a focus gained that has stood
+    /// a glance's length by then is his look.
+    fn stood(&mut self, now: Instant) {
+        if self.settles().is_some_and(|at| at <= now) {
+            self.look = Look::Here;
+        }
+    }
+
+    /// Whether he is taken to look at the window.
+    pub(super) fn watched(&self) -> bool {
+        self.look == Look::Here
+    }
+
+    /// When a focus gained comes to be his look, while it isn't
+    /// yet: the window is woken then to say so.
+    pub(super) fn settles(&self) -> Option<Instant> {
+        match self.look {
+            Look::From(at) => Some(at),
+            Look::Away | Look::Here => None,
+        }
     }
 
     /// Takes that something of his reached the window at `at`: he
@@ -165,6 +242,20 @@ impl<Out: Write> Window<Out> {
                 self.focus.reached(*at);
             }
             _ => {}
+        }
+        // Whether he looks at it: at once by what his hands did,
+        // which the pointer crossing the window isn't, and else
+        // once the focus has stood, which the window is woken at.
+        let crossing = MouseEventKind::Moved;
+        match told {
+            Told::Terminal(Event::Mouse(MouseEvent { kind, .. }), _) if *kind == crossing => {}
+            Told::Terminal(Event::Key(_) | Event::Mouse(_) | Event::Paste(_), _) => {
+                self.focus.acted();
+            }
+            _ => {}
+        }
+        if let Told::Woke(at) = told {
+            self.focus.stood(*at);
         }
     }
 
