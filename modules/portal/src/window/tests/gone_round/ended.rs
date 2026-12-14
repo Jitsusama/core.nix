@@ -47,11 +47,18 @@ fn lets_go(opened: &mut Opened, addresses: &[&str]) {
     node_says(opened, &[]);
 }
 
-/// Hears the node say the sessions at `addresses` ended.
+/// Hears the node say the sessions at `addresses` ended, days
+/// before any case here runs.
 fn says_ended(opened: &mut Opened, addresses: &[&str]) {
+    says_ended_at(opened, addresses, "2026-12-08T11:48:00.000Z");
+}
+
+/// Hears the node say the sessions at `addresses` ended `at` that
+/// instant.
+fn says_ended_at(opened: &mut Opened, addresses: &[&str], at: &str) {
     let ended = |address: &&str| {
         json!({"key": format!("session:{address}"), "kind": "session", "state": "ended",
-            "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"})
+            "machine": "kestrel", "at": at})
     };
     let states = addresses.iter().map(ended).collect();
     let heard = Told::Reach(Answered::States(Some(states)));
@@ -294,6 +301,51 @@ fn an_end_the_node_says_while_the_window_waits_on_it_is_one_he_watched() {
     opened.until("the gate again");
     says_ended(&mut opened, &["ROOMS1"]);
     assert_eq!(counted(&mut opened), "", "an end he watched is counted");
+}
+
+/// A session that begins again too late for the window's wait is
+/// held by its node again all the same, and its next end comes
+/// while he is on another buffer: the window turned from that
+/// buffer once, and this end is still none he watched.
+#[test]
+fn a_session_that_began_again_late_and_ends_behind_him_is_said_and_counted() {
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.theme = marked();
+    let closed = naming::its_join_ends_for_good(&mut opened);
+    assert_eq!(closed, None, "the window closed as its join ended");
+    opened.until("opening Gate on a Room");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // The node held that cell throughout, its session begun
+    // again, and lets it go years after the window turned.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended_at(&mut opened, &["ROOMS1"], "2099-12-08T11:48:00.000Z");
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let ended = ["Rooms Link to Rooms ended", ":b 2 says what it was"];
+    assert_eq!(said, ended, "an end long after the one he watched");
+    assert_eq!(counted(&mut opened), "# 1", "that end on the line");
+}
+
+/// A join lost is made again where it is, and the row says the
+/// join ended, not the session. The node's word that the session
+/// ended, inside that wait, is of an end no row has said: it is
+/// counted for the window that comes after this one.
+#[test]
+fn an_end_the_node_says_while_a_join_lost_is_made_again_is_none_he_watched() {
+    let mut opened = on_rooms_that_end_with(1);
+    let long = Instant::now().checked_sub(Duration::from_secs(10));
+    opened
+        .window
+        .rejoins
+        .made(long.expect("a clock ten seconds old"));
+    opened.window.joined.write(b"\n".to_vec());
+    let (_, ended) = opened.until("the join to Rooms Link to Rooms ended");
+    assert_eq!(ended, None, "a join lost ended the window");
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    let counts = opened.window.unlooked();
+    assert_eq!(counts, 1, "an end no row said, counted as looked at");
 }
 
 /// A buffer asked for while its node is just back is waited for,
