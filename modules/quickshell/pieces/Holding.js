@@ -36,11 +36,17 @@ function wanting(sessions) {
 // and none of pi's counts as critical, since Desktop lists none of them
 // (Lately.js's LISTED), so it would have no row: one of a session asking
 // is its want's, and one of a session gone is its card, which a critical
-// one keeps up until Joel acts on it (Notifications.qml).
+// one keeps up until Joel acts on it (Notifications.qml). Where it never
+// had a card (`held`, as every notice is where the machine draws none),
+// one of a session neither here nor to reopen (`lone`, a function of the
+// notice: ForYouCells.js's) counts, since Desktop then lists it
+// (Lately.js's ours); one of a session to reopen is that to-do, counted
+// once.
 function held(sources) {
     const given = sources ?? {};
     const each = name => Array.isArray(given[name]) ? given[name] : [];
     const shown = each("onScreen").map(String);
+    const lone = typeof given.lone === "function" ? given.lone : () => false;
     return {
         wanting: wanting(each("wanting")),
         toDo: each("toDo"),
@@ -48,7 +54,8 @@ function held(sources) {
         given: each("given"),
         reopen: each("toReopen").length > 0 ? [each("toReopen")] : [],
         notices: each("notices").filter(one => one?.urgency === "critical"
-            && one.app !== "pi" && one.read !== true && !one.waits
+            && (one.app !== "pi" || one.held === true && lone(one))
+            && one.read !== true && !one.waits
             && !shown.includes(String(one.id))),
         joined: each("joined")
     };

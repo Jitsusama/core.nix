@@ -200,13 +200,19 @@ impl Holding {
         )
     }
 
-    /// One resting comes back to the screen.
+    /// One resting comes back to the screen, unless its level shows no
+    /// card: that one rests as long as it's open.
     pub fn wake(&mut self, id: u32) -> bool {
-        self.change(id, |notice| notice.resting, |notice| notice.resting = false)
+        self.change(
+            id,
+            |notice| notice.resting && !cardless(notice),
+            |notice| notice.resting = false,
+        )
     }
 
     /// One said again in place that tells something new comes back to the
-    /// screen unread, the same card rather than another.
+    /// screen unread, the same card rather than another; one whose level
+    /// shows no card is unread again where it rests.
     pub fn raise(&mut self, id: u32, now: i64) -> bool {
         self.change(
             id,
@@ -214,7 +220,7 @@ impl Holding {
             |notice| {
                 notice.read = false;
                 notice.read_how = None;
-                notice.resting = false;
+                notice.resting = cardless(notice);
                 notice.raised_at = Some(now);
             },
         )
@@ -230,7 +236,7 @@ impl Holding {
             |notice| notice.live && !notice.read,
             |notice| {
                 how(notice);
-                notice.resting = false;
+                notice.resting = cardless(notice);
                 notice.raised_at = Some(now);
             },
         )
@@ -342,6 +348,13 @@ impl Holding {
         });
         pictures
     }
+}
+
+/// Whether a notice's level shows no card (judged.rs's levels under a
+/// card), as every notice's does on a machine that draws none: it rests
+/// from the start and nothing brings it to the screen.
+fn cardless(notice: &Notice) -> bool {
+    matches!(notice.level.as_str(), "history" | "count")
 }
 
 #[cfg(test)]
@@ -542,6 +555,28 @@ mod tests {
         assert_eq!((raised.read, raised.resting), (false, false));
         assert_eq!(raised.read_how, None);
         assert_eq!(raised.raised_at, Some(9));
+    }
+
+    #[test]
+    fn one_whose_level_shows_no_card_rests_through_a_wake_and_a_raise() {
+        let mut holding = Holding::default();
+        holding.arrive(Notice {
+            held: true,
+            level: "count".into(),
+            ..notice(1, "counted")
+        });
+        assert!(!holding.wake(1), "one that shows no card woke");
+        holding.mark(&[1], true, None, 5);
+        assert!(holding.raise(1, 9), "one open is raised");
+        let raised = holding.get(1).expect("held");
+        assert_eq!((raised.read, raised.resting), (false, true));
+        let again = |notice: &mut Notice| notice.level = "card".into();
+        assert!(
+            holding.judged_again(1, 12, again),
+            "one unread is judged again"
+        );
+        let judged = holding.get(1).expect("held");
+        assert!(!judged.resting, "one judged to a card stayed resting");
     }
 
     #[test]

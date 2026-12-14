@@ -80,7 +80,8 @@ Scope {
     // What has just come true and waits a moment for its card
     // (Marks.awaited), long enough for a notice to be sent and shown on a
     // busy machine; with no card coming, the picture is that much late,
-    // which nobody waits on.
+    // which nobody waits on. Nothing waits where the machine draws no
+    // card (`notices.reach`), since none is coming.
     property var waits: []
     readonly property int wait: 2000
     readonly property var waiting: waits.map(one => one.mark)
@@ -105,6 +106,7 @@ Scope {
                 rows,
                 as: Marks.stands(thing, rows !== null, MarginSays.ledge),
                 arrives: thing.piece.arrives === true,
+                now: thing.piece.now === true,
                 letters: thing.piece.letters,
                 noticed: thing.piece.noticed,
                 waited: thing.piece.waited === true
@@ -122,6 +124,9 @@ Scope {
     // has just come rises.
     property var stood: []
     property int letters: 0
+    // How many of them lay without waiting for the keys, each for what
+    // needs him now (Marks.pressing).
+    property int pressed: 0
     property bool waited: false
 
     // Read from what's held itself: a property bound to it would still say
@@ -132,6 +137,7 @@ Scope {
             things: root.things,
             stood: root.stood,
             letters: root.letters,
+            pressed: root.pressed,
             waited: root.waited
         }, root.held, root.rested);
         if (next.things !== root.things) {
@@ -139,6 +145,7 @@ Scope {
             root.things = next.things;
         }
         root.letters = next.letters;
+        root.pressed = next.pressed;
         root.waited = next.waited;
     }
 
@@ -159,7 +166,7 @@ Scope {
             at,
             linger: root.linger
         });
-        root.waits = Marks.awaited(root.waits, root.before, root.lit, {
+        root.waits = !Options.notices.cards ? [] : Marks.awaited(root.waits, root.before, root.lit, {
             at,
             wait: root.wait
         });

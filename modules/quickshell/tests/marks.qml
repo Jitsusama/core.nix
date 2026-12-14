@@ -94,6 +94,18 @@ QtObject {
             ["low", "quiet", "camera"]);
         expect("and once it stands it stays as he types again",
             Marks.arrived(["low"], [battery], false).map(one => one.mark), ["low"]);
+        // What needs him now never waits (2026-12-14: "i need to have some
+        // indication that something needs me and the importance of that
+        // something"), since no card says it any more.
+        expect("a battery about to go comes as he types",
+            Marks.arrived([], [Object.assign({ now: true }, battery)], false)
+                .map(one => one.mark), ["low"]);
+        expect("a thing that needs him now presses with each letter, a critical notice with one",
+            [Marks.pressing([{ now: true }, { now: true, letters: 2 }, { letters: 3 }]),
+                Marks.pressing([{ letters: 3, noticed: ["mail"] }]),
+                Marks.pressing([{ letters: 2, noticed: ["tokens"] }], ["tokens"]),
+                Marks.pressing([{ letters: 4, waited: true }])],
+            [3, 1, 0, 0]);
 
         // A drawing 24 square whose ink stands 22 rows on the ground line,
         // from one column to another.
@@ -149,6 +161,16 @@ QtObject {
         expect("the last letter gone, nobody is waited on, whatever its piece still says",
             shows(Marks.settled(puppied, [fact("forYou", "letter", { letters: 0, waited: true })],
                 false)), [[], [], 0, false]);
+        // A critical notice among For You's lies at once, the rest of its
+        // letters and its puppy with the keys' rest; so does a timer rung.
+        const urgent = fact("forYou", "letter", { letters: 3, noticed: ["mail"], waited: true });
+        expect("a critical notice's letter lies as he types, a session's ask and its puppy wait",
+            [shows(Marks.settled(nothing, [urgent], false)),
+                shows(Marks.settled(nothing, [urgent], true))],
+            [[[], [], 1, false], [[], [], 3, true]]);
+        expect("a timer rung lies at once beside a letter that already lay",
+            shows(Marks.settled(lies, [post, fact("timers", "letter", { now: true })], false)),
+            [[], [], 2, false]);
         const low = fact("low", "thing");
         const up = Marks.settled(nothing, [low], true);
         const again = Marks.settled(up, [low], false);
@@ -326,6 +348,17 @@ QtObject {
             // gone is its card, which a critical one keeps up till Joel acts.
             ["a critical notice of pi's counts only as joined",
                 { notices: [Object.assign({ app: "pi" }, critical)] }, none],
+            // Where the machine draws no card it never had one (`held`),
+            // and Desktop lists one of a session gone, so it counts there;
+            // one of a session here or to reopen is that session's still.
+            ["but one that had no card, of a session gone, counts, since Desktop lists it",
+                { notices: [Object.assign({ app: "pi", held: true }, critical)],
+                    lone: () => true },
+                "wanting 0, toDo 0, looks 0, given 0, reopen 0, notices 1, joined 0"],
+            ["and not one whose session stands, nor one that had its card",
+                { notices: [Object.assign({ app: "pi", held: true }, critical),
+                    Object.assign({ app: "pi" }, critical, { id: 8 })],
+                    lone: one => one.id === 8 }, none],
             ["a source that isn't a list holds nothing",
                 { wanting: null, notices: "x", joined: "x" }, none]
         ];

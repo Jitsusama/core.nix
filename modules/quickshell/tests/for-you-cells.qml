@@ -159,6 +159,13 @@ QtObject {
             Cells.raisedBy(held)({ cell: "mycelium:cell/GONE0001" }), null);
         expect("nothing held, none", Cells.raisedBy(undefined)({ cell: "mycelium:cell/BBBBBB" }),
             null);
+        // A notice whose session is neither held nor to reopen has nothing
+        // of a session's to list it, so Desktop does where no card says it.
+        const lone = Cells.lone(held, [{ address: "BACK01" }]);
+        expect("a notice is lone only of a session neither here nor to reopen, or of none",
+            [lone({ cell: "mycelium:cell/GONE0001" }), lone({ cell: null }),
+                lone({ cell: "mycelium:cell/BBBBBB" }), lone({ cell: "mycelium:cell/BACK01" })],
+            [true, true, false, false]);
         expect("the address a notice names, whatever is held",
             [Cells.cellNamed({ cell: "mycelium:cell/9F3A2B1C#notice-4" }),
                 Cells.cellNamed({ cell: "https://x/BBBBBB" }), Cells.cellNamed({})],

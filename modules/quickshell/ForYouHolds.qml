@@ -15,6 +15,7 @@ import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
 import "launcher/ForYouAsks.js" as ForYouAsks
+import "launcher/ForYouCells.js" as ForYouCells
 import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
 
@@ -120,6 +121,15 @@ Singleton {
             .map(one => Object.assign({}, one, { seconds: Sessions.besideNotReached(session,
                 through.find(each => each.known === one.known) ?? one) }));
     }
+    // Whether a notice names no session here nor one to reopen
+    // (ForYouCells.js's lone), which Holding.js and Lately.js ask only of
+    // a critical notice of pi's that never had a card: the sessions are
+    // read only then, so what reads this moves with them only while one
+    // such is kept.
+    function lone(notice) {
+        const here = [].concat(Sessions.running ?? [], Sessions.parked ?? []);
+        return ForYouCells.lone(here, Sessions.toReopen)(notice);
+    }
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).
@@ -133,6 +143,7 @@ Singleton {
             toReopen: Sessions.toReopen,
             notices: Notices.history,
             joined: joined,
+            lone: lone,
             // The notices with a card up, those still open and not resting.
             onScreen: Object.keys(Notices.live).filter(id => !(id in Notices.resting))
         });

@@ -61,6 +61,18 @@ QtObject {
             summaries(Lately.held(notices, ["slack"]).slack), []);
         check(failures, "Slack's answering takes nothing from the desktop's",
             summaries(Lately.held(notices, ["slack"]).desktop), ["Build finished"]);
+        // Where the machine draws no card, a critical notice of pi's from
+        // a session gone has nothing else to list it, so the desktop does;
+        // one that had its card, or whose session still stands, isn't its.
+        const gone = notice("heron ended", { app: "pi", urgency: "critical", held: true });
+        const carded = notice("kelp ended", { app: "pi", urgency: "critical" });
+        const calm = notice("wren said", { app: "pi", held: true });
+        const lone = one => one !== wants;
+        check(failures, "a critical notice of pi's with no card and no session is the desktop's",
+            [summaries(Lately.held([gone, carded, calm, wants], [], lone).desktop),
+                summaries(Lately.held([gone], [], () => false).desktop),
+                summaries(Lately.held([gone]).desktop)],
+            [["heron ended"], [], []]);
         // What Now's rows say of the held is each one's id, when it came
         // and who sent it, by source in their order, and nothing else of
         // one: a notice seen, or put away, says the same, and one come,
