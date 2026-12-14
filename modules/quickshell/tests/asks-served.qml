@@ -70,7 +70,7 @@ PlaceCase {
     // beside this file.
     FileView {
         id: commands
-        path: `${root.folder}/commands.json`
+        path: `${Quickshell.shellDir}/commands.json`
         blockLoading: true
     }
 
