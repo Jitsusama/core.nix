@@ -414,7 +414,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
             let sample = serde_json::from_slice::<Sample>(line).ok();
             let timed = sample.and_then(|sample| Some((parse(&sample.at)?, sample)));
             let Some((at, sample)) = timed.filter(|(at, _)| !is_ahead(*at, now)) else {
-                passed += 1;
+                passed = passed.saturating_add(1);
                 continue;
             };
             let sample = renting.of_ours(sample);
