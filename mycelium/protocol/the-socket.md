@@ -4940,7 +4940,8 @@ left out of every other line, so one an older node wrote, or wrote
 again, says none, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
-with how the asking hold stood, and of no other start (see
+with how the asking hold stood, or for the person by a surface it
+proved, with that surface, and of no other start (see
 `"Start"`), `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
@@ -5324,6 +5325,24 @@ to it, so between a newer node and an older one a start begins as it did
 and no session is told who asked. A session reads it by `StartedOwn`
 (The Worker Socket).
 
+Of the person's sprout whose surface that node proved (`"Sprout"`'s
+`surface`, below), `asked` says `"surface": WORD` beside its three
+keys: the one word the sprout said, 1 to 32 lowercase letters, such
+as `"launcher"`. It is that node's own proof, never an asker's word,
+and is worth what the proof is, a fence against habit and mistakes
+and no boundary. No node says it of a cell's ask, of a plain start
+or of a sprout whose word it dropped. A node keeps it only inside an
+`asked` it otherwise keeps, of the person's ask and in that shape:
+said of a cell's ask, in any other shape or twice, that key is left
+out and the `asked` stands without it. The node that counts such a
+sprout keeps on
+its own line the `asked` it said, which it keeps of no other start
+it counts for the person, so the session that start begins reads
+there who asked and by which surface (`StartedOwn`, The Worker
+Socket). A node from before the key passes over it inside an `asked`
+it otherwise keeps, so a session there is told who asked and no
+surface.
+
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
 as a sprout says it (`"Sprout"`). The node takes the word off the
@@ -5496,7 +5515,8 @@ costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A worker machine keeps them on its line by the very rule it
 keeps `asked` by, and a node that counts such a sprout, at either
 socket, keeps on its line the `asked` it said where that says how the
-hold stood, which it keeps of no other start it counts itself.
+hold stood, which it keeps of no other start it counts itself but
+the person's sprout whose surface it proved, above.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
@@ -6457,15 +6477,23 @@ its surfaces, leads nowhere: ERROR`; `the program its asker runs
 couldn't be read: ERROR`; `its asker runs the program FOUND, not
 LED, where DECLARED leads, which this machine declares as proving
 its surfaces`; `the process that asked can't be told from one that
-took its number since`. What is said for a surface in any other
+took its number since`. FOUND and LED are written with each line
+break and each letter that draws nothing as its escape, such as
+`\n`: a process names the unit it runs in and the path of its
+program, and one said as it is would begin a line of its own in the
+log. What is said for a surface in any other
 shape is never said back: `a sprout names the surface that asks it
 in no word of lowercase letters, 32 at most, and the word is
 dropped; it goes on as one that named no surface`. A dropped word
 refuses nothing: the sprout is judged and started as one that named
 none. After a switch that moves the declared link, the program still
 running is the old one, and its word is dropped until it is started
-again. The node keeps a proved word nowhere and tells it to no
-session: the line is all it leaves. As all of who asks, the proof is
+again. The node says a proved word in the `asked` of the start that
+sprout makes and keeps it on that start's line (a start's `asked`,
+above), where the session it begins reads it (`StartedOwn`, The
+Worker Socket); it keeps the word nowhere else, and of a sprout
+that makes no start the log's line is all it leaves. As all of who
+asks, the proof is
 a fence against habit and mistakes, not a boundary: a process of the
 account that no fence holds can set itself in that unit and run that
 program. A sprout refused before who asks is read says no line of
