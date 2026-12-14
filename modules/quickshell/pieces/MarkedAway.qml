@@ -156,6 +156,9 @@ Piece {
     property bool asking: false
     property var press: null
     property real askedOver: 0
+    // The coming back that stood over that mark as the door was asked,
+    // 0 where none did (`ask`).
+    property real askedFor: 0
     // What a press being asked has ended with so far: its exit and each
     // of its streams, told in whichever order Quickshell tells them.
     property var heard: ({})
@@ -307,7 +310,7 @@ Piece {
     // kept under its old reading are dropped (AwayKeys.js's clocked),
     // which the journal is told where his keys still waited on them
     // (`dropTold`), and a time they were left to ask again at is left
-    // anew from the new reading.
+    // anew from the new reading where that is sooner.
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
@@ -362,11 +365,14 @@ Piece {
         keysDropped = since;
         console.warn(AwayKeys.behindSaid());
     }
-    // Asks the door, for a press or for his keys (`keys`).
+    // Asks the door, for a press or for his keys (`keys`), keeping the
+    // mark it is asked over and the coming back that stands over it
+    // (AwayKeys.js's standing), which its answer is the door's word for.
     function ask(words, keys) {
         heard = {};
         byKeys = keys;
         askedOver = Sessions.markedSince;
+        askedFor = AwayKeys.standing(Still.all?.state, askedOver);
         asking = true;
         sayer.command = words;
         sayer.running = true;
@@ -414,13 +420,15 @@ Piece {
     // keys may ask again, a minute on and then later each time
     // (AwayKeys.js's retries and leftTo), timed from when this one
     // ended. A press the door answered (AwayKeys.js's answered) is its
-    // word for the coming back that stands over the mark it was made
-    // over (its standing), so a time his keys were left to ends with
-    // it, and they ask no more for that coming back whether they had
-    // asked yet or not: left standing, they asked the door again with
-    // no press, after its own answer to one, and a press it refused
-    // before their first ask ended nothing (two councils,
-    // 2026-12-14). An ask of theirs that
+    // word for the coming back that stood, as it was asked, over the
+    // mark it was made over (`ask`), so a time his keys were left to
+    // ends with it, and they ask no more for that coming back whether
+    // they had asked yet or not: left standing, they asked the door
+    // again with no press, after its own answer to one, and a press it
+    // refused before their first ask ended nothing (two councils,
+    // 2026-12-14). Read as the door ended, a door slow enough to end
+    // under the next coming back spent that one's ask (a later
+    // council, that day). An ask of theirs that
     // say-back made bare, the door taking no mark's time, is written
     // as that (AwayKeys.js's bare).
     function concluded(code, out, err, signalled) {
@@ -433,7 +441,7 @@ Piece {
         }
         if (!byKeys && AwayKeys.answered(became)) {
             keysAgain = 0;
-            keysAsked = AwayKeys.standing(Still.all?.state, askedOver) || keysAsked;
+            keysAsked = askedFor || keysAsked;
         }
         const says = AwayMark.written(code, became, byKeys, AwayKeys.bare(err));
         if (says.warns)

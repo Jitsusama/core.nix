@@ -360,6 +360,12 @@ $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $end 20: nothing was marked: asked between
 $end 20: nothing was marked: asked before his keys
 $keys 20: nothing was marked: asked before his keys$told
+$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other stream
+$end 69: this machine's pi has no door for a press yet: tell a session
+$keys 20: nothing was marked: asked after presses that were no answer$told
+$end 20: nothing was marked: asked across two
+$keys 20: nothing was marked: asked across two$told
 $lay while his keys' ask was in flight
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $behind
