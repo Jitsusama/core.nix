@@ -195,7 +195,7 @@ impl Floor {
             };
             return Err(format!(
                 "{} says no revision in {}, {since}, so it isn't taken: one that says none \
-                 could be any build, of any age",
+                 could be any build, of any age; take one that says its revision there",
                 path.display(),
                 self.file
             ));
@@ -204,14 +204,15 @@ impl Floor {
             return Err(format!(
                 "{} is revision {revision}, more than a day after {now}, the time by this \
                  machine's clock, so it isn't taken: once it was, no build timed before it \
-                 could be",
+                 could be; take one timed no more than a day after this machine's clock",
                 path.display()
             ));
         }
         match holding {
             Some(holding) if revision < holding => Err(format!(
                 "{} is revision {revision}, older than the {holding} {}, so it isn't taken: \
-                 a take never goes back to an older build",
+                 a take never goes back to an older build; take one of revision {holding} \
+                 or later",
                 path.display(),
                 self.holds
             )),
