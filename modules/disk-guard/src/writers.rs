@@ -4,8 +4,11 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fs;
+use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
+
+use crate::proc_files::{self, PF_KTHREAD, stat_fields};
 
 /// One process as a step saw it.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +71,8 @@ const KEPT: f64 = 600.0;
 #[derive(Debug, Default)]
 pub struct Writers {
     seen: HashMap<(u32, u64), Track>,
+    /// Whether the last step's sample wouldn't read.
+    unread: bool,
 }
 
 #[derive(Debug)]
@@ -96,6 +101,15 @@ impl Writers {
             seen.insert(key, track);
         }
         self.seen = seen;
+        self.unread = false;
+    }
+
+    /// Takes a step whose sample wouldn't read: what was seen before
+    /// stands, since a writer unread isn't one gone. True at the first
+    /// such step since a sample read, for whoever says so to say it
+    /// once.
+    pub fn unread(&mut self) -> bool {
+        !std::mem::replace(&mut self.unread, true)
     }
 
     /// Every process that wrote within the last `window` seconds, most
@@ -142,57 +156,68 @@ impl Writers {
     }
 }
 
-/// Kernel threads write nothing of their own to freeze.
-const PF_KTHREAD: u64 = 0x0020_0000;
-
 /// Every process `proc` lists whose writes can be read, which for an
 /// account is its own and for root every one.
-pub fn sample(proc: &Path) -> Vec<Sample> {
+///
+/// # Errors
+///
+/// The stat that is there and wouldn't read, and why. Its process may
+/// run and write still, so a list without it would say it gone: its
+/// writes would leave the whole another writer is judged against, and
+/// whoever remembers a writer only while it lives would forget it.
+pub fn sample(proc: &Path) -> io::Result<Vec<Sample>> {
     let Ok(entries) = fs::read_dir(proc) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
-            let dir = entry.path();
-            // A process names itself in bytes of its own choosing, which
-            // `stat` says as they are: read as text, a name that is none
-            // fails the read and its writer goes unseen. Each byte that
-            // is no text is said as the mark that stands for one. A
-            // process gone since it was listed has no stat to read, and
-            // is none to sample.
-            let stat = fs::read(dir.join("stat")).ok()?;
-            let stat = String::from_utf8_lossy(&stat);
-            let (open, close) = (stat.find('(')?, stat.rfind(')')?);
-            let name = stat.get(open + 1..close)?.to_owned();
-            // Fields from the state (the third) on; field n is at n - 3.
-            let fields: Vec<&str> = stat.get(close + 1..)?.split_whitespace().collect();
-            let flags: u64 = fields.get(6)?.parse().ok()?;
-            if fields.first() == Some(&"Z") || flags & PF_KTHREAD != 0 {
-                return None;
-            }
-            let io = fs::read_to_string(dir.join("io")).ok()?;
-            let written = io
-                .lines()
-                .find_map(|line| line.strip_prefix("write_bytes:")?.trim().parse().ok())?;
-            let cgroup = fs::read_to_string(dir.join("cgroup"))
-                .ok()
-                .and_then(|text| {
-                    text.lines()
-                        .find_map(|line| line.strip_prefix("0::").map(str::to_owned))
-                });
-            Some(Sample {
-                pid,
-                start: fields.get(19)?.parse().ok()?,
-                parent: fields.get(1)?.parse().ok()?,
-                uid: fs::metadata(&dir).ok()?.uid(),
-                name,
-                written,
-                cgroup,
-            })
-        })
-        .collect()
+    let mut samples = Vec::new();
+    for entry in entries.filter_map(Result::ok) {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse().ok())
+        else {
+            continue;
+        };
+        let dir = entry.path();
+        let stat = dir.join("stat");
+        let said =
+            |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", stat.display()));
+        // A process gone since it was listed is none to sample.
+        let Some(stat) = proc_files::told(stat.clone()).map_err(said)? else {
+            continue;
+        };
+        samples.extend(sampled(&dir, pid, &stat));
+    }
+    Ok(samples)
+}
+
+/// The process in `dir` as its `stat` tells it, or none where it is a
+/// kernel thread or a zombie, or what it wrote can't be read.
+fn sampled(dir: &Path, pid: u32, stat: &str) -> Option<Sample> {
+    let (name, fields) = stat_fields(stat)?;
+    let flags: u64 = fields.get(6)?.parse().ok()?;
+    if fields.first() == Some(&"Z") || flags & PF_KTHREAD != 0 {
+        return None;
+    }
+    let io = fs::read_to_string(dir.join("io")).ok()?;
+    let written = io
+        .lines()
+        .find_map(|line| line.strip_prefix("write_bytes:")?.trim().parse().ok())?;
+    let cgroup = fs::read_to_string(dir.join("cgroup"))
+        .ok()
+        .and_then(|text| {
+            text.lines()
+                .find_map(|line| line.strip_prefix("0::").map(str::to_owned))
+        });
+    Some(Sample {
+        pid,
+        start: fields.get(19)?.parse().ok()?,
+        parent: fields.get(1)?.parse().ok()?,
+        uid: fs::metadata(dir).ok()?.uid(),
+        name: name.to_owned(),
+        written,
+        cgroup,
+    })
 }
 
 /// A process and every process descended from it.

@@ -5749,16 +5749,22 @@ fn its_scope() -> String {
     )
 }
 
-#[test]
-fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() {
-    let home = Home::new();
-    let manager = Manager::default();
+/// A guard whose freeze of pid 700 failed, so the writer is left behind.
+fn left_by_a_failed_freeze(home: &Home, manager: &Manager) -> Guard {
     manager
         .fails
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
-    running_away(&home, &mut guard, &app(uid()));
+    running_away(home, &mut guard, &app(uid()));
+    guard
+}
+
+#[test]
+fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let guard = left_by_a_failed_freeze(&home, &manager);
     assert_eq!(home.status()["frozen"], serde_json::json!([]));
     drop(guard);
     // A guard restarted at once, as at a switch, still knows the writer.
@@ -5777,6 +5783,39 @@ fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() 
     let frozen = &home.status()["frozen"];
     assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
     assert_eq!(home.memory()["unfrozen"], serde_json::json!([]));
+}
+
+// A writer a failed freeze left behind is remembered while it lives,
+// and frozen where it stands a minute on. A step that couldn't read
+// its stat, though the stat was there, took it for gone: forgotten,
+// and what it had written with it, it was never frozen there. The
+// step unread is the one its look falls due at, so neither the look
+// nor the step's own sample may take it for gone.
+#[test]
+fn a_writer_whose_stat_wont_read_for_a_step_isnt_forgotten_as_gone() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = left_by_a_failed_freeze(&home, &manager);
+    let freeze = "freeze disk-guard-freeze-700.scope [700, 701]";
+    home.writer(700, &its_scope(), 4 * GIB);
+    guard.step(&steps_on(1.0), &CALM).unwrap();
+    // A folder where the file belongs reads as neither text nor gone.
+    let stat = home.root.join("proc/700/stat");
+    fs::remove_file(&stat).unwrap();
+    fs::create_dir(&stat).unwrap();
+    guard.step(&steps_on(2.0), &CALM).unwrap();
+    let left = home.memory()["unfrozen"].as_array().map(Vec::len);
+    assert_eq!(left, Some(1), "a writer unread for a step was forgotten");
+    assert_eq!(manager.calls(), [freeze], "and none is frozen at that step");
+    fs::remove_dir(&stat).unwrap();
+    home.writer(700, &its_scope(), 6 * GIB);
+    guard.step(&steps_on(3.0), &CALM).unwrap();
+    let in_place = "in place disk-guard-freeze-700.scope";
+    assert_eq!(
+        manager.calls(),
+        [freeze, in_place],
+        "what it wrote before the step unread counted for nothing"
+    );
 }
 
 #[test]
@@ -5908,6 +5947,37 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(taken[0]["pid"], 700, "taken, and unsaved: {taken}");
     drop(guard);
     thawed_with_room(&home, &manager);
+}
+
+// A frozen scope nothing remembers is taken up by its writer, found
+// among who runs. A look that couldn't read its writer's stat, though
+// the stat was there, said the scope held no writer and landed: never
+// made again, it left the writer frozen with nothing to thaw it.
+#[test]
+fn a_look_that_couldnt_read_who_runs_is_made_again_and_takes_the_writer_up() {
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    memory_rewritten(&home, |saved| saved["frozen"] = serde_json::json!([]));
+    home.writer(700, &its_scope(), 2 * GIB);
+    // A folder where the file belongs reads as neither text nor gone.
+    let stat = home.root.join("proc/700/stat");
+    fs::remove_file(&stat).unwrap();
+    fs::create_dir(&stat).unwrap();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    guard.step(&resting(0.0), &CALM).unwrap();
+    let taken = home.memory()["frozen"].clone();
+    assert_eq!(
+        taken,
+        serde_json::json!([]),
+        "taken up with who runs unread"
+    );
+    fs::remove_dir(&stat).unwrap();
+    home.writer(700, &its_scope(), 2 * GIB);
+    guard.step(&resting(60.0), &CALM).unwrap();
+    let taken = &home.memory()["frozen"];
+    assert_eq!(taken[0]["pid"], 700, "the look wasn't made again: {taken}");
 }
 
 #[test]
