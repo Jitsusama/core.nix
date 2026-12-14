@@ -577,7 +577,9 @@ QtObject {
         // was read at, by a millisecond as by an hour. A time that is
         // none drops it too: kept through one, as it was, the guard that
         // decides whether a tally stands was the one of this file that
-        // didn't default shut (a council, 2026-12-14).
+        // didn't default shut (a council, 2026-12-14). One that is null
+        // is held apart, since it compares as no time at all would not:
+        // as 0, which every clock reads on from.
         const kept = keyedAgo(came, hour);
         Expect.same("a tally is kept while the clock reads on from the last time it was "
             + "read at, or the same, and is none once it reads behind it, or where "
@@ -588,8 +590,9 @@ QtObject {
                 AwayKeys.clocked(null, hour, hour + 1),
                 AwayKeys.clocked(kept, hour, Number.NaN),
                 AwayKeys.clocked(kept, Number.NaN, hour),
-                AwayKeys.clocked(kept, undefined, hour)],
-            [kept, kept, kept, null, null, null, null, null, null]);
+                AwayKeys.clocked(kept, undefined, hour),
+                AwayKeys.clocked(kept, null, hour)],
+            [kept, kept, kept, null, null, null, null, null, null, null]);
         // A tally dropped so was told to nobody, so a mark that stood
         // five minutes longer had no line saying why, where every other
         // place his keys are held back writes one (a council,
@@ -602,11 +605,11 @@ QtObject {
             + "the clock reads on, where either time is none and so reads behind "
             + "nothing, where no tally stands or where it holds no minute",
             [AwayKeys.behind(kept, hour, hour - 1), AwayKeys.behind(kept, hour, hour),
-                AwayKeys.behind(kept, hour, Number.NaN),
+                AwayKeys.behind(kept, hour, Number.NaN), AwayKeys.behind(kept, hour, null),
                 AwayKeys.behind(kept, undefined, hour), AwayKeys.behind(null, hour, hour - 1),
                 AwayKeys.behind({ since: came, keyed: [] }, hour, hour - 1),
                 AwayKeys.behind({ since: came }, hour, hour - 1)],
-            [behind, "", "", "", "", "", ""]);
+            [behind, "", "", "", "", "", "", ""]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
