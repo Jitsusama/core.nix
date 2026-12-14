@@ -205,4 +205,16 @@ onLinux {
       {
         FONTCONFIG_FILE = noFonts;
       };
+  # The walls probe (walls-test.py), from two pages he said on 13 and 14
+  # December 2026 were too much text with too little drawn: running words
+  # past a bound with nothing drawn among them are named by the heading
+  # they started under, and so are words with rows and tables counted past
+  # a larger one; a specimen breaks a run as a drawing does and an icon
+  # doesn't; a closed fold's words, a drawing's own and words not drawn
+  # aren't counted; and an interface isn't held.
+  walls-probe-names-words-with-nothing-drawn =
+    probed "walls-probe-names-words-with-nothing-drawn" ./walls-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
 }
