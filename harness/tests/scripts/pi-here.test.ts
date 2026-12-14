@@ -134,7 +134,7 @@ describe("pi-here", () => {
 	);
 
 	it(
-		"marks nothing and ends 20 where the desktop's mark says nobody is at the keys",
+		"marks nothing and ends 23 where the desktop's mark says nobody is at the keys",
 		RUN_WITHIN,
 		async () => {
 			const left = new Date("2026-12-12T09:00:00.000Z");
@@ -146,10 +146,29 @@ describe("pi-here", () => {
 			expect(run.stderr).toMatch(
 				/^pi-here: nothing was marked: the desktop's own mark says nobody .*\n$/,
 			);
-			expect(run.code).toBe(20);
+			expect(run.code).toBe(23);
 			expect(readMachineWord(word())?.away).toEqual({
 				since: left.toISOString(),
 			});
+			expect(readFileSync(hereMarkPath(word()), "utf8")).toBe("away");
+		},
+	);
+
+	it(
+		"marks nothing and ends 22 where the press was shown a leave older than the one that stands",
+		RUN_WITHIN,
+		async () => {
+			const left = new Date("2026-12-12T09:00:00.000Z");
+			publishMachineWord({ since: left.toISOString() }, left, word());
+			someoneAtTheKeys();
+
+			const run = await piHere(["back", "--marked", "1797000000000"]);
+
+			expect(run.stdout).toBe("");
+			expect(run.stderr).toMatch(
+				/^pi-here: nothing was marked: the word at \S+ says they left at 2026-12-12T09:00:00\.000Z, after the leave this press was shown, .*\n$/,
+			);
+			expect(run.code).toBe(22);
 			expect(readFileSync(hereMarkPath(word()), "utf8")).toBe("away");
 		},
 	);
