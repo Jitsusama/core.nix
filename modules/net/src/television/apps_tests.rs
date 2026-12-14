@@ -716,8 +716,8 @@ fn the_view_says_which_app_is_on_screen_and_which_are_running() {
     assert_eq!(
         view(&tv, &apps[..1], 2, &plain, Room::Unbounded),
         "Living Room\n\nAPP      NOW\nNetflix  on screen\n\n\
-         the TV didn't say either way of 2 of the apps net knows\n",
-        "the apps the TV didn't say of aren't told apart from those it hasn't"
+         net didn't learn either way of 2 of the ids it knows\n",
+        "the ids net didn't learn either way of aren't told apart from those the TV hasn't"
     );
 }
 
