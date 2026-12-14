@@ -593,8 +593,9 @@ Programs run beside the repository rather than built into the command:
   of the writers' gate's cases once the kit has named its folder,
   with what empties a case's orders, a repository whose main holds
   the rule of an address, the watch of a step of tests and the
-  twenty commits the run tells main's address by, and what judges a run's end by its rc, its rc
-  file and its steps, and its log by a line it holds or lacks
+  twenty commits the run tells main's address by, and what judges a
+  run's end by its rc, its rc file and its steps, and its log by a
+  line it holds or lacks
 - `writers-gate-address-test.sh`: its cases of the address a head's
   commits bear and of how the rule and the watch are read from
   origin's main, each refusal read whole, in repositories and with
