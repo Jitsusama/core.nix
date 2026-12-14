@@ -78,37 +78,6 @@ pub const PEERED: [&str; 16] = [
 /// `tellSharing`), so no amount is served to a cast.
 pub const SHARING: &str = "sharing";
 
-/// What a connection that isn't the shell's is answered when it says
-/// the screen is no longer shared.
-pub const UNSHARED: &str = "only the launcher says the screen is no longer shared, so \
-    what is withheld from a cast stays withheld; no ask from here changes that";
-
-/// What the screen is taken as by the ask `said`: shared where it says
-/// so, whoever sent it, and where it says nothing a boolean, since the
-/// worst a wrong «shared» does is withhold an amount; no longer shared
-/// only where `shell`, what asker.rs makes of its connection, takes it
-/// for the shell's, since that word serves again every amount withheld
-/// from a cast, and any program of the account can send it. Who sent
-/// it is asked only of that word: the kernel and the account's manager
-/// are slow or silent in a switch, and a real shell's «shared» refused
-/// then would show a cast what it withholds.
-///
-/// # Errors
-///
-/// Says why the screen is taken as nothing new: [`UNSHARED`] for
-/// another's word that it is no longer shared, and what kept its
-/// sender from being told where that couldn't be.
-pub fn shared_as(said: &Value, shell: impl FnOnce() -> Result<(), String>) -> Result<bool, String> {
-    if said[SHARING].as_bool() != Some(false) {
-        return Ok(true);
-    }
-    match shell() {
-        Ok(()) => Ok(false),
-        Err(why) if why == asker::REFUSED => Err(UNSHARED.to_string()),
-        Err(why) => Err(why),
-    }
-}
-
 /// A process that said the screen is shared: told from another, and
 /// known to run still.
 pub trait Sharer {
@@ -133,19 +102,45 @@ impl<S> Default for Sharing<S> {
 }
 impl<S: Sharer> Sharing<S> {
     /// Whether the screen is taken as shared once `who` has said it is,
-    /// or isn't: as the word says, whoever said it.
+    /// or isn't. Shared is held for whoever says it; that it isn't takes
+    /// back only what `who` itself said, so no program unshares a screen
+    /// the shell holds shared, and the shell's own word needs no proof,
+    /// which the account's manager can't give in a switch. One that
+    /// ended holds it no longer, as the next word is heard, and one
+    /// whose sender couldn't be told is held until then alone. As many
+    /// are held as processes say so and run: each costs its sender a
+    /// process, as a connection does.
     pub fn said(&mut self, who: Option<S>, shared: bool) -> bool {
-        self.by.clear();
-        self.by.push(who);
-        shared
+        self.by.retain(|one| one.as_ref().is_some_and(Sharer::runs));
+        let held = |by: &[Option<S>], who: &S| by.iter().flatten().any(|one| one.is(who));
+        match (&who, shared) {
+            (Some(who), true) if held(&self.by, who) => {}
+            (_, true) => self.by.push(who),
+            (Some(who), false) => self
+                .by
+                .retain(|one| !one.as_ref().is_some_and(|one| one.is(who))),
+            (None, false) => {}
+        }
+        !self.by.is_empty()
     }
 }
 
-/// Whether the ask `said` says the screen is shared: as the daemon read
-/// it before.
+impl Sharer for asker::Process {
+    fn runs(&self) -> bool {
+        self.runs()
+    }
+
+    fn is(&self, other: &Self) -> bool {
+        self.is(other)
+    }
+}
+
+/// Whether the ask `said` says the screen is shared: unless it says in
+/// a boolean that it isn't, since the worst a wrong «shared» does is
+/// withhold an amount.
 #[must_use]
 pub fn says_shared(said: &Value) -> bool {
-    said["sharing"].as_bool().unwrap_or(false)
+    said["sharing"].as_bool() != Some(false)
 }
 /// The surface a press is said to the node as made on: the launcher's
 /// where the ask `said` says a key of the person's made it there
@@ -281,7 +276,7 @@ impl Pace {
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
 /// says a key of his made it ([`pressed_on`]). Whether the screen is
-/// shared is taken as [`shared_as`] says, and the loop told.
+/// shared is held as [`Sharing`] says, and the loop told.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
@@ -291,6 +286,7 @@ pub fn sprouts_for_the_shell(
     presses: Presses,
 ) {
     let pace = Mutex::new(Pace::default());
+    let sharers = Mutex::new(Sharing::<asker::Process>::default());
     shared.peered(
         &PEERED,
         Box::new(move |said, stream| {
@@ -312,13 +308,13 @@ pub fn sprouts_for_the_shell(
                 return (presses.answers)(said, surface);
             }
             if said["ask"] == SHARING {
-                return Some(match shared_as(said, || (presses.shell)(stream)) {
-                    Ok(sharing) => {
-                        let _ = told.send(Heard::Sharing(sharing));
-                        json!({"sharing": sharing})
-                    }
-                    Err(why) => json!({"error": {"code": "unshared", "message": why}}),
-                });
+                let who = asker::Process::of(stream).ok();
+                // A table nothing can read holds the screen shared.
+                let sharing = sharers
+                    .lock()
+                    .map_or(true, |mut sharers| sharers.said(who, says_shared(said)));
+                let _ = told.send(Heard::Sharing(sharing));
+                return Some(json!({"sharing": sharing}));
             }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
@@ -586,45 +582,6 @@ mod tests {
         assert!(
             !asked,
             "who sent an ask no key made isn't asked of the kernel"
-        );
-    }
-
-    #[test]
-    fn a_screen_is_said_shared_by_anyone_and_unshared_by_the_shell_alone() {
-        assert!(
-            PEERED.contains(&SHARING),
-            "who says the screen's sharing is asked of its connection"
-        );
-        let unasked = || -> Result<(), String> { Err("the shell was asked".to_string()) };
-        for shared in [
-            json!({"ask": "sharing", "sharing": true}),
-            json!({"ask": "sharing"}),
-            json!({"ask": "sharing", "sharing": "false"}),
-            json!({"ask": "sharing", "sharing": 0}),
-            json!({"ask": "sharing", "sharing": null}),
-        ] {
-            assert_eq!(
-                shared_as(&shared, unasked),
-                Ok(true),
-                "{shared} is taken as shared whoever sent it, the kernel unasked"
-            );
-        }
-        let unshared = json!({"ask": "sharing", "sharing": false});
-        assert_eq!(
-            shared_as(&unshared, || Ok(())),
-            Ok(false),
-            "the shell's own word that the screen is no longer shared is taken"
-        );
-        assert_eq!(
-            shared_as(&unshared, || Err(asker::REFUSED.to_string())),
-            Err(UNSHARED.to_string()),
-            "another's word that it is no longer shared is refused in this ask's words"
-        );
-        let untold = "who asked can't be told: systemd named no main process";
-        assert_eq!(
-            shared_as(&unshared, || Err(untold.to_string())),
-            Err(untold.to_string()),
-            "where who asked couldn't be told, why is said as it is"
         );
     }
 

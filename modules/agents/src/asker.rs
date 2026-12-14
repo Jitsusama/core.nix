@@ -537,6 +537,43 @@ fn parent_in(status: &str) -> Option<u32> {
         .and_then(|parent| parent.trim().parse().ok())
 }
 
+/// The process at the other end of a connection, for what it alone may
+/// take back: told from another by its pid while both run, and known
+/// to have ended by its pidfd, so a pid given out again is no claim on
+/// what the one before it said.
+#[derive(Debug)]
+pub struct Process {
+    pid: u32,
+    pidfd: OwnedFd,
+}
+
+impl Process {
+    /// The process at the other end of `stream`.
+    ///
+    /// # Errors
+    ///
+    /// Says why it couldn't be read, as where it has ended.
+    pub fn of(stream: &UnixStream) -> io::Result<Self> {
+        let (pidfd, seen) = peer_of(stream)?;
+        Ok(Self {
+            pid: seen.pid,
+            pidfd,
+        })
+    }
+
+    /// Whether it still runs.
+    #[must_use]
+    pub fn runs(&self) -> bool {
+        alive(&self.pidfd)
+    }
+
+    /// Whether `other` is this same process.
+    #[must_use]
+    pub fn is(&self, other: &Self) -> bool {
+        self.pid == other.pid
+    }
+}
+
 /// Whether the process a pidfd stands for still runs: its pidfd reads
 /// as ready once it has ended.
 fn alive(pidfd: &OwnedFd) -> bool {
