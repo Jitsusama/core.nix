@@ -93,6 +93,9 @@ impl Store {
     /// builder, before the case that stops it had seen what it waits for.
     /// It ends with the process that ran it too, so a run of the cases
     /// killed part way leaves no linking waiting on a folder nothing removes.
+    /// While `hold-begins` is there, each delete and each expiry leaves the
+    /// writers' mark `velocity-hold/disk-writers`, as a build begun beside
+    /// a pass does.
     fn new() -> Store {
         BEGUN.with(|begun| begun.set(None));
         let dir = tempfile::tempdir().unwrap();
@@ -200,6 +203,7 @@ impl Store {
                      done\n\
                    fi\n\
                    echo \"delete $*\" >> {log}\n\
+                   [ -e {begins} ] && : > {mark}\n\
                    for p in \"$@\"; do\n\
                      [ -e \"$p/alive\" ] || [ -e \"$p.alive\" ] || [ -e \"$p/held\" ] || continue\n\
                      echo \"error: Cannot delete path '$p' since it is still alive.\" >&2; exit 1\n\
@@ -217,6 +221,8 @@ impl Store {
                 log = log.display(),
                 min_free = root.join("min-free").display(),
                 slow_delete = root.join("delete-slow").display(),
+                begins = root.join("hold-begins").display(),
+                mark = root.join("velocity-hold/disk-writers").display(),
             ),
         );
         script(
@@ -225,9 +231,12 @@ impl Store {
                 "{read_policy}\
                  [ \"$1 $3\" = '-p --delete-generations' ] || exit 9\n\
                  echo \"expire $* {policy}\" >> {log}\n\
+                 [ -e {begins} ] && : > {mark}\n\
                  profile=$2; shift 3\n\
                  for n in \"$@\"; do rm \"$profile-$n-link\"; done\n",
                 log = log.display(),
+                begins = root.join("hold-begins").display(),
+                mark = root.join("velocity-hold/disk-writers").display(),
             ),
         );
         Store { _dir: dir, root }
@@ -1418,6 +1427,117 @@ fn a_nearly_full_store_s_garbage_goes_under_a_writers_hold_that_stood_before_its
     let mark = marked(&store);
     let mut guard = store.guard(store.config_keeping("100%", "100%", &writer_holds(&mark)));
     step_later_until(&store, &mut guard, 0.0, &CALM, |_, _| !old.exists());
+    // By the garbage's own pass, run whole: a reach takes garbage too,
+    // and heeds no hold there whatever this pass does.
+    let row = last_pass(&store, "garbage");
+    assert_eq!(
+        (row["end"] != "stopped", &row["gave_way"]),
+        (true, &serde_json::Value::Null),
+        "the garbage's own pass gave way to a hold that stood before it: {row}"
+    );
+}
+
+/// Has the store's next delete or expiry begin a writers' hold, and
+/// gives the mark a guard is to heed for it.
+fn hold_begins(store: &Store) -> PathBuf {
+    let mark = marked(store);
+    fs::remove_file(&mark).unwrap();
+    fs::write(store.root.join("hold-begins"), "").unwrap();
+    mark
+}
+
+/// Ends the hold [`hold_begins`] began, and begins no other.
+fn hold_ends(store: &Store, mark: &Path) {
+    fs::remove_file(store.root.join("hold-begins")).unwrap();
+    fs::remove_file(mark).unwrap();
+}
+
+/// The last pass the store's guard journalled for `why`.
+fn last_pass(store: &Store, why: &str) -> serde_json::Value {
+    let passes = store.passes();
+    (passes.iter().rev())
+        .find(|pass| pass["why"] == why)
+        .cloned()
+        .unwrap_or_else(|| panic!("no pass was run for {why}: {passes:?}"))
+}
+
+// The garbage's own pass that gives way judged none of what it left, so
+// it is due again and rests none: rested as a pass that left its paths,
+// with nothing to make it due, its second batch waited on the next
+// listing once the hold had ended.
+#[test]
+fn a_store_s_garbage_that_gave_way_to_a_hold_goes_once_the_hold_ends() {
+    let store = Store::new();
+    let first = store.dead("aaa-old", 10.0 * DAY, BATCH_BYTES);
+    let second = store.dead("bbb-old", 9.0 * DAY, BATCH_BYTES);
+    let holding = store.root.join("temproots/4242");
+    let both = format!("{}\0{}\0", first.display(), second.display());
+    fs::write(&holding, both).unwrap();
+    let mark = store.root.join("velocity-hold/disk-writers");
+    let mut guard = store.guard(store.config_keeping("0%", "0%", &writer_holds(&mark)));
+    // The first start's upkeep is done before a root lets the two go,
+    // and a busy machine brings no other: the garbage goes alone.
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later(&mut guard, 1.0, &CALM);
+    hold_begins(&store);
+    fs::remove_file(&holding).unwrap();
+    step_later_until(&store, &mut guard, 10.0, &BUSY, |_, _| !first.exists());
+    let row = last_pass(&store, "garbage");
+    let hold = format!("the writers' hold {} keeps", mark.display());
+    assert_eq!(
+        (
+            second.exists(),
+            row["end"].as_str(),
+            row["gave_way"].as_str()
+        ),
+        (true, Some("stopped"), Some(hold.as_str())),
+        "the garbage's own pass went on under a hold begun beside it: {row}"
+    );
+    hold_ends(&store, &mark);
+    step_later(&mut guard, 11.0, &BUSY);
+    assert!(
+        !second.exists(),
+        "garbage a pass left as it gave way wasn't due again once the hold ended: {:?}",
+        store.passes()
+    );
+}
+
+// An account reads any answer but waiting as its garbage taken. A
+// collect that gives way before its first batch took none, and what it
+// gave way to ends: answered stopped, its asker journalled the store's
+// garbage as reclaimed and went on to its own dearer files.
+#[test]
+fn a_collect_that_gave_way_before_its_first_batch_is_answered_as_waiting() {
+    let store = Store::new();
+    store.profile("system", &[(1, 40.0), (2, 30.0), (3, 20.0)], 3);
+    let old = store.dead("aaa-old", 10.0 * DAY, 4096);
+    let mark = store.root.join("velocity-hold/disk-writers");
+    let mut guard = store.guard(store.config_keeping("100%", "0%", &writer_holds(&mark)));
+    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| {
+        kept(store).is_some()
+    });
+    hold_begins(&store);
+    let (mut ours, theirs) = UnixStream::pair().unwrap();
+    let asked = (
+        store.root.join("store"),
+        Band::Filling,
+        Responder::new(theirs),
+    );
+    asking.send(asked).unwrap();
+    guard.step(&tick(), &CALM).unwrap();
+    let mut reply = String::new();
+    ours.read_to_string(&mut reply).unwrap();
+    let row = last_pass(&store, "collect");
+    assert_eq!(
+        (store.expired().len(), old.exists(), row["end"].as_str()),
+        (1, true, Some("stopped")),
+        "the collect didn't give way between its expiry and its first batch: {row}"
+    );
+    assert!(
+        reply.contains(disk_guard::pass::WAITING),
+        "a collect that gave way and took no garbage was answered as having taken it: {reply}"
+    );
 }
 
 #[test]

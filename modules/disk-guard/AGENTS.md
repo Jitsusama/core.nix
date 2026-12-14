@@ -620,7 +620,11 @@ or launchd, and [`home.nix`][2] the account's.
   made, since a step saves as it ends and a guard restarted in a
   pass would take its own thaw for one made by hand.
   An ended tree's pass that gave way leaves what it hadn't taken to
-  upkeep's next survey.
+  upkeep's next survey. The garbage's own pass that gave way judged
+  none of what it left, so it is due again and rests none; an
+  account's collect that gave way and took no garbage answers
+  waiting, as one a standing hold keeps from starting does, since
+  its asker reads any other answer as the garbage taken.
   `src/giving_way.rs` holds it.
   A guard measures its disks through one function it holds, the
   kernel's count unless `Guard::measure_with` hands it another: every

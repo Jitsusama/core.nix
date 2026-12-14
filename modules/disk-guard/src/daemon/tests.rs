@@ -38,6 +38,7 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     let some = ["/nix/store/a".to_owned()];
     let unrested = Deletes::default();
     let ask = Why::Collect;
+    let (rested, unrested, little) = ((rested, false), (unrested, false), (little, false));
     for end in &short {
         assert!(ends_waiting(end, ask, rested, &none), "{end:?}");
         assert!(!ends_waiting(end, ask, rested, &some), "took: {end:?}");
@@ -49,6 +50,21 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     }
     let reached = ends_waiting(&End::Reached, ask, rested, &none);
     assert!(!reached, "an ask that reached its room waits");
+    // What a pass gave way to ends, as a rest does, and its asker reads
+    // any answer but waiting as its garbage taken.
+    let gave_way = (unrested.0, true);
+    assert!(
+        ends_waiting(&End::Stopped, ask, gave_way, &none),
+        "an ask whose pass gave way and took none was answered as taken"
+    );
+    assert!(
+        !ends_waiting(&End::Stopped, ask, gave_way, &some),
+        "an ask whose pass took some before it gave way waits"
+    );
+    assert!(
+        !ends_waiting(&End::Stopped, Why::Garbage, gave_way, &none),
+        "the guard's own pass that gave way was answered as an ask is"
+    );
 }
 
 #[test]

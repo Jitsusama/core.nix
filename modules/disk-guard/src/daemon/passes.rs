@@ -477,7 +477,8 @@ impl Guard {
             let uncounted = self.spared(device, &end, &scan);
             scan.take_relisting();
             if decision == Decision::Collect {
-                self.rest_collect(tick.wall + self.stepped.elapsed().as_secs_f64(), &offered);
+                let now = tick.wall + self.stepped.elapsed().as_secs_f64();
+                self.rest_collect(now, &offered, end == End::Stopped);
             }
             self.note_reached_short(device, decision, &end);
             let Decision::Reach(band) = decision else {
@@ -674,7 +675,12 @@ impl Guard {
         let held = reclaim.inner.take_held();
         let collected = reclaim.inner.inner.take_collected();
         let given_up = collected.given_up.clone();
-        let answer = self.after_deletes(tick, (device, measured, why), collected, &report.end);
+        // Of a pass that ended for it: one that finishes only rested no
+        // more, whatever stop cut it.
+        let gave_way =
+            (giving.ends_for().filter(|_| report.end == End::Stopped)).map(|way| way.to());
+        let ended = (&report.end, gave_way.is_some());
+        let answer = self.after_deletes(tick, (device, measured, why), collected, ended);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
@@ -691,10 +697,6 @@ impl Guard {
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.
-        // Of a pass that ended for it: one that finishes only rested no
-        // more, whatever stop cut it.
-        let gave_way =
-            (giving.ends_for().filter(|_| report.end == End::Stopped)).map(|way| way.to());
         let beside = Beside {
             at: tick.wall,
             end: end.clone(),

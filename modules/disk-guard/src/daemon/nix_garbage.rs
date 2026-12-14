@@ -249,8 +249,15 @@ impl Guard {
     }
 
     /// Rests the garbage's own passes once one left every path it was
-    /// offered, and ends the rest once one takes some.
-    pub(super) fn rest_collect(&mut self, now: f64, offered: &[String]) {
+    /// offered, and ends the rest once one takes some. One cut short, as
+    /// for a hold begun beside it, judged none of what it left: it is
+    /// due again and rests none, where nothing brought it back before
+    /// the next listing.
+    pub(super) fn rest_collect(&mut self, now: f64, offered: &[String], cut: bool) {
+        if cut {
+            self.collect = true;
+            return;
+        }
         let left: BTreeSet<String> = offered
             .iter()
             .filter(|path| Path::new(path).symlink_metadata().is_ok())
