@@ -13,7 +13,7 @@ use super::super::reads::{client_with, worker_machine};
 use super::super::stands::records;
 use super::{booked, of_no_asker, told, vouched};
 use crate::node::Shared;
-use crate::node::ended::seats;
+use crate::node::ended::sessions_held;
 use crate::node::worker::Holdings;
 use crate::store::memory::Memory;
 
@@ -23,7 +23,7 @@ use crate::store::memory::Memory;
 fn unseated(dir: &std::path::Path) -> Shared<Memory> {
     let mut session = worker_machine(dir, Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
-    session.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     session
 }
 
@@ -40,7 +40,7 @@ fn minted(at: jiff::Timestamp, mark: u8) -> String {
 fn looked(machine: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
     let command = ["pi".to_owned()];
     let found: Vec<_> = (found.iter())
-        .map(|&(session, hosted)| seats::Found {
+        .map(|&(session, hosted)| sessions_held::Found {
             session,
             hold: "5e551011",
             hosted,
@@ -48,18 +48,18 @@ fn looked(machine: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp)
             spoke: None,
         })
         .collect();
-    let hold = seats::Hold {
+    let hold = sessions_held::Hold {
         id: "5e551011",
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
     machine
-        .seats
+        .in_holds
         .look(&found, &[hold], &[], at)
         .expect("a look");
     for one in found {
         assert!(
-            machine.seats.sits(one.session, "5e551011"),
+            machine.in_holds.sits(one.session, "5e551011"),
             "{} sits in the hold",
             one.session
         );
@@ -124,7 +124,7 @@ async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
     let mut line = vouched();
     line["unattended"] = json!(true);
     booked(&session, line, "skiff", "5e551011");
-    session.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
     looked(&session, &[(&its, false)], first);
@@ -243,7 +243,7 @@ fn looked_across(
     let commands = commands.map(|command| command.iter().map(|&word| word.to_owned()).collect());
     let commands: [Vec<String>; 2] = commands;
     let found: Vec<_> = (found.iter())
-        .map(|&(session, hold, hosted)| seats::Found {
+        .map(|&(session, hold, hosted)| sessions_held::Found {
             session,
             hold,
             hosted,
@@ -251,16 +251,20 @@ fn looked_across(
             spoke: None,
         })
         .collect();
-    let holds =
-        [("5e551011", &commands[0]), ("b0b0d1ce", &commands[1])].map(|(id, command)| seats::Hold {
+    let holds = [("5e551011", &commands[0]), ("b0b0d1ce", &commands[1])].map(|(id, command)| {
+        sessions_held::Hold {
             id,
             command,
             since: "2026-12-09T00:00:00Z",
-        });
-    machine.seats.look(&found, &holds, &[], at).expect("a look");
+        }
+    });
+    machine
+        .in_holds
+        .look(&found, &holds, &[], at)
+        .expect("a look");
     for one in found {
         assert!(
-            machine.seats.sits(one.session, one.hold),
+            machine.in_holds.sits(one.session, one.hold),
             "{} sits in {}",
             one.session,
             one.hold
@@ -442,7 +446,7 @@ async fn a_session_held_alone_where_no_session_stood_is_its_holds_own_at_any_loo
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = unseated(dir.path());
     looked(&session, &[], first);
-    assert_eq!(session.seats.first_of("5e551011"), None, "no seat yet");
+    assert_eq!(session.in_holds.first_of("5e551011"), None, "no seat yet");
     looked(&session, &[(&made, false)], next);
     let after = told_once_named(&session, &made).await;
     still_told(&session, &after, "seated alone at the hold's second look");
@@ -502,7 +506,7 @@ async fn a_session_held_after_two_taken_at_one_look_is_not_that_holds_own() {
     looked(&session, &[(&pair[0], false), (&pair[1], false)], first);
     let all = [(&*pair[0], false), (&*pair[1], false), (&*third, false)];
     looked(&session, &all, next);
-    assert_eq!(session.seats.first_of("5e551011"), None, "no first seat");
+    assert_eq!(session.in_holds.first_of("5e551011"), None, "no first seat");
     assert!(marks_its_hold(&session, &third).await);
 }
 
@@ -563,24 +567,24 @@ async fn a_session_present_and_never_held_marks_a_hold_whose_command_names_none(
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = unseated(dir.path());
     let command = ["pi".to_owned()];
-    let found = seats::Found {
+    let found = sessions_held::Found {
         session: &old,
         hold: "5e551011",
         hosted: false,
         left: false,
         spoke: None,
     };
-    let hold = seats::Hold {
+    let hold = sessions_held::Hold {
         id: "5e551011",
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
     machine
-        .seats
+        .in_holds
         .look(&[found], &[hold], &[], first)
         .expect("a look");
     assert!(
-        !machine.seats.sits(&old, "5e551011"),
+        !machine.in_holds.sits(&old, "5e551011"),
         "present, and no seat"
     );
     assert!(
@@ -606,10 +610,14 @@ async fn a_holds_first_session_is_its_own_for_the_node_started_after_the_one_tha
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut session = unseated(dir.path());
         let file = dir.path().join("seats");
-        session.seats = Arc::new(seats::Seats::keeping_in(Some(file.clone()), false));
+        session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(
+            Some(file.clone()),
+            false,
+        ));
         looked(&session, &[(&its, false)], first);
-        session.seats = Arc::new(seats::Seats::kept_in(file).expect("the seats are read"));
-        assert!(session.seats.sits(&its, "5e551011"), "the seat is kept");
+        session.in_holds =
+            Arc::new(sessions_held::SessionsHeld::kept_in(file).expect("the seats are read"));
+        assert!(session.in_holds.sits(&its, "5e551011"), "the seat is kept");
         looked(&session, &[(&its, false), (&later, false)], next);
         if own {
             let after = told_once_named(&session, &its).await;
