@@ -24,14 +24,49 @@ import {
 } from "../support/sealed-trees.ts";
 
 describe("a quest's tree given back with `tree-release`", () => {
-	it("is not said to have ended, nor given a way to say anything, while the quest is live", async () => {
-		const { asked, path, act } = await questWithTrees();
+	it("is not said to have ended while the quest is live, and what its provider said is in the answer and the Journey", async () => {
+		const { asked, path, act, journey } = await questWithTrees((input) =>
+			input.say?.(KEPT),
+		);
+		const sentence = `Pruning the tree at ${path}: ${KEPT}.`;
 
-		succeeded(await act({ action: "tree-release", cwd: path }));
+		const released = succeeded(
+			await act({ action: "tree-release", cwd: path }),
+		);
 
-		expect(asked.map((input) => [input.path, input.ended, input.say])).toEqual([
-			[path, undefined, undefined],
+		expect(asked.map((input) => [input.path, input.ended])).toEqual([
+			[path, undefined],
 		]);
+		expect(released.message).toContain(sentence);
+		expect(times(journey(), sentence), "times the Journey says it").toBe(1);
+	});
+
+	it("is told to try again, and that force is the session's own to pass, where its provider refuses a live quest's tree", async () => {
+		const { path, act } = await questWithTrees(() => {
+			throw new Error("It holds work.");
+		});
+
+		const blocked = refused(await act({ action: "tree-release", cwd: path }));
+
+		expect(blocked.guidance).toContain(
+			"Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge, with no word from the person.",
+		);
+	});
+
+	it("is not offered force, nor sent to the person, where its provider refuses a forced release", async () => {
+		const { path, act } = await questWithTrees(() => {
+			throw new Error("It changed as it was kept.");
+		});
+
+		const blocked = refused(
+			await act({ action: "tree-release", cwd: path, force: true }),
+		);
+
+		expect(blocked.guidance).toContain(
+			"Tree release blocked, forced as it was: It changed as it was kept. Mend what it names and release the tree again.",
+		);
+		expect(blocked.guidance).not.toContain("pass force:true");
+		expect(blocked.guidance).not.toContain("the person");
 	});
 
 	/** A sealed quest whose one tree its sealing left standing, for a session attached within it since detached. */
@@ -97,7 +132,7 @@ describe("a quest's tree given back with `tree-release`", () => {
 		const blocked = refused(await act({ action: "tree-release", cwd: path }));
 
 		expect(blocked.guidance).toContain(
-			`Tree release blocked: It holds work. Resolve the conflict and retry, or pass force:true after confirming with the person. Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: another live quest, ${other.questId}, tracks the tree.`,
+			`Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge, with no word from the person. Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: another live quest, ${other.questId}, tracks the tree.`,
 		);
 		expect(askedOf, "the trees the machine was asked of").toEqual([]);
 	});
@@ -125,7 +160,7 @@ describe("a quest's tree given back with `tree-release`", () => {
 		succeeded(await act({ action: "tree-release", cwd: path }));
 
 		expect(asked.map((input) => [input.ended, input.say])).toEqual([
-			[undefined, undefined],
+			[undefined, expect.any(Function)],
 		]);
 	});
 
@@ -154,14 +189,19 @@ describe("a quest's tree given back with `tree-release`", () => {
 		expect(dropped.message).toContain(`Pruning the tree at ${path}: ${KEPT}.`);
 	});
 
-	it("is not said to have ended beside force, though its quest is sealed", async () => {
-		const { asked, path, act } = await sealedWithATreeLeft();
-
-		succeeded(await act({ action: "tree-release", cwd: path, force: true }));
-
-		expect(asked.map((input) => [input.ended, input.say, input.force])).toEqual(
-			[[undefined, undefined, true]],
+	it("is not said to have ended beside force, though its quest is sealed, and what its provider said is in the answer", async () => {
+		const { asked, path, act } = await sealedWithATreeLeft((input) =>
+			input.say?.(KEPT),
 		);
+
+		const released = succeeded(
+			await act({ action: "tree-release", cwd: path, force: true }),
+		);
+
+		expect(asked.map((input) => [input.ended, input.force])).toEqual([
+			[undefined, true],
+		]);
+		expect(released.message).toContain(`Pruning the tree at ${path}: ${KEPT}.`);
 	});
 });
 
