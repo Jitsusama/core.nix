@@ -151,7 +151,10 @@ Scope {
             actMade: (key, act, row) => places.own(one, key, act, row)
             maker: places.maker
             drawn: places.maker.launcherOpen
-            onHeard: places.moved += 1
+            onHeard: {
+                places.doorNamed(one);
+                places.moved += 1;
+            }
             onSearched: words => places.answered(one, words)
             onLeftUnanswered: places.maker.leftUnanswered()
         }
@@ -221,6 +224,10 @@ Scope {
         const door = Object.assign({}, row, {
             lands: true,
             stays: true,
+            // Gathered at home, it still says how it stands, which leads what home
+            // says at a found row's right as whom a row belongs to does: the old
+            // tree's cell said it there, and a cell is found there by this alone.
+            belongs: row.side ?? "",
             run: () => places.through(row, cells.place, false)
         }, answers === null ? {} : { returns: answers },
         cells.drawerNamed(served) === "" ? {} : {
@@ -433,7 +440,7 @@ Scope {
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
         if (how !== "door")
-            return stood(ready.thing(row, key, cell), row);
+            return stood(ready.thing(row, key, ending(first, cell)), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
@@ -450,6 +457,17 @@ Scope {
             door.returns = returned(ready, row, key, to, cell.operands);
         return door;
     }
+    // What a row's Return ends is its act's to ask for, as on the act's own row: whether a
+    // Return ends something is read from the act a row returns, never from a row holding
+    // verbs (Catalogue.js's endsSomething). So a session to reopen whose folder is gone,
+    // which Return forgets, writes :forget for a second Return to run, rather than
+    // forgetting at the first.
+    function ending(first, fields) {
+        const ends = first !== null && typeof fields.operands === "function"
+            && (Words.ending(first.key).ends ?? "") !== "";
+        return ends ? Object.assign({}, fields, { returns: fields.operands()[0] }) : fields;
+    }
+
     // A row that steps to a page names no acts on its drawer: the page holds each as a row
     // (the seam's "Where Today's Acts Go"), and the launcher names a row's verbs there
     // where its drawer gives none, which for a cell are its page's rows.
@@ -602,25 +620,40 @@ Scope {
     // The rows a walk from outside takes to the page of the cell at `address`: Cells, then
     // its page, offered there as a door's is and keyed as every row of the cell is, so the
     // walk finds it whether or not Cells lists the cell. No row of it is served to make it
-    // of, so it says `name` until its page's rows come. None where the daemon serves no
-    // Cells.
+    // of, so it says `name` until its page's head is read (doorNamed). None where the
+    // daemon serves no Cells.
     function cellWalk(address, name) {
         const under = partRow("cells");
         if (under === null)
             return [];
+        const to = `cell/${address}`;
         const page = maker.thing(Object.assign({
             key: `${cellKeyed}${address}`,
             thing: true,
-            name: name,
+            name: headName(watched[to] ?? null) || name,
             verb: "more",
             glyph: Theme.glyph.agent,
             hue: "program",
             stays: true
-        }, stepping(`cell/${address}`)));
+        }, stepping(to)));
         doors.cells = page;
         walked.cells = true;
         moved += 1;
         return [under, page];
+    }
+
+    // A page walked to from outside is named as its head serves it once that's read, as
+    // the page of a row found is, so the daemon says what it's called, never the walk.
+    function doorNamed(ready) {
+        const door = doors.cells;
+        const name = headName(ready);
+        if (door && door.watches === ready.place && name !== "" && door.name !== name)
+            doors.cells = Object.assign({}, door, { name: name });
+    }
+
+    // What a place watched is called in the head it was served, "" before one is read.
+    function headName(ready) {
+        return String(ready?.held[`head:${ready.place}`]?.head?.name ?? "");
     }
 
     // A door is another thing's page, met in a place that is some thing's: it is followed

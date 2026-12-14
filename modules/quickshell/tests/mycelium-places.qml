@@ -499,6 +499,9 @@ ShellRoot {
             [wreck.lands, wreck.watches, wreck.returns === undefined,
                 named(found.rows, "Reef Survey").returns?.key],
             [true, "cell/WRCK01", true, "verb:agent:switch"]);
+        const survey = named(found.rows, "Reef Survey");
+        Expect.same("found, it carries how it stands, which home leads a found row's right with",
+            [survey.belongs, survey.belongs.startsWith("moving")], [survey.side, true]);
         Expect.expect("found again, it is the row it was",
             named(places.search("reef").rows, "Reef Wreck") === wreck, "another");
         Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
@@ -586,6 +589,14 @@ ShellRoot {
         theLauncher.held = into;
         Expect.expect("and no more once the page was held and is left", !offered(),
             names(places.rowsOf("cells")));
+        // The walk's name is what the shell had to hand; the page's head is the daemon's.
+        places.cellWalk("WRCK01", "Reef Wreck");
+        places.doorNamed({ place: "cell/WRCK01",
+            held: { "head:cell/WRCK01": { head: { name: "The Wreck" } } } });
+        Expect.same("a page walked to takes the name its head serves once that's read",
+            names(places.rowsOf("cells")).slice(-1), ["The Wreck"]);
+        Expect.same("and one whose head was read already says it from the start",
+            places.cellWalk("TIDE01", "A Name the Walk Had")[1].name, "Tide Tables");
     }
 
     // Health: each check steps where its trouble is, to a place of the

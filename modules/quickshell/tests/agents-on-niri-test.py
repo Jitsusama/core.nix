@@ -547,6 +547,23 @@ def test_a_listening_cells_return_goes_to_it_and_its_page_holds_every_act_talk_a
     assert "Listening Quest" not in shell.showing()["footer"], shell.showing()
 
 
+def test_a_cell_found_at_home_says_how_it_stands_as_it_does_in_agents(shell: Shell) -> None:
+    """A cell found at home says how it stands at its right, as its row in Agents does.
+
+    Home gives a found row's right to whom it belongs to and how many more its place found,
+    which left a cell saying nothing of itself there, where the old tree's session said how it
+    stood (nothing he could read before is lost, B3QV1X's rule): what its row says leads.
+    """
+    stands = found(shell, "listening quest", "Listening Quest")["side"]
+    assert stands != "", shell.showing()["selected"]
+    shell.close_launcher()
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("listening quest", selecting="Listening Quest")
+    shell.launcher_until(lambda shown: shown["selected"]["side"] == stands)
+    shell.close_launcher()
+
+
 def opened_before() -> list[str]:
     """Give the links the check's stand-in for xdg-open has been asked to open, a line each."""
     return OPENED.read_text().splitlines() if OPENED.exists() else []
@@ -1971,18 +1988,26 @@ def test_a_session_whose_folder_is_gone_says_so_before_return_and_is_forgotten(
     shell.down_to("Given Back")
     row = shell.showing()["selected"]
     assert (row["side"], row["hue"]) == ("~/trees/given-back is gone", "alert"), row
-    # It holds no Reopen: its Return forgets it.
-    assert row["told"][:1] == ["\u21b5 forget"], row
-    # Forgetting ends what's offered, so Return from the find only lands on it, and the
-    # next writes :forget, which runs at once on a session whose folder has gone, since it
-    # couldn't be reopened anyway.
+    # It holds no Reopen: its Return forgets it, which ends what's offered, so the foot
+    # says the line Return writes rather than an act it does.
+    assert row["told"][:1] == ["\u21b5 :forget"], row
     shell.normal()
     shell.send_key("ret")
     shell.launcher_until(
         lambda shown: (shown["command"] or {}).get("line") == "forget" and not shown["linedFresh"]
     )
+    # The line run asks first, as the daemon serves Forget It on any of them, and Return
+    # says yes.
+    with shell.told("ask ready"):
+        shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["takesAnswer"])
+    assert shell.showing()["question"] == "Forget Given Back?", shell.showing()
     shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
+    # The daemon forgets it and says its row gone, which stands dimmed where it left
+    # until the place is left, so the rows under the cursor don't move.
+    given = "row:lens/standing/ended:reopen:01b3-given"
+    shell.launcher_until(lambda shown: gone_from(shown, given))
+    shell.close_launcher()
     # Forgotten, it's no longer offered, and the harness's record is as it wrote it.
     into_ended(shell)
     shell.launcher_until(lambda shown: "Given Back" not in shown["rows"])
@@ -2104,8 +2129,8 @@ def test_an_answered_talk_is_counted_at_home_until_joel_reads_it_in_its_drawer(
         # Backspace below, for as long as the test takes to type the letter again.
         opened(shell)
         shell.type_in("listening questx")
-        # The answer says when it came after it, as a landing does.
-        answered = f"{answer} \u00b7 Wed 11 Nov, 21:01"
+        # The answer says when it came after it, a moment as every place's row words one.
+        answered = f"{answer} \u00b7 11 Nov 21:01"
 
         def answering(shown: Json) -> bool:
             drawer = cast("Json", shown["drawer"] or {})
@@ -3532,41 +3557,41 @@ def test_ended_holds_a_session_closed_this_boot_after_those_to_reopen(shell: She
     assert rows.index("Harbour") < rows.index("Closed Quest"), rows
     shell.down_to("Closed Quest")
     row = shell.showing()["selected"]
-    assert (row["is"], row["side"]) == ("cell:CLOSED", "ended"), row
+    # Its side says it ended and, once that was a while ago, when.
+    assert (row["is"], row["side"].split(" \u00b7 ")[0]) == ("cell:CLOSED", "ended"), row
     assert (row["verb"], row["told"][:1]) == ("reopen", ["\u21b5 reopen"]), row
     shell.launcher_until(rested_on("Closed Quest"))
 
 
-def drawers_in(shell: Shell, path: str) -> dict[str, Json]:
-    """Give each row a place lists by its name, with the drawer it shows, as the shell says."""
-    asked = f"qs -p {shell.folder} ipc call -- launcher drawers {shlex.quote(path)}"
-    rows = cast("list[Json]", json.loads(shell.as_account(asked)).get("rows", []))
-    return {str(row.get("name")): cast("Json", row.get("drawer") or {}) for row in rows}
-
-
 def test_each_of_agents_places_says_what_it_holds_in_a_drawer(shell: Shell) -> None:
-    """Networks, Machines, Landed and the rest each have a drawer saying what they hold.
+    """Cells, Landed and Start New Work each have a drawer saying what they hold.
 
     Every row has a drawer giving a little more than its line (Joel, 2026-11-11 22:00), a
-    place's saying what it holds even while it holds nothing, as Windows' does. Each part's
-    is the daemon's, served by the name its row gives; Cells' is asked apart, so it's read
-    where it's drawn, under a cursor a key put back on it. AI Spend's says what the spend
-    watch reads, which nothing here runs, so spend-served.qml beside this holds its case.
+    place's saying what it holds even while it holds nothing, as Windows' does. A part the
+    daemon serves has one only while it has more to say than its row does (B3QV1X's
+    ruling, 2026-12-14), which here is Cells while a cell needs him: it names who. It's
+    served apart from its row and watched only while the cursor is beside it, since its
+    counts move on every read, so it's read where it's drawn, under a cursor a key put on
+    it. AI Spend's says what the spend watch reads, which nothing here runs, so
+    spend-served.qml beside this holds its case.
     """
-    opened(shell)
-    places = ("Networks", "Machines", "Footprint", "Health", "Landed", "Start New Work")
-    drawers = drawers_in(shell, "\u203aagents")
-    bare = [
-        name
-        for name in places
-        if not (drawers.get(name, {}).get("body") or drawers.get(name, {}).get("facts"))
-    ]
-    assert bare == [], {name: drawers.get(name) for name in bare}
-    shell.normal()
-    shell.send_chars("jk")
-    shell.launcher_until(rested_on("Cells"))
-    assert shell.showing()["drawer"]["facts"], shell.showing()["drawer"]
-    shell.on_find()
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    lay("ASKING", "Asking Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        opened(shell)
+        shell.normal()
+        for name in ("Landed", "Start New Work"):
+            shell.down_to(name)
+            shell.launcher_until(rested_on(name))
+            shell.launcher_until(
+                lambda shown: bool(shown["drawer"].get("body") or shown["drawer"].get("facts"))
+            )
+        shell.down_to("Cells")
+        shell.launcher_until(rested_on("Cells"))
+        shell.launcher_until(lambda shown: "Asking Quest" in shown["drawer"]["facts"])
+        shell.on_find()
+    finally:
+        (PRESENCE / "asking.json").unlink(missing_ok=True)
 
 
 def guard_holds(status: Path, holder: Json) -> None:
