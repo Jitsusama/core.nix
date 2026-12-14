@@ -98,8 +98,9 @@ let
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
   walkRefusals = import ./walk-refusals.nix { inherit lib walkRead; };
   # The margin's animals' drawings by name, each list in the order names
-  # sort: the cat's poses, the puppy's and the yarn's, said once for the
-  # check that each shares one meaning and the one that each is drawn.
+  # sort: the cat's poses, the puppy's, the yarn's and the string's, said
+  # once for the check that each shares one meaning and the one that each
+  # is drawn.
   catPoses = [
     "batting"
     "battingLeft"
@@ -111,8 +112,16 @@ let
     "leaning"
     "leaningLeft"
     "leaping"
+    "licking"
     "lookingAbout"
+    "lookingOut"
     "pouncing"
+    "runningA"
+    "runningB"
+    "runningC"
+    "runningD"
+    "scratchingA"
+    "scratchingB"
     "scruffed"
     "sitting"
     "stretching"
@@ -122,9 +131,13 @@ let
     "walkingB"
     "walkingC"
     "walkingD"
+    "washing"
+    "yawning"
   ];
   puppyPoses = [
     "puppyBowing"
+    "puppyCarrying"
+    "puppyPawsUp"
     "puppySitting"
     "puppyWalkingA"
     "puppyWalkingB"
@@ -135,6 +148,11 @@ let
     "yarn"
     "yarnRollingA"
     "yarnRollingB"
+  ];
+  stringDrawings = [
+    "string"
+    "stringWigglingA"
+    "stringWigglingB"
   ];
 
 in
@@ -167,6 +185,7 @@ in
           "temperature"
         ]
         yarnDrawings
+        stringDrawings
       ];
       sharing = lib.filter (names: lib.length names > 1) (
         lib.attrValues (lib.groupBy (name: glyphs.${name}.glyph) (lib.attrNames glyphs))
@@ -222,7 +241,9 @@ in
       ];
       stands = name: if lib.elem name inType then level else grounded;
       crooked = lib.attrNames (lib.filterAttrs (name: mark: !stands name mark.pixels) drawn);
-      missing = lib.filter (name: !(drawn ? ${name})) (inType ++ catPoses ++ puppyPoses ++ yarnDrawings);
+      missing = lib.filter (name: !(drawn ? ${name})) (
+        inType ++ catPoses ++ puppyPoses ++ yarnDrawings ++ stringDrawings
+      );
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in
     holds "every-pixel-mark-stands-level" "Pixel marks must stand level or on their ground: ${said}." (

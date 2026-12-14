@@ -70,9 +70,11 @@ function sits(at) {
 }
 
 // How long the keys rest on another column before it sets off for it, in
-// ms, so tapping h and l along the columns never sets it walking (VKCF3Z's
-// spec: "When you rest on a column for two seconds, it trots over").
-const RESTS = 2000;
+// ms, so tapping h and l along the columns never sets it walking, and it's
+// after the window he stops on at once (Joel, 2026-12-14: "definitely
+// chasing after whichever window is active when switching"). It was two
+// seconds; its module's setting (home.nix's rests) says another.
+const RESTS = 300;
 
 // How long the keys' column may be nowhere before it goes too, in ms: longer
 // than niri takes between two events of one move, short of a glance.

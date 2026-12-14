@@ -16,6 +16,7 @@ import QtQuick
 import KeyTimes
 import "MarginCat.js" as MarginCat
 import "MarginCatCarried.js" as Carried
+import "MarginCatChases.js" as Chases
 import "MarginCatFloats.js" as Floats
 import "MarginCatGames.js" as Games
 import "MarginCatPaths.js" as Paths
@@ -379,7 +380,7 @@ PanelWindow {
     // window grown, shrunk or moved up or down under it, on its way
     // there from where it is, as it is where its seat moved a pixel on
     // the way there; and over another, where it is or on to where its
-    // walk was going, until the keys rest there two seconds, never
+    // walk was going, until the keys rest there a moment (rests), never
     // put anywhere it didn't get to (WCJQSG 2bd7c7c6). niri says the
     // layout again for any window's change, a title's too, so the same
     // seat neither sets a walk off again nor restarts its rest.
@@ -868,6 +869,9 @@ PanelWindow {
             pause: 150 + Math.random() * 300,
             slowdown: Theme.motion.slowdown,
             hurried,
+            // After the keys it runs a long level way (MarginCatRuns.js);
+            // a scene's stroll, a wander or its walk back, ambles.
+            runs: !handsBack,
             height: modelData.height,
             cols: Paths.columns(tiles, 0),
             before: heard.before ? Paths.columns(heard.before, 0) : null,
@@ -1340,15 +1344,15 @@ PanelWindow {
             Report.say(`turned cat ${named} ${JSON.stringify({ kind, why })}`);
     }
 
-    // A play that moves it (MarginCatGames.js), or the puppy's visit
-    // (MarginCatPuppy.js), `asked` by the scene, its kind and how long it
-    // thinks, from where it sits: run on the walker as a walk is, its seat
-    // for the walk back where it lands.
+    // A play that moves it (MarginCatChases.js, which hands MarginCatGames.js
+    // its own), or the puppy's visit (MarginCatPuppy.js), `asked` by the
+    // scene, its kind and how long it thinks, from where it sits: run on
+    // the walker as a walk is, its seat for the walk back where it lands.
     function play(asked: var): void {
         if (asked === null || holding || carry !== null)
             return;
         const playing = asked.kind === "puppy" ? Puppy.visit(playsFrom(asked.pause))
-            : Games.play(asked.kind, playsFrom(asked.pause));
+            : Chases.play(asked.kind, playsFrom(asked.pause));
         if (playing === null) {
             turnedDown(asked.kind, "no room");
             return;
@@ -1581,7 +1585,7 @@ PanelWindow {
     // check that waits on niri's scroll, never on time, holds that.
     Timer {
         id: seatsSoon
-        interval: window.scene.restsHeld ? 2147483647 : MarginCat.RESTS
+        interval: window.scene.restsHeld ? 2147483647 : window.keysRest
         onTriggered: {
             if (window.wanted !== window.sat || window.carriedTo === null)
                 return;
@@ -1691,13 +1695,15 @@ PanelWindow {
     }
 
     // Until the keys rest on the column, so a tap along them never
-    // sets it walking.
+    // sets it walking: as long as its settings say, MarginCat.js's RESTS
+    // where they don't.
+    readonly property int keysRest: window.scene.settings.rests ?? MarginCat.RESTS
     Timer {
         id: resting
         // Held by a test (MarginCat.qml's holdRests) at the longest a
         // Timer waits; Qt starts a running Timer again as its interval
         // changes, so let go, the rest runs whole from then.
-        interval: window.scene.restsHeld ? 2147483647 : MarginCat.RESTS
+        interval: window.scene.restsHeld ? 2147483647 : window.keysRest
         onTriggered: {
             window.fromRest = true;
             window.walkFrom(false, null);
