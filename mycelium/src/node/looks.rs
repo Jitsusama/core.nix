@@ -53,7 +53,13 @@ const AT_ONCE: usize = 8;
 /// enough that whoever asked is still there to read why. Longer
 /// under test, where a machine kept busy by the tests beside it
 /// must fail no look that would answer.
-const ANSWERS_WITHIN: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 10 });
+const ANSWERS_WITHIN: Duration = answers_within(cfg!(test));
+
+/// What [`ANSWERS_WITHIN`] is in a build that is `tested`, and in
+/// one that isn't, which is the one a node runs.
+const fn answers_within(tested: bool) -> Duration {
+    Duration::from_secs(if tested { 120 } else { 10 })
+}
 
 /// How often at most the machine's processes are looked through for the
 /// fences its sessions show, as their presences change: each look reads
@@ -148,6 +154,32 @@ fn untold(what: &str, why: impl std::fmt::Display) -> String {
     format!("{what} couldn't be told: {why}")
 }
 
+/// How a look waited `within` for was left, as the log says it.
+fn gave_none(within: Duration) -> String {
+    format!("gave no answer within {} s", within.as_secs())
+}
+
+/// Why an ask's own look, one of those `machine` takes, is waited
+/// for no longer, having been waited `within` for.
+fn unanswered(machine: &str, within: Duration) -> String {
+    format!(
+        "the look {machine} takes at its sessions' processes {} and is waited for no longer",
+        gave_none(within)
+    )
+}
+
+/// Why an ask's look was never begun on `machine`, though places
+/// may come free: none came to it in the `within` it waited,
+/// whether no look answered or each place a look gave back went to
+/// an ask ahead.
+fn none_free(machine: &str, within: Duration) -> String {
+    format!(
+        "{machine} had {AT_ONCE} looks at its sessions' processes out, its most at once, and \
+         no place among them came to this ask within {} s",
+        within.as_secs()
+    )
+}
+
 /// What `kept` holds, whatever a thread that held it did.
 fn locked(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
     kept.lock().unwrap_or_else(PoisonError::into_inner)
@@ -222,7 +254,8 @@ impl Looks {
         let place = Arc::clone(&self.places).acquire_owned();
         let Ok(place) = tokio::time::timeout_at(by, place).await else {
             self.turned_away();
-            return Err(Refused::Node(untold(what, self.none_free())));
+            let why = none_free(&self.machine, ANSWERS_WITHIN);
+            return Err(Refused::Node(untold(what, why)));
         };
         let id = self.begun(what);
         let place = Place {
@@ -242,7 +275,10 @@ impl Looks {
         match tokio::time::timeout_at(by, looking).await {
             Ok(Ok(answered)) => answered.map_err(Refused::Look),
             Ok(Err(ended)) => Err(Refused::Look(untold(what, ended))),
-            Err(_) => Err(Refused::Node(untold(what, self.unanswered()))),
+            Err(_) => {
+                let why = unanswered(&self.machine, ANSWERS_WITHIN);
+                Err(Refused::Node(untold(what, why)))
+            }
         }
     }
 
@@ -310,7 +346,7 @@ impl Looks {
         let what = out.what.clone();
         if !kept.said {
             let how = if past {
-                format!("gave no answer within {} s", ANSWERS_WITHIN.as_secs())
+                gave_none(ANSWERS_WITHIN)
             } else {
                 "had not answered when its ask was let go".to_owned()
             };
@@ -327,28 +363,6 @@ impl Looks {
                  processes: an ask that needs one is refused at once until one answers"
             );
         }
-    }
-
-    /// Why an ask's own look is waited for no longer.
-    fn unanswered(&self) -> String {
-        format!(
-            "the look {} takes at its sessions' processes gave no answer within {} s and is \
-             waited for no longer",
-            self.machine,
-            ANSWERS_WITHIN.as_secs()
-        )
-    }
-
-    /// Why an ask's look was never begun, though places may come
-    /// free: none came to it, the bound long, whether no look
-    /// answered or each place a look gave back went to an ask ahead.
-    fn none_free(&self) -> String {
-        format!(
-            "{} had {AT_ONCE} looks at its sessions' processes out, its most at once, and no \
-             place among them came to this ask within {} s",
-            self.machine,
-            ANSWERS_WITHIN.as_secs()
-        )
     }
 
     /// Counts an ask turned away as no place came to it, and tells
