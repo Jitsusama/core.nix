@@ -348,6 +348,12 @@
 # files and way of stopping prove (what its lines say is proven with no
 # machine, in modules/memory/checks.nix): VM tests' lines rose by 176, to
 # the 48823 counted with it.
+# The same day the count of a disk's bytes that no file reads brought the
+# disk account's VM test a case for what only a real Btrfs says: the run a
+# page rewritten in place leaves kept, and the share a compressed run's
+# page leaves (what a class and the disk sum of them, and the words said,
+# are proven with no machine, in modules/disk-guard/tests/guard): VM
+# tests' lines rose by 32, to the 48855 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -364,7 +370,7 @@
   held = {
     duplicated-lines = 37778;
     suppressions = 671;
-    vm-test-lines = 48823;
+    vm-test-lines = 48855;
   };
   setOn = {
     duplicated-lines = "2026-12-13";

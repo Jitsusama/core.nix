@@ -1318,7 +1318,11 @@ it keeps what it carried but marks each `unreachableSince` the drop, in
 milliseconds since the epoch, since a dropped link says nothing of
 whether those sessions still run; what a link killed outright left is
 marked by the node as it starts and stops, since that machine was last
-linked. Each mark also says, as `unreachableSeen`, when this run of the
+linked, or since the sweep's own clock where that link reads from the
+clock to under a minute ahead of it, as one let in just past a drop
+marked ahead of the clock does: a mark dated more than a look ahead of
+the clock holds no stub of that machine's sessions. Each mark also
+says, as `unreachableSeen`, when this run of the
 node first saw that machine gone: the drop of a link the node keeps, or
 the node's start, never before the drop. A link another machine dialled
 runs apart from the node and may drop while it is stopped, so it marks

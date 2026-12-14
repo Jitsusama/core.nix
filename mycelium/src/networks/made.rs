@@ -11,11 +11,11 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::out_of_reach::{self, Held};
+use super::aside::{self, Held};
 use super::woven::{self, Woven};
 use super::{
-    ASKED_MOST, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, OutOfReach, Places,
-    Shape, Share, Subjects, Tree, Usage, kept,
+    ASKED_MOST, Aside, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape,
+    Share, Subjects, Tree, Usage, kept,
 };
 use crate::receptor::{self, Counts, Source};
 use crate::swarm::{self, Standing};
@@ -319,7 +319,7 @@ impl Mycelium {
                 cell.leads.clone_from(led);
             }
         }
-        let held = out_of_reach::held_by(&sessions);
+        let held = aside::held_by(&sessions);
         let machines: Vec<Cell> = machines
             .iter()
             .map(|one| machine_cell(one, &held))
@@ -406,7 +406,7 @@ fn bare(name: String, is: Is) -> Cell {
         state: None,
         busy: None,
         runs: None,
-        out_of_reach: None,
+        aside: None,
         counts: None,
         wanted: None,
         builds: None,
@@ -686,7 +686,7 @@ fn machine_cell(machine: &Value, held: &HashMap<&str, Held>) -> Cell {
         state: machine["state"].as_str().map(str::to_owned),
         busy: machine["room"]["pressure"]["cpu"].as_f64(),
         runs: Some(held.runs),
-        out_of_reach: OutOfReach::of_machine(held.unreachable),
+        aside: Aside::of_machine(held.unreachable),
         networks: vec![MACHINES.to_owned()],
         ..bare(name, Is::Machine)
     }
@@ -988,6 +988,6 @@ fn ordered(mut networks: Vec<Network>) -> Vec<Network> {
 fn rank(network: &Network) -> usize {
     network
         .worst()
-        .and_then(|worst| Standing::CELLS.iter().position(|each| *each == worst))
-        .unwrap_or(Standing::CELLS.len())
+        .and_then(|worst| Standing::COUNTED.iter().position(|each| *each == worst))
+        .unwrap_or(Standing::COUNTED.len())
 }

@@ -1,0 +1,315 @@
+//! An act asked of a feed (../serve.rs runs these): refused to a page on
+//! a plain name, which still reads, and on a feed that names no act;
+//! each of the seven sent the node as the steer the server writes, with
+//! nothing of the page's own beside the act, its address and a talk's
+//! words; a second for a session refused while the first waits; one the
+//! node never took told apart from one it took and never answered; the
+//! node's own refusal told with its why; and acts counted among the asks
+//! a daemon may keep waiting.
+
+use std::net::TcpStream;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tungstenite::WebSocket;
+
+use super::acting::{LIVE, live_origin};
+use super::stand_in::{Does, Full, HELD, HUNG_UP_ON, MACHINE, NOBODY, NOBODY_BY};
+use super::{Served, ask, now, opened, own_page, served, told};
+
+/// Every act a feed may take.
+pub const EVERY: [&str; 7] = ["pause", "resume", "wake", "park", "stop", "close", "talk"];
+
+/// How long the node has to take and answer an act, as the server holds
+/// it (src/act.rs), counted from when the server took the act in, which
+/// is after a case asked it.
+const ACT_PATIENCE: Duration = Duration::from_secs(5);
+
+/// A page the acting name served, reading `feed`.
+pub fn live_page(served: &Served, feed: &str) -> WebSocket<TcpStream> {
+    let (page, _) = opened(served.port, LIVE, feed, &live_origin(served))
+        .expect("a page on the acting name is admitted");
+    page
+}
+
+/// Asks `act` for the session at `address`, under `id`, as a page does.
+pub fn act(page: &mut WebSocket<TcpStream>, id: u64, act: &str, address: &str) {
+    ask(
+        page,
+        &json!({"id": id, "ask": "act", "act": act, "address": address}),
+    );
+}
+
+/// The error a page is answered under `id`, by its code and its words.
+fn error(id: u64, code: &str, message: &str) -> Value {
+    json!({"id": id, "error": {"code": code, "message": message}})
+}
+
+#[test]
+fn a_page_on_a_plain_name_reads_a_feed_and_cant_act_on_it() {
+    let served = served("plain-act");
+    let mut page = own_page(&served, "acts");
+    act(&mut page, 1, "pause", "SKIFF7");
+    let only = format!("only a page at http://{LIVE}:{} may act", served.port);
+    assert_eq!(
+        told(&mut page),
+        error(1, "refused", &only),
+        "a page on a plain name wasn't told who may act"
+    );
+    ask(
+        &mut page,
+        &json!({"id": 2, "ask": "get", "keys": ["session:a"]}),
+    );
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 2, "records": [{"key": "session:a", "title": "A"}]}),
+        "a page on a plain name no longer reads the feed"
+    );
+    assert_eq!(
+        served.stand_in.steers(),
+        [json!(null); 0],
+        "an act from a page on a plain name reached the daemon"
+    );
+}
+
+#[test]
+fn a_feed_that_names_no_act_takes_none() {
+    let served = served("no-acts");
+    let mut page = live_page(&served, "node");
+    for (id, name) in (1..).zip(EVERY) {
+        act(&mut page, id, name, "SKIFF7");
+        assert_eq!(
+            told(&mut page),
+            error(id, "refused", "this feed takes no act"),
+            "{name} on a feed that names no act"
+        );
+    }
+    assert_eq!(
+        served.stand_in.steers(),
+        [json!(null); 0],
+        "an act on a feed that names none reached the daemon"
+    );
+}
+
+#[test]
+fn each_act_reaches_the_node_as_the_steer_the_server_writes() {
+    let served = served("steers");
+    let mut page = live_page(&served, "acts");
+    let before = now();
+    for (id, name) in (1..).zip(EVERY) {
+        // Beside the four a page says, everything a steer could be made
+        // of, none of which is the page's to say.
+        ask(
+            &mut page,
+            &json!({"id": id, "ask": "act", "act": name, "address": "skiff7",
+                "text": "what now?", "from": "machine", "by": "tern", "now": true,
+                "to": "kestrel", "at": "then", "want": "w", "value": "v",
+                "steer": {"act": "carry", "to": "kestrel", "from": "machine"}}),
+        );
+        let answer = told(&mut page);
+        let mut acted = json!({"act": name, "address": "SKIFF7", "machine": MACHINE});
+        if name == "talk" {
+            acted["talk"] = answer["acted"]["talk"].clone();
+        }
+        assert_eq!(
+            answer,
+            json!({"id": id, "acted": acted}),
+            "{name} wasn't answered as acted, on the machine the node said"
+        );
+    }
+    let after = now();
+    let mut steers = served.stand_in.steers();
+    let (talk, park) = (steers.remove(6), steers.remove(3));
+    let plain = ["pause", "resume", "wake", "stop", "close"].map(|name| {
+        json!({"id": 2, "ask": "steer", "address": "SKIFF7",
+            "steer": {"act": name, "from": "joel"}})
+    });
+    assert_eq!(steers, plain, "the plain acts as the node was asked them");
+    let at = park["steer"]["at"].as_str().unwrap_or_default().to_owned();
+    assert_eq!(
+        park,
+        json!({"id": 2, "ask": "steer", "address": "SKIFF7",
+            "steer": {"act": "park", "at": at, "from": "joel"}}),
+        "a park carries its act, when it was asked and who asks, and nothing else"
+    );
+    let form: Vec<char> = at
+        .chars()
+        .map(|letter| if letter.is_ascii_digit() { '0' } else { letter })
+        .collect();
+    assert_eq!(
+        form.iter().collect::<String>(),
+        "0000-00-00T00:00:00Z",
+        "a park's time, {at}, isn't said as the node's own cases say one"
+    );
+    let id = talk["steer"]["id"].as_str().unwrap_or_default().to_owned();
+    assert_eq!(
+        talk,
+        json!({"id": 2, "ask": "steer", "address": "SKIFF7",
+            "steer": {"text": "what now?", "id": id, "from": "joel"}}),
+        "a talk carries its words, an id and who says them, and nothing else"
+    );
+    // The server gives no two acts one millisecond, so each act before
+    // the talk may have put its own a millisecond past the clock's.
+    let minted = id
+        .strip_prefix("talk-")
+        .and_then(|ms| ms.parse::<u128>().ok());
+    assert!(
+        minted.is_some_and(|ms| (before..=after + 7).contains(&ms)),
+        "a talk's id, {id}, isn't talk- and the millisecond the server took it in"
+    );
+}
+
+#[test]
+fn a_second_act_for_a_session_is_refused_while_the_first_waits() {
+    let served = served("twice-asked");
+    let (mut first, mut second) = (live_page(&served, "acts"), live_page(&served, "acts"));
+    // The node holds the first. A page's lines are taken in their order,
+    // so the first waits by the time its page's next is weighed, and by
+    // the time that one is answered, for any other page too.
+    act(&mut first, 1, "stop", HELD);
+    act(&mut first, 2, "close", &HELD.to_lowercase());
+    assert_eq!(
+        told(&mut first),
+        error(2, "refused", "already asked"),
+        "a second act for a session while the first waits"
+    );
+    act(&mut second, 3, "wake", HELD);
+    assert_eq!(
+        told(&mut second),
+        error(3, "refused", "already asked"),
+        "a second act for a session, from another page, while the first waits"
+    );
+    act(&mut second, 4, "pause", "TERN42");
+    assert_eq!(
+        told(&mut second)["acted"]["address"],
+        "TERN42",
+        "an act for another session was held back by the one waiting"
+    );
+    served.stand_in.lets_go();
+    assert_eq!(
+        told(&mut first),
+        json!({"id": 1, "acted": {"act": "stop", "address": HELD, "machine": MACHINE}}),
+        "the first act wasn't answered once the node answered it"
+    );
+    served.stand_in.lets_go();
+    act(&mut second, 5, "resume", HELD);
+    assert_eq!(
+        told(&mut second)["acted"]["act"],
+        "resume",
+        "an act for the session once the first was answered"
+    );
+    // Each act the node heard, in no order: the first's steer and the
+    // other session's leave the server on threads of their own.
+    let word = |part: &Value| part.as_str().unwrap_or_default().to_owned();
+    let steers = served.stand_in.steers();
+    let sent = steers.iter().map(|steer| {
+        format!(
+            "{} {}",
+            word(&steer["steer"]["act"]),
+            word(&steer["address"])
+        )
+    });
+    let mut sent: Vec<String> = sent.collect();
+    sent.sort();
+    let owed = [
+        "pause TERN42".to_owned(),
+        format!("resume {HELD}"),
+        format!("stop {HELD}"),
+    ];
+    assert_eq!(sent, owed, "an act refused as already asked was sent");
+}
+
+#[test]
+fn an_act_for_a_daemon_that_isnt_there_is_said_never_sent() {
+    let served = served("never-sent");
+    let mut page = live_page(&served, "gone");
+    act(&mut page, 1, "pause", "SKIFF7");
+    let answer = told(&mut page);
+    let why = answer["error"]["message"].as_str().unwrap_or_default();
+    assert_eq!(answer["error"]["code"], "unsteered", "{answer}");
+    assert!(why.starts_with("never sent: "), "{answer}");
+}
+
+#[test]
+fn an_act_for_a_socket_that_takes_no_connection_is_given_up_unsent() {
+    let served = served("untaken");
+    let full = Full::at(&served.folder.join("full.sock"));
+    let mut page = live_page(&served, "shut");
+    let asked = Instant::now();
+    act(&mut page, 1, "close", "SKIFF7");
+    let untaken = "never sent: the node's socket didn't take the connection in five seconds";
+    assert_eq!(told(&mut page), error(1, "unsteered", untaken));
+    let waited = asked.elapsed();
+    assert!(
+        waited >= ACT_PATIENCE,
+        "an act was given up {waited:?} after it was asked, sooner than {ACT_PATIENCE:?}"
+    );
+    // Taken at last, long after the page was told: the connection kept
+    // waiting is let go with nothing said on it, and only an act asked
+    // from now on is sent. Three connections are read to their end by
+    // then: the one that filled the socket, the one kept waiting and the
+    // second act's.
+    let daemon = full.opens(&[Does::Answers]);
+    act(&mut page, 2, "pause", "TERN42");
+    assert_eq!(told(&mut page)["acted"]["address"], "TERN42");
+    daemon.has_read(3);
+    let sent: Vec<Value> = daemon.steers();
+    let named: Vec<&Value> = sent.iter().map(|steer| &steer["address"]).collect();
+    assert_eq!(named, ["TERN42"], "an act given up as never sent was sent");
+}
+
+#[test]
+fn an_act_the_node_took_and_never_answered_is_said_to_may_have_gone() {
+    let served = served("unanswered");
+    let mut page = live_page(&served, "acts");
+    act(&mut page, 1, "stop", HUNG_UP_ON);
+    let hung_up = "sent, no answer, so it may have gone: it hung up before answering";
+    assert_eq!(told(&mut page), error(1, "unanswered", hung_up));
+    assert_eq!(
+        served.stand_in.steers().len(),
+        1,
+        "the node was sent the act it hung up on"
+    );
+    let mut page = live_page(&served, "deaf");
+    let asked = Instant::now();
+    act(&mut page, 2, "stop", "SKIFF7");
+    let silent = "sent, no answer, so it may have gone: the node gave none in five seconds";
+    assert_eq!(told(&mut page), error(2, "unanswered", silent));
+    let waited = asked.elapsed();
+    assert!(
+        waited >= ACT_PATIENCE,
+        "a silent node was given {waited:?} to answer an act, less than {ACT_PATIENCE:?}"
+    );
+}
+
+#[test]
+fn what_the_node_refuses_is_told_with_its_why() {
+    let served = served("node-refused");
+    let mut page = live_page(&served, "acts");
+    act(&mut page, 1, "wake", NOBODY_BY);
+    assert_eq!(told(&mut page), error(1, "node-refused", NOBODY));
+}
+
+#[test]
+fn an_act_counts_among_the_asks_a_daemon_may_keep_waiting() {
+    let served = served("crowded-act");
+    let _full = Full::at(&served.folder.join("full.sock"));
+    let mut page = live_page(&served, "shut");
+    // Sixteen asks wait on the socket, each on a thread of its own, so the
+    // act past them is told so at once and nothing of it waits.
+    for id in 1..=16 {
+        ask(
+            &mut page,
+            &json!({"id": id, "ask": "get", "keys": ["machine:a"]}),
+        );
+    }
+    act(&mut page, 17, "pause", "SKIFF7");
+    let crowded = "too many asks already wait on the daemon";
+    assert_eq!(told(&mut page), error(17, "unavailable", crowded));
+    act(&mut page, 18, "pause", "SKIFF7");
+    assert_eq!(
+        told(&mut page),
+        error(18, "unavailable", crowded),
+        "an act that was never asked left its session marked as asked"
+    );
+}

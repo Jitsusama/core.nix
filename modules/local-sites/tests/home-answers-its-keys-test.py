@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Opened, serving
+from live_page import HELD_BY, LOOKS, SIZES, Opened, serving
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
@@ -160,8 +160,16 @@ OWN_FACE = "() => document.querySelector('h1').style.removeProperty('font-family
 # How each face named Late stands.
 LATE_STANDS = """() => [...document.fonts]
   .filter((face) => face.family === "Late").map((face) => face.status)"""
+# A stand-in as the kit names one, whose only source is a face no machine has: how it ended.
+LOST_STAND_IN = """() => {
+  const face = new FontFace("Late Stand-in", 'local("No Face Of This Name")');
+  document.fonts.add(face);
+  return face.load().then(() => face.status, () => face.status);
+}"""
 # Long enough for the checks to have measured, and well short of the page's own cap.
 SOON_MS = 500
+# The page's body as its `waits` holds it until it draws.
+UNSEEN = "() => { document.body.style.opacity = '0'; }"
 
 
 @pytest.fixture
@@ -426,17 +434,92 @@ def test_the_skills_checks_wait_for_a_face_on_its_way(
         opened.page.evaluate(LATE_FACE)
         # The checks lay the page out themselves, so it's they that ask for the face, and
         # the cap they name is the short one set here.
-        short = rf"the page was short the face Late past its cap, {SOON_MS} ms"
+        short = rf"the page was short the face Late \(loading\) past its cap, {SOON_MS} ms"
         with opened.page.expect_request("**/late.woff2"), monkeypatch.context() as sooner:
             sooner.setattr("live_page.CAPPED_MS", SOON_MS)
             with pytest.raises(AssertionError, match=short):
                 opened.passes_the_skills_checks()
+            # Each check waits by itself, and not only the one at rest that leads them.
+            with pytest.raises(AssertionError, match=short):
+                opened.probed("layout.js")
         assert opened.page.evaluate(LATE_STANDS) == ["loading"], "the late face wasn't held"
         assert len(held) == 1, f"the page asked for its late face {len(held)} times"
         held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
         # The title goes back to its own face, so what passes is the home as it's built.
         opened.page.evaluate(OWN_FACE)
         opened.passes_the_skills_checks()
+    finally:
+        opened.close()
+
+
+def test_a_face_is_asked_for_by_the_wait_itself(browser: Browser, home: str) -> None:
+    """What holds a page lays it out first, so a face named a moment before is seen on its way."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.page.route("**/late.woff2", hold)
+        # In the one task, so no frame of the browser's own lays the page out between them.
+        at_once = f"() => {{ ({LATE_FACE})(); return ({HELD_BY})(true); }}"
+        assert opened.page.evaluate(at_once) == "short the face Late (loading)", (
+            "a face named and not yet laid out held nothing, so a check would measure without it"
+        )
+    finally:
+        opened.close()
+
+
+def test_a_face_that_failed_holds_the_checks_by_its_name(
+    browser: Browser, home: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page whose face never came is drawn in a stand-in, so a check on it measures nothing."""
+
+    def lose(route: Route) -> None:
+        route.abort()
+
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.expecting("Failed to load resource: net::ERR_FAILED")
+        opened.page.route("**/late.woff2", lose)
+        opened.page.evaluate(LATE_FACE)
+        monkeypatch.setattr("live_page.CAPPED_MS", SOON_MS)
+        lost = rf"the page was short the face Late \(error\) past its cap, {SOON_MS} ms"
+        with pytest.raises(AssertionError, match=lost):
+            opened.probed("layout.js")
+    finally:
+        opened.close()
+
+
+def test_a_stand_in_the_machine_lacks_holds_no_check(browser: Browser, home: str) -> None:
+    """A stand-in names a face of the machine's own, so one a builder lacks is no face lost."""
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        assert opened.page.evaluate(LOST_STAND_IN) == "error", "the stand-in was found here"
+        assert opened.page.evaluate(f"() => ({HELD_BY})(true)") == "", (
+            "a stand-in this machine has no face for held a check, as a builder with none would"
+        )
+    finally:
+        opened.close()
+
+
+def test_only_the_check_at_rest_waits_for_a_page_to_be_seen(
+    browser: Browser, home: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page held unseen is measured by any check but the one at rest, which waits it out."""
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.page.evaluate(UNSEEN)
+        monkeypatch.setattr("live_page.CAPPED_MS", SOON_MS)
+        assert opened.probed("layout.js") == [], "a check that may measure a page unseen waited"
+        unseen = rf"the page was unseen past its cap, {SOON_MS} ms"
+        with pytest.raises(AssertionError, match=unseen):
+            opened.probed("rest.js", unseen=False)
     finally:
         opened.close()
 

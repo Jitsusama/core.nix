@@ -9366,8 +9366,8 @@ fn run_where_taken(
 /// [`run_where_taken`] says where a machine turned it away. A worker machine's
 /// session can't open the node's own socket, so a run that is a
 /// session's ([`sessions_machine`]) asks the worker socket its node told it
-/// for the realm it is held in, `below` ([`run_below`]); any other
-/// asks the node's own as ever.
+/// for the realm it is held in, `below` ([`run_below`]); any other asks
+/// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
@@ -9387,7 +9387,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
         run_once(socket, &run)
     };
-    let code = run_where_taken(asked.work.into(), ask, |said| tell!("mycelium: {said}"))?;
+    let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
     Ok(ExitCode::from(code))
 }
 
@@ -9421,7 +9421,7 @@ fn run_fed(
     let mut input = Some(input);
     let ask = |_: &Work| asked_once(socket, &run, input.take());
     let code = run_where_taken(once, ask, |said| {
-        tell!("mycelium: {}", fed::refused(said));
+        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
     })?;
     Ok(ExitCode::from(code))
 }

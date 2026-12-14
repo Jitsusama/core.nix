@@ -1,10 +1,10 @@
 // The map's watches of the node, over the sites' server: its cells and
 // machines, which the page is never drawn without, and apart from them the
-// ties, the feedings, the forages, the builders and the balance, each of
-// which only a node new enough, or one where its service runs, serves. A
-// kind watched apart moves the page as any does, but its standing and its
-// trouble aren't the page's, so a node that doesn't serve it just says none
-// of it. The web is laid out once the ties have answered, so until then the
+// ties, the feedings, the forages, the networks, the builders and the
+// balance, each of which only a node new enough, or one where its service
+// runs, serves. A kind watched apart moves the page as any does, but its
+// standing and its trouble aren't the page's, so a node that doesn't serve
+// it just says none of it. The web is laid out once the ties have answered, so until then the
 // page says it is reaching; a node that refuses to tell them, as one too old
 // to keep them does, is said as that instead (tieless).
 //
@@ -152,6 +152,7 @@ function watch(heeding: Heeding): Watches {
     ).held;
 
   const [ties, feedings, forages] = [apart("tie"), apart("fed"), apart("forage")];
+  const networks = apart("network");
   // What each watch holds, filled as its records arrive. A kind watched apart is
   // there only once it has answered, so a node that doesn't serve it reads as
   // one that says nothing of it rather than one with none.
@@ -168,6 +169,11 @@ function watch(heeding: Heeding): Watches {
     },
     get forage() {
       return forages.answered() ? forages.held : undefined;
+    },
+    // A node that refuses its networks tells of none: an address naming one is then said to
+    // name none, where one not answered yet is waited for.
+    get network() {
+      return networks.answered() || networks.refused() ? networks.held : undefined;
     },
   };
   document.addEventListener("visibilitychange", () => {

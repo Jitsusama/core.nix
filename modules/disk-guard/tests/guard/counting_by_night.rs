@@ -36,6 +36,7 @@ pub(crate) fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> 
         at: 1.0,
         classes: Vec::new(),
         between: 0,
+        unread: None,
         runs: 7,
         subvolumes: 3,
         read: 2,

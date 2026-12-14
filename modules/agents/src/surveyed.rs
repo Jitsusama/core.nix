@@ -77,7 +77,8 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
 }
 
 /// Reads the realm once as the places take it and hands it to `read`,
-/// with no closed orchestrator: only Networks lists those.
+/// with no closed orchestrator: of the places, only Networks lists
+/// those.
 fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
     surveying_with(realm, &[], read)
 }
@@ -184,8 +185,9 @@ fn parts(rest: &[String]) -> Vec<&str> {
 /// `networks`, and `networks/rest/<shape>`.
 #[must_use]
 pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
-    // Looked for here alone: each closed orchestrator's folder is asked
-    // of the disk as its record is made.
+    // Looked for as the place is made: each closed orchestrator's
+    // folder is asked of the disk as its record is made. Cells' search
+    // makes its own, of those it finds alone.
     let closed = realm.inputs.closed();
     surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
         [] => Some(networks_place::place(survey)),

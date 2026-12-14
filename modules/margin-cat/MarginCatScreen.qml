@@ -253,11 +253,13 @@ PanelWindow {
     property int steps: 0
     // A walk, move or play done but not yet told, its kind, while niri
     // still answers for the frames on their way as it sat: the last of
-    // them, how many it began and how many steps it took.
+    // them, how many it began and how many steps it took, and the beats
+    // of the way it was on that its clock went through (Shown.entered).
     property string telling: ""
     property int tellsAt: 0
     property int tellsBegun: 0
     property int tellsStepped: 0
+    property var tellsPassed: []
     // How it was held under the launcher while it went (stilled): the
     // frames its own surface began meanwhile, none of them steps of its
     // walk, left out of the walk's count; where the hold began; and each
@@ -1101,6 +1103,8 @@ PanelWindow {
             releasedAt = releasedAt.concat([KeyTimes.now()]);
         }
         tellsStepped = steps;
+        tellsPassed = what === "move" ? Shown.entered(moving, mover.elapsedTime * 1000)
+            : Shown.entered(going, walker.elapsedTime * 1000);
         answering.restart();
     }
     // The walk waiting to be told, told with the frames heard of so
@@ -1114,7 +1118,7 @@ PanelWindow {
         telling = "";
         const told = Shown.walked(shown, costs, unseen,
             { begun: tellsBegun, stepped: tellsStepped, what, resumed: resumedAt,
-                released: releasedAt });
+                released: releasedAt, passed: tellsPassed });
         console.info(told.line);
         if (told.said.frames > 10)
             frameMs = told.said.median;

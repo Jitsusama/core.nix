@@ -19,6 +19,7 @@ const STANDING_OF: Readonly<Record<string, Standing>> = {
   moving: "moving",
   quiet: "quiet",
   dormant: "dormant",
+  unreachable: "unreached",
 };
 
 /** Pi's own window title, which names the program and the folder, never the work. */
@@ -90,12 +91,16 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
     starter,
   });
   const counts = object(record, "counts");
+  const standing = standingOf(record, receptor);
+  // What a cell out of reach says beside its standing: since when, and whether it had parked.
+  const since = text(record, "unreachable_since") ?? null;
+  const out = { since, parked: record["parked"] === true };
   return {
     address,
     short: named.short,
     named: named.from,
     receptor,
-    standing: standingOf(record, receptor),
+    standing,
     wants: text(record, "asks") ?? null,
     doing: receptor ? heardWords(counts ?? {}) : (text(record, "doing") ?? null),
     machine: stand ?? host,
@@ -105,6 +110,7 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
     branch: branchOf(record),
     cwd: text(record, "cwd") ?? null,
     usage: receptor ? null : usageOf(record),
+    ...(standing === "unreached" ? { out } : {}),
   };
 }
 

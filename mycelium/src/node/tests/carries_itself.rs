@@ -7,7 +7,7 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::{client_of, client_with};
 use super::super::worker::tests::{Client, presence, worker_within};
-use super::seated::{QUEST, declares_a_machine, shares_of_a_machine};
+use super::run_whole::{QUEST, declares_a_machine, shares_of_a_machine};
 use super::*;
 
 /// Why skiff's seat carries itself.
@@ -21,7 +21,7 @@ pub(super) struct PlayedSession {
     /// The presences its worker socket keeps, by connection.
     holdings: Holdings,
     /// The seat's own connection, held open as its pi holds it.
-    _seat: Client,
+    _session: Client,
 }
 
 impl std::ops::Deref for PlayedSession {
@@ -48,7 +48,7 @@ pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> P
     PlayedSession {
         room,
         holdings,
-        _seat: session,
+        _session: session,
     }
 }
 
@@ -432,7 +432,7 @@ async fn sessions_fence(
     }
     store.start_here(id, says, true);
     machine.read_sessions();
-    let session = ForWhom::ASeat(None, started);
+    let session = ForWhom::AHold(None, started);
     let leaving = listed(machine, id);
     let judged = machine.fence_carried_in(&leaving, session, address).await;
     judged.expect("its fence is judged").0
@@ -594,7 +594,7 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
     store.start_here("01b2", presence("01b2", "7WRKR1"), true);
     machine.read_sessions();
     let target = listed(&machine, "01b2");
-    let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+    let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
     let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
     let extra = json!({"starter": "KESTRL", "itself": true});
     let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
@@ -661,9 +661,9 @@ async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_bes
         "an ask that says more is none: {said}"
     );
     // And it opens a connection, so nothing held through one asks it.
-    let seated = room.room.clone();
+    let door = room.room.clone();
     let said = tokio::task::spawn_blocking(move || {
-        let mut session = client_of(&seated);
+        let mut session = client_of(&door);
         // Another's, as the node keeps the seat's own as a session here.
         let present = session.ask(&json!({"Presence": {"presence": presence("02c3", "8WRKR2")}}));
         assert_eq!(present, json!({"Ok": "Present"}));

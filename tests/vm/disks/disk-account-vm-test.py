@@ -222,10 +222,53 @@ def test_an_account_says_what_is_within_its_budget_and_each_tree_past_what_one_m
     )
 
 
-def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(
+def unread(said: dict[str, Any], name: str, thing: str) -> int:
+    """Give what one thing of a class keeps that nothing reads."""
+    found: int = next(
+        item["kept_unread_bytes"] for item in held(said, name)["items"] if item["name"] == thing
+    )
+    return found
+
+
+def rewritten_in_part(machine: BaseMachine) -> None:
+    """Hold that a page rewritten in place leaves its old bytes kept and unread until all is new."""
+    quest = "scratch/quest-3"
+    as_account(machine, f"mkdir {quest} && head -c 1M /dev/urandom > {quest}/file")
+    said = counted(machine)
+    assert unread(said, "quests' scratch", "quest-3") == 0, said
+    # One page, well inside the file's first run: the disk writes the page somewhere new and
+    # keeps the run whole for the two stretches of it the file still reads.
+    page = 4096
+    rewrite = f"bs={page} seek=8 count=1 conv=notrunc,fsync status=none"
+    as_account(machine, f"dd if=/dev/urandom of={quest}/file {rewrite}")
+    said = counted(machine)
+    assert unread(said, "quests' scratch", "quest-3") == page, said
+    # The run and the page written beside it are both the quest's own.
+    assert item(said, "quests' scratch", "quest-3") == (MIB + page, 0), said
+    # A file that compresses is kept in runs far shorter than they read, so a page of one
+    # rewritten leaves unread that page's share of what its run is kept in: some, and less
+    # than a page. This holds the count to how the kernel says a compressed run's parts.
+    squeezed = f"{quest}/squeezed"
+    as_account(machine, f"yes | head -c 1M > {squeezed} && sync {squeezed}")
+    as_account(machine, f"dd if=/dev/urandom of={squeezed} {rewrite}")
+    said = counted(machine)
+    share = unread(said, "quests' scratch", "quest-3") - page
+    assert 0 < share < page, said
+    as_account(machine, f"rm {squeezed}")
+    # Written anew, the file reads all of the runs it is kept in.
+    anew = f"cp --reflink=never {quest}/file {quest}/new && mv {quest}/new {quest}/file"
+    as_account(machine, anew)
+    said = counted(machine)
+    assert unread(said, "quests' scratch", "quest-3") == 0, said
+    assert item(said, "quests' scratch", "quest-3") == (MIB, 0), said
+    # Taken away again, for whichever test runs next.
+    as_account(machine, f"rm -r {quest}")
+
+
+def test_a_count_reads_only_what_changed_and_says_what_a_rewrite_in_place_leaves_unread(
     laid_out: BaseMachine,
 ) -> None:
-    """A second count reads only what changed, and deleting a copy makes the run its tree's own."""
+    """A second count reads only what changed, and a file rewritten in part keeps bytes unread."""
     counted(laid_out)
     counted(laid_out)
     again = last_count(laid_out)
@@ -236,8 +279,9 @@ def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(
     assert 1 <= last_count(laid_out)["read"] <= CHANGED, last_count(laid_out)
     assert item(said, "work trees", "b") == (5 * MIB, 0), said
     assert item(said, "work trees", "a") == (8 * MIB, 0), said
-    # Put back as it was laid, for whichever test runs next.
+    # Put back as it was laid, before the file rewritten in place.
     as_account(laid_out, "rm trees/b/more && cp --reflink=always trees/a/big trees/b/copy")
+    rewritten_in_part(laid_out)
 
 
 def test_only_root_counts_a_disk_and_reads_the_runs_kept(laid_out: BaseMachine) -> None:
