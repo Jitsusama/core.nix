@@ -179,17 +179,22 @@ mod tests {
             machine_of("skiff", Readiness::Stopped),
         ];
         let [(cells, cells_said), (machines, machines_said)] = lines("tern", &sessions, &machines);
-        assert_eq!((cells, machines), (CELLS, MACHINES));
         assert_eq!(
-            cells_said[1],
-            json!({"unit": "cells/tern/skiff/BBBBBB", "fields": {
-                "state": "idle", "machine": "skiff",
-            }})
+            (cells, machines),
+            (CELLS, MACHINES),
+            "each source's lines are said under its name"
         );
         assert_eq!(
             cells_said.len(),
             3,
             "a machine named as no unit is says no cell"
+        );
+        assert_eq!(
+            cells_said[1],
+            json!({"unit": "cells/tern/skiff/BBBBBB", "fields": {
+                "state": "idle", "machine": "skiff",
+            }}),
+            "a cell is said under the machine it runs on, with no quest or title it lacks"
         );
         assert_eq!(
             machines_said,
