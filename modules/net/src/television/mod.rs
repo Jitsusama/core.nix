@@ -642,7 +642,7 @@ fn spoken(word: &str) -> String {
     key_word(word).replace('-', " ")
 }
 
-/// The device as a try line names it: by its id, which `views::find`
+/// The device as a try line names it: by its id, which `views::find_at`
 /// takes first, so the line reaches this device even where another
 /// shares its name.
 fn word_for(device: &Device) -> String {

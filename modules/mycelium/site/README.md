@@ -317,7 +317,8 @@ that network's (`network.ts`):
   press or a turn of the wheel, ends the wait and the address goes
   bare, since word that came later would aim again a view his hands
   have moved; a key held with Ctrl, Alt or the command key is the
-  browser's, so loading the page again keeps the name. The networks are
+  browser's, and so is a function key, so loading the page again
+  either way keeps the name. The networks are
   watched apart from the cells, and the wait stands through a watch
   that breaks before its first answer too, since the page can't tell a
   node that refuses its networks from one slow to say them.

@@ -341,7 +341,7 @@ fn a_tv_owning_apps_owns_them_through_asks_left_to_make_again() {
 }
 
 #[test]
-fn a_tv_whose_leftover_asks_keep_failing_is_still_swept_within_the_hour() {
+fn a_tv_whose_leftover_asks_keep_failing_is_swept_at_doubling_gaps_and_the_hour() {
     // A sweep just after a wake heard no app, and left `x` unsaid; `x`
     // then fails at every ask, while the TV answers every other.
     let ids = ["a", "b", "x", "d", "e"];
@@ -369,8 +369,9 @@ fn a_tv_whose_leftover_asks_keep_failing_is_still_swept_within_the_hour() {
     }
     assert_eq!(
         swept,
-        [RESWEEP],
-        "a TV asked only after a leftover that keeps failing wasn't swept whole at the hour"
+        [1, 2, 4, 8, 16, 32, RESWEEP],
+        "a TV asked only after a leftover that keeps failing wasn't swept whole at the \
+         doubling gaps and the hour"
     );
 }
 

@@ -619,6 +619,25 @@ def test_his_first_act_ends_the_wait_on_a_network_not_told_yet(
             closer(page, None)
 
 
+def test_the_key_that_loads_the_page_again_keeps_the_wait_on_a_network(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    node.withhold("network")
+    with visiting(browser, home(served, SKIFFS), before=readied(FED)) as tab:
+        page = tab.page
+        at_rest(page)
+        waited_on(page)
+        # The key is the browser's though nothing is held with it: the address it loads
+        # again must still name the network.
+        page.keyboard.press("F5")
+        page.evaluate("() => new Promise(requestAnimationFrame)")
+        expect(page, "the key that loads the page again ended the wait").to_have_url(
+            re.compile("#network=")
+        )
+        at_rest(page)
+        waited_on(page)
+
+
 def test_the_address_changing_is_followed_and_a_reading_keeps_the_network(
     page: Page, node: StandIn
 ) -> None:

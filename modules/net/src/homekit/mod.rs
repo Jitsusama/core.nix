@@ -143,7 +143,7 @@ fn because(error: &io::Error) -> String {
     }
 }
 
-/// The device as a try line names it: by its id, which `views::find`
+/// The device as a try line names it: by its id, which `views::find_at`
 /// takes first, made a single word for the shell.
 fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()

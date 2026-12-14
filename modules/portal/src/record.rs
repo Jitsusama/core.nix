@@ -391,6 +391,10 @@ mod tests {
         let pictured = json!({"type": "message", "id": "e5", "message": {"role": "user",
             "content": [{"type": "text", "text": "And look at this"},
                 {"type": "image", "data": "cGljdHVyZWQ=", "mimeType": "image/png"}]}});
+        // A picture he gave with no words is no line, nor is when.
+        let alone = json!({"type": "message", "id": "e6",
+            "timestamp": "2026-12-10T21:40:26.737Z", "message": {"role": "user",
+            "content": [{"type": "image", "data": "cGljdHVyZWQ=", "mimeType": "image/png"}]}});
         let entries = [
             typed("e1", "[Automated message, no human input: carry on]"),
             typed(
@@ -400,6 +404,7 @@ mod tests {
             typed("e3", "[Joel is asking from outside this window] which key?"),
             typed("e4", page_of_skill),
             pictured,
+            alone,
         ];
         let read = [
             "Heard e1: [Automated message, no human input: carry on]",

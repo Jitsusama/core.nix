@@ -151,7 +151,7 @@ mod by_night {
         );
         assert_eq!(walks(&home, "store"), [0u8; 0], "which goes on");
 
-        fs::write(&mark, "").unwrap();
+        crate::writers_marks::laid_at(&mark, NIGHT);
         until(&mut guard, NIGHT, &|| !walks(&home, "store").is_empty());
         let walk = &walks(&home, "store")[0];
         assert_eq!(walk["cut_short"], true, "journalled as cut short: {walk}");
@@ -186,7 +186,7 @@ mod by_night {
         counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
         fs::write(stand_in.join("dump-waits"), "").unwrap();
         until(&mut guard, NIGHT, &|| dumps(&stand_in) == 1);
-        fs::write(&mark, "").unwrap();
+        crate::writers_marks::laid_at(&mark, NIGHT);
         until(&mut guard, NIGHT, &|| !walks(&home, "store").is_empty());
         fs::remove_file(stand_in.join("dump-waits")).unwrap();
         fs::remove_file(&mark).unwrap();
@@ -231,7 +231,7 @@ mod by_night {
         let asked = Arc::new(AtomicUsize::new(0));
         counting(&mut guard, &asked, true);
         until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-        fs::write(&mark, "").unwrap();
+        crate::writers_marks::laid_at(&mark, NIGHT);
         until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
         assert_eq!(
             walks(&home, "store"),

@@ -306,7 +306,7 @@ fn a_gateway_saying_no_ports_doesnt_hold() {
 }
 
 #[test]
-fn a_game_console_is_one_by_eeros_word_or_steamos_name() {
+fn a_game_console_is_one_by_eeros_word_or_a_deck_name_eero_has_no_kind_for() {
     let rows = [
         (json!({"kind": "game_console"}), Role::GameConsole),
         // An eero not knowing the Deck calls it generic, by SteamOS's name.
@@ -318,6 +318,19 @@ fn a_game_console_is_one_by_eeros_word_or_steamos_name() {
         (json!({"hostname": "steam"}), Role::Client),
         (json!({"hostname": "my-steamdeck"}), Role::Client),
         (json!({"kind": "phone", "hostname": "pixel"}), Role::Client),
+        // A name is the device's own choice: it never outranks a kind
+        // eero knows.
+        (
+            json!({"kind": "phone", "hostname": "steamdeck-x"}),
+            Role::Client,
+        ),
+        (
+            json!({"kind": "laptop_computer", "hostname": "SteamDeck"}),
+            Role::Client,
+        ),
+        // A name whose ninth byte falls inside a character is no Deck's,
+        // and is read without slicing through it.
+        (json!({"hostname": "steamdec\u{e9}"}), Role::Client),
         (json!({}), Role::Client),
     ];
     for (client, role) in rows {
@@ -335,24 +348,37 @@ fn only_game_consoles_off_the_network_are_kept_with_when_they_were_last_on() {
             "last_active": "2026-11-07T21:38:27.775Z"
         },
         {"mac": "02:00:00:00:00:19", "name": "phone", "kind": "phone"},
-        // Listed on and off between two of eero's reads, it's on.
+        // eero's reader can't list one address on and off, but a guard
+        // holds it on should it.
         {"mac": "02:00:00:00:00:01", "name": "laptop", "hostname": "steamdeck"},
+        // eero gave no time it was last on.
+        {"mac": "02:00:00:00:00:1a", "name": "switch", "kind": "game_console",
+         "last_active": null},
         // No address, no device.
         {"name": "nameless", "kind": "game_console"},
     ]);
     let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let console = |mac: &str, name: &str| Offline {
+        id: format!("mac:{mac}"),
+        name: name.into(),
+        roles: vec![Role::GameConsole],
+        source: NAME.into(),
+        vendor: None,
+        model: None,
+        macs: vec![mac.into()],
+        since: None,
+    };
     assert_eq!(
         heard.offline,
-        [Offline {
-            id: "mac:02:00:00:00:00:18".into(),
-            name: "deck".into(),
-            roles: vec![Role::GameConsole],
-            source: NAME.into(),
-            vendor: Some("Valve".into()),
-            model: Some("Steam Deck".into()),
-            macs: vec!["02:00:00:00:00:18".into()],
-            since: Some(1_794_087_507),
-        }],
+        [
+            Offline {
+                vendor: Some("Valve".into()),
+                model: Some("Steam Deck".into()),
+                since: Some(1_794_087_507),
+                ..console("02:00:00:00:00:18", "deck")
+            },
+            console("02:00:00:00:00:1a", "switch"),
+        ],
         "what's kept off the network isn't the console alone, as eero last saw it"
     );
     assert!(
@@ -361,5 +387,22 @@ fn only_game_consoles_off_the_network_are_kept_with_when_they_were_last_on() {
             .iter()
             .all(|device| device.roles != [Role::GameConsole]),
         "a device off the network was put on it"
+    );
+}
+
+#[test]
+fn a_console_docked_on_a_wire_is_on_though_eero_keeps_its_wifi_address_off() {
+    let mut record = laptop_record();
+    record["devices"][0]["name"] = json!("Switch");
+    record["devices"][0]["kind"] = json!("game_console");
+    record["devices_off"] = json!([
+        {"mac": "02:00:00:00:00:1b", "name": "switch", "kind": "game_console"},
+        {"mac": "02:00:00:00:00:1c", "name": "Switch", "kind": "generic"},
+    ]);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    assert!(
+        heard.offline.is_empty(),
+        "a console on by the dock's address was also said off: {:?}",
+        heard.offline
     );
 }

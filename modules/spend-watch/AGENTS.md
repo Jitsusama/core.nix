@@ -298,7 +298,18 @@ feed speaks.
   reads current. The second handle is `rent.seen`, the stamp of the
   last sample taken in, read against the reader's own clock: it stops
   moving when the watch stops passing and when the samples stop
-  coming. Rent joins no budget, cap, forecast or finding. The agents
+  coming. A stamp up to five minutes ahead of the reader's clock is
+  current, that being the watch's own allowance for a clock, and one
+  over an hour old is stale. Past that hour a watch still passing says
+  no `rate` for the account, yet goes on saying each machine's own
+  `rate` as that last sample had it, so for a machine's rate the stamp
+  is the only handle. An empty `seen` is no handle at all: rent that
+  can't be dated, never rent that is fresh. It is empty in three
+  states, which the notes tell apart: before a first sample; under
+  rent unread; and while the last sample kept is ahead of the clock,
+  where `today`, `month` and the twenty `hours` still say the hours
+  kept, under a heartbeat that reads current, and `rate` is null.
+  Rent joins no budget, cap, forecast or finding. The agents
   daemon reads `rent` from the collection for a machine's page, and
   reads neither handle, so that page goes on saying the last rate.
   `src/rent.rs` prices a span,
