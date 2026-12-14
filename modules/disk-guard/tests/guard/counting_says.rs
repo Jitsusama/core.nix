@@ -4,7 +4,7 @@
 
 use crate::counting_by_night::{
     ELSEWHERE, NIGHT, also, counting, declaring, found, halves, heard_only, hearing_all, still,
-    tick, until, until_or,
+    tick, until, until_or, until_past,
 };
 use crate::daemon::{CALM, Home, walks};
 use disk_guard::daemon::{Counter, Guard, Lost, Moving};
@@ -365,6 +365,34 @@ fn a_count_begins_under_its_lock_beside_a_mark_too_old_to_hold() {
     let unmet = || "a count to begin beside a mark last touched five hours ago".to_owned();
     let begun = || asked.load(Ordering::Relaxed) > 0;
     until_or(&mut guard, NIGHT, &begun, &unmet);
+}
+
+// The look made with the lock in hand goes by what the steps had seen
+// of a mark. One dated ahead of the clock holds from the step that
+// first saw it: looked at afresh it would be first seen at every look,
+// and no count would ever begin beside it.
+#[test]
+fn a_count_begins_beside_a_mark_its_steps_saw_stand_past_four_hours() {
+    let home = Home::new();
+    let mark = home.root.join("hold");
+    let asked = Arc::new(AtomicUsize::new(0));
+    let mut config = declaring(&home);
+    config.account.reads_lock = Some(lock_in(&home));
+    config.writer_holds = vec![mark.clone()];
+    let mut guard = home.guard(config);
+    counting(&mut guard, &asked, false);
+    lying(&mut guard, true);
+    fs::write(&mark, "").unwrap();
+    crate::writers_marks::dated_ahead(&mark);
+    for step in 1..4 {
+        guard.step(&tick(NIGHT, step), &CALM).unwrap();
+        assert!(!guard.counting(), "a count began beside a mark that holds");
+    }
+    // Four hours of the guard's own time on from those steps.
+    let past = 4 * 3600 / 5 + 4;
+    let unmet = || "a count to begin beside a mark first seen four hours ago".to_owned();
+    let begun = || asked.load(Ordering::Relaxed) > 0;
+    until_past(&mut guard, NIGHT, past, &begun, &unmet);
 }
 
 // A night's job lays its mark and then asks the lock, standing down
