@@ -2554,7 +2554,10 @@ or launchd, and [`home.nix`][2] the account's.
   for since left it. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step ever measured is told by that
-  line alone. A pass is
+  line alone. A disk stays watched, with all that is held of it,
+  while a folder that lay on it can't be looked up, since a device
+  that fails says so of its folders as of its room; a folder that
+  is gone lies on no disk (`src/daemon/watching.rs`). A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
@@ -3353,6 +3356,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
 | `src/daemon/unmeasured.rs` | a disk a step can't measure: what is kept of it, and what is said |
+| `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |

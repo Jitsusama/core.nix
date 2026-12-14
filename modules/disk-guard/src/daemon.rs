@@ -26,6 +26,7 @@ mod survey_says;
 mod surveying;
 mod swapping;
 mod unmeasured;
+mod watching;
 mod who_writes;
 mod wont_run;
 
@@ -104,6 +105,9 @@ struct Watched {
     left: Option<(Space, Band)>,
     /// Its measure as one that fails, for as long as it does.
     unmeasured: unmeasured::Failing,
+    /// The folders found on it at the last step, by which one that
+    /// can't be looked up is known to lie here still.
+    under: BTreeSet<PathBuf>,
 }
 
 #[derive(Clone, Copy, Debug)]
