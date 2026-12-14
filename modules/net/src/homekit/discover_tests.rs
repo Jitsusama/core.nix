@@ -1,11 +1,21 @@
 //! What an accessory's mDNS answers are read as, and how an ask's rounds
 //! hear them, by scripted datagrams rather than a socket.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
-use super::{Advertised, Heard, Needs, Pairable, ROUNDS, gather, question, read_name};
+use test_pace::Timed;
+
+use super::{
+    AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, TXT_ROUNDS, ask, gather,
+    question, read_name,
+};
 
 /// The accessory's address in these cases.
 const HALL: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 30));
@@ -98,12 +108,46 @@ fn txt_alone(txt: &[&str]) -> Vec<u8> {
     txt_of("Living Room", txt)
 }
 
-/// The labels of `dotted`, lowered, as `read_name` gives them.
+/// An SRV record alone, owned by the name `owner`, saying `port`, in a
+/// datagram of its own.
+fn srv_owned(owner: &str, port: u16) -> Vec<u8> {
+    let mut packet = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+    packet.extend(name(owner));
+    packet.extend([0, 33, 0x80, 1, 0, 0, 0, 120]);
+    let srv = [
+        &[0, 0, 0, 0][..],
+        &port.to_be_bytes(),
+        &name("ecobee-hall.local"),
+    ]
+    .concat();
+    packet.extend(u16::try_from(srv.len()).expect("fits").to_be_bytes());
+    packet.extend(srv);
+    packet
+}
+
+/// The SRV of the `_hap._tcp` instance `instance` alone, saying `port`.
+fn srv_of(instance: &str, port: u16) -> Vec<u8> {
+    srv_owned(&format!("{instance}._hap._tcp.local"), port)
+}
+
+/// The labels of `dotted` as written, as `read_name` gives them.
 fn labels(dotted: &str) -> Vec<Vec<u8>> {
     dotted
         .split('.')
-        .map(|label| label.to_ascii_lowercase().into_bytes())
+        .map(|label| label.as_bytes().to_vec())
         .collect()
+}
+
+/// The names and kinds of the questions `asked` puts, in order.
+fn questions_in(asked: &[u8]) -> Vec<(Vec<Vec<u8>>, u8)> {
+    let mut at = 12;
+    let mut out = Vec::new();
+    for _ in 0..asked[5] {
+        let (found, after) = read_name(asked, at).expect("a question names a name");
+        out.push((found, asked[after + 1]));
+        at = after + 4;
+    }
+    out
 }
 
 #[test]
@@ -243,14 +287,102 @@ fn once_its_srv_is_in_the_next_question_asks_its_own_txt() {
     heard.hear(&answered(None));
     let asked = heard.question();
     assert_eq!(
-        read_name(&asked, 12).map(|(found, _)| found),
-        Some(labels("Living Room._hap._tcp.local")),
-        "the follow-up names another instance"
+        questions_in(&asked),
+        [
+            (labels("_hap._tcp.local"), 12),
+            (labels("Living Room._hap._tcp.local"), 16),
+        ],
+        "the follow-up doesn't ask every instance and then the accessory's TXT"
     );
     assert_eq!(
         &asked[asked.len() - 4..],
         [0, 16, 0x80, 1],
-        "the follow-up isn't a unicast TXT question"
+        "the follow-up's TXT question doesn't ask a unicast answer"
+    );
+}
+
+#[test]
+fn the_accessory_stays_the_first_srvs_instance_and_no_other_is_kept() {
+    let mut heard = Heard::default();
+    heard.hear(&srv_of("Living Room", 37995));
+    heard.hear(&srv_of("Kitchen", 40000));
+    heard.hear(&txt_of("Kitchen", &["sf=1"]));
+    heard.hear(&srv_of("Living Room", 40001));
+    assert_eq!(
+        heard
+            .advertised()
+            .map(|advertised| (advertised.port, advertised.pairable)),
+        Some((37995, Pairable::Untold)),
+        "a later SRV moved the accessory, or lent it its TXT"
+    );
+    assert!(
+        !heard.enough(Needs::Flags),
+        "another instance's TXT completed the accessory's advert"
+    );
+    assert_eq!(heard.instances.len(), 1, "another instance was kept");
+    assert_eq!(
+        questions_in(&heard.question())[1].0,
+        labels("Living Room._hap._tcp.local"),
+        "the follow-up asks another instance's TXT"
+    );
+}
+
+#[test]
+fn names_sent_ahead_of_the_accessorys_srv_cant_crowd_it_out() {
+    let mut heard = Heard::default();
+    for each in 0..=INSTANCES {
+        heard.hear(&txt_of(&format!("bridged {each}"), &["sf=0"]));
+    }
+    assert_eq!(
+        heard.instances.len(),
+        INSTANCES,
+        "more names were kept than the cap allows"
+    );
+    heard.hear(&srv_of("Living Room", 37995));
+    assert_eq!(
+        heard.advertised().map(|advertised| advertised.port),
+        Some(37995),
+        "an SRV found every slot taken by a TXT alone and was dropped"
+    );
+    assert_eq!(heard.instances.len(), INSTANCES, "the SRV grew the cap");
+    heard.hear(&txt_alone(&["sf=1"]));
+    assert_eq!(
+        heard.advertised().map(|advertised| advertised.pairable),
+        Some(Pairable::Open),
+        "the accessory's own TXT, after the crowd, wasn't joined"
+    );
+}
+
+#[test]
+fn an_srv_and_a_txt_join_whatever_case_each_writes_the_name_in() {
+    let mut heard = Heard::default();
+    heard.hear(&srv_of("Living Room", 37995));
+    heard.hear(&txt_of("living room", &["sf=1"]));
+    assert_eq!(
+        heard.advertised().map(|advertised| advertised.pairable),
+        Some(Pairable::Open),
+        "names differing only in case weren't joined"
+    );
+    let mut heard = Heard::default();
+    heard.hear(&srv_owned("Living Room._HAP._TCP.LOCAL", 37995));
+    assert_eq!(
+        questions_in(&heard.question())[1].0,
+        labels("Living Room._HAP._TCP.LOCAL"),
+        "the TXT isn't asked by the name as the accessory wrote it"
+    );
+}
+
+#[test]
+fn an_srv_of_another_service_says_nothing() {
+    assert_eq!(
+        read(&srv_owned("Living Room._airplay._tcp.local", 7000)),
+        None,
+        "an AirPlay SRV was taken as the HomeKit accessory's"
+    );
+    assert_eq!(
+        read(&srv_owned("_hap._tcp.local", 37995)),
+        None,
+        "the service's own name was taken as an instance"
     );
 }
 
@@ -315,6 +447,132 @@ fn an_ask_answers_once_it_has_what_its_caller_needs_and_no_sooner() {
 }
 
 #[test]
+fn an_srv_coming_late_still_has_its_txt_asked_for() {
+    // The SRV comes in the last round, so its TXT rounds follow that.
+    let rounds = ROUNDS + TXT_ROUNDS;
+    let srv = Some((srv_of("Living Room", 37995), HALL));
+    let late = || {
+        let mut script = vec![None; ROUNDS - 1];
+        script.push(srv.clone());
+        script
+    };
+    let (answer, sent) = asked(Needs::Flags, late());
+    assert_eq!(
+        (
+            answer.map(|advertised| advertised.pairable).ok(),
+            sent.len()
+        ),
+        (Some(Pairable::Untold), rounds),
+        "an SRV in the last round wasn't given rounds to ask its TXT"
+    );
+    for question in &sent[ROUNDS..] {
+        assert_eq!(
+            questions_in(question).len(),
+            2,
+            "a round after the late SRV didn't ask its TXT"
+        );
+    }
+    let mut script = late();
+    script.extend([None, None, Some((txt_alone(&["sf=1"]), HALL))]);
+    let (answer, sent) = asked(Needs::Flags, script);
+    assert_eq!(
+        (
+            answer.map(|advertised| advertised.pairable).ok(),
+            sent.len()
+        ),
+        (Some(Pairable::Open), rounds),
+        "a TXT answering the late SRV's last asking wasn't heard"
+    );
+}
+
+#[test]
+fn every_read_in_a_round_waits_for_the_one_deadline() {
+    let junk = || Some((vec![1, 2, 3], HALL));
+    let mut script = VecDeque::new();
+    for _ in 0..ROUNDS {
+        script.extend([junk(), junk(), None]);
+    }
+    let sends = RefCell::new(Vec::new());
+    let reads = RefCell::new(Vec::new());
+    let answer = gather(
+        HALL,
+        Needs::Port,
+        |_| {
+            sends.borrow_mut().push(Instant::now());
+            Ok(())
+        },
+        |until| {
+            reads.borrow_mut().push((sends.borrow().len(), until));
+            Ok(script.pop_front().flatten())
+        },
+    );
+    assert!(answer.is_err(), "junk was taken for an advert");
+    let (sends, reads) = (sends.into_inner(), reads.into_inner());
+    assert_eq!(sends.len(), ROUNDS, "the ask made other rounds");
+    for (round, sent) in sends.iter().enumerate() {
+        let deadlines: Vec<Instant> = reads
+            .iter()
+            .filter(|(of, _)| *of == round + 1)
+            .map(|(_, until)| *until)
+            .collect();
+        assert_eq!(deadlines.len(), 3, "round {round} read otherwise");
+        assert!(
+            deadlines.iter().all(|until| *until == deadlines[0]),
+            "round {round}'s reads waited for deadlines of their own"
+        );
+        assert!(
+            deadlines[0] >= *sent + AGAIN,
+            "round {round} ends before its question had its time"
+        );
+    }
+}
+
+#[test]
+fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
+    // A flood that kept stretching the rounds would hold the ask until
+    // it stopped, ten seconds on; an ask on time ends after its rounds.
+    const FLOOD: Duration = Duration::from_secs(10);
+    let idle = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
+    let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
+    responder
+        .set_read_timeout(Some(FLOOD))
+        .expect("a read timeout");
+    let at = responder.local_addr().expect("the responder's port");
+    let done = Arc::new(AtomicBool::new(false));
+    let flooding = thread::spawn({
+        let done = Arc::clone(&done);
+        move || {
+            let mut buffer = [0; 512];
+            let Ok((_, asker)) = responder.recv_from(&mut buffer) else {
+                return;
+            };
+            let began = Instant::now();
+            while !done.load(Ordering::Relaxed)
+                && began.elapsed() < FLOOD
+                && responder.send_to(b"junk", asker).is_ok()
+            {
+                thread::sleep(Duration::from_millis(1));
+            }
+        }
+    });
+    let timed = Timed::start().short_of(FLOOD);
+    let answer = ask(at, Needs::Port);
+    let on_time = timed.within(idle);
+    done.store(true, Ordering::Relaxed);
+    flooding.join().expect("the flood ran to its end");
+    assert!(
+        on_time,
+        "a flood stretched the ask's rounds: {}",
+        timed.said(idle)
+    );
+    assert_eq!(
+        answer.map_err(|error| error.kind()).err(),
+        Some(io::ErrorKind::TimedOut),
+        "a flood of junk ended the ask otherwise than unanswered"
+    );
+}
+
+#[test]
 fn an_ask_hears_only_the_accessorys_own_address() {
     let elsewhere = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 99));
     let (answer, sent) = asked(
@@ -361,5 +619,36 @@ fn a_name_pointing_at_itself_or_using_an_unsettled_label_kind_is_refused() {
         read_name(&extended, 0),
         None,
         "a label of a kind DNS never settled was read"
+    );
+    // Whole, so it's refused for its kind rather than for running off.
+    let whole = [&[0x41][..], &[b'a'; 65], &[0]].concat();
+    assert_eq!(
+        read_name(&whole, 0),
+        None,
+        "a whole label of a kind DNS never settled was read"
+    );
+}
+
+#[test]
+fn a_name_is_read_as_written_up_to_dnss_255_bytes() {
+    assert_eq!(
+        read_name(&name("Living Room._hap._tcp.local"), 0).map(|(found, _)| found),
+        Some(labels("Living Room._hap._tcp.local")),
+        "a name wasn't read as written"
+    );
+    let long = |last: usize| {
+        let labels = ["a".repeat(63), "b".repeat(63), "c".repeat(63), "d".repeat(last)];
+        name(&labels.join("."))
+    };
+    // Three labels of 63 and one of 61, each with its length, and the
+    // zero ending them, are 255 bytes.
+    assert!(
+        read_name(&long(61), 0).is_some(),
+        "a name of 255 bytes was refused"
+    );
+    assert_eq!(
+        read_name(&long(62), 0),
+        None,
+        "a name of 256 bytes was read"
     );
 }
