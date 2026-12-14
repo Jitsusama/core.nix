@@ -106,6 +106,7 @@ impl Sprouting {
         asking_hold::Words {
             typed: self.typed.clone(),
             behind: self.behind,
+            ask: asking_hold::Ask::Sprout,
         }
     }
 }
@@ -138,7 +139,7 @@ pub(super) fn stood<S: Store>(
     Some(Asked {
         by: Maker::Cell(address.to_owned()),
         at: jiff::Timestamp::now().as_millisecond(),
-        words: crate::sprout::hash_of(first, ""),
+        words: Some(crate::sprout::hash_of(first, "")),
         asker: Some(Box::new(asker?)),
     })
 }
@@ -163,7 +164,9 @@ pub(in crate::node::worker) struct Told {
 /// How the hold a start was asked from stood, as the node that
 /// counted the start read it: the `address` its session answered to,
 /// `at` which that node counted the start, in milliseconds since the
-/// epoch, the hash of the seed's `words` it started with, how many
+/// epoch, the hash of the seed's `words` it started with, left out
+/// where its start's line keeps none, as of a start whose command
+/// handed its session no seed, how many
 /// terminals were `joined` to the hold then and since when none was,
 /// and the machine whose node said so where it relayed the start
 /// here, which is this machine's own where it names none.
@@ -171,7 +174,8 @@ pub(in crate::node::worker) struct Told {
 struct AskedOf {
     address: String,
     at: i64,
-    words: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    words: Option<String>,
     joined: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     unjoined_since: Option<String>,
@@ -182,8 +186,9 @@ struct AskedOf {
 /// What the line `kept` of a hold's start says of its asking, for
 /// that hold's seat: nothing where there is no line, or its line
 /// keeps no reading of an asking hold, which only a sprout this node
-/// counted for a hold of its own and a relay it took as its maker's
-/// leave on one ([`Kept::asked`]).
+/// counted for a hold of its own, a start at its own socket that
+/// said the person is behind its asker and a relay it took as its
+/// maker's leave on one ([`Kept::asked`]).
 pub(in crate::node::worker) fn told(kept: Option<&Kept>) -> Told {
     let asking = kept.and_then(|kept| {
         let said = kept.asked.as_ref()?;

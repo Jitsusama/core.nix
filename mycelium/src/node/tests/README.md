@@ -653,7 +653,9 @@ areas sharing one would hide one from a reader:
 - `who_asked.rs`: who a room keeps as having asked a start relayed to
   it. What its maker's node says is kept only of a relay the room
   reads for itself as its maker's, whoever works there, and of no
-  other; one it can't read costs the start that word alone.
+  other; one it can't read costs the start that word alone. One
+  that says no hash of a seed is kept of a cell's start whose
+  asker said the person is behind it.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps

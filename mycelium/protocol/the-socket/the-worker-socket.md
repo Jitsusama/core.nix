@@ -634,7 +634,9 @@ kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
 and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. Where that
+the machine that said so, the one that made this one. It is there
+to tell a seed by, so it is left out of a start whose line keeps
+no hash of one. Where that
 line keeps how the hold its start was asked from stood (a start's
 `asked`, The Socket), the answer says that apart, as
 `"asked_of": {"address": "<address>", "at": <milliseconds>,
@@ -644,7 +646,11 @@ counted the start and of which words, how many terminals were joined
 to that session's hold as it asked and since when none was, the last
 only where the line says one, and `from` the machine whose node read
 that hold and relayed the start here, left out where this node read
-it itself. It is a node's own reading of a hold it keeps, never a
+it itself. `words` is left out where the line keeps none, never
+said empty: of a plain start its asker's own pi asked saying the
+person is behind it, whose command hands its session no seed (a
+start's `asked`, The Socket). It is a node's own reading of a hold
+it keeps, never a
 session's word. Beside it the answer says `"typed"`, what the asking
 session said the person typed, as the line keeps it and only where
 it does: that session's word alone, which proves nothing of a
