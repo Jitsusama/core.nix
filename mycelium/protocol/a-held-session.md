@@ -514,10 +514,10 @@ too, runs in no one hold as far as its forebears can be read, or
 shares that hold with another session's proved process not below
 it. The person's carry reads it so too where it proves that owner
 and that process runs in one hold of its own. Where it proves no
-such hold, as of a worker machine's seat, whose presence names its node
-as its owner, the carry is not refused for it and reads that hold as
-the session's presence names it, as a worker machine's seat's carry of
-itself does. Its look reads the files of that one session's
+such hold, as of a worker machine's session, whose presence names its
+node as its owner, the carry is not refused for it and reads that hold
+as the session's presence names it, as a worker machine's session's
+carry of itself does. Its look reads the files of that one session's
 process and of no other's, and no fence: the sessions beside it
 are counted by what the kernel and their hosts say of their
 claims, whether or not their processes hold their logs, so no
@@ -560,7 +560,7 @@ from the machine that made it, books it naming none; one that
 takes it as an agent's names whichever cell it counts the start
 toward, which is none where its own end of the link asks the
 relay and no session's claim marks that end. So a worker machine whose
-node writes its seats' presences, naming itself their owner,
+node writes its sessions' presences, naming itself their owner,
 names nobody the starter of such an arrival a worker machine beside
 relays to it.
 The arrival is the person's carry's where the
