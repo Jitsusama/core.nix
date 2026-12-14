@@ -194,6 +194,35 @@
       touch $out
     '';
 
+  # What the disk piece says of a frozen writer and of a pass that gave way
+  # is worked out in pieces/DiskWords.js, which
+  # modules/quickshell/tests/disk-words.qml holds to in Qt's own engine, with
+  # no guard, daemon or bus behind it. A writer's name is said as the guard's
+  # notice says one, by lists of marks the piece keeps a copy of: the guard's
+  # own, and its own cases of a run of them, are read out of its source
+  # (tests/guard-marks.py) for the cases to hold the piece to.
+  the-disk-piece-says-a-writer-as-the-guard-does =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+      # The guard's source the piece is held to: its lists, and its cases.
+      lists = ../../disk-guard/src/notices.rs;
+      cases = ../../disk-guard/tests/guard/notices_plain.rs;
+    in
+    pkgs.runCommandLocal "the-disk-piece-says-a-writer-as-the-guard-does" { } ''
+      cp ${../tests/disk-words.qml} disk-words.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [
+        "Reading.js"
+        "pieces/DiskWords.js"
+      ]}
+      ${lib.getExe pkgs.python3} ${../tests/guard-marks.py} ${lists} ${cases} GuardMarks.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml disk-words.qml
+      touch $out
+    '';
+
   # The launcher's Lag says what's slowing the desktop in plain words and what
   # to do about it (modules/quickshell/tests/waits.qml), over lag-watch's status
   # file as it writes one, the test writing it in turn and the machine daemon
