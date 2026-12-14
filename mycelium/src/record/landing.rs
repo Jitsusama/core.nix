@@ -23,9 +23,10 @@ pub struct Landing {
     pub person: Option<String>,
     /// What makes it an approval and no merge. A landing whose approval
     /// can't be read is none: read without it, it would stand as a change
-    /// its session merged.
+    /// its session merged. Kept apart from the landing, since few
+    /// landings are one and a node holds every session's landings read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub approval: Option<Approval>,
+    pub approval: Option<Box<Approval>>,
 }
 
 /// An approving review a session posted on another's change, said as a
