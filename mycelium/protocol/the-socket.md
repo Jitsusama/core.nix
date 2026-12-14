@@ -4788,7 +4788,8 @@ machine gone, and while this node is itself letting the make go, which
 writes the book as the make's provider answers; for `released` said
 once more, by whoever asks, where no make stands at the place, no line
 cut short may hide one there and the newest line this realm's book
-keeps of the place is a release, the book saying so already, in words
+keeps of the place is a release (another realm's make at the place
+is no part of that reading), the book saying so already, in words
 that name the place and no machine; for `started` while
 this node is itself letting the make go; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in

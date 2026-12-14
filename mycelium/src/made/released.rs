@@ -6,7 +6,7 @@ use std::io;
 
 use serde_json::json;
 
-use super::{AGENTS, Book, Doubt, Made, agent_machines, kept, named, pieces, torn};
+use super::{AGENTS, Book, Made, Torn, agent_machines, kept, named, pieces, torn};
 
 impl Book {
     /// Keeps that `made` was released, or let end, and why.
@@ -42,11 +42,16 @@ impl Book {
 
     /// The machine this realm's node last released at `place`,
     /// where the book says none of the realm's makes stands there
-    /// and doubts none: none where a make stands at the place,
+    /// and none may: none where a make stands at the place,
     /// whatever was released there under it, where a line cut short
-    /// may hide a make there, as [`Book::standing`] doubts one,
-    /// where the book keeps no release of the place, and where
-    /// there is no book.
+    /// may hide a make there, where the book keeps no release of
+    /// the place, and where there is no book. A line cut short may
+    /// hide one there where it names the place, where it was cut
+    /// before its place, till that machine's release at the place
+    /// is kept whole, and where it was cut before its machine,
+    /// from then on. The doubt is of the place: a make or a
+    /// release of the machine elsewhere leaves it, where
+    /// [`Book::standing`]'s, of when a machine ends, lets go.
     ///
     /// # Errors
     ///
@@ -57,43 +62,35 @@ impl Book {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
-        let (mut standing, mut doubt, mut last) = (Vec::new(), Doubt::default(), None);
-        for (at, line) in String::from_utf8_lossy(&bytes).lines().enumerate() {
+        // Each machine that stands at the place or, its make cut
+        // short, may; and whether a make of any machine may.
+        let (mut standing, mut any, mut last) = (Vec::new(), false, None);
+        for line in String::from_utf8_lossy(&bytes).lines() {
             let (kept, left) = kept(line);
             for piece in left.into_iter().flat_map(pieces) {
-                doubt.torn(at + 1, torn(piece, self.realm.as_deref()));
+                match torn(piece, self.realm.as_deref()) {
+                    Torn::Any => any = true,
+                    Torn::Machine {
+                        machine,
+                        place: cut,
+                    } if cut.as_deref().is_none_or(|cut| cut == place) => standing.push(machine),
+                    Torn::Machine { .. } | Torn::Nothing => {}
+                }
             }
             let Some(kept) = kept.filter(|kept| kept.realm == self.realm) else {
                 continue;
             };
             if let Some(made) = kept.made {
-                doubt.made(&made.machine);
                 if made.place == place {
                     standing.push(made.machine);
                 }
-            } else if let Some(let_go) = kept.released {
-                doubt.released(&let_go.machine, &let_go.place);
-                if let_go.place == place {
-                    standing.retain(|machine| *machine != let_go.machine);
-                    last = Some(let_go.machine);
-                }
+            } else if let Some(let_go) = kept.released
+                && let_go.place == place
+            {
+                standing.retain(|machine| *machine != let_go.machine);
+                last = Some(let_go.machine);
             }
         }
-        let known = standing.is_empty() && !may_hide_at(&doubt, place);
-        Ok(last.filter(|_| known))
-    }
-}
-
-/// Whether `doubt` says a line cut short may hide a make at `place`:
-/// one of any machine, or one of a machine it still names whose
-/// place is this one or was cut off.
-fn may_hide_at(doubt: &Doubt, place: &str) -> bool {
-    match doubt {
-        Doubt::None => false,
-        Doubt::Any(_) => true,
-        Doubt::Of { machines, .. } => machines
-            .values()
-            .flatten()
-            .any(|cut| cut.as_deref().is_none_or(|cut| cut == place)),
+        Ok(last.filter(|_| !any && standing.is_empty()))
     }
 }
