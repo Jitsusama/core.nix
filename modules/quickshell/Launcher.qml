@@ -16495,7 +16495,10 @@ Scope {
     // Its frame's start is when the frame presentedAwait waits on began,
     // the next to begin, as a key's is, so its line says where it went.
     // Its refresh began at `refreshed`, so its line says how long it
-    // waited on the pace from when the launcher took it.
+    // waited on the pace from when the launcher took it. It's stamped
+    // with the screen it was shown on and niri's frame there, as a key
+    // is, so its line ends as a key's does and a day docked to a slower
+    // screen isn't read as a day its changes slowed (13 Dec).
     function updateDrawn(place, shown, refreshed) {
         const from = updatesWaiting[place];
         if (from === undefined)
@@ -16512,8 +16515,9 @@ Scope {
             if (begun !== undefined && one.heard !== undefined)
                 Object.assign(one, { begun, frame });
         });
-        presentedAwait(from, at => {
-            const presented = Object.assign(one, { at, swapped: swappedOf(one.frame) });
+        presentedAwait(from, (at, answered) => {
+            const presented = Object.assign(one, { at, swapped: swappedOf(one.frame),
+                screen: root.screenHere?.name ?? "", refresh: root.refreshOf(answered) });
             updatesPresented = updatesPresented.concat([presented]).slice(-keysKept);
         });
     }
