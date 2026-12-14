@@ -35,6 +35,11 @@
 //! as a page reads it, so the watch is followed once there is a thread
 //! for it and nothing ends meanwhile.
 //!
+//! An ask asked once waits for its daemon on a thread of its own too
+//! (page.rs), which a socket that takes no connection holds for as long
+//! as it takes none: so only [`ASKS`] of them wait on one feed's daemon
+//! at a time, and the next is told so at once.
+//!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
 //! page asked; and `state`, `connecting`, `live` or `broken` (with
@@ -79,6 +84,13 @@ const UNANSWERED: &str = "the daemon took the connection and hasn't answered";
 /// What a page is told of a watch the machine gave no thread to follow
 /// its daemon on.
 const UNTHREADED: &str = "the sites' server has no thread to follow the daemon on";
+
+/// How many asks asked once may wait on one feed's daemon at a time: more
+/// than the tabs of one page ask together, and few enough that a daemon
+/// whose socket takes no connection, which holds each ask's thread for as
+/// long as it takes none, costs the server no more threads than a
+/// browser's tabs do.
+const ASKS: usize = 16;
 
 /// One page's watch: where its lines go, under which id, narrowed to
 /// which keys and fields.
@@ -195,13 +207,17 @@ fn now() -> u128 {
 /// A daemon watch's name: its feed and its kind.
 type Named = (String, String);
 
-/// Every daemon watch the server holds, by feed and kind, and the one
-/// clock their tries are timed by.
+/// Leave to ask a feed's daemon once, held for as long as the ask waits.
+pub type Leave = Arc<()>;
+
+/// Every daemon watch the server holds, by feed and kind, the one clock
+/// their tries are timed by, and the leave each feed gives its asks.
 #[derive(Debug)]
 pub struct Upstreams {
     followed: Mutex<BTreeMap<Named, Arc<Mutex<Followed>>>>,
     next: Mutex<u64>,
     clock: Arc<Clock>,
+    asks: Mutex<BTreeMap<String, Leave>>,
 }
 
 impl Upstreams {
@@ -215,7 +231,17 @@ impl Upstreams {
             followed: Mutex::default(),
             next: Mutex::default(),
             clock: Clock::start()?,
+            asks: Mutex::default(),
         })
+    }
+
+    /// Leave to ask the daemon of `feed` once, or none where [`ASKS`]
+    /// asks already wait on it.
+    pub fn leave_to_ask(&self, feed: &str) -> Option<Leave> {
+        let mut asks = self.asks.lock().unwrap_or_else(PoisonError::into_inner);
+        let leave = asks.entry(feed.to_owned()).or_default();
+        // The feed's own hold on it is one more than the asks waiting.
+        (Arc::strong_count(leave) <= ASKS).then(|| Arc::clone(leave))
     }
 
     /// A number no reader or watch of this server has been given.

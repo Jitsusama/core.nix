@@ -4,7 +4,8 @@
 //! (upstream.rs); a get, a list or a health is asked of the daemon once,
 //! on a connection of its own, and its answer trimmed to what the feed
 //! shows; it waits for the daemon on a thread of its own, so where the
-//! machine gives none the page is told so at once and nothing ends. The
+//! machine gives none, or as many already wait on that daemon as one may
+//! keep waiting, the page is told so at once and nothing ends. The
 //! connection reads with a short timeout so it can also send
 //! what the watches hear, since a WebSocket over a plain stream can't be
 //! read on one thread and written on another.
@@ -34,8 +35,10 @@ const TURN: Duration = Duration::from_millis(20);
 const PATIENCE: Duration = Duration::from_secs(10);
 
 /// Why an ask asked once goes unanswered where the machine gives no
-/// thread for it to wait on.
+/// thread for it to wait on, and where as many asks already wait on its
+/// daemon as one may keep waiting (upstream.rs).
 const UNTHREADED: &str = "the sites' server has no thread to ask the daemon on";
+const CROWDED: &str = "too many asks already wait on the daemon";
 
 /// Serves one page's feed until it closes.
 pub fn serve(
@@ -132,6 +135,9 @@ fn asked(
             None
         }
         Passed::Once { id, asked } => {
+            let Some(leave) = upstreams.leave_to_ask(name) else {
+                return Some(gate::error(&id, "unavailable", CROWDED));
+            };
             let (feed, to, told) = (feed.clone(), to.clone(), id.clone());
             let asking = thread::Builder::new().spawn(move || {
                 let answer = once(&feed.socket, &asked).map_or_else(
@@ -144,6 +150,9 @@ fn asked(
                     },
                     |answer| trimmed(&feed, answer, &told),
                 );
+                // Given back before the page is told, so that an ask it
+                // makes on hearing this one answered finds the leave free.
+                drop(leave);
                 // The page may have closed meanwhile; nobody's left to tell.
                 let _ = to.send(answer);
             });
