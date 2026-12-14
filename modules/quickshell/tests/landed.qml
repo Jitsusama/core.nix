@@ -83,7 +83,8 @@ QtObject {
     // to send that is told in the daemon's words.
     function approvals(failures, said) {
         const words = said.approval;
-        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "unsent"]
+        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "unsent",
+            "unwritten", "unanswered"]
             .filter(word => String(words[word] ?? "") === "");
         if (needed.length > 0)
             failures.push(`the vocabulary names each word a review's side says: ${needed} unnamed`);
@@ -142,16 +143,36 @@ QtObject {
             [{ error: { message: silent } }, silent], [{ error: silent }, silent],
             [{ error: { code: "unreached" } }, "unreached"], [{ error: {} }, null],
             [{ error: true }, null], [{}, null], [{ steered: null }, null],
-            [{ steered: true }, null], [{ ok: true }, null], [null, null], [undefined, null]];
+            [{ steered: true }, null], [{ ok: true }, null], [null, null], [undefined, null],
+            [{ steered: {} }, null], [{ steered: { machine: "" } }, null],
+            [{ steered: { machine: "skiff" }, error: { message: silent } }, silent]];
         // Shown so that null, undefined and no words read apart, in the case and its line.
         const shown = one => one === undefined ? "undefined" : JSON.stringify(one);
-        const told = answers.map(([answer]) => shown(Landed.unsentOf(answer, words)));
-        const wanted = answers.map(([, wants]) => shown(wants));
-        if (told.join(" ") !== wanted.join(" ") || !unsent(why).includes(why))
-            failures.push(`only an answer that says it was steered is told as sent, only ${
-                ""}what the daemon itself refused as not sent, with why, any other error in ${
-                ""}its own words or its code, and one that says none of these as not known: ${
-                told.join(" ")}, not ${wanted.join(" ")}`);
+        const wrong = answers
+            .map(([answer, wants]) => [answer, shown(Landed.unsentOf(answer, words)), shown(wants)])
+            .filter(([, told, wants]) => told !== wants)
+            .map(([answer, told, wants]) => `${shown(answer)} told ${told}, not ${wants}`);
+        if (wrong.length > 0)
+            failures.push(`only an answer naming the machine it was steered to is told as ${
+                ""}sent, only what the daemon itself refused as not sent, with why, any ${
+                ""}other error in its own words or its code, and one that says none of ${
+                ""}these as not known: ${wrong.join("; ")}`);
+        const bare = Landed.unsentOf({ error: { code: "unsteered", message: why } }, {});
+        if (bare !== why)
+            failures.push(`a refusal is told in its own words where the vocabulary has no ${
+                ""}sentence for it, never as nothing: ${shown(bare)}`);
+        const went = { steered: { machine: "skiff" } };
+        const feet = [[false, went, words.unwritten], [undefined, null, words.unwritten],
+            [true, null, words.unanswered], [true, {}, words.unanswered], [true, went, ""],
+            [true, { error: { message: silent } }, silent]]
+            .map(([wrote, answer, wants]) => [Landed.footOf(wrote, answer, words), wants])
+            .filter(([foot, wants]) => foot !== wants)
+            .map(([foot, wants]) => `${shown(foot)}, not ${shown(wants)}`);
+        const wordless = [Landed.footOf(false, went, {}), Landed.footOf(true, null, {})];
+        if (feet.length > 0 || wordless[0] !== "" || wordless[1] !== "")
+            failures.push(`the foot says a Withdraw never written wasn't sent, one whose ${
+                ""}answer leaves nothing known got none, and nothing of one sent, or where ${
+                ""}the vocabulary has no sentence: ${feet.join("; ")}; wordless ${wordless}`);
         const wires = [{ wire: {} }, { wire: null }, {}, null, undefined]
             .map(daemon => Landed.written(daemon));
         if (wires[0] !== true || wires.slice(1).some(other => other !== false))
