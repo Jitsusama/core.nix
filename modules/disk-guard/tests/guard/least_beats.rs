@@ -101,3 +101,40 @@ fn each_guard_keeps_the_least_of_the_disks_it_watches_at_its_heartbeat() {
         );
     }
 }
+
+// A guard's heartbeat measures through what its guard was handed, in
+// the status it writes and the least it keeps: a case that stands in
+// for a disk's room would otherwise read the machine's own at each
+// beat.
+#[test]
+fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
+    use crate::daemon::{CALM, Home, tick};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let home = Home::new();
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let mut guard = home.guard(home.config("0%", "0%"));
+    let free = Arc::new(AtomicU64::new(61));
+    let read = Arc::clone(&free);
+    guard.measure_with(Arc::new(move |_| {
+        Ok(disk_guard::band::Space {
+            total: 100 * GIB,
+            free: read.load(Ordering::Relaxed) * GIB,
+            btrfs: None,
+        })
+    }));
+    guard.step(&tick(), &CALM).unwrap();
+    free.store(57, Ordering::Relaxed);
+    guard.beats()();
+    let watched = &home.status()["filesystems"][0];
+    let place = watched["path"].as_str().unwrap();
+    let kept = load(&home.root.join("state"));
+    let least: Vec<_> = (kept.places.get(place))
+        .map(|place| place.days.values().copied().collect())
+        .unwrap_or_default();
+    assert_eq!(
+        (watched["free"].as_u64(), least),
+        (Some(57 * GIB), vec![43 * GIB]),
+        "a beat read the machine's own disk under a guard handed a measure: {kept:?}"
+    );
+}

@@ -237,19 +237,10 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
 /// reads as healthy until the file `out` of either of the home's two
 /// cold scratch entries is gone, and as nearly full from then on, as
 /// a disk that fills while a pass on the first is at work: both are
-/// held to the same bands, so no write to a real one shows it. The
-/// guard rests after each entry it unlinks, for long enough that a
-/// pass which went on resting would be seen to, and no case that
-/// passes waits a rest out: a rest looks before it sleeps.
+/// held to the same bands, so no write to a real one shows it.
 fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2]) {
-    const GIB: u64 = 1 << 30;
     let entries = [home.cold_scratch("one"), home.cold_scratch("two")];
-    let mut config = home.config("30%", "40%");
-    config.bands.nearly_full = Size::Percent(16.0);
-    config.bands.critically_full = Size::Percent(5.0);
-    config.holders.hours = None;
-    config.pacing.files = 1;
-    config.pacing.rest = Span(Duration::from_secs(20));
+    let mut config = resting(home);
     let scratch = Source::Scratch {
         path: beside.to_owned(),
         healthy: None,
@@ -259,18 +250,39 @@ fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2])
     let there = pool(beside).unwrap();
     let outs = entries.clone().map(|entry| entry.join("out"));
     guard.measure_with(Arc::new(move |path| {
-        let free = match pool(path)? == there {
+        Ok(room(match pool(path)? == there {
             true if outs.iter().any(|out| !out.exists()) => 10,
             true => 50,
             false => 25,
-        };
-        Ok(Space {
-            total: 100 * GIB,
-            free: free * GIB,
-            btrfs: None,
-        })
+        }))
     }));
     (guard, entries)
+}
+
+/// A configuration for `home` whose guard rests after each entry a
+/// pass unlinks, on a disk that is filling under 30% free, nearly full
+/// at 16% and healthy again at 40%. A rest looks before it sleeps, so
+/// one that found its reason to end at that look slept none and isn't
+/// counted in its pass's row, which is what each case reads: no case
+/// that passes waits a rest out.
+fn resting(home: &Home) -> Config {
+    let mut config = home.config("30%", "40%");
+    config.bands.nearly_full = Size::Percent(16.0);
+    config.bands.critically_full = Size::Percent(5.0);
+    config.holders.hours = None;
+    config.pacing.files = 1;
+    config.pacing.rest = Span(Duration::from_secs(20));
+    config
+}
+
+/// The room of a disk of 100 GiB with `free` GiB of them free.
+fn room(free: u64) -> Space {
+    const GIB: u64 = 1 << 30;
+    Space {
+        total: 100 * GIB,
+        free: free * GIB,
+        btrfs: None,
+    }
 }
 
 /// A cold scratch entry in the folder `scratch`, made with it.
@@ -287,10 +299,10 @@ fn cold_in(scratch: &Path) -> PathBuf {
 // measure left them: a reach on a filling disk, resting after its first
 // entry, finds the second disk nearly full, takes no second entry and
 // names that disk in its row, and the next step's first pass is the
-// second disk's. On 13 December an upkeep rested 1142 of its 1252
+// second disk's reach. On 13 December an upkeep rested 1142 of its 1252
 // seconds while a second disk waited on it.
 #[test]
-fn a_guard_s_pass_gives_way_to_a_second_disk_grown_short_whose_pass_comes_next() {
+fn a_guard_s_pass_gives_way_to_a_second_disk_grown_short_whose_reach_comes_next() {
     let (first, second) = two_disks();
     let (home, beside) = (Home::within(first), second.path().join("scratch"));
     let old = cold_in(&beside);
@@ -305,10 +317,21 @@ fn a_guard_s_pass_gives_way_to_a_second_disk_grown_short_whose_pass_comes_next()
         (1, Some("stopped"), Some(short.as_str())),
         "a pass went on beside a second disk grown short, or its row didn't name it: {row}"
     );
-    assert_eq!(row["band"], "filling", "the pass was the first disk's");
-    assert!(
-        old.exists(),
-        "the second disk's pass ran in the first's step"
+    assert_eq!(
+        (row["band"].as_str(), row["rests"].as_u64()),
+        (Some("filling"), Some(0)),
+        "the pass wasn't the first disk's, or it slept before it looked beside it: {row}"
+    );
+    let ran: Vec<_> = (home.journal().iter())
+        .filter(|line| line["event"] == "pass")
+        .map(|line| line["why"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    // The second disk's upkeep, due as the step's own measure found it
+    // healthy, takes nothing cold: its reach is the next step's.
+    assert_eq!(
+        (ran.join(" "), old.exists()),
+        ("reach upkeep".to_owned(), true),
+        "the step of a pass that gave way ran the second disk's reach too"
     );
     // Nothing is left for the first disk's next pass to rest after.
     for entry in &entries {
@@ -351,8 +374,35 @@ fn a_guard_s_clear_asked_for_finishes_beside_a_second_disk_grown_short() {
         (0, &serde_json::Value::Null),
         "a clear asked for gave way to a second disk grown short, or said it did: {row}"
     );
+    assert_eq!(
+        row["rests"], 0,
+        "a clear beside a second disk grown short went on resting: {row}"
+    );
     assert_ne!(
         row["end"], "stopped",
         "a clear asked for was cut short: {row}"
+    );
+}
+
+// A resting pass asks its guard's measure whether its own disk has
+// become nearly full: a reach that finds it so at its first rest's look
+// takes the rest of what it was offered without one.
+#[test]
+fn a_guard_s_resting_pass_hurries_once_its_own_disk_reads_nearly_full() {
+    let home = Home::new();
+    let entries = [home.cold_scratch("one"), home.cold_scratch("two")];
+    let mut guard = Guard::new(resting(&home), &home.places()).unwrap();
+    let outs = entries.clone().map(|entry| entry.join("out"));
+    guard.measure_with(Arc::new(move |_| {
+        let short = outs.iter().any(|out| !out.exists());
+        Ok(room(if short { 10 } else { 25 }))
+    }));
+    guard.step(&tick(), &CALM).unwrap();
+    let row = last_pass(&home, "reach");
+    let left = entries.iter().filter(|entry| entry.exists()).count();
+    assert_eq!(
+        (left, row["rests"].as_u64()),
+        (0, Some(0)),
+        "a pass rested on a disk that became nearly full under it: {row}"
     );
 }

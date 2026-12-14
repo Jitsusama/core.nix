@@ -206,7 +206,8 @@ pub struct Guard {
     watched: BTreeMap<u64, Watched>,
     /// What measures a filesystem's space, for every band the guard
     /// reads, each pass's own measure and what a pass asks of the
-    /// other disks.
+    /// other disks. A cargo source's budget reads the machine's own
+    /// count beside it.
     measure: crate::filesystem::Measure,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere

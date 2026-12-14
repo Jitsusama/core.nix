@@ -213,7 +213,10 @@ impl Guard {
     /// Has `measure` read each filesystem's space in place of the
     /// disks: what a case hands a guard to prove what it does as one
     /// disk of two grows short, which no write to a real one can show
-    /// where both are held to the same bands.
+    /// where both are held to the same bands. Handed before any beat
+    /// is taken, since a beat keeps the measure it was made with, and
+    /// to a guard with no cargo source under a budget, which reads the
+    /// machine's own count whatever is handed here.
     pub fn measure_with(&mut self, measure: crate::filesystem::Measure) {
         self.measure = measure;
     }
