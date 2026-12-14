@@ -1122,13 +1122,13 @@ async fn a_session_its_makers_node_carried_to_ease_itself_leaves_a_machine_by_th
         // The seat as it stands in that hold once it has arrived,
         // among the room's sessions, so the one claim of its hold is
         // read as the carry reads it.
-        let seat = Session {
+        let arrived = Session {
             held: Some(held),
             ..on_quest(session, "HARBOR", "skiff", "idle", QUEST)
         };
         let stood = link.lock().state.sessions();
-        link.lock().state.set_sessions(vec![seat.clone()]);
-        left.push((booked, link.starter_left(&seat)));
+        link.lock().state.set_sessions(vec![arrived.clone()]);
+        left.push((booked, link.starter_left(&arrived)));
         link.lock().state.set_sessions(stood);
     }
     let starter = ("starter".to_owned(), json!("OSPREY"));
@@ -1372,12 +1372,12 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let node = skiff_given_a_session(dir.path(), &store).await;
-    let seat = listed(&node, "01b2");
+    let arrived = listed(&node, "01b2");
     assert_eq!(
-        seat.held.as_deref(),
+        arrived.held.as_deref(),
         Some("5e551011"),
         "its node sees its seat run in the hold it started: {:?}",
-        seat.presence
+        arrived.presence
     );
     // The room's book names KESTRL as starting that hold.
     let mut asked = as_its_links_end(dir.path(), &node);

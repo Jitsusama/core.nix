@@ -263,7 +263,7 @@ async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let seat = |id: &str, hold: &str| {
+    let start = |id: &str, hold: &str| {
         let says = json!({"session": id, "addresses": [id.to_ascii_uppercase()],
                           "groups": [], "busy": false, "state": "listening",
                           "at": jiff::Timestamp::now().to_string(),
@@ -274,7 +274,7 @@ async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
     for (id, hold) in [("0e71", "5e551071"), ("0e72", "5e551072")] {
         let (holder, program) = holds_for_real(&held, hold);
         let_go.0.extend([holder, program]);
-        seat(id, hold);
+        start(id, hold);
     }
     let skiff = started(dir.path(), &store);
     assert!(ended(&skiff).is_empty(), "neither ended while it runs");

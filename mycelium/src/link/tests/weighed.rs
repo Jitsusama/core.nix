@@ -92,7 +92,7 @@ async fn an_arrival_weighed_that_would_be_refused_is_refused_in_the_arrivals_own
                 QEST-20261124-SKIFF1";
     let unproved = "nothing proved it is tern, neither the key this link came in by nor this \
                     node's dial of a line of its SSH file";
-    for (made, by, seats, told, kept) in [
+    for (made, by, own, told, kept) in [
         (MadeBy::Kept("kestrel"), keyed, ungiven, UNTOLD, Some(kept)),
         (
             MadeBy::Unkept,
@@ -112,11 +112,11 @@ async fn an_arrival_weighed_that_would_be_refused_is_refused_in_the_arrivals_own
         let before = crate::lines::said().len();
         let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
         let (answers, handed, marked) =
-            arrivals_asked_seated(made, true, &[], by, (asked, seats)).await;
+            arrivals_asked_seated(made, true, &[], by, (asked, own)).await;
         assert_eq!(
             worded(&answers),
             would_not(told),
-            "refused by what the arrival would be refused by: {seats:?}"
+            "refused by what the arrival would be refused by: {own:?}"
         );
         assert!(
             handed.is_empty() && !marked,

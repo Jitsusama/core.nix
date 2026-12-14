@@ -22,7 +22,7 @@ use crate::store::Store as _;
 use crate::store::memory::Memory;
 
 /// The seat, and the quest its presence says.
-const SEAT: &str = "05f6";
+const SESSION: &str = "05f6";
 const QUEST: &str = "QEST-20261106-KP0L6A";
 
 /// Skiff as a room that keeps its carries and shares a scratch, in
@@ -68,14 +68,14 @@ fn left(shared: &Shared<Memory>, session: &str) {
 }
 
 /// How many presences of `session` the store of `shared` keeps.
-fn seats(shared: &Shared<Memory>, session: &str) -> usize {
+fn presences_of(shared: &Shared<Memory>, session: &str) -> usize {
     let kept = shared.store.presences();
     kept.iter().filter(|one| one.session == session).count()
 }
 
 /// Tern's living word of the seat.
 fn on_tern() -> serde_json::Value {
-    let mut far = presence(SEAT, "3WRKR5");
+    let mut far = presence(SESSION, "3WRKR5");
     far["machine"] = json!("tern");
     far
 }
@@ -91,14 +91,14 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
     let cases: [(&str, Lays); 4] = [
         ("no carry of it is kept", |_| {}),
         ("its carry failed at its push", |shared| {
-            let at = carried(shared, SEAT, 0);
-            failed(shared, SEAT, at, "push");
+            let at = carried(shared, SESSION, 0);
+            failed(shared, SESSION, at, "push");
         }),
         ("the carry kept is another session's", |shared| {
             carried(shared, "01b2", 0);
         }),
         ("its carry is past its hour", |shared| {
-            carried(shared, SEAT, 61);
+            carried(shared, SESSION, 61);
         }),
     ];
     for (case, lays) in cases {
@@ -106,14 +106,17 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
         let shared = carrying_worker_machine(dir.path());
         let holdings = Holdings::default();
         let present = connects(&shared, &holdings, Some(500));
-        let answer = present.be(presence(SEAT, "3WRKR5"));
+        let answer = present.be(presence(SESSION, "3WRKR5"));
         assert!(answer.is_ok(), "it is present: {answer:?}");
         lays(&shared);
         shared.read_sessions();
         present.leave();
-        assert!(stands(&shared.store, SEAT), "it stands where {case}");
+        assert!(stands(&shared.store, SESSION), "it stands where {case}");
         holdings.let_go_ended(&shared);
-        assert!(stands(&shared.store, SEAT), "and past a look, where {case}");
+        assert!(
+            stands(&shared.store, SESSION),
+            "and past a look, where {case}"
+        );
     }
 }
 
@@ -131,22 +134,22 @@ async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_
     let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
-    let answer = present.be(presence(SEAT, "3WRKR5"));
+    let answer = present.be(presence(SESSION, "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    carried(&shared, SEAT, 0);
-    left(&shared, SEAT);
+    carried(&shared, SESSION, 0);
+    left(&shared, SESSION);
     shared.read_sessions();
     assert!(
-        !(shared.carried_away().expect("the carries read")).contains(SEAT),
+        !(shared.carried_away().expect("the carries read")).contains(SESSION),
         "seen here with its done file written, its carry reads as back"
     );
     let said = says("is let go as its connection closes");
     present.leave();
     assert!(
-        !stands(&shared.store, SEAT),
+        !stands(&shared.store, SESSION),
         "its presence is let go, though the hold it ran in lives"
     );
-    (shared.store.put_presence(SEAT, "tern", &on_tern()))
+    (shared.store.put_presence(SESSION, "tern", &on_tern()))
         .expect("the living word of the machine it went to is kept");
     assert_eq!(
         says("is let go as its connection closes") - said,
@@ -164,21 +167,21 @@ async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_
     let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
-    let answer = present.be(presence(SEAT, "3WRKR5"));
+    let answer = present.be(presence(SESSION, "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
     fs::create_dir(&shared.carries).expect("a folder where the carries are kept");
     shared.read_sessions();
     present.leave();
     assert!(
-        stands(&shared.store, SEAT),
+        stands(&shared.store, SESSION),
         "it stands while what took it can't be read"
     );
     fs::remove_dir(&shared.carries).expect("the folder goes");
-    carried(&shared, SEAT, 0);
-    left(&shared, SEAT);
+    carried(&shared, SESSION, 0);
+    left(&shared, SESSION);
     holdings.let_go_ended(&shared);
     assert!(
-        !stands(&shared.store, SEAT),
+        !stands(&shared.store, SESSION),
         "the look that reads its carry lets it go"
     );
 }
@@ -196,12 +199,15 @@ async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_o
     let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
-    let answer = present.be(presence(SEAT, "3WRKR5"));
+    let answer = present.be(presence(SESSION, "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    carried(&shared, SEAT, 0);
+    carried(&shared, SESSION, 0);
     shared.read_sessions();
     present.leave();
-    assert!(!stands(&shared.store, SEAT), "it is let go at that close");
+    assert!(
+        !stands(&shared.store, SESSION),
+        "it is let go at that close"
+    );
     tokio::time::advance(Duration::from_secs(360)).await;
     holdings.let_go_ended(&shared);
     shared.read_sessions();
@@ -213,16 +219,16 @@ async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_o
         "nobody is told of it: no loss, and no seat nothing said again"
     );
     assert!(
-        (shared.carried_away().expect("the carries read")).contains(SEAT),
+        (shared.carried_away().expect("the carries read")).contains(SESSION),
         "its carry reads as on its way, so nothing here opens it again"
     );
     let again = connects(&shared, &holdings, Some(500));
-    let answer = again.be(presence(SEAT, "3WRKR5"));
+    let answer = again.be(presence(SESSION, "3WRKR5"));
     assert!(answer.is_ok(), "it presents as itself: {answer:?}");
-    assert_eq!(seats(&shared, SEAT), 1, "and is the one seat");
+    assert_eq!(presences_of(&shared, SESSION), 1, "and is the one seat");
     shared.read_sessions();
     let seen = shared.lock().state.sessions();
-    let seen: Vec<_> = seen.iter().filter(|one| one.id == SEAT).collect();
+    let seen: Vec<_> = seen.iter().filter(|one| one.id == SESSION).collect();
     assert!(
         matches!(seen.as_slice(), [one] if one.machine == "skiff"),
         "which every read of this node's sessions sees once, here: {seen:?}"
@@ -241,25 +247,25 @@ async fn a_session_brought_back_after_its_carry_failed_before_a_start_is_the_one
     let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
-    let answer = present.be(presence(SEAT, "3WRKR5"));
+    let answer = present.be(presence(SESSION, "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    let at = carried(&shared, SEAT, 0);
-    left(&shared, SEAT);
+    let at = carried(&shared, SESSION, 0);
+    left(&shared, SESSION);
     shared.read_sessions();
     present.leave();
-    assert!(!stands(&shared.store, SEAT), "it is let go as it closes");
-    failed(&shared, SEAT, at, "push");
+    assert!(!stands(&shared.store, SESSION), "it is let go as it closes");
+    failed(&shared, SESSION, at, "push");
     let back = connects(&shared, &holdings, Some(500));
-    let answer = back.be(presence(SEAT, "3WRKR5"));
+    let answer = back.be(presence(SESSION, "3WRKR5"));
     assert!(answer.is_ok(), "it presents as itself: {answer:?}");
-    assert_eq!(seats(&shared, SEAT), 1, "the one seat");
-    let refused = shared.store.put_presence(SEAT, "tern", &on_tern());
+    assert_eq!(presences_of(&shared, SESSION), 1, "the one seat");
+    let refused = shared.store.put_presence(SESSION, "tern", &on_tern());
     assert!(refused.is_err(), "and no word of tern's stands beside it");
     shared.read_sessions();
     back.leave();
     assert!(
-        stands(&shared.store, SEAT),
+        stands(&shared.store, SESSION),
         "a close in its hold stands again, its carry failed with nothing started"
     );
-    assert_eq!(seats(&shared, SEAT), 1, "still the one seat");
+    assert_eq!(presences_of(&shared, SESSION), 1, "still the one seat");
 }
