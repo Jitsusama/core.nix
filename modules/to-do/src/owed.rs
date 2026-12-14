@@ -17,7 +17,9 @@
 //!
 //! One handed to its session's inbox is owed no longer and kept here no
 //! more. One not handed over ends as its session says that saying of
-//! the to-do no longer, or is gone ([`Book::keep`]).
+//! the to-do no longer, or is gone ([`Book::keep`]). One whose session
+//! has ended rests ([`Book::rest`]): it is sent nowhere and its row
+//! stays away, and it is owed as before once that session runs again.
 //! sends.rs does the sending; this only keeps the times.
 
 use std::time::{Duration, Instant};
@@ -62,8 +64,8 @@ enum Hurry {
 }
 
 /// One owed: since when, how often it was sent and refused, when it was
-/// last sent, when it is sent next, and whether its session said again
-/// may hurry that.
+/// last sent, when it is sent next, whether its session said again
+/// may hurry that, and whether it rests, its session having ended.
 struct Owed {
     done: Done,
     since: Instant,
@@ -71,6 +73,22 @@ struct Owed {
     sent: Option<Instant>,
     due: Instant,
     hurry: Hurry,
+    rests: bool,
+}
+
+impl Owed {
+    /// Brings it due at `now`, or [`FIRST`] after it was last sent,
+    /// where its hurry is free and it doesn't rest. Says whether that
+    /// is sooner than it was due.
+    fn hurried(&mut self, now: Instant) -> bool {
+        let least = self.sent.map_or(now, |sent| (sent + FIRST).max(now));
+        if self.rests || self.hurry != Hurry::Free || least >= self.due {
+            return false;
+        }
+        self.due = least;
+        self.hurry = Hurry::Taken;
+        true
+    }
 }
 
 /// What is owed, the longest owed first.
@@ -99,23 +117,26 @@ impl Book {
             sent: None,
             due: now,
             hurry: Hurry::Free,
+            rests: false,
         });
         (self.owed.len() > MOST).then(|| self.owed.remove(0).done)
     }
 
     /// Those to send at `now`, those never sent before those refused, so
     /// one just given isn't held behind every one a machine out of reach
-    /// holds up.
+    /// holds up; none that rests.
     pub fn due(&self, now: Instant) -> Vec<Done> {
-        let mut due: Vec<&Owed> = self.owed.iter().filter(|one| one.due <= now).collect();
+        let due = |one: &&Owed| !one.rests && one.due <= now;
+        let mut due: Vec<&Owed> = self.owed.iter().filter(due).collect();
         due.sort_by_key(|one| one.misses > 0);
         due.into_iter().map(|one| one.done.clone()).collect()
     }
 
     /// When the next is due, or when the next row comes back, whichever
-    /// is sooner: none while nothing waits to be handed over.
+    /// is sooner: none while nothing waits to be handed over, as while
+    /// all that is owed rests.
     pub fn next(&self, now: Instant) -> Option<Instant> {
-        let times = self.owed.iter().flat_map(|one| {
+        let times = self.owed.iter().filter(|one| !one.rests).flat_map(|one| {
             let back = one.since + BACK;
             [Some(one.due), (back > now).then_some(back)]
         });
@@ -149,17 +170,41 @@ impl Book {
     pub fn reached(&mut self, address: &str, now: Instant) -> bool {
         let mut sooner = false;
         for one in &mut self.owed {
-            if one.done.address != address || one.hurry != Hurry::Free {
-                continue;
-            }
-            let least = one.sent.map_or(now, |sent| (sent + FIRST).max(now));
-            if least < one.due {
-                one.due = least;
-                one.hurry = Hurry::Taken;
-                sooner = true;
+            if one.done.address == address {
+                sooner |= one.hurried(now);
             }
         }
         sooner
+    }
+
+    /// Lays `done` to rest, as one given for a session that has ended:
+    /// it is sent nowhere until [`Book::rest`] is told that session
+    /// runs.
+    pub fn rested(&mut self, done: &Done) {
+        for one in self.owed.iter_mut().filter(|one| &one.done == done) {
+            one.rests = true;
+        }
+    }
+
+    /// Takes which sessions have `ended`, as told at `now`. What is owed
+    /// one that has rests: it is sent nowhere, its row stays away, and
+    /// it keeps how often it was refused and since when it is owed. What
+    /// rested for one that runs again is owed as before, hurried as by
+    /// its session said again ([`Hurry`]), so a session that reads ended
+    /// and running over and over is sent to no oftener than one the node
+    /// says over and over. Says whether any began or stopped resting.
+    pub fn rest(&mut self, ended: impl Fn(&Done) -> bool, now: Instant) -> bool {
+        let mut moved = false;
+        for one in &mut self.owed {
+            let rests = ended(&one.done);
+            if rests == one.rests {
+                continue;
+            }
+            one.rests = rests;
+            one.hurried(now);
+            moved = true;
+        }
+        moved
     }
 
     /// Keeps only what `told` says is still that saying of that
@@ -176,9 +221,9 @@ impl Book {
     }
 
     /// Those owed for [`BACK`] or longer at `now`, with how long each
-    /// has been owed.
+    /// has been owed; none that rests.
     pub fn unreached(&self, now: Instant) -> Vec<(Done, Duration)> {
-        let late = self.owed.iter().filter_map(|one| {
+        let late = self.owed.iter().filter(|one| !one.rests).filter_map(|one| {
             let owed = now.saturating_duration_since(one.since);
             (owed >= BACK).then(|| (one.done.clone(), owed))
         });
@@ -370,6 +415,88 @@ mod tests {
             book.due(began),
             [anew],
             "and a later saying is owed by itself"
+        );
+    }
+
+    #[test]
+    fn one_whose_session_has_ended_rests_and_is_owed_as_before_once_it_runs_again() {
+        let began = Instant::now();
+        let mut book = Book::default();
+        book.owe(done("Q:a"), began);
+        book.sent(&done("Q:a"), began, false);
+        book.sent(&done("Q:a"), after(began, 5), false);
+        assert!(
+            book.rest(|_| true, after(began, 6)) && !book.rest(|_| true, after(began, 7)),
+            "its session ended, what is owed it began to rest, and told so again nothing moved"
+        );
+        assert_eq!(
+            (
+                book.due(after(began, 400)),
+                book.unreached(after(began, 400)),
+                book.next(after(began, 7)),
+                book.reached("SKIFF1", after(began, 8))
+            ),
+            (Vec::new(), Vec::new(), None, false),
+            "resting, it is sent nowhere, its row stays away, nothing is waited for and \
+             its session said again hurries nothing"
+        );
+        assert!(
+            book.rest(|_| false, after(began, 9)),
+            "its session runs again: it rests no longer"
+        );
+        assert_eq!(
+            (book.due(after(began, 9)), book.due(after(began, 10))),
+            (Vec::new(), vec![done("Q:a")]),
+            "owed as before and hurried as by its session said again: never within the \
+             first wait of its last send"
+        );
+        book.sent(&done("Q:a"), after(began, 10), false);
+        for at in 11..29 {
+            book.rest(|_| true, after(began, at));
+            book.rest(|_| false, after(began, at));
+        }
+        assert_eq!(
+            (book.due(after(began, 29)), book.due(after(began, 30))),
+            (Vec::new(), vec![done("Q:a")]),
+            "ended and running over and over hurries nothing more: the twenty seconds \
+             after the hurried send run whole, three refusals counted and none forgotten"
+        );
+        assert_eq!(
+            book.unreached(after(began, 60)),
+            [(done("Q:a"), BACK)],
+            "and its minute runs from when he gave it, however often it rested"
+        );
+    }
+
+    #[test]
+    fn one_given_for_a_session_that_ended_rests_and_one_handed_over_at_rest_ends() {
+        let began = Instant::now();
+        let mut book = Book::default();
+        book.owe(done("Q:a"), began);
+        book.owe(done("Q:b"), began);
+        book.rested(&done("Q:b"));
+        assert_eq!(
+            book.due(began),
+            [done("Q:a")],
+            "the one laid to rest as it was given isn't sent, and the other is"
+        );
+        let ended = |one: &Done| one.key == "Q:a";
+        assert!(
+            book.rest(ended, after(began, 1)),
+            "the first's session ended while its send was under way, the second's runs"
+        );
+        assert_eq!(
+            (
+                book.due(after(began, 1)),
+                book.sent(&done("Q:a"), after(began, 2), true)
+            ),
+            (vec![done("Q:b")], Some(0)),
+            "the second is sent now, never sent before, and the first's send, handed \
+             over though it rests by then, ends it"
+        );
+        assert!(
+            !book.rest(|_| false, after(began, 3)) && book.due(after(began, 400)) == [done("Q:b")],
+            "so its session running again is sent nothing a second time"
         );
     }
 

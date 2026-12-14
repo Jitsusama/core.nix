@@ -1,11 +1,23 @@
 //! What acts.rs holds of a done owed its session (sends.rs): owed as he
 //! gives it, his word no longer once it is late, said so on its record,
 //! owed anew by a done there, and ended by a put-off, by its session
-//! saying the to-do anew or in other words or ending, never begun for a
-//! session that is gone, and his word no longer where it ends unsent.
+//! saying the to-do anew or in other words, resting while its session
+//! has ended, and his word no longer where it ends unsent, which the
+//! journal is told.
 
 use super::*;
 use crate::sends::tests::Stood;
+
+/// What the journal is told as the done `stood` was first given ends
+/// unsent, as the lines a turn gives.
+fn unsent(stood: &Stood) -> Vec<String> {
+    let given = stood.given.lock().expect("the given");
+    given
+        .first()
+        .map(crate::sends::unsent)
+        .into_iter()
+        .collect()
+}
 
 /// The acts told the three to-dos, with `stood` sending their dones.
 fn sending(stood: &Stood) -> Arc<Acts> {
@@ -95,9 +107,10 @@ fn a_done_unsent_whose_to_do_leaves_one_telling_is_his_word_no_longer_as_it_retu
             stood.turned_after(600),
             stood.counted().0
         ),
-        (Value::Null, Vec::new(), 1),
+        (Value::Null, unsent(&stood), 1),
         "left out of one telling, as when the node starts again, its done is owed no \
-         longer, so it isn't told done either with nothing sent: its row waits on him"
+         longer, so it isn't told done either with nothing sent: its row waits on him, \
+         and the journal is told it ended unsent"
     );
 }
 
@@ -129,9 +142,9 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_is_said_anew_or_otherwise(
     );
     assert_eq!(
         (stood.turned_after(600), stood.counted().0),
-        (Vec::new(), 2),
+        (unsent(&stood), 2),
         "its session wording the to-do otherwise under the same count is owed nothing: \
-         those aren't the words he pressed done on"
+         those aren't the words he pressed done on, and the journal is told so once"
     );
     tell(&acts, &afar());
     asked(&acts, "done", "Q:far", skiffs);
@@ -144,9 +157,18 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_is_said_anew_or_otherwise(
     );
     assert_eq!(
         (stood.turned_after(600), stood.counted().0),
-        (Vec::new(), 3),
-        "its session saying the to-do anew is owed nothing of the saying before"
+        (unsent(&stood), 3),
+        "its session saying the to-do anew is owed nothing of the saying before, and \
+         the journal is told so once"
     );
+}
+
+/// The far to-do as its session says it once that session has ended.
+fn gone() -> Sayer {
+    Sayer {
+        gone: true,
+        ..saying(SKIFF, 1)
+    }
 }
 
 #[test]
@@ -155,10 +177,7 @@ fn a_done_for_a_session_that_ended_is_kept_and_sent_once_it_runs_again() {
     let acts = sending(&stood);
     let shown = shown();
     let skiffs = Some((SKIFF, shown.as_str()));
-    let gone = Sayer {
-        gone: true,
-        ..saying(SKIFF, 1)
-    };
+    let gone = gone();
     let his = |told: &Afar| far(&acts, &Settled::default(), told)["said"].clone();
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
@@ -203,15 +222,101 @@ fn a_done_for_a_session_that_ended_is_kept_and_sent_once_it_runs_again() {
         3,
         "and is sent once that session runs again, though it was never owed before"
     );
-    asked(&acts, "notNow", "Q:far", skiffs);
-    tell(&acts, &afar_as(gone));
+}
+
+#[test]
+fn a_done_at_rest_ends_as_any_does_and_is_never_called_back_or_sent_twice() {
+    let reworded = Sayer {
+        said: r#"["Said otherwise"]"#.to_owned(),
+        ..saying(SKIFF, 1)
+    };
+    for anew in [saying(SKIFF, 2), reworded] {
+        let stood = Stood::refusing("harbour is out of reach");
+        let acts = sending(&stood);
+        let shown = shown();
+        tell(&acts, &afar_as(gone()));
+        asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
+        tell(&acts, &afar_as(anew.clone()));
+        let told = stood.turned_after(600);
+        tell(&acts, &afar());
+        assert_eq!(
+            (
+                told.len(),
+                told.first()
+                    .is_some_and(|line| line.contains("ended before it was known")),
+                stood.turned_after(600),
+                stood.counted().0,
+                far(&acts, &Settled::default(), &afar())
+            ),
+            (1, true, Vec::new(), 0, Value::Null),
+            "a session that runs again saying {anew:?} is sent nothing of the saying he \
+             answered, the journal is told the done ended, and the first saying said \
+             again calls nothing back"
+        );
+    }
+    let stood = Stood::refusing("harbour is out of reach");
+    let acts = sending(&stood);
+    let shown = shown();
+    let skiffs = Some((SKIFF, shown.as_str()));
     asked(&acts, "done", "Q:far", skiffs);
-    tell(&acts, &afar_as(saying(SKIFF, 2)));
+    stood.turned_after(0);
+    tell(&acts, &afar_as(gone()));
+    asked(&acts, "notNow", "Q:far", skiffs);
+    tell(&acts, &afar());
     assert_eq!(
         (stood.turned_after(600), stood.counted().0),
-        (Vec::new(), 3),
-        "a session that runs again saying the to-do anew is sent nothing of the saying \
-         he answered"
+        (Vec::new(), 1),
+        "a put-off given while its session had ended ends the done that rested: that \
+         session running again is sent nothing"
+    );
+}
+
+#[test]
+fn a_session_that_ends_and_runs_again_is_sent_no_done_twice_and_none_sooner() {
+    let stood = Stood::refusing("harbour is out of reach");
+    *stood.hands.lock().expect("the answer") = Ok(());
+    let acts = sending(&stood);
+    let shown = shown();
+    let skiffs = Some((SKIFF, shown.as_str()));
+    asked(&acts, "done", "Q:far", skiffs);
+    let telling = Arc::clone(&acts);
+    let ends: Box<dyn FnOnce() + Send> = Box::new(move || tell(&telling, &afar_as(gone())));
+    (stood.during.lock().expect("what is done meanwhile")).push(ends);
+    stood.turned_after(0);
+    tell(&acts, &afar());
+    assert_eq!(
+        (stood.turned_after(600), stood.counted().0),
+        (Vec::new(), 1),
+        "its session ended while the node was asked and the node handed the done over: \
+         that session running again is not sent it a second time"
+    );
+    *stood.hands.lock().expect("the answer") = Err("harbour is out of reach".to_owned());
+    tell(&acts, &afar_as(saying(SKIFF, 2)));
+    let shown = saying(SKIFF, 2).shown();
+    asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
+    let first = stood.turned_after(0).len();
+    let mut told = Vec::new();
+    for _ in 0..5 {
+        tell(
+            &acts,
+            &afar_as(Sayer {
+                gone: true,
+                ..saying(SKIFF, 2)
+            }),
+        );
+        tell(&acts, &afar_as(saying(SKIFF, 2)));
+        told.extend(stood.turned_after(0));
+    }
+    assert_eq!(
+        (first, told, stood.counted().0),
+        (1, Vec::new(), 2),
+        "a done refused once, whose session then reads ended and running over and \
+         over, is sent no sooner than its wait and the journal is told nothing again"
+    );
+    assert_eq!(
+        (stood.turned_after(5).len(), stood.counted().0),
+        (0, 3),
+        "and is sent again once its first wait is over, as one whose session never ended"
     );
 }
 
@@ -254,34 +359,36 @@ fn past_the_most_owed_the_longest_owed_is_his_word_no_longer() {
 
 #[test]
 fn a_done_let_go_while_its_send_is_awaited_is_his_word_no_longer_whatever_the_send_made() {
-    let stood = Stood::refusing("harbour is out of reach");
-    *stood.hands.lock().expect("the answer") = Ok(());
-    let acts = sending(&stood);
-    let shown = shown();
-    asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
-    let telling = Arc::clone(&acts);
-    let reworded: Box<dyn FnOnce() + Send> = Box::new(move || {
-        let reworded = Sayer {
-            said: r#"["Said otherwise"]"#.to_owned(),
-            ..saying(SKIFF, 1)
-        };
-        tell(&telling, &afar_as(reworded));
-    });
-    (stood.during.lock().expect("what is done meanwhile")).push(reworded);
-    assert_eq!(
-        (
-            stood.turned_after(0),
-            stood.counted().0,
-            far(&acts, &Settled::default(), &afar())
-        ),
-        (Vec::new(), 1, Value::Null),
-        "its to-do worded otherwise while the node was asked, the send that was under \
-         way isn't called back and may have put it, but it is his word no longer and \
-         nothing says it reached"
-    );
-    assert_eq!(
-        (stood.turned_after(600), stood.counted().0),
-        (Vec::new(), 1),
-        "and it is sent no more"
-    );
+    for made in [Ok(()), Err("harbour is out of reach".to_owned())] {
+        let stood = Stood::refusing("harbour is out of reach");
+        *stood.hands.lock().expect("the answer") = made.clone();
+        let acts = sending(&stood);
+        let shown = shown();
+        asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
+        let telling = Arc::clone(&acts);
+        let reworded: Box<dyn FnOnce() + Send> = Box::new(move || {
+            let reworded = Sayer {
+                said: r#"["Said otherwise"]"#.to_owned(),
+                ..saying(SKIFF, 1)
+            };
+            tell(&telling, &afar_as(reworded));
+        });
+        (stood.during.lock().expect("what is done meanwhile")).push(reworded);
+        assert_eq!(
+            (
+                stood.turned_after(0),
+                stood.counted().0,
+                far(&acts, &Settled::default(), &afar())
+            ),
+            (unsent(&stood), 1, Value::Null),
+            "its to-do worded otherwise while the node was asked, the send that was \
+             under way isn't called back and made {made:?}: it is his word no longer, \
+             the journal is told it ended unsent, and nothing says it reached or missed"
+        );
+        assert_eq!(
+            (stood.turned_after(600), stood.counted().0),
+            (Vec::new(), 1),
+            "and it is sent no more"
+        );
+    }
 }

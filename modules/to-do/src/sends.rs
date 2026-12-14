@@ -16,7 +16,7 @@
 //! done put in that other's inbox, where it changes nothing unless that
 //! other owns a to-do of the key at that count.
 
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -42,6 +42,10 @@ const PATIENCE: Duration = Duration::from_secs(35);
 
 /// The most characters of the node's own words said on to the journal.
 const WORDS: usize = 200;
+
+/// The most bytes of the node's taken with no line's end among them
+/// before it is given up on, well past any answer it gives.
+const LINE_MOST: usize = 1 << 20;
 
 /// What hands a done to its session, or says why it couldn't.
 pub type Hand = Box<dyn Fn(&Done) -> Result<(), String> + Send + Sync>;
@@ -89,31 +93,61 @@ pub fn steer_of(done: &Done) -> Value {
     json!({"id": 2, "ask": "steer", "address": done.address, "steer": answer})
 }
 
+/// The node's next line, read by `until` however its bytes come, the
+/// first of what `heard` holds of it so far; none where it hung up. A
+/// line whose end hasn't come by then, or within [`LINE_MOST`], is an
+/// error.
+fn line_by(
+    node: &mut UnixStream,
+    heard: &mut Vec<u8>,
+    until: Instant,
+) -> io::Result<Option<String>> {
+    loop {
+        if let Some(end) = heard.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<u8> = heard.drain(..=end).collect();
+            return Ok(Some(String::from_utf8_lossy(&line).into_owned()));
+        }
+        if heard.len() > LINE_MOST {
+            return Err(io::Error::other("its answer ran on with no line's end"));
+        }
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        node.set_read_timeout(Some(left))?;
+        let mut some = [0; 4096];
+        match node.read(&mut some) {
+            Ok(0) => return Ok(None),
+            Ok(read) => heard.extend_from_slice(&some[..read]),
+            Err(why) if why.kind() == io::ErrorKind::Interrupted => {}
+            Err(why) => return Err(why),
+        }
+    }
+}
+
 /// Asks the node at `node` what `ask` says, after the hello every
-/// client of the interface opens with, giving it `patience` for the
-/// whole answer however many lines come before it, and says whether it
-/// steered. Why not is said as it happened:
+/// client of the interface opens with, giving it `patience` from the
+/// moment it is reached for the ask to be written and the whole answer
+/// to come, however many lines come before it and however their bytes
+/// come, and says whether it steered. Why not is said as it happened:
 /// what the node said, in its own words cut and then blanked, or that it
-/// gave no answer in time, hung up, or couldn't be asked.
+/// gave no answer in time, hung up, or couldn't be asked or heard. A
+/// node that takes no asker is waited on with no end: the connecting
+/// itself has no bound.
 fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
     let failed = |why: io::Error| match why.kind() {
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => SILENT.to_owned(),
         _ => format!("the node couldn't be asked or heard: {why}"),
     };
-    let until = Instant::now() + patience;
     let mut stream = UnixStream::connect(node).map_err(failed)?;
+    let until = Instant::now() + patience;
+    stream.set_write_timeout(Some(patience)).map_err(failed)?;
     writeln!(stream, "{}\n{ask}", json!({"id": 1, "ask": "hello"})).map_err(failed)?;
-    let mut lines = BufReader::new(stream);
+    let mut heard = Vec::new();
     loop {
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(SILENT.to_owned());
-        }
-        (lines.get_ref().set_read_timeout(Some(left))).map_err(failed)?;
-        let mut line = String::new();
-        if lines.read_line(&mut line).map_err(failed)? == 0 {
+        let Some(line) = line_by(&mut stream, &mut heard, until).map_err(failed)? else {
             return Err("the node hung up before answering".to_owned());
-        }
+        };
         let Some(answer) = spoken(&line).map_err(failed)? else {
             continue;
         };
@@ -225,13 +259,22 @@ impl Sends {
         self.stir.notify_all();
     }
 
-    /// Owes `done` from now, sent at once; gives back one let go to keep
-    /// to the most owed.
-    pub fn owe(&self, done: Done) -> Option<Done> {
+    /// Owes `done` from now, sent at once, or resting where its session
+    /// has `ended`; gives back one let go to keep to the most owed.
+    pub fn owe(&self, done: Done, ended: bool) -> Option<Done> {
         let mut held = self.held();
+        let rests = ended.then(|| done.clone());
         let let_go = held.book.owe(done, (self.clock)());
+        if let Some(done) = rests {
+            held.book.rested(&done);
+        }
         self.stirred(held);
         let_go
+    }
+
+    /// Tells the journal `line`, as the lines of a send are told.
+    pub fn say(&self, line: &str) {
+        (self.say)(line);
     }
 
     /// Takes that the node said the session going by `address` again:
@@ -247,12 +290,39 @@ impl Sends {
     /// go, none of which is known to have reached its session.
     pub fn keep(&self, told: impl Fn(&Done) -> bool) -> Vec<Done> {
         let mut held = self.held();
+        let before = late_of(&held.book, (self.clock)());
         let let_go = held.book.keep(told);
-        // One late that is owed no longer is late no longer.
-        if !held.late.is_empty() {
-            self.stirred(held);
-        }
+        self.settled(held, &before, !let_go.is_empty());
         let_go
+    }
+
+    /// Takes which sessions have `ended` as they are told now: what is
+    /// owed one that has rests, and what rested for one that runs again
+    /// is sent as before (owed.rs).
+    pub fn rest(&self, ended: impl Fn(&Done) -> bool) {
+        let mut held = self.held();
+        let now = (self.clock)();
+        let before = late_of(&held.book, now);
+        let moved = held.book.rest(ended, now);
+        self.settled(held, &before, moved);
+    }
+
+    /// Ends a change to the book made as the to-dos are told: the thread
+    /// is stirred where what it sleeps on `moved`, and the loop is woken
+    /// where which are late reads otherwise than `before`, as the telling
+    /// under way read it, so the rows it told by that are told again.
+    fn settled(&self, mut held: MutexGuard<'_, Held>, before: &[(String, String)], moved: bool) {
+        let late = late_of(&held.book, (self.clock)());
+        let told_otherwise = late != before;
+        held.late = late;
+        held.stirred |= moved;
+        drop(held);
+        if moved {
+            self.stir.notify_all();
+        }
+        if told_otherwise {
+            (self.wake)();
+        }
     }
 
     /// Those owed so long that their rows are back, by key and by who

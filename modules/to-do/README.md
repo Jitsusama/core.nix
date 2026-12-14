@@ -97,8 +97,9 @@ session by asking the node to steer it by its address, with an answer of
 the link to its machine or refuses, and keeps none it couldn't put, so
 the daemon sends again by itself:
 
-- First, at once as he gives the done; the node has 35 s in all to
-  answer, past the 30 s it gives a far machine to take a steer.
+- First, at once as he gives the done; once reached, the node has 35 s
+  in all to be asked and to answer, however its answer's bytes come,
+  past the 30 s it gives a far machine to take a steer.
 - One at a time: each is answered, or given up on at 35 s, before the
   next is sent, so a session owed several is sent them one after
   another and never together, and one slow answer holds back the rest,
@@ -119,10 +120,13 @@ says that saying of the to-do no longer or words it otherwise, or as the
 daemon starts again, which forgets every done. One that ends by what its
 session says is his word no longer, and the journal is told: where its
 session says that to-do again, its row waits on him. While its session
-has ended a done is sent nowhere and stays his word, and is sent once
-that session runs again under the saying he answered. The journal is
-also told of the first send of a done that is refused, of one handed
-over after a refusal, and of one let go to keep to the 64.
+has ended a done rests: it is sent nowhere and stays his word. Once that
+session runs again under the saying he answered it is sent as before,
+its waits and its 60 s counted from when he gave it, so a session that
+ends and runs over and over is sent to no oftener than one the node
+says again. The journal is also told of the first send of a done that
+is refused, of one handed over after a refusal, and of one let go to
+keep to the 64.
 
 What it does not do:
 
@@ -135,7 +139,10 @@ What it does not do:
 - A put-off given while its done is being sent doesn't call that send
   back.
 - A done on a to-do whose session has ended is sent nowhere until that
-  session runs again, and never where it then says the to-do anew.
+  session runs again, and never where it then says the to-do anew or
+  words it otherwise, which ends it as it ends any.
+- A node that is up and takes no asker is waited on with no end: the
+  35 s run from when it is reached.
 - The session's harness takes the answer only for a to-do it owns at
   that saying. A session that says another's address has his done put
   in that other's inbox, where it changes nothing unless that other owns
