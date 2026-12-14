@@ -1382,19 +1382,12 @@ in
     pixels = animals.puppyWalkingD;
   };
   # The puppy bringing him something: standing as its walk's B, a letter
-  # held in its mouth, light against its coat; and up on its hind legs,
-  # its forepaws out on the edge before it, asking to be looked at.
+  # held in its mouth, light against its coat.
   puppyCarrying = {
     glyph = nerd "f0a43";
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyCarrying;
-  };
-  puppyPawsUp = {
-    glyph = nerd "f0a43";
-    console = "d";
-    means = "the margin's puppy, in one of its own poses";
-    pixels = animals.puppyPawsUp;
   };
   # Waiting beside a letter while somebody waits on his answer, sat at ease as a dog sits
   # and waits (Joel, 2026-12-14, of the paws-up pose: "it looks weird. i want something
@@ -1411,8 +1404,8 @@ in
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than
   # what i have now"): an envelope seen flat, its flap a V and its seal in
-  # the voice. It lies low, 11 rows on the ground line, so the puppy's
-  # forepaws rest on its top edge.
+  # the voice. It lies low, 11 rows on the ground line, under the puppy's
+  # chin where it sits waiting beside one.
   letter = {
     glyph = nerd "f05f0";
     console = "l";

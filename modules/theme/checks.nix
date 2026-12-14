@@ -180,7 +180,6 @@ let
   puppyPoses = [
     "puppyBowing"
     "puppyCarrying"
-    "puppyPawsUp"
     "puppySitting"
     "puppyWaiting"
     "puppyWalkingA"

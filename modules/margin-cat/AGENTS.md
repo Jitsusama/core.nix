@@ -715,8 +715,13 @@ before the next, so the row counts at a glance: overlapped, two readers of
 the page read it as one envelope and slivers. They lie on her right, or on
 her left where only that side has the room. While somebody waits on his
 answer to one, the puppy comes up with a letter in its mouth, bows to set
-it down nearest her, and stands with its forepaws on it until he answers
-or sends it off, when it bows and goes. A thing comes up from behind the
+it down nearest her, and sits at ease beside it until he answers or sends
+it off, when it bows and goes. It stood on its hind legs with its forepaws
+on that letter until he saw it (the same day, about 16:52Z: "i also don't
+like the look of the puppy with two paws up on top of it, it looks weird.
+i want something cuter and less awkward looking"), so it sits where it
+bows, drawn at her size in her shades, and nothing of it touches a letter:
+the drawing up on its hind legs is gone from the theme. A thing comes up from behind the
 windows' edge where it lies and goes back down behind it, and that is the
 ledge's one motion: where the row must lie differently, as the puppy comes
 or goes, what moves goes down and comes up in its new place. With some of
@@ -752,10 +757,11 @@ own. Super+O is not the cat's.
 - Held by `margin-cat-letters.qml`: "it changes sides only while all of it is down behind the
   edge"
 - Held by `margin-cat-letters.qml`: "the letters lying go down, and it comes up carrying one,
-  sets it down and leans"
-- Held by `margin-cat-letters.qml`: "its forepaws rest on that letter's top edge"
-- Held by `margin-cat-letters.qml`: "the other letters lie whole past it, a pixel clear of its
-  tail"
+  sets it down and waits"
+- Held by `margin-cat-letters.qml`: "sitting, it's a pixel of air past that letter, which
+  lies whole"
+- Held by `margin-cat-letters.qml`: "the other letters lie whole past it, two pixels clear of
+  its tail"
 - Held by `margin-cat-letters.qml`: "it stays until he answers or sends it off: nothing more
   comes of waiting"
 - Held by `margin-cat-letters.qml`: "answered or sent off, it bows and goes back down behind
@@ -789,8 +795,8 @@ well enough thought through. i don't want to disable the animals playing."
 
 So the puppy on duty never walks in or out: it comes up from behind the
 windows' edge where it will stand and goes back down there, and between
-it only changes its drawing, a step back from the letter on all fours and
-up onto it to lean. No words are drawn on the ledge. Her plays go on
+it only changes its drawing, on all fours to bow and sat beside the letter
+to wait. No words are drawn on the ledge. Her plays go on
 beside the row: it keeps its place whatever she plays from her seat, what
 she plays with stops short of it, and her yarn lying where the row comes
 to lie fades. The puppy's visit at play waits while the puppy is on duty,
@@ -799,11 +805,11 @@ it played and comes up beside her with the letter.
 
 - Held by `margin-cat-letters.qml`: "its coming under a second and a half, and it never
   walks in or out"
-- Held by `margin-cat-letters.qml`: "bowing, it stands a step back, its nose at the letter's
-  edge, the letter whole"
+- Held by `margin-cat-letters.qml`: "bowing, it stands where it sits, its nose at the
+  letter's edge, the letter whole"
 - Held by `margin-cat-letters.qml`: "as she leaves, the row and the puppy go down at once,
   with no bow"
-- Held by `margin-cat-letters.qml`: "coming up again beside her, the puppy leans already: it
+- Held by `margin-cat-letters.qml`: "coming up again beside her, the puppy sits already: it
   brings a letter once"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
   back leave the row lying"
