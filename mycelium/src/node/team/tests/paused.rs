@@ -37,7 +37,7 @@ fn a_paused_session_that_asks_its_person_is_counted_needing_them() {
         kind: "question".to_owned(),
         since: "2026-11-12T21:50:00Z".to_owned(),
         said: "Which tide?".to_owned(),
-        asked: None,
+        ..Default::default()
     });
     let teams = worked_out(&[asks], &[], &[]);
     assert_eq!(

@@ -215,6 +215,13 @@ pub struct Report {
     pub end: End,
     /// The worst band it saw, whose windows it planned by.
     pub band: Band,
+    /// The worst band a measure of its own found its disk in, by the
+    /// thresholds alone, or none where it measured nothing. The band
+    /// above also holds the one the pass was aimed in and the margin
+    /// that keeps a disk in a band it is leaving, so it can't say how
+    /// full the disk came to be: a forecast aims a reach at nearly full
+    /// on a disk that measures filling.
+    pub measured: Option<Band>,
     /// Free space gained, measured.
     pub freed: u64,
     /// The listed size of what it took since it last measured, where the
@@ -251,6 +258,7 @@ impl Report {
         Report {
             end: End::Exhausted,
             band,
+            measured: None,
             freed: 0,
             unmeasured: 0,
             settles: 0,
@@ -469,6 +477,8 @@ pub fn pass(
         };
         band = thresholds.band(&before, band);
         report.band = report.band.max(band);
+        let found = thresholds.band(&before, Band::Healthy);
+        report.measured = report.measured.max(Some(found));
         let remaining =
             match still_to_free(goal, thresholds, &before, report.band, disk.now() - began) {
                 Ok(remaining) => remaining,

@@ -245,7 +245,8 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   the machine's queue says its place in line ("2nd in line") where
   another says "moving", as today's row of it does; `held.standing`
   is `moving` all the same. A waiting job that says no place gives
-  none to say, on the row or the cell's page. A live cell holding an
+  none to say, on the row or the cell's page, whose Queue says
+  "none"; where a later waiting job of its says one, that is said. A live cell holding an
   answer he hasn't read says "answered" first, wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",
@@ -460,7 +461,8 @@ cells by how well it is found and after a cell found as well. One
 whose own cell the same words find, running, parked, out of reach or
 ended, is listed as that cell and not again as closed; where the words
 find the closed one alone, as when its ended cell goes by another
-name, it is listed closed. Networks rests it either way, and its row
+name, or find its cell past those the answer lists, it is listed
+closed. Networks rests it either way, and its row
 there holds what a reopening needs (`held.closed`).
 
 The asks Cells answers, each on the daemon's socket:

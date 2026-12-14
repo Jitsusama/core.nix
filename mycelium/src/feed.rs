@@ -1176,7 +1176,7 @@ pub struct Feeder {
     failed: bool,
     /// The cells parked on this machine that its node can wake, by
     /// session, the one to wake first leading, as the node last said
-    /// them: [`Feeder::seated`] says which of them a desk's feeding
+    /// them: [`Feeder::reach`] says which of them a desk's feeding
     /// reaches.
     woken: Vec<String>,
 }
@@ -1196,7 +1196,7 @@ impl Feeder {
     /// parked here that its node can wake and that sits at it, and no
     /// other, so a desk whose cells all parked has one woken and not
     /// each. A desk with a cell running wakes none.
-    fn seated<'a>(&self, claimants: &'a [Claimant], quest: &str, realm: &str) -> Vec<&'a Claimant> {
+    fn reach<'a>(&self, claimants: &'a [Claimant], quest: &str, realm: &str) -> Vec<&'a Claimant> {
         let sits = |each: &&Claimant| each.sits_at(quest, realm);
         let running: Vec<_> = (claimants.iter())
             .filter(|each| each.live)
@@ -1389,7 +1389,7 @@ impl Feeder {
     /// its reason, by the author its receptor said, one of the desk's,
     /// and by its repository where the desk keeps to some; an item
     /// saying no author is no desk's. Its cells are those of its quest
-    /// that are [`Feeder::seated`] at it, each fed once while the item
+    /// that [`Feeder::reach`] finds at it, each fed once while the item
     /// stands, as a claimant is and by the same count, so one fed here
     /// isn't fed again should its quest claim the item later.
     ///
@@ -1477,7 +1477,7 @@ impl Feeder {
             let cells = desks
                 .iter()
                 .filter(|desk| desk.reason() == item.reason() && desk.by(by) && desk.within(&repo))
-                .flat_map(|desk| self.seated(claimants, desk.quest(), realm));
+                .flat_map(|desk| self.reach(claimants, desk.quest(), realm));
             for cell in cells {
                 let said = (cell.address.clone(), item.named(), item.reason());
                 let owed = held.entry(cell.address.clone()).or_default();

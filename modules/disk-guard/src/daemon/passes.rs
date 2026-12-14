@@ -679,8 +679,10 @@ impl Guard {
         let collected = reclaim.inner.inner.take_collected();
         let given_up = collected.given_up.clone();
         // Of a pass that ended for it: one that finishes only rested no
-        // more, whatever stop cut it.
-        let way = giving.ends_for().filter(|_| report.end == End::Stopped);
+        // more, whatever stop cut it. A pass that found what it gives way
+        // to is asked once more before anything else it does, and ends
+        // stopped there, so its end needs no reading here.
+        let way = giving.ends_for();
         let gave_way = way.as_ref().map(Way::to);
         let ended = (&report.end, gave_way.as_ref().map(|_| band));
         let answer = self.after_deletes(tick, (device, measured, why), collected, ended);

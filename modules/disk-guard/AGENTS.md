@@ -605,7 +605,14 @@ or launchd, and [`home.nix`][2] the account's.
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
   from nearly full taking the disk up at its next pass, since no
-  hold keeps a reach off there. It asks nothing short of
+  hold keeps a reach off there; by the disk as measured, and not
+  the band a forecast aimed the pass in. That is the worse of the
+  step's measure, which the status holds and a hold is judged by,
+  and the worst the pass's own measures found, which the status
+  keeps with its last pass (`measured`), since the step's is from
+  before the pass and a disk can fill under one. The notice's
+  summary and urgency go by the same band. It
+  asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
   next pass off. The step after thaws first and passes on the disk worst off
@@ -3048,7 +3055,13 @@ or launchd, and [`home.nix`][2] the account's.
   the single quotation mark that looks like it, an `&` that could
   begin an entity as `?`, and what the terminal kit keeps from a
   terminal (a control, a line separator, a mark that turns a run of
-  text about) as a space. In a name a bare address is broken, so
+  text about) as a space. A writer's name is said between quotation
+  marks, so its own words don't read on as the guard's, and a run of
+  marks in it that would close the quotation to the eye (the plain
+  one, the apostrophe, and the look-alikes `closes_a_quotation`
+  lists) as one apostrophe, since two apostrophes draw as the mark;
+  nothing in it is escaped, since a person reads it. In a name a bare
+  address is broken, so
   the desktop's own server, which links an address begun `http://`
   or `https://`, links none; a server that links a bare host is not
   stopped. A tool's last words keep their address, its query's `&`

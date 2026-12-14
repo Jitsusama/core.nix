@@ -219,8 +219,8 @@ impl<S: Store> Shared<S> {
     ) -> Option<String> {
         match beside {
             Err(unread) => {
-                let (seat, to_said) = (address.escape_debug(), to.escape_debug());
-                let opening = format!("{seat} isn't carried to {to_said}: ");
+                let (who, to_said) = (address.escape_debug(), to.escape_debug());
+                let opening = format!("{who} isn't carried to {to_said}: ");
                 Some(self.beside_unread(&opening, (address, to), unread))
             }
             Ok(true) if !arrives => self.arrives_beside(to, address).err(),

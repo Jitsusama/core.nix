@@ -122,7 +122,7 @@ areas sharing one would hide one from a reader:
 - `hello_live.rs`: what hello names among the fields that change
   while a record lives: what a node's book says of a session, what
   its holder counts joined, and its mission, in a cell's record and
-  in its session's.
+  in its session's, and what a cell is answered by.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks
