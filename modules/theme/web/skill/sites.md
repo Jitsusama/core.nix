@@ -95,6 +95,39 @@ that is awesome" (2026-11-11).
   A dated record or a mock is written once and stays in the folder as it
   was written, with no core change, so a quick one stays quick.
 
+## A Page Built Away From His Machine
+
+Most pages for him are now built by a session on another machine, which
+has neither his home nor the kit's folder. Three sessions each found this
+alone in one night:
+
+- **The kit is in the store.** No `~/.local/share/jitsusama/web/` stands
+  there. The theme's web kit and the sites' kit are built folders named
+  `web-kit` and `local-sites-kit`: `ls -d /nix/store/*-web-kit` and
+  `ls -d /nix/store/*-local-sites-kit/kit`, or built from core's tree,
+  which gives the one that matches what's on main.
+- **Serve it as his home would to judge it.** In a scratch folder: the
+  site's folder with the web kit copied in as `kit/`, fonts included, and
+  `local-sites/kit/` at the root holding the sites' kit, then any static
+  server on loopback. A link into the store in place of a copy answers
+  403 at his home, so copy.
+- **Prove the faces loaded before judging type.** A browser that drew a
+  fallback passes or fails every probe that measures letters on the wrong
+  letters, and names placed by eye collide once the real faces draw them.
+  Ask `document.fonts` for each face the page sets; a page whose faces
+  didn't load isn't judged.
+- **It crosses as an archive.** The site's own files at the archive's top
+  level, with its size and its sha256, handed to a session at his home,
+  which copies the kit in, adds the row and reads the page as served.
+- **The served page isn't the page that was sent.** The home's builder
+  writes the strip into `index.html`, a few hundred bytes after the skip
+  link, so the file's sum differs and the first screen stands a line
+  lower. Run the first screen's probe with the strip in place, or ask
+  for the served bytes and probe those.
+- **A page that says how things stand names its one source**, so the
+  session that lays it again tomorrow builds it from rows and never
+  edits its words (`situations.md`, A Page That Says How Things Stand).
+
 ## One Home for Every Thing
 
 The sites are one place, not a shelf of separate ones. Every thing they
