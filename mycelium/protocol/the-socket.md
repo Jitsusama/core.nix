@@ -6996,7 +6996,30 @@ presences of its machine say: within 120 seconds, and 180 more
 where its start carries a zone, which a worker machine cuts a tree for
 first. One not present by then, or whose program ended first where it
 started here, is answered an error saying which and what came of
-it. That `"Started"` says `address`, the address the session was
+it. Where it started here and how its program ended reads, the error
+says `it started on MACHINE as HELD, which HOW at WHEN before a
+session of it was present`, then what its asker can do: under a
+name, that the name stays (above); under none, `; a sprout asked
+again naming another machine begins it elsewhere`, since asked again
+of this machine it would end the same. Last it may say the one last
+line that program drew, `; its last line: "LINE"`: 200 characters at
+the most, in quotes, a quote in it and each control, separator and
+format character written as its escape, so the program's words never
+run into the node's own. The line is told to the asker of that start
+alone, and only where all of these hold: no key was typed in its
+hold, which what it drew may echo; the program did not end as asked;
+the kept end says its hold began no earlier than the node counted
+the start, so it is that start's; the start is still waited on; and
+the kept end's tail is whole (A Held Session): its file says no
+`unread` and was written half a second ago or more, the wait a
+holder from before that key takes between its two writes. A kept end
+not yet whole is read again each 250 ms, for 2 s at the most, and one
+still not whole then is told as no line: a line or none, never an
+early one. The node's log says how and when the program ended and
+never the line; the rest of what it drew stays with the machine's
+login, which `mycelium holds HELD` reads. A start on another machine
+is told no line. That `"Started"` says `address`, the address the
+session was
 present as, read off the watch that proved it and never one the
 start's own answer came with, so what opens a cell is said only
 once the cell can be opened. Where the node lists more than one
