@@ -476,10 +476,12 @@ Programs run beside the repository rather than built into the command:
   by, or what it runs one through, holds where it names a program
   (`RUSTC`, `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER` and the
   three under `CARGO_BUILD_`), each left set, since a machine may
-  build truly through one, what each of these or `RED_FIRST_MAIN`
-  held said on one line, as bash writes a value that holds a
-  newline or another character that writes no letter, so none lays
-  a line that reads as the run's own, red-first's word of why a head
+  build truly through one, each of these values, `RED_FIRST_MAIN`'s
+  and the address as named and as git reads it on one line, written
+  as bash writes a value where it holds a newline or any other byte
+  than a plain letter, digit, mark or space, read byte by byte
+  whatever locale the asking shell holds, so none lays a line that
+  reads as the run's own, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
   file its reader lost its place in. Each case red-first says only
