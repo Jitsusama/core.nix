@@ -59,7 +59,9 @@
   those ten minutes, at a locked screen,
   with no key come, over a mark with no time, over a time no mark stands by, while the
   node that says the mark is unheard or while a
-  press is being asked, which stays his own; a door that refuses his keys is asked once for
+  press is being asked, which stays his own; keys held back while the node is unheard are
+  written in the journal once for their coming back, and the drawer then says the press
+  alone takes the mark off; a door that refuses his keys is asked once for
   each coming back, leaves the row as it was and the press offered, and is asked no more
   by them after a press of his own then ends by a fault, one whose program
   failed or that was gone as they asked is asked again by the same coming back a minute on
