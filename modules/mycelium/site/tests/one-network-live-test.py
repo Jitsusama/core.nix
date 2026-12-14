@@ -306,8 +306,8 @@ def test_two_quick_presses_that_let_a_network_go_step_no_closer(on_the_middle: P
     near = web.get_attribute("data-closer")
     wide, x, y = page.evaluate(OPEN)
     assert wide > 2 * THINNED, f"the map has no open ground to press twice: {wide} px"
-    # The first lets go of the keys' cell and the second of the network, which fits the
-    # whole web: no double press, which would step closer about a place that just moved.
+    # The first lets go of the keys' cell and the second of the network. That one clears,
+    # and the view stays as it is: a step closer as well is more than its press asks.
     page.mouse.dblclick(x, y)
     expect(foot(page), "the second press let no network go").to_contain_text(
         "No network held.", timeout=SOON_MS
@@ -319,9 +319,11 @@ def test_two_quick_presses_that_let_a_network_go_step_no_closer(on_the_middle: P
     assert web.get_attribute("data-closer") == near, "two presses that let a network go went closer"
     # With nothing left to let go, two presses there are a double press again.
     page.mouse.dblclick(x, y)
-    expect(web, "a double press with nothing held went no closer").not_to_have_attribute(
+    expect(web, "a double press with nothing held moved no view").not_to_have_attribute(
         "data-closer", near or "", timeout=SOON_MS
     )
+    after = float(web.get_attribute("data-closer") or "1")
+    assert after > float(near or "1"), f"a double press with nothing held went to {after}"
 
 
 def test_a_tie_off_the_network_is_painted_at_less_than_half_its_strength(
