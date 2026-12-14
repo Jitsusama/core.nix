@@ -1,9 +1,10 @@
-//! The closed orchestrators, which stand dimmed at the end of Agents'
-//! tree: each the harness lists (orchestrators.json) with no session
+//! The closed orchestrators, which Networks lists dimmed among its
+//! orchestrations: each the harness lists (orchestrators.json) with no session
 //! running or parked by its address, the one last live first (VKCF3Z,
 //! 2026-11-07 [9a4b1dd0]: the one Joel last used is the one he's
-//! likeliest to want). Each is a whole record, keyed
-//! `closed:agents:<address>`, saying what reopening it needs: the
+//! likeliest to want). Each is a record no watch is told by itself,
+//! read by the places that list one (`surveyed.rs`, `cells_search.rs`)
+//! and only as they are made, saying what reopening it needs: the
 //! session its quest names to resume and the folder that ran in, the
 //! folder a new session on its quest starts in, and which of those are
 //! gone, as the node's `quest` records say them. The shell once read

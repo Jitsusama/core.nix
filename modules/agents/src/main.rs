@@ -104,7 +104,6 @@ const DOMAIN: Domain = Domain {
         "landed-drawer",
         "landed-days",
         "try",
-        "closed",
         "agent-window",
         "arrangement",
         "kept-places",
