@@ -19,9 +19,15 @@
  * too, as the start of its absence. A cloud machine keeps no mark of
  * its own and follows the person's machine, so there it is refused,
  * with a status of its own for a shell to never offer the press on.
+ *
+ * A press is pressed on a line that shows one leave, and can reach
+ * this door after the person came back and left again. So the shell
+ * may say which leave its line showed, by the mark's time as it read
+ * it, and a press shown an older leave than the one that stands ends
+ * nothing.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { type Desk, deskFor } from "./evidence.ts";
 import {
 	hereMarkPath,
@@ -35,8 +41,12 @@ import { onRoom } from "./room.ts";
 /**
  * What a run exits with, for whatever ran it to act on without
  * reading its line: the mark reads here; it doesn't, and the line
- * says why; the asking was wrong; or this machine keeps no mark, so
- * a press is never to be offered on it.
+ * says why; the asking was wrong; this machine keeps no mark, so a
+ * press is never to be offered on it; a leave newer than the one the
+ * press was shown stands; or nobody is at the keys by the desktop's
+ * mark. A key ends that last only where the mark's keeper runs, and a
+ * mark its keeper left behind says the same, so a shell asks again at
+ * the person's next press and never by itself.
  *
  * Node ends 1 on a throw, on a file it can't parse and on one it
  * can't find, and keeps 1 to 13 for endings of its own, so a press
@@ -49,11 +59,13 @@ export const DESK_STATUS = {
 	askedWrongly: 2,
 	unmarked: 20,
 	noMarkHere: 21,
+	newerLeave: 22,
+	nobodyAtTheKeys: 23,
 } as const;
 
 /** What `--help` says. */
 export const DESK_WORD_HELP = [
-	"pi-here back",
+	"pi-here back [--marked MILLISECONDS]",
 	"",
 	"Says the person is back at this machine, as their own word: the",
 	"machine's mark turns to here, and every session on the machine ends",
@@ -64,17 +76,37 @@ export const DESK_WORD_HELP = [
 	"A press comes from the desk: where the desktop's own mark says",
 	"nobody is at the keys, nothing is marked.",
 	"",
+	"--marked says which leave the pressed line showed, as the mark's",
+	"own time, a whole count of milliseconds since 1970 (thirteen digits",
+	"or more): where the mark that stands is dated a second or more",
+	"after it, nothing is marked. Where the mark says no leave and the",
+	"word does, when the word was said is weighed in its place.",
+	"",
 	"One line is said: on stdout what was marked, or on stderr why it",
 	`wasn't. It exits ${DESK_STATUS.marked} once the mark reads here, ${DESK_STATUS.unmarked} where it doesn't,`,
 	`${DESK_STATUS.askedWrongly} when asked wrongly, and ${DESK_STATUS.noMarkHere} on a cloud machine, which keeps no`,
-	"mark of its own: never offer the press there. Any other exit is",
-	"no word of this command's: the run itself failed, the mark may or",
-	"may not have turned, and pressing again is safe.",
+	"mark of its own: never offer the press there. With --marked it",
+	`exits ${DESK_STATUS.newerLeave} where a leave newer than the one the press was shown`,
+	`stands. It exits ${DESK_STATUS.nobodyAtTheKeys} where nobody is at the keys by the desktop's`,
+	"mark. A key ends that only where the mark's keeper runs, so a shell",
+	"asks again at the person's next press, never by itself. Any other",
+	"exit is no word of this command's: the run itself failed, the mark",
+	"may or may not have turned, and pressing again is safe.",
 	"",
 ].join("\n");
 
 /** What a run was asked: its help, the one act, or why it reads as neither. */
-export type DeskAsked = { help: true } | { wrong: string } | { act: "back" };
+export type DeskAsked =
+	| { help: true }
+	| { wrong: string }
+	| { act: "back"; marked?: number };
+
+/**
+ * A whole count of milliseconds no later than a date can hold, and of
+ * thirteen digits at least: a count of seconds, ten, would read as a
+ * time in 1970 that every leave is newer than.
+ */
+const WHOLE_COUNT = /^\d{13,15}$/;
 
 /** The most of a word nobody knows that is said back. */
 const SAID_BACK_CHARS = 40;
@@ -91,10 +123,20 @@ export function deskAsked(args: readonly string[]): DeskAsked {
 			wrong: `${JSON.stringify(act.slice(0, SAID_BACK_CHARS))} is no act of this command: run \`pi-here back\``,
 		};
 	}
-	if (after.length > 0) {
-		return { wrong: "back takes nothing after it: run `pi-here back`" };
+	if (after.length === 0) return { act: "back" };
+	const [flag, time, ...more] = after;
+	if (flag !== "--marked" || more.length > 0) {
+		return {
+			wrong: "back takes only --marked and a time after it: run `pi-here back`",
+		};
 	}
-	return { act: "back" };
+	if (time === undefined || !WHOLE_COUNT.test(time)) {
+		return {
+			wrong:
+				"--marked takes a whole count of milliseconds since 1970, thirteen digits or more, so no count of seconds: run `pi-here back` with the time the leave it shows was said at",
+		};
+	}
+	return { act: "back", marked: Number(time) };
 }
 
 /** How a press ended: the status its run exits with, and the one line said. */
@@ -102,7 +144,9 @@ export interface DeskAnswer {
 	readonly status:
 		| typeof DESK_STATUS.marked
 		| typeof DESK_STATUS.unmarked
-		| typeof DESK_STATUS.noMarkHere;
+		| typeof DESK_STATUS.noMarkHere
+		| typeof DESK_STATUS.newerLeave
+		| typeof DESK_STATUS.nobodyAtTheKeys;
 	readonly line: string;
 }
 
@@ -136,6 +180,46 @@ function marksHere(word: string): boolean {
 }
 
 /**
+ * How much later than the time a press was shown the mark must be
+ * dated to count as a newer leave: a shell may hold the mark's time
+ * cut to the second, and nobody comes back and leaves within one.
+ */
+const NEWER_BY_MS = 1000;
+
+/**
+ * What says the person left `NEWER_BY_MS` or more after `shown`, the
+ * time the pressed line showed, and when: the mark beside `word`
+ * where it says away, by its own time, and otherwise the word that
+ * `stands` where that says a leave, by when it was said, since a
+ * mark's write can fail and an older harness writes the word alone.
+ * Nothing where neither says a leave that much newer.
+ */
+function newerLeave(
+	word: string,
+	stands: ReturnType<typeof readMachineWord>,
+	shown: number,
+): string | undefined {
+	const after = (dated: number): string | undefined =>
+		dated - shown >= NEWER_BY_MS ? new Date(dated).toISOString() : undefined;
+	try {
+		const path = hereMarkPath(word);
+		if (readFileSync(path, "utf8") === "away") {
+			const dated = after(statSync(path).mtimeMs);
+			return dated === undefined
+				? undefined
+				: `the mark at ${path} says away and is dated ${dated}`;
+		}
+	} catch {
+		// No mark to weigh: the word is, where it says a leave.
+	}
+	if (stands?.away === undefined) return undefined;
+	const said = after(Date.parse(stands.at));
+	return said === undefined
+		? undefined
+		: `the word at ${word} says away and was said at ${said}`;
+}
+
+/**
  * Say the person is back, as pressed at the desk at `now`. A word that
  * already says here is left as it is, so its time stays the moment
  * they came back, and the mark is put right beside it where it
@@ -147,18 +231,29 @@ function marksHere(word: string): boolean {
  * would end the whole machine's absence, which once happened twice in
  * a night. A machine that keeps no such mark is taken at its word,
  * and the word's trace says which it was and what ran the press.
+ *
+ * `marked` is the mark's time as the pressed line showed it. Where
+ * the mark that stands is dated after it, the press is for a leave
+ * that is over and marks nothing. The mark's time is weighed and not
+ * the word's start of absence, which a leaving session may say began
+ * long before it published; where no mark says a leave, when the
+ * word was said is weighed, and with neither the press is weighed as
+ * one shown no leave, since nothing can be called newer.
  */
 export function saidBackAtTheDesk({
 	now = new Date(),
 	word = machineAwayPath(),
 	room = onRoom(),
 	desk = deskFor(now),
+	marked,
 }: {
 	now?: Date;
 	word?: string;
 	room?: boolean;
 	/** What the desktop's own mark says of someone at the keys. */
 	desk?: Desk;
+	/** When the leave the press was shown was said, in milliseconds. */
+	marked?: number;
 } = {}): DeskAnswer {
 	if (room) {
 		return {
@@ -168,7 +263,8 @@ export function saidBackAtTheDesk({
 	}
 	if (desk === "nobody" || desk === "untold") {
 		return {
-			status: DESK_STATUS.unmarked,
+			status:
+				desk === "nobody" ? DESK_STATUS.nobodyAtTheKeys : DESK_STATUS.unmarked,
 			line: `nothing was marked: ${NOT_AT_THE_DESK[desk]}, and only a press from the desk says they are back. A line typed in a session on this machine, then its away tool, says it too`,
 		};
 	}
@@ -187,6 +283,15 @@ export function saidBackAtTheDesk({
 					line: `the word at ${word} says here since ${since}, but the mark beside it couldn't be made to say so: what follows the mark still holds what is theirs until that file can be written`,
 				};
 	}
+	const left = stands?.away?.since;
+	const newer =
+		marked === undefined ? undefined : newerLeave(word, stands, marked);
+	if (newer !== undefined && marked !== undefined) {
+		return {
+			status: DESK_STATUS.newerLeave,
+			line: `nothing was marked: ${newer}, after ${new Date(marked).toISOString()}, the time of the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
+		};
+	}
 	const by = `${BY_A_PRESS}, run by process ${process.ppid}, ${desk === "unmarked" ? "on a machine that keeps no desk mark" : "the desk's mark fresh"}`;
 	if (!publishMachineWord(undefined, now, word, by)) {
 		return {
@@ -201,11 +306,10 @@ export function saidBackAtTheDesk({
 			line: `the word was written at ${at}, so every session on this machine is back, but the mark at ${hereMarkPath(word)} doesn't say here: a session's start puts it right, and until then what follows the mark still holds what is theirs`,
 		};
 	}
-	const since = stands?.away?.since;
-	if (since !== undefined) {
+	if (left !== undefined) {
 		return {
 			status: DESK_STATUS.marked,
-			line: `marked here at ${at}: the absence said at ${plain(since)} is over for every session on this machine`,
+			line: `marked here at ${at}: the absence said at ${plain(left)} is over for every session on this machine`,
 		};
 	}
 	return {

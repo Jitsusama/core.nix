@@ -510,7 +510,15 @@ nowhere near the keys (a command, a job) marks nothing, as every
 other way back asks a sign of the person. It exits 0 once the mark
 reads here, 20 where it doesn't, each ending with a line of its own,
 2 when asked wrongly, and 21 on a cloud machine, which keeps no mark,
-so a shell never offers the press there. Node ends 1 on a throw and
+so a shell never offers the press there. A shell may say which leave
+its line showed, `back --marked` and the mark's time as it read it
+in milliseconds since 1970: a press shown a mark dated a second or
+more before the one that stands marks nothing and exits 22, and
+where the mark says no leave and the word does, when the word was
+said is weighed. A count of seconds is a wrong asking. It exits 23
+where nobody is at the keys by the desktop's mark; a key ends that
+only where the mark's keeper runs, so a shell asks again at your
+next press, never by itself. Node ends 1 on a throw and
 on a file it can't parse or find, so 1 is never the door's: that run
 failed, and pressing again is safe. The word's trace says what ran
 the press and what the desk's mark said. Keys alone still end

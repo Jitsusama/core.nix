@@ -51,7 +51,15 @@ const mark = (): string => readFileSync(hereMarkPath(word), "utf8");
 /** A press with someone at the keys by the desktop's mark, on no cloud machine. */
 const pressed = (
 	desk: "someone" | "nobody" | "unmarked" | "untold" = "someone",
-) => saidBackAtTheDesk({ now: PRESSED, word, room: false, desk });
+	marked?: number,
+) =>
+	saidBackAtTheDesk({
+		now: PRESSED,
+		word,
+		room: false,
+		desk,
+		...(marked === undefined ? {} : { marked }),
+	});
 
 /** What the word keeps of a press, by what the desk's mark said. */
 const by = (desk: string): string =>
@@ -177,13 +185,89 @@ describe("a press at the desk that says the person is back", () => {
 		expect(mark()).toBe("away");
 	});
 
-	it("marks nothing where the desktop's mark says nobody is at the keys", () => {
+	it("marks here where the press was shown the leave that stands", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		expect(pressed("someone", LEFT.getTime()).status).toBe(0);
+		expect(mark()).toBe("here");
+	});
+
+	it("marks here where the press was shown a later time than the mark's", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		expect(pressed("someone", LEFT.getTime() + 5000).status).toBe(0);
+	});
+
+	it("weighs the mark's time and not the word's, where the leave was said again", () => {
+		const again = new Date(LEFT.getTime() + 3_600_000);
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+		publishMachineWord({ since: LEFT.toISOString() }, again, word);
+
+		expect(readMachineWord(word)?.at).toBe(again.toISOString());
+		expect(statSync(hereMarkPath(word)).mtimeMs).toBe(LEFT.getTime());
+		expect(pressed("someone", LEFT.getTime()).status).toBe(0);
+	});
+
+	it("marks nothing where a newer mark says away beside a word that can't be read, and ends 22", () => {
+		mkdirSync(join(dir, "away"));
+		writeFileSync(word, '{"away": {"since"');
+		keepHereMark("away", hereMarkPath(word), { when: LEFT });
+
+		expect(pressed("someone", LEFT.getTime() - 60_000).status).toBe(22);
+		expect(mark()).toBe("away");
+	});
+
+	it("weighs when the word was said where the mark beside it says no leave", () => {
+		const before = new Date(LEFT.getTime() - 3_600_000);
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+		keepHereMark("here", hereMarkPath(word), { when: before });
+
+		const answer = pressed("someone", LEFT.getTime() - 60_000);
+
+		expect(answer).toEqual({
+			status: 22,
+			line: `nothing was marked: the word at ${word} says away and was said at 2026-12-12T09:00:00.000Z, after 2026-12-12T08:59:00.000Z, the time of the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
+		});
+		expect(pressed("someone", LEFT.getTime()).status).toBe(0);
+	});
+
+	it("marks here where the mark is dated under a second after the time the press was shown, as a time cut short is", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		expect(pressed("someone", LEFT.getTime() - 999).status).toBe(0);
+	});
+
+	it("marks nothing where the mark is dated after the leave the press was shown, whenever that absence began, and ends 22", () => {
+		const began = new Date(LEFT.getTime() - 3_600_000).toISOString();
+		publishMachineWord({ since: began }, LEFT, word);
+
+		const answer = pressed("someone", LEFT.getTime() - 1000);
+
+		expect(answer).toEqual({
+			status: 22,
+			line: `nothing was marked: the mark at ${hereMarkPath(word)} says away and is dated 2026-12-12T09:00:00.000Z, after 2026-12-12T08:59:59.000Z, the time of the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
+		});
+		expect(readMachineWord(word)?.away).toEqual({ since: began });
+		expect(mark()).toBe("away");
+	});
+
+	it("marks here where no mark says when they left, as a press shown no leave does", () => {
+		mkdirSync(join(dir, "away"));
+		writeFileSync(
+			word,
+			JSON.stringify({ away: { since: "then" }, at: "then" }),
+		);
+
+		expect(pressed("someone", 0).status).toBe(0);
+	});
+
+	it("marks nothing where the desktop's mark says nobody is at the keys, and ends 23", () => {
 		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
 
 		const answer = pressed("nobody");
 
 		expect(answer).toEqual({
-			status: 20,
+			status: 23,
 			line: "nothing was marked: the desktop's own mark says nobody has touched this machine's keys in ten minutes, and only a press from the desk says they are back. A line typed in a session on this machine, then its away tool, says it too",
 		});
 		expect(readMachineWord(word)).toEqual({
@@ -262,15 +346,17 @@ describe("a press at the desk that says the person is back", () => {
 });
 
 describe("what a run exits with", () => {
-	it("has four statuses, and ends a press that marked nothing above node's own", () => {
+	it("has six statuses, and ends a press that marked nothing above node's own", () => {
 		expect(DESK_STATUS).toEqual({
 			marked: 0,
 			unmarked: 20,
 			askedWrongly: 2,
 			noMarkHere: 21,
+			newerLeave: 22,
+			nobodyAtTheKeys: 23,
 		});
 		// Node keeps 1 to 13 for its own endings, and a signal's begin at 128.
-		for (const status of [DESK_STATUS.unmarked, DESK_STATUS.noMarkHere]) {
+		for (const status of Object.values(DESK_STATUS).filter((s) => s > 2)) {
 			expect(status).toBeGreaterThan(13);
 			expect(status).toBeLessThan(126);
 		}
@@ -281,6 +367,9 @@ describe("what a run exits with", () => {
 			"exits 0 once the mark reads here, 20 where",
 		);
 		expect(DESK_WORD_HELP).toContain("2 when asked wrongly, and 21 on a cloud");
+		expect(DESK_WORD_HELP).toContain("22 where a leave newer than");
+		expect(DESK_WORD_HELP).toContain("23 where nobody is at the keys");
+		expect(DESK_WORD_HELP).toContain("press, never by itself");
 	});
 });
 
@@ -293,11 +382,37 @@ describe("what a run of the command is asked", () => {
 		expect(deskAsked(["back", "--help"])).toEqual({ help: true });
 	});
 
-	it("refuses no act, another act and words after back, naming the call", () => {
-		for (const args of [[], ["away"], ["back", "now"]]) {
+	it("takes with back the time of the leave the press was shown, a whole count of milliseconds", () => {
+		expect(deskAsked(["back", "--marked", "1797066000000"])).toEqual({
+			act: "back",
+			marked: 1797066000000,
+		});
+	});
+
+	it("refuses no act, another act, words after back and a time that is no whole count, naming the call", () => {
+		for (const args of [
+			[],
+			["away"],
+			["back", "now"],
+			["back", "--marked"],
+			["back", "--marked", "soon"],
+			["back", "--marked", "12.5"],
+			["back", "--marked", "1797066000000", "more"],
+			["back", "--marked", "9".repeat(17)],
+			["back", "--marked", "1797066000"],
+			["back", "--since", "1797066000000"],
+		]) {
 			const asked = deskAsked(args);
 			expect("wrong" in asked && asked.wrong).toContain("run `pi-here back`");
 		}
+	});
+
+	it("says a count of seconds is none of milliseconds", () => {
+		const asked = deskAsked(["back", "--marked", "1797066000"]);
+
+		expect("wrong" in asked && asked.wrong).toContain(
+			"thirteen digits or more, so no count of seconds",
+		);
 	});
 
 	it("says back a word nobody knows whole on one line, and no more than forty of it", () => {
