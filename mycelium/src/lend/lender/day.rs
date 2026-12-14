@@ -313,7 +313,15 @@ impl Lender {
 
 #[cfg(test)]
 mod tests {
+    use std::os::fd::AsFd as _;
+
     use super::*;
+
+    /// A lender that keeps its counts under `dir`, of a lend that
+    /// names nothing.
+    fn lender_under(dir: &Path) -> Lender {
+        Lender::new(dir.join("lend.json"), Vec::new(), dir.join("lend"), None)
+    }
 
     // A lock on a file is the open file's, so a process the node starts
     // while a count is kept holds a copy of that lock until it runs its
@@ -323,15 +331,11 @@ mod tests {
     #[test]
     fn a_lend_is_counted_while_a_copy_of_the_lock_a_count_before_it_held_is_open() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let lender = Lender::new(
-            dir.path().join("lend.json"),
-            Vec::new(),
-            dir.path().join("lend"),
-            None,
-        );
+        let lender = lender_under(dir.path());
         let held = lender.locked().expect("the day's counts are locked");
         let copy = held
-            .try_clone()
+            .as_fd()
+            .try_clone_to_owned()
             .expect("a copy of the open lock, as a process started meanwhile holds");
         drop(held);
 
@@ -352,5 +356,30 @@ mod tests {
             "wren's one request is kept"
         );
         drop(copy);
+    }
+
+    // Two nodes that count at once both keep their counts only where
+    // the second is kept out while the first counts, so a second lock
+    // is refused for as long as the first stands, and taken once it is
+    // let go.
+    #[test]
+    fn a_second_lock_on_the_days_counts_is_refused_until_the_first_is_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = lender_under(dir.path());
+        let held = lender.locked().expect("the day's counts are locked");
+
+        let second = lender.locked().map(drop);
+
+        assert_eq!(
+            second.map_err(|error| error.to_string()),
+            Err("another node holds them".to_owned()),
+            "wanted a second lock refused while the first stands"
+        );
+        drop(held);
+        assert_eq!(
+            lender.locked().map(drop).map_err(|error| error.to_string()),
+            Ok(()),
+            "wanted the counts locked anew once the first is let go"
+        );
     }
 }

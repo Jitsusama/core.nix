@@ -144,6 +144,9 @@ mod tests {
     /// How long a test waits on a cut before it fails.
     const PATIENCE: Duration = Duration::from_secs(10);
 
+    /// How long no cut is heard for while another holds the cuts.
+    const HELD_FOR: Duration = Duration::from_millis(200);
+
     /// Wren cut off from the lend kept in `folder`, on a thread of its
     /// own: where the machines cut off are heard once the cut is made.
     fn wren_cut_off(folder: PathBuf) -> mpsc::Receiver<Result<Vec<String>, String>> {
@@ -177,5 +180,28 @@ mod tests {
             "wanted wren cut off while a copy of the lock before it is open"
         );
         drop(copy);
+    }
+
+    // Two cuts made at once both hold only where the second waits on
+    // the first, so a cut is made at no time while another holds the
+    // cuts, and once they are let go.
+    #[test]
+    fn a_cut_waits_while_another_holds_the_cuts_and_is_made_once_they_are_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = cutting(dir.path()).expect("the cuts are locked");
+
+        let heard = wren_cut_off(dir.path().to_owned());
+
+        assert_eq!(
+            heard.recv_timeout(HELD_FOR),
+            Err(mpsc::RecvTimeoutError::Timeout),
+            "wanted no cut made while another holds the cuts"
+        );
+        drop(held);
+        assert_eq!(
+            heard.recv_timeout(PATIENCE),
+            Ok(Ok(vec!["wren".to_owned()])),
+            "wanted wren cut off once the cuts are let go"
+        );
     }
 }
