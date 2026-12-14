@@ -6,7 +6,7 @@
 
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 
 use daemon_serve::serve::Shared;
 use serde_json::{Value, json};
@@ -83,8 +83,9 @@ pub const PEERED: [&str; 15] = [
 /// `keyed`. None refuses nothing: the press is steered as one that
 /// names no surface, as every press was; one that says `keyed` and
 /// isn't shown to be the shell's is said to `journal` in one line, by
-/// its ask as acts.rs lists it and why, with no other word of its
-/// sender's.
+/// its ask as acts.rs lists it, a press where it lists none, and why:
+/// that it didn't come from the shell, or what kept its sender from
+/// being told, with no word of its sender's.
 pub fn pressed_on(
     said: &Value,
     shell: impl FnOnce() -> Result<(), String>,
@@ -100,12 +101,55 @@ pub fn pressed_on(
                 .iter()
                 .find(|press| said["ask"] == **press)
                 .map_or("press", |press| *press);
+            // The shell's proof says a sprout's refusal of what isn't the
+            // shell, which is untrue of a press: nothing asked to start.
+            let why = if why == asker::REFUSED {
+                "it didn't come from the shell's main process".to_owned()
+            } else {
+                why
+            };
             journal(format!(
                 "agents: a {ask} whose sender said a key of the person's made it is steered \
-                 naming no surface, since the sender wasn't shown to be the shell: {why}"
+                 naming no surface, since {why}"
             ));
             None
         }
+    }
+}
+
+/// How long after one journal line of a keyed press from no shell the
+/// next is said: any program of the account can send such presses as
+/// fast as it likes, and a line for each would crowd the daemon's
+/// others out of the journal.
+const UNMARKED_EVERY_MS: u128 = 60_000;
+
+/// When the journal was last told of a keyed press from no shell, and
+/// how many more went unsaid since.
+#[derive(Default)]
+pub struct Pace {
+    last: Option<u128>,
+    unsaid: u64,
+}
+
+impl Pace {
+    /// `line` as the journal is told it at `now_ms`, with how many like
+    /// it went unsaid since the last; or none, counted, where the last
+    /// was said less than [`UNMARKED_EVERY_MS`] ago.
+    pub fn said(&mut self, line: String, now_ms: u128) -> Option<String> {
+        if self
+            .last
+            .is_some_and(|last| now_ms.saturating_sub(last) < UNMARKED_EVERY_MS)
+        {
+            self.unsaid += 1;
+            return None;
+        }
+        let unsaid = std::mem::take(&mut self.unsaid);
+        self.last = Some(now_ms);
+        Some(if unsaid == 0 {
+            line
+        } else {
+            format!("{line}; {unsaid} more like it went unsaid since the last such line")
+        })
     }
 }
 
@@ -133,12 +177,24 @@ pub fn sprouts_for_the_shell(
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
 ) {
+    let pace = Mutex::new(Pace::default());
     shared.peered(
         &PEERED,
         Box::new(move |said, stream| {
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                let surface =
-                    pressed_on(said, || (presses.shell)(stream), |line| eprintln!("{line}"));
+                let surface = pressed_on(
+                    said,
+                    || (presses.shell)(stream),
+                    |line| {
+                        let paced = pace
+                            .lock()
+                            .ok()
+                            .and_then(|mut pace| pace.said(line, clock::now_ms()));
+                        if let Some(line) = paced {
+                            eprintln!("{line}");
+                        }
+                    },
+                );
                 return (presses.answers)(said, surface);
             }
             if said["ask"] == places::ASK {
@@ -251,18 +307,29 @@ mod tests {
         let mut lines = Vec::new();
         let surface = pressed_on(
             &keyed,
-            || Err(asker::UNPROVED.to_owned()),
+            || Err(asker::REFUSED.to_owned()),
             |line| lines.push(line),
         );
         assert_eq!(surface, None, "it names no surface all the same");
+        let untold = "who asked can't be told: no bus";
+        let _ = pressed_on(&keyed, || Err(untold.to_owned()), |line| lines.push(line));
+        let forged = json!({"ask": "talk\nagents: a line of the sender's", "keyed": true});
+        let _ = pressed_on(
+            &forged,
+            || Err(asker::REFUSED.to_owned()),
+            |line| lines.push(line),
+        );
+        let steered = "whose sender said a key of the person's made it is steered naming no \
+                       surface, since";
+        let unsent = "it didn't come from the shell's main process";
         assert_eq!(
             lines,
-            [format!(
-                "agents: a talk whose sender said a key of the person's made it is steered \
-                 naming no surface, since the sender wasn't shown to be the shell: {}",
-                asker::UNPROVED
-            )],
-            "one line names the ask and why, and nothing else the sender wrote"
+            [
+                format!("agents: a talk {steered} {unsent}"),
+                format!("agents: a talk {steered} {untold}"),
+                format!("agents: a press {steered} {unsent}"),
+            ],
+            "each line names an ask acts.rs lists, or a press, and why, in no word of the sender's"
         );
         let mut quiet = Vec::new();
         let _ = pressed_on(&keyed, || Ok(()), |line| quiet.push(line));
@@ -274,6 +341,34 @@ mod tests {
         assert!(
             quiet.is_empty(),
             "the shell's own press, and one no key made, say nothing: {quiet:?}"
+        );
+    }
+
+    #[test]
+    fn the_journal_is_told_of_such_presses_once_a_minute_with_how_many_went_unsaid() {
+        let mut pace = Pace::default();
+        let told = |pace: &mut Pace, at: u128| pace.said("a line".to_owned(), at);
+        assert_eq!(told(&mut pace, 5).as_deref(), Some("a line"), "the first");
+        assert_eq!(told(&mut pace, 6), None, "one a moment later");
+        assert_eq!(
+            told(&mut pace, 60_004),
+            None,
+            "one just short of a minute on"
+        );
+        assert_eq!(
+            told(&mut pace, 60_005).as_deref(),
+            Some("a line; 2 more like it went unsaid since the last such line"),
+            "the next a minute on says how many went unsaid"
+        );
+        assert_eq!(
+            told(&mut pace, 120_005).as_deref(),
+            Some("a line"),
+            "and one a minute after that, with none unsaid, is said bare"
+        );
+        assert_eq!(
+            told(&mut pace, 7),
+            None,
+            "a clock set back says nothing sooner"
         );
     }
 

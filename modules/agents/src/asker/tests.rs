@@ -441,6 +441,30 @@ fn a_command_that_never_answers_in_time_is_given_up_on() {
 }
 
 #[test]
+fn a_command_given_up_on_is_ended_and_waited_out() {
+    use std::os::unix::process::ExitStatusExt;
+    let never = Command::new("sleep")
+        .arg("600")
+        .spawn()
+        .expect("sleep runs");
+    let ended = given_up(never).expect("it is ended");
+    assert_eq!(
+        ended.signal(),
+        Some(libc::SIGKILL),
+        "it was killed and its end read, so none of it is left: {ended:?}"
+    );
+}
+
+#[test]
+fn a_command_that_fails_is_heard_with_why_and_how_it_ended() {
+    let mut failing = Command::new("sh");
+    failing.args(["-c", "echo why >&2; exit 3"]);
+    let said = said_within(failing, Duration::from_secs(600)).expect("sh runs");
+    assert_eq!(said.status.code(), Some(3), "how it ended: {said:?}");
+    assert_eq!(said.stderr, b"why\n", "what it wrote of why is heard");
+}
+
+#[test]
 fn a_command_that_answers_is_heard_whole() {
     let mut quick = Command::new("echo");
     quick.arg("4242");
@@ -452,10 +476,11 @@ fn a_command_that_answers_is_heard_whole() {
 #[test]
 fn a_manager_that_never_answers_is_said_so_by_its_unit() {
     let silent = io::Error::new(io::ErrorKind::TimedOut, "it didn't answer in time");
-    let why = main_pid_said(SHELL_UNIT, Err(silent)).expect_err("nothing was said");
+    let why = main_pid_said(SHELL_UNIT, Err(silent), Duration::from_secs(7))
+        .expect_err("nothing was said");
     assert_eq!(
         why.to_string(),
-        "systemd didn't say the main process of quickshell.service within 2 s; asking again \
+        "systemd didn't say the main process of quickshell.service within 7 s; asking again \
          works once it answers",
         "the refusal names the unit, how long was waited and what mends it"
     );
@@ -472,17 +497,19 @@ fn what_the_manager_names_is_read_as_the_units_main_process() {
         })
     };
     assert_eq!(
-        main_pid_said(SHELL_UNIT, said(0, "4242\n", "")).ok(),
+        main_pid_said(SHELL_UNIT, said(0, "4242\n", ""), MANAGER_PATIENCE).ok(),
         Some(4242),
         "the pid it wrote"
     );
-    let failed = main_pid_said(SHELL_UNIT, said(1, "", "no bus\n")).expect_err("it failed");
+    let failed = main_pid_said(SHELL_UNIT, said(1, "", "no bus\n"), MANAGER_PATIENCE)
+        .expect_err("it failed");
     assert_eq!(
         failed.to_string(),
         "systemd couldn't say the main process of quickshell.service: no bus",
         "a failure says what systemd wrote"
     );
-    let unnamed = main_pid_said(SHELL_UNIT, said(0, "soon\n", "")).expect_err("no pid");
+    let unnamed =
+        main_pid_said(SHELL_UNIT, said(0, "soon\n", ""), MANAGER_PATIENCE).expect_err("no pid");
     assert_eq!(
         unnamed.to_string(),
         "systemd named no main process for quickshell.service",
