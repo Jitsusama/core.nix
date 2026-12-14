@@ -5,6 +5,7 @@ use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::steps::save_memory;
 use super::{Guard, WRITING_WINDOW, Watched};
+use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
@@ -197,26 +198,24 @@ fn answered(memory: &mut Memory, unit: &str, answer: &Result<bool, String>, tick
 /// and nothing would ever thaw it. Taken as frozen, it's thawed once its
 /// disk has room, as any other. One gone is forgotten. Says whether any
 /// was due a look.
+///
+/// # Errors
+///
+/// Why who runs couldn't be read, with one due a look. None of them is
+/// then taken for gone: each waits for the next look, as long on as
+/// this one was due.
 fn adopt_the_frozen(
     freeze: &mut dyn crate::freeze::Freeze,
     memory: &mut Memory,
     processes: &Path,
     watched: &BTreeMap<u64, Watched>,
     wall: f64,
-) -> bool {
+) -> Result<bool, String> {
     let due = |at: f64| wall - at >= REFREEZE_AFTER;
     if !memory.unfrozen.iter().any(|&(_, _, at)| due(at)) {
-        return false;
+        return Ok(false);
     }
-    // Unread, none of them is taken for gone: each waits for the next
-    // look, as long on as this one was due.
-    let samples = match writers::sample(processes) {
-        Ok(samples) => samples,
-        Err(error) => {
-            say!("disk-guard: reading who runs: {error}; what a freeze left behind waits");
-            return true;
-        }
-    };
+    let samples = writers::sample(processes).map_err(|error| error.to_string())?;
     let mut still = Vec::new();
     for (pid, start, at) in std::mem::take(&mut memory.unfrozen) {
         let this = |seen: &&writers::Sample| (seen.pid, seen.start) == (pid, start);
@@ -234,7 +233,20 @@ fn adopt_the_frozen(
             .push(taken_as_frozen(processes, watched, unit, sample, wall));
     }
     memory.unfrozen = still;
-    true
+    Ok(true)
+}
+
+/// The look at the writers a freeze left behind, as the guard's steps
+/// keep it.
+#[derive(Default)]
+pub(super) struct LeftBehind {
+    /// When it was last made, a minute apart, as each look asks systemd.
+    at: Option<f64>,
+    /// Whether the last couldn't read who runs: said once, until who
+    /// runs reads again at a look or at a step's own sample. Its reason
+    /// is no part of it, since with descriptors short the file that
+    /// fails is another at each look.
+    unread: bool,
 }
 
 /// How long after a first failed look at the guard's own scopes it's tried
@@ -470,10 +482,32 @@ impl Guard {
             return;
         };
         let (memory, watched) = (&mut self.memory, &self.watched);
-        let looked = (self.unfrozen_looked).is_some_and(|at| tick.wall - at < REFREEZE_AFTER);
-        if !looked && adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall)
-        {
-            self.unfrozen_looked = Some(tick.wall);
+        let left = &mut self.left_behind;
+        // Who runs read at this step's own sample: a look that fails
+        // after it is another outage, and is said.
+        left.unread &= samples.is_none();
+        if !left.at.is_some_and(|at| tick.wall - at < REFREEZE_AFTER) {
+            match adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall) {
+                Ok(false) => {}
+                Ok(true) => {
+                    *left = LeftBehind {
+                        at: Some(tick.wall),
+                        unread: false,
+                    }
+                }
+                Err(error) => {
+                    if !left.unread {
+                        say!(
+                            "{WARNING_LEVEL}disk-guard: reading who runs: {error}; what a \
+                             freeze left behind waits"
+                        );
+                    }
+                    *left = LeftBehind {
+                        at: Some(tick.wall),
+                        unread: true,
+                    };
+                }
+            }
         }
         let Some(samples) = samples else {
             return;
@@ -555,10 +589,10 @@ impl Guard {
                 Some(samples)
             }
             Err(error) => {
-                if self.writers.unread() {
+                if self.writers.went_unread() {
                     say!(
-                        "disk-guard: reading who writes: {error}; the writers seen before \
-                         stand, and none is frozen until they read"
+                        "{WARNING_LEVEL}disk-guard: reading who writes: {error}; the writers \
+                         seen before stand, and none is frozen until they read"
                     );
                 }
                 None
