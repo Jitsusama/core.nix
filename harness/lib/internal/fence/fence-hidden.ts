@@ -70,7 +70,7 @@
  * command that renames a folder above its place, where that folder is
  * one a command may write: the place is hidden by its name, so the
  * next command reads it under the new one. A row within an entry the
- * fence keeps read-only (`READ_ONLY` in `fence-home.ts`) has no such
+ * fence keeps read-only (`READ_ONLY` in `fence-read-only.ts`) has no such
  * folder above it; the package's own rows under `~/.local/state` and
  * `~/.local/share` rest on the same. A config that tried to name
  * rows and can't be read hides nothing it can be trusted for, so

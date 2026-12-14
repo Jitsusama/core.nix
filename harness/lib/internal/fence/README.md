@@ -233,6 +233,10 @@ would miss what another binds over it.
 - **`fence-preflight-git.ts`**: the checks of git in a fenced
   worktree: its everyday work still goes, and git outside never sees a
   name planted in the shared git folder.
+- **`fence-read-only.ts`**: the home folder's entries the fence keeps
+  read-only, and the folder it keeps its commands' own state in, in a
+  file that reads no other of the fence's, so the machine's own
+  hidden rows can be held against them as they are read.
 - **`fence-home.ts`**: what in the home folder runs code as the
   person later, which the fence keeps read-only: settings, startup
   files and programs' entries whose settings name a command, with
