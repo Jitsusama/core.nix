@@ -314,8 +314,8 @@ impl<'a> Session<'a> {
 
     /// The kind of want it has, whoever the want is put to, such as
     /// "approval" or "question" ("want" where it names none); none where
-    /// it wants nothing. The node counts any cell with a want as needing
-    /// Joel, so a network's count reads this (networks.rs).
+    /// it wants nothing. A cell with any want open is held awake, so
+    /// none is offered Park (`cell_row.rs`).
     #[must_use]
     pub fn wants(self) -> Option<&'a str> {
         let wants = self

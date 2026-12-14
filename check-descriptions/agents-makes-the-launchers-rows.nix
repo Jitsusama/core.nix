@@ -8,8 +8,8 @@
   drawer, what matters first, where it stands leading in the three lines it pins, each with
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
-  folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; a post a session made in his name is
+  folded and a landing with no words taking no place, each as the launcher's
+  vocabulary says it; a post a session made in his name is
   listed as one for all it posted on a change, as it was said last, never waits in To Try
   and opens the change where that names a page; a review a session approved for him
   is listed with the one ask that takes it back, never waits in To Try, is taken back by

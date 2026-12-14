@@ -8,7 +8,6 @@
 //!   and the one rule of how a cell stands for the mycelium's places.
 //! - `tree`: sessions laid under their orchestrators, the waiting folded.
 //! - `figures`: what a row says at its right, and its drawer's figures.
-//! - `summary`: how the sessions stand together.
 //! - `drawer`: what a session's drawer says, first what matters most.
 //! - `clock`: times as a drawer sends them, and a moment's date.
 //! - `said`: the launcher's own words for all of it.
@@ -39,10 +38,6 @@
 //! - `landed`: what the sessions landed, and what of it Joel has read.
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
-//! - `top`: Agents' top level, one row for each orchestration.
-//! - `networks`: the mycelium's other networks, one row after the tree.
-//! - `network_drawer`: what Peek on a network says, its sessions' spend
-//!   added up, each once.
 //! - `answered`: the sessions' answers to Joel's talks he hasn't read.
 //! - `talks`: Joel's talks with each session, as rows inside its step.
 //! - `windows`: which kitty pane and window each session here is in.
@@ -138,10 +133,8 @@ pub mod measured;
 pub mod mission;
 pub mod mycelium;
 pub mod named;
-pub mod network_drawer;
 pub mod network_page;
 pub mod network_repository;
-pub mod networks;
 pub mod networks_place;
 pub mod node;
 pub mod offers;
@@ -175,13 +168,11 @@ pub mod sprout;
 pub mod standing;
 pub mod starts;
 pub mod starts_stopped;
-pub mod summary;
 pub mod survey;
 pub mod surveyed;
 pub mod talks;
 pub mod tally;
 pub mod tell;
-pub mod top;
 pub mod tree;
 pub mod typed;
 pub mod unjoined;

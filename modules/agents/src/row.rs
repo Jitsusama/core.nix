@@ -44,8 +44,6 @@ pub struct Words {
     /// A session's acts' names and marks, by their ids (`talk` is Talk).
     pub acts: Said,
     pub act_glyphs: Said,
-    /// What Carry Home's row says it sends.
-    pub carry: Said,
     /// How a talk went, by its stage, and its parts' names (talks.rs).
     pub talk_stages: Said,
     pub talk_parts: Said,
@@ -79,7 +77,6 @@ impl Words {
             starts_tell: Said::tells_of(text, "agents:starts-stopped")?,
             acts: Said::names_under(text, "verb:agent")?,
             act_glyphs: Said::glyphs_under(text, "verb:agent")?,
-            carry: Said::of_thing(text, "verb:agent:carry")?,
             talk_stages: Said::of_thing(text, "orchestrators:talk")?,
             talk_parts: Said::names_under(text, "orchestrators:talk")?,
             cells: Said::of_thing(text, "agents:cells")?,
@@ -180,13 +177,11 @@ pub struct Row {
     /// How it would stand wanting nothing, when it wants Joel but he put it
     /// off for the hour: it wears his mark, quietly, yet waits on him for
     /// nothing (`worn`), so it counts as it would stand without the want
-    /// everywhere (networks.rs). None when nothing it wants is put off.
-    /// Served only as top.rs's `putOffAs`, by its id.
+    /// (`counts_as`). None when nothing it wants is put off.
     #[serde(skip)]
     pub unwanted: Option<Stands>,
     /// The kind of want it has, Joel's or another's, as `Session::wants`
-    /// says; none where it wants nothing. Served only as top.rs's
-    /// `wants`, so a network counts it once (networks.rs).
+    /// says; none where it wants nothing. Never served.
     #[serde(skip)]
     pub wants: Option<String>,
     pub state: &'static str,
@@ -593,19 +588,6 @@ impl Row {
         act
     }
 
-    /// What its Carry Home sends, said on the row he presses so what he
-    /// presses is what goes: the quest and the machine its ask names. None
-    /// where it offers no carry.
-    #[must_use]
-    pub fn carry_sends(&self, words: &Words) -> Option<String> {
-        let (quest, home) = self.carries_home.as_ref()?;
-        Some(
-            words
-                .carry
-                .fill("sends", &[("quest", quest), ("machine", home)]),
-        )
-    }
-
     /// Says first at its right that it answered a talk Joel hasn't read,
     /// or how one of his stands on its way, given way last, flat or under
     /// its orchestrator alike (Joel, 2026-11-11: "how do i know when a
@@ -684,7 +666,7 @@ fn on_map(map: Option<&str>, address: &str) -> Option<String> {
 /// he put off what it wants of him, and the hue its row wears. A want put
 /// off still waits, so its row keeps his mark, but in the hue it would
 /// wear wanting nothing, muted for one parked, as its mark is, lighting
-/// nothing above it (top.rs) until the hour is up.
+/// nothing above it until the hour is up.
 fn worn(session: Session, known: &Known, warns: bool) -> (Stands, Option<Stands>, &'static str) {
     let wears = session.stands_to_joel(known.joel_can, known.jobs);
     let unwanted = unwanted(session, known, wears);
@@ -742,7 +724,7 @@ pub fn fold_name(counts: &[(Stands, usize)], words: &Words) -> String {
 /// harness lists as an orchestrator orchestrates, though none of its
 /// own runs, so it says what its whole orchestration spent. A session
 /// whose want Joel put off sorts and folds as it would wanting nothing,
-/// as it counts (top.rs), lifting nothing above it for its hour.
+/// as it counts, lifting nothing above it for its hour.
 pub fn rows(sessions: &[Session], known: &Known, words: &Words) -> Vec<Shown> {
     let members: Vec<Member> = sessions
         .iter()
@@ -1267,10 +1249,9 @@ mod tests {
                 "worksOn": "x"}});
             let row = made(&record, Place::default(), &given());
             let mut served = crate::served::Served::default();
-            served.take(crate::served::made(
-                &[crate::row::Shown::Session(Box::new(row))],
-                "",
-            ));
+            served.take(crate::served::made(&[crate::row::Shown::Session(
+                Box::new(row),
+            )]));
             served.get("row:agents:P").expect("its row")["row"]["held"]["asked"]
                 .as_str()
                 .map(str::to_owned)

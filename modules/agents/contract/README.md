@@ -1161,17 +1161,16 @@ finds itself doing one of those asks for the row instead.
   leaves the field as it was, and nothing else of a headline is drawn.
   Shut, the launcher watches `summary:mycelium` alone, so the daemon is
   never kept at its on-screen pace by a launcher nobody sees.
-- **Two older places are still read**, beside these and not in their
-  stead, so neither is retired blind:
-  - `agents`, a record for each session: its standing, what it wants of
-    him, its talks, its landings and the starts that stopped. Now's and
-    For You's rows are made of it, an ask is answered through it, and
-    Talk, Go To and a carry read their session from it. It stays.
-  - `agents-top`, for two things only: its Carried row, which Health's
-    Carried steps to, and whether a name a `mycelium:` link gives is a
-    network's, read before Networks is watched. Both go once the daemon
-    serves Carried as a place of its own and the shell asks
-    `network/<name>` instead.
+- **One older place is still read**, beside these and not in their
+  stead: `agents`, a record for each session: its standing, what it
+  wants of him, its talks, its landings and the starts that stopped.
+  Now's and For You's rows are made of it, an ask is answered through
+  it, and Talk, Go To and a carry read their session from it. It stays.
+  The older top level, `agents-top`, and its summary, `summary:agents`,
+  are served no longer: Carried is a place of its own, a name a
+  `mycelium:` link gives is asked by `named`, the stop on starts is
+  lifted under Health's Starts, and `summary:mycelium` says how the
+  cells stand together.
 
 ## Where Today's Acts Go
 
