@@ -219,9 +219,13 @@ fn a_buffer_he_was_on_as_its_session_ended_is_not_counted() {
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
     opened.until("the gate again");
     // The window said the rooms ended as it turned from them: the
-    // node's word of it after is of an end he watched.
+    // node's word of it after is of an end he watched, said on no
+    // row again.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
     lets_go(&mut opened, &["ROOMS1"]);
     says_ended(&mut opened, &["ROOMS1"]);
+    let said = opened.window.modes.note.clone();
+    assert_eq!(said, None, "an end he watched is said again");
     let became = opened
         .window
         .buffers
