@@ -374,8 +374,8 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml marks.qml
-      grep -nE 'IdleMonitor|KeyTimes' ${../Margin.qml} ${../MarginSays.qml} ${../Marks.js} \
-        && echo "the margin hears his keys in the lines above" >&2 && exit 1
+      if grep -nE 'IdleMonitor|KeyTimes' ${../Margin.qml} ${../MarginSays.qml} ${../Marks.js}; then
+        echo "the margin hears his keys in the lines above" >&2; exit 1; fi
       touch $out
     '';
 
