@@ -3317,20 +3317,22 @@ mod tests {
         }
     }
 
-    // The words said they named no place the change opens, while the
-    // line itself opens with its receptor's name, the one thing that
-    // tells a change of GitHub's from one of the same name that the
-    // reviews receptor reads; and their last clause, that both were
-    // the desk's own to read, handed the cell a job.
+    // Below its ground the line opens with its receptor's name, the one
+    // thing that tells a change of GitHub's from one of the same name
+    // that the reviews receptor reads, so the words say so, and hand
+    // the cell no job.
     #[test]
     fn a_desks_words_say_they_open_with_their_receptors_name() {
         for (source, opens) in [(Source::Github, "github: "), (Source::Reviews, "reviews: ")] {
             let words = desked(None).words(source);
-            assert!(words.starts_with(opens), "{words}");
+            let (ground, below) = words.split_once('\n').unwrap_or_default();
+            assert!(ground.starts_with("ground: "), "{words}");
+            assert!(below.starts_with(opens), "{words}");
             assert!(
                 words.contains(
-                    "which proves nothing. These words open with that receptor's name and \
-                     say nothing of the author. No answer is owed"
+                    "which proves nothing. Below the ground, these words open with that \
+                     receptor's name, and name an author only as the person's table names \
+                     it. No answer is owed"
                 ),
                 "{words}"
             );

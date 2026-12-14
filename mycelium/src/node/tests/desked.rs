@@ -12,6 +12,9 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::stimuli::Table;
 
+// Kept apart for this file's length: a desk for the rest, and the
+// ground each feeding says.
+mod rested;
 // Kept apart for this file's length: a desk whose cells all parked.
 mod woken;
 
@@ -145,7 +148,8 @@ impl Machine {
         let file = self.dir.path().join("stimuli.json");
         fs::write(&file, text).expect("written");
         fs::set_permissions(&file, fs::Permissions::from_mode(mode)).expect("kept");
-        Table::read(Some(&file), &[0, 65534, rustix::process::getuid().as_raw()])
+        let declarers = [0, 65534, rustix::process::getuid().as_raw()];
+        Table::read(Some(&file), &declarers, "skiff")
     }
 
     /// Has GitHub's receptor say `changes`, each as its repository, its
@@ -213,14 +217,44 @@ fn asked_on(change: &str) -> String {
     format!("github: your person's review is asked on {change}")
 }
 
+/// The words a claiming cell of [`OSPREY`] is fed of `change`, under
+/// the ground its quest's claim gives.
+fn claimed(change: &str) -> String {
+    grounded(&format!("claimed by {OSPREY}"), &asked_on(change))
+}
+
+/// `words` under the line saying the ground they are fed on.
+fn grounded(ground: &str, words: &str) -> String {
+    format!("ground: {ground}\n{words}")
+}
+
+/// The ground of the desk's feeding of a change by `osprey-dev`, the
+/// author its table names.
+fn arranged() -> String {
+    arranged_at(DESK)
+}
+
+/// The ground of the feeding of a change by `osprey-dev` to the desk
+/// of `quest`, whose table names that author.
+fn arranged_at(quest: &str) -> String {
+    format!("arranged, desk {quest}, author osprey-dev as the table names")
+}
+
 /// The words a desk is fed of `change`, which no quest here claims.
 fn unclaimed(change: &str) -> String {
+    grounded(&arranged(), &desks_words(change))
+}
+
+/// What a desk is told of `change`, which no quest here claims, below
+/// the line saying its ground.
+fn desks_words(change: &str) -> String {
     format!(
         "{}. The node feeds your desk this, an outsider's asking that no cell here claims: \
          it grants and approves nothing. Your desk was chosen by who a receptor said \
-         wrote this change, which proves nothing. These words open with that receptor's \
-         name and say nothing of the author. No answer is owed to the node: a quest \
-         claims it by name in its README, or your desk passes it on by address.",
+         wrote this change, which proves nothing. Below the ground, these words open \
+         with that receptor's name, and name an author only as the person's table names \
+         it. No answer is owed to the node: a quest claims it by name in its README, or \
+         your desk passes it on by address.",
         asked_on(change)
     )
 }
@@ -241,15 +275,17 @@ fn beside(words: &str, changes: &[&str]) -> String {
 /// The words a desk is fed of `change`, which `quest` claims with no
 /// live cell here.
 fn claimed_by(change: &str, quest: &str) -> String {
-    format!(
+    let words = format!(
         "{}. The node feeds your desk this, an outsider's asking that no cell here claims: \
          it grants and approves nothing. Your desk was chosen by who a receptor said \
-         wrote this change, which proves nothing. These words open with that receptor's \
-         name and say nothing of the author. Quest {quest} claims it by its README, \
-         which proves nothing, and lists no live cell here. No answer is owed to the \
-         node: your desk passes it on by address.",
+         wrote this change, which proves nothing. Below the ground, these words open \
+         with that receptor's name, and name an author only as the person's table names \
+         it. Quest {quest} claims it by its README, which proves nothing, and lists no \
+         live cell here. No answer is owed to the node: your desk passes it on by \
+         address.",
         asked_on(change)
-    )
+    );
+    grounded(&arranged(), &words)
 }
 
 /// A line as [`Machine::lines`] gives one.
@@ -389,7 +425,9 @@ async fn a_review_asked_elsewhere_is_a_desks_by_its_authors_address_alone() {
             "mycelium@skiff",
             "@DESK01",
             "question",
-            unclaimed("jsama/tern#12").replacen("github:", "reviews:", 1)
+            unclaimed("jsama/tern#12")
+                .replacen("github:", "reviews:", 1)
+                .replacen("author osprey-dev", "author heron@harbour.example", 1)
         )],
         "the desk's live cell is asked once of the one change its author's address names"
     );
@@ -424,7 +462,7 @@ async fn a_change_a_live_cell_here_claims_is_that_cells_and_never_the_desks() {
     stood.feeds(&table, now).await;
 
     let first = [
-        line("github@skiff", "@OSPREY1", "fyi", asked_on("jsama/tern#12")),
+        line("github@skiff", "@OSPREY1", "fyi", claimed("jsama/tern#12")),
         line(
             "mycelium@skiff",
             "@DESK01",
@@ -452,7 +490,7 @@ async fn a_change_a_live_cell_here_claims_is_that_cells_and_never_the_desks() {
         "github@skiff",
         "@OSPREY1",
         "fyi",
-        asked_on("jsama/tern#13"),
+        claimed("jsama/tern#13"),
     ));
     after.sort();
     assert_eq!(
@@ -572,7 +610,7 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
             "mycelium@skiff",
             "@OSPREY1",
             "question",
-            unclaimed("jsama/tern#12"),
+            grounded(&arranged_at(OSPREY), &desks_words("jsama/tern#12")),
         ),
     ];
     after.sort();
@@ -887,7 +925,7 @@ async fn a_claim_spelt_in_another_case_is_its_cells_and_never_the_desks() {
             "github@skiff",
             "@OSPREY1",
             "fyi",
-            asked_on("jsama/tern#12")
+            claimed("jsama/tern#12")
         )],
         "a host holds a change's owner and name blind to case, so the claim is the \
          cell's, and one that missed by a letter's case would fall to the desk"

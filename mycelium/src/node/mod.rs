@@ -76672,10 +76672,9 @@ esac
             "to the claiming cell alone"
         );
         assert_eq!(said["intent"], "fyi");
-        assert_eq!(
-            said["text"],
-            "github: your person's review is asked on jsama/tern#12"
-        );
+        let claimed = "ground: claimed by QEST-20261118-KESTRL\ngithub: your person's review is \
+                       asked on jsama/tern#12";
+        assert_eq!(said["text"], claimed, "fed without its ground");
         assert!(
             fed.has_changed().expect("still kept"),
             "the map's watchers are told"
@@ -76815,10 +76814,10 @@ esac
             json!(["@KESTRL1"]),
             "to the claiming work cell alone"
         );
-        assert_eq!(
-            said["text"],
-            format!("calls: a summary is written of your person's call for calendar event {EVENT}")
-        );
+        let grounded = "ground: claimed by QEST-20261118-KESTRL\ncalls: a summary is written of \
+                        your person's call for calendar event";
+        let fed = format!("{grounded} {EVENT}");
+        assert_eq!(said["text"], fed, "fed without its ground");
         let records = shared.fed_records();
         assert_eq!(
             records.keys().collect::<Vec<_>>(),

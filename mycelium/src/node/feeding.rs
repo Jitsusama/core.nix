@@ -154,7 +154,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// this starts, with whether any can be fed ([`fed_from`]).
     pub(super) async fn feed_cells(self) {
         // What the table couldn't say is said once, by the signalling.
-        let (table, _) = Table::read(self.stimuli.as_deref(), &self.runs.declarers);
+        let (table, _) = Table::read(self.stimuli.as_deref(), &self.runs.declarers, &self.machine);
         let Some(folder) = fed_from(&table, self.receptors_at.clone()) else {
             return;
         };

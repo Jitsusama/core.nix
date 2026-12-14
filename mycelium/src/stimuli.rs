@@ -96,6 +96,31 @@ impl Desk {
             .as_ref()
             .is_none_or(|within| within.contains(&repo.to_ascii_lowercase()))
     }
+
+    /// Whether it is the desk for the rest: fed each change no live
+    /// cell claims and no desk naming authors holds.
+    #[must_use]
+    pub fn rest(&self) -> bool {
+        todo!()
+    }
+
+    /// Whether the node starts a cell for it where none runs.
+    #[must_use]
+    pub fn starts(&self) -> bool {
+        todo!()
+    }
+
+    /// The most cells the node keeps started for it at once.
+    #[must_use]
+    pub fn lanes(&self) -> u8 {
+        todo!()
+    }
+
+    /// The machine its cells start on, where it names one.
+    #[must_use]
+    pub fn on(&self) -> Option<&str> {
+        todo!()
+    }
 }
 
 /// The table as its file holds it.
@@ -343,11 +368,12 @@ impl Table {
     }
 
     /// The table `file` holds, taken only where no account but `declarers`
-    /// can change it, as what a machine declares is (`declared`). Unnamed,
-    /// unsealed, no plain file, unreadable or malformed, every source is
-    /// silent, and why is said, for the node to say as it starts.
+    /// can change it, as what a machine declares is (`declared`), by the
+    /// node of `machine`. Unnamed, unsealed, no plain file, unreadable or
+    /// malformed, every source is silent, and why is said, for the node
+    /// to say as it starts.
     #[must_use]
-    pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
+    pub fn read(file: Option<&Path>, declarers: &[u32], _machine: &str) -> (Self, Option<String>) {
         let Some(file) = file else {
             return (Self::silent(), None);
         };
@@ -535,6 +561,7 @@ impl Signals {
 #[cfg(test)]
 mod tests {
     mod on_no_pipe;
+    mod rest_and_starts;
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
 
@@ -667,7 +694,7 @@ mod tests {
     #[test]
     fn only_a_sealed_table_is_taken_and_an_unnamed_one_is_silent() {
         assert_eq!(
-            Table::read(None, &declarers()),
+            Table::read(None, &declarers(), "kestrel"),
             (Table::silent(), None),
             "no table named is silent, quietly"
         );
@@ -675,11 +702,11 @@ mod tests {
         let file = folder.path().join("stimuli.json");
         fs::write(&file, r#"{"say": ["github"]}"#).expect("written");
         assert_eq!(
-            Table::read(Some(&file), &declarers()).0,
+            Table::read(Some(&file), &declarers(), "kestrel").0,
             loud(),
             "a sealed table is taken"
         );
-        let (refused, why) = Table::read(Some(&file), &[0, 65534]);
+        let (refused, why) = Table::read(Some(&file), &[0, 65534], "kestrel");
         assert_eq!(refused, Table::silent(), "one another account owns isn't");
         assert!(
             why.is_some_and(|why| why.contains("isn't trusted")),
@@ -687,7 +714,7 @@ mod tests {
         );
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("opened");
         assert_eq!(
-            Table::read(Some(&file), &declarers()).0,
+            Table::read(Some(&file), &declarers(), "kestrel").0,
             Table::silent(),
             "one any account may write isn't taken"
         );
@@ -705,7 +732,7 @@ mod tests {
         ] {
             fs::write(&file, text).expect("written");
             assert_eq!(
-                Table::read(Some(&file), &declarers()).0,
+                Table::read(Some(&file), &declarers(), "kestrel").0,
                 Table::silent(),
                 "{text} is silent"
             );
@@ -717,7 +744,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let file = folder.path().join("stimuli.json");
         fs::write(&file, text).expect("written");
-        Table::read(Some(&file), &declarers())
+        Table::read(Some(&file), &declarers(), "kestrel")
     }
 
     #[test]

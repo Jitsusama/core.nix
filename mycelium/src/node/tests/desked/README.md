@@ -3,6 +3,10 @@
 The tests of `../desked.rs` that its file has no room for, each a
 module of it that shares its helpers:
 
+- `rested.rs`: the desk for the rest is fed only a change no live
+  cell claims and no desk naming authors holds, paced as any desk is,
+  and each feeding's first line says its ground: claimed by a quest,
+  arranged by a desk's author, or unarranged.
 - `woken.rs`: a desk whose cells all parked. The one parked last that
   the node can wake by its own mark is fed and woken for the question
   that starts its turn, at most once in ten minutes for all that was
