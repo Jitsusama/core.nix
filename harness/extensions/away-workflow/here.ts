@@ -152,7 +152,7 @@ export function hereWants(
 		stands(kind) &&
 		wanting.says(kind, line);
 	return {
-		wrote(at) {
+		wrote(at, awaited = true) {
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.
@@ -162,7 +162,7 @@ export function hereWants(
 			};
 			const ended = KEPT_KINDS.filter(answers);
 			for (const kind of ended) wanting.settle(kind);
-			heard(answering, at);
+			if (awaited) heard(answering, at);
 			return ended;
 		},
 		settled(ctx, text, now = Date.now()) {

@@ -24,9 +24,14 @@ import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
-import { SEEN } from "../../../lib/internal/session/wants.ts";
+import {
+	SEEN,
+	sessionWants,
+	wantId,
+} from "../../../lib/internal/session/wants.ts";
 import { answerSteerWaiting, saySteered } from "../../../lib/jobs/steer.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
+import { looksIn } from "../../../lib/mesh/looks/looks.ts";
 import {
 	giveSteer,
 	inboxOf,
@@ -42,8 +47,8 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
-import { lowerLook } from "../look-want.ts";
-import { sayEndedLooks } from "../looks-clock.ts";
+import { lowerLook, raisedOn } from "../look-want.ts";
+import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
 	answerLookSteered,
@@ -96,18 +101,44 @@ function fillPrompt(ctx: ExtensionContext | undefined, text: string): void {
 	);
 }
 
+/** How the id of a want a look stands as opens (look-want.ts). */
+const LOOK_WANT = wantId("approval", "");
+
 /**
- * Whether `one` is an answer of the person's own to what a session
- * asked: a pick or their words on a look or a row of its. Word that
- * they only saw a look answers nothing it asked; a to-do they marked
- * and an approval they took back are acts on other things.
+ * Whether `one` answers a look this session asks of its person now:
+ * it names one of `looks` that still stands on their list, or the
+ * want it names says a look as it comes. A want takes an answer only
+ * for what it says then, so one taken was the look's. A look the
+ * session took back is told to it when picked late, and answers
+ * nothing it asks now. A gate's approval or a panel's question
+ * stands as a want too, and an answer to those is taken inside a run
+ * and tells the session nothing of its person; a to-do and an
+ * approval taken back name no such want.
+ */
+function answersLook(
+	one: Steer,
+	ctx: ExtensionContext,
+	looks: string | undefined,
+): boolean {
+	if (one.look !== undefined) {
+		if (looks === undefined) return false;
+		return looksIn(looks).some((held) => held.id === one.look && stands(held));
+	}
+	if (!one.want?.startsWith(LOOK_WANT)) return false;
+	return withSession(sessionKeyOf(ctx), () => {
+		const wants = sessionWants();
+		return raisedOn(wants).some((look) => wants.saidNow?.(look.lower) ?? false);
+	});
+}
+
+/**
+ * Whether `one` is an answer the person wrote themselves: a pick or
+ * their words. Word that they only saw a look answers nothing asked,
+ * and what a peer or the machine wrote is no word of theirs.
  */
 function isOwnAnswer(one: Steer): boolean {
-	const { given, want } = one;
-	if (given === undefined) return false;
-	if (want?.startsWith(TO_DO_WANT) || want?.startsWith(APPROVAL_WANT)) {
-		return false;
-	}
+	const { given } = one;
+	if (given === undefined || !isFromPerson(one.from)) return false;
 	return "other" in given || given.value !== SEEN;
 }
 
@@ -199,6 +230,9 @@ export function createSteerer(m: MeshState) {
 		// What his list says of an answer nothing took, where what it
 		// answers gave words of its own.
 		let why: string | undefined;
+		// Read before the answer is given, which lowers what it answers.
+		const looked =
+			m.ctx !== undefined && answersLook(one, m.ctx, m.paths.looks);
 		const taken = answerTaken(one, (onHisList) => {
 			why = onHisList;
 		});
@@ -207,13 +241,16 @@ export function createSteerer(m: MeshState) {
 		if (one.id) {
 			markAnswer(inbox, one.id, m.peer?.session ?? "", taken, new Date(), why);
 		}
-		// An answer of their own that was taken answers what the session
-		// asked of them, as a line typed to it does: said on the bus with
-		// when it was given, so nothing goes on saying the session needs
-		// them while the turn their answer started runs.
-		if (taken && isOwnAnswer(one)) {
-			const at = steerWrittenAt(one);
-			m.pi.events?.emit(PERSON_ANSWERED, at === undefined ? {} : { at });
+		// An answer of their own to a look, once taken, is told to the
+		// session as their word and answers what it asked of them, as a
+		// line typed to it does: said on the bus with when it was given,
+		// so nothing goes on saying the session needs them while the turn
+		// their answer started runs. One that says no time answers
+		// nothing, since nothing says what it came after.
+		const at = steerWrittenAt(one);
+		if (taken && looked && isOwnAnswer(one) && at !== undefined) {
+			const words = one.given !== undefined && "other" in one.given;
+			m.pi.events?.emit(PERSON_ANSWERED, words ? { at, words } : { at });
 		}
 	};
 

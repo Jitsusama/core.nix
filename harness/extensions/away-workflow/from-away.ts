@@ -16,14 +16,17 @@
  * an extension's message too, and the mesh says that on the bus as
  * well. It answers what the session asked from when it was given, as
  * their words do, and is no typed line: a pick says nothing of where
- * they are. Until 14 December nothing heard it, so a question stood
- * in a session's presence for as long as the turn its answer started
- * ran, fourteen minutes that day, and every list said it needed them.
+ * they are, and its reply is listed as answering them only where they
+ * answered in their own words. Until 14 December nothing heard it, so
+ * a question stood in a session's presence for as long as the turn its
+ * answer started ran, fourteen minutes that day, and every list said
+ * it needed them.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf, withSession } from "../../lib/core/session/index.ts";
 import {
+	inOwnWords,
 	PERSON_ANSWERED,
 	PERSON_TALKED,
 	talkedAt,
@@ -61,7 +64,7 @@ export function hearFromAway(bus: Bus, away: FromAway): () => void {
 			if (typed) away.typed(at);
 			// Only what their words answered: a notice for a want that
 			// first stood after they were written stays with it.
-			const ended = away.here.wrote(at.getTime());
+			const ended = away.here.wrote(at.getTime(), typed || inOwnWords(said));
 			away.withdraw(
 				ended.map((kind) => (kind === "question" ? "asked" : "blocked")),
 			);
