@@ -21,6 +21,16 @@ pub(super) fn app(id: &str, name: &str, running: bool, on_screen: bool) -> App {
     }
 }
 
+/// The app the TV's answer `text` about `id` says, where `page` reads it
+/// as a whole app's page of it.
+fn app_in(id: &str, text: &str) -> Option<App> {
+    let said: Value = serde_json::from_str(text).ok()?;
+    match page(id, &said) {
+        Page::App(app) => Some(app),
+        Page::NotIt | Page::Otherwise => None,
+    }
+}
+
 #[test]
 fn every_known_id_is_plain_and_listed_once() {
     let ids: Vec<&str> = known().collect();

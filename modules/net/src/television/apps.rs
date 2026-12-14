@@ -211,16 +211,6 @@ fn page(id: &str, said: &Value) -> Page {
     })
 }
 
-/// The app the TV's answer `text` about `id` says, where it's a whole
-/// app's page of it, as `page` says.
-pub fn app_in(id: &str, text: &str) -> Option<App> {
-    let said: Value = serde_json::from_str(text).ok()?;
-    match page(id, &said) {
-        Page::App(app) => Some(app),
-        Page::NotIt | Page::Otherwise => None,
-    }
-}
-
 /// Where the TV at `address` answers about the app `id`.
 pub fn url(address: IpAddr, id: &str) -> String {
     format!(
@@ -230,7 +220,7 @@ pub fn url(address: IpAddr, id: &str) -> String {
 }
 
 /// What the TV at `address` says of the app `id`: the app, or none where
-/// it says it hasn't it (404) or answers with a page `app_in` won't say;
+/// it says it hasn't it (404) or answers with a page `page` won't say;
 /// why, where it didn't answer, refused to say, or answered with what
 /// isn't a TV's page about an app, so a TV that won't say its apps isn't
 /// taken for one showing an input.
