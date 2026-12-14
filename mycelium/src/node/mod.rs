@@ -47108,7 +47108,7 @@ exec sleep 30 >/dev/null 2>&1
         // An agent's relayed start asked for the judgement before this
         // rule, so the test says nothing unless this one was the person's.
         let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
-        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+        let line: Value = serde_json::from_str(starts_said(&book).last().expect("a line"))
             .expect("the line is the book's");
         assert_eq!(
             line["by"],
@@ -68971,17 +68971,25 @@ esac
         asked_and_booked(socket, arrival, once).await.1["by"].clone()
     }
 
+    /// The lines of a book's file that each say a start, in the file's
+    /// order: a line that opens as a naming's does, `{"names":`, says
+    /// none, wherever the node wrote it among them.
+    fn starts_said(book: &str) -> impl Iterator<Item = &str> {
+        book.lines()
+            .filter(|line| !line.starts_with(r#"{"names":"#))
+    }
+
     /// What the node at `socket` answered a start of `arrival`, named
     /// `once` so none joins another, and the line it booked of it;
     /// nothing where it booked none.
     async fn asked_and_booked(socket: &Path, mut arrival: Start, once: &str) -> (Reply, Value) {
         let book = socket.with_file_name("starts.jsonl");
         let lines = || fs::read_to_string(&book).unwrap_or_default();
-        let before = lines().lines().count();
+        let before = starts_said(&lines()).count();
         arrival.once = Some(once.to_owned());
         let answered = ask(socket.to_owned(), Request::Start(arrival)).await;
         let after = lines();
-        let line = after.lines().nth(before).unwrap_or("null");
+        let line = starts_said(&after).nth(before).unwrap_or("null");
         let line = serde_json::from_str(line).expect("the line is the book's");
         (answered, line)
     }
