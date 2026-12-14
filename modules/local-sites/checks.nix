@@ -670,7 +670,9 @@ import ./ask-checks.nix args
   # written since sent again, a stranger's name and a stranger's page
   # refused, two pages sharing one watch on the daemon and each told every
   # change trimmed to what the feed shows, an act refused before it reaches
-  # the daemon, a daemon that isn't there said broken with why, and an
+  # the daemon, the acting name serving only what Nix built with its
+  # framing forbidden,
+  # a daemon that isn't there said broken with why, and an
   # outage whose reason changes said again to each page, once a reason and
   # since its first break, with a page that joins told it as it then stands,
   # a reason that changes again inside ten seconds held back, and a daemon

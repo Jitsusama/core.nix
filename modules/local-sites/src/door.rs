@@ -5,11 +5,17 @@
 //! which must be this server's own: a browser lets any site open a
 //! WebSocket to loopback, and only the origin tells Joel's pages from a
 //! stranger's.
+//!
+//! One name more is the acting name, on which the server serves only what
+//! Nix built (files.rs) and never a document a session wrote, so that a
+//! browser gives a page there an origin no document shares.
 
 /// The names and port a request must name the server by.
 #[derive(Debug, Clone)]
 pub struct Door {
     names: Vec<String>,
+    /// The acting name, where the server is given one.
+    acting: Option<String>,
     port: u16,
 }
 
@@ -18,26 +24,34 @@ impl Door {
     pub fn new(names: &[String], port: u16) -> Self {
         Self {
             names: names.iter().map(|name| name.to_ascii_lowercase()).collect(),
+            acting: None,
             port,
         }
     }
 
-    /// Whether a request's `Host` names this server.
-    pub fn hosts(&self, host: &str) -> bool {
-        let Some((name, port)) = host.rsplit_once(':') else {
-            return false;
-        };
-        port.parse() == Ok(self.port) && self.names.contains(&name.to_ascii_lowercase())
-    }
-
-    /// The door, answering `acting` too where it is a name.
-    pub fn acting(self, _acting: Option<&str>) -> Self {
+    /// The door, answering `acting` too where it is a name: the acting
+    /// name, under which no document is served.
+    pub fn acting(mut self, acting: Option<&str>) -> Self {
+        self.acting = acting.map(str::to_ascii_lowercase);
         self
     }
 
+    /// Whether a request's `Host` names this server, by any of its names.
+    pub fn hosts(&self, host: &str) -> bool {
+        let named = self.named(host);
+        named.is_some_and(|name| self.names.contains(&name) || Some(name) == self.acting)
+    }
+
     /// Whether a request's `Host` names this server by its acting name.
-    pub fn acts(&self, _host: &str) -> bool {
-        false
+    pub fn acts(&self, host: &str) -> bool {
+        self.acting.is_some() && self.named(host) == self.acting
+    }
+
+    /// The name a `Host` gives, in small letters, where this server's
+    /// port follows it.
+    fn named(&self, host: &str) -> Option<String> {
+        let (name, port) = host.rsplit_once(':')?;
+        (port.parse() == Ok(self.port)).then(|| name.to_ascii_lowercase())
     }
 
     /// Whether a WebSocket's `Origin` is a page this server served.
@@ -47,9 +61,12 @@ impl Door {
             .is_some_and(|host| self.hosts(host))
     }
 
-    /// Where `path` is on the first of the plain names.
-    pub fn plainly(&self, _path: &str) -> String {
-        String::new()
+    /// Where `path` is on the first of the plain names, which serve the
+    /// documents and the home: where the acting name sends each path it
+    /// never serves.
+    pub fn plainly(&self, path: &str) -> String {
+        let name = self.names.first().map_or("localhost", String::as_str);
+        format!("http://{name}:{}{path}", self.port)
     }
 }
 

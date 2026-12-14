@@ -12,7 +12,9 @@
 # feed at /feed/<name> from each daemon a module declares, with the kinds
 # and fields a page may read of it, so the server enforces what a page
 # never sees. It answers only its own names on loopback and opens a feed
-# only to its own pages.
+# only to its own pages. Under one name more, live.localhost, it serves
+# the mounts and the feeds alone, never a document or the home, so a page
+# there shares its origin with nothing a session wrote.
 #
 # The home is built from sites.json, a row per site, which sessions write:
 # home/home.py writes the list, its llms.txt and Markdown twin, and each
@@ -67,6 +69,9 @@ let
   # and what a program that asks is told (address), so the two can't part.
   host = "sites.localhost";
   port = 8484;
+  # The acting name: apart from the names below, so that nothing a session
+  # writes is ever served under it.
+  acting = "live.localhost";
   # Loopback, under the names a browser sends there by itself.
   served = pkgs.writeText "local-sites.json" (
     builtins.toJSON {
@@ -76,7 +81,7 @@ let
         "localhost"
         "127.0.0.1"
       ];
-      inherit documents;
+      inherit acting documents;
       inherit (cfg) mounts feeds;
     }
   );

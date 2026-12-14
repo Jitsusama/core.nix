@@ -8,6 +8,12 @@
 //! is served as, its real path, size, inode and times, so a browser
 //! asking again with the tag it holds is told it hasn't changed rather
 //! than sent the file once more.
+//!
+//! A request that names the server by its acting name (door.rs) is served
+//! only what Nix built and each feed; any other path is sent to the same
+//! path on the first plain name, where the documents and the home are.
+//! Every answer on that name forbids its framing, so no page elsewhere
+//! can lay one of its pages under a press.
 
 use std::fs::{File, Metadata};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -31,6 +37,9 @@ const HEAD: usize = 16 * 1024;
 
 /// The status of a file the browser already holds.
 const NOT_MODIFIED: u16 = 304;
+
+/// What every answer on the acting name says: no page may frame it.
+const UNFRAMED: (&str, &str) = ("Content-Security-Policy", "frame-ancestors 'none'");
 
 /// How long a request may take to arrive whole.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -58,14 +67,26 @@ struct Head {
     held: Option<String>,
 }
 
+/// A connection being answered, and whether its request named the server
+/// by the acting name, where every answer says [`UNFRAMED`].
+struct Asker {
+    stream: TcpStream,
+    acting: bool,
+}
+
 /// Answers one connection.
-pub fn answer(server: &Server, mut stream: TcpStream) {
+pub fn answer(server: &Server, stream: TcpStream) {
     if stream.set_read_timeout(Some(PATIENCE)).is_err() {
         return;
     }
     let head = match head(&stream) {
         Ok(Some(head)) => head,
         Ok(None) => {
+            // It named the server by no name, the acting one neither.
+            let mut stream = Asker {
+                stream,
+                acting: false,
+            };
             return send(
                 &mut stream,
                 400,
@@ -77,22 +98,22 @@ pub fn answer(server: &Server, mut stream: TcpStream) {
         // It hung up or took too long, and is told nothing.
         Err(_) => return,
     };
-    let hosted = head
-        .host
-        .as_deref()
-        .is_some_and(|host| server.door.hosts(host));
+    let host = head.host.as_deref();
+    let hosted = host.is_some_and(|host| server.door.hosts(host));
+    let acting = host.is_some_and(|host| server.door.acts(host));
     let feed = head
         .path
         .strip_prefix("/feed/")
         .filter(|_| hosted && head.upgrade);
     if let Some(name) = feed.and_then(|name| server.config.feeds.get_key_value(name)) {
         // The handshake reads the head it was peeked from.
-        return open(server, stream, name);
+        return open(server, Asker { stream, acting }, name);
     }
+    let mut stream = Asker { stream, acting };
     // The head was peeked; it's read now, so the answer follows it, and a
     // connection closed with it unread isn't reset under the answer.
     let mut read = vec![0; head.length];
-    if stream.read_exact(&mut read).is_err() {
+    if stream.stream.read_exact(&mut read).is_err() {
         return;
     }
     if !hosted {
@@ -119,16 +140,23 @@ pub fn answer(server: &Server, mut stream: TcpStream) {
 /// Answers a connection the machine gave no thread for, in words, on the
 /// thread that took it, so that a server short of threads says so and
 /// goes on taking connections.
-pub fn unthreaded(mut stream: TcpStream) {
+pub fn unthreaded(server: &Server, mut stream: TcpStream) {
     // What has come of its request is read first, once and for no longer
     // than `BRIEF`, since a connection closed with its request unread is
     // reset under the answer.
     let mut come = vec![0; HEAD];
+    let mut read = 0;
     if stream.set_read_timeout(Some(BRIEF)).is_ok() {
-        let _ = stream.read(&mut come);
+        read = stream.read(&mut come).unwrap_or(0);
     }
+    // Whatever of the head has come says the name, where it has come whole.
+    let host = parsed(&come[..read])
+        .ok()
+        .flatten()
+        .and_then(|head| head.host);
+    let acting = host.is_some_and(|host| server.door.acts(&host));
     send(
-        &mut stream,
+        &mut Asker { stream, acting },
         503,
         "Service Unavailable",
         "text/plain",
@@ -136,32 +164,40 @@ pub fn unthreaded(mut stream: TcpStream) {
     );
 }
 
-fn open(server: &Server, stream: TcpStream, (name, feed): (&String, &Feed)) {
+fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     let door = &server.door;
+    let unframed = |headers: &mut tungstenite::http::HeaderMap| {
+        if asker.acting {
+            let policy = tungstenite::http::HeaderValue::from_static(UNFRAMED.1);
+            headers.insert(tungstenite::http::header::CONTENT_SECURITY_POLICY, policy);
+        }
+    };
     #[expect(
         clippy::result_large_err,
         reason = "tungstenite's handshake callback answers this type"
     )]
-    let admitted = |request: &Request, response: Response| -> Result<Response, ErrorResponse> {
+    let admitted = |request: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
         let origin = request
             .headers()
             .get("origin")
             .and_then(|origin| origin.to_str().ok());
         if origin.is_some_and(|origin| door.admits(origin)) {
+            unframed(response.headers_mut());
             Ok(response)
         } else {
             let mut refused =
                 ErrorResponse::new(Some("a feed is for this server's own pages\n".to_owned()));
             *refused.status_mut() = tungstenite::http::StatusCode::FORBIDDEN;
+            unframed(refused.headers_mut());
             Err(refused)
         }
     };
-    if let Ok(socket) = tungstenite::accept_hdr(stream, admitted) {
+    if let Ok(socket) = tungstenite::accept_hdr(asker.stream, admitted) {
         page::serve(socket, name, feed, &server.upstreams);
     }
 }
 
-fn serve_file(server: &Server, stream: &mut TcpStream, head: &Head) {
+fn serve_file(server: &Server, stream: &mut Asker, head: &Head) {
     if head.method != "GET" && head.method != "HEAD" {
         return send(
             stream,
@@ -172,23 +208,33 @@ fn serve_file(server: &Server, stream: &mut TcpStream, head: &Head) {
         );
     }
     let path = head.path.split(['?', '#']).next().unwrap_or("/");
-    match files::find(&server.config, path) {
-        Found::File(file) => send_file(stream, head, &file),
-        Found::Folder(to) => {
-            let told = Told {
-                kind: "text/plain",
-                body: b"",
-                sent: true,
-            };
-            write_answer(
-                stream,
-                (301, "Moved Permanently"),
-                &told,
-                &[("Location", &to)],
-            );
+    let empty = Told {
+        kind: "text/plain",
+        body: b"",
+        sent: true,
+    };
+    let found = if stream.acting {
+        files::find_built(&server.config, path)
+    } else {
+        Some(files::find(&server.config, path))
+    };
+    match found {
+        // The acting name serves no document and no home: each is where
+        // it was, on a plain name, the query it was asked with and all.
+        None if head.path.starts_with('/') => {
+            let to = server.door.plainly(&head.path);
+            let moved = (307, "Temporary Redirect");
+            write_answer(stream, moved, &empty, &[("Location", &to)]);
         }
-        Found::Missing => send(stream, 404, "Not Found", "text/plain", b"nothing is here\n"),
-        Found::Refused => send(
+        Some(Found::File(file)) => send_file(stream, head, &file),
+        Some(Found::Folder(to)) => {
+            let moved = (301, "Moved Permanently");
+            write_answer(stream, moved, &empty, &[("Location", &to)]);
+        }
+        None | Some(Found::Missing) => {
+            send(stream, 404, "Not Found", "text/plain", b"nothing is here\n");
+        }
+        Some(Found::Refused) => send(
             stream,
             403,
             "Forbidden",
@@ -199,7 +245,7 @@ fn serve_file(server: &Server, stream: &mut TcpStream, head: &Head) {
 }
 
 /// Sends `file`, or says it hasn't changed where the browser holds its tag.
-fn send_file(stream: &mut TcpStream, head: &Head, file: &Path) {
+fn send_file(stream: &mut Asker, head: &Head, file: &Path) {
     let kind = files::kind_of(file);
     // One open gives both the tag and the body, so a file replaced between
     // the two can't go out under the other's tag.
@@ -227,7 +273,7 @@ fn send_file(stream: &mut TcpStream, head: &Head, file: &Path) {
     write_answer(stream, (200, "OK"), &told, &tagged);
 }
 
-fn unreadable(stream: &mut TcpStream) {
+fn unreadable(stream: &mut Asker) {
     send(
         stream,
         500,
@@ -276,35 +322,45 @@ fn head(stream: &TcpStream) -> io::Result<Option<Head>> {
         if peeked == 0 {
             return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "it hung up"));
         }
-        let mut headers = [httparse::EMPTY_HEADER; 64];
-        let mut request = httparse::Request::new(&mut headers);
-        match request.parse(&buffer[..peeked]) {
-            Ok(httparse::Status::Complete(length)) => {
-                let header = |name: &str| {
-                    request
-                        .headers
-                        .iter()
-                        .find(|header| header.name.eq_ignore_ascii_case(name))
-                        .and_then(|header| std::str::from_utf8(header.value).ok())
-                };
-                let upgrade = header("upgrade")
-                    .is_some_and(|upgrade| upgrade.eq_ignore_ascii_case("websocket"));
-                return Ok(Some(Head {
-                    method: request.method.unwrap_or("").to_owned(),
-                    path: request.path.unwrap_or("/").to_owned(),
-                    host: header("host").map(str::to_owned),
-                    upgrade,
-                    length,
-                    held: header("if-none-match").map(str::to_owned),
-                }));
-            }
-            Ok(httparse::Status::Partial) if peeked < HEAD => {
+        match parsed(&buffer[..peeked]) {
+            Ok(Some(head)) => return Ok(Some(head)),
+            Ok(None) if peeked < HEAD => {
                 // More of the head is on its way; peek again once it's here.
                 std::thread::sleep(Duration::from_millis(5));
             }
             _ => return Ok(None),
         }
     }
+}
+
+/// The head `come` holds, or none while more of it is to come.
+///
+/// # Errors
+///
+/// What has come isn't HTTP.
+fn parsed(come: &[u8]) -> Result<Option<Head>, httparse::Error> {
+    let mut headers = [httparse::EMPTY_HEADER; 64];
+    let mut request = httparse::Request::new(&mut headers);
+    let httparse::Status::Complete(length) = request.parse(come)? else {
+        return Ok(None);
+    };
+    let header = |name: &str| {
+        request
+            .headers
+            .iter()
+            .find(|header| header.name.eq_ignore_ascii_case(name))
+            .and_then(|header| std::str::from_utf8(header.value).ok())
+    };
+    let upgrade =
+        header("upgrade").is_some_and(|upgrade| upgrade.eq_ignore_ascii_case("websocket"));
+    Ok(Some(Head {
+        method: request.method.unwrap_or("").to_owned(),
+        path: request.path.unwrap_or("/").to_owned(),
+        host: header("host").map(str::to_owned),
+        upgrade,
+        length,
+        held: header("if-none-match").map(str::to_owned),
+    }))
 }
 
 /// An answer's body, what it is, and whether it's sent or only measured,
@@ -315,7 +371,7 @@ struct Told<'a> {
     sent: bool,
 }
 
-fn send(stream: &mut TcpStream, status: u16, reason: &str, kind: &str, body: &[u8]) {
+fn send(stream: &mut Asker, status: u16, reason: &str, kind: &str, body: &[u8]) {
     write_answer(
         stream,
         (status, reason),
@@ -329,7 +385,7 @@ fn send(stream: &mut TcpStream, status: u16, reason: &str, kind: &str, body: &[u
 }
 
 fn write_answer(
-    stream: &mut TcpStream,
+    stream: &mut Asker,
     (status, reason): (u16, &str),
     told: &Told,
     extra: &[(&str, &str)],
@@ -347,11 +403,13 @@ fn write_answer(
         answer.extend(["Content-Type: ", kind, "\r\n"]);
         answer.extend(["Content-Length: ", &length.to_string(), "\r\n"]);
     }
-    for (name, value) in extra {
+    let unframed = stream.acting.then_some(&UNFRAMED);
+    for (name, value) in extra.iter().chain(unframed) {
         answer.extend([name, ": ", value, "\r\n"]);
     }
     answer.push_str("\r\n");
     // A reader that hung up while it was answered needs nothing more.
+    let stream = &mut stream.stream;
     let _ = stream.write_all(answer.as_bytes()).and_then(|()| {
         if told.sent {
             stream.write_all(told.body)

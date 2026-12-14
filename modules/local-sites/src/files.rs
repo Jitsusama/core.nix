@@ -13,6 +13,10 @@
 //! writer of their own (Code's is the repos daemon) puts them into the
 //! documents under the site's name, and a mount without its own is
 //! answered with those.
+//!
+//! On the acting name (door.rs) only what Nix built is found: a mount's
+//! own files, and nothing of the documents, a mount's homes there among
+//! them, so that no document shares an origin with a page served there.
 
 use std::path::{Path, PathBuf};
 
@@ -36,15 +40,28 @@ pub enum Found {
 
 /// Finds the file `path`, a request's path without its query, names.
 pub fn find(config: &Config, path: &str) -> Found {
+    among(config, path, false).unwrap_or(Found::Missing)
+}
+
+/// Finds the file `path` names among what Nix built alone, as the acting
+/// name serves, or none where it names anything else: a document, the
+/// home, or a mount's homes kept in the documents.
+pub fn find_built(config: &Config, path: &str) -> Option<Found> {
+    among(config, path, true)
+}
+
+/// What `path` finds, or none where `built` says to look only in what
+/// Nix built and the path leads into the documents.
+fn among(config: &Config, path: &str, built: bool) -> Option<Found> {
     let Some(decoded) = decoded(path) else {
-        return Found::Refused;
+        return Some(Found::Refused);
     };
     let parts: Vec<&str> = decoded.split('/').filter(|part| !part.is_empty()).collect();
     if parts
         .iter()
         .any(|part| part.starts_with('.') || part.contains('\\') || part.contains('\0'))
     {
-        return Found::Refused;
+        return Some(Found::Refused);
     }
     let (root, rest, guarded) = match parts.split_first() {
         Some((first, rest)) if config.mounts.contains_key(*first) => {
@@ -57,29 +74,29 @@ pub fn find(config: &Config, path: &str) -> Found {
         }
         _ => (config.documents.as_path(), &parts[..], true),
     };
+    // Only what is found in the documents is guarded, so on the acting
+    // name the guarded are exactly what is never served.
+    if built && guarded {
+        return None;
+    }
     let named: PathBuf = rest.iter().collect();
     let mut file = root.join(named);
     if file.is_dir() {
         if !decoded.ends_with('/') {
-            return Found::Folder(format!("{path}/"));
+            return Some(Found::Folder(format!("{path}/")));
         }
         file.push("index.html");
     }
     if !file.is_file() {
-        return Found::Missing;
+        return Some(Found::Missing);
     }
     // A mount is a store path Nix built, which links into other store
     // paths as it likes; only the documents, which sessions write, are
     // held to their own folder.
     if guarded && !within(&file, root) {
-        return Found::Refused;
+        return Some(Found::Refused);
     }
-    Found::File(file)
-}
-
-/// Finds the file `path` names among what Nix built alone.
-pub fn find_built(config: &Config, path: &str) -> Option<Found> {
-    Some(find(config, path))
+    Some(Found::File(file))
 }
 
 /// What a file is, by its name, as a browser is told it.

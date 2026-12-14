@@ -129,19 +129,19 @@ fn serve(file: &PathBuf) -> Result<(), Failure> {
         .because(why.to_string())
     })?;
     let server = Arc::new(Server {
-        door: Door::new(&config.names, config.listen.port()),
+        door: Door::new(&config.names, config.listen.port()).acting(config.acting.as_deref()),
         config,
         upstreams: Arc::new(upstreams),
     });
     for stream in listener.incoming().flatten() {
-        let server = Arc::clone(&server);
+        let serving = Arc::clone(&server);
         // A second hold on the connection: the first goes with the thread
         // asked for it, and is let go with that where the machine gives
         // none, while the connection is still owed an answer.
         let spare = stream.try_clone();
-        let answering = thread::Builder::new().spawn(move || http::answer(&server, stream));
+        let answering = thread::Builder::new().spawn(move || http::answer(&serving, stream));
         if let (Err(_), Ok(spare)) = (answering, spare) {
-            http::unthreaded(spare);
+            http::unthreaded(&server, spare);
         }
     }
     Ok(())

@@ -1,8 +1,9 @@
 //! What the server is told by its module: where it listens, the names a
-//! browser reaches it by, the folder of documents sessions write, the
-//! folders Nix built that it serves at their own paths, and each feed a
-//! page may read, with the kinds and fields that feed may show. One JSON
-//! file written by Nix, so nothing a page asks can widen it.
+//! browser reaches it by, the acting name beside them, the folder of
+//! documents sessions write, the folders Nix built that it serves at
+//! their own paths, and each feed a page may read, with the kinds and
+//! fields that feed may show. One JSON file written by Nix, so nothing a
+//! page asks can widen it.
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -21,7 +22,9 @@ pub struct Config {
     /// request naming any other is refused, so a page elsewhere that
     /// rebinds its own name to this machine reads nothing.
     pub names: Vec<String>,
-    /// The acting name.
+    /// The acting name, such as `live.localhost`, apart from `names`:
+    /// nothing a session wrote is served under it, so its pages share an
+    /// origin with no document.
     pub acting: Option<String>,
     /// The folder of documents sessions write, served below every mount.
     pub documents: PathBuf,
@@ -90,6 +93,20 @@ impl Config {
         if names.is_empty() {
             return Err("names is empty, so no browser could reach it".to_owned());
         }
+        let acting = said.get("acting").filter(|acting| !acting.is_null());
+        let acting = acting
+            .map(|acting| acting.as_str().filter(|name| !name.is_empty()))
+            .map(|acting| acting.ok_or("acting isn't a name"))
+            .transpose()?
+            .map(str::to_owned);
+        if let Some(acting) = &acting
+            && names.iter().any(|name| name.eq_ignore_ascii_case(acting))
+        {
+            return Err(format!(
+                "acting is {acting}, which names lists too, so documents would be served \
+                 under the acting name"
+            ));
+        }
         let documents = PathBuf::from(text_of(&said, "documents")?);
         let mounts = said
             .get("mounts")
@@ -121,7 +138,7 @@ impl Config {
         Ok(Self {
             listen,
             names,
-            acting: None,
+            acting,
             documents,
             mounts,
             feeds,
