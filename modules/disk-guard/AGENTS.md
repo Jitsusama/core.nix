@@ -2557,7 +2557,10 @@ or launchd, and [`home.nix`][2] the account's.
   line alone. A disk stays watched, with all that is held of it,
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
-  is gone lies on no disk (`src/daemon/watching.rs`). A pass is
+  is gone lies on no disk, and a disk is held no longer once another
+  answers where it was mounted (`src/daemon/watching.rs`). The guard
+  says the failing lookup as a warning as it begins and a day on,
+  and plainly once the folders have been found for a minute. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

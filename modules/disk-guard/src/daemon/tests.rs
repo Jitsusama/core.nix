@@ -302,6 +302,7 @@ fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
         left: None,
         unmeasured: super::unmeasured::Failing::default(),
         under: BTreeSet::new(),
+        lookups: super::outage::Outage::default(),
     }
 }
 

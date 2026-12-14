@@ -16,7 +16,7 @@ const SAYING: &str = "DISK_GUARD_TEST_UNMEASURED_SAYS";
 
 /// A guard of one disk, and the MiB of its 100 a measure finds free:
 /// none stands for a disk that can't be measured.
-fn watching(home: &Home) -> (Guard, Arc<AtomicU64>) {
+pub(crate) fn watching(home: &Home) -> (Guard, Arc<AtomicU64>) {
     // A guard watches the disk of a source whose folder is there.
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let mut guard = home.guard(resting(home));
@@ -105,48 +105,6 @@ fn an_unmeasured_disk_says_why_its_last_measure_failed() {
         (Some(start + 5.0), Some("failure 102")),
         "an unmeasured disk isn't dated by its first failed measure, or gives another \
          reason than its last one's: {}",
-        home.status()
-    );
-}
-
-// A failing device fails the lookup of a folder as readily as its
-// measure, and the guard watched only the disks whose folders it
-// could look up at the step: such a disk left the status with what
-// was held of it, and its warning was said again each time it came
-// back. A folder that isn't there lies on no disk, and its disk is
-// watched no longer.
-#[test]
-fn a_disk_whose_folder_cant_be_looked_up_stays_watched_as_it_was() {
-    let (home, start) = (Home::new(), wall());
-    let (mut guard, free) = watching(&home);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    // A link to itself is there and leads nowhere: looking it up
-    // fails, and not as a folder that is gone.
-    let scratch = home.root.join("scratch");
-    fs::remove_dir(&scratch).unwrap();
-    std::os::unix::fs::symlink(&scratch, &scratch).unwrap();
-    free.store(0, Ordering::Relaxed);
-    guard.step(&after(start, 5.0), &CALM).unwrap();
-    guard.step(&after(start, 10.0), &CALM).unwrap();
-    let held = home.status();
-    fs::remove_file(&scratch).unwrap();
-    guard.step(&after(start, 15.0), &CALM).unwrap();
-    let told = |status: &serde_json::Value| {
-        let disk = &status["filesystems"][0];
-        (
-            status["filesystems"].as_array().map(Vec::len),
-            disk["free"].as_u64(),
-            disk["unmeasured"]["since"].as_f64(),
-        )
-    };
-    assert_eq!(
-        (told(&held), told(&home.status())),
-        (
-            (Some(1), Some(room(10).free), Some(start + 5.0)),
-            (Some(0), None, None)
-        ),
-        "a disk whose folder couldn't be looked up isn't held as last measured, or one \
-         whose folder is gone is watched still: {held} then {}",
         home.status()
     );
 }
