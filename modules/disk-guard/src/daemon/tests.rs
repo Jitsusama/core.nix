@@ -300,6 +300,7 @@ fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
         reach: None,
         measured_since: true,
         left: None,
+        unmeasured: super::unmeasured::Failing::default(),
     }
 }
 
@@ -441,7 +442,14 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
     let said = told(first);
     // A step that can't measure it has no room to say, and keeps
     // what the pass left for the freeze and the next to measure.
-    let stepped = first.space.take();
+    let (stepped, failed) = (first.space, std::io::Error::other("no room read"));
+    let now = crate::clock::Tick {
+        wall: 0.0,
+        monotonic: 0.0,
+        suspended: 0.0,
+        boot: String::new(),
+    };
+    first.measured(&now, Err(failed));
     let unmeasured = (told(first), first.left_eased());
     first.space = stepped;
     let moved = [first.spend_left(), first.spend_left()];

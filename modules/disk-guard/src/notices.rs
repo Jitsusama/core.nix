@@ -581,8 +581,9 @@ fn here<'a>(last: &LastPass, status: &'a Status) -> Option<&'a FilesystemStatus>
 /// where neither measured is it that band: a disk the step couldn't
 /// measure, whose pass ended before its first measure. A disk a step
 /// has looked at since and holds none of, since it is watched no
-/// longer or a later step couldn't measure it, is told as healthy:
-/// the pass's measure is the older, and an aim is no measure.
+/// longer, is told as healthy: the pass's measure is the older, and
+/// an aim is no measure. One a later step couldn't measure is held
+/// as last measured, and told by that.
 fn told_in(last: &LastPass, status: &Status) -> Band {
     let here = here(last, status).map(|here| here.band);
     // A pass that is the last no longer is told by the status alone:

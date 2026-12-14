@@ -262,6 +262,7 @@ fn disk_facts(status: &Value, now: f64) -> Vec<(String, String)> {
             // Writing to a String can't fail.
             _ = write!(said, "{}{next} in {}", layout::ITEMS, span(forecast));
         }
+        said.extend(super::unread::unmeasured(filesystem, now));
         disks.push((filesystem["path"].as_str().unwrap_or("?").to_owned(), said));
     }
     for disk in status["disks"].as_array().into_iter().flatten() {

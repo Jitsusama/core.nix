@@ -2540,7 +2540,21 @@ or launchd, and [`home.nix`][2] the account's.
   either moment once it has passed, a restarted guard's first beats on
   the status the last one left included. A disk whose last pass, in its
   band or a worse one, found nothing more to clear is `exhausted`, and its
-  sentence says so rather than that the guard is clearing. A pass is
+  sentence says so rather than that the guard is clearing. A disk a
+  step can't measure stays in it as last measured, or as the pass
+  after that measure left it, with since when no step could and why
+  (`unmeasured`) and with no fill or forecast, and its sentence
+  says it can't be measured and what it was: dropped, a nearly full
+  disk read to the bar and the page as one fewer and to the notices
+  as healthy. No reach is due for it at such a step, and a writer
+  is frozen for it, spared or thawed as it last stood, and stays
+  frozen for one nothing has measured yet. Its `since` is the first
+  failure after the last measure that read and its `why` the last
+  failure's; the room said is from before then, or as a pass asked
+  for since left it. The guard says the failure as a warning
+  as it begins and a day on, and plainly once the disk has measured
+  on for a minute; a disk no step ever measured is told by that
+  line alone. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
@@ -3332,11 +3346,13 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
+| `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
+| `src/daemon/unmeasured.rs` | a disk a step can't measure: what is kept of it, and what is said |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |

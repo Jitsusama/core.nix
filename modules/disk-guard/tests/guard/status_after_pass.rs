@@ -6,6 +6,7 @@ use crate::daemon::{CALM, Home, Manager, tick, wall};
 use crate::giving_way_steps::{resting, room};
 use disk_guard::band::Space;
 use disk_guard::clock::Tick;
+use disk_guard::daemon::Guard;
 use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -131,27 +132,132 @@ fn a_writer_a_pass_spared_stays_spared_at_a_step_that_cant_measure_its_disk() {
     );
 }
 
-/// The status after the step whose pass, clearing all it may of a
-/// critically full disk a writer fills, leaves it `left` MiB of 100
-/// free, and after the step that follows, which measures `then`, or
-/// can't measure where that is none.
-fn stepped(left: u64, then: Option<Space>) -> (serde_json::Value, serde_json::Value) {
+// The thaw judged a frozen writer's disk by the step's own band, and
+// at a step that can't measure that is from before the last pass: a
+// writer frozen for a disk its pass then cleared stayed frozen for
+// as long as no measure read, on a disk the status said had room.
+#[test]
+fn a_writer_is_thawed_for_a_disk_its_pass_cleared_at_a_step_that_cant_measure_it() {
+    let home = Home::new();
+    let found = Arc::new(AtomicU64::new(10));
+    let (read, out) = (Arc::clone(&found), home.root.join("scratch/two/out"));
+    // Critically full until the cold entry has gone, and roomy then.
+    let (mut guard, app) = writing(
+        &home,
+        &Manager::default(),
+        Arc::new(move |_| match read.load(Ordering::Relaxed) {
+            0 => Err(std::io::Error::other("no room read")),
+            3 if !out.exists() => Ok(room(60)),
+            step => Ok(room(step)),
+        }),
+    );
+    let start = wall();
+    let after = |seconds: f64| Tick {
+        wall: start + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    };
+    guard.step(&after(0.0), &CALM).unwrap();
+    // Critically full with nothing to clear, so its writer is frozen.
+    found.store(4, Ordering::Relaxed);
+    home.writer(700, &app, 2 << 30);
+    guard.step(&after(30.0), &CALM).unwrap();
+    // Once its rest is over a pass finds a cold entry, and clears the
+    // disk after the step's thaw has judged it critically full.
+    home.cold_scratch("two");
+    found.store(3, Ordering::Relaxed);
+    guard.step(&after(2.0 * 86_400.0), &CALM).unwrap();
+    let cleared = home.status();
+    found.store(0, Ordering::Relaxed);
+    guard.step(&after(2.0 * 86_400.0 + 30.0), &CALM).unwrap();
+    let told = |status: &serde_json::Value| {
+        (
+            status["filesystems"][0]["band"].as_str().map(str::to_owned),
+            status["frozen"].as_array().map(Vec::len),
+        )
+    };
+    assert_eq!(
+        (told(&cleared), told(&home.status())),
+        (
+            (Some("healthy".to_owned()), Some(1)),
+            (Some("healthy".to_owned()), Some(0))
+        ),
+        "a writer frozen for a disk its pass then cleared isn't frozen still at that \
+         step, or isn't thawed at the next, which can't measure the disk: {cleared} then {}",
+        home.status()
+    );
+    // A writer leaves the list let go as thawed already, too: the
+    // journal says which, and in what band it was judged.
+    let thaws: Vec<_> = (home.journal().iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| (line["band"].clone(), line["outcome"].clone()))
+        .collect();
+    assert_eq!(
+        thaws,
+        [("healthy".into(), "reclaimed".into())],
+        "the writer wasn't thawed once, as its disk healthy: {:?}",
+        home.journal()
+    );
+}
+
+// A disk just watched starts as healthy, which stands for no measure,
+// and the thaw took it for one: a guard restarted while a writer was
+// frozen, whose first measures of that disk failed, thawed the writer
+// onto a disk last known critically full.
+#[test]
+fn a_restarted_guard_thaws_no_writer_for_a_disk_nothing_has_measured_yet() {
     let home = Home::new();
     let manager = Manager::default();
-    let mut guard = home.guard(resting(&home));
-    guard.freeze_with(Box::new(manager));
     let found = Arc::new(AtomicU64::new(10));
-    let (read, out) = (Arc::clone(&found), home.root.join("scratch/one/out"));
-    // What a step is to find, until the cold entry has gone: then what
-    // its pass left, at the step it went in. None stands for `then`.
-    guard.measure_with(Arc::new(move |_| match read.load(Ordering::Relaxed) {
-        0 => then.ok_or_else(|| std::io::Error::other("no room read")),
-        3 if !out.exists() => Ok(room(left)),
-        step => Ok(room(step)),
-    }));
+    let read = Arc::clone(&found);
+    let (mut guard, app) = writing(
+        &home,
+        &manager,
+        Arc::new(move |_| Ok(room(read.load(Ordering::Relaxed)))),
+    );
+    let start = wall();
+    let after = |seconds: f64| Tick {
+        wall: start + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    };
+    guard.step(&after(0.0), &CALM).unwrap();
+    found.store(4, Ordering::Relaxed);
+    home.writer(700, &app, 2 << 30);
+    guard.step(&after(30.0), &CALM).unwrap();
+    let frozen = home.status();
+    drop(guard);
+    let mut again = home.guard(resting(&home));
+    again.freeze_with(Box::new(manager.clone()));
+    again.measure_with(Arc::new(|_| Err(std::io::Error::other("no room read"))));
+    again.step(&after(60.0), &CALM).unwrap();
+    let told = |status: &serde_json::Value| status["frozen"].as_array().map(Vec::len);
+    let thaws = (home.journal().iter())
+        .filter(|line| line["kind"] == "thaw")
+        .count();
+    assert_eq!(
+        (told(&frozen), told(&home.status()), thaws),
+        (Some(1), Some(1), 0),
+        "a writer wasn't frozen for a critically full disk, or a restarted guard that \
+         can't measure that disk thawed it: {frozen} then {}, {:?}",
+        home.status(),
+        home.journal()
+    );
+}
+
+/// A guard of one disk measured by `measure`, with `manager` to freeze
+/// by, and the scope of the one writer there is on it, which writes
+/// nothing yet.
+fn writing(
+    home: &Home,
+    manager: &Manager,
+    measure: disk_guard::filesystem::Measure,
+) -> (Guard, String) {
+    let mut guard = home.guard(resting(home));
+    guard.freeze_with(Box::new(manager.clone()));
+    guard.measure_with(measure);
     let me = unsafe { libc::geteuid() };
     let app = format!("/user.slice/user-{me}.slice/user@{me}.service/app.slice/app-dd.scope");
-    let start = wall();
     // A guard watches the disk of a source whose folder is there.
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     home.writer(700, &app, 0);
@@ -164,6 +270,29 @@ fn stepped(left: u64, then: Option<Space>) -> (serde_json::Value, serde_json::Va
         crate::procs::link(&proc, &format!("{pid}/cwd"), "/");
         crate::procs::text(&proc, &format!("{pid}/maps"), "");
     }
+    (guard, app)
+}
+
+/// The status after the step whose pass, clearing all it may of a
+/// critically full disk a writer fills, leaves it `left` MiB of 100
+/// free, and after the step that follows, which measures `then`, or
+/// can't measure where that is none.
+fn stepped(left: u64, then: Option<Space>) -> (serde_json::Value, serde_json::Value) {
+    let home = Home::new();
+    let found = Arc::new(AtomicU64::new(10));
+    let (read, out) = (Arc::clone(&found), home.root.join("scratch/one/out"));
+    // What a step is to find, until the cold entry has gone: then what
+    // its pass left, at the step it went in. None stands for `then`.
+    let (mut guard, app) = writing(
+        &home,
+        &Manager::default(),
+        Arc::new(move |_| match read.load(Ordering::Relaxed) {
+            0 => then.ok_or_else(|| std::io::Error::other("no room read")),
+            3 if !out.exists() => Ok(room(left)),
+            step => Ok(room(step)),
+        }),
+    );
+    let start = wall();
     let half_minutes = |i: f64| Tick {
         wall: start + 30.0 * i,
         monotonic: 3600.0 + 30.0 * i,

@@ -258,6 +258,7 @@ impl Guard {
                     reach: None,
                     measured_since: false,
                     left: None,
+                    unmeasured: super::unmeasured::Failing::default(),
                 }
             });
             seen.insert(device, watched);
