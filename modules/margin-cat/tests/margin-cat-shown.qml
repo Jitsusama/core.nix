@@ -29,7 +29,7 @@ QtObject {
         expect("a walk's frames as niri showed them, the gaps between them sorted",
             shown.said, {
                 frames: 5, median: 16.7, p99: 50, slowest: 50, typical: 0.8, drawn: 3, unseen: 1,
-                begun: 7, stepped: 6, held: 0, across: []
+                begun: 7, stepped: 6, held: 0, across: [], passed: []
             });
         // Its steps beside its frames say whether it moved on each, or
         // was drawn again standing still (2026-11-13: Qt paced a 120 Hz
@@ -44,8 +44,28 @@ QtObject {
         expect("a walk nothing showed says so", Shown.walked([], [], 0, { begun: 0 }).said,
             {
                 frames: 0, median: 0, p99: 0, slowest: 0, typical: 0, drawn: 0, unseen: 0,
-                begun: 0, stepped: 0, held: 0, across: []
+                begun: 0, stepped: 0, held: 0, across: [], passed: []
             });
+        // What it went through is said by its own clock, drawn or not: a
+        // screen that draws nothing for half a second steps past a hop
+        // with no frame of it (2026-12-14: a puppy's visit on a loaded
+        // machine drew no frame of its hop or its landing, so a check
+        // reading the beats its frames caught said it never hopped).
+        const visit = [["waits", 0], ["crouches", 900], ["hops", 1120], ["lands", 1300],
+            ["watches", 1460]].map(([name, begins], at, all) =>
+            ({ name, begins, ends: all[at + 1]?.[1] ?? 2400 }));
+        const whole = ["waits", "crouches", "hops", "lands", "watches"];
+        expect("it says each beat its clock has entered, drawn or not",
+            [0, 1000, 1500, 2400].map(t => Shown.entered(visit, t)),
+            [["waits"], ["waits", "crouches"], whole, whole]);
+        expect("legs of one name on end are one beat",
+            Shown.entered([{ name: "goes", begins: 0 }, { name: "goes", begins: 50 },
+                { name: "climbs", begins: 90 }, { name: "goes", begins: 400 }], 100),
+            ["goes", "climbs"]);
+        expect("with no walk, it went through none", Shown.entered(undefined, 100), []);
+        expect("a play tells the beats it went through beside its frames",
+            Shown.walked([100, 116.7], [1], 0, { begun: 2, what: "puppy", passed: whole })
+                .said.passed, whole);
         // Held under the launcher for 2 s, its gaps leave the hold out
         // rather than read it as one slow frame.
         const heldShown = Shown.walked([100, 116.7, 133.3, 2150, 2166.7], [1, 1, 1, 1, 1], 0,
