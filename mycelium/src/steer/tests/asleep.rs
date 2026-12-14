@@ -86,18 +86,24 @@ fn of_the_acts_a_node_delivers_only_a_park_dated_no_later_than_now_goes_uncounte
 
 #[test]
 fn a_park_leaves_a_session_asleep_from_the_time_it_says() {
-    let said: jiff::Timestamp = "2026-12-14T10:00:00Z".parse().expect("a time");
-    let before = said - jiff::SignedDuration::from_millis(1);
-    for at in ["2026-12-14T10:00:00Z", "2026-12-14T12:00:00+02:00"] {
-        let park = json!({"act": PARK, "at": at});
-        let park: Map<String, Value> = serde_json::from_value(park).expect("an object");
-        assert!(
-            waking::asleep(&park, said),
-            "a park dated {at} leaves a session asleep at the time it says"
-        );
-        assert!(
-            !waking::asleep(&park, before),
-            "a park dated {at} leaves none asleep a millisecond before it"
-        );
+    let times = [
+        ["2026-12-14T10:00:00Z", "2026-12-14T12:00:00+02:00"],
+        ["2026-12-14T10:00:00.257Z", "2026-12-14T12:00:00.257+02:00"],
+    ];
+    for [zulu, offset] in times {
+        let said: jiff::Timestamp = zulu.parse().expect("a time");
+        let before = said - jiff::SignedDuration::from_millis(1);
+        for at in [zulu, offset] {
+            let park = json!({"act": PARK, "at": at});
+            let park: Map<String, Value> = serde_json::from_value(park).expect("an object");
+            assert!(
+                waking::asleep(&park, said),
+                "a park dated {at} leaves a session asleep at the time it says"
+            );
+            assert!(
+                !waking::asleep(&park, before),
+                "a park dated {at} leaves none asleep a millisecond before it"
+            );
+        }
     }
 }
