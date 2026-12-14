@@ -182,7 +182,7 @@ onLinux {
     let
       inherit (home.jitsusama) theme;
       mix = import ../theme/mix.nix { inherit lib; };
-      behind = "#ffffff";
+      behind = (import ../theme/behind.nix).lightest.colour;
       through = mix (1 - builtins.fromJSON theme.window.opacity) behind theme.terminal.background;
       files =
         lib.filterAttrs (

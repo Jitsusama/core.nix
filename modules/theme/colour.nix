@@ -239,15 +239,10 @@ let
       selected = mix (builtins.fromJSON cfg.floating.selection) cfg.colours.selection cfg.colours.deepest;
       through =
         behind: mix (1 - builtins.fromJSON cfg.window.opacity) behind.colour cfg.colours.background;
+      inherit (import ./behind.nix) lightest darkest;
       pictures = [
-        {
-          name = "white";
-          colour = "#ffffff";
-        }
-        {
-          name = "black";
-          colour = "#000000";
-        }
+        lightest
+        darkest
       ];
     in
     lib.filter (pair: apca.lightness pair.fg pair.bg < pair.least) (
