@@ -7,7 +7,7 @@ use std::time::Duration;
 use super::{Shared, shown_by};
 use crate::hold;
 use crate::hold::holder::LAST_WORDS;
-use crate::hold::outcome::Outcome;
+use crate::hold::outcome::{LINE_MOST, Outcome};
 use crate::store::Store;
 use crate::wire::{Response, Started};
 
@@ -199,7 +199,8 @@ impl<S: Store> Shared<S> {
     /// instant its hold began, or one before this node counted the
     /// start, since such a file is of another program under that id;
     /// and none once `patience` is spent since the hold began, so a
-    /// line is told only of a start still waited on.
+    /// line is told only of a start still waited on. The line is cut
+    /// at [`LINE_MOST`] characters, as a holder cuts each it keeps.
     fn last_line(&self, started: &Started, patience: Duration, ended: &Outcome) -> Option<String> {
         if ended.asked || ended.typed {
             return None;
@@ -211,6 +212,9 @@ impl<S: Store> Shared<S> {
         if began.as_millisecond() < counted || waited >= waits {
             return None;
         }
-        ended.tail.last().cloned()
+        // A holder cuts each line it keeps at this bound; a file
+        // another hand wrote under the id is held to it here.
+        let last = ended.tail.last()?;
+        Some(last.chars().take(LINE_MOST).collect())
     }
 }
