@@ -3,7 +3,8 @@
 modules/quickshell/checks/terminal.nix runs this through pytest inside tests/lib/nested-niri.sh,
 the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/stand-in-eero.py),
 which says each act it is asked in its log. A catalogue run, as pi-ask's tool asks one, offers
-such an act and never does it, and a terminal's `launcher do` asks before it. The rule is held
+such an act and never does it, and offers nothing over a launcher he is in, and a terminal's
+`launcher do` asks before it. The rule is held
 case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
 named by the words its daemon's key has.
 """

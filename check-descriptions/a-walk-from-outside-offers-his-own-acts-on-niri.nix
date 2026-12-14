@@ -2,8 +2,9 @@
   on niri, with the Home Network served by the eero daemon's stand-in, the catalogue lists the
   speed test, an act that starts something, as done only with his own Return; a run of it from
   outside answers offered and not done, shows the launcher open on its row, and asks eero
-  nothing; a terminal's do is asked before it, and once sure is told it done with eero asked it
-  exactly once; one row of one daemon is run here, the rule's other grounds being held case by
+  nothing; the same run with the launcher open offers nothing, leaves his row selected and
+  ends by the call that works; a terminal's do is asked before it, and once sure is told it
+  done with eero asked it exactly once; one row of one daemon is run here, the rule's other grounds being held case by
   case in the-launcher-catalogues-what-it-does, and that his Return then does the offered act
   is not run here
 ''
