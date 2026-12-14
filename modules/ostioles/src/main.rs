@@ -1,15 +1,17 @@
 //! The ostioles daemon: the one address a program asks about ostiole
-//! windows: which are open and what each shows (Joel, 2026-12-14: "i want launcher integrations to bring things up in
-//! ostiole instead of a new pi window").
+//! windows: which are open and what each shows (Joel, 2026-12-14: "i
+//! want launcher integrations to bring things up in ostiole instead of a
+//! new pi window").
 //!
 //! Each ostiole that runs serves one record of itself, a `window`, at a
 //! socket of its own named for its process, in `portal/windows` of the
-//! login's runtime folder. A program that asked each window would have to find them, and one that
-//! keeps a connection open, as the shell does, can't follow a name that
-//! moves from window to window. So this follows every window's socket,
-//! holds their records, and serves them all at one socket that stays,
-//! in the shell's daemon interface (docs/daemons.md), each record under
-//! the key and with the fields its window gave it.
+//! login's runtime folder. A program that asked each window would have
+//! to find them, and one that keeps a connection open, as the shell
+//! does, can't follow a name that moves from window to window. So this
+//! follows every window's socket, holds their records, and serves them
+//! all at one socket that stays, in the shell's daemon interface
+//! (docs/daemons.md), each record under the key and with the fields its
+//! window gave it.
 //!
 //! It reads nothing on a clock. The kernel says when a window's socket is
 //! made or goes (folder.rs), each window says when its record moves
@@ -24,13 +26,24 @@
 //! first answer no longer than that. An ask sent meanwhile waits on the
 //! socket, as one sent while systemd starts it does.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{self, Shared};
+use ostioles::Heard;
+use ostioles::follows::{self, Window};
+use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
-use serde_json::json;
+use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
+
+/// How long its first answer waits on the windows open as it starts.
+const SETTLES: Duration = Duration::from_millis(200);
 
 /// What `ostioles --help` says: how its unit runs it, and how it ends.
 fn help() -> Help {
@@ -93,9 +106,113 @@ fn main() -> ExitCode {
     })
 }
 
-/// Answers the socket for as long as it runs, following no window yet.
+/// How the windows' folder stands.
+#[derive(Debug, PartialEq, Eq)]
+enum Folder {
+    /// It hasn't said what is in it yet.
+    Starting,
+    /// It is watched.
+    Watched,
+    /// It can't be watched, and why.
+    Unwatched(String),
+}
+
+/// What the loop holds.
+struct Daemon {
+    /// Where each window's socket is.
+    sockets: PathBuf,
+    folder: Folder,
+    windows: Windows,
+    /// What stops each window's following once its socket went.
+    stops: BTreeMap<u32, Arc<AtomicBool>>,
+    /// Where each following hands what it hears.
+    tell: Sender<Heard>,
+}
+
+impl Daemon {
+    /// Takes one thing heard.
+    fn take(&mut self, heard: Heard) {
+        match heard {
+            Heard::Open(open) => {
+                self.folder = Folder::Watched;
+                for process in self.windows.followed() {
+                    if !open.contains(&process) {
+                        self.went(process);
+                    }
+                }
+                for process in open {
+                    self.came(process);
+                }
+            }
+            Heard::Came(process) => self.came(process),
+            Heard::Went(process) => self.went(process),
+            Heard::Unwatched(why) => {
+                let unwatched = Folder::Unwatched(why);
+                if self.folder != unwatched
+                    && let Folder::Unwatched(why) = &unwatched
+                {
+                    eprintln!("<4>ostioles: {why}");
+                }
+                self.folder = unwatched;
+            }
+            Heard::Said {
+                process,
+                turn,
+                answer,
+            } => {
+                self.windows.said(process, turn, &answer);
+            }
+            Heard::Ended { process, turn } => {
+                self.windows.ended(process, turn);
+            }
+        }
+    }
+
+    /// Follows the window of `process`, unless it's followed already.
+    fn came(&mut self, process: u32) {
+        let Some(turn) = self.windows.found(process) else {
+            return;
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        self.stops.insert(process, Arc::clone(&stop));
+        let window = Window {
+            socket: self.sockets.join(process.to_string()),
+            process,
+            turn,
+            stop,
+        };
+        follows::follow(window, self.tell.clone());
+    }
+
+    /// Lets the window of `process` go, its socket having gone.
+    fn went(&mut self, process: u32) {
+        if let Some(stop) = self.stops.remove(&process) {
+            stop.store(true, Ordering::Relaxed);
+        }
+        self.windows.went(process);
+    }
+
+    /// Whether what is open has been heard: the folder has said what is
+    /// in it, or that it can't, and each window there has answered or
+    /// ended its watch.
+    fn settled(&self) -> bool {
+        self.folder != Folder::Starting && self.windows.all_heard()
+    }
+
+    /// How its one source stands, the folder of the windows' sockets.
+    fn sources(&self) -> Value {
+        let windows = match &self.folder {
+            Folder::Starting => json!({"state": "starting"}),
+            Folder::Watched => json!({"state": "answering"}),
+            Folder::Unwatched(why) => json!({"state": "not answering", "reason": why}),
+        };
+        json!({"windows": windows})
+    }
+}
+
+/// Follows the windows and answers the socket for as long as it runs.
 fn hold(asked: Asked) -> Result<(), Failure> {
-    let Asked { socket, windows: _ } = asked;
+    let Asked { socket, windows } = asked;
     let listener = serve::listen(&socket).map_err(|why| {
         Failure::new(
             Exit::Failed,
@@ -104,10 +221,42 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         .because(why.to_string())
     })?;
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
-    shared.change(Vec::new(), json!({"windows": {"state": "starting"}}));
-    serve::accept(shared, listener);
+    let (tell, told) = mpsc::channel();
+    ostioles::folder::watch(windows.clone(), tell.clone());
+    let mut daemon = Daemon {
+        sockets: windows,
+        folder: Folder::Starting,
+        windows: Windows::default(),
+        stops: BTreeMap::new(),
+        tell,
+    };
+    // The socket, until it's answered, and when it's answered at the
+    // latest.
+    let mut unanswered = Some((listener, Instant::now() + SETTLES));
     loop {
-        std::thread::park();
+        let heard = match &unanswered {
+            Some((_, by)) => {
+                match told.recv_timeout(by.saturating_duration_since(Instant::now())) {
+                    Ok(heard) => Some(heard),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                }
+            }
+            None => match told.recv() {
+                Ok(heard) => Some(heard),
+                Err(_) => return Ok(()),
+            },
+        };
+        let late = heard.is_none();
+        if let Some(heard) = heard {
+            daemon.take(heard);
+        }
+        shared.change(daemon.windows.records(), daemon.sources());
+        if (late || daemon.settled())
+            && let Some((listener, _)) = unanswered.take()
+        {
+            serve::accept(Arc::clone(&shared), listener);
+        }
     }
 }
 
