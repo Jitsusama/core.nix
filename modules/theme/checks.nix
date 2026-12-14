@@ -599,35 +599,17 @@ in
           wallpaper.desktop
         else
           "${self.inputs.wallpapers}/${wallpaper.desktop}";
-      channels =
-        colour:
-        lib.concatMapStringsSep " " (
-          index: toString (lib.fromHexString (builtins.substring (1 + index * 2) 2 colour))
-        ) (lib.range 0 2);
-      least = "%[fx:round(255*minima.r)] %[fx:round(255*minima.g)] %[fx:round(255*minima.b)]";
-      most = "%[fx:round(255*maxima.r)] %[fx:round(255*maxima.g)] %[fx:round(255*maxima.b)]";
     in
     if wallpaper.desktop == null then
       holds check "" true
     else
       pkgs.runCommandLocal check { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-        read -r r g b R G B < <(magick ${picture} -alpha off -format '${least} ${most}\n' info:)
-        read -r dr dg db <<< '${channels wallpaper.darkest}'
-        read -r lr lg lb <<< '${channels wallpaper.lightest}'
-        past=
-        if [ "$R" -gt "$lr" ] || [ "$G" -gt "$lg" ] || [ "$B" -gt "$lb" ]; then
-          past+="its most red, green and blue are $R $G $B, past the $lr $lg $lb of "
-          past+="wallpaper.lightest, ${wallpaper.lightest}. "
-        fi
-        if [ "$r" -lt "$dr" ] || [ "$g" -lt "$dg" ] || [ "$b" -lt "$db" ]; then
-          past+="its least red, green and blue are $r $g $b, past the $dr $dg $db of "
-          past+="wallpaper.darkest, ${wallpaper.darkest}. "
-        fi
-        if [ -n "$past" ]; then
-          echo "The desktop's picture, ${wallpaper.desktop}, isn't within what the theme says: $past"
-          echo "A terminal's words are held through its page over those two, so say the picture's own."
-          exit 1
-        fi
+        $BASH ${./the-picture-is-within-its-ends.sh} ${picture} \
+          ${lib.escapeShellArgs [
+            wallpaper.desktop
+            wallpaper.lightest
+            wallpaper.darkest
+          ]}
         touch $out
       '';
 
