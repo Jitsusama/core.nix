@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(row["place"], json!("networks/rest/repository"));
         assert_eq!(
             row["side"],
-            json!([{"as": "came", "at": 1_797_207_600_000_i64}]),
+            json!([{"as": "came", "at": 1_797_247_200_000_i64}]),
             "one at rest says when it was last heard from"
         );
         assert_eq!(row["hue"], json!("muted"));

@@ -366,8 +366,13 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     let mut side = vec![json!({"said": moving, "keep": 1})];
     side.extend(spent.map(|spent| json!({"said": spent, "keep": 2})));
     let facts: Vec<Value> = parts.into_iter().flat_map(|part| part.facts).collect();
+    // Its line is what it last said; while the node doesn't answer its
+    // side leads with that, so Home says first that the rest is old.
+    let said = Tally::said(&side);
+    let away = crate::page::away(realm).into_iter().flatten();
+    let side: Vec<Value> = away.chain(side).collect();
     let mut summary = json!({
-        "said": Tally::said(&side),
+        "said": said,
         "side": side,
         "waits": tally.count(Standing::Needs) > 0,
         "graph": tally.strip(),
@@ -475,6 +480,52 @@ mod tests {
         assert!(
             rows.iter().all(|row| row["kind"] == "part"),
             "none of them is a cell's row"
+        );
+    }
+
+    #[test]
+    fn a_node_away_is_said_beside_every_headline_and_leads_homes_row() {
+        let mut inputs = contract::inputs();
+        let answering = contract::made_of(&inputs, "cells", &["summary:mycelium"]);
+        inputs.measured.away = Some(contract::now_ms() - 90_000);
+        let away = json!([
+            {"said": "tide not answering", "hue": "warning", "keep": 2},
+            {"as": "lasted", "at": contract::now_ms() - 90_000},
+        ]);
+        let watched = ["summary:mycelium"];
+        for place in ["mycelium", "cells", "lens/standing/moving", "cell/TIDE01"] {
+            let made = contract::made_of(&inputs, place, &watched);
+            let head = &made[&format!("head:{place}")]["head"];
+            assert_eq!(
+                head["side"], away,
+                "{place}'s headline says its node is away"
+            );
+        }
+        let made = contract::made_of(&inputs, "cells", &watched);
+        let home = |made: &std::collections::BTreeMap<String, Value>| {
+            made["summary:mycelium"]["summary"].clone()
+        };
+        let (was, is) = (home(&answering), home(&made));
+        let items = |side: &Value| side.as_array().cloned().unwrap_or_default();
+        let led: Vec<Value> = [items(&away), items(&was["side"])].concat();
+        assert_eq!(
+            items(&is["side"]),
+            led,
+            "Home's row leads with it, ahead of what its side said"
+        );
+        assert_eq!(
+            (&is["said"], &is["graph"]),
+            (&was["said"], &was["graph"]),
+            "and what it last said stands as it stood"
+        );
+        let rows = |made: &std::collections::BTreeMap<String, Value>| -> Vec<Value> {
+            let rows = made.iter().filter(|(key, _)| key.starts_with("row:"));
+            rows.map(|(_, record)| record.clone()).collect()
+        };
+        assert_eq!(rows(&made), rows(&answering), "no row moves for it");
+        assert!(
+            answering["head:cells"]["head"].get("side").is_none(),
+            "and a headline has no side while the node answers"
         );
     }
 

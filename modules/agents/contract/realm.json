@@ -1,5 +1,5 @@
 {
-  "now": 1797210000000,
+  "now": 1797249600000,
   "map": "https://tide.example/map",
   "boot": "boot-tonight",
   "realm": "tide",
@@ -232,7 +232,7 @@
       "session": "s-skif01",
       "address": "SKIF01",
       "ref": "charts#7",
-      "at": "2026-12-14T00:20:00Z",
+      "at": "2026-12-14T11:20:00Z",
       "what": "Mend the skiff's hull chart",
       "repo": "joel/charts",
       "url": "https://example.org/charts/7"
@@ -241,7 +241,7 @@
       "session": "s-tide01",
       "address": "TIDE01",
       "ref": "kelp#41",
-      "at": "2026-12-14T00:10:00Z",
+      "at": "2026-12-14T11:10:00Z",
       "what": "Print the spring tides",
       "repo": "joel/kelp",
       "url": "https://example.org/kelp/41"
@@ -250,7 +250,7 @@
       "session": "s-lamp02",
       "address": "LAMP02",
       "ref": "kelp#42",
-      "at": "2026-12-14T00:30:00Z",
+      "at": "2026-12-14T11:30:00Z",
       "what": "Wire the beacon's lamp",
       "repo": "joel/kelp",
       "url": "https://example.org/kelp/42"
@@ -259,7 +259,7 @@
       "session": "s-tide01",
       "address": "TIDE01",
       "ref": "kelp#40",
-      "at": "2026-12-13T15:00:00Z",
+      "at": "2026-12-13T13:00:00Z",
       "what": "Print the neap tides",
       "repo": "joel/kelp",
       "url": "https://example.org/kelp/40"
@@ -336,15 +336,15 @@
     "lately": [
       {
         "address": "TIDE01",
-        "at": 1797209640000
+        "at": 1797249240000
       },
       {
         "address": "SKIF01",
-        "at": 1797207600000
+        "at": 1797247200000
       },
       {
         "address": "REEF02",
-        "at": 1797202800000
+        "at": 1797242400000
       },
       {
         "address": "KELP01",
@@ -366,11 +366,11 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "waiting",
-        "changed": "2026-12-14T00:29:00.000Z",
+        "changed": "2026-12-14T11:29:00.000Z",
         "wants": {
           "kind": "question",
           "said": "land the survey tonight, or wait for the tide",
-          "since": "2026-12-14T00:29:00.000Z"
+          "since": "2026-12-14T11:29:00.000Z"
         },
         "questInfo": {
           "id": "QEST-20261201-REEF01",
@@ -393,11 +393,11 @@
         "cwd": "/home/joel/src/lamps",
         "busy": false,
         "state": "waiting",
-        "changed": "2026-12-14T00:56:00.000Z",
+        "changed": "2026-12-14T11:56:00.000Z",
         "wants": {
           "kind": "approval",
           "said": "relight at dusk?",
-          "since": "2026-12-14T00:56:00.000Z"
+          "since": "2026-12-14T11:56:00.000Z"
         },
         "questInfo": {
           "id": "QEST-20261202-LAMP01",
@@ -419,7 +419,7 @@
         "cwd": "/home/joel",
         "busy": false,
         "state": "listening",
-        "changed": "2026-12-13T23:00:00.000Z",
+        "changed": "2026-12-14T10:00:00.000Z",
         "standsAtTop": {
           "name": "The Void",
           "keywords": ["void", "nobody"],
@@ -445,12 +445,12 @@
         "cwd": "/home/joel/src/kelp",
         "busy": true,
         "state": "busy",
-        "since": "2026-12-14T00:54:00.000Z",
-        "changed": "2026-12-14T00:54:00.000Z",
+        "since": "2026-12-14T11:54:00.000Z",
+        "changed": "2026-12-14T11:54:00.000Z",
         "step": "thinking",
         "stepDetail": {
           "kind": "thinking",
-          "since": "2026-12-14T00:54:00.000Z"
+          "since": "2026-12-14T11:54:00.000Z"
         },
         "questInfo": {
           "id": "QEST-20261203-TIDE01",
@@ -463,7 +463,7 @@
           "plan": "PLAN-20261203-TIDE01",
           "item": 5,
           "next": "Set the spring tides",
-          "at": "2026-12-14T00:40:00.000Z"
+          "at": "2026-12-14T11:40:00.000Z"
         },
         "trees": [
           {
@@ -487,7 +487,7 @@
           "turns": {
             "today": 61,
             "last": {
-              "at": "2026-12-14T00:51:00.000Z"
+              "at": "2026-12-14T11:51:00.000Z"
             }
           }
         }
@@ -506,8 +506,8 @@
         "cwd": "/home/joel/src/kelp",
         "busy": true,
         "state": "busy",
-        "since": "2026-12-14T00:58:00.000Z",
-        "changed": "2026-12-14T00:58:00.000Z",
+        "since": "2026-12-14T11:58:00.000Z",
+        "changed": "2026-12-14T11:58:00.000Z",
         "step": "bash",
         "stepDetail": {
           "kind": "tool",
@@ -517,7 +517,7 @@
         "strip": {
           "now": {
             "text": "running cargo test",
-            "at": "2026-12-14T00:58:00.000Z"
+            "at": "2026-12-14T11:58:00.000Z"
           }
         },
         "questInfo": {
@@ -543,11 +543,11 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "listening",
-        "changed": "2026-12-14T00:51:00.000Z",
+        "changed": "2026-12-14T11:51:00.000Z",
         "strip": {
           "now": {
             "text": "its job is 2nd in line",
-            "at": "2026-12-14T00:51:00.000Z"
+            "at": "2026-12-14T11:51:00.000Z"
           }
         },
         "questInfo": {
@@ -567,7 +567,7 @@
       "attach": ["ssh", "heron"],
       "stuck": {
         "case": "peer",
-        "since": "2026-12-14T00:48:00.000Z",
+        "since": "2026-12-14T11:48:00.000Z",
         "on": "TIDE01",
         "why": "waits on Tide Tables's answer"
       },
@@ -578,7 +578,7 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "listening",
-        "changed": "2026-12-14T00:40:00.000Z",
+        "changed": "2026-12-14T11:40:00.000Z",
         "questInfo": {
           "id": "QEST-20261206-NETS01",
           "title": "Mend the Nets",
@@ -601,7 +601,7 @@
         "cwd": "/home/joel/src/charts",
         "busy": false,
         "state": "paused",
-        "changed": "2026-12-13T22:10:00.000Z",
+        "changed": "2026-12-14T09:10:00.000Z",
         "questInfo": {
           "id": "QEST-20261207-CHAN01",
           "title": "Sound the Channel",
@@ -623,11 +623,11 @@
         "cwd": "/home/joel/src/charts",
         "busy": false,
         "state": "listening",
-        "changed": "2026-12-14T00:20:00.000Z",
+        "changed": "2026-12-14T11:20:00.000Z",
         "strip": {
           "landed": {
             "text": "landed charts#7",
-            "at": "2026-12-14T00:20:00.000Z"
+            "at": "2026-12-14T11:20:00.000Z"
           }
         },
         "questInfo": {
@@ -652,7 +652,7 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "listening",
-        "changed": "2026-12-13T20:00:00.000Z",
+        "changed": "2026-12-14T07:00:00.000Z",
         "usage": {
           "context": {
             "used": 840000,
@@ -702,8 +702,8 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "listening",
-        "changed": "2026-12-13T21:30:00.000Z",
-        "unreachableSince": 1797199200000,
+        "changed": "2026-12-14T08:30:00.000Z",
+        "unreachableSince": 1797238800000,
         "questInfo": {
           "id": "QEST-20261211-DORY01",
           "title": "Haul the Dory",
@@ -718,7 +718,7 @@
       "state": "ended",
       "here": true,
       "machine": "harbour",
-      "changed": 1797208200000,
+      "changed": 1797247800000,
       "presence": {
         "addresses": ["OLDC01"],
         "session": "s-oldc01",
@@ -746,7 +746,7 @@
   },
   "network": {
     "ties.reef02": {
-      "heard": 1797209880000,
+      "heard": 1797249480000,
       "name": "ties.reef02",
       "shape": "ties",
       "short": "ties.reef02",
@@ -766,7 +766,7 @@
       "bridges": ["REEF02", "TIDE01"]
     },
     "repo.kelp": {
-      "heard": 1797209880000,
+      "heard": 1797249480000,
       "name": "repo.kelp",
       "shape": "repository",
       "short": "kelp",
@@ -785,7 +785,7 @@
       }
     },
     "repo.charts": {
-      "heard": 1797207600000,
+      "heard": 1797247200000,
       "name": "repo.charts",
       "shape": "repository",
       "short": "charts",
@@ -804,7 +804,7 @@
       }
     },
     "quest.lamps": {
-      "heard": 1797209460000,
+      "heard": 1797249060000,
       "name": "quest.lamps",
       "shape": "project",
       "short": "lamps",
@@ -842,7 +842,7 @@
       }
     },
     "orchestration.tide01": {
-      "heard": 1797209880000,
+      "heard": 1797249480000,
       "name": "orchestration.tide01",
       "shape": "orchestration",
       "short": "tides",
@@ -861,7 +861,7 @@
       }
     },
     "outside.mail": {
-      "heard": 1797209700000,
+      "heard": 1797249300000,
       "name": "outside.mail",
       "shape": "outside",
       "short": "mail",
@@ -880,7 +880,7 @@
       }
     },
     "machines": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "name": "machines",
       "shape": "machines",
       "short": "machines",
@@ -901,10 +901,10 @@
   },
   "machine": {
     "harbour": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": true,
       "name": "harbour",
-      "measured_at": "2026-12-14T00:59:57Z",
+      "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -920,7 +920,7 @@
       "disk_free": 900000000000,
       "disk_band": "healthy",
       "room": {
-        "said_at": "2026-12-14T00:59:57Z",
+        "said_at": "2026-12-14T11:59:57Z",
         "memory_available": 34000000000,
         "pressure": {
           "cpu": 2.0,
@@ -940,10 +940,10 @@
       "links": ["dory", "heron", "lighthouse", "osprey", "skiff", "tern"]
     },
     "heron": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": false,
       "name": "heron",
-      "measured_at": "2026-12-14T00:59:57Z",
+      "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -957,7 +957,7 @@
       "disk": 2000000000000,
       "disk_free": 760000000000,
       "room": {
-        "said_at": "2026-12-14T00:59:57Z",
+        "said_at": "2026-12-14T11:59:57Z",
         "memory_available": 313000000000,
         "pressure": {
           "cpu": 4.0,
@@ -982,10 +982,10 @@
       "links": ["harbour", "osprey", "skiff", "tern"]
     },
     "osprey": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": false,
       "name": "osprey",
-      "measured_at": "2026-12-14T00:59:57Z",
+      "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -999,7 +999,7 @@
       "disk": 2000000000000,
       "disk_free": 1970000000000,
       "room": {
-        "said_at": "2026-12-14T00:59:57Z",
+        "said_at": "2026-12-14T11:59:57Z",
         "memory_available": 296000000000,
         "pressure": {
           "cpu": 0.0,
@@ -1024,10 +1024,10 @@
       "links": ["harbour", "heron"]
     },
     "tern": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": false,
       "name": "tern",
-      "measured_at": "2026-12-14T00:59:57Z",
+      "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -1041,7 +1041,7 @@
       "disk": 2000000000000,
       "disk_free": 1980000000000,
       "room": {
-        "said_at": "2026-12-14T00:59:57Z",
+        "said_at": "2026-12-14T11:59:57Z",
         "memory_available": 220000000000,
         "pressure": {
           "cpu": 0.0,
@@ -1066,10 +1066,10 @@
       "links": ["harbour", "heron"]
     },
     "lighthouse": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": false,
       "name": "lighthouse",
-      "measured_at": "2026-12-14T00:59:57Z",
+      "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -1083,7 +1083,7 @@
       "disk": 2000000000000,
       "disk_free": 1990000000000,
       "room": {
-        "said_at": "2026-12-14T00:59:57Z",
+        "said_at": "2026-12-14T11:59:57Z",
         "memory_available": 93000000000,
         "pressure": {
           "cpu": 0.0,
@@ -1108,7 +1108,7 @@
       "links": ["harbour"]
     },
     "skiff": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": false,
       "name": "skiff",
       "measured_at": "2026-12-13T02:00:00Z",
@@ -1149,10 +1149,10 @@
       }
     },
     "dory": {
-      "heard": 1797209997000,
+      "heard": 1797249597000,
       "here": false,
       "name": "dory",
-      "measured_at": "2026-12-13T22:00:00Z",
+      "measured_at": "2026-12-14T09:00:00Z",
       "state": "unreachable",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -1166,7 +1166,7 @@
       "disk": 2000000000000,
       "disk_free": 1900000000000,
       "room": {
-        "said_at": "2026-12-13T22:00:00Z",
+        "said_at": "2026-12-14T09:00:00Z",
         "memory_available": 350000000000,
         "pressure": {
           "cpu": 0.0,

@@ -9,7 +9,10 @@ the rows from the realm's records and a shell case draws them, so the two
 cannot drift. A change to a row's shape changes the file and this page in
 the same commit. [`realm.json`](realm.json) holds that realm's records as
 the daemon's sources say them, by the kind of each, with the moment the
-rows are made at as `now`.
+rows are made at as `now`. That moment is noon UTC, and what the realm
+says happened today or on an earlier day is within a few hours of noon
+UTC of its day, since a day is read in the machine's own zone: the cases
+hold from Pacific time to Japan's.
 
 Agents is the mycelium answering as one thing. It has four levels (the
 whole, a network, a machine, a cell) and every level is one page of the
@@ -75,7 +78,9 @@ launcher's own words of a realm gone silent and the moment the watch
 went away. The last figures are still what the place says, and the side
 says they are old. `side` is absent while the node answers. No row
 changes hue for it and no count is zeroed; only Health's Machines and
-Queue read "…", since they judge now.
+Queue read "…", since they judge now. Every place's headline says it,
+a lens's and a cell's page's too, and Home's row (`summary:mycelium`)
+leads its `side` with the same two items, its line as it last stood.
 
 | Place                   | Holds                                                           | Watched               |
 | ----------------------- | --------------------------------------------------------------- | --------------------- |

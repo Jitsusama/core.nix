@@ -209,6 +209,9 @@ impl Ready {
                 .makers
                 .place(name)
                 .and_then(|(maker, rest)| maker(realm, &rest))
+                // Here, so every place's headline says a node away the
+                // same way, whoever made it.
+                .map(|made| crate::page::hushed(realm, made))
                 .unwrap_or_default();
             told(
                 self.places

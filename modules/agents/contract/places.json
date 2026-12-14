@@ -30,9 +30,7 @@
           {
             "figure": {
               "shape": "stroke",
-              "values": [
-                0.84
-              ],
+              "values": [0.84],
               "warn": true
             },
             "hue": "warning",
@@ -56,20 +54,7 @@
       },
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05,
-          0.02
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
       "said": "3 of 12 moving · $612 today",
@@ -93,20 +78,7 @@
       "said": "3 of 12 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05,
-          0.02
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       }
     }
@@ -140,20 +112,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05,
-          0.02
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
       "acts": [
@@ -189,15 +148,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.05,
-          0.0
-        ],
+        "values": [1.0, 1.0, 1.0, 0.85, 0.3, 0.05, 0.0],
         "warn": true
       },
       "acts": [
@@ -238,9 +189,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.37
-        ],
+        "values": [0.37],
         "warn": false
       },
       "acts": [
@@ -322,18 +271,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.2,
-          0.2,
-          0.3,
-          0.3,
-          0.4,
-          0.4,
-          0.3,
-          0.4,
-          0.4,
-          0.37
-        ],
+        "values": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
         "warn": false
       },
       "acts": [
@@ -376,18 +314,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.7,
-          1.0,
-          0.0,
-          0.1,
-          0.0,
-          0.1,
-          0.1,
-          0.0,
-          0.0,
-          0.0
-        ],
+        "values": [0.7, 1.0, 0.0, 0.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0],
         "warn": true
       },
       "acts": [
@@ -425,26 +352,8 @@
       "graph": {
         "shape": "spark",
         "values": [
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.3333333333333333,
-          0.0,
-          0.0,
-          1.0,
-          0.3333333333333333,
-          0.0,
-          0.6666666666666666,
-          1.0
+          0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3333333333333333, 0.0, 0.0,
+          1.0, 0.3333333333333333, 0.0, 0.6666666666666666, 1.0
         ],
         "warn": false
       },
@@ -484,47 +393,47 @@
     }
   },
   {
-    "key": "drawer:mycelium:cells",
-    "kind": "drawer",
     "drawer": {
       "eyebrow": "on tide · cells",
-      "title": "Cells",
       "facts": [
         {
           "heading": "Need You"
         },
         {
+          "hue": "alert",
           "name": "Chart the Reef",
           "said": "land the survey tonight, or wait for the tide",
-          "words": true,
-          "hue": "alert"
+          "words": true
         },
         {
+          "hue": "alert",
           "name": "Keep the Lamp Lit",
           "said": "relight at dusk?",
-          "words": true,
-          "hue": "alert"
+          "words": true
         },
         {
           "heading": "Lately"
         },
         {
-          "name": "Tide Tables",
           "as": "ago",
-          "at": 1797209640000
+          "at": 1797249240000,
+          "name": "Tide Tables"
         },
         {
-          "name": "Skiff Repairs",
           "as": "ago",
-          "at": 1797207600000
+          "at": 1797247200000,
+          "name": "Skiff Repairs"
         },
         {
-          "name": "Reef Survey",
           "as": "ago",
-          "at": 1797202800000
+          "at": 1797242400000,
+          "name": "Reef Survey"
         }
-      ]
-    }
+      ],
+      "title": "Cells"
+    },
+    "key": "drawer:mycelium:cells",
+    "kind": "drawer"
   },
   {
     "key": "head:cells",
@@ -533,20 +442,7 @@
       "said": "2 need you · 3 moving · 12",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05,
-          0.02
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       }
     }
@@ -644,7 +540,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797208140000
+          "at": 1797247740000
         }
       ],
       "thing": "cell:REEF01"
@@ -744,7 +640,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209760000
+          "at": 1797249360000
         }
       ],
       "thing": "cell:LAMP01"
@@ -833,7 +729,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797202800000
+          "at": 1797242400000
         }
       ],
       "thing": "cell:VOID01"
@@ -935,7 +831,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         }
       ],
       "thing": "cell:TIDE01"
@@ -1031,7 +927,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797207600000
+          "at": 1797247200000
         }
       ],
       "thing": "cell:SKIF01"
@@ -1132,7 +1028,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         }
       ],
       "thing": "cell:REEF02"
@@ -1226,7 +1122,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797192000000
+          "at": 1797231600000
         }
       ],
       "thing": "cell:KELP01"
@@ -1428,11 +1324,7 @@
       "said": "3 of 3 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          0.6,
-          0.6,
-          0.6
-        ],
+        "values": [0.6, 0.6, 0.6],
         "warn": false
       }
     }
@@ -1532,7 +1424,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         }
       ],
       "thing": "cell:REEF02"
@@ -1634,7 +1526,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         }
       ],
       "thing": "cell:TIDE01"
@@ -1735,7 +1627,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209460000
+          "at": 1797249060000
         }
       ],
       "thing": "cell:LAMP02"
@@ -1748,15 +1640,7 @@
       "said": "1 needs you · 1 stuck · 3 of 7 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.02
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       }
     }
@@ -1854,7 +1738,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797208140000
+          "at": 1797247740000
         }
       ],
       "thing": "cell:REEF01"
@@ -1949,7 +1833,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209280000
+          "at": 1797248880000
         }
       ],
       "thing": "cell:NETS01"
@@ -2050,7 +1934,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         }
       ],
       "thing": "cell:REEF02"
@@ -2152,7 +2036,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         }
       ],
       "thing": "cell:TIDE01"
@@ -2253,7 +2137,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209460000
+          "at": 1797249060000
         }
       ],
       "thing": "cell:LAMP02"
@@ -2279,10 +2163,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.2,
-          0.02
-        ],
+        "values": [0.2, 0.02],
         "warn": false
       },
       "glyph": "agent",
@@ -2303,11 +2184,7 @@
       "said": "1 stuck · 2 of 3 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       }
     }
@@ -2401,7 +2278,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209280000
+          "at": 1797248880000
         }
       ],
       "thing": "cell:NETS01"
@@ -2502,7 +2379,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         }
       ],
       "thing": "cell:REEF02"
@@ -2604,7 +2481,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         }
       ],
       "thing": "cell:TIDE01"
@@ -2624,9 +2501,7 @@
       "glyph": "agent",
       "graph": {
         "shape": "bar",
-        "values": [
-          0.29
-        ],
+        "values": [0.29],
         "warn": false
       },
       "hue": "program",
@@ -2646,7 +2521,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000,
+          "at": 1797249240000,
           "keep": 1,
           "said": "this turn {time}"
         }
@@ -2709,7 +2584,7 @@
         {
           "copy": {
             "as": "lasted",
-            "at": 1797209640000
+            "at": 1797249240000
           },
           "key": "verb:copy"
         }
@@ -2724,7 +2599,7 @@
       "side": [
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         }
       ]
     }
@@ -2737,7 +2612,7 @@
         {
           "copy": {
             "as": "ago",
-            "at": 1797209460000
+            "at": 1797249060000
           },
           "key": "verb:copy"
         }
@@ -2752,7 +2627,7 @@
       "side": [
         {
           "as": "ago",
-          "at": 1797209460000
+          "at": 1797249060000
         }
       ]
     }
@@ -2794,9 +2669,7 @@
       "depth": 1,
       "graph": {
         "shape": "bar",
-        "values": [
-          0.29
-        ],
+        "values": [0.29],
         "warn": false
       },
       "key": "row:cell/TIDE01:context",
@@ -3271,7 +3144,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         }
       ],
       "thing": "cell:REEF02"
@@ -3367,7 +3240,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209280000
+          "at": 1797248880000
         }
       ],
       "thing": "cell:NETS01"
@@ -3467,7 +3340,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797208140000
+          "at": 1797247740000
         }
       ],
       "thing": "cell:REEF01"
@@ -3564,12 +3437,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
       "glyph": "networks",
@@ -3634,15 +3502,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.02
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       },
       "glyph": "networks",
@@ -3702,11 +3562,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       },
       "glyph": "networks",
@@ -3829,18 +3685,7 @@
       "glyph": "cost",
       "graph": {
         "shape": "spark",
-        "values": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0.1,
-          0.5,
-          1.0,
-          0.8
-        ],
+        "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
         "warn": false
       },
       "hue": "program",
@@ -4562,18 +4407,7 @@
         {
           "figure": {
             "shape": "spark",
-            "values": [
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0.1,
-              0.5,
-              1.0,
-              0.8
-            ],
+            "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
             "warn": false
           },
           "name": "Spent Today",
@@ -4582,9 +4416,7 @@
         {
           "figure": {
             "shape": "stroke",
-            "values": [
-              0.298
-            ],
+            "values": [0.298],
             "warn": false
           },
           "name": "Context",
@@ -4647,15 +4479,7 @@
       "said": "4 of 7 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.05,
-          0.0
-        ],
+        "values": [1.0, 1.0, 1.0, 0.85, 0.3, 0.05, 0.0],
         "warn": true
       }
     }
@@ -4710,12 +4534,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
       "glyph": "networks",
@@ -4792,15 +4611,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.02
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       },
       "glyph": "networks",
@@ -4901,10 +4712,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.6
-        ],
+        "values": [1.0, 0.6],
         "warn": true
       },
       "glyph": "networks",
@@ -5018,11 +4826,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       },
       "glyph": "networks",
@@ -5164,12 +4968,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
       "glyph": "agent",
@@ -5527,25 +5326,25 @@
     "key": "row:network/ties.reef02:last-changed",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797249480000
+          },
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
       "key": "row:network/ties.reef02:last-changed",
-      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Last Changed",
       "order": 16384,
-      "depth": 0,
+      "place": "network/ties.reef02",
       "side": [
         {
           "as": "moment",
-          "at": 1797209880000
-        }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": {
-            "as": "moment",
-            "at": 1797209880000
-          }
+          "at": 1797249480000
         }
       ]
     }
@@ -5572,16 +5371,13 @@
     }
   },
   {
-    "key": "drawer:network:ties.reef02",
-    "kind": "drawer",
     "drawer": {
       "eyebrow": "working together",
-      "title": "Reef Survey",
       "facts": [
         {
+          "hue": "alert",
           "name": "Cells",
-          "said": "1 needs you · 1 stuck · 2 of 4 moving",
-          "hue": "alert"
+          "said": "1 needs you · 1 stuck · 2 of 4 moving"
         },
         {
           "name": "Networks",
@@ -5600,9 +5396,9 @@
           "said": "14.0 cores · 9.00 GB"
         },
         {
+          "hue": "warning",
           "name": "Health",
-          "said": "1 stuck",
-          "hue": "warning"
+          "said": "1 stuck"
         },
         {
           "name": "Landed",
@@ -5619,12 +5415,15 @@
           "said": "working together"
         },
         {
-          "name": "Last Changed",
           "as": "moment",
-          "at": 1797209880000
+          "at": 1797249480000,
+          "name": "Last Changed"
         }
-      ]
-    }
+      ],
+      "title": "Reef Survey"
+    },
+    "key": "drawer:network:ties.reef02",
+    "kind": "drawer"
   },
   {
     "key": "head:machines",
@@ -5633,9 +5432,7 @@
       "said": "5 hold cells · 37% of 400 cores",
       "graph": {
         "shape": "bar",
-        "values": [
-          0.37
-        ],
+        "values": [0.37],
         "warn": false
       }
     }
@@ -5673,9 +5470,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.19
-        ],
+        "values": [0.19],
         "warn": false
       },
       "glyph": "computer",
@@ -5731,9 +5526,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.45
-        ],
+        "values": [0.45],
         "warn": false
       },
       "glyph": "computer",
@@ -5760,36 +5553,6 @@
     "key": "row:machines:machine:dory",
     "kind": "row",
     "row": {
-      "key": "row:machines:machine:dory",
-      "place": "machines",
-      "kind": "machine",
-      "name": "dory",
-      "order": 3072,
-      "depth": 0,
-      "thing": "machine:dory",
-      "note": [
-        {
-          "said": "made by a provider · 96 cores"
-        }
-      ],
-      "side": [
-        {
-          "said": "out of reach",
-          "hue": "alert",
-          "keep": 3
-        },
-        {
-          "as": "lasted",
-          "at": 1797199200000
-        },
-        {
-          "said": "1 cell",
-          "keep": 2
-        }
-      ],
-      "glyph": "computer",
-      "hue": "alert",
-      "drawer": "drawer:machine:dory",
       "acts": [
         {
           "key": "verb:more",
@@ -5801,11 +5564,41 @@
           "step": "drawer"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:machine:dory",
+      "glyph": "computer",
       "held": {
-        "name": "dory",
         "here": false,
+        "name": "dory",
         "state": "out of reach"
-      }
+      },
+      "hue": "alert",
+      "key": "row:machines:machine:dory",
+      "kind": "machine",
+      "name": "dory",
+      "note": [
+        {
+          "said": "made by a provider · 96 cores"
+        }
+      ],
+      "order": 3072,
+      "place": "machines",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 3,
+          "said": "out of reach"
+        },
+        {
+          "as": "lasted",
+          "at": 1797238800000
+        },
+        {
+          "keep": 2,
+          "said": "1 cell"
+        }
+      ],
+      "thing": "machine:dory"
     }
   },
   {
@@ -5837,9 +5630,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "glyph": "computer",
@@ -5890,9 +5681,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.04
-        ],
+        "values": [0.04],
         "warn": false
       },
       "glyph": "computer",
@@ -5998,11 +5787,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       },
       "glyph": "agent",
@@ -6207,9 +5992,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "glyph": "processor",
@@ -6240,9 +6023,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "acts": [
@@ -6271,9 +6052,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.18
-        ],
+        "values": [0.18],
         "warn": false
       },
       "acts": [
@@ -6302,9 +6081,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.62
-        ],
+        "values": [0.62],
         "warn": false
       },
       "acts": [
@@ -6513,28 +6290,28 @@
     "key": "row:machine/heron:health:measured",
     "kind": "row",
     "row": {
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797249597000
+          },
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
       "key": "row:machine/heron:health:measured",
-      "place": "machine/heron",
       "kind": "figure",
       "name": "Measured",
       "order": 20480,
-      "depth": 1,
+      "parent": "row:machine/heron:health",
+      "place": "machine/heron",
       "side": [
         {
           "as": "moment",
-          "at": 1797209997000
+          "at": 1797249597000
         }
-      ],
-      "acts": [
-        {
-          "key": "verb:copy",
-          "copy": {
-            "as": "moment",
-            "at": 1797209997000
-          }
-        }
-      ],
-      "parent": "row:machine/heron:health"
+      ]
     }
   },
   {
@@ -6730,18 +6507,7 @@
       "said": "Machines 1 out of reach · Cells 1 stuck",
       "graph": {
         "shape": "strip",
-        "values": [
-          0.7,
-          1.0,
-          0.0,
-          0.1,
-          0.0,
-          0.1,
-          0.1,
-          0.0,
-          0.0,
-          0.0
-        ],
+        "values": [0.7, 1.0, 0.0, 0.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0],
         "warn": true
       }
     }
@@ -7069,18 +6835,7 @@
       "said": "146 cores · 1.40 TB held",
       "graph": {
         "shape": "spark",
-        "values": [
-          0.2,
-          0.2,
-          0.3,
-          0.3,
-          0.4,
-          0.4,
-          0.3,
-          0.4,
-          0.4,
-          0.37
-        ],
+        "values": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
         "warn": false
       }
     }
@@ -7107,18 +6862,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.2,
-          0.2,
-          0.3,
-          0.3,
-          0.4,
-          0.4,
-          0.3,
-          0.4,
-          0.4,
-          0.37
-        ],
+        "values": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
         "warn": false
       },
       "glyph": "processor",
@@ -7148,9 +6892,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "acts": [
@@ -7179,9 +6921,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.45
-        ],
+        "values": [0.45],
         "warn": false
       },
       "acts": [
@@ -7210,9 +6950,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.04
-        ],
+        "values": [0.04],
         "warn": false
       },
       "acts": [
@@ -7241,9 +6979,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.18
-        ],
+        "values": [0.18],
         "warn": false
       },
       "glyph": "memory",
@@ -7273,9 +7009,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.23
-        ],
+        "values": [0.23],
         "warn": false
       },
       "acts": [
@@ -7304,9 +7038,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.18
-        ],
+        "values": [0.18],
         "warn": false
       },
       "acts": [
@@ -7335,9 +7067,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.47
-        ],
+        "values": [0.47],
         "warn": false
       },
       "acts": [
@@ -7396,9 +7126,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.62
-        ],
+        "values": [0.62],
         "warn": false
       },
       "acts": [
@@ -7427,9 +7155,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.1
-        ],
+        "values": [0.1],
         "warn": false
       },
       "acts": [
@@ -7458,9 +7184,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.02
-        ],
+        "values": [0.02],
         "warn": false
       },
       "acts": [
@@ -7690,7 +7414,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797208200000
+          "at": 1797247800000
         }
       ],
       "thing": "cell:OLDC01"
@@ -7782,20 +7506,7 @@
     "head": {
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05,
-          0.02
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
       "said": "2 need you · 1 stuck · 3 of 12 moving"
@@ -7898,7 +7609,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         },
         {
           "keep": 3,
@@ -7997,7 +7708,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209280000
+          "at": 1797248880000
         },
         {
           "keep": 3,
@@ -8102,7 +7813,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209460000
+          "at": 1797249060000
         },
         {
           "keep": 3,
@@ -8208,7 +7919,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         },
         {
           "keep": 3,
@@ -8311,7 +8022,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797208140000
+          "at": 1797247740000
         },
         {
           "keep": 3,
@@ -8415,7 +8126,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209760000
+          "at": 1797249360000
         },
         {
           "keep": 3,
@@ -8513,7 +8224,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797192000000
+          "at": 1797231600000
         },
         {
           "keep": 3,
@@ -8612,7 +8323,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797199800000
+          "at": 1797239400000
         }
       ],
       "thing": "cell:CHAN01"
@@ -8707,7 +8418,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797207600000
+          "at": 1797247200000
         }
       ],
       "thing": "cell:SKIF01"
@@ -8795,7 +8506,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797202800000
+          "at": 1797242400000
         }
       ],
       "thing": "cell:VOID01"
@@ -8944,7 +8655,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797199200000
+          "at": 1797238800000
         }
       ],
       "thing": "cell:DORY01"
@@ -8954,20 +8665,7 @@
     "head": {
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05,
-          0.02
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
       "said": "2 need you · 1 stuck · 3 of 12 moving"
@@ -9064,7 +8762,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797199800000
+          "at": 1797239400000
         },
         {
           "keep": 3,
@@ -9136,7 +8834,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797199200000
+          "at": 1797238800000
         }
       ],
       "thing": "cell:DORY01"
@@ -9323,7 +9021,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797192000000
+          "at": 1797231600000
         },
         {
           "keep": 3,
@@ -9431,7 +9129,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209760000
+          "at": 1797249360000
         },
         {
           "keep": 3,
@@ -9540,7 +9238,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209460000
+          "at": 1797249060000
         },
         {
           "keep": 3,
@@ -9643,7 +9341,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209280000
+          "at": 1797248880000
         },
         {
           "keep": 3,
@@ -9750,7 +9448,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797208140000
+          "at": 1797247740000
         },
         {
           "keep": 3,
@@ -9859,7 +9557,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209880000
+          "at": 1797249480000
         },
         {
           "keep": 3,
@@ -9962,7 +9660,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797207600000
+          "at": 1797247200000
         },
         {
           "keep": 3,
@@ -10072,7 +9770,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797209640000
+          "at": 1797249240000
         },
         {
           "keep": 3,
@@ -10168,7 +9866,7 @@
         },
         {
           "as": "lasted",
-          "at": 1797202800000
+          "at": 1797242400000
         },
         {
           "keep": 3,
