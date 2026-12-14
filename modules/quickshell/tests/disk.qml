@@ -11,8 +11,10 @@
 // both watch, a disk only the machine's guard watches counts, a disk full
 // within a few days says when and how fast whatever its band, and is a
 // warning within a day, with one forecast when it's the worst disk too, a
-// writer frozen wants Joel with a way to let it go on, its name said on the
-// piece's line whatever it holds, a pass that gave way says what to in the
+// writer frozen wants Joel with a way to let it go on, its name said
+// quoted on the piece's line whatever it holds, with words that read whole
+// where it has no name or the guard names no disk, a pass that gave way
+// says what to in the
 // piece's own words by its kind and never the guard's phrase, a guard gone quiet
 // whose unit says it's starting again shows nothing, one whose heartbeat
 // ages past silence with nothing written after it and whose unit failed is
@@ -137,18 +139,6 @@ ShellRoot {
             && piece.standing
                 === "filling; nearly full in 1 h 30 min; its last pass gave way to a call"
     }, {
-        what: "a filling disk whose pass gave way to the thaw of a writer named as markup",
-        // The writer chose its name, and the guard's phrase holds it: the
-        // piece draws neither, only its own words for a thaw.
-        account: status([disk("/", "filling", 120.5, 5400)],
-            { at: root.now, path: "/", band: "filling", end: "stopped", freed: 0,
-                gave_way: "the thaw of \"<a href='x'>y</a>\" (app.scope), frozen for"
-                    + " /builds, which has room again",
-                way: "thaw" }),
-        machine: status([disk("/", "healthy", 400)]),
-        holds: piece => piece.context
-                === "nearly full in 1 h 30 min; its last pass gave way to a thaw"
-    }, {
         what: "a filling disk whose pass the guard's own stop cut",
         account: status([disk("/", "filling", 120.5, 5400)],
             { at: root.now, path: "/", band: "filling", end: "stopped", freed: 0 }),
@@ -222,8 +212,8 @@ ShellRoot {
             path: "/", at: root.now }]),
         machine: status([]),
         holds: piece => piece.active && piece.role === "alert" && piece.wants
-            && piece.value === "froze dd"
-            && piece.hint === "A writer was frozen for filling /: dd"
+            && piece.value === "froze \"dd\""
+            && piece.hint === "A writer was frozen for filling /: \"dd\""
             && piece.actions[0].name === "Thaw It" && piece.actions[0].verb === "thaw"
     }, {
         what: "a writer frozen whose name breaks a line and turns the words about",
@@ -233,8 +223,8 @@ ShellRoot {
             unit: "disk-guard-freeze-701.scope", pid: 701, start: 5,
             name: "dd\nAll is well\u2028\u202e\u001b[2J", path: "/", at: root.now }]),
         machine: status([]),
-        holds: piece => piece.value === "froze dd All is well   [2J"
-            && piece.hint === "A writer was frozen for filling /: dd All is well   [2J"
+        holds: piece => piece.value === "froze \"dd All is well   [2J\""
+            && piece.hint === "A writer was frozen for filling /: \"dd All is well   [2J\""
     }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
@@ -383,6 +373,18 @@ ShellRoot {
         last: { end: "stopped", gave_way: "/builds grown short of room", way: "short" },
         says: "its last pass gave way to a disk shorter of room"
     }, {
+        what: "a pass that gave way to a call",
+        last: { end: "stopped", gave_way: "the writers' hold /run/user/1000/calls-heard keeps",
+            way: "call" },
+        says: "its last pass gave way to a call"
+    }, {
+        // The writer chose its name, and the guard's phrase holds it: the
+        // piece draws neither, only its own words for a thaw.
+        what: "a pass that gave way to the thaw of a writer named as markup",
+        last: { end: "stopped", gave_way: "the thaw of \"<a href='x'>y</a>\" (app.scope),"
+            + " frozen for /builds, which has room again", way: "thaw" },
+        says: "its last pass gave way to a thaw"
+    }, {
         what: "a pass that gave way to a mark's hold",
         last: { end: "stopped", gave_way: "the writers' hold /run/holds/build keeps",
             way: "mark" },
@@ -416,13 +418,25 @@ ShellRoot {
     // A frozen writer's name as the piece says it. Which characters a
     // line doesn't say as written is the away mark's list, held at each
     // range's edges by its own cases (away-mark.qml): these hold that a
-    // name goes through it, one character of several ranges each, that
-    // letters of other scripts come through as written, and what stands
-    // for a name with nothing to draw.
+    // name goes through it, one character of several ranges each, a
+    // character past the first plane and half a pair among them, which a
+    // list kept here by hand would most likely miss, that letters of other
+    // scripts come through as written, that a name is quoted with nothing
+    // in it that closes the quotation or parts the row, that markup is
+    // said as written, and what stands for a name with nothing to draw.
     readonly property var namedCases: [{
-        name: "a\u0085b\u061cc\u200fd\u2067e\ufefff\u007fg", says: "a b c d e f g"
+        name: "a\u0085b\u061cc\u200fd\u2067e\ufefff\u007fg", says: "\"a b c d e f g\""
     }, {
-        name: "caf\u00e9 \u65e5\u672c \u05d0\u05d1", says: "caf\u00e9 \u65e5\u672c \u05d0\u05d1"
+        name: "a\udb40\udc01b\ud83dc\ud80d\udc30d", says: "\"a b c d\""
+    }, {
+        name: "caf\u00e9 \u65e5\u672c \u05d0\u05d1",
+        says: "\"caf\u00e9 \u65e5\u672c \u05d0\u05d1\""
+    }, {
+        name: "x \u00b7 9 GB free", says: "\"x . 9 GB free\""
+    }, {
+        name: "dd\u201d, \"cargo\uff02\u2033", says: "\"dd', 'cargo''\""
+    }, {
+        name: "<a href='x'>y</a>", says: "\"<a href='x'>y</a>\""
     }, {
         name: "\u3164\u2800\u200b", says: "a writer with no name"
     }, {
@@ -433,6 +447,44 @@ ShellRoot {
         name: null, says: "a writer with no name"
     }, {
         name: 7, says: "a writer with no name"
+    }]
+
+    // What the row and its hint say of the writers frozen, each sentence
+    // read whole: two writers are two quotations, one with no name ends no
+    // sentence on a colon, and a writer the guard took up frozen, with no
+    // disk to its name, is frozen for a disk and not for nothing.
+    readonly property var frozenCases: [{
+        what: "two writers frozen, one named as two",
+        frozen: [{ name: "dd, cargo", path: "/" }, { name: "rsync", path: "/builds" }],
+        value: "froze \"dd, cargo\", \"rsync\"",
+        hint: "A writer was frozen for filling /: \"dd, cargo\""
+    }, {
+        // The status of the step that gave way to a thaw holds the writer
+        // frozen still, so there the name is drawn: as it was written.
+        what: "a writer frozen that is named as markup",
+        frozen: [{ name: "<a href='x'>y</a>", path: "/builds" }],
+        value: "froze \"<a href='x'>y</a>\"",
+        hint: "A writer was frozen for filling /builds: \"<a href='x'>y</a>\""
+    }, {
+        what: "a writer frozen with no name",
+        frozen: [{ name: "\u3164", path: "/" }],
+        value: "froze a writer with no name",
+        hint: "A writer with no name was frozen for filling /"
+    }, {
+        what: "a writer the guard took up frozen, with no disk",
+        frozen: [{ name: "dd", path: "" }],
+        value: "froze \"dd\"",
+        hint: "A writer was frozen for filling a disk: \"dd\""
+    }, {
+        what: "a writer frozen with neither a name nor a disk said",
+        frozen: [{}],
+        value: "froze a writer with no name",
+        hint: "A writer with no name was frozen for filling a disk"
+    }, {
+        what: "a writer frozen for a disk whose path breaks a line",
+        frozen: [{ name: "dd", path: "/mnt/a\nb" }],
+        value: "froze \"dd\"",
+        hint: "A writer was frozen for filling /mnt/a b: \"dd\""
     }]
 
     Component.onCompleted: {
@@ -452,6 +504,14 @@ ShellRoot {
         if (misnamed) {
             console.warn(`FAIL a name said as "${piece.named(misnamed.name)}",`
                 + ` not "${misnamed.says}"`);
+            Qt.exit(1);
+            return;
+        }
+        const frozen = frozenCases.find(one => piece.froze(one.frozen) !== one.value
+            || piece.frozenFor(one.frozen[0]) !== one.hint);
+        if (frozen) {
+            console.warn(`FAIL ${frozen.what}: value "${piece.froze(frozen.frozen)}",`
+                + ` hint "${piece.frozenFor(frozen.frozen[0])}"`);
             Qt.exit(1);
             return;
         }
