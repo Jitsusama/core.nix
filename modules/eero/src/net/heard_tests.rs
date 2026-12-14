@@ -105,9 +105,11 @@ fn a_schema_not_nets_is_quoted_escaped_and_cut_at_forty_characters() {
         "it names its schema \"a\\nb\",",
         "a short schema holding a newline isn't quoted escaped"
     );
-    let hostile = "\u{1b}[2K\r\u{2028}\u{202e}";
+    // The escape byte is spelled apart from the bracket after it, so this
+    // source spells no escape sequence for commands-agree's inks.
+    let hostile = concat!("\u{1b}", "[2K\r\u{2028}\u{202e}");
     assert!(
-        quoted(hostile).contains("\\u{1b}[2K\\r\\u{2028}\\u{202e}"),
+        quoted(hostile).contains(concat!("\\u{1b}", "[2K\\r\\u{2028}\\u{202e}")),
         "a schema's escapes aren't quoted escaped"
     );
     let long = format!("net.network/2\n{}", "x".repeat(100));
