@@ -193,11 +193,11 @@ fn a_quiet_thermostats_drawer_says_when_it_read() {
 
 #[test]
 fn a_tvs_drawer_tells_the_app_on_its_screen_after_its_power() {
-    let inside = inside(&showing(true), TV);
+    let drawer = inside(&showing(true), TV);
     assert_eq!(
-        inside[..3],
+        drawer[..3],
         ["# Television", "Power: on", "On Screen: Netflix"].map(str::to_owned),
-        "its drawer opens otherwise: {inside:?}"
+        "its drawer opens otherwise: {drawer:?}"
     );
     let quiet = inside(&showing(false), TV);
     assert!(
