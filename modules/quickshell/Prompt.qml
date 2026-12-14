@@ -315,9 +315,10 @@ Item {
         returnWaits = true;
         endWaits = offered === true;
     }
-    // A line opened on a row offered for his own Return (the launcher's catalogueRunWalked)
-    // drops the keys on their way as it opened, as a link's does, and holds no Return after:
-    // the row is there for his Return, which no walk presses.
+    // A line whose launcher a walk moved to a row offered for his own Return (the launcher's
+    // catalogueRunWalked), over the launcher he asked Ask in, drops the keys on their way as
+    // it came, as a link's does, and holds no Return after: the row is there for his Return,
+    // which no walk presses.
     function quieted() {
         linked();
         returnWaits = false;

@@ -252,18 +252,21 @@ QtObject {
         expect("words given to one that takes none are said not kept too",
             Reached.offeredSaid("Home \u203a Speed Test", false, true),
             "Home \u203a Speed Test, ready for Return; the words given were not kept");
-        // Over a launcher he is in, an act is not offered, and the walk is
-        // told the call that works, as every refusal of a walk ends.
-        const inUse = Reached.offeredInUse("Home \u203a Speed Test");
-        expect("an act not offered over a launcher in use names its act and why",
-            inUse.startsWith("Home \u203a Speed Test: the launcher is in use"), true);
+        // Where his own Ask doesn't wait on it, an act is not offered, shut
+        // or open, and the walk is told the call that works, as every
+        // refusal of a walk ends.
+        const unasked = Reached.offeredUnasked("Home \u203a Speed Test");
+        expect("an act his Ask didn't ask for names its act and why it wasn't offered",
+            unasked.split(" \u00b7 ")[0],
+            "Home \u203a Speed Test: it is done only at his own Return on its row, "
+                + "so it wasn't offered");
         expect("and ends, after a middle dot, by the call that works",
-            inUse.split(" \u00b7 ").slice(1),
-            ["the same run offers it once the launcher is shut"]);
+            unasked.split(" \u00b7 ").slice(1),
+            ["from a terminal, `launcher do` asks him before it"]);
         // While his own Ask answers, an offer comes over the launcher he
         // asked in and waits in, Ask's tool making the walk for him; at
-        // any other stage of Ask's it waits for a shut launcher.
-        expect("an offer comes over a launcher in use only while Ask answers",
+        // any other stage of Ask's nothing is offered.
+        expect("an offer comes only while Ask answers",
             ["", "asking", "answering", "answered", "stopped", "failed"]
                 .map(stage => Reached.awaited(stage)),
             [false, true, true, false, false, false]);

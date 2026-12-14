@@ -109,20 +109,24 @@ function offeredSaid(said, takes, gave) {
         + (gave ? "; the words given were not kept" : "");
 }
 
-// What a walk is answered of an act not offered because the launcher is
-// in use: an offer opens only from shut, as a link does, so it never
-// takes his place or stands under a Return he meant for another row.
-// It ends, after a middle dot, by the call that works, as every refusal
-// of a walk does.
-function offeredInUse(said) {
-    return `${said}: the launcher is in use, so it wasn't offered`
-        + " \u00b7 the same run offers it once the launcher is shut";
+// What a walk is answered of an act not offered because no question of
+// his to Ask waits on it (awaited): shut, an offer opened his launcher by
+// itself on a row a program chose, and over one he was in it took his
+// place and stood under a Return he meant for another row (two councils,
+// 2026-12-14). It ends, after a middle dot, by the call that works, as
+// every refusal of a walk does: a terminal's do, which asks him before
+// such an act where it has a terminal to ask on.
+function offeredUnasked(said) {
+    return `${said}: it is done only at his own Return on its row, so it wasn't offered`
+        + " \u00b7 from a terminal, `launcher do` asks him before it";
 }
 
 // Whether Ask, at this `stage` of its question (launcher/Ask.qml), is
-// asked and not yet answered. What a walk offers then comes over the
-// launcher he asked in and waits in, since Ask's own tool makes the walk
-// for him; any other walk's offer waits for a shut launcher.
+// asked and not yet answered: the only time a walk's offer comes, over
+// the launcher he asked in, since Ask's own tool makes the walk he asked
+// for. The stage says a question waits, not who walks, so any program's
+// walk is offered then, and it stands until the question settles or the
+// launcher shuts, wherever in the launcher he has gone since.
 function awaited(stage) {
     return stage === "asking" || stage === "answering";
 }
