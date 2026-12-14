@@ -198,13 +198,10 @@ fn a_quiet_net_reads_on_the_map_as_quiet_not_as_all_clear() {
         &net::Said::NOTHING,
     );
     let map = named(&rows, "Map");
+    let quiet = "net has gone quiet, so what it finds isn't shown";
     assert_eq!(
-        (joined(&map["note"]), &map["hue"], map.get("state")),
-        (
-            "net has gone quiet, so what it finds isn't shown".to_owned(),
-            &json!("action"),
-            None
-        ),
+        (joined(&map["note"]), &map["hue"], &map["state"]),
+        (quiet.to_owned(), &json!("warning"), &json!(quiet)),
         "a net that stopped, or can't write its record, isn't one finding nothing wrong"
     );
 }
