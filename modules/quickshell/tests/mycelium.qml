@@ -32,12 +32,15 @@ QtObject {
         for (const place of ["mycelium", "cells", "cell/TIDE01", "lens/standing/moving",
             "lens/network/repo.kelp", "lens/network/repo.kelp/rest", "lens/heaviest", "networks",
             "networks/rest/group", "network/ties.reef02", "machines", "machines/idle",
-            "machines/away", "machine/heron", "health", "health/links", "footprint",
+            "machines/away", "machines/holding", "machine/heron", "machine/heron/networks",
+            "machine/heron/machines", "network/ties.reef02/networks",
+            "network/ties.reef02/machines", "health", "health/links", "footprint",
             "footprint/machines", "footprint/disk"])
             Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
         for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
             "machines/heron", "health/cells", "quest/QEST-20261203-TIDE01", "cells/TIDE01",
-            "lens", "lens//moving"])
+            "lens", "lens//moving", "cell/TIDE01/networks", "machine/heron/cells",
+            "network//machines"])
             Expect.expect(`the daemon serves no ${JSON.stringify(place)}`,
                 !Mycelium.served(place), "served");
 
@@ -67,6 +70,8 @@ QtObject {
             Mycelium.thingOf("lens/network/tree.kelp%3Atides/rest"), "network:tree.kelp:tides");
         Expect.same("a standing's lens is the whole's", Mycelium.thingOf("lens/standing/moving"),
             "");
+        Expect.same("a page's list is its thing's", Mycelium.thingOf("machine/heron/networks"),
+            "machine:heron");
         Expect.same("a thing's page is written from its name",
             Mycelium.pageOf("network:tree.kelp:jitsusama/tides"),
             "network/tree.kelp%3Ajitsusama%2Ftides");
@@ -84,6 +89,11 @@ QtObject {
             Mycelium.taken("cell/TIDE01", "machine:heron", "machine/heron"), "door");
         Expect.same("a cell it talks with is a door too",
             Mycelium.taken("cell/TIDE01", "cell:REEF02", "cell/REEF02"), "door");
+        Expect.same("a network among those another bridges to is a door",
+            Mycelium.taken("network/ties.reef02/networks", "network:repo.kelp",
+                "network/repo.kelp"), "door");
+        Expect.same("a machine's list of machines opens under its page",
+            Mycelium.taken("machine/heron", "", "machine/heron/machines"), "under");
         Expect.same("a network's own cells open under its page",
             Mycelium.taken("network/ties.reef02", "", "lens/network/ties.reef02"), "under");
         Expect.same("a quest is the launcher's",

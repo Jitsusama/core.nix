@@ -33,20 +33,37 @@ function partsOf(place) {
 // the top its page sits under.
 const PAGES = { cell: "cells", network: "networks", machine: "machines" };
 
+// How many parts the longest of each has: a lens, as
+// `lens/network/<name>/rest`; a fold of Networks, `networks/rest/<shape>`;
+// a page's list, `network/<name>/machines`; and a link to a cell's page,
+// `cell/<ADDRESS>/page`.
+const LENS_LONGEST = 4;
+const FOLD_PARTS = 3;
+const LIST_PARTS = 3;
+const PAGE_LINK_PARTS = 3;
+
 // The places under each of the daemon's lists that stand alone, by the
 // list's name: `health/links`, `machines/idle`.
 const UNDER = {
     footprint: ["machines", "disk"],
     health: ["links"],
-    machines: ["idle", "away"]
+    machines: ["idle", "away", "holding"]
 };
 
-// How many parts the longest of each has: a lens, as
-// `lens/network/<name>/rest`; a fold of Networks, `networks/rest/<shape>`;
-// and a link to a cell's page, `cell/<ADDRESS>/page`.
-const LENS_LONGEST = 4;
-const FOLD_PARTS = 3;
-const PAGE_LINK_PARTS = 3;
+// The lists a network's or a machine's page steps to, which can run past
+// what a page holds: `network/<name>/networks`, `machine/<name>/machines`.
+const LISTS = ["networks", "machines"];
+
+// Whether `parts` name a thing's page, or a list of that page's: the
+// thing's kind, its name and, for a list, which.
+function ofPage(parts) {
+    const [kind, name, list] = parts;
+    if (!(kind in PAGES) || (name ?? "") === "") {
+        return false;
+    }
+    return parts.length === 2
+        || (parts.length === LIST_PARTS && kind !== "cell" && LISTS.includes(list));
+}
 
 // Whether the agents daemon serves `place`, so a step to it is a watch of
 // its rows: the top, the lists, a thing's page, a lens and what a fold
@@ -59,7 +76,7 @@ function served(place) {
     }
     const [first, second] = parts;
     if (first in PAGES) {
-        return parts.length === 2;
+        return ofPage(parts);
     }
     if (first === "lens") {
         return parts.length >= 2 && parts.length <= LENS_LONGEST;
@@ -115,15 +132,16 @@ function oneOf(lent) {
     return Object.values(OURS_BY).some(by => lent?.[by.names] !== undefined);
 }
 
-// The thing a place is of: a page's own, and a lens's holder where that
-// is a network or a machine, with the rest it folds. "" for a place of the
-// whole, as `cells`, `networks/rest/group` or `lens/standing/moving`.
+// The thing a place is of: a page's own, with the lists it steps to, and
+// a lens's holder where that is a network or a machine, with the rest it
+// folds. "" for a place of the whole, as `cells`, `networks/rest/group`
+// or `lens/standing/moving`.
 function thingOf(place) {
     const parts = partsOf(place);
     const at = parts[0] === "lens" ? 1 : 0;
     const kind = parts[at];
     const name = parts[at + 1] ?? "";
-    return kind in PAGES && (at === 1 ? kind !== "cell" : parts.length === 2) && name !== ""
+    return kind in PAGES && (at === 1 ? kind !== "cell" : ofPage(parts)) && name !== ""
         ? `${kind}:${unpart(name)}` : "";
 }
 
