@@ -49,15 +49,17 @@ What the theme module gives a website, on every machine:
   not, a thing said twice in one window, a head past
   the window's first quarter, a row off the title's left edge, a cursor
   drawn as a band, a boxed control and a drawn word over another.
-  `seen.js` is run in the page before any of them: it holds the one
-  answer seven probes share, whether words are kept for a screen reader
-  alone, so none keeps a copy that drifts.
+  `seen.js` is run in the page before any of them: it holds what the
+  probes share, so none keeps a copy that drifts: whether words are kept
+  for a screen reader alone, which seven ask, and the Escape `gate.js`
+  and `help.js` press on a Keys list, with the browser's part of it.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
   page that draws itself again too, and to saying a list left to the
   browser stays just where a real Escape, sent through the browser,
-  leaves it up, as `gate-probe-finds-focus-come-back` does.
+  leaves it up, as `gate-probe-finds-focus-come-back` does; that holds
+  `seen.js`'s Escape, which `help.js` presses too.
 - `help-test.py` holds `help.js` to a page's keys taking no room, over a
   dialog or a popover card, and
   `gate.js` to asking no page for a key line, as

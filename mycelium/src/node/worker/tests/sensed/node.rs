@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::super::super::reads::STRICT_ENDS;
 use super::super::reads::{client_of, worker_machine as machine_saying};
 use super::super::{Client, said_starting};
 use super::worker_machine;
@@ -233,8 +234,10 @@ async fn a_place_whose_session_says_strict_since_is_ended_at_the_next_move() {
         .tray
         .found("cells", &[tern], now)
         .expect("a move of a cell is taken");
-    let why = "5e551011 runs in the strict fence, as its session has said since this \
-               connection opened, so it reads its own machine's cells alone";
+    let why = format!(
+        "5e551011 runs in the strict fence, as its session has said since this connection \
+         opened, so it reads its own machine's cells alone{STRICT_ENDS}"
+    );
     tokio::task::spawn_blocking(move || {
         assert_eq!(place.next(), json!({"Err": why}), "told why, not the move");
         assert!(place.hung_up(), "and hung up on");

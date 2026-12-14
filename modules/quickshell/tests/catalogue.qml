@@ -91,11 +91,27 @@ QtObject {
             + "the vocabulary gives it and by its name in small letters",
             [withdraw.verb, String(withdraw.name ?? "").toLowerCase()]
                 .map(verb => Catalogue.disruptive({ verb: verb })), [true, true]);
-        // Its author is told, which nothing puts back, so d and the line
-        // ask once before it: named for undo, `:u` took a review back at
-        // once (the same council).
-        expect("a review taken back is named by a command the language asks before",
-            commands()[withdraw.command]?.costly, true);
+        // Its author is told, which nothing puts back, so its command is
+        // one the language marks as reaching someone (`ends`), which no
+        // Return runs: the line is written instead, and that line asks
+        // once, as it does of a command that changes and is costly
+        // (CommandBinding.js's asking, held in tests/command-line.qml).
+        // Costly alone, Return on its row took the review back at once,
+        // the Return after a walk from outside had put the cursor there
+        // too (a later council, that day). d takes an ending act alone
+        // (Operators.js's endingOf), and this is none, so d passes it by.
+        const taking = commands()[withdraw.command] ?? {};
+        expect("a review taken back is named by a command no Return runs, whose line "
+            + "asks once before it: whether it ends, changes and is costly",
+            [taking.ends, taking.changes, taking.costly], [true, true, true]);
+        // Asked from outside it is held back, and the walk is told why and
+        // what works in its place, as a start's and a carry's are: the
+        // act's own lines read these words, and with none here they told
+        // the walk and the journal an empty line.
+        expect("a review taken back says why nothing outside takes it, and what does: "
+            + "whether each half of its words holds any",
+            String(withdraw.said?.outside ?? "").split(" \u00b7 ").concat([""]).slice(0, 2)
+                .map(half => half.length > 0), [true, true]);
         for (const verb of ["open", "set", "brighter", "louder", "mute", "go", "use", "pause"])
             expect(`${verb} is done at once`, Catalogue.disruptive({ verb: verb }), false);
         // What Return typed in insert never does: what words.json marks as
@@ -258,6 +274,10 @@ QtObject {
             ["a forget", { verb: "forget", command: "forget", act: "ending", run: does }],
             ["a window's Close It, by :close", { verb: "close", command: "close", run: does }],
             ["a reply", { verb: "reply", command: "reply", run: does }],
+            // As its row holds it: the vocabulary's verb, and the command
+            // its words give it.
+            ["a review taken back, by its words' command", { verb: withdraw.verb,
+                command: withdraw.command, run: does }],
             ["the session's Power Off", { verb: "off", command: "poweroff", run: does }],
             ["Join the Call in the Clipboard, by :meet", { verb: "join", command: "meet",
                 run: does }],

@@ -1465,10 +1465,11 @@ being answered; a node from before this
 says neither. A hold is judged once, on its connection's first line,
 and reads for as long as that connection stays and the file says what
 it said then: once a session there has said strict, whether or not its
-presence was taken, the connection's next read is refused, a kind it
-lists is unknown to it, and a watch it holds is sent each record as
-gone and no more. Every fence on a worker machine runs as the one worker
-account, so code a strict hold gets a fenced hold's program to run reads
+presence was taken, the connection's next read is refused, ending as
+a strict hold's refusal ends, a kind it lists is unknown to it, and a
+watch it holds is sent each record as gone and no more. Every fence on
+a worker machine runs as the one worker account, so code a strict hold
+gets a fenced hold's program to run reads
 as the fenced hold does. The node's log
 says which hold read and what it first asked, why one was refused, and
 that a session said strict, each at most once a minute, never what it

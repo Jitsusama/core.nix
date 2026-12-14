@@ -21,7 +21,7 @@ pub(super) struct PlayedSession {
     /// The presences its worker socket keeps, by connection.
     holdings: Holdings,
     /// The seat's own connection, held open as its pi holds it.
-    _seat: Client,
+    _session: Client,
 }
 
 impl std::ops::Deref for PlayedSession {
@@ -48,7 +48,7 @@ pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> P
     PlayedSession {
         room,
         holdings,
-        _seat: session,
+        _session: session,
     }
 }
 
@@ -661,9 +661,9 @@ async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_bes
         "an ask that says more is none: {said}"
     );
     // And it opens a connection, so nothing held through one asks it.
-    let seated = room.room.clone();
+    let door = room.room.clone();
     let said = tokio::task::spawn_blocking(move || {
-        let mut session = client_of(&seated);
+        let mut session = client_of(&door);
         // Another's, as the node keeps the seat's own as a session here.
         let present = session.ask(&json!({"Presence": {"presence": presence("02c3", "8WRKR2")}}));
         assert_eq!(present, json!({"Ok": "Present"}));

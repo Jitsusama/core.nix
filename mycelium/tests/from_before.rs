@@ -130,3 +130,33 @@ fn cells_drawn_of_this_machine_alone_for_a_node_from_before_say_who_to_tell() {
         "and it is told whose they are and who to tell, with no reason of the node's: {said}"
     );
 }
+
+// A socket named by `--socket` is asked whatever it is, and a worker
+// socket asked a run as a node's own socket takes one refuses it
+// whatever its node's age, in its parser's words. That is no node
+// from before: the command says what the socket is, then the
+// socket's reason, and ends on the one run a worker socket takes.
+#[test]
+fn a_run_a_named_worker_socket_refused_is_told_what_it_is_and_the_run_it_takes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("worker.sock");
+    let socket = socket.to_str().expect("its path is text");
+    let words = ["--socket", socket, "run", "--need", "cores=2", "--", "true"];
+    let ran = asked(dir.path(), &words);
+    let whole = format!(
+        "mycelium: the socket asked is a worker socket, and this run was asked of it as a \
+         node's own socket takes one, so it ran nowhere ({UNKNOWN}). A worker socket takes a \
+         run only from a session its node holds, asked with no socket named, of one machine \
+         by name and nothing more: `mycelium run --need machine=MACHINE -- COMMAND`\n"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        whole,
+        "wanted the refusal to say what the socket is and end on the run it takes"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(255),
+        "wanted it to end as a run that ran nowhere: {ran:?}"
+    );
+}

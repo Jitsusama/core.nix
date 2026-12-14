@@ -427,7 +427,10 @@ impl Inputs {
             Heard::Quests(answer) => return watched(&mut self.quests, &answer),
             Heard::Talks(answer) => return watched(&mut self.talks, &answer),
             Heard::Teams(answer) => return watched(&mut self.teams, &answer),
-            Heard::Networks(answer) => return watched(&mut self.networks, &answer),
+            Heard::Networks(answer) => {
+                self.networks_read = true;
+                return watched(&mut self.networks, &answer);
+            }
             Heard::Carries(answer) => return watched(&mut self.carries, &answer),
             Heard::Measured(told) => {
                 self.measured.hear(told, Instant::now());
@@ -1247,6 +1250,22 @@ mod tests {
              held; a step after a window that moved made ahead; his ask before a window \
              made ahead; the step after his ask ahead; one past his three seconds made and \
              not ahead; and the next held"
+        );
+    }
+
+    // A mycelium with no network answers its watch with none, which
+    // reads as nothing held: only that it answered tells that from a
+    // watch not yet heard (named.rs).
+    #[test]
+    fn the_networks_are_read_once_their_watch_answers_though_with_none() {
+        let paths = paths_in(Path::new("/nonexistent/agents-networks-read"));
+        let mut inputs = Inputs::default();
+        inputs.hear(Heard::Carries(json!({"records": []})), &paths);
+        assert!(!inputs.networks_read, "another watch's answer isn't theirs");
+        inputs.hear(Heard::Networks(json!({"records": []})), &paths);
+        assert!(
+            inputs.networks_read && inputs.networks.records().next().is_none(),
+            "an answer of no network is still an answer"
         );
     }
 

@@ -67,8 +67,9 @@ async fn asked_open(socket: PathBuf, asked: Request) -> (Client, Result<Response
 }
 
 /// Asks the node at `socket` for `asked`, a run or an act, and reads
-/// all it says, or why it won't run.
-async fn asked_through(socket: PathBuf, asked: Request) -> Result<Came, String> {
+/// all it says, or why it won't run. The one place a case reads a
+/// run's lines to their end, an act's and a plain run's alike.
+pub(super) async fn asked_through(socket: PathBuf, asked: Request) -> Result<Came, String> {
     let (mut client, answered) = asked_open(socket, asked).await;
     answered?;
     let read = tokio::task::spawn_blocking(move || {
@@ -87,7 +88,7 @@ async fn asked_through(socket: PathBuf, asked: Request) -> Result<Came, String> 
     });
     Ok(tokio::time::timeout(PATIENCE, read)
         .await
-        .expect("the act ends in time")
+        .expect("what was asked ends in time")
         .expect("its answer is read"))
 }
 

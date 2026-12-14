@@ -395,9 +395,9 @@ fn a_share_gives_a_machine_a_session_and_says_the_gift_as_it_stands() {
     let (line, said) = ran(&["--seat", "--scratch", "notes"]);
     assert_eq!(mark(), b"seat\n", "given a seat");
     assert_eq!(line["writing"], "seat", "and the answer says so: {line}");
-    let seated = format!("skiff is given a seat on {QUEST}, and whether it is a worker isn't");
+    let given = format!("skiff is given a seat on {QUEST}, and whether it is a worker isn't");
     assert!(
-        said.contains(&seated) && said.contains("would stay on this machine: \"notes\""),
+        said.contains(&given) && said.contains("would stay on this machine: \"notes\""),
         "and stderr what a seat is left without: {said}"
     );
     let (line, said) = ran(&[]);

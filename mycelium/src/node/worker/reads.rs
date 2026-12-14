@@ -570,7 +570,7 @@ async fn stood_in_turn<S: Store>(
 pub(super) fn strict_since(held: &str) -> Reply {
     Reply::Err(format!(
         "{held} runs in the strict fence, as its session has said since this connection \
-         opened, so it reads its own machine's cells alone"
+         opened, so it reads its own machine's cells alone{STRICT_ENDS}"
     ))
 }
 

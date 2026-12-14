@@ -614,7 +614,7 @@ fn a_session_with_no_node_socket_asks_its_run_of_the_worker_socket() {
         serde_json::json!({"Run": {"on": "tern", "command": ["echo", "hi"]}}),
         "the room and the command, and nothing else"
     );
-    no_seats_run_asks_the_nodes_own_socket(home.path(), &worker, &asked);
+    any_other_run_asks_the_nodes_own_socket(home.path(), &worker, &asked);
 }
 
 // Until 7 December 2026 `mycelium carry --itself` asked only
@@ -735,7 +735,7 @@ fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
 // session where the person works, told a worker socket too, is
 // answered as before while its node is away. Checked beside the
 // seat's own run, since it holds on the code from before one too.
-fn no_seats_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mutex<Vec<String>>) {
+fn any_other_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mutex<Vec<String>>) {
     for more in [
         &[][..],
         &["--need", "system=linux"],
