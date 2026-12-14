@@ -357,11 +357,12 @@ if [[ -n $MERGED ]]; then
       LC_ALL=C sort -z "$3.unsorted" > "$3" 2>> ../out/clone.log
   }
   # The paths the lists `$1` and `$2` share, into `$3`, counted in
-  # `shared` and the first of them said in `such`.
+  # `shared` and the first of them said in `such`, on one line: a
+  # name is the tree's to choose, and its newline would open a line.
   alike() {
     LC_ALL=C comm -z -12 "$1" "$2" > "$3" 2>> ../out/clone.log || return
     shared=$(tr -cd '\0' < "$3" | wc -c) || return
-    such=$(head -z -n 1 "$3" | tr -d '\0' | plain | cut -c1-160)
+    such=$(head -z -n 1 "$3" | tr -d '\0' | tr '\n\t' '  ' | plain | cut -c1-160)
   }
   unread() {
     say "stopped: what origin's main $main and the head each moved of the package couldn't be read, out/clone.log may say why, so nothing was weighed"
