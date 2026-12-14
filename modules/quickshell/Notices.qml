@@ -145,7 +145,7 @@ Singleton {
             id: notice.id, at: notice.at, app: notice.app, entry: notice.entry,
             summary: notice.summary, body: card.words.plain,
             urgency: notice.urgency, category: notice.category, low: notice.low,
-            urgent: notice.urgent, held: notice.held, missed: notice.missed,
+            urgent: notice.urgent, held: notice.held, missed: notice.missed, level: notice.level,
             read: notice.read, readHow: notice.readHow, readAt: notice.readAt,
             withdrawn: notice.withdrawn, waits: notice.waits, transient: notice.transient,
             chimes: notice.chimes ?? false, alarms: notice.alarms ?? false,

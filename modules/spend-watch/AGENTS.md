@@ -228,7 +228,9 @@ feed speaks.
   lines that didn't read: one that's no sample, one stamped over five
   minutes ahead of the clock, and one longer than the eight megabytes
   a pass takes, each passed over and counted as the file stands, so
-  the count goes with a file emptied or gone. Only a plain file is
+  the count goes with a file emptied or gone. The history keeps that
+  count under the key `rent_unread`: a count of lines, and no mark of
+  rent unread. Only a plain file is
   read: the path is opened without waiting and what was opened is
   asked what it is, since a pipe there would wait for its writer and
   stop the watch; a terminal there isn't made the watch's own. The five
@@ -272,15 +274,22 @@ feed speaks.
   left out where rent is read: with it every figure is nothing known,
   `hours` is empty, no sample is seen and `notes` says why, where
   rent before a first sample has the same empty `seen` and null `rate`
-  over zeros that are counted. A reader takes empty `hours` as rent
-  unread too, whatever the mark says: rent that is read always says
-  twenty, and a watch built just before the mark wrote unread rent
-  with none. No `rent` at all is an account that rents nothing, with
-  three exceptions a reader holds itself: a watch built before either
-  writes none on hold, so the held row is rent unread too; until a
-  pass of this run has written, the last run's `rent` or lack of it
+  over zeros that are counted. A reader must take empty `hours` as
+  rent unread too, whatever the mark says: rent that is read always
+  says twenty hours, and a watch built after unread rent was first
+  written and before the mark writes unread rent without the mark.
+  The one reader in this repository, the agents daemon's, reads the
+  machines alone and so holds neither; the rent places' reader, in no
+  tree here yet, is the one that must. No `rent` at all is an account
+  that rents nothing, with three exceptions a reader holds itself: a
+  watch built before unread rent was written at all writes none on
+  hold, so the held row is rent unread too; until a pass or a hold's
+  turn of this run has written, the last run's `rent` or lack of it
   stands, as it does after a pass that fails before it sums; and
-  `show collection` says none. Rent
+  `show collection` says none. A reader's one handle on rent gone
+  stale is the status's heartbeat, which goes on for eleven minutes
+  past the last pass that worked, so rent may stand that long
+  unrenewed under a heartbeat that is current. Rent
   joins no budget, cap, forecast or
   finding. The agents daemon reads `rent` from the collection for a
   machine's page. `src/rent.rs` prices a span,

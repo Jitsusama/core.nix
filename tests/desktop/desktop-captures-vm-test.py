@@ -502,6 +502,7 @@ def test_capture_records_the_window_and_says_why_when_niri_cant_share_it(
         desktop.machine.wait_until_succeeds(
             desktop.notice_kept(
                 '(.summary | startswith("The window could not")) and (.body | startswith("niri"))'
+                ' and .category == "device.error" and .missed'
             ),
             timeout=timedelta(seconds=10),
         )

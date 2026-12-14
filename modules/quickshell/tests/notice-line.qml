@@ -83,6 +83,16 @@ QtObject {
         Expect.same("a notice stays as long as its sender asked", Line.lasts(8000, 0), 8000);
         Expect.same("or five seconds", Line.lasts(0, 0), 5000);
         Expect.same("or ten with something to do", Line.lasts(-1, 2), 10000);
+        // Past two resting the oldest goes, never a critical one unread
+        // or a piece's own, neither of which counts toward the two.
+        const resting = [
+            { id: 1, at: 10, critical: true, read: false }, { id: 2, at: 20, arrival: true },
+            { id: 3, at: 30, critical: true, read: true }, { id: 4, at: 50 }, { id: 5, at: 40 }
+        ];
+        Expect.same("past the most resting the oldest closes, but for one unread and critical",
+            [Line.spared(resting, 2), Line.spared(resting, 3), Line.spared([], 2),
+                Line.spared(resting, 1)],
+            [[3], [], [], [3, 5]]);
         Expect.same("an artist's name reads as written", Line.escaped("Simon & <Garfunkel>"),
             "Simon &amp; &lt;Garfunkel&gt;");
 

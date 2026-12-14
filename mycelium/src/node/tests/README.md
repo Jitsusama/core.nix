@@ -765,8 +765,8 @@ areas sharing one would hide one from a reader:
   set back, nothing held where the wait would end past the last
   time a timestamp holds.
 - `carry_failed.rs`: what a node does of a carry it carried on that
-  failed. `carry_failed/both.rs` holds a carry of two sessions, each
-  started again and its orderer told of both at once, and
+  failed. `carry_failed/both.rs` holds a carry of two sessions three
+  ways (both brought back, neither gone, neither brought back), and
   `carry_failed/begun.rs` lays the node its cases begin on.
   It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for

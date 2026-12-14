@@ -2,7 +2,8 @@
 //! worker: how long it waits for that one's end, and what becomes of
 //! it past that.
 
-use crate::link::{End, kept_standing};
+use crate::link::presence::heard::ended::{ENDS_AFTER, PRESENTS_WITHIN};
+use crate::link::{End, LOOK_EVERY, kept_standing};
 use crate::store;
 use crate::store::Store;
 use serde_json::Value;
@@ -10,14 +11,23 @@ use std::time::Duration;
 
 /// How long a worker's presence of a session that stands through
 /// another worker waits for that one's end, as a session carried from
-/// one to the other does ([`End::moving`]): as long as an end is
-/// held and as long again and a few looks more, counted from its
-/// first word, since this link can't see when the other worker's
-/// link began to hold that end. So a session that comes up on the
-/// second worker up to 24 s before the first says it ended is kept.
-/// Past it the one that stands is no end being held, and the presence
-/// is let go as it was before any waited.
-pub(in crate::link) const MOVES_WITHIN: Duration = Duration::from_secs(45);
+/// one to the other does ([`End::moving`]), counted from its first
+/// word, since this link can't see when the other worker's link
+/// began to hold that end. It sums three spans and two looks, 106 s
+/// in all: the 24 s the second worker's word may come before the
+/// first says the session ended; the 20 s that end, said, is then
+/// held ([`ENDS_AFTER`]); the 60 s it is held again where the
+/// first worker's link is made anew inside those and its Have
+/// leaves the session unnamed ([`PRESENTS_WITHIN`]); a look for
+/// the first worker's link to carry that end out, and one for this
+/// link to find it gone. A record held longer from the word
+/// outlasts it, as one whose link's Have comes more than 44 s
+/// after the word, or whose link is made anew a second time: the
+/// presence is let go, said once, and the session is kept through
+/// this worker only by a presence said once that record has gone.
+pub(in crate::link) const MOVES_WITHIN: Duration = Duration::from_secs(
+    24 + ENDS_AFTER.as_secs() + PRESENTS_WITHIN.as_secs() + LOOK_EVERY.as_secs() * 2,
+);
 
 /// The most sessions whose words wait so, or waited their time out,
 /// that a link remembers at once.

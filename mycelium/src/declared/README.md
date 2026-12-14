@@ -20,7 +20,10 @@ What `../declared.rs` keeps apart from itself for its length:
   one a judge in a node's own process asks.
 - `surfaces.rs`: what a node proves a surface by, the one program
   whose word of a surface is taken and the unit it runs in, read
-  by itself.
+  by itself, each a name of 255 bytes at most that a log line says
+  whole. Where the program is a link, its word is that program's
+  only while the system alone may write the link, which nothing
+  here checks.
 - `trees.rs`: how a machine's starts cut trees of their own, the
   programs it names for that, each read by itself beside the cut.
 - `tests/`: cases of its own, each in a file of its own.

@@ -35,6 +35,26 @@ pub(in crate::link) fn bare_start() -> Start {
     }
 }
 
+/// How kestrel's end starts on a link skiff dialled, apart from
+/// kestrel's node on `node`, as SSH starts it.
+pub(in crate::link) fn dialled_starting(dir: &std::path::Path, node: PathBuf) -> Starting {
+    Starting {
+        guarded: Guarded::of(&[]).into(),
+        node,
+        held: dir.join("held"),
+        asking: Some(Asking::Dialled),
+        steers: dir.join("steer"),
+        parked: dir.join("parked"),
+        health: None,
+        sources: None,
+        measure: None,
+        lender: None,
+        gates: None,
+        relays: false,
+        shown: None,
+    }
+}
+
 /// Lays the record that tern made the machine kept in `kept`, as
 /// a machine's making does.
 pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {

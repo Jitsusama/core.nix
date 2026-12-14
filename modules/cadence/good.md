@@ -241,6 +241,19 @@ holding a space, as one broken across two lines does, is counted too.
   over and for what work, so a session left out of the rule isn't out of sight, nor a name
   left in after its work ended.
 
+## The Named Work Read
+
+- Measures: `landings-named-work-unread`
+- Target: 0 hours whose file of named work couldn't be read: told of no path, or of a file
+  gone, torn, or holding anything but each session's address and the words for its work.
+  Shown each hour told of a file. Such an hour leaves the landings rule unjudged, and an
+  unjudged line asks nobody, so this line asks cadence's keeper; the hour's journal says the
+  path and what went wrong. It comes back in the hour the file reads again.
+- Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
+  work with."
+- Over costs him: no session is steered off a run of changes that give him nothing, since
+  the hour can't tell work he asked for from churn, until the file reads again.
+
 ## Council Rounds per Merge
 
 - Measures: `rounds-per-merge`
