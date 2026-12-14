@@ -557,7 +557,9 @@ impl<'a> Page<'_, 'a> {
     }
 
     /// Its machine, a step in to that machine's own page, which says how
-    /// the machine stands.
+    /// the machine stands. Its name is said at the row's right, as every
+    /// other part of the page says its value: a note is drawn on the
+    /// chosen row alone, so said there the row said nothing at rest.
     fn machine(&self) -> Vec<Value> {
         let words = self.words();
         let name = self.session().machine();
@@ -571,8 +573,7 @@ impl<'a> Page<'_, 'a> {
             "name": words.names.word("machine"),
             "depth": 0,
             "thing": format!("machine:{name}"),
-            "note": [{"said": name}],
-            "side": [],
+            "side": [{"said": name, "keep": 1}],
             "glyph": words.part_glyphs.word("machines"),
             "hue": "machine",
             "acts": [cells_place::step(&ready::named(&["machine", name])),

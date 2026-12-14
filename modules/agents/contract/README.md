@@ -568,8 +568,9 @@ On a cell's page as the daemon makes it today:
   of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
   "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
   every one as each list is bound and has no headline.
-- Machine names its machine and steps in to it; what the machine says
-  beside it comes with the place Machines.
+- Machine names its machine at its right, as every part says its value,
+  and steps in to it; it has no note, which is drawn on the chosen row
+  alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
