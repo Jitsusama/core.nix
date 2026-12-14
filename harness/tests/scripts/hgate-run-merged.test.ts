@@ -206,6 +206,22 @@ describe(
 			);
 		});
 
+		it("lays its line in no folder a link at the line's name points at", async () => {
+			const on = await ruled({
+				"scripts/merged-rules.sh":
+					'#!/bin/sh\nmkdir "$FAKE_RULES"\nln -s "$FAKE_RULES" "../out/merged-$(git rev-parse HEAD^2 | cut -c1-8).log"\necho "merged-rules: passed: the stand-in\'s"\nexit 0\n',
+			});
+			const { head, main, tree } = await parted(on);
+
+			const { code } = await weighed(on, head);
+
+			expect(code).toBe(0);
+			expect(readdirSync(lay(on))).toEqual([]);
+			expect(line(on, head)).toBe(
+				`head ${head} main ${main} merged ${tree}\nrules ${await rules(on, main)}\nrc=0\n`,
+			);
+		});
+
 		it("ends as the rules did where they fail, and leaves no line", async () => {
 			const on = await ruled();
 			const { head } = await parted(on, { ends: "3\n" });
