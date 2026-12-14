@@ -37,7 +37,11 @@ use serde_json::{Value, json};
 /// session that lives, or none where it has nothing to say of that
 /// (`pass::left_for_sessions`): the log says so only as the count
 /// changes, so passes that left three and passes that left none read
-/// alike there until the next line.
+/// alike there until the next line. And what it gave way to
+/// (`gave_way`), where it ended for another disk grown short of room,
+/// a thaw or a writers' hold, by the disk, the writer or the file,
+/// and null where it ended for none: a `stopped` end said nothing of
+/// which, and how often a pass is cut so is counted from these rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Passed {
     pub at: f64,
@@ -58,6 +62,7 @@ pub struct Passed {
     pub survey_read: Option<u64>,
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
+    pub gave_way: Option<String>,
 }
 
 /// What a pass's row says that neither its report nor its seconds do:
@@ -74,6 +79,7 @@ pub struct Beside {
     pub survey_read: Option<u64>,
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
+    pub gave_way: Option<String>,
 }
 
 impl Passed {
@@ -101,6 +107,7 @@ impl Passed {
             survey_read: beside.survey_read,
             whole_read: beside.whole_read,
             left_for_sessions: beside.left_for_sessions,
+            gave_way: beside.gave_way,
         }
     }
 
@@ -121,6 +128,7 @@ impl Passed {
             "why": self.why, "offered": self.offered, "judged": self.judged, "due": self.due,
             "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
             "whole_read": self.whole_read, "left_for_sessions": left,
+            "gave_way": self.gave_way,
         })
     }
 }

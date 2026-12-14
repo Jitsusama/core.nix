@@ -113,6 +113,29 @@ fn a_pass_stopped_between_two_takes_says_what_its_batch_took_unmeasured() {
     );
 }
 
+// A rest in a batch's last take may find what the pass gives way to,
+// and nothing asked again before the measure, which waits out the
+// filesystem's commit on a pass that can wait: up to 90 seconds more
+// for whatever the pass gave way to.
+#[test]
+fn a_pass_stopped_as_its_batch_ends_settles_nothing_first() {
+    let mut disk = FakeDisk::new(50 * GIB);
+    // Three seconds a take ends a batch of five seconds at its second.
+    disk.each = 3.0;
+    disk.settling = 30.0;
+    let report = upkeep(disk, Some(2));
+    assert_eq!(
+        report.end,
+        End::Stopped,
+        "a stop as a batch ended didn't end the pass"
+    );
+    assert_eq!(
+        (report.freed, report.unmeasured, report.settles),
+        (0, 2 * GIB, 0),
+        "a pass stopped as its batch ended settled the batch first"
+    );
+}
+
 // A pass's row is made from its report and its seconds in one place,
 // which the guard hands both: each figure of the two is said under its
 // own name, so none is said as another.
@@ -155,6 +178,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         survey_read: None,
         whole_read: None,
         left_for_sessions: None,
+        gave_way: Some("/other grown short of room".to_owned()),
     };
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("journal.jsonl");
@@ -192,5 +216,10 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         (row["band"].as_str(), row["end"].as_str()),
         (Some("filling"), Some("stopped")),
         "a pass's row said other than its report's band and the end it was handed: {row}"
+    );
+    assert_eq!(
+        row["gave_way"].as_str(),
+        Some("/other grown short of room"),
+        "a pass's row didn't say what the pass gave way to: {row}"
     );
 }

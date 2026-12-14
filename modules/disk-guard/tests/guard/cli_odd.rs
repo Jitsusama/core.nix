@@ -606,3 +606,32 @@ fn a_pass_s_row_cut_by_a_terminal_still_says_what_it_never_measured() {
         );
     }
 }
+
+// A pass that gave way ended `stopped`, as one the guard's own stop cut
+// does, and the journal's row told neither from the other: it says
+// what the pass gave way to after how it ended. One that ended for
+// none, and a row from before passes said so, read as they did.
+#[test]
+fn a_pass_s_row_says_what_the_pass_gave_way_to() {
+    let stopped = r#""band":"healthy","freed":0,"seconds":7.0,"why":"upkeep","end":"stopped""#;
+    let (ends, said) = rows_of_passes(
+        stopped,
+        &[
+            "",
+            r#","gave_way":null"#,
+            r#","gave_way":"/other grown short of room""#,
+        ],
+        &["stopped"],
+        Room::Unbounded,
+    );
+    assert_eq!(
+        ends,
+        [
+            "stopped in 7 s",
+            "stopped in 7 s",
+            "stopped, giving way to /other grown short of room in 7 s"
+        ],
+        "a row from before, one of a pass that gave way to nothing and one of a pass that \
+         gave way read otherwise: {said}"
+    );
+}

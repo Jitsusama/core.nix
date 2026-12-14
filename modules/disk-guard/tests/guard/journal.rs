@@ -59,6 +59,7 @@ fn passed(left_for_sessions: Option<SessionKept>) -> Line {
         survey_read: Some(1 << 30),
         whole_read: Some(3 << 30),
         left_for_sessions,
+        gave_way: None,
     })
 }
 
