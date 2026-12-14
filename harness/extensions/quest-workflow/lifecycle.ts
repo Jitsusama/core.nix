@@ -252,7 +252,7 @@ const unfocusedOnPurpose = new WeakMap<QuestState, true>();
 
 /**
  * Record whether the focused plan was put down on purpose. Set by
- * `unfocus`; cleared by `focus` and by loading a quest.
+ * `unfocus`, cleared by `focus` and `load`; a start sets it as its log says.
  */
 export function setUnfocusedOnPurpose(state: QuestState, on: boolean): void {
 	if (on) unfocusedOnPurpose.set(state, true);
@@ -327,9 +327,9 @@ export function autoFocusSaid(focus: AutoFocus): string | undefined {
  * entry: the tool_result hook fires on every tool, `restore` reads only
  * the latest entry, and a long session used to gather dozens alike.
  *
- * The comparison is against an in-memory key on QuestState where one is
- * set, and against one `getLastEntry` read where it isn't, as in a
- * fresh session; `persist` alone writes the key, once it has appended.
+ * The comparison is against a key kept on QuestState where one is set,
+ * else one `getLastEntry` read, as in a fresh session; `persist` sets it
+ * as it appends or finds the log's last entry the same; a start clears it.
  *
  * Wired centrally from the tool_result hook in the extension entry
  * point, mirroring the pr-workflow pattern.
@@ -504,11 +504,10 @@ function refocus(
 			unfocusDocument(state);
 		}
 	}
-	if (saved.unfocused && !state.documentPath) {
-		setUnfocusedOnPurpose(state, true);
-	} else {
-		autoFocusPlan(state);
-	}
+	// The mark is the log's: an earlier conversation's is not this one's.
+	const down = Boolean(saved.unfocused) && !state.documentPath;
+	setUnfocusedOnPurpose(state, down);
+	if (!down) autoFocusPlan(state);
 }
 
 /** How the startup resolver chose the quest to load. */
@@ -524,7 +523,8 @@ export interface StartupResolution {
  *    an env var, and that intent must beat this session's persisted
  *    history, so a spawned tab that resumes a session lands on the
  *    quest it was opened for rather than the one that session last
- *    held.
+ *    held. Where the two are one quest, as for a session begun again
+ *    or a spawn that reopens one, the log's focus stands as in 2.
  * 2. Persisted session history next. A /reload reuses the same
  *    session, so the last loaded quest and focused document are
  *    exactly the right thing to restore. A log that never said falls
@@ -566,6 +566,7 @@ export function resolveStartup(
 	if (startsOn) {
 		// A session begun again is handed its spawn's quest once more, and
 		// its log's focus is still its own where that is the quest it had.
+		// logOf first: a context with no log has no entries to ask for.
 		const had = logOf(ctx).length
 			? getLastEntry<PersistedState>(ctx, SESSION_KEY)
 			: undefined;
