@@ -73,65 +73,111 @@ QtObject {
 
     // The words for what a post made in his name went on, as its record
     // says it: a phrase of its own for each word a record has held, saying
-    // that word whole and, where the bare word stands for a second ground,
-    // that ground too, so one dropped, copied over its neighbour or put
-    // back as it read before fails here. Held by the word's letters alone,
-    // the phrase for a typed word and the one for a word that can't be
-    // shown passed swapped (a council, 2026-12-14).
+    // that word and a piece of each ground the bare word stands for, each
+    // whole, so a ground dropped, a phrase copied over its neighbour or
+    // one put back as it read before fails here. Held by one word and one
+    // piece each, a typed word's phrase passed with its weaker ground cut
+    // off, and a list's with the change being his gone (a council,
+    // 2026-12-14). What is held is those pieces, not the sentence: a
+    // phrase reworded around them passes.
     //
-    // The five are the record's history, tied to no writer here: the
-    // harness's record gives list, line and start today, own is a word it
-    // is to give, and word is what an older road wrote, which nothing
-    // prunes. A sixth reads as unknown, which is the way it's meant to
-    // fail. A start folds one he asked and one a cell vouched for, since
-    // the landing a reader gets keeps the bare word.
+    // The five are the record's history: the harness's gate writes own,
+    // list, line and start today (harness/lib/core/review/posting/
+    // posted.ts), and word is what an older road wrote, which nothing
+    // prunes. A list is also what it writes where nothing was kept. A
+    // sixth reads as unknown, which is the way it's meant to fail, and a
+    // phrase added for one fails here until this case holds it. A start
+    // folds one he asked and one a cell vouched for, since the landing a
+    // session says keeps the bare word alone (its sayPosted, in
+    // harness/extensions/review-integration/tools/posted-said.ts).
     //
-    // Nothing in the launcher reads them yet. What reads them picks among
+    // Nothing in the launcher reads them. What reads them, the agents
+    // daemon serving the word (modules/agents/src/posted.rs), picks among
     // the five by a list of its own, never by a key made of the record's
-    // word, and cleans the word it quotes as Landed.named cleans a name,
-    // since a quote mark in it would end the quotation early.
+    // word, and takes every double quote mark and brace out of a word it
+    // quotes, since one would end the quotation early and the other
+    // stand as a place to fill.
     function posts(failures) {
         const said = launchersWords();
         const phrase = key => String(said[key] ?? "");
         const keyOf = word => `posted${word[0].toUpperCase()}${word.slice(1)}`;
-        const grounds = [["own", ""], ["list", "no reason kept"], ["line", "came from"],
-            ["start", "cell"], ["word", ""]];
-        for (const [word, also] of grounds) {
+        // Whether a phrase says a piece whole: a letter, a figure or a
+        // hyphen at either end makes it part of another word.
+        const whole = (found, piece) =>
+            new RegExp(`(^|[^\\w-])${piece}($|[^\\w-])`).test(found);
+        const grounds = {
+            own: ["your own"],
+            list: ["yours", "posting list", "no reason kept"],
+            line: ["taken as yours", "came from"],
+            start: ["node says", "asked for", "cell"],
+            word: ["type", "started on"]
+        };
+        const words = Object.keys(grounds);
+        for (const word of words) {
             const found = phrase(keyOf(word));
-            if (found === "")
+            if (found === "") {
                 failures.push(`a word a post's record says has no phrase: ${keyOf(word)}`);
-            else if (!new RegExp(`\\b${word}\\b`).test(found) || !found.includes(also)
-                || found.includes("{"))
-                failures.push(`${keyOf(word)} says "${word}" whole, "${also}" beside it, and has`
-                    + ` no place to fill: "${found}"`);
+                continue;
+            }
+            for (const piece of [word].concat(grounds[word])) {
+                if (!whole(found, piece))
+                    failures.push(`${keyOf(word)} doesn't say "${piece}" whole: "${found}"`);
+            }
+            if (found.includes("{"))
+                failures.push(`${keyOf(word)} has a place to fill: "${found}"`);
         }
-        const keys = grounds.map(([word]) => keyOf(word))
-            .concat(["postedUnknown", "postedUnshown"]);
-        const twice = keys.filter((key, at) =>
-            keys.findIndex(other => phrase(other) === phrase(key)) !== at);
-        if (twice.length > 0)
-            failures.push(`each of a post's phrases is its own: ${twice} say what another does`);
-        // A word with no phrase is quoted last and once, after words of the
-        // launcher's own, and one that can't be shown opens with those same
-        // words and has no place to fill: cut to the bare quoted word, the
-        // record's text stood alone as the reason and the case passed.
+        const keys = words.map(keyOf).concat(["postedUnknown", "postedUnshown"]);
+        // The vocabulary holds these seven and no other, so a phrase added
+        // for a sixth word is held here or fails.
+        const kept = Object.keys(said).filter(key => key.startsWith("posted")).sort();
+        if (JSON.stringify(kept) !== JSON.stringify(keys.slice().sort()))
+            failures.push(`a post's phrases are the seven this case holds: ${kept}`);
+        // None holds another, whole or with words added: a neighbour's
+        // phrase with one word more passed as its own.
+        for (const key of keys) {
+            const holds = keys.filter(other => other !== key && phrase(other) !== ""
+                && phrase(key).includes(phrase(other)));
+            if (holds.length > 0)
+                failures.push(`each of a post's phrases is its own: ${key} holds ${holds}`);
+        }
+        // A word with no phrase is quoted last and once, after words that
+        // say the launcher has none, and one that can't be shown opens with
+        // those same words and then says so, with no place to fill. Neither
+        // names one of the five, since every word the launcher doesn't
+        // know reads by them: cut to the bare quoted word, the record's
+        // text stood alone as the reason, and reworded to a known ground,
+        // a forged word read as that ground, and each case passed.
         const unknown = phrase("postedUnknown");
         const lead = unknown.endsWith("\"{word}\"")
-            ? unknown.slice(0, -8).replace(/[:\s]+$/, "") : "";
-        if (lead === "" || unknown.indexOf("{") !== unknown.lastIndexOf("{"))
+            ? unknown.slice(0, -8).replace(/[^\w]+$/, "") : "";
+        const quoted = lead !== "" && unknown.indexOf("{") === unknown.lastIndexOf("{");
+        const sound = quoted && whole(lead, "no words");
+        if (!quoted)
             failures.push("a record's word with no phrase is quoted last, and once, after the"
                 + ` launcher's own words: "${unknown}"`);
+        else if (!sound)
+            failures.push(`a record's word with no phrase is said to have none: "${unknown}"`);
         const unshown = phrase("postedUnshown");
-        if (lead === "" || !unshown.startsWith(lead) || unshown.includes("{"))
-            failures.push("a word that can't be shown opens as an unknown one does, with no"
-                + ` place to fill: "${unshown}"`);
+        // Held against the unknown phrase's opening, so only where that
+        // phrase is sound: its own fault is said once, above.
+        if (sound && (!unshown.startsWith(lead) || unshown.length === lead.length))
+            failures.push("a word that can't be shown opens as an unknown one does, and says"
+                + ` more: "${unshown}"`);
+        if (!whole(unshown, "couldn't show") || unshown.includes("{"))
+            failures.push("a word that can't be shown is said so, with no place to fill:"
+                + ` "${unshown}"`);
+        for (const [key, text] of [["postedUnknown", lead], ["postedUnshown", unshown]]) {
+            const named = words.filter(word => whole(text, word));
+            if (named.length > 0)
+                failures.push(`${key} names a word a record says, ${named}: "${text}"`);
+        }
         // The reason's name says it is the record's, which is all that
-        // marks a known word as a claim: any name passed, the one that
-        // read as where the post landed among them.
+        // marks a known word as a claim, so it is held whole: any name
+        // with Recorded in it passed, one reading as a place among them.
         const things = Beside.json(Qt.resolvedUrl("words.json")).things;
         const nameOf = id => String(things.find(thing => thing.id === id)?.name ?? "");
-        if (!nameOf("agents:posted-on").includes("Recorded"))
-            failures.push("a post's reason is named as the record's: "
+        if (nameOf("agents:posted-on") !== "Recorded Reason")
+            failures.push("a post's reason is named as the record's reason: "
                 + `"${nameOf("agents:posted-on")}"`);
         if (nameOf("agents:posted-count") === "")
             failures.push("the count a post's drawer leads with has a name: it has none");
