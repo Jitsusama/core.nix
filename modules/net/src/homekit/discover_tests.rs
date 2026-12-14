@@ -17,7 +17,7 @@ use test_pace::Timed;
 
 use super::{
     AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, TXT_ROUNDS, ask, gather,
-    question, read_name,
+    question, read_name, read_until,
 };
 
 /// The accessory's address in these cases.
@@ -760,5 +760,22 @@ fn a_name_is_read_as_written_up_to_dnss_255_bytes() {
         read_name(&long(62), 0),
         None,
         "a name of 256 bytes was read"
+    );
+}
+
+#[test]
+fn a_read_woken_short_of_its_round_waits_out_the_rest() {
+    // A socket that never waits stands for a kernel waking every read at
+    // once: each gives `WouldBlock`, which is waited past, not taken for
+    // the round's end.
+    let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a socket of ours binds");
+    socket
+        .set_nonblocking(true)
+        .expect("a socket of ours stops waiting");
+    let until = Instant::now() + Duration::from_millis(50);
+    let read = read_until(&socket, &mut [0; 64], until);
+    assert!(
+        matches!(read, Ok(None)) && Instant::now() >= until,
+        "a read woken short ended its round early, or heard something: {read:?}"
     );
 }
