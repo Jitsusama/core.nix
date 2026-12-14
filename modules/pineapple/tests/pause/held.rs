@@ -28,7 +28,7 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     assert!(
         first.len() == 3
             && first[0] == gave(C1, "mac", Gift::Stop)
-            && first[1].machine.is_empty()
+            && first[1].unnoted
             && first[1].failed.is_some()
             && first[2] == gave(C2, "mac", Gift::Stop),
         "the Mac takes the first stop, what it holds can't be noted, and the next stop \
@@ -48,7 +48,7 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
         assert!(
             runs_on_mac(&here) == asked
                 && later.len() == 1
-                && later[0].machine.is_empty()
+                && later[0].unnoted
                 && later[0].failed.is_some(),
             "the Mac took both, so neither is given again at {at} ms while the first's note \
              can't be written, which is tried again: {later:?}"
@@ -116,7 +116,7 @@ fn a_resume_given_while_the_note_cant_be_written_is_given_once() {
         assert!(
             runs_on_mac(&here) == asked
                 && later.len() == 1
-                && later[0].machine.is_empty()
+                && later[0].unnoted
                 && later[0].failed.is_some(),
             "memory holds that it took the resume too, so it isn't given again at {at} ms \
              while the note can't be written: {later:?}"
@@ -223,15 +223,12 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
     assert!(
         ended.len() == 2
             && ended[0] == gave(C1, "mac", Gift::Removal)
-            && ended[1].machine.is_empty()
+            && ended[1].unnoted
             && ended[1].failed.is_some(),
         "the Mac takes the end, and its note can't be forgotten: {ended:?}"
     );
     assert!(
-        later_asked == asked
-            && later.len() == 1
-            && later[0].machine.is_empty()
-            && later[0].failed.is_some(),
+        later_asked == asked && later.len() == 1 && later[0].unnoted && later[0].failed.is_some(),
         "memory holds that no machine is left, so the Mac isn't given the end again while \
          the note stands, which is tried again: {later:?}"
     );
@@ -264,9 +261,7 @@ fn an_end_that_cant_be_noted_isnt_given_again_while_it_cant_be() {
     let (ended, _) = carrier.carry(&named, &state, "here", 10, &mut here);
     assert!(
         ended.contains(&gave(C1, "mac", Gift::Removal))
-            && ended
-                .iter()
-                .any(|one| one.machine.is_empty() && one.failed.is_some()),
+            && ended.iter().any(|one| one.unnoted && one.failed.is_some()),
         "the Mac takes the end, and what is left can't be noted: {ended:?}"
     );
     let asked = runs_on_mac(&here);

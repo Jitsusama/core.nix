@@ -215,7 +215,7 @@ async fn a_machines_node_lends_a_machine_beside_it_of_its_hand_when_a_links_end_
 // Only a link's end says which room it speaks for: a session in a room
 // could otherwise name any sibling and spend the hand under its name.
 #[tokio::test]
-async fn a_machines_node_lends_no_room_beside_it_for_an_asker_that_is_no_links_end() {
+async fn a_machines_node_lends_no_worker_machine_beside_it_for_an_asker_that_is_no_links_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), FENCED, 4);
 
@@ -550,7 +550,7 @@ async fn a_machine_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budg
 // file's lender this, so it is pinned by the node's word, whatever
 // lender that node was given.
 #[tokio::test]
-async fn a_lend_files_lender_asked_for_a_room_beside_its_machine_lends_it_nothing() {
+async fn a_lend_files_lender_asked_for_a_worker_machine_beside_its_machine_lends_it_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     let names_tern = json!({

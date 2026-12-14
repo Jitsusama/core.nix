@@ -1,10 +1,11 @@
 //! The daemon following a stand-in node: a to-do a session on another
 //! machine says in its presence told the shell beside the folder's,
 //! worded as one, its signal judged as this machine gives it, its check
-//! left to its session, Joel's word on it kept as on any, a key the
-//! folder says left the folder's, each gone once its session says it no
-//! more, and what is found of one in no file and never standing for a
-//! to-do of the folder's that takes its key.
+//! left to its session, Joel's word on it kept by the daemon alone, a
+//! key the folder says left the folder's, each gone once its session
+//! says it no more, and what is found of one and his word on one in no
+//! file and never standing for a to-do of the folder's that takes its
+//! key, an act on the far one he was shown refused once it has.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,24 +25,44 @@ mod watching;
 use started::{begun, command, written};
 use watching::{take, told};
 
-/// A stand-in node at `socket`: whatever is sent it, the sessions whole,
-/// it says to the one watch opened on it, as a node answers a watch of
-/// its sessions; a watch of any other kind it refuses, as a node does one
-/// it keeps no records of. It ends with its sender.
+/// A stand-in node at `socket`, taking the two watches the daemon opens
+/// on it, whichever comes first. To the watch of the realm's machines,
+/// asked when a name moves, it says two whole, the one here named
+/// laptop; whatever is sent it, the sessions whole, it says to the watch
+/// of its sessions; a watch of any other kind it refuses, as a node does
+/// one it keeps no records of. It ends with its sender, and both watches
+/// with it.
 fn node(socket: &Path) -> Sender<Value> {
     let listener = UnixListener::bind(socket).expect("the stand-in node's socket is bound");
     let (says, said) = mpsc::channel::<Value>();
     thread::spawn(move || {
-        let (mut watch, _) = listener.accept().expect("the daemon opens its watch");
-        let asked = BufReader::new(watch.try_clone().expect("the watch is read too"));
-        let asks = asked.lines().map_while(Result::ok);
-        let mut asks = asks.filter_map(|line| serde_json::from_str::<Value>(&line).ok());
-        let wanted = asks.find(|ask| ask["ask"] == "watch");
-        if wanted.is_none_or(|watch| watch["kind"] != "session") {
-            let refused = json!({"id": 2, "error": {"code": "unknown-kind", "message": ""}});
-            writeln!(watch, "{refused}").expect("the watch is told it's refused");
-            return;
+        let mut sessions = None;
+        let mut machines = None;
+        while sessions.is_none() || machines.is_none() {
+            let (mut watch, _) = listener.accept().expect("the daemon opens its watches");
+            let asked = BufReader::new(watch.try_clone().expect("the watch is read too"));
+            let asks = asked.lines().map_while(Result::ok);
+            let mut asks = asks.filter_map(|line| serde_json::from_str::<Value>(&line).ok());
+            let wanted = asks.find(|ask| ask["ask"] == "watch").unwrap_or_default();
+            if wanted["kind"] == "session" {
+                sessions = Some(watch);
+            } else if wanted["kind"] == "machine" && wanted["when"] == json!(["name"]) {
+                let named = json!({"id": 2, "records": [
+                    {"key": "machine:harbour", "kind": "machine", "name": "harbour",
+                        "here": false},
+                    {"key": "machine:laptop", "kind": "machine", "name": "laptop",
+                        "here": true, "first_look_over": true},
+                ]});
+                writeln!(watch, "{named}").expect("the watch is told the machines");
+                machines = Some(watch);
+            } else {
+                let refused = json!({"id": 2, "error": {"code": "unknown-kind", "message": ""}});
+                writeln!(watch, "{refused}").expect("the watch is told it's refused");
+            }
         }
+        let (Some(mut watch), Some(_machines)) = (sessions, machines) else {
+            return;
+        };
         for sessions in said {
             let answer = json!({"id": 2, "records": sessions});
             if writeln!(watch, "{answer}").is_err() {
@@ -53,7 +74,8 @@ fn node(socket: &Path) -> Sender<Value> {
 }
 
 /// A session on another machine, with QEST-F loaded, whose presence says
-/// `items`, beside one on this machine, which the node names laptop.
+/// `items`, beside one on this machine, which says no machine of its own:
+/// this machine's name is the node's to say, in its watch of machines.
 fn elsewhere(items: &Value) -> Value {
     json!([{
         "key": "session:s-skiff", "kind": "session", "address": "SKIFF1", "here": false,
@@ -61,7 +83,7 @@ fn elsewhere(items: &Value) -> Value {
         "presence": {"session": "s-skiff", "quest": "QEST-F", "toDos": items},
     }, {
         "key": "session:s-home", "kind": "session", "address": "HOME01", "here": true,
-        "machine": "laptop", "state": "running", "presence": {"session": "s-home"},
+        "machine": "", "state": "running", "presence": {"session": "s-home"},
     }])
 }
 
@@ -110,6 +132,17 @@ fn following_heard(dir: PathBuf, items: &Value) -> (Daemon, Receiver<String>) {
         }
     });
     (Daemon::served(child, socket, dir), told)
+}
+
+/// The ask the record told of QEST-F's to-do `id` gives its act `act`,
+/// as a row sends it, under the id `asked`.
+fn ask_of(held: &BTreeMap<String, Value>, id: &str, act: &str, asked: u64) -> Value {
+    let key = format!("verb:on:waiting:{act}");
+    let acts = held[&format!("to-do:QEST-F:{id}")]["acts"].as_array();
+    let act = acts.and_then(|acts| acts.iter().find(|one| one["key"] == key));
+    let mut ask = act.map_or(Value::Null, |one| one["ask"].clone());
+    ask["id"] = json!(asked);
+    ask
 }
 
 /// Writes QEST-F's file in the folder under `dir`, holding `items`.
@@ -182,17 +215,22 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
         json!({"now": 1, "later": 2, "done": 0}),
         "each counted once, with the folder's"
     );
-    let done = json!({"id": 2, "ask": "act", "act": "done", "item": "QEST-F:checked"});
+    let done = ask_of(&held, "checked", "done", 2);
+    assert_eq!(
+        (&done["of"], &done["item"]),
+        (&json!("SKIFF1/s-skiff"), &json!("QEST-F:checked")),
+        "its act's ask says who says it: {done}"
+    );
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(answer["done"], true, "Joel's word on one is kept: {answer}");
+    let kept = fs::read_to_string(daemon.folder().join("settled.json")).unwrap_or_default();
+    assert!(
+        !kept.contains("QEST-F:checked"),
+        "by the daemon alone, in no file a to-do of the folder's is read by: {kept}"
+    );
     told(&mut client, &mut held, |held| {
         held["to-do:QEST-F:checked"]["state"] == "done"
     });
-    let kept = fs::read_to_string(daemon.folder().join("settled.json")).expect("his word's file");
-    assert!(
-        kept.contains("QEST-F:checked"),
-        "in the file every word of his is kept in: {kept}"
-    );
     says.send(elsewhere(&json!([])))
         .expect("the stand-in node runs");
     told(&mut client, &mut held, |held| {
@@ -212,7 +250,9 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
 // among them, with a signal already true. What is found of its to-do is
 // kept apart from the folder's: in no file the harness here reads or the
 // daemon reads back as it starts, and gone the moment the folder says
-// that key, whose own to-do is then judged by what it says itself.
+// that key, whose own to-do is then judged by what it says itself. So is
+// Joel's word on its to-do: his done on a far session's words is never
+// his done on the folder's to-do that takes the key after.
 #[test]
 fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
     let dir = tempfile::tempdir().unwrap().keep();
@@ -223,7 +263,8 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
         "named",
         &json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "signal:boot", "machine": "laptop"}),
     );
-    says.send(elsewhere(&json!([named])))
+    let asked = said("asked", &json!({"done": "person"}));
+    says.send(elsewhere(&json!([named, asked])))
         .expect("the stand-in node runs");
     let daemon = following(dir, &json!([said("homes", &booted)]));
     let mut client = daemon.client();
@@ -242,14 +283,63 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
         kept.contains("QEST-F:homes") && !kept.contains("QEST-F:named"),
         "only what is found of the folder's goes in the file: {kept}"
     );
-    let waits = json!({"title": "The folder's", "doneWhen": {"signal": "signin:never"}});
-    folder_says(
-        daemon.folder(),
-        &json!([said("homes", &json!({})), said("named", &waits)]),
+    let done = ask_of(&held, "asked", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(
+        answer["done"], true,
+        "Joel's done on one is taken: {answer}"
+    );
+    let word = fs::read_to_string(daemon.folder().join("settled.json")).unwrap_or_default();
+    assert!(
+        !word.contains("QEST-F:asked"),
+        "and is in no file the folder's to-do of that key is read by: {word}"
     );
     told(&mut client, &mut held, |held| {
-        held["to-do:QEST-F:named"]["item"]["title"] == "The folder's"
+        held["to-do:QEST-F:asked"]["state"] == "done"
     });
+    let waits = json!({"title": "The folder's", "doneWhen": {"signal": "signin:never"}});
+    let own = json!({"title": "The folder's"});
+    folder_says(
+        daemon.folder(),
+        &json!([
+            said("homes", &json!({})),
+            said("named", &waits),
+            said("asked", &own)
+        ]),
+    );
+    let folders = |held: &BTreeMap<String, Value>, id: &str| {
+        held[&format!("to-do:QEST-F:{id}")]["item"]["title"] == "The folder's"
+    };
+    told(&mut client, &mut held, |held| {
+        folders(held, "named") && folders(held, "asked")
+    });
+    let asked = &held["to-do:QEST-F:asked"];
+    assert_eq!(
+        (&asked["state"], asked.get("joel")),
+        (&json!("later"), None),
+        "the folder's to-do of a key he marked done as a far session's isn't done by it: {asked}"
+    );
+    // The row he was shown was the far session's: its act, sent late,
+    // is on a to-do that is no longer the one shown.
+    let late = client.ask_hearing(&done, |said| take(&mut held, said));
+    let word = fs::read_to_string(daemon.folder().join("settled.json")).unwrap_or_default();
+    assert_eq!(
+        (&late["error"]["code"], word.contains("QEST-F:asked")),
+        (&json!("changed"), false),
+        "an act on the far to-do is refused once the folder holds its key: {late}, {word}"
+    );
+    // The folder's own, as the shell asks of what it lists itself.
+    let plain = json!({"id": 3, "ask": "act", "act": "done", "item": "QEST-F:asked"});
+    let answer = client.ask_hearing(&plain, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his done on the folder's: {answer}");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:asked"]["state"] == "done"
+    });
+    let word = fs::read_to_string(daemon.folder().join("settled.json")).expect("his word's file");
+    assert!(
+        word.contains("QEST-F:asked"),
+        "and his done on the folder's is in his word's file: {word}"
+    );
     let named = &held["to-do:QEST-F:named"];
     assert_eq!(
         (&named["state"], &named["verdict"]["state"]),

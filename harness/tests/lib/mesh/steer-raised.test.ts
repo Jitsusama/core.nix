@@ -54,6 +54,41 @@ describe("the raising an answer names", () => {
 		expect(answer("2"), "no count").toMatchObject({ raised: NO_RAISING });
 	});
 
+	it("takes an answer to a to-do from the person and from the machine's to-do program alone", () => {
+		const want = "to-do:QEST-20261021-7M6JKG:eero-login";
+		const raised = 1_797_192_000_000;
+		const answer = (over: Record<string, unknown>) =>
+			steerFrom(
+				JSON.stringify({ act: "answer", want, value: "done", raised, ...over }),
+				"f",
+			);
+
+		expect(answer({ from: "joel" }), "the person's").toMatchObject({
+			act: "answer",
+			want,
+			given: { value: "done" },
+			raised,
+		});
+		expect(
+			answer({ from: "machine", by: "to-do", text: "hi" }),
+			"the machine's own finding, its words dropped",
+		).toMatchObject({ act: "answer", by: "to-do", want, raised, text: "" });
+		for (const over of [
+			{ from: "machine" },
+			{ from: "machine", by: "mycelium" },
+			{ from: "A1B2C3" },
+			{ from: "A1B2C3", by: "to-do" },
+			{ from: "machine", by: "to-do", act: "stop" },
+			{
+				from: "machine",
+				by: "to-do",
+				want: "question@2026-11-12T06:00:00.000Z",
+			},
+		]) {
+			expect(answer(over), JSON.stringify(over)).toBeUndefined();
+		}
+	});
+
 	// Council 000065: dropped as no act, such an answer's words were then
 	// read as a talk and started a run, and its writer was told nothing.
 	it("keeps an answer naming what is no count as an answer to no raising, its words dropped", () => {

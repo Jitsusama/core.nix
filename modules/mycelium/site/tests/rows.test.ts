@@ -447,28 +447,25 @@ it("marks the row that counts the rest of a list apart from a fold that heads on
   );
 });
 
-it("draws what holds nothing to open as words alone, no row of the tree for the keys to step on", () => {
-  const share = line("balance/m:kestrel", {
-    kind: "share",
-    code: true,
-    name: "kestrel",
-    says: "40% loaded",
-    tone: "alert",
-    open: null,
+it("draws the balance's figure under its row, before its facts, no row of the tree for the keys to step on", () => {
+  const load = { name: "<kestrel>", percent: 40, busy: 3, idle: 1, over: false, held: [] };
+  const figure = { says: "even", uneven: false, loads: [load], notes: [], facts: [] };
+  const more = {
+    kind: "balance",
+    open: true,
     cell: null,
-  });
-  const balance = line("balance", { kind: "balance", open: true, cell: null, kids: [share] });
-  const markup = outline([balance], drawing);
+    figure,
+    facts: ["read at 00:11"],
+  } as const;
+  const markup = outline([line("balance", more)], drawing);
   assert.ok(
-    markup.includes('<div class="in" role="group"><p class="kid share"><span class="g">'),
+    markup.includes('<div class="in" role="group"><ul class="loads"><li class="load">'),
     markup,
   );
   assert.ok(
-    markup.includes(
-      '<span class="name code" translate="no">kestrel</span><span class="says alert">40% loaded</span></p>',
-    ),
-    "it says what it did as a row",
+    markup.includes('<span class="name code" translate="no">&lt;kestrel&gt;</span><svg'),
+    "a machine's name is a stranger's word, made safe as every other",
   );
+  assert.ok(markup.includes('</ul><p class="fact">'), "its facts are the last of it");
   assert.equal(markup.split('role="treeitem"').length - 1, 1, "only the row holding it is one");
-  assert.ok(!markup.includes("balance/m:kestrel"), "so it goes by no id a press could open");
 });

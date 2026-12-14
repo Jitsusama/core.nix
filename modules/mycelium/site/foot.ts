@@ -29,7 +29,7 @@ interface Foot {
   readonly state: Standing["state"];
   /** What it says first: the cells, or that it is reaching, or that it isn't live. */
   readonly lead: string;
-  /** How many pairs talk, which a phone leaves out. */
+  /** How many pairs talk, which a phone leaves out, and a note takes the place of. */
   readonly pairs: string;
   /** How many cells need him, or none. */
   readonly needs: number;
@@ -155,10 +155,15 @@ function footOf(told: Told): Foot {
   }
   const counts = countsOf(web);
   const stopped = standing !== undefined && (state === "stale" || state === "broken");
+  // What the page says of an act takes the place of how many pairs talk, the quietest of
+  // the line's parts, until the next act: so a fleet's line with a machine that wants
+  // tending and a realm out of balance is still one line at a desk with a note said.
+  const talking = `${web.pairs.length === 1 ? "pair" : "pairs"} talking`;
+  const pairs = `${NUMBER.format(web.pairs.length)} ${talking}`;
   return {
     state,
     lead: plural(counts.cells, "cell"),
-    pairs: `${NUMBER.format(web.pairs.length)} ${web.pairs.length === 1 ? "pair" : "pairs"} talking`,
+    pairs: told.note === "" ? pairs : "",
     needs: counts.needs,
     read: `${stopped ? said(standing) : `read ${clockTime(Date.parse(web.at))}`}${trouble}`,
     troubles: troublesOf(now),

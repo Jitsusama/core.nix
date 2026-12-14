@@ -97,7 +97,9 @@ impl Way {
 /// things.
 const LOOK_ELSEWHERE: f64 = 5.0;
 
-type Measure = Box<dyn Fn(&Path) -> io::Result<Space>>;
+// On the pass's own thread alone, so a case's may count its asks; the
+// guard's own, `filesystem::Measure`, is shared with the heartbeat's.
+type Asks = Box<dyn Fn(&Path) -> io::Result<Space>>;
 type Held = Box<dyn Fn() -> Option<PathBuf>>;
 type Clock = Box<dyn Fn() -> f64>;
 
@@ -108,7 +110,7 @@ pub struct GivingWay {
     /// The band the pass runs in.
     band: Band,
     elsewhere: Vec<Elsewhere>,
-    measure: Measure,
+    measure: Asks,
     /// The file that keeps a writers' hold, where one stands: for a
     /// pass a hold keeps off, and none for another.
     held: Option<Held>,
@@ -143,7 +145,7 @@ impl GivingWay {
 
     /// Has `measure` read a filesystem's space in place of the disks.
     #[must_use]
-    pub fn measured_by(mut self, measure: Measure) -> Self {
+    pub fn measured_by(mut self, measure: Asks) -> Self {
         self.measure = measure;
         self
     }

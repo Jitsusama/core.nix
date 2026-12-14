@@ -608,7 +608,7 @@ const NAMED_LONG: &str = "skiff takes no ask after an arrival that names a sessi
 // start that the machine asking relayed here, and otherwise one
 // fixed line says so, whatever stands under that id.
 #[tokio::test]
-async fn a_room_says_nothing_of_a_hold_its_book_keeps_no_arrival_of_from_the_machine_asking() {
+async fn a_worker_says_nothing_of_a_hold_its_book_keeps_no_arrival_of_from_the_machine_asking() {
     let other = ["pi", "--session", "s-wren"].map(str::to_owned).to_vec();
     let held = json!({"session": "s-harbour", "held": "5e55aa01", "from": MAKER});
     // None in its book; one a room beside relayed; one this machine

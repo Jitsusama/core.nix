@@ -1,6 +1,12 @@
 //! What is noted of each stop given to other machines, one file for
 //! each stop under the state folder's `carried/`: what each machine
-//! holds of it, and the stamp the next copy of it is sent after.
+//! holds of it, by its name in the realm it was given it in, and the
+//! stamp the next copy of it is sent after. A pineapple from before
+//! a name was noted in each realm, put back over a note that names
+//! one in two, reads it by name alone: its next give keeps the first
+//! entry and drops the other unasked, so a copy held in that realm
+//! stands until a person drops it there by hand, by the words a
+//! machine left out is told with (`left.rs`).
 //!
 //! A machine's node orders the copies of one stop by when each says it
 //! was sent (`node.rs`), and this machine is the only one that sends a
@@ -65,6 +71,7 @@ use serde_json::{Value, json};
 use super::super::one_line;
 use super::super::reach::Reached;
 use super::kept::{listed, unread_as};
+use super::waits::{Key, Place, keyed};
 use super::{CARRIED, Carried, Carrier, Gift, every};
 
 /// What is noted of one stop.
@@ -156,11 +163,11 @@ impl Note {
     /// `vouched` for as one that may hold it, and answers whether
     /// any was: a note says so only on the word of the daemon that
     /// wrote it, which one started since can't take.
-    fn doubt(&mut self, vouched: impl Fn(&str) -> bool) -> bool {
+    fn doubt(&mut self, vouched: impl Fn(Place<'_>) -> bool) -> bool {
         let lacks = lacking();
         let mut doubted = false;
         for (one, holds) in &mut self.machines {
-            if *holds == lacks && !vouched(&one.machine) {
+            if *holds == lacks && !vouched(one.place()) {
                 *holds = Value::Null;
                 doubted = true;
             }
@@ -168,13 +175,16 @@ impl Note {
         doubted
     }
 
-    /// What `machine` is noted as holding, null or [`asking`] for one
-    /// that may hold the stop or not, [`lacking`] for one that
-    /// doesn't; nothing for one the note doesn't name.
-    pub(super) fn holds(&self, machine: &str) -> Option<&Value> {
+    /// What `machine` is noted as holding in its realm, null or
+    /// [`asking`] for one that may hold the stop or not, [`lacking`]
+    /// for one that doesn't; nothing for one the note doesn't name
+    /// there, whatever it says of the name in another realm: a name
+    /// two realms list is one machine with a node in each or two
+    /// machines, and nothing here tells which.
+    pub(super) fn holds(&self, machine: Place<'_>) -> Option<&Value> {
         self.machines
             .iter()
-            .find(|(reached, _)| reached.machine == machine)
+            .find(|(reached, _)| reached.place() == machine)
             .map(|(_, holds)| holds)
     }
 }
@@ -237,10 +247,11 @@ pub(super) struct Begun {
     /// Each name a look found a stop kept under, read or not.
     seen: BTreeSet<String>,
     /// Each stop seen to begin, by name, with each machine a put of
-    /// it has begun to and isn't known to have left nothing on. It
-    /// outlasts the stop, whose end is owed by the same reading, and
-    /// a stop kept again under the name, of which it holds as well.
-    since: BTreeMap<String, BTreeSet<String>>,
+    /// it has begun to, in the realm it was put in, and isn't known
+    /// to have left nothing on. It outlasts the stop, whose end is
+    /// owed by the same reading, and a stop kept again under the
+    /// name, of which it holds as well.
+    since: BTreeMap<String, BTreeSet<Key>>,
 }
 
 impl Begun {
@@ -279,11 +290,11 @@ impl Begun {
     }
 
     /// Whether nothing of the stop kept under `name` was ever put to
-    /// `machine` that can have landed, for certain: this daemon saw
-    /// the stop begin, and each put of it begun there since is known
-    /// to have left nothing.
-    pub(super) fn unput(&self, name: &str, machine: &str) -> bool {
-        let unput = |put: &BTreeSet<String>| !put.contains(machine);
+    /// `machine` in its realm that can have landed, for certain: this
+    /// daemon saw the stop begin, and each put of it begun there
+    /// since is known to have left nothing.
+    pub(super) fn unput(&self, name: &str, machine: Place<'_>) -> bool {
+        let unput = |put: &BTreeSet<Key>| !put.contains(&keyed(machine));
         self.since.get(name).is_some_and(unput)
     }
 
@@ -291,15 +302,15 @@ impl Begun {
     /// of `machines`.
     pub(super) fn put(&mut self, name: &str, machines: &[Reached]) {
         if let Some(put) = self.since.get_mut(name) {
-            put.extend(machines.iter().map(|one| one.machine.clone()));
+            put.extend(machines.iter().map(|one| keyed(one.place())));
         }
     }
 
     /// Notes that the put of the stop kept under `name` begun to
     /// `machine`, where nothing was put before, left nothing there.
-    pub(super) fn unmade(&mut self, name: &str, machine: &str) {
+    pub(super) fn unmade(&mut self, name: &str, machine: Place<'_>) {
         if let Some(put) = self.since.get_mut(name) {
-            put.remove(machine);
+            put.remove(&keyed(machine));
         }
     }
 }
@@ -435,6 +446,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
              {error}"
         )),
         by_hand: None,
+        unnoted: true,
     }
 }
 
@@ -464,7 +476,8 @@ mod tests {
         look(&mut begun);
         keep("new").expect("a stop kept since");
         look(&mut begun);
-        let seen = (begun.unput("old", "room"), begun.unput("new", "room"));
+        let (room, mac) = (("room", None), ("mac", None));
+        let seen = (begun.unput("old", room), begun.unput("new", room));
         let at = |machine: &str| {
             [Reached {
                 machine: machine.to_owned(),
@@ -474,21 +487,23 @@ mod tests {
         };
         begun.put("old", &at("room"));
         begun.put("new", &at("room"));
-        let put = (begun.unput("new", "room"), begun.unput("new", "mac"));
+        let elsewhere = begun.unput("new", ("room", Some("work")));
+        let put = (begun.unput("new", room), begun.unput("new", mac), elsewhere);
         begun.put("new", &at("mac"));
-        begun.unmade("new", "room");
+        begun.unmade("new", room);
         fs::remove_file(stops.join("new.json")).expect("kept here no longer");
         look(&mut begun);
-        let ended = begun.unput("new", "room");
+        let ended = begun.unput("new", room);
         keep("new").expect("kept again under its name");
         look(&mut begun);
-        let again = (begun.unput("new", "room"), begun.unput("new", "mac"));
+        let again = (begun.unput("new", room), begun.unput("new", mac));
         assert_eq!(
             (seen, put, ended, again),
-            ((false, true), (false, true), true, (true, false)),
+            ((false, true), (false, true, true), true, (true, false)),
             "a stop kept at the first look isn't known to have begun, and one kept \
-             since is, with nothing put to a machine until a put to it begins and \
-             again once that is known to have left nothing; what is known of it \
+             since is, with nothing put to a machine until a put to it begins, in \
+             the realm it begins in alone, and again once that is known to have \
+             left nothing; what is known of it \
              outlasts the stop, for its end, and holds of one kept again under its \
              name, which begins nothing anew"
         );
@@ -518,7 +533,7 @@ mod tests {
 
         begun.look(&state, [].into_iter(), &minded);
 
-        let unput = |name: &str| begun.unput(name, "room");
+        let unput = |name: &str| begun.unput(name, ("room", None));
         assert_eq!(
             (unput("read"), unput("minded"), unput("new")),
             (false, false, true),

@@ -11,7 +11,12 @@
   none; each cell read into its name, how it stands, what it asks and where it works; the
   web drawn of them, a mark as large as the number it talks with, a line as wide as its pair is
   strong and as bright as the two heard each other lately, a maker that has ended a husk and a
-  receptor tied to each cell it fed; the web laid out by its talk, the same marks giving the
+  receptor tied to each cell it fed and to each cell on its own network, which listens to it,
+  a listener's line faint and thin and a feeding's as bright as ever, each pair once, a
+  listener pulling its receptor as a feeding does, a receptor's words saying how many cells
+  listen to it and those it fed as talk, two parts at the most, and an opened receptor
+  saying who listens aside, two by name; the web laid out by its talk, the same
+  marks giving the
   same places in whatever order they are told, no two marks touching at a desk or on a phone,
   none under the head's words, a mark that talks with no one in open ground, the laying ending
   inside its stated steps at 243 cells and at a thousand, a mark placed never moving as
@@ -62,7 +67,8 @@
   out round a name, the stretch of a run inside a box, and a ground read coarsely, once while
   its window and its lines stay the same; where each arrow lands,
   never on a mark off the window or under an opened cell's outline, and
-  that the opposite comes back; an opened cell's parts in the order the eye meets them, a receptor's
+  that the opposite comes back; the follow a glide owes the keys for what lands in it, only
+  where their mark was in sight as it began; an opened cell's parts in the order the eye meets them, a receptor's
   and a husk's too, as markup with every word made safe: its name, what it asks under it or that it
   is stuck, with since when said once, no such line where it asks nothing, then its ways out, what
   it is for and a row for each document it keeps, six and a count past seven, its steps a strip of
@@ -88,8 +94,18 @@
   opened and marked apart from a fold that heads one, a machine drawn only in trouble or named
   by a link, its row saying how many cells it holds and why it wants tending or that it is
   well, its figures its facts, no figure parted from its unit, and its two last rows, the
-  balance and what was spent today, each opened in place, a machine's share there words and no
-  row; where an address lands; how the map judges whether it reaches every cell; the link new
+  balance and what was spent today, each opened in place; the balance closed as one short
+  sentence, even or what is uneven in the fewest words and never the flags joined, and opened
+  as a figure, a line for each machine that takes work with its load, its cells and what is
+  held of it a sentence a flag, a machine over said once however many have room, twelve lines
+  at the most unless more are marked and the rest counted, each line a bar of its load against
+  its room and one word where it is over, said in words to a screen reader with what is drawn
+  hidden from one, a machine's name and a flag's words set as text, and no row of the tree for
+  a key to step on; what a key acts on, the mark pointed at, else the cell the keys hold, else
+  the one the page rests on, and what the foot says as the keys let go; with names hidden no
+  name asked for at rest, closer, with a cell open or while one is found, and the one the keys
+  or the pointer are on said with no line under it; where an address lands; how the map judges
+  whether it reaches every cell; the link new
   work hands the launcher; and a made-up fleet the size and shape it says, 131 cells named in a
   long line, nine asking in a sentence, fifty machines and one in trouble, 370 pairs with a
   dense middle of twenty and seventy cells that talk with no one, read as an outline

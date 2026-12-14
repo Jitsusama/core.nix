@@ -980,7 +980,7 @@ mod tests {
     // no run is kept off, and nothing told a reader of the row that
     // runs still go there.
     #[test]
-    fn a_room_that_lacks_a_thing_keeps_its_why_whole_and_says_it_takes_runs() {
+    fn a_worker_machine_that_lacks_a_thing_keeps_its_why_whole_and_says_it_takes_runs() {
         use crate::declared::{Effect, Taint};
         let lacking = |names: &[&str]| {
             let mut own = machine("tern", 16, 64, 40, 4.6, 20);

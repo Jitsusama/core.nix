@@ -13,13 +13,22 @@
 //! leaves its yes standing. Left alone is what a kept weighing is
 //! asked of a later main (`weighed.rs`), with nothing let by: main
 //! moved no file that reaches the change, and git merges the two with
-//! no conflict. Three moves have the head weighed again whatever they
+//! no conflict. Five moves have the head weighed again whatever they
 //! reach:
 //!
-//! - Under a head that moves a file of `mycelium/` or `harness/`.
-//!   Each has a gate of its own that reads main for itself, and the
-//!   first judges nothing over a main that moved, leaning on the
-//!   weighing made again (`lists.rs`).
+//! - Under a head that moves a file of `harness/`, whose gate reads
+//!   main for itself.
+//! - Of a file of `mycelium/` or `modules/mycelium/`, under a head
+//!   that moves a file of `mycelium/`. The crate's gates read both
+//!   folders and compile what the two make, so a move of either is
+//!   one they haven't met. Past any other move the crate's folder
+//!   lands as it was weighed, and its yes stands as any head's does.
+//!   Weighed again at every move, a crate's head met asks that
+//!   ended with every term passed and no answer, main having moved
+//!   under each weighing.
+//! - Under a weighing one of whose gates judged nothing of the head
+//!   and let it by, its question left to a weighing made again
+//!   (`lists.rs`).
 //! - Of this program's own files. The ask is then handed to the
 //!   program main builds (`handed.rs`), which the weighing made
 //!   again does.
@@ -31,9 +40,12 @@
 //! that main after the merge and says its red to both writers, as it
 //! does of two that land between a yes and its merge, which no
 //! weighing closed. Each yes that stood so is kept as a line of
-//! `through.jsonl`, so a red main can be traced to one.
+//! `through.jsonl`, so a red main can be traced to one. A crate's
+//! head gives up one thing more: whether a VM test's pass carries to
+//! the merge was asked at the main weighed, and isn't asked of what
+//! main moved since.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -42,52 +54,99 @@ use crate::ready::built::FOLDER;
 use crate::ready::plainly;
 use crate::state::{State, now, short};
 
-/// The folders whose heads are weighed again whatever main moved.
-const GATED: [&str; 2] = ["mycelium/", "harness/"];
+/// The folder whose heads are weighed again whatever main moved.
+const GATED: &str = "harness/";
+
+/// The crate's folder and its module's: a head of the first is
+/// weighed again where main moved a file of either.
+const CRATE: [&str; 2] = ["mycelium/", "modules/mycelium/"];
+
+thread_local! {
+    /// Whether a gate of the weighing in hand on this thread judged
+    /// nothing of the head and let it by, its question left to a
+    /// weighing made again.
+    static LEANT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Says a gate of the weighing in hand judged nothing of the head,
+/// so no yes of that weighing stands past a move of main.
+pub fn leant() {
+    LEANT.set(true);
+}
+
+/// Whether a gate of the weighing in hand said so.
+pub fn leaning() -> bool {
+    LEANT.get()
+}
+
+/// Says a weighing begins: no gate of it has leant on another yet.
+pub fn begun() {
+    LEANT.set(false);
+}
+
+/// Whether one of `files` lies under `folder`.
+fn under(files: &[String], folder: &str) -> bool {
+    files.iter().any(|file| file.starts_with(folder))
+}
 
 /// Whether a head that moves `head` may stand past a main that moved
 /// `main`, by their names alone: the head moves a file and none under
-/// [`GATED`], and main moved none of this program's own.
+/// [`GATED`], main moved none of this program's own, and none of
+/// [`CRATE`] under a head of the crate's.
 fn may_stand(head: &[String], main: &[String]) -> bool {
-    let under = |files: &[String], folder: &str| files.iter().any(|file| file.starts_with(folder));
-    !head.is_empty() && !GATED.iter().any(|folder| under(head, folder)) && !under(main, FOLDER)
+    let met = under(head, CRATE[0]) && CRATE.iter().any(|folder| under(main, folder));
+    !head.is_empty() && !under(head, GATED) && !met && !under(main, FOLDER)
 }
 
-/// What is said of a head that moves `files` files and isn't weighed
-/// again though main, `at` as it was weighed, is now `is`.
-fn line(files: usize, at: &str, is: &str) -> String {
+/// What is said of a head that moves `files` files, one `of_crate`
+/// where it moves the crate's, and isn't weighed again though main,
+/// `at` as it was weighed, is now `is`.
+fn line((files, of_crate): (usize, bool), at: &str, is: &str) -> String {
     let reached = if files == 1 {
         "the one file the head moves".to_owned()
     } else {
         format!("the {files} files the head moves")
     };
+    let (nor, built) = if of_crate {
+        (
+            format!(", nor any file of {} or {}", CRATE[0], CRATE[1]),
+            format!(
+                ": its gates were read on {}, the crate's folder lands as it was weighed \
+                 there",
+                short(at)
+            ),
+        )
+    } else {
+        (String::new(), String::new())
+    };
     format!(
         "origin's main moved from {} to {} while this was weighed, and with it nothing that \
-         reaches {reached}; git merges the two with no conflict, so the head isn't weighed \
-         again, and what the two make together is the net's to judge after the merge",
+         reaches {reached}{nor}; git merges the two with no conflict, so the head isn't \
+         weighed again{built}, and what the two make together is the net's to judge after \
+         the merge",
         short(at),
         short(is),
     )
 }
 
-/// How many files the head at `commit` moves and what main moved from
-/// `at` to `is`, in the repository at `repo`, where main left that
-/// head alone; nothing where the head is weighed again.
-fn left_alone(
-    repo: &Path,
-    commit: &str,
-    at: &str,
-    is: &str,
-) -> Result<Option<(usize, String)>, String> {
+/// A head main left alone: how many files it moves and whether one
+/// is the crate's, and what main moved.
+type Alone = ((usize, bool), String);
+
+/// The head at `commit` and what main moved from `at` to `is`, in the
+/// repository at `repo`, where main left that head alone; nothing
+/// where the head is weighed again.
+fn left_alone(repo: &Path, commit: &str, at: &str, is: &str) -> Result<Option<Alone>, String> {
     let base = crate::git_at(repo, &["merge-base", at, commit])?;
     let head = crate::touched_in(repo, &base, commit)?;
     let main = crate::touched_in(repo, at, is)?;
     // The names cost nothing, and git writes the merge's tree to
     // answer the last.
-    let alone = may_stand(&head, &main)
+    let alone = !leaning()
+        && may_stand(&head, &main)
         && reached_since(repo, commit, is, at)?.files.is_empty()
         && crate::earlier::merged_tree(repo, is, commit).is_some();
-    Ok(alone.then(|| (head.len(), named(&main))))
+    Ok(alone.then(|| ((head.len(), under(&head, CRATE[0])), named(&main))))
 }
 
 /// The move of main that one ask's yes, of the head at `commit` in
@@ -277,9 +336,15 @@ mod tests {
             // Council 000300, F1 and F2: each folder's gate reads main.
             (
                 "apart-crate",
-                &["docs/b.md"][..],
+                &["mycelium/src/a.rs"][..],
                 &["mycelium/src/b.rs", "c"][..],
-                "under a head of the crate's folder",
+                "a file of the crate's under a head of the crate's",
+            ),
+            (
+                "apart-module",
+                &["modules/mycelium/a.nix"][..],
+                &["mycelium/src/b.rs"][..],
+                "a file of the crate's module under a head of the crate's",
             ),
             (
                 "apart-harness",
@@ -302,6 +367,46 @@ mod tests {
                  was told as unread"
             );
         }
+    }
+
+    // Main moved beside a crate's head, not under it.
+    #[test]
+    fn a_crates_head_stands_past_a_main_that_moved_neither_its_folder_nor_its_modules() {
+        assert_eq!(
+            told("apart-crate-stands", &["docs/b.md"], &["mycelium/src/b.rs"]),
+            (
+                Some(
+                    "origin's main moved from AT to IS while this was weighed, and with it \
+                     nothing that reaches the one file the head moves, nor any file of \
+                     mycelium/ or modules/mycelium/; git merges the two with no conflict, \
+                     so the head isn't weighed again: its gates were read on AT, the \
+                     crate's folder lands as it was weighed there, and what the two make \
+                     together is the net's to judge after the merge"
+                        .to_owned()
+                ),
+                vec![]
+            ),
+            "a crate's head was weighed again though main moved a page alone, or the line \
+             doesn't say which main its gates were read on"
+        );
+    }
+
+    #[test]
+    fn a_weighing_one_of_whose_gates_leant_on_another_stands_past_no_move() {
+        let (repo, at, is, head) =
+            moved("apart-leant", &[], &["docs/b.md"], &["mycelium/src/b.rs"]);
+        let past = Past::of_in(&repo, &head);
+        leant();
+        let leaning = past.said(&at, &is, &|_| {});
+        begun();
+        let begun_again = past.said(&at, &is, &|_| {});
+        let _ = fs::remove_dir_all(&repo);
+        assert_eq!(
+            (leaning, begun_again.is_some()),
+            (None, true),
+            "a yes stood though a gate of its weighing judged nothing, or a weighing \
+             begun after one that leant was held to that one's word"
+        );
     }
 
     // Council 000300, F6, F12, F19 and F27: the arm that fails closed.
@@ -389,7 +494,9 @@ mod tests {
         assert_eq!(
             [
                 stands(&["a", "docs/b"], &["mycelium/c", "harness/d"]),
-                stands(&["a", "mycelium/b"], &["c"]),
+                stands(&["a", "mycelium/b"], &["c", "modules/mycelia/d"]),
+                stands(&["a", "mycelium/b"], &["mycelium/c"]),
+                stands(&["mycelium/b"], &["modules/mycelium/c.nix"]),
                 stands(&["harness/a"], &["c"]),
                 stands(&["a"], &["c", "tools/merge-net/src/main.rs"]),
                 stands(&[], &["b"]),
@@ -399,10 +506,11 @@ mod tests {
                     &["tools/merge-nets/c"]
                 ),
             ],
-            [true, false, false, false, false, true],
-            "a head outside the gated folders, under a main that left this program alone, \
-             isn't read as one that may stand, or a head of a gated folder, a head of no \
-             file, or one under a main that moved this program, is"
+            [true, true, false, false, false, false, false, true],
+            "a head outside the harness, under a main that left this program and, for a \
+             crate's head, the crate's folders alone, isn't read as one that may stand, \
+             or a head of the harness, a crate's head main moved the crate under, a head \
+             of no file, or one under a main that moved this program, is"
         );
     }
 }

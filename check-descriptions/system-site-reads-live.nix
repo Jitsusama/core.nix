@@ -47,7 +47,14 @@
   the head's Keys or by Return on it, the list itself holds focus and rings nothing, its
   sheet drawing no ring of its own, Tab from it reaching its first control, which is ringed,
   focus going back to what held it however the list closes, and the list opening at its top
-  in a window too short; and a row going under the band its name stands on fades into the
-  ground over half a rem, by an edge on bare ground while nothing has scrolled, drawn under
-  the Esc key, taking no press and gone under forced colours
+  in a window too short, by "?" and by a press on the head's Keys; a row going under the band
+  its name stands on fades into the ground over half a rem, by an edge on bare ground while
+  nothing has scrolled, reaching no higher than under the list's name, drawn under the Esc
+  key, taking no press and gone under forced colours; and in use, a press closes the list
+  only where it began and ended off the sheet, one begun beside it and let go on a row or on
+  the sheet's edge leaving it open, under a finger a tap beside the sheet alone closing it,
+  the list is rested once as "?" opens it, focus moved before the browser says it opened
+  being kept, a row scrolled under the band is painted out above its cut edge and fades back
+  under it in the keys' column as in the meanings', read off the browser's own paint, and a
+  key Tab brings into sight stands below the band
 ''

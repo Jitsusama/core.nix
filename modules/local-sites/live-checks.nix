@@ -115,7 +115,12 @@ onLinux {
   # and never the page behind, a press outside it closing it, the list
   # itself holding focus while it is open and ringing nothing, however it
   # was opened, and a row fading into the ground as it goes under the
-  # list's name. Chromium builds only on Linux.
+  # list's name. And the same list in use (keys-in-use-live-test.py): a
+  # press closing it only where it began and ended off the sheet, under a
+  # pointer and a finger, the list rested once as its key opens it, a row
+  # scrolled under its name painted out and fading back across the sheet,
+  # and a key Tab brings into sight standing below that band. Chromium
+  # builds only on Linux.
   system-site-reads-live =
     let
       page = sites.localSite {
@@ -130,7 +135,7 @@ onLinux {
       SYSTEM_SITE = "${page}";
       SYSTEM_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.system.kinds;
       PLAYWRIGHT_BROWSERS_PATH = pkgsBrowsers;
-    } "${tests}/reads-live-test.py ${tests}/keys-live-test.py";
+    } "${tests}/reads-live-test.py ${tests}/keys-live-test.py ${tests}/keys-in-use-live-test.py";
   # The home, built by its own builder from three recorded sites and served
   # with the kit, read in headless Chromium (tests/home-answers-its-keys-test.py):
   # j, k and the arrows step its cursor and hold at the ends, g twice but not
@@ -210,7 +215,16 @@ onLinux {
   # comes closer by key, the names he left shown as a cell is stepped out
   # of, every cell that needs him said in words, the scale of the view's
   # steps at the map's edge and the foot's words for it, the foot's line
-  # quiet whole, and a window resized in a glide.
+  # quiet whole, a window resized in a glide, and a reading that lands in
+  # a step made by hand.
+  # And what he holds of the map and what its balance draws
+  # (lets-go-live-test.py): no cell held until a key or a press takes one,
+  # Escape and a press on open ground letting it go, a mark named only
+  # while the pointer is on it, m hiding every name and keeping the choice,
+  # the balance opened to a figure at three sizes in both looks, and a
+  # receptor's faint line to each cell that listens to it. And a
+  # receptor's words (listens-live-test.py): who listens under its name,
+  # and said aside once it is opened.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -243,7 +257,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

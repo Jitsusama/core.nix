@@ -9,7 +9,14 @@
   a daemon that takes the connection and gives no answer broken once, in words of its own, no
   sooner than its feed's time or five seconds from that try's connection, until its answer
   brings live, and never one that answered or hung up inside it, says a socket that takes no
-  connection broken in words of its own as soon after the try began, tells a page connecting
-  while no try has ended, says a break soon after a moment live since the outage's first, and
-  ends saying so where the machine gives it no thread for its clock
+  connection broken in words of its own no sooner than its feed's time after the try began,
+  and silent no sooner than that again once the connection is taken, tells a page connecting
+  while no try has ended, says a break within ten seconds of the watch coming live since the
+  outage's first, however long that outage was, ends saying so where the machine gives it no
+  thread for its clock, unless it runs as root, which no limit on threads holds, says in words
+  that it has no thread where the machine gives none for a connection, a watch's follower or
+  an ask asked once, and serves on, following the watch once it has one, keeps at most sixteen
+  asks asked once waiting on a socket that takes no connection, leaves a timer stopped or set
+  anew while it rings as it was left, rings one again no sooner than it asked, and times on
+  past a ring that panics, saying once which watch's timer it dropped
 ''

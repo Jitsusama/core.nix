@@ -430,7 +430,7 @@ fn worker_that_read(asked: &Value) -> Value {
 // quest exactly as the copy of the machine that made the room (our
 // councils 000059 and 000065).
 #[test]
-fn a_person_on_a_room_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from() {
+fn a_person_on_a_worker_machine_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from() {
     let (home, socket) = home();
     let _asked = stand_in(&socket, worker_that_read);
 
@@ -640,7 +640,7 @@ fn a_person_is_shown_a_quest_with_nothing_that_steers() {
 // word at all, where a room's node refuses what is no quest's id, and
 // said the node lists no quest where it lists none after the one named.
 #[test]
-fn a_machine_lists_from_after_a_quests_id_as_a_room_does() {
+fn a_machine_lists_from_after_a_quests_id_as_a_worker_machine_does() {
     let (home, socket) = home();
     let asked = stand_in(&socket, node);
 

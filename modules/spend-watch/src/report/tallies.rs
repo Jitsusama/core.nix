@@ -4,6 +4,7 @@
 use super::Period;
 use crate::money::dollars;
 use crate::picture::Picture;
+use crate::series::Piece;
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -69,16 +70,26 @@ pub fn by_sessions(picture: &Picture, period: Period) -> String {
 /// machine, is no session's.
 fn sessions_spent(picture: &Picture, period: Period) -> HashMap<String, (f64, bool)> {
     let (from, to) = period.days(&picture.zone, picture.now);
+    spent_of(picture.between(from, to).iter().map(|piece| (piece, 1.0)))
+}
+
+/// Each pi session's spend over `pieces`, each counted for the part of
+/// it given beside it, by the session's whole id, and whether any of it
+/// was estimated.
+pub(super) fn spent_of<'a>(
+    pieces: impl Iterator<Item = (&'a Piece, f64)>,
+) -> HashMap<String, (f64, bool)> {
     let mut spent: HashMap<String, (f64, bool)> = HashMap::new();
-    for piece in picture.between(from, to) {
+    for (piece, part) in pieces {
         if piece.session.is_empty() || piece.session == "elsewhere" {
             continue;
         }
+        let counted = piece.dollars * part;
         let entry = spent
             .entry(piece.session.to_string())
             .or_insert((0.0, false));
-        entry.0 += piece.dollars;
-        entry.1 |= piece.source.estimated() && piece.dollars > 0.005;
+        entry.0 += counted;
+        entry.1 |= piece.source.estimated() && counted > 0.005;
     }
     spent
 }

@@ -544,7 +544,8 @@ pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String
 /// mark of a realm named by nothing, for which the script asks
 /// mycelium's own starts, so it reads as the bare mark does. Nor is
 /// a name a mark that ends as a record does, or as one being written,
-/// or that goes on from such a record's name past a dot: those are
+/// a copy's being one that holds `.new` past a dot and ends in a
+/// number, or that goes on from such a record's name past a dot: those are
 /// the record and marks of another stop, whose id goes on from this
 /// stop's mark. So a realm whose own name ends as a record does is
 /// left unseen, and with it any realm of this stop whose name goes on
@@ -558,6 +559,18 @@ pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String
 /// a dash alone after it, and not by the bare one's.
 #[must_use]
 pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
+    /// What the copy of a stop another machine's reader gave is
+    /// being written under, where `name` is such a copy's: its
+    /// record's name, `.new`, the realm of its run where it has one,
+    /// and its shell's number (`script` in `carry.rs`).
+    fn being_copied(name: &str) -> Option<&str> {
+        let (front, number) = name.rsplit_once('.')?;
+        let numbered = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+        // A realm's name is looked for first, since one may be `new`.
+        let realmed = front.split_once(".new.").map(|(record, _)| record);
+        let record = realmed.or_else(|| front.strip_suffix(".new"))?;
+        numbered.then_some(record)
+    }
     let mut names: Vec<String> = fs::read_dir(stops)
         .into_iter()
         .flatten()
@@ -568,6 +581,9 @@ pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     let records: Vec<&str> = names
         .iter()
         .filter_map(|name| {
+            if let Some(record) = being_copied(name) {
+                return Some(record);
+            }
             let name = Path::new(name);
             let end = name.extension()?;
             (end == "json" || end == "new").then(|| name.file_stem()?.to_str())?

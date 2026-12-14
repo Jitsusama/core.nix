@@ -6375,6 +6375,12 @@ def test_a_daemons_change_is_presented_as_niri_first_shows_it(
     assert change["from"] <= change.get("heard", -1) <= change.get("begun", -1) <= change["at"], (
         f"said {change}, without when the launcher took it and its frame began, in order"
     )
+    # And it is stamped with the screen it was shown on, as a key is, so its place's line ends
+    # with it (ChangesPresented.js): the nested niri's one screen, winit's, which niri times no
+    # refresh for.
+    assert (change.get("screen"), change.get("refresh")) == ("winit", 0), (
+        f"said {change}, without niri's one screen and no rate for it"
+    )
     presented_after_unchanged(change["at"], unchanged, "the change")
 
 

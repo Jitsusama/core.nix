@@ -6,7 +6,9 @@
 //! A to-do's record is `to-do:<quest>:<id>`: `item`, the item whole as
 //! `mesh_wait` wrote it; `verdict`, what this daemon found, as
 //! `mission/verdicts.json` says it; `joel`, his word from the shell's
-//! `mission/settled.json`, done or not now; `state`, For You's list
+//! `mission/settled.json`, done or not now, or of a to-do a session on
+//! another machine said, his word as the daemon alone keeps it, with
+//! `of`, who says that to-do (acts.rs); `state`, For You's list
 //! for it, worked out as Waiting.js does: `done` once found done or Joel
 //! says so, `now` once ready and not put off, `later` otherwise; and
 //! `order`, its place in that list, as Waiting.js's `before` puts it. An
@@ -53,6 +55,39 @@ const SAID: [&str; 10] = [
 pub struct Settled {
     done: Map<String, Value>,
     not_now: Map<String, Value>,
+}
+
+impl Settled {
+    /// Keeps his word on `item` in `field` (settle.rs's `field_of`), as
+    /// settled.json would: when he said done, or what the item said as
+    /// he put it off and when.
+    pub fn say(&mut self, field: &str, item: &str, said: &str, at: u64) {
+        let (kept, word) = match field {
+            "done" => (&mut self.done, json!(at)),
+            _ => (&mut self.not_now, json!({"said": said, "at": at})),
+        };
+        kept.insert(item.to_owned(), word);
+    }
+
+    /// His word as the to-dos are told it: this, the file's, for every
+    /// key but those of `afar`, the to-dos sessions on other machines
+    /// say, by key, and `far`'s for those. A session elsewhere can name
+    /// any key, so his word on its to-do never stands for the folder's
+    /// that takes the key, nor the file's for one said elsewhere.
+    pub fn beside(&self, far: &Settled, afar: &BTreeMap<String, String>) -> Settled {
+        let told = |file: &Map<String, Value>, far: &Map<String, Value>| {
+            let (file, far) = (file.iter(), far.iter());
+            let file = file.filter(|(key, _)| !afar.contains_key(*key));
+            let far = far.filter(|(key, _)| afar.contains_key(*key));
+            let both = file.chain(far);
+            both.map(|(key, word)| (key.clone(), word.clone()))
+                .collect()
+        };
+        Settled {
+            done: told(&self.done, &far.done),
+            not_now: told(&self.not_now, &far.not_now),
+        }
+    }
 }
 
 /// Joel's word, from settled.json's text; none where it isn't an object,

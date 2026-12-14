@@ -393,14 +393,14 @@ impl<S: Store> Shared<S> {
     /// the offer's, say it takes the work, on ground as firm as here where
     /// an agent in the fence `fence` asks. Where it doesn't, the refusal
     /// says of the machine what `awaited` does. Linked, it is given
-    /// [`FED_WITHIN`] to be handed what its room says a session there
+    /// [`FED_WITHIN`] to be handed what its own record says a session there
     /// would lack and the work doesn't tolerate ([`Self::once_fed`]),
     /// and the refusal says so where that ran out or the machine went
-    /// away. Not waited for: a room whose node links before its harness
+    /// away. Not waited for: a machine whose node links before its harness
     /// has said anything of what it lacks. The time is this start's:
-    /// one asked meanwhile that the lack alone keeps off the room
+    /// one asked meanwhile that the lack alone keeps off the machine
     /// waits beside it for what is left ([`Self::waits_beside`]), and
-    /// any other is judged on what the room says then. `rode` says what
+    /// any other is judged on what the machine says then. `rode` says what
     /// the refusal says of the machine and, where it was started again,
     /// the asking this start waited on, which is spent once the machine
     /// links ([`Self::spent`]).
@@ -470,16 +470,16 @@ impl<S: Store> Shared<S> {
                         };
                         format!("{}, {then}: {said}{waited}", awaited.isnt)
                     }
-                    // What happened is the whole of why: the machine's
-                    // misses say what its room lacks, or of one gone
-                    // that the realm knows no machine.
+                    // What happened is the whole of why: the misses of
+                    // a machine still stopped say that it is, or of one
+                    // gone that the realm knows no machine.
                     Err(Away::Stopped) => format!(
-                        "{} as its room waited to be handed what it lacks, {then}",
+                        "{} as it waited to be handed what it lacks, {then}",
                         Away::Stopped.said()
                     ),
                     // Nothing becomes of a machine that left.
                     Err(Away::Left) => format!(
-                        "{} as its room waited to be handed what it lacks",
+                        "{} as it waited to be handed what it lacks",
                         Away::Left.said()
                     ),
                 };

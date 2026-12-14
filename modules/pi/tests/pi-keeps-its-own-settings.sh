@@ -3,8 +3,9 @@
 # as pi leaves it. Core's settings go in and every key pi wrote stays; a
 # file already holding them isn't written again; one that isn't JSON is
 # refused and left as it was; a missing one is made; a machine's own
-# settings, given to the second program, go in beside core's; and one
-# dropped from the declaration goes, unless changed since or unrecorded.
+# settings, given to the second program, go in beside core's; one
+# dropped from the declaration goes, unless changed since or unrecorded;
+# and a file that is a link is written as a plain file in its place.
 # usage: pi-keeps-its-own-settings.sh <core's program> <a machine's program>
 set -euo pipefail
 
@@ -91,3 +92,15 @@ holds '.aMachinesOwn == "here"' "a setting went with no record that it was ever 
 echo '{"aMachinesOwn":"here"} {}' > "$file.declared"
 "$program" "$file" || fail "a broken record of what was declared stopped the switch"
 holds '.aMachinesOwn == "here"' "a setting went on a broken record"
+
+# A file that is a link is written as a plain file in the link's place,
+# as pi's option says, and what it led to is left as it was.
+rm "$file"
+echo '{"theme":"jitsusama"}' > "$work/led.json"
+ln -s "$work/led.json" "$file"
+"$program" "$file"
+[ ! -L "$file" ] || fail "pi's settings file was left a link, which its option says the merge replaces"
+holds '.theme == "jitsusama" and .compaction.reserveTokens == 64000' \
+  "a link's own key or core's settings didn't go into the plain file"
+led=$(< "$work/led.json")
+[ "$led" = '{"theme":"jitsusama"}' ] || fail "what a link led to was written over: $led"

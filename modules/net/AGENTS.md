@@ -220,8 +220,14 @@ the service to look at, and eero's devices stay as last read.
   (below), and only those, so a house with none paired names no such
   source. Each minute the daemon asks each one eero lists on, at the
   address eero gives, over a session its pairing verifies afresh, and
-  reads `/accessories` (`src/homekit/heard.rs`); the pairing is opened
-  once while the daemon runs. `src/sources/homekit.rs` makes eero's
+  reads `/accessories` (`src/homekit/heard.rs`), each step held to 2 s
+  as a modem page is, and the whole of an answer to 6 s, so one that
+  half-answers holds the round no longer than any source. The pairing
+  is opened once while the daemon runs, and again after a verify it
+  fails, since it may have been made anew; one whose file won't open as
+  a pairing isn't tried again until the file changes. A minute eero's
+  record lists no devices asks none and forgets none.
+  `src/sources/homekit.rs` makes eero's
   device for it a thermostat, its figures in °C whatever its screen
   shows. One heard once keeps its last reading while it's silent, or
   while eero stops listing it, said as not answering with when it was
@@ -235,14 +241,16 @@ devices stay.
 
 ## The TV's Remote
 
-`net devices NAME press KEY` and `net devices NAME wake`
-(`src/television/`) act on a device the record names a television, or
+`net devices NAME press KEY`, `net devices NAME apps` and
+`net devices NAME wake` (`src/television/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
 They run from the command rather than the daemon, since only a person or
 an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
-`allowed_now`) and `net.woken/1` (`device`, `heard`) under `--json`.
+`allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
+`running` and `on_screen`) and `net.woken/1` (`device`, `heard`) under
+`--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -267,6 +275,20 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
   A token the TV hands is kept even when the key then fails to go.
   TLS or WebSocket spoken otherwise than a TV speaks it fails as
   `Failed` with no retry, since a retry reaches the same.
+- `apps` takes no channel and no Allow. Samsung's TVs since 2022 don't
+  answer the channel's `ed.installedApp.get`, so there is no list to
+  ask for; instead each app's own page on 8001, which needs no token,
+  answers its id with the app's name and whether it's running and on
+  screen, or a 404 where it isn't installed. net asks after each id in
+  `television/apps.txt`, the community's list, four at a time, each at
+  most a second, following no redirect and read to 4 KiB, which takes
+  about a second on the home network. A name with a control in it, or
+  past 100 characters, is no app's, since it's said on a terminal. Any
+  ask that isn't answered at all fails the list as a TV in standby,
+  offering `wake`; away from home nothing is asked. They're said with
+  the app on screen first, then those running, then the rest by name.
+  An app not in the list isn't found, and opening or closing one isn't
+  offered yet.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -309,12 +331,22 @@ Its tests talk to a TV played on a local socket without TLS
 
 ## HomeKit Accessories
 
-`net devices NAME pair CODE` and `net devices NAME thermostat`
-(`src/homekit/`) pair a HomeKit accessory with this machine directly, as
-a controller of its own rather than through an Apple home, and read or
-set a thermostat through it. Like the TV's acts, they run from the
-command, not the daemon. They answer `net.paired/1` (`device`,
-`accessory`) and `net.thermostat/1` (`device`, `temperature_c`,
+`net devices NAME pair [CODE]`, `net devices NAME forget` and
+`net devices NAME thermostat` (`src/homekit/`) pair a HomeKit accessory
+with this machine directly, as a controller of its own rather than
+through an Apple home, unpair it, and read or set a thermostat through
+it. Like the TV's acts, they run from the command, not the daemon, and
+wait 20 s at each step, since pair-setup's proof is slow work for an
+accessory. `pair` with no code reads it from standard input, prompting
+when a person is there, so the code stays out of the shell's history
+and an agent can pipe it. `forget` removes this machine's pairing on
+the accessory, over a verified session, then the kept pairing; one that
+won't verify or won't open is forgotten here anyway, and the answer
+says to disconnect it on the accessory's screen. A pairing that merely
+can't be opened now, systemd-creds not answering, is never deleted.
+They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
+(`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
+(`device`, `temperature_c`,
 `humidity`, `running`, `mode`, `target_c`, `heat_below_c`,
 `cool_above_c`, `sensors`) under `--json`.
 

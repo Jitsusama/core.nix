@@ -3720,7 +3720,7 @@ mod tests {
     // marked by that file's hash, so the earlier mark stands for
     // neither.
     #[test]
-    fn a_carry_made_again_marks_its_done_file_for_the_room_it_goes_to_then() {
+    fn a_carry_made_again_marks_its_done_file_for_the_worker_machine_it_goes_to_then() {
         let dir = tempfile::tempdir().expect("places");
         let marked = |hands: &super::Through| {
             let done = fs::read(hands.handover.join("s-harbor.done.json")).expect("its done file");
@@ -5287,7 +5287,7 @@ mod tests {
     // maker is no worker beside it. The maker's side of this was
     // wrong as first written here, and is held by the test above.
     #[test]
-    fn a_room_and_the_machine_that_made_it_share_as_before_the_gift_to_a_room_beside() {
+    fn a_worker_and_the_machine_that_made_it_share_as_before_the_gift_to_a_worker_beside() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;

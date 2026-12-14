@@ -15,8 +15,8 @@ import { busiest, chosen, type Named, neighbours, placedAgain, placedCuts } from
 import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
-import { type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
-import { plural, STANDING_WORD } from "./words.ts";
+import { heardOf, type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
+import { STANDING_WORD, tiesOf, underOf } from "./words.ts";
 import { CLOSEST, clearedAt } from "./zoom.ts";
 
 /** What the map is asked to draw. */
@@ -33,6 +33,8 @@ interface Scene {
   readonly found: ReadonlySet<string> | null;
   /** Whether the view has come to rest: while it glides, no name or outline is drawn. */
   readonly settled: boolean;
+  /** Whether names are hidden (bare.ts): only the keys' own is said, with no line under it. */
+  readonly bare?: boolean;
 }
 
 /** A mark as it falls on screen: its middle, its radius there and at the map's own size. */
@@ -205,14 +207,14 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
       under.push({ line, width, alpha: pair.fresh * faded, ink: "talk" });
     }
   }
-  for (const want of web.wants) {
+  for (const want of heardOf(web)) {
     const ends = between(want.receptor, want.cell);
     if (ends !== undefined) {
       const faded = back(want.receptor, want.cell) ? RECEDED_TALK : 1;
       under.push({
         line: straight(...ends),
-        width: 0.8,
-        alpha: 0.8 * faded,
+        width: want.width,
+        alpha: want.alpha * faded,
         ink: "talk",
         dotted: true,
       });
@@ -314,6 +316,9 @@ function askedOf(
   came: readonly string[] = [],
 ): Asked[] {
   const { web, frame, open, found } = scene;
+  if (scene.bare) {
+    return [];
+  }
   const named = (id: string, quiet: boolean, carried = false): Asked[] => {
     const mark = web.marks.get(id);
     const words = brief(mark?.cell?.short ?? "", SAID.rest);
@@ -347,9 +352,8 @@ function cursorAsked(scene: Scene): (Asked & { readonly sub: string }) | undefin
   if (!mark?.cell) {
     return undefined;
   }
-  const says = saysBriefly(mark.cell, SUB_SAYS);
-  const talks = `talks with ${plural(mark.degree, "cell")}`;
-  const sub = open === null && !frame.phone ? `${talks} · ${says}` : "";
+  const under = underOf(mark, saysBriefly(mark.cell, SUB_SAYS));
+  const sub = open === null && !(frame.phone || scene.bare) ? under : "";
   return {
     id: mark.id,
     words: brief(mark.cell.short, SAID.whole),
@@ -548,8 +552,8 @@ function described(mark: Mark): string {
   if (cell === null) {
     return "A cell that has ended";
   }
-  const talks =
-    mark.degree === 0 ? "talks with no one" : `talks with ${plural(mark.degree, "cell")}`;
+  const alone = mark.degree === 0 && mark.audience === undefined;
+  const talks = alone ? "talks with no one" : tiesOf(mark).join(", ");
   return `${cell.short}, ${cell.receptor ? "a receptor" : STANDING_WORD[cell.standing]}, ${talks}`;
 }
 

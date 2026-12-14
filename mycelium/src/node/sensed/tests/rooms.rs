@@ -202,7 +202,7 @@ async fn a_machine_is_told_each_unit_that_moved_after_its_count_lowest_first() {
 }
 
 #[tokio::test]
-async fn a_unit_this_machine_opens_to_no_room_is_said_shut_and_nothing_of_it_told() {
+async fn a_unit_this_machine_opens_to_no_worker_machine_is_said_shut_and_nothing_of_it_told() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -354,7 +354,7 @@ async fn an_answer_is_cut_to_what_one_holds_and_says_the_count_to_ask_on_from() 
 }
 
 #[tokio::test]
-async fn a_node_whose_tray_lanes_say_into_tells_no_room() {
+async fn a_node_whose_tray_lanes_say_into_tells_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     shared.sensing.tray.stand(&one(&[TERN]), 1_000);
@@ -491,7 +491,7 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
 }
 
 #[tokio::test]
-async fn a_unit_only_a_machine_asks_of_is_kept_as_it_is_said_and_told_to_the_room() {
+async fn a_unit_only_a_machine_asks_of_is_kept_as_it_is_said_and_told_to_the_worker_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;

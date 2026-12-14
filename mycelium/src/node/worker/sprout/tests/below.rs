@@ -392,7 +392,7 @@ async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_w
 // itself. A sprout begins on its asker's own room where it names
 // none, so one naming that room says the same thing and is taken so.
 #[tokio::test]
-async fn a_sprout_naming_its_own_room_begins_there_as_one_naming_none_does() {
+async fn a_sprout_naming_its_own_worker_machine_begins_there_as_one_naming_none_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");

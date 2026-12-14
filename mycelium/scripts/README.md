@@ -469,14 +469,22 @@ Programs run beside the repository rather than built into the command:
   a bracket that opens it. A helper's address with no @ is
   said as handed. Git's own words of a fetch reach the log once the
   fetch has ended, with what was left out of the address left out
-  of them too, and an address not said whole. The log says that
-  `WRITERS_GATE_FROM` named the address where it did, what
+  of them too, and an address not said whole, each line of them
+  under `git said: `, an empty one left out and one that holds a
+  byte that is no plain one written as bash writes it, so no line
+  of git's or of a host it asked opens as the run's own. The log
+  says that `WRITERS_GATE_FROM` named the address where it did, what
   `RED_FIRST_CARGO` names
   where it names a program, what each name cargo takes a compiler
   by, or what it runs one through, holds where it names a program
   (`RUSTC`, `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER` and the
   three under `CARGO_BUILD_`), each left set, since a machine may
-  build truly through one, red-first's word of why a head
+  build truly through one, each of these values, `RED_FIRST_MAIN`'s
+  and the address as named and as git reads it on one line, written
+  as bash writes a value where it holds a newline or any other byte
+  than a plain letter, digit, mark or space, read byte by byte
+  whatever locale the asking shell holds, so none lays a line that
+  reads as the run's own, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
   file its reader lost its place in. Each case red-first says only
@@ -613,10 +621,12 @@ Programs run beside the repository rather than built into the command:
   stand-in cargo that stays, or says a line a second and then nothing
   for less than the bound, run beside them
 - `writers-gate-stale-test.sh`: its cases of a build that built
-  nothing of the tree and of a program named to cargo as its
-  compiler, the stand-in cargo saying at a build what a case orders
-  in place of the crate compiled and keeping each such name it
-  held, run beside them
+  nothing of the tree, of a program named to cargo as its compiler
+  and of a value, an address or a word of git's said in the log
+  that holds a line of its own or a byte that is no plain one, the
+  stand-in cargo saying at a build what a case orders in place of
+  the crate compiled and keeping each such name it held, run beside
+  them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them

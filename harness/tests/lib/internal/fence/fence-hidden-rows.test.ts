@@ -47,25 +47,24 @@ describe("a machine's rows held against the disk's spelling", () => {
 
 	const KEPT = { home: ".local/state/kestrel/" };
 
-	/** Hold `hidden` to a refusal of the link out at `linked`, its rows carried as read alone. */
+	/**
+	 * Hold `hidden` to a refusal of the link out at `linked` that carries
+	 * no row: what was read past it may be a command's own writing, so it
+	 * is neither hidden nor shown as read.
+	 */
 	const refusedPast = (hidden: ReturnType<typeof hiddenBy>, linked: string) => {
-		expect(hidden).toMatchObject({
+		expect(hidden).toEqual({
 			refused: expect.stringContaining(
 				`leads out of the home folder's .config, where the fence keeps nothing from a command (${linked})`,
 			),
-			read: [KEPT],
 		});
-		expect(
-			hidden,
-			"what was read through the link hides nothing",
-		).not.toHaveProperty("places");
 	};
 
 	// A command that turns a folder on the way to the config into a link
 	// out, after the links were judged and before the file was read, had
 	// its own file read through that link: the links are judged again
-	// once it is read, and what was read is carried as read, not as the
-	// machine's rows.
+	// once it is read, and what was read is the command's, so the
+	// refusal carries none of it.
 	it("refuse a link out laid on the way to the config while it was read", () => {
 		const linked = `${HOME}/.config/pi`;
 		let read = false;

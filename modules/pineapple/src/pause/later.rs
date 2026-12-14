@@ -335,7 +335,7 @@ pub(super) fn holds(paused: &Value, machine: &Reached) -> bool {
 /// and with the realm it lacks it in where it holds it in another,
 /// agents' starts being refused realm by realm. Either is said on
 /// one short line, as [`Reached::named`] says a name.
-pub(super) fn lacking(paused: &Value) -> Vec<(String, String)> {
+pub(super) fn lacking(paused: &Value) -> Vec<(Reached, String)> {
     let held: Vec<&str> = paused[HELD]
         .as_array()
         .into_iter()
@@ -352,7 +352,7 @@ pub(super) fn lacking(paused: &Value) -> Vec<(String, String)> {
             } else {
                 one_line(&one.machine, " ")
             };
-            (one.machine, told)
+            (one, told)
         })
         .collect()
 }
@@ -403,6 +403,13 @@ mod tests {
 
     use super::{RETAKES, hold, holds, lacking, note, retake};
     use crate::pause::reach::Reached;
+
+    /// Each machine `paused` says lacks the stop, by name, with how
+    /// it is told.
+    fn lacks(paused: &serde_json::Value) -> Vec<(String, String)> {
+        let lacking = lacking(paused).into_iter();
+        lacking.map(|(one, told)| (one.machine, told)).collect()
+    }
 
     #[test]
     fn a_lock_another_holds_is_asked_for_until_it_is_let_go_and_no_more_than_its_times() {
@@ -490,7 +497,7 @@ mod tests {
                 cut_off["held"].clone(),
                 holds(&cut_off, &listed_in("mini", "work")),
                 holds(&cut_off, &listed_in("mini", "personal")),
-                lacking(&cut_off),
+                lacks(&cut_off),
                 cut_off["machines"][2].get("holds"),
             ),
             (
@@ -613,7 +620,7 @@ mod tests {
 
         let told = |machine: &str, told: &str| (machine.to_owned(), told.to_owned());
         assert_eq!(
-            lacking(&paused),
+            lacks(&paused),
             vec![
                 told("mac", "mac (in personal)"),
                 told("air", "air"),

@@ -40,15 +40,22 @@ const OWN = {
         + "back.",
     press: "Say You're Back takes the mark off for every session on this machine. Ten "
         + "minutes back at your keys, after ten or more away from them, takes it off too.",
+    pressAlone: "Say You're Back takes the mark off for every session on this machine.",
     fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
 // What a press became, by what the door exited with (the harness's
 // scripts/pi-here.ts): 0 marked him back, 20 marked nothing and said
 // why, and 21 is a machine that keeps no mark, which is offered no press
-// again. Anything else is a fault of ours: 2 is the door asked wrongly,
-// 64 say-back asked wrongly, and the rest a program that couldn't run.
-const KINDS = { 0: "back", 20: "refused", 21: "never" };
+// again. 22 and 23 are refusals a later door tells apart from 20: a
+// mark said since the one it was asked over stands, and nobody is at
+// the keys by the desktop's mark. Each is the door's word until his
+// next press, as 20 is: a mark of the desktop's that its keeper left
+// behind reads as nobody there for good, so the door's own word is to
+// ask again only at a press (XL4N3E, 2026-12-14). Anything else
+// is a fault of ours: 2 is the door asked wrongly, 64 say-back asked
+// wrongly, and the rest a program that couldn't run.
+const KINDS = { 0: "back", 20: "refused", 21: "never", 22: "refused", 23: "refused" };
 
 // What an older door exited with for those two, before they had numbers
 // of their own: 1 and 3. Node itself ends 1 where the door never ran (a
@@ -146,6 +153,7 @@ function tells(given) {
         unheard: own(given, "unheard"),
         off: own(given, "off"),
         press: own(given, "press"),
+        pressAlone: own(given, "pressAlone"),
         fault: own(given, "fault")
     };
 }
@@ -342,9 +350,9 @@ function closing(from) {
 // (`faulted` above), which only the journal says. A program a signal
 // ended (`signalled`) is a fault whatever else is told of it: it
 // exited with nothing of its own. A press that found no door to ask
-// says so (`doorless`), for the row to forget the door by, and one
-// whose streams bore lines that say nothing says that (`unsaid`), for
-// the journal to tell it from a door that was silent.
+// says so (`doorless`), for the row to forget the door by, and
+// one whose streams bore lines that say nothing says that (`unsaid`),
+// for the journal to tell it from a door that was silent.
 function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);
@@ -385,6 +393,18 @@ function written(code, became, keys) {
     const ended = became.kind === "fault" ? `${code} by a fault` : code;
     const what = keys === true ? "saying he's back by his keys" : "the press to say he's back";
     return { warns: true, text: `launcher: ${what} ended ${ended}: ${its}` };
+}
+
+// What the journal says, once for a coming back, where his keys would
+// have asked the door and were held back because the node that says
+// the mark was unheard: the mark's time is then the last one read, and
+// a mark said again since would come off by keys back before it.
+// Nothing said so, while every other ask that came to nothing left a
+// line (a council, 2026-12-14). It ends on what does take the mark off.
+function held() {
+    return "launcher: his keys say he's back, but this machine's node hasn't answered, so "
+        + "the door isn't asked over a mark that may have been said again: Say You're Back "
+        + "takes it off";
 }
 
 // The row's note through a press (`press`, whether one is being asked

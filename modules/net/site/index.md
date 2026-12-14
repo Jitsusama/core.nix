@@ -30,7 +30,16 @@ on it.
 - **A floor opens in place.** First what is worth a look there, a busy
   radio with a meter of how busy; then its devices, each a signal mark
   (a plug on a wire), a name, its band and one figure; then what the
-  point reaches and how, and its address.
+  point reaches and how, and its address. A thermostat or a TV net asks
+  itself says what it's doing by one mark in its band's place: a flame or
+  a snowflake, lit while it heats or cools and unlit at rest, with the
+  temperature as its figure; a screen, aglow while on, dark with its
+  standby light. One that stopped answering says so quietly, and for how
+  long.
+- **A thermostat opens to its target** (the one temperature in heat
+  or cool, both bounds in auto), the humidity and each room's sensor,
+  ahead of its address; once quiet, to what it last read and when. A TV
+  opens to its power.
 - **A device opens inside its floor to its trace**: a line of stops, the
   device, its Wi-Fi point, each storey after it, the modem, the provider.
   How each stop reaches the next is above the link, Wi-Fi dashed and a

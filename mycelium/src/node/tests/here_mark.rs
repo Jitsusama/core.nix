@@ -28,7 +28,7 @@ fn said_by(shared: &Shared<Memory>, machine: &str, mark: &Value) {
 }
 
 #[tokio::test]
-async fn a_room_answers_what_the_machine_that_made_it_said_of_the_person() {
+async fn a_worker_machine_answers_what_the_machine_that_made_it_said_of_the_person() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = json!({"Ok": {"HereMark": null}});

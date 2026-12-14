@@ -68,6 +68,29 @@ fn nothing_judged_of_the_head_beside_mains_own_line_is_asked_once_more_and_gets_
 }
 
 #[test]
+fn counts_that_went_unjudged_lean_whether_main_moved_or_stood() {
+    use super::super::weighed::apart::{begun, leaning};
+    let yes = Said::Yes(KEEPS.to_owned());
+    let lost = Said::Nothing("it ended 4".to_owned());
+    let leans = |of_head: &Said, of_main: &Said, moved: bool| {
+        begun();
+        let _ = told_over(of_head, of_main, moved);
+        leaning()
+    };
+    assert_eq!(
+        [
+            leans(&lost, &lost, true),
+            leans(&lost, &lost, false),
+            leans(&yes, &yes, true),
+            leans(&lost, &yes, true),
+        ],
+        [true, true, false, false],
+        "counts nothing was judged of didn't mark their weighing as leant, or counts the \
+         script answered did"
+    );
+}
+
+#[test]
 fn a_refusal_that_judged_and_a_no_beside_mains_yes_stand_over_a_main_that_moved() {
     let yes = Said::Yes(KEEPS.to_owned());
     let rose = not("merge-gate: a count rose");

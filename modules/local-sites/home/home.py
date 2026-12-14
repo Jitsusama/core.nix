@@ -46,9 +46,13 @@ the home's own: the row is listed, no strip is written through the link, and the
 does one that passes over a file of its own the folder won't take, or that would change one in
 a folder the account may not write (laying.py, beside this, says both). It fails by a code of
 its own, RECORD, since what is wrong is what sessions write and nothing of the machine's, which
-is how a switch tells the two apart (at-a-switch.py, beside this). Every other fault met under
-the folder, reading or writing, is the machine's, its disk's or its limits': it ends the build
-as any other fault of its own does, after one line of the home's naming the file.
+is how a switch tells the two apart (at-a-switch.py, beside this). Only a fault the machine is
+shown to have made, met writing under the folder and on its own filesystem, its disk's or its
+limits' and never a refusal, ends the build as
+any other fault of its own does, after one line of the home's naming the file; any other met
+there, reading or writing, is said and passed over, since a session can make it (laying.py).
+A build a signal stops takes its copy away, says so in one line and ends as the signal ends a
+program.
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -63,7 +67,6 @@ if need be.
 import html
 import json
 import re
-import signal
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -76,12 +79,15 @@ from laying import (
     MOST_RECORD,
     OPEN,
     RECORD,
-    judged,
+    founded,
     lay_all,
+    met,
+    opened,
     read,
     restrip,
     served,
     stay,
+    stoppable,
 )
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
@@ -458,8 +464,9 @@ def without(why: str, root: Path) -> None:
 def recorded(record: Path) -> list[Any]:
     """Read the record's rows, refusing one that can't be opened, isn't JSON or holds no list.
 
-    No record yet is no rows. It is read where it leads, as a page is, and
-    only as a plain file, since a pipe nobody writes to never ends.
+    No record yet is no rows. It is read where it leads, out of the sites'
+    folder too, and only as a plain file, since a pipe nobody writes to
+    never ends: whatever a read meets there costs the build a line.
     """
     try:
         found = json.loads(read(record.resolve(), MOST_RECORD).decode("utf-8"))
@@ -481,11 +488,11 @@ def inside(root: Path, page: str) -> Path | None:
 def own_scripts(root: Path, sites: list[Site]) -> list[str]:
     """Name each document whose pages load a script file of their own, with the files.
 
-    A page the sessions keep from being read is passed over rather than
-    failing the build, since this only reports; a fault of the machine's met
-    reading one ends the build, as it does anywhere. An address is the
-    page's to write, so each is quoted as any value of a row's is, for the
-    line it is said on.
+    A page that can't be read is passed over whatever stops it, since this
+    only reports and the home is whole by now: one the sessions keep from
+    being read goes unsaid, and a fault the home doesn't know is said. An
+    address is the page's to write, so each is quoted as any value of a
+    row's is, for the line it is said on.
     """
     owning = []
     for site in (site for site in sites if site.kind != "app"):
@@ -499,7 +506,10 @@ def own_scripts(root: Path, sites: list[Site]) -> list[str]:
             except FileNotFoundError, NotADirectoryError:
                 continue
             except OSError as error:
-                judged(path, page, error, "read")
+                fault = met(path, error, "read")
+                if not fault.known:
+                    unread = f"home: {quoted(page)} wasn't read for its scripts ({fault.why})"
+                    print(unread, file=sys.stderr)
                 continue
             sources = (source for _, source in SCRIPT_SRC.findall(text))
             scripts += [s for s in sources if not s.startswith(KIT) or ".." in s]
@@ -625,11 +635,12 @@ def folder(path: str) -> str:
     return "/".join(part for part in path.split("/") if part not in {"", "."}) + "/"
 
 
-def strips(root: Path, sites: list[Site]) -> int:
+def strips(root: Path, sites: list[Site], folder: int) -> int:
     """Write the strip of each page whose site asks for one, and count those pages.
 
     A page that can't take its strip is said and passed over: the home is
-    written by now, and every page after it still wants its own.
+    written by now, and every page after it still wants its own. The sites'
+    folder, held open, is what each page's own folder is told from.
     """
     pages: dict[str, tuple[Site, str]] = {}
     for site in (site for site in sites if site.strip):
@@ -637,7 +648,7 @@ def strips(root: Path, sites: list[Site]) -> int:
         pages.update({lands(site.path, page): (site, kind) for page, kind in site.pages.items()})
     for page, (site, kind) in pages.items():
         path = inside(root, page)
-        if path and (why := restrip(path, page, strip(site, page, kind))):
+        if path and (why := restrip(path, page, strip(site, page, kind), folder)):
             print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
     return len(pages)
 
@@ -654,17 +665,17 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     if not record.exists():
         if not declared:
             return "home: no sites.json yet, so nothing to build", True
-        root.mkdir(parents=True, exist_ok=True)
+        founded(root)
     # A record caught half written, or broken by a slip, leaves the last good build serving and
     # says why, since the next change to it builds again, or builds a first home without it where
     # none stands. One nested past what Python's parser walks is such a slip too. One that can't
-    # be opened is no slip the next write mends, so the build fails, as the sessions' fault where
-    # it is theirs and as the machine's where it is not.
+    # be opened is no slip the next write mends, so the build fails, by the code a switch goes on
+    # past whatever the read met: what is read is what sessions put there.
     whole = True
     try:
         rows = recorded(record)
     except OSError as error:
-        why = judged(record, record.name, error, "read").why
+        why = met(record, error, "read").why
         without(f"{record} can't be opened ({why})", root)
         rows, whole = [], False
     except (ValueError, RecursionError) as error:
@@ -712,10 +723,12 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # the web-design skill's reader names each claim in "taken".
     listed = {"sites": [site.row for site in sites], "taken": taken}
     files["rows.json"] = json.dumps(listed, indent=2) + "\n"
-    passed = lay_all(root, files)
+    # The sites' folder is held open from before the first file is laid to
+    # after the last strip, so every act is on the folder that was there then.
+    with opened(root) as folder:
+        passed = lay_all(root, files, folder)
+        pages = strips(root, sites, folder)
     whole = whole and not passed
-
-    pages = strips(root, sites)
     stay(passed)
     kept = sum(site.kept for site in sites)
     said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {pages} pages"
@@ -726,14 +739,8 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     return said + (f"; homes left to the declared sites: {left}" if taken else ""), whole
 
 
-def stopped(number: int, _: object) -> None:
-    """End a build a signal stops as one that exits, so the copy it was making is taken away."""
-    sys.exit(128 + number)
-
-
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, stopped)
-    signal.signal(signal.SIGHUP, stopped)
+    stoppable()
     # The program, its two folders and the theme, then the declared rows when given.
     given, with_rows = 4, 5
     if len(sys.argv) not in {given, with_rows}:

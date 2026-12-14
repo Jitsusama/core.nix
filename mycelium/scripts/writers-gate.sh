@@ -287,8 +287,20 @@ apart() {
   [[ ${more} != @ ]] || more=
   [[ ${past} != @ ]] || past=
 }
+# A value said here holds its one line: one with a newline in it
+# would lay a line after it that reads as this run's own, and a
+# byte that is no plain letter, digit, mark or space can show as a
+# line's end or turn what follows it, so a value that holds one is
+# said as bash writes one. It is read byte by byte, whatever locale
+# the shell that asked this holds, so a log reads the same from each.
+one_line() {
+  local LC_ALL=C
+  said=${1:0:200}
+  [[ ${said} != *[![:print:]]* ]] || printf -v said '%q' "${said}"
+}
 apart "${from}"
-named=${bare:0:200}
+one_line "${bare}"
+named=${said}
 key_named=${key}
 plain_named=${plain}
 more_named=${more}
@@ -308,9 +320,12 @@ fi
 # a handed address there whole. Git's words are kept in a file beside
 # the log until they are read, and not in a pipe, which a program git
 # left running could hold open without end. The sieve reads bytes, not
-# letters, so a word of git's that is no text in this shell's tongue is
+# letters, so a word of git's that is no text in this shell's locale is
 # sieved all the same, and one a sed can't read is left out with a line
-# that says so: nothing git says ends a run.
+# that says so: nothing git says ends a run. Git names a place as it
+# was handed, so each line of its words is said as git's, and one that
+# holds a byte that is no plain one as bash writes it: none of them
+# reads as this run's own.
 within() {
   LC_ALL=C sed -E -e 's~((ssh|git\+ssh|ssh\+git)://)[^/[:space:]]*@~\1~g' \
     -e 's~([A-Za-z][A-Za-z0-9+.-]*://)[^/?#[:space:]]*@~\1~g'
@@ -337,8 +352,15 @@ sieved() {
       [[ ${cuts[at]} != "${cut}" ]] || cuts[at]=
     done
   done
-  [[ -z ${words} ]] || printf '%s\n' "${words}" | within >> "${L}" ||
+  words=$(printf '%s\n' "${words}" | within) || {
     echo "what git said here couldn't be sieved of a key, so it is left out" >> "${L}"
+    return 0
+  }
+  local LC_ALL=C
+  while IFS= read -r one; do
+    [[ ${one} != *[![:print:]]* ]] || printf -v one '%q' "${one}"
+    [[ -z ${one} ]] || echo "git said: ${one}" >> "${L}"
+  done <<< "${words}"
 }
 # The address itself is said as git reads it, whatever names it:
 # what `origin` or a name handed stands for is the checkout's and
@@ -357,7 +379,8 @@ if [[ -z ${reads} ]]; then
   reads="an address git couldn't say"
 else
   apart "${reads}"
-  reads=${bare:0:200}
+  one_line "${bare}"
+  reads=${said}
   key_read=${key}
   plain_read=${plain}
   more_read=${more}
@@ -369,7 +392,8 @@ sieved
 echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
   "and this account's settings" >> "${L}"
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
-  echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
+  one_line "${RED_FIRST_CARGO}"
+  echo "RED_FIRST_CARGO names ${said}: red-first runs that as cargo" >> "${L}"
 fi
 # A program named to cargo as its compiler, or as what it runs one
 # through, compiles in rustc's place, and one that builds nothing
@@ -378,9 +402,10 @@ fi
 # set and said.
 for name in RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER CARGO_BUILD_RUSTC \
   CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER; do
-  [[ -z ${!name:-} ]] ||
-    echo "${name} is set where this was asked, to «${!name:0:200}», and is left set: cargo" \
-      "compiles by it" >> "${L}"
+  [[ -n ${!name:-} ]] || continue
+  one_line "${!name}"
+  echo "${name} is set where this was asked, to «${said}», and is left set: cargo" \
+    "compiles by it" >> "${L}"
 done
 if [[ -n ${git_named} ]]; then
   echo "set where this was asked, and unset here:${git_named}: git answers for the" \
@@ -392,7 +417,8 @@ fi
 # would have had the head read against a line of its own naming,
 # with nothing in the log to show it.
 if [[ -n ${RED_FIRST_MAIN+set} ]]; then
-  echo "RED_FIRST_MAIN was set where this was asked, to «${RED_FIRST_MAIN:0:200}», and is" \
+  one_line "${RED_FIRST_MAIN}"
+  echo "RED_FIRST_MAIN was set where this was asked, to «${said}», and is" \
     "unset here: red-first reads main as fetched" >> "${L}"
   unset RED_FIRST_MAIN
 fi

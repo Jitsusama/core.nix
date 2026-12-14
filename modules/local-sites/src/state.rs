@@ -3,8 +3,9 @@
 //! upstream.rs follows the daemon and tells the pages; what is decided
 //! here is what a watch that stays broken tells them as each try ends:
 //! nothing for the reason they were told, and another reason since the
-//! same time, at most so often; and that a watch which breaks again soon
-//! after a moment live is still in the outage it came from.
+//! same time, at most so often; and that a watch which breaks again
+//! within ten seconds of coming live is still in the outage it came
+//! from, however long that outage was.
 
 use std::time::Duration;
 
@@ -13,9 +14,9 @@ use serde_json::{Value, json};
 /// How often, at the most, a watch that stays broken tells its pages a
 /// reason that changed: five tries, long enough to read a line before it
 /// moves and short enough that the reason an outage settles on is told
-/// within seconds. The first change is told at once. It is also how soon
-/// after a break told the next is still the same outage, with a moment
-/// live between them.
+/// within seconds. The first change is told at once. It is also how long
+/// a watch come live from an outage must stay live to have mended: one
+/// that breaks sooner is still in that outage.
 pub const RESTATED: Duration = Duration::from_secs(10);
 
 /// How a daemon's watch stands.
@@ -24,8 +25,8 @@ pub enum State {
     Connecting,
     Live {
         /// The outage it came live from, where there was one: since when
-        /// it was, and when its pages were last told of it. No page is
-        /// told either while it is live.
+        /// it was, and when the watch came live from it. No page is told
+        /// either while it is live.
         mended: Option<(u128, u128)>,
     },
     Broken {
@@ -62,11 +63,13 @@ impl State {
     /// moves a page's line at most that often; the try after weighs its
     /// own reason afresh, so what an outage settles on is told. A watch
     /// that came live from an outage and breaks within [`RESTATED`] of
-    /// the last its pages were told of it is told at once, as any first
-    /// break is, and since that outage's first: a daemon that answers and
-    /// then fails, try after try, has been failing since then.
+    /// coming live is told at once, as any first break is, and since that
+    /// outage's first: a daemon that answers and then fails, try after
+    /// try, has been failing since then, however long each try takes it
+    /// and however long ago its pages were last told. One that stayed
+    /// live longer had mended, and its next break is an outage of its own.
     pub fn broken_for(&self, reason: String, at: u128) -> Option<Self> {
-        let lately = |told: &u128| at.abs_diff(*told) < RESTATED.as_millis();
+        let lately = |then: &u128| at.abs_diff(*then) < RESTATED.as_millis();
         let (since, restated) = match self {
             Self::Broken { reason: told, .. } if *told == reason => return None,
             Self::Broken {
@@ -76,8 +79,8 @@ impl State {
             } if lately(told) => return None,
             Self::Broken { since, .. } => (*since, true),
             Self::Live {
-                mended: Some((since, told)),
-            } if lately(told) => (*since, false),
+                mended: Some((since, live)),
+            } if lately(live) => (*since, false),
             Self::Connecting | Self::Live { .. } => (at, false),
         };
         Some(Self::Broken {
@@ -88,13 +91,14 @@ impl State {
         })
     }
 
-    /// How a watch standing so stands once its daemon has answered, or
-    /// none where it was live already and its pages are told nothing.
-    pub fn answered(&self) -> Option<Self> {
+    /// How a watch standing so stands once its daemon has answered at
+    /// `at`, or none where it was live already and its pages are told
+    /// nothing.
+    pub fn answered(&self, at: u128) -> Option<Self> {
         let mended = match self {
             Self::Live { .. } => return None,
             Self::Connecting => None,
-            Self::Broken { since, told, .. } => Some((*since, *told)),
+            Self::Broken { since, .. } => Some((*since, at)),
         };
         Some(Self::Live { mended })
     }
@@ -131,7 +135,7 @@ mod tests {
         let mut said = Vec::new();
         for (at, reason) in tries {
             let Some(reason) = reason else {
-                state = state.answered().unwrap_or(state);
+                state = state.answered(*at).unwrap_or(state);
                 continue;
             };
             if let Some(broken) = state.broken_for((*reason).to_owned(), *at) {
@@ -235,8 +239,8 @@ mod tests {
     fn a_break_soon_after_a_moment_live_is_told_at_once_since_the_outages_first() {
         // A daemon that answers each try and then fails it: each break is
         // told as it comes, whatever its reason, and since the first, for
-        // as long as one follows inside ten seconds of the last told. A
-        // reason that then changes with no answer between is the first
+        // as long as it comes inside ten seconds of the watch coming live.
+        // A reason that then changes with no answer between is the first
         // change since that break, so it is told at once too.
         let (live, hung_up, refused) = (None, Some("hung up"), Some("refused"));
         let tries = [
@@ -258,25 +262,81 @@ mod tests {
                 "13999: hung up since 0",
                 "14500: refused since 0"
             ],
-            "a break inside ten seconds of the last one told wasn't told since the first"
+            "a break inside ten seconds of the watch coming live wasn't told since the first"
+        );
+    }
+
+    #[test]
+    fn a_long_outage_a_moment_live_and_a_relapse_are_one_outage() {
+        // Away half a minute for one reason, which its pages are told
+        // once, at the first break: the relapse comes long after that
+        // telling, and two seconds after the watch came live.
+        let (live, hung_up) = (None, Some("hung up"));
+        let mut tries: Vec<(u128, Option<&str>)> = (0_u8..15)
+            .map(|tried| (u128::from(tried) * 2000, hung_up))
+            .collect();
+        tries.extend([(30_000, live), (32_000, hung_up)]);
+        assert_eq!(
+            said(&tries),
+            ["0: hung up since 0", "32000: hung up since 0"],
+            "a relapse two seconds after a long outage mended was an outage of its own"
+        );
+    }
+
+    #[test]
+    fn a_daemon_slower_than_ten_seconds_a_cycle_stays_in_its_outage() {
+        // A daemon that takes thirteen seconds to come back, answers, and
+        // dies a second on, over and over: hung up on, refused while it
+        // is down, live, hung up on. Each break comes more than ten
+        // seconds after its pages were last told anything, and one second
+        // after the watch came live.
+        let (live, hung_up, refused) = (None, Some("hung up"), Some("refused"));
+        let mut tries = vec![(0, hung_up)];
+        for cycle in [0, 14_000, 28_000] {
+            let down = (2000..=10_000).step_by(2000);
+            tries.extend(down.map(|at| (cycle + at, refused)));
+            tries.extend([(cycle + 13_000, live), (cycle + 14_000, hung_up)]);
+        }
+        assert_eq!(
+            said(&tries),
+            [
+                "0: hung up since 0",
+                "2000: refused since 0",
+                "14000: hung up since 0",
+                "16000: refused since 0",
+                "28000: hung up since 0",
+                "30000: refused since 0",
+                "42000: hung up since 0"
+            ],
+            "a daemon failing on a cycle longer than ten seconds was said broken since each"
         );
     }
 
     #[test]
     fn a_second_outage_is_since_its_own_break_and_its_first_change_told_at_once() {
-        // Its break comes ten seconds after the first outage's pages were
-        // last told of it, no sooner, so it is no part of that one.
+        // Its break comes ten seconds after the watch came live from the
+        // first outage, no sooner, so it is no part of that one; a
+        // millisecond sooner and it would be.
         let first = [(5, Some("hung up")), (2005, Some("refused")), (3000, None)];
-        let second = [(12_005, Some("refused")), (12_505, Some("hung up"))];
+        let second = [(13_000, Some("refused")), (13_500, Some("hung up"))];
         assert_eq!(
             said(&[first[0], first[1], first[2], second[0], second[1]]),
             [
                 "5: hung up since 5",
                 "2005: refused since 5",
-                "12005: refused since 12005",
-                "12505: hung up since 12005"
+                "13000: refused since 13000",
+                "13500: hung up since 13000"
             ],
-            "an outage after a live one kept the last one's time or its last change"
+            "an outage after ten seconds live kept the last one's time or its last change"
+        );
+        assert_eq!(
+            said(&[first[0], first[1], first[2], (12_999, Some("refused"))]),
+            [
+                "5: hung up since 5",
+                "2005: refused since 5",
+                "12999: refused since 5"
+            ],
+            "a break a millisecond inside ten seconds of coming live was an outage of its own"
         );
     }
 }

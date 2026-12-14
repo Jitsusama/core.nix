@@ -59,12 +59,26 @@ QtObject {
         expect("marks far off leave it over its column",
             MarginCat.sits(at(column(0, 12, 200), { marks: 3 })), { x: 96, y: 3 });
 
-        // Each of its eight cells a whole number of the screen's pixels,
-        // about two thirds of the gap all told, and never none.
-        expect("at 1.5 a gap of 12 gives cells of 2", MarginCat.cell(12, 1.5), 2);
-        expect("at 1 of 1", MarginCat.cell(12, 1), 1);
-        expect("at 2 of 2", MarginCat.cell(12, 2), 2);
-        expect("a gap too small still draws it", MarginCat.cell(4, 1), 1);
+        // Its drawing is finer than its steps (Joel, 2026-12-14: "higher
+        // fidelity pixel art"): 24 pixels across its 12 cells, each a whole
+        // number of the screen's, about two thirds of the gap all told.
+        expect("its drawing is twice as fine as its steps, 24 pixels across",
+            [MarginCat.FINE, MarginCat.CELLS * MarginCat.FINE], [2, 24]);
+        expect("in the gap of 24 each is one of the screen's pixels at 1.5, and at 2",
+            [MarginCat.pixel(24, 1.5), MarginCat.pixel(24, 2)], [1, 1]);
+        expect("so it steps by cells of two of them, as it did when drawn coarser",
+            [MarginCat.cell(24, 1.5), MarginCat.cell(24, 2), MarginCat.cell(12, 2)], [2, 2, 2]);
+        expect("a wider gap draws it bigger, in whole pixels still",
+            [MarginCat.pixel(48, 1.5), MarginCat.pixel(48, 2)], [2, 3]);
+        expect("a gap too small still draws it",
+            [MarginCat.pixel(24, 1), MarginCat.pixel(4, 1)], [1, 1]);
+        // More room round the windows gives it air to stand in (Joel,
+        // 2026-12-14: "larger margins and in-between window padding to give
+        // my kitty some more room").
+        expect("it stands a cell clear of the border where the gap has the room",
+            [MarginCat.air(24, 16, 4 / 3), MarginCat.air(24, 12, 1)], [4 / 3, 1]);
+        expect("and on it where it's as tall as the gap, as at a scale of 1",
+            [MarginCat.air(24, 24, 2), MarginCat.air(12, 24, 2)], [0, 0]);
 
         walks(expect);
         ways(expect);
@@ -137,15 +151,15 @@ QtObject {
             alone({ unseen: fullscreen === null }), []);
         expect("nor in Do Not Disturb", alone({ quiet: true }), []);
 
-        // The rest before each scene: about a minute while he types, since
-        // the keys are his; a few seconds once he pauses, and fewer once
-        // he's left them, each drawn at random.
-        expect("typing rests 45 s at the least", Plays.rest("typing", 0), 45000);
-        expect("and 75 s at the most", Plays.rest("typing", 1), 75000);
-        expect("a pause rests 5 to 12 s",
-            [Plays.rest("paused", 0), Plays.rest("paused", 1)], [5000, 12000]);
-        expect("a minute with no keys rests 3 to 8 s",
-            [Plays.rest("idle", 0), Plays.rest("idle", 1)], [3000, 8000]);
+        // The rest before each scene: about half a minute while he types,
+        // since the keys are his; a few seconds once he pauses, and fewer
+        // once he's left them, each drawn at random.
+        expect("typing rests 20 s at the least", Plays.rest("typing", 0), 20000);
+        expect("and 40 s at the most", Plays.rest("typing", 1), 40000);
+        expect("a pause rests 3 to 8 s",
+            [Plays.rest("paused", 0), Plays.rest("paused", 1)], [3000, 8000]);
+        expect("a minute with no keys rests 2 to 5 s",
+            [Plays.rest("idle", 0), Plays.rest("idle", 1)], [2000, 5000]);
         expect("asleep there's no next scene", Plays.rest("asleep", 0.5), null);
         expect("nor in Do Not Disturb", Plays.rest("still", 0.5), null);
 
@@ -168,6 +182,8 @@ QtObject {
             wanders({ seat: { x: 980, y: 3 }, column: column(700, 12, 300) }), { x: 960, y: 3 });
         expect("the other way where the marks are",
             wanders({ seat: { x: 460, y: 3 }, marks: 3 }), { x: 440, y: 3 });
+        expect("a long wander on a narrow window is its shortest rather than none",
+            wanders({ cells: 90, column: column(250, 12, 100) }), { x: 312, y: 3 });
         expect("nowhere where neither way fits",
             wanders({ seat: { x: 10, y: 3 }, across: 30 }), null);
         expect("nor with no seat", wanders({ seat: null }), null);
@@ -182,18 +198,19 @@ QtObject {
             return () => chances[i++ % chances.length];
         };
         const long = beats => beats.reduce((all, beat) => all + (beat.ms ?? 0), 0);
-        const inPlace = ["tailFlick", "batting", "stretch", "lookingAbout", "grooming"];
-        const moves = ["hop", "pounce", "puppy", "wander", "yarn"];
-        const chances = [0, 0.2, 0.4, 0.6, 0.8, 0.99];
+        const inPlace = ["tailFlick", "batting", "stretch", "lookingAbout", "grooming",
+            "washing", "scratching", "yawn"];
+        const moves = ["dash", "hop", "hops", "pounce", "puppy", "string", "wander", "yarn"];
+        const chances = [0, 0.13, 0.26, 0.38, 0.51, 0.63, 0.76, 0.99];
 
-        const typed = chances.map(chance => Plays.scene("typing", draws(chance), ""));
-        expect("while he types it's one pose and back",
-            typed.map(played => played.beats.length), [1, 1, 1, 1, 1, 1]);
+        // Two times in three; the third is a quiet play (margin-cat-chases.qml).
+        const glanced = [0, 0.4, 0.7].map(chance => Plays.scene("typing", draws(0.66, chance), ""));
+        expect("while he types it's one pose and back, two times in three",
+            glanced.map(played => played.beats.length), [1, 1, 1]);
         expect("an ear flick, a tail swish or a blink",
-            Array.from(new Set(typed.map(played => played.beats[0].pose))).sort(),
-            ["blinking", "earFlick", "tailSwish"]);
+            glanced.map(played => played.beats[0].pose), ["earFlick", "tailSwish", "blinking"]);
         expect("held about 375 ms",
-            typed.every(played => played.beats[0].ms >= 281 && played.beats[0].ms <= 469), true);
+            glanced.every(played => played.beats[0].ms >= 281 && played.beats[0].ms <= 469), true);
 
         const paused = chances.map(chance => Plays.scene("paused", draws(chance), ""));
         expect("paused, it plays in place, each of them",
@@ -209,11 +226,11 @@ QtObject {
             Plays.scene("paused", draws(chance), name).name !== name));
         expect("never the same play twice running", again, true);
 
-        const idle = chances.map(chance => Plays.scene("idle", draws(0.7, chance), ""));
-        expect("idle, three in four of its plays are in place",
+        const idle = chances.map(chance => Plays.scene("idle", draws(0.49, chance), ""));
+        expect("idle, half of its plays are in place",
             idle.every(played => inPlace.includes(played.name)), true);
-        const moved = chances.map(chance => Plays.scene("idle", draws(0.8, chance), ""));
-        expect("and one in four a move",
+        const moved = chances.map(chance => Plays.scene("idle", draws(0.5, chance), ""));
+        expect("and half a move, each of them",
             Array.from(new Set(moved.map(played => played.name))).sort(), moves);
         // How each moves is MarginCatGames.js's, tested beside it.
         expect("a hop is a play, where it sat",
@@ -232,10 +249,10 @@ QtObject {
                 Plays.scene("idle", draws(0.8, 0.9, 1), "").beats[0].pause], [150, 450]);
         const wander = moved.find(played => played.name === "wander").beats;
         expect("a wander walks off, sits a moment, and walks back",
-            [wander[0].to, wander[1].pose, wander[2].to], ["wander", "nothingHere", "column"]);
-        expect("16 to 40 cells, either way",
-            wander[0].cells >= 16 && wander[0].cells <= 40 && Math.abs(wander[0].way) === 1,
-            true);
+            [wander[0].to, wander[1].pose, wander[2].to], ["wander", "sitting", "column"]);
+        const wandered = chance => Plays.scene("idle", draws(0.5, 0.51, chance), "").beats[0];
+        expect("16 to 96 cells, either way",
+            [wandered(0).cells, wandered(1).cells, Math.abs(wander[0].way)], [16, 96, 1]);
 
         // Each beat drawn a quarter shorter or longer than its own.
         const low = Plays.scene("paused", draws(0.1, 0, 0, 0, 0, 0, 0), "").beats;
@@ -245,7 +262,7 @@ QtObject {
             low.every((beat, i) => Math.abs(high[i].ms / beat.ms - 1.25 / 0.75) < 0.05), true);
         // Eight poses a second at the most: no beat under 125 ms.
         expect("no beat is quicker than an eighth of a second",
-            [...typed, ...paused, ...idle, ...moved].every(played => played.beats.every(beat =>
+            [...glanced, ...paused, ...idle, ...moved].every(played => played.beats.every(beat =>
                 beat.walk === true || beat.play !== undefined || beat.ms >= 125)), true);
         expect("asleep there's no scene", Plays.scene("asleep", draws(0), "").beats, []);
         expect("nor in Do Not Disturb", Plays.scene("still", draws(0), "").beats, []);
@@ -615,7 +632,7 @@ QtObject {
             crossing.slice(0, 10).map(beat => beat.name), ["bats", "crouches", "hops", "perches",
                 "hops", "perches", "hops", "perches", "hops", "lands"]);
         expect("batting from half a mark's cell before them",
-            [crossing[0].from.x, crossing[0].pose], [584, "batting"]);
+            [crossing[0].from.x, crossing[0].pose], [584, "battingLeft"]);
         const perched = crossing.filter(beat => beat.name === "perches");
         expect("one mark a hop, on the middle of each",
             perched.map(beat => beat.to.x + 4), [608, 624, 640]);

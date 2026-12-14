@@ -391,7 +391,7 @@ async fn a_machine_no_person_works_on_takes_its_makers_relay_as_the_persons() {
 // end by the old word would then begin strict, or nowhere. So such a
 // machine says it as a room does, whatever its node says of a person.
 #[tokio::test]
-async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_room_does() {
+async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_worker_machine_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     assert!(

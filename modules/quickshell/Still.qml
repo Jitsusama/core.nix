@@ -75,15 +75,19 @@ Singleton {
     readonly property bool gone: Stillness.hourGone(all.state, said)
     // Whether a key has come since the last second with none. Not the
     // monitor's own word, which says no stillness for a shell's first
-    // second whether or not a key came in it.
+    // second whether or not a key came in it. It moves only once the
+    // key that moved it is weighed (`stilled`), so what reads it as it
+    // changes reads the word that key gave: the mark that he's away
+    // counts his keys by it (pieces/MarkedAway.qml), and read the
+    // word from before a sleep at the key that ended it (a council,
+    // 2026-12-14). A line gone unsaid forgets it (`heard`).
     property bool inUse: false
     // Whether the lock is asked for or up, which shell.qml binds to
     // Lock.qml's `held`. The line says it at each change, and keys in use
     // as it's let go say him here.
     property bool locked: false
     onLockedChanged: {
-        heard((all, now) => locked ? Stillness.locking(all, now)
-            : Stillness.lettingGo(all, inUse, now));
+        heard(locked ? Stillness.locking : Stillness.letGo(inUse));
         say();
     }
 
@@ -101,8 +105,17 @@ Singleton {
     // is: the minute's saying may be the first thing after a sleep, and
     // said unweighed its line closed the gap a sleep is read from.
     function say(): void {
-        heard(all => ({ all, said: "" }));
+        weigh();
         write(all);
+    }
+
+    // Weighs a line gone unsaid with nothing else heard, for a reader
+    // about to trust what is kept here: the mark that he's away counts
+    // his keys at its own minute's tick, which after a sleep may come
+    // before anything is heard here, and counted keys in use from
+    // before the lid closed (a council, 2026-12-14).
+    function weigh(): void {
+        heard(all => ({ all, said: "" }));
     }
 
     // Writes the line for `next` and only then keeps it and when it was
@@ -140,10 +153,25 @@ Singleton {
     // what is kept and the time, once a line that went unsaid ten minutes
     // or more has been taken as the stillness it was. The order is
     // Stillness.js's (`heard`), which its cases hold; each of its steps
-    // is taken here as it comes.
+    // is taken here as it comes, with nothing heard between them. A
+    // line that had gone unsaid then has keys in use forgotten: that
+    // was known from before the gap, where a lid closed on his last
+    // touch leaves it standing with nobody there. And the line is
+    // written where no step wrote it, so the gap is found once: left
+    // open, the next thing heard was weighed as the first after a
+    // sleep too, and a lock let go by his own keys said nobody here.
     function heard(what: var): void {
-        for (const step of Stillness.heard(all, said, Date.now(), what)) {
+        const now = Date.now();
+        const woken = Stillness.gapped(said, now);
+        for (const step of Stillness.heard(all, said, now, what)) {
             take(step);
+        }
+        if (!woken) {
+            return;
+        }
+        inUse = false;
+        if (Stillness.gapped(said, now)) {
+            write(all);
         }
     }
 
@@ -151,12 +179,23 @@ Singleton {
     // one asks who's marked at the machine, where a stillness is owed a
     // look.
     function stilled(still: bool): void {
-        inUse = !still;
         if (!still) {
-            heard((all, now) => Stillness.keyed(all, now));
-        } else if (all.owed) {
+            heard(Stillness.keyed);
+        }
+        inUse = !still;
+        if (still && all.owed) {
             someone.reload();
         }
+    }
+
+    // Ten minutes with no key or pointer, as the compositor counts
+    // them, and the line said at once with it. Named here so that a
+    // check can stand it in after a sleep: weighed before the sleep,
+    // it began the stillness ten minutes before the waking, and the
+    // saying after it found a stillness already said and no sleep.
+    function tenStill(): void {
+        heard(Stillness.stilledTen);
+        say();
     }
 
     // Whether someone is marked at the machine, heard once that's asked.
@@ -179,8 +218,7 @@ Singleton {
         respectInhibitors: false
         onIsIdleChanged: {
             if (isIdle) {
-                root.heard((all, now) => Stillness.stilledTen(all, now));
-                root.say();
+                root.tenStill();
             }
         }
     }

@@ -321,8 +321,8 @@ async fn a_carry_that_fails_at_its_start_starts_nothing_here_and_says_so() {
     for words in [
         "failed at its start step",
         why,
-        "A start may have been asked on tern by that step, so this machine's node starts \
-         nothing again here: `mycelium sessions` shows where each runs.",
+        "A start may have been asked on tern by that step, so skiff's node starts nothing \
+         again here: `mycelium sessions` shows where each runs.",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
     }
@@ -1663,8 +1663,8 @@ async fn a_session_left_closed_by_the_carry_it_asked_has_its_orchestrator_told_w
         "The carry of HARBOR (QEST-20261115-HARBOR, which you orchestrate) to tern, ordered \
          by HARBOR, failed at its start step, and skiff's node carries it no further: \
          the link to tern dropped before it answered",
-        "A start may have been asked on tern by that step, so this machine's node starts \
-         nothing again here: `mycelium sessions` shows where each runs.",
+        "A start may have been asked on tern by that step, so skiff's node starts nothing \
+         again here: `mycelium sessions` shows where each runs.",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
     }
@@ -2027,8 +2027,8 @@ async fn the_cell_that_started_a_session_a_failed_carry_left_closed_is_told_why(
     let words = format!(
         "You are told this as the cell that started HARBOR, whose carry ({QUEST}) to tern, \
          ordered by HARBOR, failed at its start step, and skiff's node carries it no \
-         further: it failed. A start may have been asked on tern by that step, so this \
-         machine's node starts nothing again here: `mycelium sessions` shows where each runs."
+         further: it failed. A start may have been asked on tern by that step, so skiff's \
+         node starts nothing again here: `mycelium sessions` shows where each runs."
     );
     assert_eq!(told.text, words);
 }
@@ -2292,8 +2292,8 @@ async fn a_carry_left_untold_that_failed_at_its_start_brings_none_back_at_the_lo
         panic!("its orchestrator is told once: {told:?}");
     };
     let words = "failed at its start step, and skiff's node carries it no further: it \
-                 failed. A start may have been asked on tern by that step, so this machine's \
-                 node starts nothing again here: `mycelium sessions` shows where each runs.";
+                 failed. A start may have been asked on tern by that step, so skiff's node \
+                 starts nothing again here: `mycelium sessions` shows where each runs.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
         !dir.path().join("given").exists(),
@@ -3689,8 +3689,8 @@ async fn a_carry_the_node_carries_on_goes_no_further_with_a_done_file_another_ho
     for words in [
         "failed at its push step",
         "HARBOR's done file is held by another carry, which starts it where it goes or \
-         fails saying so, or by this machine's node as it brings that session back here, \
-         so this carry goes no further",
+         fails saying so, or by skiff's node as it brings that session back here, so this \
+         carry goes no further",
         "HARBOR doesn't run again here, on skiff: another carry holds its done file, so it \
          may start it where it goes, and nothing is started here.",
     ] {
@@ -3880,7 +3880,7 @@ async fn comes_back(
 // nothing and never will, and where every start the carry asked came
 // back so, the session runs here again.
 #[tokio::test]
-async fn a_carry_whose_start_the_room_beside_refused_as_nothing_started_brings_its_session_back() {
+async fn a_carry_the_machine_beside_refused_to_start_as_nothing_started_brings_its_session_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     harness_knows_unsent(&skiff);
@@ -4022,7 +4022,7 @@ pub(super) fn arose_kept(skiff: &Shared<Memory>) -> Value {
 // keeps, beside that step, where the failure arose, as it counted
 // each start: a start the room's own end refused arose there.
 #[tokio::test]
-async fn a_start_the_room_beside_refused_is_kept_as_a_failure_arisen_there() {
+async fn a_start_the_worker_machine_beside_refused_is_kept_as_a_failure_arisen_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     harness_knows_unsent(&skiff);
@@ -4090,7 +4090,7 @@ pub(super) async fn kept_of_a_start_placed_nowhere(dir: &Path) -> Value {
 // the same carry came back refused by the room, the carry says
 // there: one such answer is the room's own word that it takes none.
 #[tokio::test]
-async fn a_start_placed_nowhere_here_is_kept_as_unplaced_unless_the_room_refused_one_too() {
+async fn a_start_placed_nowhere_here_is_kept_as_unplaced_unless_the_machine_refused_one_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     assert_eq!(
         Box::pin(kept_of_a_start_placed_nowhere(&dir.path().join("alone"))).await,

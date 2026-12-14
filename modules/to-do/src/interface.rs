@@ -21,20 +21,27 @@ pub const DOMAIN: Domain = Domain {
 pub const SUMMARY: &str = "waiting:summary";
 
 /// Joel's word on a to-do, by its identity: `done`, or `notNow`, put off
-/// until it says something new.
+/// until it says something new. `of` is who says the to-do it was given
+/// on, where a session on another machine does, as that to-do's record
+/// and its acts' asks say (acts.rs); an act on the folder's names none,
+/// and an `of` that is empty or no text is kept as empty, which no to-do
+/// is said by, so the act is refused rather than read as the folder's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Act {
-    pub act: String,
+    pub word: String,
     pub item: String,
+    pub of: Option<String>,
 }
 
-/// The act an ask says, if it's one: `{"ask": "act", "act", "item"}`.
+/// The act an ask says, if it's one: `{"ask": "act", "act", "item"}`,
+/// with `of` where it is on a to-do a session on another machine said.
 pub fn act_of(said: &Value) -> Option<Act> {
     (said["ask"] == "act").then(|| {
         let field = |name: &str| said[name].as_str().unwrap_or("").to_owned();
         Act {
-            act: field("act"),
+            word: field("act"),
             item: field("item"),
+            of: said.get("of").map(|_| field("of")),
         }
     })
 }
@@ -105,10 +112,30 @@ mod tests {
         assert_eq!(
             act_of(&json!({"id": 4, "ask": "act", "act": "done", "item": "QEST-1:sign-in"})),
             Some(Act {
-                act: "done".into(),
-                item: "QEST-1:sign-in".into()
+                word: "done".into(),
+                item: "QEST-1:sign-in".into(),
+                of: None
             }),
             "an act on a to-do"
+        );
+        let far = json!({"ask": "act", "act": "notNow", "item": "Q:a", "of": "SKIFF1/s-skiff"});
+        assert_eq!(
+            act_of(&far).and_then(|act| act.of),
+            Some("SKIFF1/s-skiff".to_owned()),
+            "and who says the to-do, where the ask names one"
+        );
+        let unread = [json!(""), json!(7), Value::Null].map(|of| {
+            act_of(&json!({"ask": "act", "act": "done", "item": "Q:a", "of": of}))
+                .and_then(|act| act.of)
+        });
+        assert_eq!(
+            unread,
+            [
+                Some(String::new()),
+                Some(String::new()),
+                Some(String::new())
+            ],
+            "an `of` that is empty or no text is kept as empty, never as none"
         );
         assert_eq!(
             act_of(&json!({"id": 5, "ask": "settle"})),

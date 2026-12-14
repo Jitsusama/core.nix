@@ -74,6 +74,12 @@ gate_objects lent-check-gate "$sha"
 # reads the package from a folder.
 asked=$sha
 sha+=$(gate_as)
+# What this gate hands on of what was held against the base (the
+# pass's third line, gate_passed): `nothing` or `run` only where the
+# check ran here and ended saying so, below, and no word otherwise.
+# Whatever this gate's own shell named is dropped here, so the word
+# is only ever this run's.
+gate_held=""
 listed=$(mktemp "$gate_home/listed.XXXXXX")
 trap 'gate_here_clear; rm -f "$listed"' EXIT
 # exec replaces this shell, so its EXIT trap would never run: the list
@@ -82,6 +88,23 @@ hand_on() {
   rm -f "$listed"
   trap - EXIT
   gate_next "$gate_whole" "$here/host-gate.sh" "$asked_id"
+}
+# Sets `gate_held` by how the run whose words are in SAID ended:
+# `nothing` where it ended as lent-check-run.sh ends one that never
+# ran BASE's own checkout, `run` where as one that did, each on that
+# line, whole and naming this very base, and then that it passed,
+# with nothing after. The log is the head's to write, a test's own
+# lines among it, so only its last two lines count; and the script
+# that writes them is the head's copy, so the word is the head's own
+# to say, as its pass is.
+read_held() {
+  local said=$1 ended passed=$'\n'"lent-check-run: passed"
+  ended=$(tail -n 2 "$said") || ended=
+  case $ended in
+    "lent-check-run: nothing here was held against $base, whose own checkout was never run$passed") gate_held=nothing ;;
+    "lent-check-run: what failed here was held against $base, whose own checkout was run$passed") gate_held=run ;;
+    *) ;;
+  esac
 }
 base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 stored -c core.commitGraph=false diff -z --name-only --no-renames "$base" "$head_id" > "$listed"
@@ -132,6 +155,7 @@ if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
   set -e
   if [[ $ended == 0 ]]; then
     echo "lent-check-gate: the check passed here at $sha against $base"
+    read_held "$said"
     hand_on
   fi
   gate_here_said "$said" >&2

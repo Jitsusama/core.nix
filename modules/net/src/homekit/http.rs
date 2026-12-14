@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 /// refused rather than held.
 const MOST: usize = 1 << 20;
 
-/// How long a whole answer may take, however its bytes trickle in: each
-/// read has its own deadline, and this bounds a peer that sends a byte
-/// just inside each.
-const WHOLE: Duration = Duration::from_secs(60);
+/// How long a whole answer may take where nothing says otherwise, however
+/// its bytes trickle in: each read has its own deadline, and this bounds a
+/// peer that sends a byte just inside each.
+pub const WHOLE: Duration = Duration::from_secs(60);
 
 /// A request's bytes: `method` on `path`, with `body` of `kind` if any.
 pub fn request(method: &str, path: &str, kind: Option<&str>, body: &[u8]) -> Vec<u8> {
@@ -40,13 +40,9 @@ pub struct Response {
 }
 
 /// The response the bytes `more` hands make up, asking for more until it
-/// is whole; an end of the bytes before then is an error.
-pub fn response(more: impl FnMut() -> io::Result<Vec<u8>>) -> io::Result<Response> {
-    response_within(more, WHOLE)
-}
-
-/// The response, as `response` reads it, refused once `whole` has passed.
-fn response_within(
+/// is whole; an end of the bytes before then is an error, and so is
+/// `whole` passing.
+pub fn response(
     mut more: impl FnMut() -> io::Result<Vec<u8>>,
     whole: Duration,
 ) -> io::Result<Response> {
@@ -161,7 +157,7 @@ mod tests {
     /// The response `pieces` make up, handed one at a time.
     fn heard(pieces: &[&[u8]]) -> io::Result<Response> {
         let mut pieces = pieces.iter().map(|piece| piece.to_vec());
-        response(|| Ok(pieces.next().unwrap_or_default()))
+        response(|| Ok(pieces.next().unwrap_or_default()), WHOLE)
     }
 
     #[test]
@@ -250,10 +246,13 @@ mod tests {
         ]
         .into_iter();
         let mut asked = 0;
-        let response = response(|| {
-            asked += 1;
-            Ok(pieces.next().unwrap_or_default())
-        });
+        let response = response(
+            || {
+                asked += 1;
+                Ok(pieces.next().unwrap_or_default())
+            },
+            WHOLE,
+        );
         assert_eq!(response.expect("whole").body, b"a");
         assert!(asked == 2, "it was called whole before its closing line");
     }
@@ -277,22 +276,25 @@ mod tests {
     #[test]
     fn an_answer_past_a_megabyte_is_refused() {
         let mut first = true;
-        let error = response(|| {
-            let piece = if first {
-                b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n".to_vec()
-            } else {
-                vec![b'x'; 64 * 1024]
-            };
-            first = false;
-            Ok(piece)
-        })
+        let error = response(
+            || {
+                let piece = if first {
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n".to_vec()
+                } else {
+                    vec![b'x'; 64 * 1024]
+                };
+                first = false;
+                Ok(piece)
+            },
+            WHOLE,
+        )
         .expect_err("too much");
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
     }
 
     #[test]
     fn an_answer_trickling_past_its_deadline_is_refused() {
-        let error = response_within(|| Ok(b"x".to_vec()), Duration::ZERO).expect_err("slow");
+        let error = response(|| Ok(b"x".to_vec()), Duration::ZERO).expect_err("slow");
         assert_eq!(error.kind(), io::ErrorKind::TimedOut, "{error}");
     }
 

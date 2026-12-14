@@ -74,9 +74,9 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt, symlink};
     use std::path::PathBuf;
-    use std::sync::{Arc, Mutex, mpsc};
+    use std::sync::mpsc;
 
-    use super::super::keeper::tests::{AT_ONCE, HELD, PATIENT};
+    use super::super::keeper::tests::{AT_ONCE, PATIENT, held_as};
     use super::super::{Declared, Kind};
     use super::*;
 
@@ -105,19 +105,13 @@ mod tests {
         (folder, file)
     }
 
-    /// A reader that reads its file only once its `Sender` says so or
-    /// is dropped, or by itself after [`HELD`].
+    /// A reader that reads its file only once it is let go, as
+    /// [`held_as`] holds one.
     fn held() -> (
         mpsc::Sender<()>,
         impl Fn(&Path) -> Raw + Clone + Send + 'static,
     ) {
-        let (lets_go, waits) = mpsc::channel::<()>();
-        let waits = Arc::new(Mutex::new(waits));
-        let reader = move |file: &Path| {
-            let _ = (waits.lock().expect("its own")).recv_timeout(HELD);
-            Raw::of(file)
-        };
-        (lets_go, reader)
+        held_as(Raw::of)
     }
 
     /// The words the strict fence of a reading of `file` runs a

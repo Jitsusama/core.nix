@@ -53,7 +53,7 @@ session and leaves by a park woken at once, so the hold lives on
 and runs no session, and a presence standing for it would refuse
 the living word of the machine the session went to. Such a one is
 let go as its connection closes, or at the look that first reads its
-carry, which the log says; a seat whose program starts again in
+carry, which the log says; a session whose program starts again in
 place while its own carry is in flight is let go so too, and is
 present again as it presents. The same session
 presenting there takes both over as they stand, its leases reading as
@@ -556,7 +556,7 @@ its asker runs in, found and judged as `AgainOwn` finds and judges
 its asker: `<id>.again` is taken away, and with it `<id>.wake`
 where it holds what an `AgainOwn` with `at_once` wrote,
 `{"named":"own"}`, so the program's next exit ends or parks as it
-would have had it named nothing. A seat whose quit failed
+would have had it named nothing. A session whose quit failed
 after it named itself asks it, since its run goes on, of the worker
 socket itself: no command asks it yet. A wake another wrote, a
 steer's or a naming's from outside, a program's own word that it
@@ -587,7 +587,7 @@ can't be written: a link in its place isn't followed. It may open a
 connection, which it then ends, or be asked on the one that holds a
 presence, which goes on after, and the node's log says which hold
 was marked. Nothing takes the mark back but the holder, once that
-run has ended: a seat whose quit then fails stays marked until its
+run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
@@ -670,9 +670,9 @@ the command a hold keeps is read so too: the hold's own session
 named by its id or by its record's path is one session, whichever
 the hold began by. Until 13 December 2026 a hold begun by a path
 had no session of its own to a naming by id. It is what a
-worker machine's seat names as its harness starts it again, and until
-9 December 2026 it marked the hold as any naming did, so every seat
-started again so was told of no asker for good. A hold's own
+worker machine's session names as its harness starts it again, and
+until 9 December 2026 it marked the hold as any naming did, so every
+session started again so was told of no asker for good. A hold's own
 session is the one the command its holder keeps names, after
 `--session` or `--session-id` or as the session a carry's arrival
 brings, whether the node seated it yet or not: that command is its
@@ -727,7 +727,7 @@ that. A hold marked before its node took this rule stays marked.
 An ask refused before that, as one whose command is
 empty, too long or holds a NUL, or whose asker the node can't place
 in a hold, marks nothing. The mark is kept with the node's seats,
-past the node's own life once it is written there. So a seat reads
+past the node's own life once it is written there. So a session reads
 `asked` before it names itself. A node that couldn't read which
 holds were so marked leaves it out of every answer and marks each
 hold it sees, so the nodes after it leave it out of those holds too.

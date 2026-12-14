@@ -149,6 +149,10 @@ import ./ask-checks.nix args
 # What a switch refuses of the declared rows is read off a machine evaluated
 # for it alone, so it sits apart, on this file's account in a realm.
 // import ./rows-checks.nix (args // { inherit inRealm; })
+# What the home's builder does with a fault and with its copies runs on a
+# stand-in for a disk, and the two share their cases' groundwork, so they
+# sit beside it.
+// import ./home-checks.nix { inherit homeBuilds; }
 // {
   # The kit typechecks and its tests pass as it builds (kit/tests).
   local-sites-kit-holds = sites.kit;
@@ -487,23 +491,6 @@ import ./ask-checks.nix args
     cases = ./tests/home-builds-past-a-bad-row.sh;
   };
 
-  # What stands at a name in the sites' folder is the sessions', and costs
-  # the builder a line at most: a folder, a pipe, a link to a device with no
-  # end, or what is planted at the name a copy is made by, none of which is
-  # waited on, read without end or written through, and a folder, a file or
-  # a record the account may not write or read. Every other fault, reading
-  # or writing, is the machine's: it ends the build by a traceback, a line
-  # of the home's naming the file, and 1, no copy left, and the step at a
-  # switch ends there. The disk is stood in for, since no build can fill or
-  # fail one (tests/home-on-a-failing-disk.py). A record that can't be read
-  # with no home built yet leaves a home; a build held beside another ends
-  # as it does alone (tests/home-tells-whose-fault-it-is.sh).
-  home-tells-whose-fault-it-is = homeBuilds {
-    name = "home-tells-whose-fault-it-is";
-    cases = ./tests/home-tells-whose-fault-it-is.sh;
-    handed = [ ./tests/home-on-a-failing-disk.py ];
-  };
-
   # What a switch refuses in the declared rows' homes (rows-homes.nix), read
   # in evaluation alone, so the rules cost no machine of their own.
   local-sites-rows-homes-read-as-readers-do =
@@ -691,7 +678,8 @@ import ./ask-checks.nix args
   # its feed's time from that try, until it answers, where one that answered
   # or hung up inside it never is, a socket that takes no connection said so
   # as soon, a break soon after a moment live said since the outage's first,
-  # and a server given no thread for its clock ending in words.
+  # a server given no thread for its clock ending in words, and one given
+  # none for a connection, a watch or an ask saying so and serving on.
   local-sites-serves-its-sites = pkgs.callPackage ./package.nix { };
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it

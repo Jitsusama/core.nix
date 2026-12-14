@@ -1,11 +1,12 @@
 // The map's lines, painted on one canvas: a green line for each pair that
-// talks, a dotted one from a receptor to each cell it fed, and a gold curve
-// for each making. The lightest lie under the heaviest, the cursor's own
-// ties are drawn last in the page's tint, every line is knocked out round a
-// name, and while a cell is open the rest recedes and the ground clears
-// softly under its outline. A canvas because a real day is hundreds of
-// pairs, redrawn whole each time the cursor moves; what it drew is said to
-// whoever checks from outside (lines.ts).
+// talks, a dotted one from a receptor to each cell that listens to it,
+// brighter to one it fed, and a gold curve for each making. The lightest
+// lie under the heaviest, the cursor's own ties are drawn last in the
+// page's tint, every line is knocked out round a name, and while a cell is
+// open the rest recedes and the ground clears softly under its outline. A
+// canvas because a real day is hundreds of pairs, redrawn whole each time
+// the cursor moves; what it drew is said to whoever checks from outside
+// (lines.ts).
 
 import type { Box as Room } from "./layout.ts";
 import { type Box, holeClips, type Line, saidLines } from "./lines.ts";

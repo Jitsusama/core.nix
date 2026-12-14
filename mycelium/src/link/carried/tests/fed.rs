@@ -7,6 +7,7 @@ use super::*;
 
 use crate::run::fed::Feed;
 
+mod not_base64;
 mod unfed;
 
 /// What a link says it carries that carries a run and a run's input.

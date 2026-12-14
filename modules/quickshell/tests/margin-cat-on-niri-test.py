@@ -67,10 +67,12 @@ STEPS_ON = 2
 # FALLS_AT_MOST), past a leap across, up to 48 cells in 120 ms, and far past a walk's hurry of
 # 80. Down, a leap falls with no such cap, at its gravity, 400 cells a second each second
 # (GRAVITY), so from as high as the screen it lands faster than a fall. And the longest stride,
-# in cells, a walk's place is stepped by (MarginCat.js's LONGEST_STRIDE).
+# in cells, a walk's place is stepped by (MarginCat.js's LONGEST_STRIDE). A cell of its ways is
+# FINE of its drawing's pixels, which are what its report counts it in (MarginCat.js's FINE).
 FASTEST = 54
 GRAVITY = 400
 LONGEST_STRIDE = 3
+FINE = 2
 # How long, in seconds, the launcher is held open over a walk, which steps none of it then.
 HELD = 2.0
 # The shell's windows that sit, like the cat, on the launcher's screen and in view whatever the
@@ -267,7 +269,7 @@ def jumps(walked: list[Json], high: float) -> list[str]:
     """
     wrong: list[str] = []
     for before, after in itertools.pairwise(walked):
-        size, cells = before["size"], before["cells"]
+        size, cells = before["size"], before["cells"] / FINE
         cell = size / cells
         across, down = abs(after["x"] - before["x"]), abs(after["y"] - before["y"])
         went = math.hypot(across, down)
@@ -393,11 +395,13 @@ def test_the_cat_walks_over_a_frame_at_a_time_once_the_keys_rest(shell: Shell) -
     # Each stride stepped by its ground is MarginCat.js's, proven frame by frame in Qt's engine
     # (margin-cat.qml); here a frame can come late enough to skip a stride, so this asks only
     # that it goes only in its strides, more than one of them reaching the screen, the way it
-    # faces.
+    # faces. After the keys it runs a way of five of its lengths or more, in a gallop's four
+    # drawings (modules/margin-cat/MarginCatRuns.js), and walks a shorter one.
     going = [step for step in walked if step["walk"]["beat"] == "goes"]
     poses = {step["walk"]["pose"] for step in going}
     walks = {"walkingA", "walkingB", "walkingC", "walkingD"}
-    assert poses <= walks, f"the cat went in the poses {poses}"
+    runs = {"runningA", "runningB", "runningC", "runningD"}
+    assert poses <= walks | runs, f"the cat went in the poses {poses}"
     assert len(poses) > 1, f"the cat went in one stride only: {poses}"
     ahead = [
         (after["x"] - before["x"]) * after["walk"]["facing"]
@@ -628,7 +632,8 @@ def test_a_column_off_the_screen_is_walked_to_along_the_strip(shell: Shell) -> N
 def test_a_step_may_go_as_far_as_its_pace_in_a_held_frame_and_no_farther() -> None:
     """A walk's step is held to two of its size, or to its fastest leg over a frame held longer.
 
-    At 12 px across 8 cells its fastest leg across goes 648 px a second, and a stride is 4.5 px:
+    At 12 px across 8 cells, 16 pixels of its drawing, its fastest leg across goes 648 px a
+    second, and a stride is 4.5 px:
     a frame held 200 ms on the walk's clock may carry it 134 px across, and no more. Down, a
     leap from the top of a screen 851 px tall lands at about 1011 px a second, so the same frame
     may carry it 206 px down, and no more. 26 px in 16 ms, under 15 px by its pace, is a jump,
@@ -636,7 +641,7 @@ def test_a_step_may_go_as_far_as_its_pace_in_a_held_frame_and_no_farther() -> No
     """
 
     def at(x: float, t: float, y: float = 40) -> Json:
-        return {"x": x, "y": y, "size": 12, "cells": 8, "walk": {"t": t}}
+        return {"x": x, "y": y, "size": 12, "cells": 16, "walk": {"t": t}}
 
     high = 851
     assert jumps([at(1066, 1000), at(1040, 1217)], high) == []

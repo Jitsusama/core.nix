@@ -371,4 +371,82 @@ describe("lent-check-run.sh", () => {
 			"the base runs the same files",
 		).toMatch(/--no-file-parallelism tests\/b\.test\.ts$/);
 	});
+
+	// A pass made against one main stands against a later one only where
+	// the base excused nothing, so a passing run ends by saying whether
+	// it ever ran the base's own checkout, on the line before its last.
+	describe("says, as it passes, whether the base's own checkout was run", () => {
+		/** The two lines a passing run ends on. */
+		const ending = (said: string): string[] =>
+			said.trimEnd().split("\n").slice(-2);
+
+		it.each([
+			["nothing fails", {}],
+			["a file fails once and passes when it runs again", { head: FAILS }],
+			[
+				"errors outside any test don't come again",
+				{ "head.errors": "2\n", "head.from": "tests/b.test.ts\n" },
+			],
+		])("that it never was, where %s", async (_what, stages) => {
+			const answered = await judged(stages);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.ran.filter((stage) => stage.startsWith("base"))).toEqual(
+				[],
+			);
+			expect(ending(answered.said)).toEqual([
+				expect.stringMatching(
+					/^lent-check-run: nothing here was held against [0-9a-f]{40}, whose own checkout was never run$/,
+				),
+				"lent-check-run: passed",
+			]);
+		});
+
+		it.each([
+			[
+				"a failure the base shares",
+				{ head: FAILS, "head-again": FAILS, base: FAILS },
+			],
+			[
+				"a failure the base doesn't share, which fails alone here only once",
+				{ head: FAILS, "head-again": FAILS, "head-alone": FAILS },
+			],
+			[
+				"errors outside any test the base raises as well",
+				{
+					"head.errors": "1\n",
+					"head.from": "tests/b.test.ts\n",
+					"head-errors.errors": "1\n",
+					"base-errors.errors": "3\n",
+				},
+			],
+		])("that it was, for %s", async (_what, stages) => {
+			const answered = await judged(stages);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(
+				answered.ran.filter((stage) => stage.startsWith("base")).length,
+				"runs at the base",
+			).toBeGreaterThan(0);
+			expect(ending(answered.said)).toEqual([
+				expect.stringMatching(
+					/^lent-check-run: what failed here was held against [0-9a-f]{40}, whose own checkout was run$/,
+				),
+				"lent-check-run: passed",
+			]);
+			expect(answered.said).not.toContain("was never run");
+		});
+
+		it("neither, where it fails", async () => {
+			const answered = await judged({
+				head: FAILS,
+				"head-again": FAILS,
+				"head-alone": FAILS,
+				"head-alone-again": FAILS,
+			});
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(answered.said).not.toContain("whose own checkout was");
+		});
+	});
 });

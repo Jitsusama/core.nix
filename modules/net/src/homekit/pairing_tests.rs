@@ -10,6 +10,16 @@ use super::*;
 
 const CODE: &str = "123-45-678";
 
+/// `derived`, for the stand-in, which never draws past what ring takes.
+fn drawn(secret: &[u8], salt: &[u8], info: &[u8]) -> [u8; 32] {
+    derived(secret, salt, info).expect("a key is drawn")
+}
+
+/// `sealed`, for the stand-in.
+fn seal(key: &[u8; 32], nonce: [u8; 12], plain: &[u8]) -> Vec<u8> {
+    sealed(key, nonce, &[], plain).expect("it seals")
+}
+
 /// An accessory's half of pair-setup and pair-verify, as HAP says it.
 struct Accessory {
     code: String,
@@ -37,8 +47,14 @@ struct Accessory {
 enum Forge {
     /// Its pair-setup proof, M4's, as one not knowing the code would.
     Proof,
+    /// M4 answered though the controller's proof wasn't for its code.
+    Anyway,
     /// Its signature, made with another accessory's key.
     Signature,
+    /// Verify's M2 sealed under another message's nonce.
+    Nonce,
+    /// Verify's fresh key a byte short.
+    Short,
 }
 
 impl Accessory {
@@ -73,7 +89,7 @@ impl Accessory {
 
     fn b(&self) -> (BigUint, BigUint) {
         let (n, g) = (srp::n(), srp::g());
-        let v = g.modpow(&srp::x(&self.salt, &self.code), &n);
+        let v = g.modpow(&srp::x(srp::USER, &self.salt, &self.code), &n);
         let b = (srp::k() * &v + g.modpow(&BigUint::from_bytes_be(&self.secret), &n)) % &n;
         (b, v)
     }
@@ -92,8 +108,10 @@ impl Accessory {
                 let shared = (a * v.modpow(&srp::u(&BigUint::from_bytes_be(&a_bytes), &b), &n))
                     .modpow(&b_secret, &n);
                 let key = srp::hash(&[&srp::padded(&shared)]);
-                let proof = srp::proof(&self.salt, &a_bytes, &srp::padded(&b), &key);
-                if asked.get(kind::PROOF) != Some(proof.as_slice()) {
+                let proof = srp::proof(srp::USER, &self.salt, &a_bytes, &srp::padded(&b), &key);
+                if asked.get(kind::PROOF) != Some(proof.as_slice())
+                    && self.forging != Some(Forge::Anyway)
+                {
                     return Items::new()
                         .with(kind::STATE, &[4])
                         .with(kind::ERROR, &[Missed::AUTHENTICATION]);
@@ -109,7 +127,7 @@ impl Accessory {
             }
             Some(5) => {
                 let key = self.key.clone().expect("proven");
-                let sealing = derived(&key, b"Pair-Setup-Encrypt-Salt", b"Pair-Setup-Encrypt-Info");
+                let sealing = drawn(&key, b"Pair-Setup-Encrypt-Salt", b"Pair-Setup-Encrypt-Info");
                 let inner = asked
                     .get(kind::ENCRYPTED)
                     .and_then(|sealed| opened(&sealing, labelled(*b"PS-Msg05"), &[], sealed))
@@ -120,7 +138,7 @@ impl Accessory {
                     inner.get(kind::PUBLIC_KEY).expect("key"),
                     inner.get(kind::SIGNATURE).expect("signature"),
                 );
-                let x = derived(
+                let x = drawn(
                     &key,
                     b"Pair-Setup-Controller-Sign-Salt",
                     b"Pair-Setup-Controller-Sign-Info",
@@ -130,7 +148,7 @@ impl Accessory {
                     "the controller signs its key with the key itself"
                 );
                 self.paired = Some((id.to_vec(), theirs.to_vec()));
-                let x = derived(
+                let x = drawn(
                     &key,
                     b"Pair-Setup-Accessory-Sign-Salt",
                     b"Pair-Setup-Accessory-Sign-Info",
@@ -143,7 +161,7 @@ impl Accessory {
                     .with(kind::SIGNATURE, &signature);
                 Items::new().with(kind::STATE, &[6]).with(
                     kind::ENCRYPTED,
-                    &sealed(&sealing, labelled(*b"PS-Msg06"), &[], &inner.bytes()),
+                    &seal(&sealing, labelled(*b"PS-Msg06"), &inner.bytes()),
                 )
             }
             _ => panic!("no such setup step"),
@@ -167,7 +185,7 @@ impl Accessory {
                     <[u8]>::to_vec,
                 )
                 .expect("agreed");
-                let key = derived(
+                let key = drawn(
                     &shared,
                     b"Pair-Verify-Encrypt-Salt",
                     b"Pair-Verify-Encrypt-Info",
@@ -176,18 +194,29 @@ impl Accessory {
                 let inner = Items::new()
                     .with(kind::IDENTIFIER, self.id.as_bytes())
                     .with(kind::SIGNATURE, &signature);
-                self.verifying = Some((shared, ours.clone(), theirs));
-                Items::new()
+                let nonce = if self.forging == Some(Forge::Nonce) {
+                    *b"PV-Msg03"
+                } else {
+                    *b"PV-Msg02"
+                };
+                let fresh = if self.forging == Some(Forge::Short) {
+                    &ours[..31]
+                } else {
+                    &ours[..]
+                };
+                let answer = Items::new()
                     .with(kind::STATE, &[2])
-                    .with(kind::PUBLIC_KEY, &ours)
+                    .with(kind::PUBLIC_KEY, fresh)
                     .with(
                         kind::ENCRYPTED,
-                        &sealed(&key, labelled(*b"PV-Msg02"), &[], &inner.bytes()),
-                    )
+                        &seal(&key, labelled(nonce), &inner.bytes()),
+                    );
+                self.verifying = Some((shared, ours, theirs));
+                answer
             }
             Some(3) => {
                 let (shared, ours, theirs) = self.verifying.take().expect("begun");
-                let key = derived(
+                let key = drawn(
                     &shared,
                     b"Pair-Verify-Encrypt-Salt",
                     b"Pair-Verify-Encrypt-Info",
@@ -210,13 +239,26 @@ impl Accessory {
                         .with(kind::ERROR, &[Missed::AUTHENTICATION]);
                 }
                 self.keys = Some(Keys {
-                    write: derived(&shared, b"Control-Salt", b"Control-Write-Encryption-Key"),
-                    read: derived(&shared, b"Control-Salt", b"Control-Read-Encryption-Key"),
+                    write: drawn(&shared, b"Control-Salt", b"Control-Write-Encryption-Key"),
+                    read: drawn(&shared, b"Control-Salt", b"Control-Read-Encryption-Key"),
                 });
                 Items::new().with(kind::STATE, &[4])
             }
             _ => panic!("no such verify step"),
         }
+    }
+}
+
+impl Accessory {
+    /// HAP's remove-pairing: it forgets the controller named, if it's the
+    /// one it holds, and answers done either way, as HAP says.
+    fn pairings(&mut self, asked: &Items) -> Items {
+        assert_eq!(asked.byte(kind::METHOD), Some(4), "removing");
+        let named = asked.get(kind::IDENTIFIER).expect("a name");
+        if self.paired.as_ref().is_some_and(|(id, _)| id == named) {
+            self.paired = None;
+        }
+        Items::new().with(kind::STATE, &[2])
     }
 }
 
@@ -235,6 +277,7 @@ impl Exchange for Accessory {
         let answer = match path {
             "/pair-setup" => self.setup(&asked),
             "/pair-verify" => self.verify(&asked),
+            "/pairings" => self.pairings(&asked),
             _ => panic!("no such path {path}"),
         };
         Ok(answer.bytes())
@@ -281,8 +324,11 @@ fn setup_with_the_right_code_leaves_each_side_holding_the_others_key() {
 }
 
 #[test]
-fn a_wrong_code_is_refused_by_the_accessory() {
+fn an_accessory_going_on_past_a_wrong_code_is_no_accessory_of_ours() {
+    // What net decides itself when the code was wrong: an accessory that
+    // answers M4 anyway can't have net's key, so its proof isn't net's.
     let mut accessory = Accessory::new(CODE);
+    accessory.forging = Some(Forge::Anyway);
     let missed = setup(
         &mut accessory,
         "123-45-679",
@@ -290,10 +336,10 @@ fn a_wrong_code_is_refused_by_the_accessory() {
         &SystemRandom::new(),
     );
     assert!(
-        matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
-        "a wrong code is HAP's authentication error: {missed:?}"
+        matches!(missed, Err(Missed::Forged)),
+        "it's forged: {missed:?}"
     );
-    assert_eq!(accessory.paired, None, "nothing is paired");
+    assert_eq!(accessory.paired, None, "net went no further");
 }
 
 #[test]
@@ -366,13 +412,47 @@ fn an_accessory_signing_with_another_key_is_refused() {
 }
 
 #[test]
-fn a_controller_the_accessory_doesnt_know_is_refused() {
-    let (mut accessory, kept) = paired(&controller());
-    let missed = verify(&mut accessory, &controller(), &kept, &SystemRandom::new());
+fn an_accessory_under_another_name_than_it_paired_with_is_refused() {
+    let controller = controller();
+    let (mut accessory, kept) = paired(&controller);
+    accessory.id = "02:00:00:00:A0:02".to_owned();
+    let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
     assert!(
-        matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
-        "a stranger is refused: {missed:?}"
+        matches!(missed, Err(Missed::Forged)),
+        "another name: {missed:?}"
     );
+}
+
+#[test]
+fn a_verify_answer_that_wont_open_is_refused() {
+    let controller = controller();
+    let (mut accessory, kept) = paired(&controller);
+    accessory.forging = Some(Forge::Nonce);
+    let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Forged)),
+        "sealed under M3's nonce: {missed:?}"
+    );
+}
+
+#[test]
+fn a_fresh_key_not_32_bytes_is_unlike_hap() {
+    let controller = controller();
+    let (mut accessory, kept) = paired(&controller);
+    accessory.forging = Some(Forge::Short);
+    let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Unlike("it gave no fresh key"))),
+        "31 bytes: {missed:?}"
+    );
+}
+
+#[test]
+fn a_removed_pairing_is_forgotten_by_the_accessory() {
+    let controller = controller();
+    let (mut accessory, _) = paired(&controller);
+    remove(&mut accessory, &controller).expect("removed");
+    assert_eq!(accessory.paired, None, "it holds no pairing now");
 }
 
 #[test]
@@ -385,7 +465,7 @@ fn an_answer_of_another_step_is_refused() {
     }
     let missed = setup(&mut Lagging, CODE, &controller(), &SystemRandom::new());
     assert!(
-        matches!(missed, Err(Missed::Unlike(_))),
+        matches!(missed, Err(Missed::Unlike("it answered as another step"))),
         "a step out of turn is unlike HAP: {missed:?}"
     );
 }
@@ -398,7 +478,7 @@ fn hkdf_draws_rfc_5869s_keys() {
     let salt: Vec<u8> = (0..=0x0c).collect();
     let info: Vec<u8> = (0xf0..=0xf9).collect();
     assert_eq!(
-        crate::television::kept::hex(&derived(&secret, &salt, &info)),
+        crate::television::kept::hex(&drawn(&secret, &salt, &info)),
         "832390086cda71fb47625bb5ceb168e4c8e26a1a16ed34d9fc7fe92c14815793",
         "HKDF-SHA512 of RFC 5869's first inputs"
     );
@@ -407,7 +487,7 @@ fn hkdf_draws_rfc_5869s_keys() {
 #[test]
 fn a_sealed_message_opens_only_under_its_own_nonce() {
     let key = [7; 32];
-    let message = sealed(&key, labelled(*b"PS-Msg05"), &[], b"hello");
+    let message = seal(&key, labelled(*b"PS-Msg05"), b"hello");
     assert_eq!(message.len(), 5 + 16, "the tag follows");
     assert_eq!(
         opened(&key, labelled(*b"PS-Msg05"), &[], &message),

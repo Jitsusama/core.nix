@@ -34,10 +34,10 @@ use std::process::ExitCode;
 use crate::git;
 use crate::state::short;
 
-/// How many times a head is weighed in one ask: main moved three times
-/// in seven minutes on 7 December, and past that an ask begun afresh
-/// is no worse off than one that goes on.
-pub const ROUNDS: usize = 3;
+/// How many times a head is weighed in one ask: an ask begun afresh
+/// waits its turn on a machine again, where one that goes on weighs
+/// with warm builds.
+pub const ROUNDS: usize = 5;
 
 thread_local! {
     /// The main the ask on this thread weighs its head against, and the
@@ -220,6 +220,7 @@ fn asked_with(
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         UNJUDGED.set(false);
+        super::weighed::apart::begun();
         let answer = weigh(&main);
         let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
@@ -668,7 +669,7 @@ mod tests {
 
     #[test]
     fn a_main_that_moves_under_each_weighing_ends_the_ask_as_a_no_with_no_yes_said() {
-        let came = ask(&["aaaa", "bbbb", "cccc", "dddd"], &|_| true);
+        let came = ask(&["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff"], &|_| true);
         assert_eq!(
             (came.answer, came.weighed.len(), came.yeses),
             (Ok(ExitCode::FAILURE), ROUNDS, vec![]),
@@ -676,7 +677,7 @@ mod tests {
         );
         assert!(
             came.said.len() == ROUNDS
-                && came.said[ROUNDS - 1].contains("from cccc to dddd")
+                && came.said[ROUNDS - 1].contains("from eeee to ffff")
                 && came.said[ROUNDS - 1].ends_with("ask merge-net ready again"),
             "the last line doesn't say main kept moving and to ask again: {:?}",
             came.said
@@ -765,8 +766,24 @@ mod tests {
     // A case that says a yes itself begins no ask, and an ask that
     // ended leaves none behind it on its thread.
     #[test]
+    fn each_weighing_of_an_ask_begins_with_no_gate_leant() {
+        use super::super::weighed::apart::{leaning, leant};
+        let seen = RefCell::new(Vec::new());
+        let weigh = |main: &str| {
+            seen.borrow_mut().push(leaning());
+            leant();
+            let moved = (main == "aaaa").then(|| "bbbb".to_owned());
+            WEIGHED.with_borrow_mut(|at| at.as_mut().expect("an ask in hand").1 = moved);
+            Ok(ExitCode::SUCCESS)
+        };
+        let _ = asked_with(&weigh, &|| Ok("aaaa".to_owned()), &|_| {}, &|_| {});
+        let began = seen.borrow()[1..].to_vec();
+        assert_eq!(began, [false], "a weighing began with a gate leant");
+    }
+
+    #[test]
     fn a_yes_said_outside_an_ask_reads_nothing() {
-        let _ = ask(&["aaaa", "bbbb", "cccc", "dddd"], &|_| true);
+        let _ = ask(&["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff"], &|_| true);
         assert_eq!(
             yes_with(
                 &|| Err("read".to_owned()),

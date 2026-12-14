@@ -71,7 +71,7 @@ async fn a_machine_is_said_with_its_living_sessions_and_an_empty_one_with_nothin
 // with nothing on it. Council 000002 (F1, F7) read that the count let
 // such a room read as empty, the number a link would be ended on.
 #[tokio::test]
-async fn a_parked_session_is_said_apart_and_its_room_is_none_with_nothing() {
+async fn a_parked_session_is_said_apart_and_its_worker_machine_is_none_with_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -163,11 +163,11 @@ async fn a_machine_that_is_no_worker_is_said_as_one_and_never_as_with_nothing() 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machines = [("osprey", false), ("tern", true), ("gull", false)];
-    let (skiff, mut rooms) = home_of(dir.path(), &store, &machines, &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
-    rooms[2].opens(&[]).await;
-    rooms[0].says(&[runs("s-one", "ONEAAA")]).await;
+    let (skiff, mut played) = home_of(dir.path(), &store, &machines, &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
+    played[2].opens(&[]).await;
+    played[0].says(&[runs("s-one", "ONEAAA")]).await;
 
     let whole = json!([
         {"machine": "gull", "lasting": true},
@@ -260,7 +260,7 @@ async fn a_session_held_out_of_reach_is_counted_as_living() {
 // pull that rests a link must weigh them; this holds what is said
 // until it does.
 #[tokio::test]
-async fn a_machine_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() {
+async fn a_machine_that_tells_of_the_worker_machine_beside_it_is_said_with_nothing_of_that() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);

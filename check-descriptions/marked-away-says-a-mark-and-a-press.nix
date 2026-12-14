@@ -25,11 +25,20 @@
   row's note says a press being asked,
   then what it became, before what the mark holds; and his keys say him back over a mark
   once they have been back in use ten minutes after a stillness that ended since the mark
-  was said, with a key heard in five or more of the last ten minutes, never while still, in
-  use from before it or from as it was said, in a shell that has seen no stillness, over a
-  mark with no time, by a time that is none, or by a tally of fewer minutes, of minutes
-  further back than ten, of another coming back or of none; a key is counted once for the
-  minute it comes in, a minute further back than ten is kept no longer, and the count is
-  begun anew at each coming back; and what the journal says of that names his keys and
-  never a press
+  was said, with a key heard in five or more of the last ten minutes, the newest of them
+  this minute or the one before and another in one of the two before it, never while
+  still, in use from before it or from as it was said, with a coming back that bears no
+  time, over a mark with no time, by a time that is none, or by a tally of fewer minutes,
+  of minutes further back than ten, of another coming back or of none; a start that found
+  no line kept is a coming back only where it came ten minutes or more after the mark; a
+  key is counted once for the minute it comes in, a minute further back than ten or after
+  the one heard is kept no longer, and the count is begun anew at each coming back; a
+  tick counts the time a second before its own, only for keys in use by then; his keys
+  ask once for each coming back, and again for the same one only from the time it was
+  left to; their ask says a press's words and then the time of the mark they were read
+  over, whole milliseconds as digits alone; a door that found nobody at the keys, or a
+  mark said since, is a refusal with the door's line, and only a program that failed and a
+  door gone let the same coming back ask again, a minute after
+  its ask, then two, four and so on, an hour at most; and what the journal says of that
+  names his keys and never a press
 ''

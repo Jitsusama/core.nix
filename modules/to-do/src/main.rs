@@ -115,7 +115,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use daemon_serve::serve::{self, Shared};
 use daemon_serve::watch;
 use inotify::{Inotify, WatchDescriptor, WatchMask, Watches};
-use serde_json::{Value, json};
+use serde_json::json;
 use terminal_kit::{Exit, Failure, Help};
 
 use acts::Acts;
@@ -147,10 +147,11 @@ enum Woken {
     /// What the receptors keep changed, or their folder came or went:
     /// told the shell, judging nothing.
     Caught,
-    /// What the node's watch said of its sessions: judged only where
-    /// it changes a to-do one on another machine says, since a
-    /// session's presence is written every few seconds.
-    Far(Value),
+    /// What a watch of the node's said, of its sessions or of the
+    /// realm's machines: judged only where it changes a to-do a session
+    /// on another machine says, since a session's presence is written
+    /// every few seconds.
+    Far(far::Heard),
     Signal,
     Journal(String),
     Ran {
@@ -796,17 +797,28 @@ impl Daemon {
             "settled": self.beside.settled_standing,
             "caught": self.caught.standing(),
         });
+        // His word on a to-do a session elsewhere said is the daemon's
+        // own to keep, never the file's, and each such to-do says who
+        // says it (acts.rs).
+        let afar = self
+            .todos
+            .iter()
+            .filter(|todo| self.afar.contains(&todo.key));
+        let afar = afar.map(|todo| (todo.key.clone(), acts::sayer(&todo.item)));
+        let afar: BTreeMap<String, String> = afar.collect();
+        let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
             &self.todos,
             &self.found,
             &self.beside.looks,
-            &self.beside.settled,
+            &settled,
             self.words.as_ref(),
         );
         if let Some(words) = &self.words {
             records.extend(self.history.records(&self.beside.looks, words, now_ms()));
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
+        acts::marked(&mut records, &afar);
         acts.told(&records);
         shared.change(records, sources);
     }
@@ -1012,6 +1024,13 @@ struct Sockets {
     node: Option<PathBuf>,
 }
 
+/// What wakes the loop to tell the shell Joel's word again, for one
+/// that no file's watch tells (acts.rs).
+fn waking(tell: &Sender<Woken>) -> acts::Wake {
+    let said = tell.clone();
+    Box::new(move || drop(said.send(Woken::Said)))
+}
+
 fn run(
     paths: Paths,
     core: PathBuf,
@@ -1040,9 +1059,10 @@ fn run(
         .iter()
         .filter_map(|t| Some((inode(&t.folder)?, t.watch.clone())));
     let shells = shells.collect();
+    let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
     let shared = match sockets.socket {
         Some(socket) => {
-            let acts = Acts::new(paths.settled.clone(), paths.looks.clone());
+            let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(&tell));
             let shared = Shared::new(DOMAIN, acts.own());
             serve::accept(Arc::clone(&shared), serve::listen(&socket)?);
             Some((shared, acts))
@@ -1050,7 +1070,6 @@ fn run(
         None => None,
     };
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
-    let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
     let quiet = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&signals);
     hear(inotify, heard, told, Arc::clone(&quiet), tell.clone());
@@ -1058,7 +1077,15 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     if let Some(node) = sockets.node {
-        watch::follow(node, "session", Woken::Far, tell.clone());
+        let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
+        watch::follow(node.clone(), "session", sessions, tell.clone());
+        // Its machines are said whole once and then only as one comes,
+        // goes or is named otherwise, which is all that says which of
+        // them this one is: a machine's measures move each few seconds,
+        // and none of them is read here.
+        let machines = |answer| Woken::Far(far::Heard::Machines(answer));
+        let named = json!({"kind": "machine", "when": ["name"]});
+        watch::follow_asking(node, named, machines, tell.clone());
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {
@@ -1187,8 +1214,8 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         let mut caught = false;
         for woke in first.into_iter().chain(woken.try_iter()) {
             let woke = match woke {
-                Woken::Far(answer) => {
-                    judge |= daemon.far.heard(&answer);
+                Woken::Far(heard) => {
+                    judge |= daemon.far.took(&heard);
                     for line in daemon.far.told() {
                         eprintln!("<4>{line}");
                     }

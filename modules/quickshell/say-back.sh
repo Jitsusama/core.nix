@@ -11,6 +11,22 @@
 # a key or a click, so it writes the mark first. What the door says and
 # exits with are passed on as they are.
 #
+# `say-back DOOR --marked MILLISECONDS` is what his keys back in use
+# run, with no press, the launcher saying the press's own words and
+# those two after them: the door is asked as `DOOR back --marked
+# MILLISECONDS`, the time of the mark the launcher read his keys over,
+# and takes no mark off that was said since. Asked bare, a mark said as
+# he left, a moment before the node told the launcher of it, came off
+# by keys that were back before it (a council, 2026-12-14). A door from
+# before it took a time ends 2, asked wrongly as it sees it, and is
+# then asked bare as a press asks it, its line of that never passed on:
+# his keys still say him back on a machine whose harness is older, with
+# the guard it never had. It is known by its line of that (`older`
+# below), since a door that takes a time may end 2 for a cause of its
+# own, and asked bare then it took the mark off unweighed (a reader of
+# this, 2026-12-14). The time is held to the door's own shape here, so
+# a door that takes one doesn't end 2 over it.
+#
 # `say-back --there DOOR` says only whether the door is there to run, by
 # its exit and in no words, since the launcher asks it each minute a mark
 # stands with none: a press that could do nothing is never offered.
@@ -29,6 +45,8 @@ say-back  say he's back here, as a press at the desk
 EXAMPLES
   say-back DOOR           mark the desk, then ask DOOR
   say-back --there DOOR   only say whether DOOR is there
+  say-back DOOR --marked 1797139536000
+                          ask DOOR over the mark said then
 
 EXIT
   0   marked back, or with --there DOOR is there
@@ -36,6 +54,8 @@ EXIT
   2   the door was asked wrongly
   20  not marked, as stderr says
   21  a cloud machine, which keeps no mark
+  22  with --marked, a mark said since stands
+  23  nobody is at the keys, as stderr says
   64  asked wrongly
   69  DOOR isn't there, as stderr says
   An older door ends 1 for 20 and 3 for 21, and
@@ -46,15 +66,36 @@ EOF
 *) ;;
 esac
 
+wrongly() {
+  printf '%s\n' "say-back takes the door's path, with only --there before it or --marked and" \
+    "a whole count of milliseconds since 1970 after it, thirteen to fifteen digits" \
+    "  try  say-back --help" >&2
+  exit 64
+}
+
 looks=false
+marked=
 if [ "${1:-}" = --there ]; then
   looks=true
   shift
 fi
-if [ "$#" -ne 1 ] || [ -z "$1" ]; then
-  printf '%s\n' "say-back needs the door's path and nothing else" \
-    "  try  say-back --help" >&2
-  exit 64
+if [ "$#" -eq 3 ] && [ "$2" = --marked ] && [ "$looks" = false ]; then
+  # The door's own shape for a time: digits alone, thirteen to fifteen
+  # of them. Fewer is a count of seconds, or a time in 1970, which the
+  # door ends 2 over: ours asked wrongly, so it is said here as that.
+  case "$3" in
+  *[!0-9]*) wrongly ;;
+  *) ;;
+  esac
+  if [ "${#3}" -lt 13 ] || [ "${#3}" -gt 15 ]; then
+    wrongly
+  fi
+  marked=$3
+elif [ "$#" -ne 1 ]; then
+  wrongly
+fi
+if [ -z "$1" ]; then
+  wrongly
 fi
 door=$1
 
@@ -88,4 +129,28 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ] && ! touch "$mark" 2> /dev/null; then
   echo "say-back: couldn't mark someone at the keys ($mark)," \
     "so the door may say nobody is there" >&2
 fi
-exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$door" back
+asks=(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$door" back)
+if [ -z "$marked" ]; then
+  exec "${asks[@]}"
+fi
+# What the door says on stderr is kept until its exit and that line
+# tell whether it is a door that takes a time, and passed on then;
+# stdout passes as it comes. A door a signal ended is passed on as the
+# shell's number for it, which the launcher reads as a fault like any
+# exit it doesn't know.
+#
+# `older` is what the harness's door says of anything after `back` where
+# it takes nothing there (lib/internal/away/desk-word.ts in the
+# harness), which tests/say-back-marks-first.sh stands its older door
+# in by. A 2 said otherwise is the door's own and passes on as it is.
+older="back takes nothing after it"
+ended=0
+{ said=$("${asks[@]}" --marked "$marked" 2>&1 >&3 3>&-); } 3>&1 || ended=$?
+case "$ended:$said" in
+2:*"$older"*) exec "${asks[@]}" ;;
+*) ;;
+esac
+if [ -n "$said" ]; then
+  printf '%s\n' "$said" >&2
+fi
+exit "$ended"

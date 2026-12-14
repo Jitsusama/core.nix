@@ -1,16 +1,17 @@
 // What each row of the outline says before it's opened: a storey's count,
 // what is worth a look there and what it carries; a device's band, what is
-// asked of it and its one figure; the line in; and the devices a find
+// asked of it and its one figure, or for a thermostat or a TV net asks
+// itself, what it's doing by one mark; the line in; and the devices a find
 // matches. A row's words are few and its figure is one, so the eye reads a
 // column of each. How a row is named is here too, so the walk, what is
 // open and the address find it again in the next drawing. Nothing here
 // touches the page, so each case is proven in node.
 
 import { flowing } from "./line.ts";
-import type { Device, Network } from "./model.ts";
+import type { Device, Network, Television, Thermostat } from "./model.ts";
 import { quiet } from "./standing.ts";
 import { carried, carriedBy, endAt, type House, linkBetween, type Storey, via } from "./storeys.ts";
-import { plural, rate } from "./words.ts";
+import { degrees, plural, rate } from "./words.ts";
 import { about, onDevice, onLine, onStorey, saidOf } from "./worth.ts";
 
 /** The name of a row: what kind of thing it is, then what tells it from the others of its kind. */
@@ -51,6 +52,28 @@ interface Said {
   readonly whole: string;
   /** Its one figure, at the page's far edge. */
   readonly figure: string;
+}
+
+/**
+ * What a thermostat or a TV is doing, drawn as one mark in place of its
+ * band, and the word the mark says: a flame or a snowflake, lit while it
+ * heats or cools, unlit at rest by the way it's set; a screen, on or in
+ * standby. The words are the launcher's own.
+ */
+interface Doing {
+  readonly mark: "heat" | "heat-off" | "cool" | "cool-off" | "screen-on" | "screen-off";
+  readonly word: string;
+}
+
+/** A device net asks itself that didn't answer, and when it last did, where it ever has. */
+interface Quiet {
+  readonly since: number | undefined;
+}
+
+/** A device's row, which may say what it's doing, or that it stopped answering, in its words' place. */
+interface DeviceSaid extends Said {
+  readonly doing: Doing | undefined;
+  readonly quiet: Quiet | undefined;
 }
 
 /** The line in's row, which also says, aside, that the modem isn't answering. */
@@ -115,15 +138,80 @@ function hangsBy(device: Device, network: Network): string {
   return endAt(link, device.id).radio ?? "Wi-Fi";
 }
 
-/** A device's row on its storey: its band, what is asked of it, and what it carries. */
-function deviceSaid(device: Device, network: Network): Said {
+/** What a thermostat doing `running` wears, set to `mode`; none for a word net doesn't know. */
+function thermostatDoing({ running, mode }: Thermostat): Doing | undefined {
+  switch (running) {
+    case "heating":
+      return { mark: "heat", word: "heating" };
+    case "cooling":
+      return { mark: "cool", word: "cooling" };
+    case "idle":
+      return { mark: mode === "cool" ? "cool-off" : "heat-off", word: "resting" };
+    default:
+      return undefined;
+  }
+}
+
+/** What a TV wears for its power: none where it gave no word of it. */
+function televisionDoing({ power }: Television): Doing | undefined {
+  switch (power) {
+    case "on":
+      return { mark: "screen-on", word: "on" };
+    case "standby":
+      return { mark: "screen-off", word: "standby" };
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * What a device net asks itself says beside its band: what it's doing, or that it
+ * stopped answering, with its temperature as a thermostat's figure while it answers. A TV
+ * answering with no word of its power is drawn as any other device, so none.
+ */
+function ownSaid(device: Device): Pick<DeviceSaid, "doing" | "quiet" | "figure"> | undefined {
+  const { thermostat, television } = device;
+  if (thermostat !== undefined) {
+    if (!thermostat.answering) {
+      return { doing: undefined, quiet: { since: thermostat.readAt }, figure: "" };
+    }
+    const { temperatureC } = thermostat;
+    const figure = temperatureC === undefined ? "" : degrees(temperatureC);
+    return { doing: thermostatDoing(thermostat), quiet: undefined, figure };
+  }
+  if (television === undefined) {
+    return undefined;
+  }
+  const figure = carriedSaid(carried(device));
+  if (!television.answering) {
+    return { doing: undefined, quiet: { since: undefined }, figure };
+  }
+  const shown = televisionDoing(television);
+  return shown === undefined ? undefined : { doing: shown, quiet: undefined, figure };
+}
+
+/**
+ * A device's row on its storey: its band, what is asked of it, and what it carries; and, for
+ * a thermostat or a TV, what it's doing ahead of its band, which stays so it is still seen
+ * and heard.
+ */
+function deviceSaid(device: Device, network: Network): DeviceSaid {
   const concerns = about(network, device.id);
-  return {
-    says: hangsBy(device, network),
+  const asked = {
     asks: concerns.map((concern) => onDevice(concern, network, device)).join(", "),
     whole: wholeOf(concerns),
-    figure: carriedSaid(carried(device)),
   };
+  const says = hangsBy(device, network);
+  const own = ownSaid(device);
+  return own === undefined
+    ? {
+        says,
+        ...asked,
+        figure: carriedSaid(carried(device)),
+        doing: undefined,
+        quiet: undefined,
+      }
+    : { says, ...asked, ...own };
 }
 
 /** What the line in's figure says on a read where eero told speeds and counted none of them. */
@@ -245,7 +333,7 @@ function whereOf(device: Device, house: House): string {
   return row === undefined ? "" : (house.storeys[row]?.point.name ?? "");
 }
 
-export type { Found, LineSaid, Lit, Said, Signal };
+export type { DeviceSaid, Doing, Found, LineSaid, Lit, Quiet, Said, Signal };
 export {
   deviceOf,
   deviceSaid,

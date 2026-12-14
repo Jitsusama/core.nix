@@ -29,6 +29,10 @@ fn changed(state: &std::path::Path, name: &str, record: &Value, reaches: &str) {
 /// What a case's fake refuses, and what it says as it does.
 type Refused = Option<(&'static str, &'static str)>;
 
+/// How many gives failed at a look, and how many acts each of two
+/// realms asked of the Mac by a case's end.
+type Counted = (usize, usize, usize);
+
 /// How many times `machine` was asked to keep a copy by its node.
 fn acts_of(here: &Machine, machine: &str) -> usize {
     asked_with(here, &format!("mycelium stops keep -- {machine} ")).len()
@@ -271,30 +275,34 @@ fn a_machine_is_known_in_the_realm_it_was_asked_in_and_forgotten_in_every_realm(
 #[test]
 fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() {
     let unreached = "mycelium: unreached: no link reaches mac now (exit status: 69)";
-    // What fails of the second stop, given the Mac in another realm
-    // than it is known in, how, and how many acts the realm it is
-    // known in asks of it by the end.
-    let cases: [(&str, &str, Option<&'static str>, usize); 3] = [
+    // What fails, given the Mac in another realm than it is known
+    // in, and how, with how many gives failed at that look and how
+    // many acts each realm asks of the Mac by the end, the one it
+    // is known in first. Both stops are given in the other realm,
+    // the first having been given in the one alone: a give that
+    // fails there holds the second back with it, but for a run that
+    // couldn't start here, which holds back its own stop alone.
+    let cases: [(&str, &str, Option<&'static str>, Counted); 3] = [
         (
             "node-takers-act-elsewhere",
             "mycelium stops keep --realm other -- mac ",
             Some(unreached),
-            1,
+            (1, 1, 2),
         ),
         (
             "node-takers-run-elsewhere",
             "mycelium run --realm other --need machine=mac",
             None,
-            2,
+            (1, 2, 2),
         ),
         (
             "node-takers-unsent-elsewhere",
             "mycelium run --realm other --need machine=mac",
             Some(UNSTARTED),
-            1,
+            (2, 1, 3),
         ),
     ];
-    for (folder, refusing, refusal, acts) in cases {
+    for (folder, refusing, refusal, counted) in cases {
         let state = scratch(folder);
         let (first, second) = (heard("slack:C1:1.000000"), heard("slack:C2:2.000000"));
         let mut here = machine();
@@ -317,11 +325,14 @@ fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() 
                 acts_in(&here, "work"),
                 acts_in(&here, "other")
             ),
-            (1, acts, 2),
+            counted,
             "an act that fails in another realm says nothing of the machine's runs, \
              so it is asked its run at once where it is known, as after a run \
              that couldn't start here; a run that fails there, asked after its \
-             act, has its node asked first again in each ({folder}): {:?}",
+             act, has its node asked first again in each. Counted are the gives \
+             that failed at that look, two where a run couldn't start here, which \
+             holds back its own stop alone, then the acts asked in the realm the \
+             machine is known in and in the other ({folder}): {:?}",
             here.asked
         );
     }

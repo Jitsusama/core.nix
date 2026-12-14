@@ -25,6 +25,7 @@
 }:
 let
   inherit (config.jitsusama.theme)
+    appearance
     colours
     font
     shape
@@ -71,6 +72,32 @@ let
   turned = lib.mapAttrs' (_: mark: lib.nameValuePair mark.glyph true) (
     lib.filterAttrs (_: mark: mark.turned) marks
   );
+  # The shades the margin's animals are drawn in, by the letter a drawing
+  # names each with (modules/theme/animals.nix), for Theme.tone: the voice
+  # itself, and the voice mixed toward the theme's darkest colour for its
+  # shade and its outline, and toward its lightest for its light and its
+  # highlight, so the cat is one hue in a few shades whatever the theme's
+  # voice is. The darkest is what the deepest surface is in a dark theme
+  # and what strong text is in a light one, and the lightest the other way
+  # about; the eyes and nose are the darkest itself. The weights are by
+  # eye, on Osaka Jade and Flexoki Light at the screen's own size: an
+  # outline dark enough to hold its shape over a bright window, a shade
+  # that still reads as the voice.
+  mix = import ../theme/mix.nix { inherit lib; };
+  tone =
+    let
+      dark = appearance == "dark";
+      darkest = if dark then colours.deepest else colours.strong;
+      lightest = if dark then colours.strong else colours.background;
+    in
+    {
+      "#" = colours.voice;
+      "=" = mix 0.68 colours.voice darkest;
+      "@" = mix 0.38 colours.voice darkest;
+      "+" = mix 0.45 lightest colours.voice;
+      "'" = mix 0.85 lightest colours.voice;
+      "o" = darkest;
+    };
   # The marks the theme draws in pixels, for Theme.pixels.
   pixels = lib.mapAttrs (_: mark: mark.pixels) (lib.filterAttrs (_: mark: mark.pixels != [ ]) marks);
   slowed = milliseconds: builtins.floor (milliseconds * builtins.fromJSON motion.slowdown + 0.5);
@@ -2425,9 +2452,13 @@ in
               // The marks drawn as paths, for where a glyph is too small to
               // read: on a 12 by 12 grid, filled even-odd.
               readonly property var drawn: ${object drawn}
-              // The marks drawn in pixels, the empty places' cat: each row a
-              // string, # for ink (PixelMark.qml).
+              // The marks drawn in pixels, the empty places' cat and the
+              // margin's animals: each row a string, # for ink (PixelMark.qml),
+              // and for the animals a letter for each shade.
               readonly property var pixels: ${object pixels}
+              // The colour of each shade's letter in an animal's drawing
+              // (Pixels.toned).
+              readonly property var tone: ${object tone}
               // The glyphs drawn turned a half turn about their ink's middle,
               // each true, for a shape the face draws one way up only.
               readonly property var turned: ${object turned}

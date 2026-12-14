@@ -231,3 +231,23 @@ it("says why plus goes no closer with a cell open, and says it otherwise at a re
   assert.equal(atClosest(atClosest(first, true), true), first, "a third press says the first's");
   assert.notEqual(first, atClosest(""), "which is not what the closest view says");
 });
+
+// The follow a glide owed was taken whether or not the keys' mark was in sight before, so
+// a reading that landed in a step he made by hand, with that mark out of sight, pulled the
+// view to the keys.
+it("owes the keys a follow for what lands in a glide only where their mark was in sight as it began", async () => {
+  const follow = await import("../follow.ts");
+  const Owed = "Owed" in follow ? follow.Owed : undefined;
+  assert.ok(Owed, "nothing says what a glide owes the keys by where their mark was as it began");
+  const owed = new Owed();
+  owed.begins(false);
+  owed.lands();
+  assert.equal(owed.taken(), false, "a step by hand, the keys' mark out of sight, owes nothing");
+  owed.begins(true);
+  assert.equal(owed.taken(), false, "a glide nothing landed in owes nothing");
+  owed.lands();
+  assert.deepEqual([owed.taken(), owed.taken()], [true, false], "a follow owed is taken once");
+  owed.lands();
+  owed.begins(false);
+  assert.equal(owed.taken(), true, "a follow owed stands though another glide begins");
+});

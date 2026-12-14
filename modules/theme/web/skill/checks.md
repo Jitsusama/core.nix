@@ -59,7 +59,14 @@ through axe-core and its own console.
    no wider than its window (a part wider than it scrolls in a scroller of
    its own) and a layout shift under 0.1 as it arrives. Run `first.js`
    beside it, in a window 1440 by 900 and one 390 by 844, the page at its
-   top: the first thing that explains (a drawing, a table, or the first of
+   top, and again, by the session running it, at the sizes a page is
+   really read at: about 1408 by 790 (his laptop's panel less its bar, its
+   gaps and the browser's own head), 700 by 790 (that window tiled beside
+   a terminal) and 1280 by 720 (a short laptop). Three pages passed at
+   1440 by 900 with their first drawing's labels on the fold of a shorter
+   window, and one sized its drawing from the screen's height to fit
+   there and left it "tiny" on his (`rulings.md`, A Page to Read). It
+   asks: the first thing that explains (a drawing, a table, or the first of
    the page's own words) starts inside the first screen, a target's height
    or more above its foot; nothing that only helps a reader move, a run of
    links, a line of key help or the switch, sits between the title and it;
@@ -78,7 +85,8 @@ through axe-core and its own console.
    Interface Holds): no paragraph or caption of eight words or more
    stands free on the working surface with no figure, time or link in
    it, since that is a legend or help, outside a row, a drawer, the
-   head, the close and an empty place's own line; no three words or more
+   head, the close and an empty place's own line, and but for one that
+   only wraps such a thing, as a foot wraps its status; no three words or more
    are drawn twice within one window's height, but in two of a kind, as
    two rows of a list; the first row to act on, one that is or holds
    something to press or that its list's keys reach, or the walked map,
@@ -389,6 +397,15 @@ On a throttled middling phone (4 times slower CPU, a fast 4G network):
   of reader the page has, named when it was designed (SKILL.md, Think
   First), told only what that reader would know: a sentence only Joel
   could follow fails a page others read (2026-12-11).
+- **One reader answers the situation's question** after a single pass of
+  the whole page, without looking back (`situations.md`; `writing.md`,
+  Checking the Words): what exactly changes, who does it, what it asks of
+  them, how anyone would know. Told only who they are and the moment they
+  open it. A "no" or a wrong answer sends the page back to its form, not
+  its wording.
+- **Each part's words are counted** outside its folds, and the count kept
+  with the page's record. A part past 300, or a screen with no drawing,
+  table or specimen on it, is redrawn before a reader sees it.
 - **A guard fails the publish** on any private reference (internal ids, task
   names, file paths, branch names), a retired phrase, an emdash, or a word
   spelled other than in Canadian English.
