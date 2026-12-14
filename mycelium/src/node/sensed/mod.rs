@@ -194,6 +194,10 @@ pub(super) struct Tray {
     /// When the log last said, by the cell, that a read of it was
     /// kept from records of its own ([`Self::answered`]).
     said_held: Mutex<BTreeMap<String, i64>>,
+    /// The turn to say each cell and machine the node lists, with when
+    /// a saying for a place that began to sense last ended, in
+    /// milliseconds since the epoch.
+    kept_said: tokio::sync::Mutex<Option<i64>>,
 }
 
 impl Tray {
@@ -217,6 +221,7 @@ impl Tray {
             failing: AtomicBool::new(false),
             refusals: rooms::Refusals::default(),
             said_held: Mutex::default(),
+            kept_said: tokio::sync::Mutex::default(),
         };
         (tray, why)
     }
