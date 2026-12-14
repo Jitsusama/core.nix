@@ -924,7 +924,11 @@ the word. A machine that puts a door before it, counting the cores its
 callers ask the store for, reads it there, and so lets more of a round's
 quick checks by at once: on 2026-12-14 a round built 318 checks, 164 of
 them in under a minute, each asking for eight. A longer check, and one no
-pass says the length of, says nothing and gets the door's own count.
+pass says the length of, says nothing and gets the door's own count, or
+what the net's own environment says. A VM test says nothing however quick,
+whole or narrowed to its subtests, since it boots a machine that takes the
+cores it was made with. The lengths are read from the results again every
+five minutes, not for each check.
 
 A branch built before its rebase, or that built only some of
 what it named, merges a red check main never ran; on 2026-11-08 four were

@@ -243,7 +243,7 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
 /// tests that run behind their rounds `trailing::AT_ONCE`, which a
 /// round of more tests than `count` has beside it from its start. On
 /// 5 December the count was said to buy four times itself, which holds
-/// for no count: three buys 24.
+/// for no count: three buys 28.
 fn most(count: usize) -> usize {
     let room = searched(count);
     let searches = searches_in(count);

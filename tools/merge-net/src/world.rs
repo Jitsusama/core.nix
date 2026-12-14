@@ -336,10 +336,10 @@ pub struct Real {
     pub moving: Mutex<()>,
     /// The runs nothing needs now, by commit and check, which are stopped.
     pub dropped: Mutex<BTreeSet<(String, String)>>,
-    /// How long each check's passes took, and the commit they were read
-    /// for: a round builds hundreds of checks at one commit, and the
-    /// results are megabytes to read.
-    pub lasted: Mutex<(String, HashMap<String, u64>)>,
+    /// How long each check's passes took, and when that was read: a
+    /// round builds hundreds of checks in minutes, and the results are
+    /// megabytes to read.
+    pub lasted: Mutex<Option<(Instant, HashMap<String, u64>)>>,
     /// Where the merge-net installed is, which the watch follows: once
     /// that's another build, this one is superseded.
     pub follow: Option<PathBuf>,
@@ -917,17 +917,39 @@ const CORES: &str = "NIX_OFFLOAD_CORES";
 /// Under how many seconds a check's passes say it needs few cores.
 const QUICK: u64 = 60;
 
-/// The cores to ask a door for with a check whose passes took `took`
+/// How long the lengths read from the results stand before they are read
+/// again. A pass kept meanwhile moves a check's figure by little, and by
+/// the commit they were read once for each turn of a round, a search and
+/// the runs behind a round, which build at different commits at once.
+const READ_AGAIN: Duration = Duration::from_secs(300);
+
+/// The cores to ask a door for with `check`, whose passes took `took`
 /// seconds: two for one under a minute, and none said, so the door's own
-/// count, for a longer one or one no pass says the length of.
+/// count or what the net's own environment says, for a longer one or
+/// one no pass says the length of. A VM test says none however quick,
+/// whole or `narrowed` to its subtests: it boots a machine, which takes
+/// the cores it was made with whatever was asked.
 ///
 /// On 14 December a round built 318 checks, 164 of them in under a
 /// minute, and each asked for eight cores: 2544 in all, through a door
 /// that lets 96 cores of asks by in three minutes, so the round's length
 /// was the door's and its quick checks stood in line as long as its VM
 /// tests. With two for the quick ones the same round asks for 1560.
-pub fn cores_asked(took: Option<u64>) -> Option<&'static str> {
-    took.filter(|seconds| *seconds < QUICK).map(|_| "2")
+pub fn cores_asked(check: &str, narrowed: bool, took: Option<u64>) -> Option<&'static str> {
+    let boots = narrowed || check.starts_with("vm-");
+    took.filter(|seconds| !boots && *seconds < QUICK)
+        .map(|_| "2")
+}
+
+/// The run of nix-offload that builds with `args`, saying `cores` to a
+/// door before it where there are some to say.
+fn offload(args: Vec<String>, cores: Option<&str>) -> Command {
+    let mut run = Command::new("nix-offload");
+    run.args(args);
+    if let Some(cores) = cores {
+        run.env(CORES, cores);
+    }
+    run
 }
 
 /// The longest an evaluation runs on a builder: one takes about 16
@@ -966,13 +988,17 @@ fn append_line(log: &Path, line: &str) {
 
 impl Real {
     /// How many seconds `check`'s passes took, as the state keeps them,
-    /// read once for the round at `commit`; none where it never passed.
-    fn took(&self, commit: &str, check: &str) -> Option<u64> {
+    /// read anew where the last read is [`READ_AGAIN`] old at `now`; none
+    /// where it never passed.
+    fn took(&self, now: Instant, check: &str) -> Option<u64> {
         let mut lasted = self.lasted.lock().unwrap_or_else(PoisonError::into_inner);
-        if lasted.0 != commit {
-            *lasted = (commit.to_owned(), State::at(self.state.clone()).lasted());
-        }
-        lasted.1.get(check).copied()
+        let read = lasted
+            .take()
+            .filter(|(at, _)| now.saturating_duration_since(*at) < READ_AGAIN)
+            .unwrap_or_else(|| (now, State::at(self.state.clone()).lasted()));
+        let took = read.1.get(check).copied();
+        *lasted = Some(read);
+        took
     }
 
     /// Build `check` at `commit` into `log`, or only the subtests `picked`
@@ -990,12 +1016,8 @@ impl Real {
         let mut clock = Clock::new(log, Instant::now());
         let takes = run(Command::new("nix-offload").args(["there", "--takes"])).unwrap_or_default();
         let args = build_args(&self.flake(commit), &self.system, check, picked, &takes);
-        let mut asked = Command::new("nix-offload");
-        if let Some(cores) = cores_asked(self.took(commit, check)) {
-            asked.env(CORES, cores);
-        }
-        let child = asked
-            .args(args)
+        let took = self.took(Instant::now(), check);
+        let child = offload(args, cores_asked(check, !picked.is_empty(), took))
             .process_group(0)
             .stdin(Stdio::null())
             .stdout(output.try_clone().ok()?)
@@ -2464,7 +2486,10 @@ mod tests {
         assert_eq!(net.took(began, "vm-b"), None, "vm-b never passed");
         passed(900);
         assert_eq!(
-            net.took(began + READ_AGAIN - Duration::from_secs(1), "vm-a"),
+            net.took(
+                began + READ_AGAIN.saturating_sub(Duration::from_secs(1)),
+                "vm-a"
+            ),
             Some(40),
             "a round reads its checks' lengths once, not for each of them, \
              whichever commits its runs are at"
