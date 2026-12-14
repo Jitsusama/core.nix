@@ -6729,7 +6729,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "spend"
+          "to": "budget/plan"
         }
       ],
       "held": {

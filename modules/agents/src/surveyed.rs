@@ -445,19 +445,41 @@ mod tests {
             (json!("good"), json!("watch")),
             "the contract's receptors take in, and its plan is past its warning"
         );
-        inputs.measured.receptors = None;
+        let said = |inputs: &crate::inputs::Inputs| {
+            let records = made(inputs, &["health"]);
+            let row = records
+                .iter()
+                .find(|row| row["key"] == "row:health:budgets");
+            row.expect("Budgets has its row")["row"]["side"][0]["said"].clone()
+        };
+        inputs.sharing = true;
+        assert_eq!(
+            said(&inputs),
+            json!("Your plan \u{b7} warned"),
+            "a shared screen is told which budget and not how it stands"
+        );
+        inputs.sharing = false;
+        let now = Instant::now();
+        let away = Stood::Away("ended: the daemon hung up".to_owned());
+        inputs.measured.hear(Told::ReceptorsStand(away), now);
+        assert_eq!(
+            held(&inputs, "receptors"),
+            json!("unread"),
+            "what its receptors' watch held as it went is no reading of now, though the \
+             machines' watch still answers"
+        );
         inputs.budgets = None;
         assert_eq!(
             (held(&inputs, "receptors"), held(&inputs, "budgets")),
             (json!("unread"), json!("unread")),
-            "a node's watch yet to answer and a machine with no spend-watch say nothing"
+            "a watch yet to answer again and a machine with no spend-watch say nothing"
         );
         let none = json!({"records": []});
         inputs.measured.hear(Told::Receptors(none), Instant::now());
         assert_eq!(
             held(&inputs, "receptors"),
-            json!("good"),
-            "a node that answers with no receptor has none to be ill"
+            json!("unread"),
+            "a node that answers with no receptor says the same where it couldn't read them"
         );
     }
 

@@ -479,5 +479,18 @@ mod tests {
             &json!([{"said": "\u{2026}"}]),
             "a node yet to say a machine has ruled none it runs on out of reach"
         );
+        let adrift = json!({"name": "outside.post", "shape": "outside", "short": "post",
+            "cells": [], "machines": []});
+        let unsaid = Survey {
+            machines: Vec::new(),
+            networks: vec![&adrift],
+            ..read.survey()
+        };
+        let post = place(&unsaid, "outside.post").expect("the post's network is listed");
+        assert_eq!(
+            side(&post, "health"),
+            &json!([{"said": "all well"}]),
+            "one that runs on no machine waits on none to be said"
+        );
     }
 }

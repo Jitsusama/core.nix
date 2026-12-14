@@ -203,7 +203,7 @@ pub fn place(survey: &Survey) -> Made {
 
 /// Health at a glance, as Agents' top says it: "all well", else the two
 /// worst checks and how many more, each in its hue, with a strip of the
-/// ten, a stroke a check by how it reads.
+/// nine, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
     glance_of(survey.spoken, &checks(survey))
@@ -495,8 +495,8 @@ mod tests {
     use super::*;
     use crate::survey::fixture::Read;
 
-    /// The readings the contract's realm gives the checks whose sources
-    /// are other daemons'.
+    /// Readings made up for the checks whose sources are other
+    /// programs', as signs.rs hands them in.
     fn signs() -> Signs<'static> {
         let good = |said: &str| Some(Reading::new(Health::Good, said));
         Signs {
@@ -833,6 +833,11 @@ mod tests {
             json!({"said": "all well"}),
             "with its machines read and well, the checks whose sources are silent here hold \
              nothing back, and there is no strip to draw"
+        );
+        assert_eq!(
+            glance_of(survey.spoken, &[]).head(),
+            json!({"said": "\u{2026}"}),
+            "with no check of its machines at all, nothing ill is not all well"
         );
         assert_eq!(glance.hue, None);
     }

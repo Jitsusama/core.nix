@@ -20,7 +20,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use daemon_serve::watch::{Held, Stood, follow_asking, follow_standing};
+use daemon_serve::watch::{Held, Stood, follow_standing};
 use serde_json::{Value, json};
 
 use crate::clock;
@@ -90,6 +90,8 @@ pub enum Told {
     Stands(Stood, i64),
     /// An answer to the node's watch of its receptors.
     Receptors(Value),
+    /// How that watch stands.
+    ReceptorsStand(Stood),
     /// A reading of the agents' slice of this machine.
     Holds(Reading),
     /// What the slice's reader waits on, said once as it starts, so a
@@ -169,7 +171,8 @@ pub struct Measured {
     pub told_holds: HashMap<String, Hold>,
     pub told_slices: HashMap<String, Hold>,
     /// The node's `receptor` records, none until its watch of them
-    /// first answers.
+    /// answers and from its going away until it answers again: what was
+    /// held as it went is no reading of now.
     pub receptors: Option<Held>,
     shared_at: Option<Instant>,
     heard: Tellings,
@@ -200,6 +203,10 @@ impl Measured {
             Told::Receptors(answer) => {
                 self.receptors.get_or_insert_default().took(&answer);
             }
+            // A watch asked again is answered with every record first,
+            // so the next answer is the whole of them.
+            Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
+            Told::ReceptorsStand(Stood::Answers) => {}
             Told::Holds(reading) => self.read(reading),
             Told::Reads(wanted) => self.wanted = wanted,
         }
@@ -340,7 +347,13 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
     // of what it took in, which moves at every reading: a few tellings a
     // day, so it is followed whether or not Health is on screen.
     let receptors = json!({"kind": "receptor", "when": ["state"]});
-    follow_asking(node.to_owned(), receptors, Told::Receptors, told.clone());
+    follow_standing(
+        node.to_owned(),
+        receptors,
+        Told::Receptors,
+        Told::ReceptorsStand,
+        told.clone(),
+    );
     // A file not there holds nothing: a machine without control groups
     // has no slice to read, and its holds stay unread.
     let slice = std::fs::read_to_string(OWN_CGROUP)

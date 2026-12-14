@@ -620,19 +620,31 @@ Receptors is read from the node's `receptor` records, followed for
 their `state` alone, which is the whole of the node's judgement: bad
 while one is `failing`, worth a look while one is `off`, saying how many
 are not taking in, and well while each is `reading` or `quiet`. It is
-unread while the node is away, before its watch first answers, and
-while nothing is ill and one stands in a way this doesn't know.
+unread while the node or its watch of them is away, before that watch
+answers, while nothing is ill and one stands in a way this doesn't
+know, and while the node says no receptor at all, which it says alike
+of a machine with none and of a folder of them it couldn't read.
 
 Budgets is read from spend-watch's `budgets.json`, by the two lines its
-own Budgets row is judged by: bad while an allowance is refused or its
-share (`nearest`) has reached the whole, worth a look while one's share
-is at its `warn` or beyond or a budget's feed reads other than `fine`.
-It says the worst budget in the file's own words, its `label`, its
-`standing` and what its nearest allowance's feed says (`said.state`),
-and no `standing` while the screen is shared, since it may be an
-amount. It is unread while the file is absent, of a version other than
-1, or stamped (`at`) over eleven minutes ago or ahead of the clock,
-which is how spend-watch trusts its own file.
+own rows of an allowance are coloured by: bad while an allowance is
+refused or its share (`nearest`) has reached the whole, worth a look
+while one's share is at its `warn` or beyond. It judges the worst
+allowance of any budget, the first of those as the file lists them,
+says it in the file's own words, its budget's `label`, how it stands
+(`standing`) and what its feed says (`said.state`), and steps in to
+that budget (`budget/<name>`). While the screen is shared it says no
+`standing`, since that may be an amount, and keeps the label, as
+spend-watch's own rows do. How a budget's feed reads (`health`) is not
+judged: spend-watch judges that as a finding of its own, once it has
+stood a quarter of an hour, which the file doesn't say.
+
+Budgets is unread while the file is absent, of a version other than 1,
+or stamped (`at`) over eleven minutes ago or ahead of the clock, and
+while allowances are declared and none has a share read. Eleven minutes
+is the age `spend-watch budgets` holds its file to; that command asks
+too that its daemon still listens, which the agents' doesn't, so a
+spend-watch that stops is read as now for up to eleven minutes. A file
+with no allowance declared reads well, saying "none".
 
 Spec and Asked For are unread until cadence's heads say their
 judgement as figures rather than words: how many readings are out of

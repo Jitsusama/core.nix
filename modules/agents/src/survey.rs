@@ -24,8 +24,8 @@ use crate::standing::{STANDINGS, Standing};
 use crate::tally::Tally;
 
 /// A cell as these places read it: its address, as its presence wrote
-/// it and so compared by its capitals alone, pi's id for its session, the machine it runs on and how
-/// it stands, by the one judgement.
+/// it and so compared by its capitals alone, pi's id for its session,
+/// the machine it runs on and how it stands, by the one judgement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell<'a> {
     pub address: &'a str,
