@@ -7,7 +7,9 @@
 //! Only his side's readings count toward what's out of spec, since no
 //! axis is in spec on a stand-in (Joel, 2026-11-11 21:39), and colour goes
 //! on a mark, never on text (the ink ruling, df110a81): a row with one of
-//! his out wears the failed mark, a stand-in the pending one. A reading's
+//! his out wears the failed mark, a stand-in the pending one. So does an
+//! axis in spec by all that can be counted beside readings nothing
+//! counts yet, whose words say how many those are. A reading's
 //! owner is served by address, for Return to open the owner's quest in
 //! Agents, a step the shell is to take (6632bb36); until it does, Return
 //! copies the reading.
@@ -31,7 +33,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::words::Words;
-use super::{Axis, Bar, Reading};
+use super::{Axis, Bar, Reading, Standing};
 
 /// The place the rows are served in.
 pub const PLACE: &str = "spec";
@@ -155,6 +157,10 @@ fn axis_row(axis: &Axis, words: &Words) -> Value {
         (words.said("spec:axis", "unread", &[]), "")
     } else if axis.judged() {
         (words.said("spec:axis", "in", &[]), "")
+    } else if axis.standing() == Standing::Uncounted {
+        let count = axis.uncounted().to_string();
+        let fill = [("count", count.as_str())];
+        (words.said("spec:axis", "uncounted", &fill), "pending")
     } else {
         (words.said("spec:axis", "stand-ins", &[]), "pending")
     };
@@ -480,40 +486,63 @@ mod tests {
     // An axis is said in spec only when every reading under it says so:
     // one nothing counts yet, beside one of his read and in spec, keeps
     // its axis marked, as one of his whose source failed does, though
-    // the headline counts neither among those read. The words it is
-    // marked with speak of stand-ins where none is under it, a known
-    // wrong the launcher's words are owed a mend of, so the case holds
-    // the mark and that the words are not «in spec», not the words.
+    // the headline counts neither among those read: «all in spec» over
+    // a marked axis is held here as it stands, not as it should be,
+    // and whoever mends the headline's words changes it. Its words say how
+    // many readings nothing counts, where every reading that can be
+    // counted is his and in spec: of stand-ins they speak only where a
+    // stand-in or one of his unread is under it, as they did of every
+    // marked axis before the launcher's words had these.
     #[test]
-    fn an_axis_with_a_reading_nothing_counts_is_not_said_in_spec() {
-        let beside = |first: Reading| {
+    fn an_axis_with_readings_nothing_counts_says_how_many_and_is_marked() {
+        let uncounted = || {
+            Reading::new("{} surfaces", None, "", "Y2YBTS")
+                .bar(Bar::AtMost(1.0))
+                .uncounted("nothing counts this yet")
+                .his()
+        };
+        let his = |now: Option<f64>| {
+            Reading::new("{} rough edges", now, "", "Y2YBTS")
+                .bar(Bar::AtMost(1.0))
+                .his()
+        };
+        let ours = Reading::new("{} ghosts", Some(0.0), "", "85PKB2").bar(Bar::AtMost(0.0));
+        let under = |readings: Vec<Reading>| {
             let mut axes = axes();
             axes.retain(|axis| axis.name != "time to done");
-            let read = Reading::new("{} rough edges", Some(0.0), "", "Y2YBTS")
-                .bar(Bar::AtMost(1.0))
-                .his();
-            axes[2].readings = vec![first, read];
+            axes[2].readings = readings;
             let made = made(&axes, &titles(), &words());
             let polish = row(&made, "row:spec:polish");
             (
-                polish["side"][0]["said"] != "in spec",
+                polish["side"][0]["said"].clone(),
                 polish["glyph"].clone(),
                 made.head["said"].clone(),
             )
         };
-        let uncounted = Reading::new("{} surfaces", None, "", "Y2YBTS")
-            .bar(Bar::AtMost(1.0))
-            .uncounted("nothing counts this yet")
-            .his();
-        let lost = Reading::new("{} slow keys", None, "", "Y2YBTS").his();
+        let marked = |said: &str, head: &str| (json!(said), json!("pending"), json!(head));
         assert_eq!(
-            [beside(uncounted), beside(lost)],
             [
-                (true, json!("pending"), json!("all in spec")),
-                (true, json!("pending"), json!("2 of 3 read, none out")),
+                under(vec![uncounted(), his(Some(0.0))]),
+                under(vec![his(Some(0.0)), uncounted(), uncounted()]),
+                under(vec![his(None), his(Some(0.0))]),
+                under(vec![his(Some(0.0)), his(None), uncounted()]),
+                under(vec![ours, uncounted()]),
             ],
-            "an axis holding a reading nothing counts yet, or one of his unread, was said \
-             in spec or bore no mark"
+            [
+                marked("1 not counted yet", "all in spec"),
+                marked("2 not counted yet", "all in spec"),
+                marked("read on stand-ins", "2 of 3 read, none out"),
+                marked("read on stand-ins", "2 of 3 read, none out"),
+                marked("read on stand-ins", "all in spec"),
+            ],
+            "an axis holding readings nothing counts yet didn't say how many beside all \
+             else of his in spec, or spoke of them where a stand-in or one of his \
+             unread is under it, or bore no mark"
+        );
+        assert_eq!(
+            under(vec![his(Some(2.0)), uncounted()]).0,
+            json!("1 out"),
+            "one of his out beside a reading nothing counts yet wasn't said out"
         );
     }
 

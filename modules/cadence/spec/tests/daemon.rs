@@ -183,6 +183,12 @@ fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
     );
     assert_eq!(held["row:spec:scale"]["row"]["name"], "Scale", "{held:?}");
     assert_eq!(asked(daemon.folder()).trim(), "axes --served words.json");
+    // A watch shaped as the launcher's, of rows and headlines, is told
+    // no reading, though one is served by now.
+    assert!(
+        !held.contains_key("read:spec"),
+        "a watch of rows and headlines was told the reading: {held:?}"
+    );
     // The headline's reading, when it was taken and until when it
     // stands, reaches a watch that names it, in the answer that holds
     // the headline.
@@ -210,10 +216,11 @@ fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
             vec!["head:spec", "read:spec"],
             &json!("spec"),
             true,
-            Some(370)
+            Some(380)
         ),
         "a watch naming the readings wasn't answered Spec's with its headline, taken as \
-         the read began and standing five minutes and each place's deadline on: {first}"
+         the read began and standing five minutes, each place's deadline and ten \
+         seconds on: {first}"
     );
 }
 
@@ -261,6 +268,10 @@ fn both_places_watched_at_once_are_each_served_their_own() {
         assert!(
             held.contains_key(&format!("head:{place}")),
             "{place} was told gone as the other moved: {held:?}"
+        );
+        assert!(
+            !held.contains_key(&format!("read:{place}")),
+            "a watch of rows and headlines was told {place}'s reading: {held:?}"
         );
     }
     assert_eq!(held["row:spec:scale"]["row"]["name"], "Scale", "{held:?}");
