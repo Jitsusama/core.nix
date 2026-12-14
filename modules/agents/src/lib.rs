@@ -4,7 +4,8 @@
 //! SessionRow.js worked out in its JavaScript is worked out here once,
 //! as each session changes, and the launcher shows what it's given.
 //!
-//! - `standing`: how a session stands, its acts and what Return does.
+//! - `standing`: how a session stands, its acts and what Return does,
+//!   and the one rule of how a cell stands for the mycelium's places.
 //! - `tree`: sessions laid under their orchestrators, the waiting folded.
 //! - `figures`: what a row says at its right, and its drawer's figures.
 //! - `summary`: how the sessions stand together.

@@ -43,5 +43,9 @@
   journal each hour what the makings took of its thread and how many the second would have
   held; and an answer of his naming a talk is steered with it, one naming a talk that's no
   answer's refused, and how its session says its newest answers went is served beside its
-  talks, the newest three
+  talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
+  in one order, coloured only where something is wrong: needing Joel only where its want is
+  his to answer now and not put off, stuck and out of reach only as the node says, his own
+  pause paused and never stuck, one whose job waits its turn moving, one out of reach asking
+  nothing, and one the node closed or passed over, or with no presence, ended
 ''
