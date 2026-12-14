@@ -19,6 +19,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import QtQuick
+import "NoticeLine.js" as NoticeLine
 import "When.js" as When
 
 Scope {
@@ -94,14 +95,19 @@ Scope {
     // which the daemon has yet to say rests, so no program is asked to hold
     // its notices for ever: as one's time is up, and as one held from the
     // screen comes, which rests from the start and on a machine that draws
-    // no card is every one. A critical one is never closed for another:
-    // with a card it stayed up, and it waits on him either way.
+    // no card is every one. Which go is NoticeLine.js's spared: never a
+    // critical one unread, nor a piece's own.
     function spare(notification) {
         const resting = tracked
-            .filter(one => one.id in Notices.resting || one.id === notification.id)
-            .filter(one => one.urgency !== NotificationUrgency.Critical)
-            .sort((a, b) => root.arrivedAt(a.id) - root.arrivedAt(b.id));
-        for (const oldest of resting.slice(0, Math.max(0, resting.length - root.rests)))
+            .filter(one => one.id in Notices.resting || one.id === notification.id);
+        const closing = NoticeLine.spared(resting.map(one => ({
+            id: one.id,
+            at: root.arrivedAt(one.id),
+            critical: one.urgency === NotificationUrgency.Critical,
+            read: Notices.made[one.id]?.read === true,
+            arrival: one.hints?.["x-arrival"] !== undefined
+        })), root.rests);
+        for (const oldest of resting.filter(one => closing.includes(one.id)))
             oldest.expire();
     }
 
