@@ -1228,11 +1228,12 @@ finds itself doing one of those asks for the row instead.
   bare join. A cell its holder keeps parked here is woken by the press, and
   once the node says it took the wake a new ostiole opens on it, as (3),
   and waits for the cell to run; its wake opens no window of its own, and a
-  wake refused opens none. One no holder keeps this boot is reopened where
-  it left off, in a pi window of its own. An ostiole is asked only for a
-  cell (3) has a way to open: one with no hold here, or no words to view or
-  join it by, is refused as it's pressed. A press the ostiole is asked for
-  went; what (3) then can't open all the same is told as it comes.
+  wake refused, or answered after thirty seconds, opens none. One no holder
+  keeps this boot is reopened where it left off, in a pi window of its own.
+  An ostiole is asked only for a cell (3) has a way to open: one with no
+  hold here, or no words to view or join it by, is refused as it's pressed.
+  A press the ostiole is asked for went; what (3) then can't open all the
+  same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.
