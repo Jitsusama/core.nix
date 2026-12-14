@@ -8938,16 +8938,17 @@ def into_landing(shell: Shell, name: str, act: str) -> None:
     shell.down_to(act)
 
 
-def test_a_landings_open_the_change_opens_its_link_and_its_go_to_goes_to_its_session(
+def test_a_landings_open_the_change_opens_its_link_and_no_go_to_is_offered_with_no_window(
     shell: Shell,
 ) -> None:
-    """A landing's own step holds Open the Change and Go To the Session, and each does it.
+    """A landing's own step holds Open the Change, which opens its link, and no dead Go To.
 
     Landed stayed the shell's own through the switch, its landings the daemon's records, and
-    neither act was pressed on a real launcher: Open the Change asks for the landing's link
-    to be opened, which the check's stand-in for xdg-open writes down, and Go To the Session
-    goes to the cell that landed it. That cell runs in no window the sandbox can reach, so Go
-    To says so on the next opening, by the cell's name, which shows the key did go to it.
+    its acts were pressed on no real launcher: Open the Change asks for the landing's link
+    to be opened, which the check's stand-in for xdg-open writes down. Go To the Session is
+    offered only where the cell that landed it has a window to go to (Agents.qml's
+    windowedOf), so a press never does nothing; the sandbox gives a laid cell none, so the
+    step holds no such row here, and that act pressed is held by no check yet.
     """
     landing = {
         "at": (LANDED - timedelta(minutes=10)).isoformat(),
@@ -8960,23 +8961,16 @@ def test_a_landings_open_the_change_opens_its_link_and_its_go_to_goes_to_its_ses
         before = opened_before()
         into_landing(shell, LINKED, "Open the Change")
         acts = shell.showing()["rows"]
-        assert acts[:2] == ["Open the Change", "Go To the Session"], (
-            f"a landing with a link and a session here doesn't lead with its two ways: {acts}"
+        assert acts[:1] == ["Open the Change"], (
+            f"a landing with a link doesn't lead with it: {acts}"
+        )
+        assert "Go To the Session" not in acts, (
+            f"Go To the Session is offered for a cell with no window to go to: {acts}"
         )
         shell.send_key("ret")
         shell.launcher_until(lambda shown: not shown["open"])
         asked = opened_since(before)
         assert asked == [LINK], f"Open the Change asked for another link than its own: {asked}"
-        into_landing(shell, LINKED, "Go To the Session")
-        shell.send_key("ret")
-        shell.launcher_until(lambda shown: not shown["open"])
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(
-            lambda shown: any(
-                "Mooring Quest not opened" in said.replace("\xa0", " ") for said in shown["saying"]
-            )
-        )
     finally:
         (PRESENCE / "moored.json").unlink(missing_ok=True)
         shell.launcher_left_closed()
