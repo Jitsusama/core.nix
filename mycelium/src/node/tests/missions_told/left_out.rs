@@ -8,9 +8,9 @@
 //! that was. A session it lacks is held as told of, since its file
 //! may be the one, but for ten minutes and no longer, which no file
 //! caught as it is written again takes: so a table that filled has
-//! room again, and a session that left is told of anew when it comes
-//! back. Each case lays one such file, `s-wreck`, before its node
-//! starts and leaves it there.
+//! places again, and a session that left is told of anew when it
+//! comes back. Each case lays one such file, `s-wreck`, before its
+//! node starts and leaves it there.
 
 use super::*;
 
