@@ -16,23 +16,19 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
-import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
-import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 import {
-	drivenFrom,
+	drivenOver,
 	link,
 	REFUSED,
-	session,
-	startAskedAt,
+	useNodeThePersonAsked,
 	windowHolding,
 } from "../../support/asked-review.ts";
 
 /** A session over morgan's change `pull`, driven from the window `ctx`. */
 const over = (pull: number, ctx: object) => {
-	const made = session([pull]);
-	const { reviews: reviewsAs, says } = drivenFrom(made, pull, ctx);
-	const reviews = (verdict = "comment") => reviewsAs(verdict);
-	return { ...made, reviews, says };
+	const made = drivenOver(pull, ctx);
+	const reviews = (verdict = "comment") => made.reviewsAs(verdict);
+	return { ...made, reviews };
 };
 
 /** What the record of posts holds, a line a post, less when and who. */
@@ -110,11 +106,10 @@ describe("a session whose log holds a line of the person's", () => {
 });
 
 describe("a session its node says the person asked the start of", () => {
-	useStandInNode();
+	const personAsked = useNodeThePersonAsked();
 
 	it("posts with no line of theirs in it, whatever its start was asked with", async () => {
-		const heard = await node(() => [startAskedAt("home")]);
-		vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
+		const heard = await personAsked("home");
 		const { reviews, posts } = over(3111, windowHolding());
 
 		expect(await reviews("approve")).not.toMatch(REFUSED);

@@ -18,14 +18,11 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
-import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 import {
-	drivenFrom,
+	drivenOver,
 	link,
 	REFUSED,
-	session,
-	startAskedAt,
+	useNodeThePersonAsked,
 	windowHolding,
 } from "../../support/asked-review.ts";
 
@@ -48,9 +45,9 @@ const over = (
 	ctx: ReturnType<typeof windowHolding>,
 	more: object = reviewed(pull, 77),
 ) => {
-	const made = session([pull], more);
-	const { reviews: reviewsAs, says } = drivenFrom(made, pull, ctx);
-	const reviews = (verdict = "approve") => reviewsAs(verdict);
+	const made = drivenOver(pull, ctx, more);
+	const { says } = made;
+	const reviews = (verdict = "approve") => made.reviewsAs(verdict);
 	/** Each landing the session said on pi's bus, oldest first. */
 	const landings = () =>
 		made.stub.emitted
@@ -204,11 +201,10 @@ describe("an approving review on a change the list doesn't cover", () => {
 });
 
 describe("an approving review from a session only its node vouches for", () => {
-	useStandInNode();
+	const personAsked = useNodeThePersonAsked();
 
 	it("is said with no line of the person's", async () => {
-		await node(() => [startAskedAt("home")]);
-		vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
+		await personAsked("home");
 		const { reviews, landings } = over(3203, windowHolding());
 
 		expect(await reviews()).not.toMatch(REFUSED);

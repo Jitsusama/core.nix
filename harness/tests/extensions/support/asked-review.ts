@@ -8,6 +8,8 @@
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, vi } from "vitest";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
+import { dir, node, useStandInNode } from "../../support/worker-node.ts";
 import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 
 export const link = (pull: number) =>
@@ -159,36 +161,52 @@ export const windowHolding = (...lines: string[]) => {
 };
 
 /**
- * What a case drives the session `made` with over `pull` from the
- * window `ctx`: a review read, drafted and published under `verdict`,
- * and a remark.
+ * A session over morgan's change `pull`, its host answering `more`
+ * beside the change, and what a case drives it with from the window
+ * `ctx`: a review read, drafted and published under `verdict`, and a
+ * remark.
  */
-export const drivenFrom = (
-	made: Pick<ReturnType<typeof session>, "call">,
-	pull: number,
-	ctx: object,
-) => ({
-	reviews: async (verdict: string) => {
-		await made.call("review_see", pull, { action: "diff" }, ctx);
-		await made.call(
-			"review_draft",
-			pull,
-			{ action: "verdict", verdict, body: "Looks fine in the shallow end." },
-			ctx,
-		);
-		return made.call("review_draft", pull, { action: "publish" }, ctx);
-	},
-	says: () =>
-		made.call(
-			"review_say",
-			pull,
-			{ action: "comment", body: "Rebased onto main." },
-			ctx,
-		),
-});
+export const drivenOver = (pull: number, ctx: object, more: object = {}) => {
+	const made = session([pull], more);
+	return {
+		...made,
+		reviewsAs: async (verdict: string) => {
+			await made.call("review_see", pull, { action: "diff" }, ctx);
+			await made.call(
+				"review_draft",
+				pull,
+				{ action: "verdict", verdict, body: "Looks fine in the shallow end." },
+				ctx,
+			);
+			return made.call("review_draft", pull, { action: "publish" }, ctx);
+		},
+		says: () =>
+			made.call(
+				"review_say",
+				pull,
+				{ action: "comment", body: "Rebased onto main." },
+				ctx,
+			),
+	};
+};
+
+/**
+ * Stand a node in for each case of the suite that calls this, and
+ * answer how a case has it say the person asked the session's start
+ * at `from`: the session is pointed at that node, and what the node
+ * heard is answered.
+ */
+export const useNodeThePersonAsked = () => {
+	useStandInNode();
+	return async (from: string) => {
+		const heard = await node(() => [startAskedAt(from)]);
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
+		return heard;
+	};
+};
 
 /** A node's word of a start the person asked at `from`. */
-export const startAskedAt = (from: string) =>
+const startAskedAt = (from: string) =>
 	JSON.stringify({
 		Ok: {
 			StartedOwn: {
