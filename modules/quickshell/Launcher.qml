@@ -19671,7 +19671,9 @@ Scope {
                             // Each as it is now, its colour's facts too, so
                             // one held while the card is closed says what
                             // it said rather than reading its piece.
-                            readonly property var factsNow: Facts.all
+                            readonly property var factsNow: always.concat(leftOn
+                                .filter(left => !always.some(fact => fact.sign === left.sign)))
+                            readonly property var always: Facts.all
                                 .filter(fact => fact.entry.tier !== "when" && fact.piece
                                     && fact.piece.present && fact.piece.value !== "")
                                 .map(fact => ({
@@ -19685,7 +19687,6 @@ Scope {
                                 }))
                                 // The network's glyph alone says all is well.
                                 .filter(fact => fact.sign !== "" || fact.glance !== "")
-                                .concat(standing.leftOn)
                             // What's lit and stands as nothing at the top
                             // of the screen (Marks.footed), each its mark
                             // alone after the rest: Keep Awake, caps lock,
@@ -19694,7 +19695,8 @@ Scope {
                             // him, so here is where a mode he could forget
                             // is seen, each time the launcher opens (Joel,
                             // 2026-12-14: "perhaps more needs to just be in
-                            // the launcher").
+                            // the launcher"). One whose mark the foot wears
+                            // already, as spend's, isn't said twice.
                             readonly property var leftOn: Marks.footed(Facts.all
                                 .filter(fact => fact.entry.tier === "when"
                                     && fact.entry.mark !== null && fact.piece

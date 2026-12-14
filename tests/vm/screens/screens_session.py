@@ -3,7 +3,7 @@
 Every area of the screens test (tests/vm/screens/) loads this as a plugin, a module of the
 driver's Python that screens.nix, beside this, gives it. Each fixture takes the machine one step on
 from the one it asks for: signed in with the lid shut since it started, the lid opened, a
-notice and the margin's marks up, the screens gone and back, the console switched, a sleep,
+notice and the margin's thing up, the screens gone and back, the console switched, a sleep,
 then two screens apart, or the launcher through the screens going and a sleep. A fixture's
 work is done once a run, however many tests ask for it, and only for the tests that ask, so
 each area takes only the steps its tests need, and any test runs alone with `-k`. The
