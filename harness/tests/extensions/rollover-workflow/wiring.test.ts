@@ -431,6 +431,44 @@ describe("the command", () => {
 		expect(takenBackOf(fresh.getEntries(), CHANGE)).toBe(TAKEN_BACK);
 	});
 
+	it("carries it on through a second roll, by the name of that take-back", async () => {
+		const first = commandContext(tookBack("spoke"));
+		await command?.handler("", first.ctx);
+		const fresh = first.switched[0] as SessionManager;
+		expect(rolledFrom(fresh.getBranch())?.carried["approvals-freed"]).toEqual([
+			`${APPROVED.at} ${TAKEN_BACK}`,
+		]);
+		const kept = fresh.appendMessage(assistant(1));
+		fresh.appendCompaction("later work", kept, 100);
+		const second = commandContext(fresh);
+
+		await command?.handler("", second.ctx);
+
+		const third = second.switched[0] as SessionManager;
+		expect(takenBackOf(third.getEntries(), CHANGE)).toBeUndefined();
+	});
+
+	it("keeps a later take-back they wrote nothing after, beside one they answered", async () => {
+		const manager = tookBack("spoke");
+		const again = { ...APPROVED, at: "2026-12-14T08:10:00.000Z" };
+		manager.appendCustomEntry(APPROVED_ENTRY, again);
+		manager.appendCustomEntry(WITHDRAWN_ENTRY, {
+			approval: again.at,
+			at: "2026-12-14T08:15:00.000Z",
+			how: DISMISSED,
+		});
+		const kept = manager.appendMessage(assistant(1));
+		manager.appendCompaction("later work", kept, 100);
+		const { ctx, switched } = commandContext(manager);
+
+		await command?.handler("", ctx);
+
+		const fresh = switched[0] as SessionManager;
+		expect(takenBackOf(fresh.getEntries(), CHANGE)).toBe(
+			"2026-12-14T08:15:00.000Z",
+		);
+	});
+
 	it("counts what the fresh log spends on top of what it carried", async () => {
 		const manager = compacted();
 		await emit("session_start", { reason: "startup" }, contextOf(manager));
