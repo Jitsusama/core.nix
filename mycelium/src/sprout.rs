@@ -519,7 +519,9 @@ pub fn place_named<'a>(named: &'a Path, cwd: &Path, disk: &impl Disk) -> Option<
 const TAKEN_FROM: usize = 2;
 
 /// Where work asked for in the place `name` begins ([`places::found`]).
-/// A zone's path that names none begins in the one place that ends as
+/// A zone's path no manifest lists that holds zones, or stands in the
+/// one checkout naming them, begins there ([`places::unlisted`]). Else a
+/// zone's path that names none begins in the one place that ends as
 /// it does ([`places::nearest`]) in two steps or more ([`TAKEN_FROM`]),
 /// which is the one meant by a path that begins wrongly and ends
 /// rightly, and is said to have been taken ([`Sprouted::took`]). Where
@@ -530,6 +532,9 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
     match places::found(&all, name) {
         Ok(place) => Ok(begun_in(place, &all)),
         Err(Unfound::None) => {
+            if let Some(place) = places::unlisted(&all, name, disk) {
+                return Ok(begun_in(&place, &all));
+            }
             let nearest = places::nearest(&all, name);
             if let [one] = nearest.as_slice()
                 && places::ends_alike(one, name) >= TAKEN_FROM
