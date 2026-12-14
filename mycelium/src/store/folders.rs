@@ -45,6 +45,7 @@ use super::{Carried, Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod gone;
 mod held;
 mod laid;
 mod listed;
@@ -869,29 +870,6 @@ impl Folders {
             Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
             Err(error) => Err(error.into()),
         }
-    }
-
-    /// Keeps `body`, the presence of `session` that `machine` ran, among
-    /// those gone, letting go of any kept past [`GONE_KEPT`]. Written
-    /// whole: a machine ending a few hundred sessions a week keeps the
-    /// file to a few hundred presences. Written so to the folder the
-    /// claims name too ([`gone_told`]); one that can't be is said, and
-    /// in the way of nothing.
-    fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
-        let file = format!("{}{GONE}", safe(machine)?);
-        let at = now();
-        let mut gone: BTreeMap<String, Gone> = read(&self.claims.join(&file)).unwrap_or_default();
-        gone.retain(|_, one| one.at > at - GONE_KEPT);
-        gone.insert(session.to_owned(), Gone { at, presence: body });
-        let body = serde_json::to_value(gone).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)?;
-        if let Err(error) = gone_told(&self.claims, &file) {
-            said!(
-                "couldn't write sessions gone to the folder {GONE_TOLD} names beside the \
-                 claims as well: {error}"
-            );
-        }
-        Ok(())
     }
 
     /// When each link with `machine` kept here ended, oldest first; none
