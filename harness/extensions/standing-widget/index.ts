@@ -138,6 +138,7 @@ import {
 	type Stretch,
 	staleNote,
 	stretchOf,
+	waitKept,
 } from "./told.ts";
 import { STANDING_TOOL } from "./tool-words.ts";
 
@@ -631,8 +632,20 @@ export default function standingWidget(
 			pi.appendEntry<Standing>(STANDING_ENTRY, standing);
 			sayStrip(pi.events, ctx.sessionManager.getSessionId(), standing);
 			const shown = show(ctx);
+			// A landing said over a wait set before this call: it may have
+			// ended it. A wait this call says is as new as the landing.
+			const wait =
+				standing.landed?.at === said
+					? waitKept(standing, said, said)
+					: undefined;
+			const answer = answerFor(standing, shown, count);
 			return {
-				content: [{ type: "text", text: answerFor(standing, shown, count) }],
+				content: [
+					{
+						type: "text",
+						text: wait === undefined ? answer : `${answer}\n${wait}`,
+					},
+				],
 				details: { standing },
 			};
 		},
