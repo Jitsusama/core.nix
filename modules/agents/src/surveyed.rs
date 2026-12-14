@@ -407,6 +407,11 @@ mod tests {
                 "{place}'s head says it as the others do"
             );
         }
+        assert_eq!(
+            stepped_in["row:health:machines"]["row"]["held"],
+            json!({"health": "unread"}),
+            "Health is told the node is away, and reads its machines no more"
+        );
     }
 
     #[test]

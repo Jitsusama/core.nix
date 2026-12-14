@@ -102,8 +102,8 @@ impl<'a> Stood<'a> {
 
     /// What its row is called: its title, else for cells working together
     /// the cell they gather around, else its short name, else its name.
-    /// A title the node reckoned (`title_by` says from what, and anything
-    /// but "given" is reckoned) names only cells working together, whose
+    /// A title the node reckoned (`title_by` says from what; absent or
+    /// "given" it was given) names only cells working together, whose
     /// own name nobody knows: a group reckoned its one cell's quest's
     /// title would read as the session beside it.
     #[must_use]

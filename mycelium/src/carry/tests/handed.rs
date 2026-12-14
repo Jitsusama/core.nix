@@ -3,10 +3,10 @@
 //! A carry whose node carries its sessions on ends before they
 //! arrive, and its last line says where the carry goes on and how
 //! to see it land. Whoever reads that line may stand on another
-//! machine, where «this machine» is their own, so the node is said
+//! machine, where "this machine" is their own, so the node is said
 //! by its machine's name: the one the carry is handed as where it
 //! runs, never a word of whoever asked it. Beside a machine's name
-//! «not here» would read as that machine, so the line says the
+//! "not here" would read as that machine, so the line says the
 //! carry doesn't go on in this command.
 
 use super::*;

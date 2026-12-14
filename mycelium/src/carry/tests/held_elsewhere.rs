@@ -4,9 +4,9 @@
 //! A done file is held by one carry at a time, or by the node of the
 //! machine carried from as it brings that session back. A carry that
 //! finds one it counts on held so fails at its push, and whoever
-//! reads why may stand on another machine, where «this machine» is
+//! reads why may stand on another machine, where "this machine" is
 //! their own. So that node is said by its machine's name, the one
-//! the carry is handed as where it runs. The line still says «here»
+//! the carry is handed as where it runs. The line still says "here"
 //! of that machine, which is held whole so that a change of it moves
 //! these cases too.
 
@@ -22,6 +22,8 @@ fn held_whole(here: &str) -> String {
     )
 }
 
+// Carried from skiff, the node that may hold the done file as it
+// brings that session back is skiff's.
 #[test]
 fn a_done_file_another_holds_is_said_with_the_node_by_its_machines_name() {
     let mut realm = Realm {

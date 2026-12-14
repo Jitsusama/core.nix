@@ -6584,6 +6584,12 @@ and a node from before then refuses it so still; `mycelium sprout`
 says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
 no place from where it stands. A
+zone's path that no manifest lists begins as a zone does where zones
+lie under it, as `//areas/kit` holds `//areas/kit/wren`, or where a
+folder stands at it in a checkout that names zones, and exactly one
+checkout has it: in that folder where one stands, and else at its
+checkout's top, as a zone not checked out begins. A path in a checkout
+that names no zone is no place, nor is one two checkouts have. Else a
 zone's path that names no place begins in the one place that ends in
 the most of its last steps, two at least, as `//system/tools/reef`
 begins in `//areas/tools/reef` where no other place ends in
@@ -6592,8 +6598,28 @@ node for that place by its own name. Where one place ends as it does in
 its last step alone, or several end so, it is refused as
 `no_such_place` naming the first eight: in `why`, and as a list
 `nearest` beside `code` and `why`, each place by its whole name, for a
-program to offer without reading words. The list is left out where no
-place ends as the path does, and from every other refusal. A launcher
+program to offer without reading words. Where no place ends as it
+does, and of one plain name that names none, the list holds the places
+whose last step is the fewest edits from its own, each a letter
+added, dropped or changed, whatever the case of their letters: two
+edits at most, one where either has fewer than five letters, and any
+number where one holds the other and both have four letters at least;
+and of those only the ones under the steps it says before its last,
+where any is. None so listed is taken for it. `why` names no
+command: it is `no checkout
+or zone here is named NAME: the nearest is PLACE` of one; of several
+that end as it does `no checkout or zone here is named NAME, and
+several end as it does, so say which: A, B`; of several near by their
+last step `no checkout or zone here is named NAME; the nearest are A,
+B, so say which`; and `no checkout or zone here is named NAME, and
+none here is named near it` where the list is left out. One plain name
+that several places share is refused as `several_places` with the list
+too, of the places it names. The list is left out of every other
+refusal. Until 14 December 2026 a path that holds zones was refused as
+no place, the list held only places ending as a zone's path does,
+`several_places` carried none, and `why` ended on `mycelium places`,
+the call that lists every place, where no place was near and after the
+one nearest. A launcher
 that offered the places on `needs_folder` is answered it only for a
 folder named home. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it
