@@ -428,6 +428,13 @@ LEFT = {
         "",
         ANOTHER,
     ),
+    "a popover whose form names two controls shadowRoot": (
+        '<div id="keys" popover><form><h2>Keys</h2>'
+        '<input name="shadowRoot"><input name="shadowRoot"></form></div>',
+        AS_A_CARD,
+        "",
+        "",
+    ),
     "a form shown as a popover with a control named contains": (
         '<form id="keys" popover><h2>Keys</h2><input name="contains"></form>',
         AS_A_CARD,
