@@ -51,8 +51,7 @@ const RESWEEP: u32 = 60;
 /// The longest an app's answer is read to: it's five short fields.
 const LONGEST: u64 = 4 * 1024;
 
-/// The longest name an app is said with: a TV's are a few words, so one
-/// longer is no app's.
+/// The longest name an app is said with: a TV's are a few words.
 const LONGEST_NAME: usize = 100;
 
 /// An app the TV has installed, and how it stands.
@@ -511,8 +510,14 @@ fn looked_by<'a>(
     if let Some(why) = sweep.silence(within) {
         return Err(why);
     }
+    // At a doubling, the TV said it hasn't each app not held since the sweep began.
+    let said = |id: &&str| match &last.installed {
+        Some(held) if last.doubling() && !held.is_empty() => !held.iter().any(|one| one == id),
+        _ => false,
+    };
     let kept = |id: &&str| {
-        sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
+        let unsaid = sweep.unsaid().any(|unsaid| unsaid == *id) && !said(id);
+        sweep.apps.iter().any(|app| app.id == *id) || unsaid
     };
     // In the TV's own order, whatever order they were asked in.
     let installed: Vec<String> = ids
@@ -562,10 +567,9 @@ pub fn look(agent: &ureq::Agent, address: IpAddr, last: &Screen) -> Result<Scree
     looked(&ids, last, LOOKED, |id| asked(agent, address, id))
 }
 
-/// What each TV's screen showed at its last look, and why each whose
-/// last look failed failed, so a failing look is said once, again when
-/// its reason changes, and again once it's looked at, rather than each
-/// minute.
+/// What each TV's screen showed at its last look, and why each whose last
+/// look failed failed, so a failing look is said once, again when its
+/// reason changes, and again once it's looked at, not each minute.
 #[derive(Debug, Default)]
 pub struct Screens {
     shown: BTreeMap<String, Screen>,

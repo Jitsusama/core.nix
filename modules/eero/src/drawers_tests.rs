@@ -198,17 +198,19 @@ fn every_row_names_the_drawer_served_beside_it() {
     // A row inside another is something to do to it, as the internet's
     // speed test is, said in that row's drawer rather than one of its own;
     // and the map is something to do with no more to say than its name. A
-    // game console away has none either, eero saying no more of it.
-    let away = |row: &&Value| row["side"][0]["said"] == "away";
+    // game console away opens what eero still says of it.
     let mut named: Vec<&Value> = rows
         .iter()
-        .filter(|row| row.get("parent").is_none() && row["kind"] != "act" && !away(row))
+        .filter(|row| row.get("parent").is_none() && row["kind"] != "act")
         .map(|row| &row["drawer"])
         .collect();
     let mut served: Vec<&Value> = drawers.iter().map(|record| &record["key"]).collect();
     named.sort_by_key(|key| key.as_str());
     served.sort_by_key(|key| key.as_str());
-    assert_eq!(named, served, "the internet, each node, device and profile");
+    assert_eq!(
+        named, served,
+        "the internet, each node, device on, console away and profile"
+    );
     assert!(
         drawers.iter().all(|record| record["kind"] == "drawer"),
         "each is a drawer's record"

@@ -256,7 +256,7 @@ impl Guard {
                     rest,
                     backing: crate::pool::backed_by(path),
                     reach: None,
-                    passed_since: false,
+                    measured_since: false,
                 }
             });
             seen.insert(device, watched);
@@ -738,7 +738,7 @@ impl Guard {
         self.started.remove(&last.path);
         let here = |disk: &&mut Watched| disk.path == last.path;
         for disk in self.watched.values_mut().filter(here) {
-            disk.passed_since = true;
+            disk.measured_since = false;
         }
         self.failed = last.leaves(self.failed.take());
         self.last = Some(last);

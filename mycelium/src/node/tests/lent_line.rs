@@ -68,18 +68,19 @@ async fn what_a_carrys_line_lends_takes_no_worker_machine_another_booked() {
     let (start, by) = harbours_arrival_weighed(&shared);
     let lent = shared.admits_arriving(&start, &by, the_persons());
     assert_ne!(lent, the_persons(), "HARBOR's line lends the start");
-    for room in [false, true] {
+    for for_agents in [false, true] {
         assert!(
-            lent.takes(Some("HARBOR"), room, true),
-            "what is lent takes a machine HARBOR booked (a room: {room})"
+            lent.takes(Some("HARBOR"), for_agents, true),
+            "what is lent takes a machine HARBOR booked (a room: {for_agents})"
         );
         assert!(
-            !lent.takes(Some("QUAY"), room, true),
-            "and none QUAY booked, a room for agents or not (a room: {room})"
+            !lent.takes(Some("QUAY"), for_agents, true),
+            "and none QUAY booked, a room for agents or not (a room: {for_agents})"
         );
         assert!(
-            !lent.takes(None, room, true) && !lent.takes(Some(made::PERSON), room, true),
-            "nor one booked for nobody told or for the person (a room: {room})"
+            !lent.takes(None, for_agents, true)
+                && !lent.takes(Some(made::PERSON), for_agents, true),
+            "nor one booked for nobody told or for the person (a room: {for_agents})"
         );
     }
 }
@@ -257,10 +258,11 @@ async fn a_machine_for_agents_is_an_agent_askers_own_whatever_the_line_names() {
 #[test]
 fn nothing_is_lent_of_a_booking_for_nobody_known() {
     let lent = Admits::Lent(made::UNKNOWN.to_owned());
-    for room in [false, true] {
+    for for_agents in [false, true] {
         assert!(
-            !lent.takes(Some(made::UNKNOWN), room, true) && !lent.takes(None, room, true),
-            "a booking for nobody known lends nothing (a room: {room})"
+            !lent.takes(Some(made::UNKNOWN), for_agents, true)
+                && !lent.takes(None, for_agents, true),
+            "a booking for nobody known lends nothing (a room: {for_agents})"
         );
     }
 }

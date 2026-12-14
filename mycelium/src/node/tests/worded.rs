@@ -68,7 +68,7 @@ async fn machines_named_past_the_most_or_by_no_name_are_refused() {
     let store = Memory::default();
     let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
     let path = socket.with_file_name("store").join(store_entry("mycelium"));
-    let many: Vec<String> = (0..65).map(|number| format!("room-{number}")).collect();
+    let many: Vec<String> = (0..65).map(|number| format!("rook-{number}")).collect();
     assert_eq!(
         ask(
             socket.clone(),

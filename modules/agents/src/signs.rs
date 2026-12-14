@@ -169,7 +169,9 @@ pub fn budgets(spoken: &Spoken, budgets: &Value, sharing: bool, now_ms: i64) -> 
 /// on one it couldn't, one it kept over a read that failed and one
 /// nobody watched as its rows went stale, each of which may still bear
 /// its last counts. A headline that says neither is an older cadence's,
-/// which says nothing of whether it was read.
+/// which says nothing of whether it was read. One past the
+/// second cadence let it stand until never comes here: each making
+/// leaves it out first ([`crate::heads::Headline::of_now`]).
 fn counted(head: Option<&Value>, count: &str) -> Option<usize> {
     let head = head.filter(|head| head["unread"] == false)?;
     usize::try_from(head[count].as_u64()?).ok()

@@ -8,7 +8,7 @@
 // it imports into launcher/, as the shell lays them out, and the record
 // beside this file, and runs `qml home-network.qml`. The place's rows and
 // every drawer in it are the eero daemon's, held by its own tests
-// (modules/eero's rows_tests.rs and drawers/).
+// (modules/eero's rows_tests/ and drawers/).
 import QtQuick
 import "launcher/HomeNetwork.js" as Home
 

@@ -12,6 +12,30 @@ fn a_cells_page_is_made_as_the_contract_writes_it() {
     contract::holds("cell/TIDE01", &drawers);
 }
 
+// It read «on heron · cell», the kind of thing he knew he had opened and
+// not the address he would type to reach it.
+#[test]
+fn a_drawers_eyebrow_is_its_address_then_its_machine_as_written_or_its_address_alone() {
+    const DRAWN: &str = "drawer:cell:TIDE01";
+    let eyebrow = |inputs: &crate::inputs::Inputs| {
+        let drawn = contract::made_of(inputs, "cell/TIDE01", &[DRAWN])[DRAWN]["drawer"].clone();
+        (drawn["eyebrow"].clone(), drawn["eyebrowNames"].clone())
+    };
+    assert_eq!(
+        eyebrow(&contract::inputs()),
+        (json!("TIDE01 \u{b7} heron"), json!(true)),
+        "two names from the world, which the shell sets as written"
+    );
+    let nowhere = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["machine"] = Value::Null;
+    });
+    assert_eq!(
+        eyebrow(&nowhere),
+        (json!("TIDE01"), json!(true)),
+        "its address alone where no machine is known, with no dot left over"
+    );
+}
+
 #[test]
 fn a_page_lists_twelve_networks_and_folds_the_rest_to_their_own_place() {
     let inputs = contract::inputs_but(|realm| {
@@ -340,7 +364,7 @@ fn a_pages_headline_says_what_its_cells_row_does_how_full_first() {
     let head = contract::made("cell/KELP01", &[])["head:cell/KELP01"]["head"]["said"].clone();
     assert_eq!(
         head,
-        json!("84% full \u{b7} answered \u{b7} quiet"),
+        json!("84% full \u{b7} answered \u{b7} quiet \u{b7} $3.00"),
         "the words its row says at its right wherever it is listed, in their order"
     );
 }
@@ -431,7 +455,7 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
         (
             &json!([{"said": "past its time"}, {"as": "lasted", "at": until}]),
             &json!([{"said": "stuck", "hue": "warning", "keep": 2},
-                {"as": "lasted", "at": until}])
+                {"as": "lasted", "at": until}, {"said": "$7.88", "keep": 1}])
         ),
         "its row says so and since when, in words that stand, and never the job's label"
     );

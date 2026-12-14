@@ -4273,10 +4273,12 @@ there once it links, as a booking below says: `PROGRAM start PLACE`,
 told who asks in `MYCELIUM_ASKER` as a make is, given five minutes.
 The program starts only a machine it stopped and still keeps, for
 whom it serves, and ends with a failure otherwise, saying why on its
-standard error. Once it ends well the node dials the machine again
-and the start waits for its link as one waits for a machine just
-made, so a machine that kept its lanes is used before another is made
-beside it. Linked, a machine made or started again is given 15
+standard error. Once it ends well the node dials the machine again,
+or leaves it to what keeps it linked still or to a dial of it on its
+way, as after a maker's word below, so one keeper keeps a make
+linked; and the start waits for its link as one waits for a machine
+just made, so a machine that kept its lanes is used before another is
+made beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its own record says a session there would
 lack, where that alone keeps the start off it: a made machine's tokens
 come to it from elsewhere, by a timer of ten minutes where this was
@@ -5436,6 +5438,15 @@ there who asked and by which surface (`StartedOwn`, The Worker
 Socket). A node from before the key passes over it inside an `asked`
 it otherwise keeps, so a session there is told who asked and no
 surface.
+
+Where a cell's session asked a start and the node that counted it
+proved which session that is, `asked` says `"asker": ID` beside its
+other keys: that session's id, 1 to 64 lowercase letters, digits and
+`-`. A node keeps it only inside an `asked` it otherwise keeps, of a
+cell's ask and in that shape: said of the person's ask, in any other
+shape or twice, that key is left out and the `asked` stands without
+it. A node from before the key passes over it. The socket reads the
+key and writes it back; no node says it of a start it counts.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,

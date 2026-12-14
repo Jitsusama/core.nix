@@ -1270,7 +1270,8 @@ def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_its_line_of_a
     found(shell, "listening quest", "Listening Quest")
     shell.launcher_until(drawn("Listening Quest", ["Last Turn", "Context"]))
     drawer = shell.showing()["drawer"]
-    assert drawer["eyebrow"].endswith(" \u00b7 cell"), drawer
+    # Its eyebrow is its address, then its machine where one is known.
+    assert drawer["eyebrow"].split(" \u00b7 ")[0] == "LISTEN", drawer
     assert "Pause" in acts_named(drawer), drawer
     # Context alone draws a figure beside its value, Meter's stroke of how full.
     shell.launcher_until(lambda shown: drawn_figures(shown) == {"Context": "stroke"})

@@ -141,6 +141,7 @@ pub(super) fn stood<S: Store>(
         at: jiff::Timestamp::now().as_millisecond(),
         words: Some(crate::sprout::hash_of(first, "")),
         surface: None,
+        asking_session: None,
         asker: Some(Box::new(asker?)),
     })
 }

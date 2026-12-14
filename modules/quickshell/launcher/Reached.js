@@ -98,6 +98,35 @@ function refused(told) {
     return told.find(why => why !== "") ?? "";
 }
 
+// What a walk is answered of an act offered for his own Return, `said`
+// its path's names: that it is ready for it, and, where the act `takes`
+// words, that Return asks him for them, since Return on such a row only
+// asks; and where the walk `gave` words, that they were not kept, so no
+// asker reads a reply it drafted as waiting on one key (a council,
+// 2026-12-14).
+function offeredSaid(said, takes, gave) {
+    return `${said}, ready for Return${takes ? ", which asks him for its words" : ""}`
+        + (gave ? "; the words given were not kept" : "");
+}
+
+// What a walk is answered of an act not offered because the launcher is
+// in use: an offer opens only from shut, as a link does, so it never
+// takes his place or stands under a Return he meant for another row.
+// It ends, after a middle dot, by the call that works, as every refusal
+// of a walk does.
+function offeredInUse(said) {
+    return `${said}: the launcher is in use, so it wasn't offered`
+        + " \u00b7 the same run offers it once the launcher is shut";
+}
+
+// Whether Ask, at this `stage` of its question (launcher/Ask.qml), is
+// asked and not yet answered. What a walk offers then comes over the
+// launcher he asked in and waits in, since Ask's own tool makes the walk
+// for him; any other walk's offer waits for a shut launcher.
+function awaited(stage) {
+    return stage === "asking" || stage === "answering";
+}
+
 // Who hears that an act did nothing, as the launcher `stands`, in its
 // one order, since a walk is asked before what is up (Launcher.qml's
 // hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from

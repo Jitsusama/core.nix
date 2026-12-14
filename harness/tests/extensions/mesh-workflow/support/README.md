@@ -15,4 +15,6 @@ waits for the pass to end. The tests of pausing share
 `pausing.ts`: a session on a host that records what pausing did to
 it and told it. The tests of a steered session's carry share
 `carrying.ts`: a session as its carry reads it, the quest it is
-loaded on, and one holding a snapshot whose checkout is gone.
+loaded on, and one holding a snapshot whose checkout is gone. The
+tests of a look said as a want share `looks.ts`: a look at a page,
+and a session's wants with all they said and were told.

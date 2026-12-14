@@ -349,9 +349,22 @@ pub fn reverts(text: &str, now: i64, owner: &str) -> Measure {
 
 /// The machines over their room while another of their realm has room,
 /// from each realm's `mycelium machines` answer (`elsewhere.rs`): work
-/// that could go elsewhere waits on the one machine instead.
+/// that could go elsewhere waits on the one machine instead. One with
+/// nothing on it to move isn't counted or named, and the measure says
+/// how many such it left out: its node holds nothing running and no
+/// session `sessions`, each realm's answer naming its sessions, lists
+/// sits on it. With the sessions unread every machine is counted, and
+/// so while a pi host here is `resuming`: its sessions read ended until
+/// their presences are written again, and its machine, which holds none
+/// of them by its node's count, would be taken for empty in the hour it
+/// is most crowded.
 #[must_use]
-pub fn crowded(answers: &[String], owner: &str) -> Measure {
+pub fn crowded(
+    answers: &[String],
+    sessions: &[(String, String)],
+    resuming: bool,
+    owner: &str,
+) -> Measure {
     let read: Vec<_> = answers
         .iter()
         .filter_map(|answer| crate::elsewhere::crowded(answer))
@@ -372,9 +385,22 @@ pub fn crowded(answers: &[String], owner: &str) -> Measure {
             behind: Vec::new(),
         };
     }
-    let crowded: Vec<String> = read
+    let on = if resuming {
+        None
+    } else {
+        crate::elsewhere::with_sessions(sessions)
+    };
+    let (empty, crowded): (Vec<_>, Vec<_>) = read
         .into_iter()
         .flatten()
+        .partition(|m| m.empty(on.as_ref()));
+    let says = "machines over their room while another has room";
+    let says = match empty.len() {
+        0 => says.to_owned(),
+        left => format!("{says} ({left} more over with no session on it, not counted)"),
+    };
+    let crowded: Vec<String> = crowded
+        .into_iter()
         .map(|m| {
             format!(
                 "{} is over its room ({}) while {}",
@@ -387,7 +413,7 @@ pub fn crowded(answers: &[String], owner: &str) -> Measure {
     Measure {
         key: "crowded".to_owned(),
         class: Class::Ship,
-        says: "machines over their room while another has room".to_owned(),
+        says,
         now: count(crowded.len()),
         target: Some(0.0),
         owner: owner.to_owned(),
@@ -651,7 +677,7 @@ mod tests {
             {"name":"laptop","room":{"over":["memory","cpu"],"takes":{"builds":0}}},
             {"name":"mac","room":{"over":[],"takes":{"builds":10,"vm_tests":6}}}
         ]}}"#;
-        let m = crowded(&[answer.to_owned()], "OWNER");
+        let m = crowded(&[answer.to_owned()], &[], false, "OWNER");
         assert_eq!(
             (m.now, m.target, m.behind),
             (
@@ -678,21 +704,76 @@ mod tests {
             format!(r#"{{"Ok":{{"Machines":[{}]}}}}"#, machines.join(","))
         };
         assert_eq!(
-            crowded(&[answer(&["a", "b", "c"])], "OWNER").behind,
+            crowded(&[answer(&["a", "b", "c"])], &[], false, "OWNER").behind,
             ["laptop is over its room (cpu) while a, b, c have room"],
             "three machines with room weren't each named"
         );
         assert_eq!(
-            crowded(&[answer(&["a", "b", "c", "d", "e"])], "OWNER").behind,
+            crowded(&[answer(&["a", "b", "c", "d", "e"])], &[], false, "OWNER").behind,
             ["laptop is over its room (cpu) while a, b, c and 2 more have room"],
             "five machines with room weren't said as three and a count"
         );
     }
 
+    /// On 14 December a cloud machine no session was on, busy with the
+    /// runs laid on it, was counted every hour. A machine whose sessions
+    /// sit in a pi host says it holds none too, so only the sessions the
+    /// realm lists tell the two apart, and unread they tell nothing. Nor
+    /// do they while a pi host here resumes, its sessions listed as ended
+    /// until each is started again.
+    #[test]
+    fn a_machine_over_its_room_with_no_session_on_it_is_left_out_and_said_so() {
+        let machines = r#"{"Ok":{"Machines":[
+            {"name":"laid-on","holds":0,"room":{"over":["cpu"],"takes":{"builds":0}}},
+            {"name":"hosted","holds":0,"room":{"over":["memory"],"takes":{"builds":0}}},
+            {"name":"mac","holds":0,"room":{"over":[],"takes":{"builds":10}}}
+        ]}}"#;
+        let listed = r#"{"Ok":{"Sessions":[{"machine":"hosted","state":"idle"}]}}"#;
+        let sessions = |answer: &str| vec![("personal".to_owned(), answer.to_owned())];
+        let read = |sessions: &[(String, String)], resuming: bool| {
+            let m = crowded(&[machines.to_owned()], sessions, resuming, "OWNER");
+            (m.now, m.target, m.says, m.behind)
+        };
+        let hosted = "hosted is over its room (memory) while mac has room".to_owned();
+        let laid_on = "laid-on is over its room (cpu) while mac has room".to_owned();
+        let plain = "machines over their room while another has room".to_owned();
+        assert_eq!(
+            read(&sessions(listed), false),
+            (
+                1.0,
+                Some(0.0),
+                format!("{plain} (1 more over with no session on it, not counted)"),
+                vec![hosted.clone()]
+            ),
+            "a machine over its room with no session on it was counted, one whose sessions \
+             its node doesn't hold wasn't, or the one left out went unsaid"
+        );
+        let ended = r#"{"Ok":{"Sessions":[{"machine":"hosted","state":"ended"}]}}"#;
+        let all = (2.0, Some(0.0), plain, vec![laid_on, hosted]);
+        for (unread, resuming) in [
+            (sessions("not json"), false),
+            (Vec::new(), false),
+            (sessions(ended), true),
+            (sessions(listed), true),
+        ] {
+            assert_eq!(
+                read(&unread, resuming),
+                all,
+                "with the sessions unread, or a pi host here resuming, a machine was taken \
+                 for empty"
+            );
+        }
+    }
+
     #[test]
     fn an_hour_no_node_named_its_machines_in_is_unjudged_and_says_so() {
         let builders_only = r#"{"Ok":{"Builders":[{"name":"lent"}]}}"#;
-        let m = crowded(&[builders_only.to_owned(), "not json".to_owned()], "OWNER");
+        let m = crowded(
+            &[builders_only.to_owned(), "not json".to_owned()],
+            &[],
+            false,
+            "OWNER",
+        );
         assert_eq!(
             (
                 m.target,

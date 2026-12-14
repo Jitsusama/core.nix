@@ -369,3 +369,85 @@ fn a_starting_node_answers_the_place_of_each_make_it_sends_to_be_dialled() {
     );
     assert_eq!(sent_to_dial(&mut dialled), ["tern"], "which it sends");
 }
+
+/// Whether `asked`, an asking of a make's provider to start it, ended
+/// well within the cases' patience.
+async fn started_well(asked: &mut StartedAgain) -> bool {
+    let answered = tokio::time::timeout(PATIENCE, asked.wait_for(Option::is_some)).await;
+    matches!(answered, Ok(Ok(ref ended)) if matches!(**ended, Some((Ok(()), _))))
+}
+
+// A maker's stop is kept while what keeps the make linked waits to
+// dial again, so the machine reads stopped beside a keeper, and a
+// start that only its being stopped keeps off has this node ask its
+// provider to start it: the make must have its one keeper still.
+#[tokio::test]
+async fn a_make_this_node_started_again_beside_its_keeper_is_left_to_that_keeper() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+    let standing = skiff.book.standing().expect("the book reads").made;
+    let osprey = standing.first().expect("osprey's make stands").clone();
+    skiff.book_for(&osprey);
+    let provider = osprey.provider.clone();
+    let mut asked = skiff.started_again(&osprey, provider, "ASKER1".to_owned());
+    assert!(started_well(&mut asked).await, "its provider started it");
+    assert!(
+        sent_to_dial(&mut dials).is_empty(),
+        "what keeps it linked dials it, and no second keeper is sent for"
+    );
+    assert_eq!(
+        starts_kept(&skiff),
+        1,
+        "the start is kept beside that keeper, owed a dial where its own says stopped"
+    );
+}
+
+// The dial a start said beside a keeper is owed reads stopped until
+// its link comes, so a start placed then has this node ask the
+// provider too: the make on its way is dialled by that one dial.
+#[tokio::test]
+async fn a_make_this_node_started_again_as_a_dial_of_it_is_on_its_way_is_dialled_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+    let standing = skiff.book.standing().expect("the book reads").made;
+    let osprey = standing.first().expect("osprey's make stands").clone();
+    skiff.dial_made(osprey.clone(), Arc::new(Notify::new()));
+    assert_eq!(sent_to_dial(&mut dials), ["osprey"], "a dial is on its way");
+    let provider = osprey.provider.clone();
+    let mut asked = skiff.started_again(&osprey, provider, "ASKER1".to_owned());
+    assert!(started_well(&mut asked).await, "its provider started it");
+    assert!(
+        sent_to_dial(&mut dials).is_empty(),
+        "it is dialled once and not twice"
+    );
+}
+
+// What keeps a make linked says, as it ends on a stop, that the make
+// isn't dialled again until the node starts again: said of one it
+// has just had linked once more, the log would say two things.
+#[tokio::test]
+async fn a_make_linked_once_more_is_not_said_to_wait_for_the_nodes_next_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, mut dialled) = made_and_heard(dir.path(), &[("tern", "ASKER1")]);
+    let tern = make_of("tern", "ASKER1");
+    let started = maker_says(&shared, ("tern-place", "started", BY), "").await;
+    assert!(
+        started.is_ok_and(|(kept, _)| kept),
+        "kept beside what keeps it linked"
+    );
+    assert_eq!(
+        dialled_as_its_keeper_hears_stopped(&shared, &tern, &mut dialled).await,
+        ["tern"],
+        "it is dialled once more"
+    );
+    assert_eq!(
+        crate::lines::said_holding("so it is linked once more").len(),
+        1,
+        "the log says so"
+    );
+    assert_eq!(
+        crate::lines::said_holding("tern isn't dialled again until the node starts again"),
+        Vec::<String>::new(),
+        "and doesn't say it waits for the node's next start"
+    );
+}

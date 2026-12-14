@@ -2,9 +2,7 @@
 //! for a start that only its being stopped keeps off, by one asking
 //! of its provider that every such start shares.
 
-use std::sync::Arc;
-
-use tokio::sync::{Notify, watch};
+use tokio::sync::watch;
 
 use super::super::{
     Admits, Asker, LINKED_WITHIN, STARTED_AGAIN, Shared, StartedAgain, standing, still_asked,
@@ -138,7 +136,9 @@ impl<S: Store> Shared<S> {
     /// on to a make. It runs apart from the start that began it, so an
     /// asker that gives up neither ends the program as it starts the
     /// machine nor leaves one started undialled: once it ends well the
-    /// node's loop is told to dial `made`, once. An asking that ended
+    /// node's loop is told to dial `made`, once, or it is left to what
+    /// keeps it linked still or to a dial of it on its way
+    /// ([`Shared::dial_started`]). An asking that ended
     /// well stands until its machine links, whoever waited on it and
     /// though none did ([`Self::let_go_once_linked`]): one stopped
     /// after that is asked for anew, however lately. A machine that
@@ -227,9 +227,7 @@ impl<S: Store> Shared<S> {
                 Ok(()) => {
                     said!("{machine} was started again by its provider");
                     made.provider = provider;
-                    // Nothing is told on this Notify, so it is never let go
-                    // as unwanted. The loop runs as long as the node answers.
-                    node.dial_made(made, Arc::new(Notify::new()));
+                    node.dial_started(made);
                 }
                 // Its maker said it started while this was asked, so it
                 // runs, whatever its provider answered here.
@@ -240,7 +238,7 @@ impl<S: Store> Shared<S> {
                         refused.escape_debug()
                     );
                     made.provider = provider;
-                    node.dial_made(made, Arc::new(Notify::new()));
+                    node.dial_started(made);
                 }
                 // Quoted, since they are its provider's words.
                 Err(refused) => {

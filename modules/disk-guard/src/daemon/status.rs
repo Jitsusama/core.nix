@@ -53,8 +53,10 @@ pub struct Status {
     /// The last things cleared, newest first.
     pub cleared: Vec<ClearedStatus>,
     pub last: Option<LastPass>,
-    /// Whether a step has measured the last pass's disk since that pass
-    /// ended: from then the disk is told by the step's measure alone.
+    /// Whether a step has looked at the last pass's disk since that
+    /// pass ended, measuring it or finding it watched no longer: from
+    /// then the disk is told by the step's measure alone, and by
+    /// nothing where this holds none of it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub remeasured: bool,
     /// The pass running as this was written, if one is. `last` is the one
