@@ -268,44 +268,120 @@ pub fn unlisted(places: &[Place], name: &str, disk: &impl Disk) -> Option<Place>
     held.next().is_none().then_some(one)
 }
 
-/// The places in `places` nearest the zone's path `name`, which names
-/// none of them: those whose names end in the most of its last steps,
-/// one at least, as `//system/tools/reef` ends as `//areas/tools/reef`
-/// does; each by its whole name, sorted, the first few. None for one
-/// plain step, which names every place that ends in it already.
+/// The fewest letters a last step has to be near one that holds it,
+/// or that it holds, however many edits apart: a shorter one lies in
+/// too many names.
+const HELD_FROM: usize = 4;
+
+/// The most edits between two last steps that are near where neither
+/// holds the other, each a letter added, dropped or changed.
+const EDITS_MOST: usize = 2;
+
+/// The letters under which a last step is short, and near another
+/// only one edit from it: two edits make most short names of each
+/// other.
+const SHORT_UNDER: usize = 5;
+
+/// The places in `places` nearest `name`, which names none of them,
+/// each by its whole name, sorted, the first eight. Of a zone's path,
+/// those whose names end in the most of its last steps, one at least,
+/// as `//system/tools/reef` ends as `//areas/tools/reef` does. Where
+/// none ends as it does, and of one plain step, those whose last step
+/// is the fewest edits from its own, whatever the case of their
+/// letters: two edits at most, one where either has fewer than five
+/// letters, and any number where one holds the other and both have
+/// four letters at least. Of those, only the ones under the steps it
+/// says before its last, where any is. They are named for its asker
+/// to pick from, and none is taken for it by this alone.
 #[must_use]
 pub fn nearest(places: &[Place], name: &str) -> Vec<String> {
-    if zone_path(name).is_none() {
-        return Vec::new();
-    }
     let shared = |place: &Place| ends_alike(&place.name, name);
-    let most = places.iter().map(shared).max().unwrap_or(0);
-    if most == 0 {
-        return Vec::new();
-    }
-    let mut near: Vec<String> = places
-        .iter()
-        .filter(|place| shared(place) == most)
-        .map(|place| place.name.clone())
-        .collect();
+    let most = match zone_path(name) {
+        Some(_) => places.iter().map(shared).max().unwrap_or(0),
+        None => 0,
+    };
+    let mut near: Vec<String> = if most == 0 {
+        nearly(places, name)
+    } else {
+        let ends = places.iter().filter(|place| shared(place) == most);
+        ends.map(|place| place.name.clone()).collect()
+    };
     near.sort_unstable();
     near.dedup();
     near.truncate(LISTED_MOST);
     near
 }
 
+/// The places in `places` whose last step is the fewest edits from
+/// the last step of `name`, as [`nearest`] says of them.
+fn nearly(places: &[Place], name: &str) -> Vec<String> {
+    let last = |said: &str| said.rsplit('/').next().unwrap_or(said).to_ascii_lowercase();
+    let asked = last(name);
+    let apart = |place: &Place| {
+        let step = last(&place.name);
+        let short = step.len().min(asked.len());
+        let held = short >= HELD_FROM && (step.contains(&asked) || asked.contains(&step));
+        let most = if short < SHORT_UNDER {
+            EDITS_MOST - 1
+        } else {
+            EDITS_MOST
+        };
+        Some(edits(&step, &asked)).filter(|edits| held || *edits <= most)
+    };
+    let Some(fewest) = places.iter().filter_map(apart).min() else {
+        return Vec::new();
+    };
+    let near = || places.iter().filter(|place| apart(place) == Some(fewest));
+    let beside = near().filter(|place| before_last(&place.name) == before_last(name));
+    let beside: Vec<String> = beside.map(|place| place.name.clone()).collect();
+    if beside.is_empty() {
+        near().map(|place| place.name.clone()).collect()
+    } else {
+        beside
+    }
+}
+
+/// The steps `said` names before its last, where it names any.
+fn before_last(said: &str) -> Option<&str> {
+    said.rsplit_once('/').map(|(before, _)| before)
+}
+
+/// The fewest letters added, dropped or changed that make `other` of
+/// `one`.
+fn edits(one: &str, other: &str) -> usize {
+    let other: Vec<char> = other.chars().collect();
+    let first: Vec<usize> = (0..=other.len()).collect();
+    let last = one.chars().enumerate().fold(first, |above, (at, letter)| {
+        let mut row = vec![at + 1];
+        for ((to, across), up) in other.iter().zip(&above).zip(above.iter().skip(1)) {
+            let added = row.last().map_or(0, |left| left + 1);
+            let changed = across + usize::from(*to != letter);
+            row.push(changed.min(up + 1).min(added));
+        }
+        row
+    });
+    last.last().copied().unwrap_or(0)
+}
+
 /// What a sprout into the place `name`, which names none here, is
-/// told: the places `near` it ([`nearest`]) where there are any, to
-/// say which of them is meant, and where every place is listed where
-/// there are none.
+/// told: the places `near` it ([`nearest`]) to pick from, said as
+/// ending as it does where they do and as the nearest where they are
+/// near by their last step alone; or that none is near. It ends on
+/// names and never on a command: its asker may be a person at a
+/// window, who is handed nothing to run.
 #[must_use]
 pub fn none_named(name: &str, near: &[String]) -> String {
     let none = format!("no checkout or zone here is named {name}");
+    let ends = |one: &String| ends_alike(one, name) > 0;
     match near {
-        [] => format!("{none}: `mycelium places` lists them"),
-        [one] => format!("{none}: the nearest is {one}, and `mycelium places` lists them all"),
-        several => format!(
+        [] => format!("{none}, and none here is named near it"),
+        [one] => format!("{none}: the nearest is {one}"),
+        several if several.iter().any(ends) => format!(
             "{none}, and several end as it does, so say which: {}",
+            several.join(", ")
+        ),
+        several => format!(
+            "{none}; the nearest are {}, so say which",
             several.join(", ")
         ),
     }

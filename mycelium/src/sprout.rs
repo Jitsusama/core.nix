@@ -551,13 +551,14 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
                 ..Refusal::new(Code::NoSuchPlace, why)
             })
         }
-        Err(Unfound::Several(names)) => Err(Refusal::new(
-            Code::SeveralPlaces,
-            format!(
-                "{name} names several places, so say which: {}",
-                names.join(", ")
-            ),
-        )),
+        Err(Unfound::Several(nearest)) => {
+            let which = nearest.join(", ");
+            let why = format!("{name} names several places, so say which: {which}");
+            Err(Refusal {
+                nearest,
+                ..Refusal::new(Code::SeveralPlaces, why)
+            })
+        }
     }
 }
 
