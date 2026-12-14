@@ -680,8 +680,8 @@ check 1 has "${log}" "WRITERS_GATE_FROM names an address not said: an @ stands p
   "a short form with a colon before its @ and a percent sign between is not said"
 check 1 lacks "${log}" "a%2F" "and git's word of its path holds no part of what stood before the @"
 # What git says is sieved as bytes: a word with a byte that is no
-# letter in the shell's tongue loses what stands before its host all
-# the same, and the key handed with it. The run is in a tongue of
+# letter in the shell's locale loses what stands before its host all
+# the same, and the key handed with it. The run is in a locale of
 # many-byte letters where this shell has one, which it is asked
 # itself, no other program being sure to be here; where it has
 # none the case holds either way.

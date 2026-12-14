@@ -469,10 +469,10 @@ Programs run beside the repository rather than built into the command:
   a bracket that opens it. A helper's address with no @ is
   said as handed. Git's own words of a fetch reach the log once the
   fetch has ended, with what was left out of the address left out
-  of them too, and an address not said whole, each line of them
-  under `git said: `, an empty one left out and one that holds a
-  byte that is no plain one written as bash writes it, so no line
-  of git's or of a host it asked opens as the run's own. The log
+  of them too, and an address not said whole. Each line git, bash,
+  grep or cargo says for the run is said under its name, as
+  `git said: `, an empty one left out and one that holds a byte that
+  is no plain one as bash writes it, so none reads as the run's. The log
   says that `WRITERS_GATE_FROM` named the address where it did, what
   `RED_FIRST_CARGO` names
   where it names a program, what each name cargo takes a compiler
@@ -622,11 +622,11 @@ Programs run beside the repository rather than built into the command:
   for less than the bound, run beside them
 - `writers-gate-stale-test.sh`: its cases of a build that built
   nothing of the tree, of a program named to cargo as its compiler
-  and of a value, an address or a word of git's said in the log
-  that holds a line of its own or a byte that is no plain one, the
-  stand-in cargo saying at a build what a case orders in place of
-  the crate compiled and keeping each such name it held, run beside
-  them
+  and of a value, an address or a word of git's or cargo's said in
+  the log that holds a line of its own or a byte that is no plain
+  one, the stand-in cargo saying at a build what a case orders in
+  place of the crate compiled and keeping each such name it held,
+  run beside them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them

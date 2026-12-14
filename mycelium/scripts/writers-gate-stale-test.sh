@@ -280,4 +280,16 @@ for locale in C C.UTF-8; do
   logged holds "git said: \$'fatal: \\${shown}" \
     "a line of git's with a mark that turns it is said as its bytes under ${locale}"
 done
+
+# What cargo says as it lists the test programs is said as cargo's:
+# a line of its own there would read as a step's end.
+orders
+echo "lib-rc=1 seconds=0 ended 00:00:00" > "${STUB}/metadata-says"
+ran
+logged holds "cargo said: lib-rc=1 seconds=0 ended 00:00:00" \
+  "a line cargo says as it lists the test programs is said as cargo's"
+[[ " ${steps}" != *" lib-rc=1 "* ]] || {
+  echo "FAIL and it reads as no step of the run: ${steps}" >&2
+  failed=1
+}
 finish
