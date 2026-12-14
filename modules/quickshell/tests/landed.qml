@@ -151,15 +151,16 @@ QtObject {
         const lead = unknown.endsWith("\"{word}\"")
             ? unknown.slice(0, -8).replace(/[^\w]+$/, "") : "";
         const quoted = lead !== "" && unknown.indexOf("{") === unknown.lastIndexOf("{");
-        const sound = quoted && whole(lead, "no words");
+        const names = text => words.filter(word => whole(text, word));
+        const sound = quoted && whole(lead, "no words") && names(lead).length === 0;
         if (!quoted)
             failures.push("a record's word with no phrase is quoted last, and once, after the"
                 + ` launcher's own words: "${unknown}"`);
-        else if (!sound)
+        else if (!whole(lead, "no words"))
             failures.push(`a record's word with no phrase is said to have none: "${unknown}"`);
         const unshown = phrase("postedUnshown");
         // Held against the unknown phrase's opening, so only where that
-        // phrase is sound: its own fault is said once, above.
+        // phrase is sound: its own fault is said once, in its own name.
         if (sound && (!unshown.startsWith(lead) || unshown.length === lead.length))
             failures.push("a word that can't be shown opens as an unknown one does, and says"
                 + ` more: "${unshown}"`);
@@ -167,9 +168,8 @@ QtObject {
             failures.push("a word that can't be shown is said so, with no place to fill:"
                 + ` "${unshown}"`);
         for (const [key, text] of [["postedUnknown", lead], ["postedUnshown", unshown]]) {
-            const named = words.filter(word => whole(text, word));
-            if (named.length > 0)
-                failures.push(`${key} names a word a record says, ${named}: "${text}"`);
+            if (names(text).length > 0)
+                failures.push(`${key} names a word a record says, ${names(text)}: "${text}"`);
         }
         // The reason's name says it is the record's, which is all that
         // marks a known word as a claim, so it is held whole: any name
