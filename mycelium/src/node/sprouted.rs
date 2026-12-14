@@ -127,6 +127,7 @@ impl<S: Store> Shared<S> {
             behind: std::mem::take(&mut asked.behind),
             ask: asking_hold::Ask::Sprout,
         };
+        let surface = asked.surface.take();
         let held = self.held.clone();
         // Its name is laid on the start it makes once that is judged,
         // and read as that start is counted, so an ask again is judged
@@ -141,16 +142,27 @@ impl<S: Store> Shared<S> {
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
+            let peer = (client, started);
+            let surface = super::asker::surface::read(surface, by, peer, &processes, &known);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let asking = client.map(|client| (client, started));
-            (
-                judged,
-                asking_hold::of_client(&held, asking, (&processes, &among), says),
-            )
+            let stood = asking_hold::of_client(&held, asking, (&processes, &among), says);
+            (surface, (judged, stood))
         })
-        .await;
+        .await
+        .map(|(surface, judged)| {
+            // Said whether the sprout starts or not: what is proved
+            // is its asker, and a word dropped is dropped either way.
+            if let Some(surface) = &surface {
+                said!("{}", surface.line());
+            }
+            (
+                surface.and_then(super::asker::surface::Read::proved),
+                judged,
+            )
+        });
         let (
             (
                 sprout::Sprouted {
@@ -159,9 +171,10 @@ impl<S: Store> Shared<S> {
                 moved,
             ),
             (stood, dropped),
+            surface,
         ) = match judged {
-            Ok((Ok(sprouted), stood)) => (sprouted, stood),
-            Ok((Err(refused), _)) => return self.refused_said(refused),
+            Ok((surface, (Ok(sprouted), stood))) => (sprouted, stood, surface),
+            Ok((_, (Err(refused), _))) => return self.refused_said(refused),
             Err(error) => {
                 let why = format!("the sprout couldn't be judged: {error}");
                 return self.refused_said(Answer::Err(why));
@@ -185,9 +198,10 @@ impl<S: Store> Shared<S> {
         // says them. One carrying a zone waits for a machine to cut its
         // tree too.
         let patience = cut::waits_for(&start, patience);
-        // Asked as this client, saying how its hold stood.
+        // Asked as this client, saying how its hold stood and the
+        // surface proved to ask it.
         let mut asking = self.clone();
-        asking.sprout_stood = stood.map(Arc::new);
+        asking.sprout_asking = Some(Arc::new(asking_hold::Asking { stood, surface }));
         let named = once.is_some();
         let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;

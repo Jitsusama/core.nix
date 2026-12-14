@@ -102,28 +102,147 @@ function written(daemon) {
     return (daemon?.wire ?? null) !== null;
 }
 
+// The code the daemon answers an ask it sent to a node that gave no answer in time
+// (modules/agents/src/acts.rs).
+const UNANSWERED = "unanswered";
+
 // What Joel is told of his Withdraw, by the daemon's `answer` to it: nothing where it
-// says the ask was steered to a machine, as the node answers one it took
+// names the machine the ask was steered to, as the node answers one it took
 // (mycelium/src/daemon), when the row says how it went once its session answers; where
 // the daemon itself refused it or never reached its node (code `unsteered`,
 // modules/agents/src/acts.rs, which the node says of nothing), its words of why in
-// Landed's sentence for words not sent (`said.unsent`); for any other error, a node sent
-// it and silent or the node's own answer, those words alone, since the ask left the daemon
-// and a far machine may have taken it, an error in no words told by its code. Null where
-// nothing is known of it: no answer came at all, the daemon gone before it answered, or
-// one came that says neither that it was steered nor an error in any words. The
-// vocabulary has no sentence for that.
+// Landed's sentence for words not sent (`said.unsent`), and alone where the vocabulary
+// has none; for any other error, a node sent it and silent or the node's own answer,
+// those words alone, since the ask left the daemon and a far machine may have taken it,
+// an error in no words told by its code. An answer that says both is its error's. Null
+// where nothing is known of it: no answer came at all, the daemon gone before it
+// answered, one came that names no machine it was steered to and no error in any
+// words, or the daemon sent the ask and its node gave no answer in the daemon's time
+// (code `unanswered`), which is shorter than the node allows a far machine to take it,
+// so the review may be taken back all the same.
 function unsentOf(answer, said) {
     const refused = answer?.error ?? null;
     if (refused === null) {
-        return typeof answer?.steered === "object" && answer.steered !== null ? "" : null;
+        const machine = answer?.steered?.machine;
+        return typeof machine === "string" && machine !== "" ? "" : null;
+    }
+    if (refused.code === UNANSWERED) {
+        return null;
     }
     const why = typeof refused === "string" ? refused
         : String(refused.message ?? "") || String(refused.code ?? "");
-    if (refused.code === "unsteered") {
-        return String(said.unsent ?? "").replace("{why}", () => why);
+    const sentence = String(said.unsent ?? "");
+    if (why === "" || sentence === "" || refused.code !== "unsteered") {
+        return why === "" ? null : why;
     }
-    return why === "" ? null : why;
+    return sentence.replace("{why}", () => why);
+}
+
+// What the foot says of his Withdraw: Landed's sentence for one never written, no
+// daemon holding a wire (`wrote` other than true); its sentence for one written whose
+// answer leaves nothing known ([unsentOf] null); else what [unsentOf] tells, which is
+// nothing where it was sent. Nothing as well where the vocabulary names no such
+// sentence, when the journal alone says it.
+function footOf(wrote, answer, said) {
+    if (wrote !== true) {
+        return String(said.unwritten ?? "");
+    }
+    const unsent = unsentOf(answer, said);
+    return unsent === null ? String(said.unanswered ?? "") : unsent;
+}
+
+// Where a landing's words are cut for a line that names it, and the daemon's for one
+// that quotes them.
+const NAMED = 80;
+const QUOTED = 200;
+// A run of blanks.
+const BLANKS = / +/gu;
+
+// Whether a line of the launcher's may hold the UTF-16 unit `code` as it is: a
+// printable ASCII character, a Latin letter or mark past it, or a dash, a curled quote
+// or a row of dots. Every other is left out, a control, a line's end, a mark that
+// turns or hides text, half of a pair and every letter this list doesn't name, so that
+// nothing unseen passes for want of a name in a list of what to keep out.
+function plain(code) {
+    return (code >= 0x20 && code <= 0x7e) || (code >= 0xa1 && code <= 0x24f && code !== 0xad)
+        || (code >= 0x2010 && code <= 0x2027);
+}
+
+// Whether the unit `code` is a double quote, the mark a line holds others' words
+// between, or one that reads as it: the curled ones and the angled.
+function quotes(code) {
+    return code === 0x22 || code === 0xab || code === 0xbb || (code >= 0x201c && code <= 0x201f);
+}
+
+// The unit `code` of `letter` as such a line says it: a double quote of any kind a
+// single one, any other that isn't plain a space.
+function plainly(code, letter) {
+    if (quotes(code)) {
+        return "'";
+    }
+    return plain(code) ? letter : " ";
+}
+
+// `words` that aren't the launcher's own, as a line of its may say them between double
+// quotes: on one line, each run of blanks one and none at its ends, `most` letters at
+// the most, the last a row of dots where any were cut. Only the first of the words
+// are read, four times as many; words that say nothing so are no words.
+function quoted(words, most) {
+    const all = typeof words === "string" ? words : "";
+    const given = all.slice(0, most * 4);
+    let line = "";
+    for (let at = 0; at < given.length; at += 1) {
+        line += plainly(given.charCodeAt(at), given[at]);
+    }
+    const whole = line.replace(BLANKS, " ").trim();
+    if (whole === "" || (whole.length <= most && given.length === all.length)) {
+        return whole;
+    }
+    return `${whole.slice(0, most - 1).trim()}\u2026`;
+}
+
+// The name a Withdraw's lines say the landing `one` by, in the journal and on the
+// foot: its name, else what landed, else its ref, the first that says anything as
+// [quoted] gives it, else `last`, the launcher's own word for a landing it can't name,
+// since the foot draws nothing under a name of no letters and a Withdraw that failed
+// would then look like one sent. The words are its session's own, a far machine's
+// among them, and the journal's line holds the name in quotes: a line break in it
+// would begin a line that reads as the shell's own.
+function named(one, last) {
+    return quoted(one?.name, NAMED) || quoted(one?.what, NAMED) || quoted(one?.ref, NAMED)
+        || String(last ?? "");
+}
+
+// The daemon's words of why the node gave no answer to a Withdraw it was sent (code
+// `unanswered`), as the journal may quote them, and null of any other answer.
+function unheard(answer) {
+    const refused = answer?.error ?? null;
+    return refused?.code === UNANSWERED ? quoted(refused.message, QUOTED) : null;
+}
+
+// The line the journal gets of a Withdraw on the landing named `name`: that it wasn't
+// sent, where it was never written (`wrote` other than true); that the daemon sent it
+// and its node gave no answer, in the daemon's words, with the way on ([unheard]);
+// that nothing is known, where its answer says neither that it was sent nor why not
+// ([unsentOf] null); and none of one sent or refused, which the row or the foot says.
+function journalled(name, wrote, answer, said) {
+    const opening = `launcher: a Withdraw on "${name}" `;
+    const row = "its row in Landed says how it stands once its session answers";
+    if (wrote !== true) {
+        return `${opening}wasn't sent, the agents daemon not being connected: Withdraw on `
+            + "its row sends it once that daemon answers again";
+    }
+    const words = unheard(answer);
+    if (words !== null) {
+        return `${opening}was sent to its node, which gave the agents daemon no answer `
+            + `("${words}"), so whether the review was taken back isn't known: ${row}, `
+            + "and Withdraw there, while its row offers it, sends it again";
+    }
+    if (unsentOf(answer, said) !== null) {
+        return "";
+    }
+    return `${opening}got no answer from the agents daemon that says it was sent or why `
+        + `not, so whether the review was taken back isn't known: ${row}`;
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),

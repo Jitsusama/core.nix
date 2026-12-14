@@ -34,6 +34,8 @@ struct Sent {
     /// What he did, as the line said it: that he saw it, or the
     /// choice he picked.
     did: String,
+    /// Whether he picked a choice, which alone answers a question.
+    pick: bool,
 }
 
 /// The answers the node handed on whose sessions haven't yet said
@@ -43,12 +45,19 @@ pub(in crate::window) struct Followed(VecDeque<Sent>);
 
 impl Followed {
     /// Follows the answer that went with `talk` to the session called
-    /// `by`, which says that he `did` something.
-    pub(super) fn follows(&mut self, talk: String, by: String, did: String) {
+    /// `by`, which says that he `did` something: a `pick` where he
+    /// picked a choice.
+    pub(super) fn follows(&mut self, talk: String, by: String, did: String, pick: bool) {
         if self.0.len() == MOST {
             self.0.pop_front();
         }
-        self.0.push_back(Sent { talk, by, did });
+        let sent = Sent {
+            talk,
+            by,
+            did,
+            pick,
+        };
+        self.0.push_back(sent);
     }
 
     /// What the sessions made of his answers, as the node's
@@ -77,6 +86,9 @@ impl Followed {
                 Became::Failed => {
                     let why = &record["failed"]["why"];
                     made.refused.push(refusal(sent, why));
+                    if sent.pick {
+                        made.back.push(by.clone());
+                    }
                 }
             }
             false
@@ -93,6 +105,9 @@ pub(super) struct Made {
     took: Vec<(String, String)>,
     /// The line for each answer refused.
     refused: Vec<String>,
+    /// What the session of each pick refused is called: what it
+    /// asked is his to answer again.
+    back: Vec<String>,
 }
 
 /// The line while the session called `by` is being told he `did`
@@ -128,10 +143,17 @@ impl<Out: Write> Window<Out> {
     /// is said only where the line still says its session is being
     /// told, so nothing he has come to read since gives way to it.
     pub(super) fn says_what_became(&mut self) {
-        let Made { took, refused } = self.beheld.followed.became(self.said.records());
+        let made = self.beheld.followed.became(self.said.records());
+        let Made {
+            took,
+            refused,
+            back,
+        } = made;
+        // A question whose pick was refused is his again.
+        for by in &back {
+            self.beheld.answers.gives_back(by);
+        }
         if !refused.is_empty() {
-            // A question whose answer was refused is his again.
-            self.beheld.settled.forgets();
             self.modes.note = Some(refused);
             return;
         }
@@ -162,7 +184,7 @@ mod tests {
         let mut followed = Followed::default();
         for talk in talks {
             let by = format!("The {talk}");
-            followed.follows((*talk).to_owned(), by, "saw it".to_owned());
+            followed.follows((*talk).to_owned(), by, "saw it".to_owned(), false);
         }
         followed
     }

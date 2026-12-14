@@ -220,12 +220,14 @@ impl Item<'_> {
             le64(self.body, 37)?,
             le64(self.body, 45)?,
         );
-        // A run kept as written is as long read as it is kept, so the
-        // longer of the two is taken: an item that says it shorter
-        // read than kept would have a file that reads only its start
-        // read it whole, and what it keeps past that go uncounted.
+        // A run kept as written is as long read as it is kept, so its
+        // length on the disk is taken whatever the item says it reads
+        // as. One that says it shorter would have a file that reads
+        // only its start read it whole, and what it keeps past that
+        // go uncounted; one that says it longer would have a run read
+        // whole told as read in part.
         let of = if *self.body.get(KEPT_AS_AT)? == 0 {
-            read.max(le64(self.body, 29)?)
+            le64(self.body, 29)?
         } else {
             read
         };

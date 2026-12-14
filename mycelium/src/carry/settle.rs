@@ -240,7 +240,7 @@ pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Optio
                 )
             });
             }
-            _ if *outcome == came_back() => return None,
+            _ if *outcome == came_back(carry.said("from")) => return None,
             Outcome::Held(why) => (
                 why,
                 "pi-carry is asked again a day after, until a week has passed since the carry; \
@@ -263,10 +263,10 @@ pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Optio
     ))
 }
 
-/// What a carry `pi-carry` held the trees of comes to once its session is
-/// seen back here: kept for good, since the trees are its own again.
-fn came_back() -> Outcome {
-    Outcome::Kept("its session came back here".to_owned())
+/// What a carry from `from` whose trees `pi-carry` held comes to once its
+/// session is seen back on it: kept for good, the trees its own again.
+fn came_back(from: &str) -> Outcome {
+    Outcome::Kept(format!("its session came back to {from}"))
 }
 
 /// What `pi-carry settle`, ending with `code`, came to by what it wrote,
@@ -456,7 +456,7 @@ impl Settler {
             // again only by a node started afresh, never each minute.
             let mut told = None;
             match settler.ask(&carry).map(|outcome| {
-                let outcome = settler.once_back(&carry.id, outcome);
+                let outcome = settler.once_back(&carry, outcome);
                 settler.keep(&carry.id, &outcome).map(|()| outcome)
             }) {
                 Some(Ok(outcome)) => {
@@ -601,13 +601,13 @@ impl Settler {
         Some(judged(code, &output))
     }
 
-    /// What `outcome` of settling `id`'s carry comes to as it is kept: a
-    /// held one is kept for good once its session was seen back here while
+    /// What `outcome` of settling `carry` comes to as it is kept: a held
+    /// one is kept for good once its session was seen back while
     /// `pi-carry` was asked, since nothing would close it otherwise.
-    fn once_back(&self, id: &str, outcome: Outcome) -> Outcome {
+    fn once_back(&self, carry: &Kept, outcome: Outcome) -> Outcome {
         let back = self.back.lock().unwrap_or_else(PoisonError::into_inner);
         match outcome {
-            Outcome::Held(_) if back.contains(id) => came_back(),
+            Outcome::Held(_) if back.contains(&carry.id) => came_back(carry.said("from")),
             outcome => outcome,
         }
     }
@@ -622,7 +622,7 @@ impl Settler {
     fn close_held(&self, carry: &Kept) {
         let stuck = self.lock_stuck.load(Ordering::Relaxed);
         let waited = if stuck { Duration::ZERO } else { LOCK_WAITED };
-        let kept = self.keep_within(&carry.id, &came_back(), waited);
+        let kept = self.keep_within(&carry.id, &came_back(carry.said("from")), waited);
         self.lock_stuck
             .store(kept.as_ref().is_err_and(gave_up), Ordering::Relaxed);
         if let Err(error) = kept {
@@ -908,10 +908,12 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ANSWERS_WITHIN, FADES_AFTER, Fading, LOOKED_FOR, Outcome, Settler, Settles, came_back, due,
-        fade, fading, judged, newest_each, said_beside, stands_at, telling, to_look_at,
+        ANSWERS_WITHIN, FADES_AFTER, Fading, LOOKED_FOR, Outcome, Settler, Settles, due, fade,
+        fading, judged, newest_each, said_beside, stands_at, telling, to_look_at,
     };
     use crate::carry::kept::{Kept, State};
+
+    mod back;
 
     /// How long a test waits on a settling before it fails.
     const PATIENCE: Duration = Duration::from_secs(30);
@@ -1134,11 +1136,6 @@ mod tests {
         let since = telling(&carry, Some(&held.said()), &Outcome::Settled { let_go: 2 })
             .expect("trees told as kept and let go since are told");
         assert!(since.contains("let go since: 2"), "{since}");
-        assert_eq!(
-            telling(&carry, Some(&held.said()), &came_back()),
-            None,
-            "nor ones its session came back to"
-        );
     }
 
     #[test]
@@ -2136,7 +2133,7 @@ mod tests {
             (&said["did"], &said["why"], &said["again"]),
             (
                 &json!("kept"),
-                &json!("its session came back here"),
+                &json!("its session came back to skiff"),
                 &Value::Null
             ),
             "its trees are its session's again, so never asked for: {said}"

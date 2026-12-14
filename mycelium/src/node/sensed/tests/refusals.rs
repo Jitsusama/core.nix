@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use super::rooms::{asked_by_its_link, asked_under, asks_as, refused, told_to};
+use super::machines::{asked_by_its_link, asked_under, asks_as, refused, told_to};
 use super::*;
 
 /// `count` process ids from `from` on, none of them this process's

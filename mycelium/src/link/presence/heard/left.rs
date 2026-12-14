@@ -5,7 +5,7 @@
 //! time comes, and the time a leaving link marks its machine's
 //! sessions out of reach by is made here.
 
-use crate::link::presence::heard::ended::{ENDS_AFTER, RETURN_WATCHED};
+use crate::link::presence::heard::ended::RETURN_WATCHED;
 use crate::link::presence::heard::unkept::looks_after;
 use crate::link::{End, LOOK_EVERY, now, waiting};
 use crate::store;
@@ -342,7 +342,7 @@ impl<S: Store> End<S> {
         // with the rest, so the one line of them says so here.
         let handed = ending.values().filter(|held| held.unnamed).count();
         let held: Vec<(String, tokio::time::Instant)> = (ending.into_iter())
-            .map(|(session, held)| (session, held.came + ENDS_AFTER))
+            .map(|(session, held)| (session, held.came + held.held_for()))
             .collect();
         self.unnamed_settled(handed);
         if held.is_empty() {

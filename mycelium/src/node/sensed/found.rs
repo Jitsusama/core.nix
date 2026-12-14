@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::asked::Asking;
 use super::record::Record;
 use super::source::{Reads, counted};
-use super::{Held, Kept, Tray, at, let_go, rooms};
+use super::{Held, Kept, Tray, at, let_go, machines};
 use crate::sense::changes;
 use crate::sense::{Event, Unit};
 
@@ -62,7 +62,7 @@ impl Found {
 /// or some ask of `rooms` or of `asking` is.
 fn sensed(
     records: &BTreeMap<(String, String), Record>,
-    (rooms, asking): (&rooms::Rooms, &Asking),
+    (rooms, asking): (&machines::Machines, &Asking),
     unit: &Unit,
 ) -> bool {
     records.values().any(|record| record.senses(unit)) || rooms.sense(unit) || asking.senses(unit)
@@ -150,12 +150,12 @@ impl Tray {
             seq,
             units,
             records,
-            rooms,
+            machines,
             asking,
             unrested,
             ..
         } = &mut *held;
-        rooms.let_go();
+        machines.let_go();
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
         let (mut roused, mut asked) = (false, false);
         for line in lines {
@@ -166,7 +166,7 @@ impl Tray {
                     continue;
                 }
             };
-            if !sensed(records, (&*rooms, &*asking), &said.unit) {
+            if !sensed(records, (&*machines, &*asking), &said.unit) {
                 found.unwanted += 1;
                 continue;
             }
@@ -192,7 +192,7 @@ impl Tray {
             if was.is_none() && room == 0 && !full {
                 // Those neither a sense nor a room is of any longer go
                 // first, once a saying.
-                units.retain(|unit, _| sensed(records, (&*rooms, &*asking), unit));
+                units.retain(|unit, _| sensed(records, (&*machines, &*asking), unit));
                 (room, full) = (reads.room(units.keys()), true);
             }
             if was.is_none() && room == 0 {
@@ -230,7 +230,7 @@ impl Tray {
             units.insert(said.unit, kept);
             *unrested = true;
         }
-        rooms.moved(found.moved);
+        machines.moved(found.moved);
         *unrested |= let_go(units, now);
         drop(held);
         // Only a record that moved is a word to a cell that waits, and

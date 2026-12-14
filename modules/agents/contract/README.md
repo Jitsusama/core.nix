@@ -252,9 +252,11 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   another says "moving", as today's row of it does; `held.standing`
   is `moving` all the same. A waiting job that says no place gives
   none to say, on the row or the cell's page, whose Queue says
-  "none"; where a later waiting job of its says one, that is said. A
+  "none"; where others of its waiting jobs say one, the nearest of
+  them is said, however the jobs are listed. A
   cell at or past four-fifths of its context says how full first of
-  all ("84% full", `keep` 4, `hue` `warning`), whatever its standing,
+  all ("84% full", `keep` 4, `hue` `warning`; never past "100% full",
+  whatever its usage says), whatever its standing,
   so the warning its row may wear can be read; one ended or out of
   reach says none. After it, a live cell holding an
   answer he hasn't read says "answered", wherever it is listed,
@@ -486,11 +488,18 @@ The asks Cells answers, each on the daemon's socket:
   the quests' search is: `keys`, the found in order; `rows`, each one's
   whole row by its key, since no watch serves a row for a cell that is
   not shown; `found`, how many in all; `grade`, 0, or 3 where nothing was
-  found; and the `words` it answers. A `most` under fifty lists fewer.
+  found; and the `words` it answers. A `most` under fifty lists fewer,
+  and `found` says the same whatever `most` is: the cells found and
+  the closed orchestrators whose own cell the words do not find, so
+  one listed closed because its cell fell past the cut is counted
+  once. Of closed ones found as well as each other, the last live
+  come first, then as the harness lists them.
   It is answered on a thread of its own, so the next letter's search is
   not held behind it, and one the loop has not answered in two seconds
   is answered `{"error": {"code": "unanswered"}}`, its late answer
-  dropped.
+  dropped. Typing changes no row, so a search wakes the loop as
+  nobody's doing and is answered before anything is made: it waits
+  for no making of the rows but one already under way.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
   and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
   address on this desk, through a restart. A desk file that cannot be
@@ -543,10 +552,18 @@ On a cell's page as the daemon makes it today:
   that is read through the Quest door (`quest/<id>`), where the
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
-  hold it, twelve at the most; Started By is the record's `started_by`,
-  else the cell its presence says orchestrates it, as the node reads
-  who started a session, neither where it is the cell's own address;
-  "…" where neither is said. After it, under the heading Started, come
+  hold it, twelve at the most; Started By is the cell the record's
+  `started_by` names, the book of its machine's node; else who the record's
+  `asked_by` says, that node's own reading of who asked: "you" where
+  it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
+  else the cell its presence says orchestrates it. The node says
+  `asked_by` of a hold's booked start only, so a cell brought back
+  or carried says none from then on and falls to its orchestrator. An address counts
+  only where it has an address's shape and is not the cell's own, and
+  one no cell goes by is said in capitals. He is read from the node's
+  word alone: `started_by` reads as him in no spelling, and `made_by`
+  and a presence that name him name nobody. "…" where none is said.
+  After it, under the heading Started, come
   the live cells it orchestrates, which the part counts: each a cell's
   row and a door to that cell's page, in the one order of cells so the
   most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`
@@ -562,8 +579,9 @@ On a cell's page as the daemon makes it today:
   of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
   "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
   every one as each list is bound and has no headline.
-- Machine names its machine and steps in to it; what the machine says
-  beside it comes with the place Machines.
+- Machine names its machine at its right, as every part says its value,
+  and steps in to it; it has no note, which is drawn on the chosen row
+  alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
@@ -676,6 +694,21 @@ alone where none is open: each a row of kind `closed-orchestrator`,
 muted, saying what today's Closed says of it, with no act of the
 daemon's and its record as `held.closed`, which the shell reopens it
 from.
+
+A network's `held` is the `name` the node calls it by and its `shape`,
+and for a repository's network `repository` too: the key Code keys
+that repository's row by (`github:owner/name`), so a row of Code finds
+how its cells stand without a rule of its own. It is read from the
+trees the network's cells work in, the one key they name whose name the
+mesh spells as the network is named. Where no cell of it holds a tree
+of the repository, or two repositories spelled alike both have trees
+there, the row says none, in Networks and in its heading's fold alike.
+None is not known, never no cells. The key says what the trees in view
+agree on: where a fork and its upstream share a name and only one has a
+tree in view, the row says that one's key though cells of both stand in
+the network, and it comes and goes with the cells that hold trees. It
+is a cell's own word, to be matched against Code's keys and never built
+from, and a repository with no remote has none Code would know.
 
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape

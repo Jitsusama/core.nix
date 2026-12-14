@@ -287,7 +287,7 @@ areas sharing one would hide one from a reader:
   saying why once, as it names this build's own where that is the
   one unread; and a later that can't be taken away is said in the
   log at each write that leaves it, in words of its own.
-- `rooms_stopped.rs`: the person's stop of agents' starts, said where
+- `machines_stopped.rs`: the person's stop of agents' starts, said where
   they work, reaching the rooms that machine's links reach. Each is
   stopped with it, one that links while it stands as it links, and
   none twice by one link; one that links anew is asked again, named
@@ -302,10 +302,10 @@ areas sharing one would hide one from a reader:
   room this machine made that no link reaches is named as not known
   stopped too, from its book, while a stop stands and it isn't
   released; the stop is answered though that book can't be read.
-- `rooms_named.rs`: which rooms that answer names, beside the
+- `stop_reached.rs`: which rooms that answer names, beside the
   cases above. A room that said its starts are allowed still reads
   as not known stopped; the names come in the order of their bytes;
-  a room released while kept is held in `rooms_gone.rs`. Of the book's
+  a room released while kept is held in `machines_gone.rs`. Of the book's
   makes, the person's own, one past its time and one naming no
   realm are named, another realm's is not. A book that can't be
   read, holds a torn line or stalls has the answer say its rooms
@@ -315,7 +315,7 @@ areas sharing one would hide one from a reader:
   and none on a node started again; the log says it once a cause,
   whatever a torn book's count, while the stop stands, and the book
   is not read where none does.
-- `rooms_gone.rs`: what that stop keeps of a room whose machine
+- `machines_gone.rs`: what that stop keeps of a room whose machine
   is gone for good, one the book holds released with none made
   under its name since. One no link reaches is named no more, under
   the stop or once it is owed a resume, on the node that stopped it
@@ -656,7 +656,10 @@ areas sharing one would hide one from a reader:
   reads for itself as its maker's, whoever works there, and of no
   other; one it can't read costs the start that word alone. One
   that says no hash of a seed is kept of a cell's start whose
-  asker said the person is behind it.
+  asker said the person is behind it. The surface its maker's node
+  says asked is kept beside who asked, of the person's ask and as
+  one word of a surface, and costs the line that word alone said
+  any other way.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps
@@ -762,8 +765,8 @@ areas sharing one would hide one from a reader:
   set back, nothing held where the wait would end past the last
   time a timestamp holds.
 - `carry_failed.rs`: what a node does of a carry it carried on that
-  failed. `carry_failed/both.rs` holds a carry of two sessions, each
-  started again and its orderer told of both at once, and
+  failed. `carry_failed/both.rs` holds a carry of two sessions three
+  ways (both brought back, neither gone, neither brought back), and
   `carry_failed/begun.rs` lays the node its cases begin on.
   It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
@@ -991,6 +994,12 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `long_document.rs`: a document too long for one answer asked of a
+  node a piece an ask: the pieces make the text whole, each writes
+  within one answer and ends on a line's end where one is in reach;
+  a text written since its first piece is sent no piece of; an ask
+  amiss is refused on the ask that works; and a piece is held to
+  every term a document is sent on.
 - `reads_as_here.rs`: whether a node says a session on another
   machine reads a quest here as it would here, to a link's end
   that asks of the hold it runs in and the session said to run
@@ -1659,6 +1668,12 @@ areas sharing one would hide one from a reader:
   over, and at once when what the machine declares changes; and a
   reason longer than a line keeps is said by its opening and a count
   of the rest.
+- `left_asleep.rs`: a park dated before now steered to a session
+  parked this boot, its holder running. It is answered as put and
+  left in the inbox, and does not wake the session; a park dated
+  ahead, a pause, a stop, a resume and words steered to the same
+  session each wake it. Run where the session's presence names its
+  holder's wake file, and where only its park marker does.
 - `no_task.rs`: a look of a node started again that can start no
   task to bring a session back on, as one inside no runtime. It
   brings none back and tells whoever ordered the failed carry why,

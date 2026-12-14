@@ -54,6 +54,11 @@ fn silent() -> Reply {
     Reply::Silent("it didn't answer: timed out".into())
 }
 
+/// samsung.rs's `ask` at home, as every case but those away asks.
+fn ask<E>(tvs: &mut Heard, eero: &Result<Value, E>, read: impl FnMut(&str) -> Reply) -> Vec<Asked> {
+    super::ask(tvs, eero, false, read)
+}
+
 fn one(answer: Answer) -> (Option<Source>, Vec<Found>) {
     read(
         vec![remember(&mut Heard::new(), MAC.into(), Reply::Page(answer))],
@@ -256,10 +261,21 @@ fn a_tv_heard_once_that_answers_as_something_else_keeps_its_name() {
         source.map(|source| (source.state, source.reason)),
         Some((
             SourceState::Unreachable,
-            Some("Living Room: its answer isn't a TV's: it says it's Samsung Soundbar".into())
+            Some("Living Room: its answer isn't a TV's: it says it's another kind".into())
         )),
         "an odd answer isn't said as the source failing, with what it answered"
     );
+}
+
+#[test]
+fn an_answer_whose_kind_isnt_words_says_no_kind() {
+    for said in [r#"{"device":{"type":["words"]}}"#, r#"{"device":{}}"#, "{}"] {
+        assert_eq!(
+            television(String::new(), said).map(|tv| tv.mac),
+            Err("its answer isn't a TV's: it says no kind".to_owned()),
+            "{said} is said otherwise than as saying no kind"
+        );
+    }
 }
 
 /// Another TV, as eero lists it.
@@ -283,7 +299,14 @@ fn phone() -> Value {
 fn a_tv_eero_no_longer_knows_is_forgotten() {
     let mut tvs = Heard::new();
     let both = Ok::<Value, String>(json!({"devices": [listing(), other()]}));
-    ask(&mut tvs, &both, |_| Reply::Page(answer()));
+    // Each TV gives its own hardware address, as a TV does.
+    ask(&mut tvs, &both, |address| {
+        Reply::Page(if address == ADDRESS {
+            answer()
+        } else {
+            answer().replace(MAC, OTHER)
+        })
+    });
     let one = Ok::<Value, String>(json!({"devices": [other()]}));
     ask(&mut tvs, &one, |_| silent());
     let kept = tvs.keys().collect::<Vec<_>>();
@@ -560,8 +583,9 @@ fn an_answer_that_isnt_json_is_never_remembered() {
 #[test]
 fn an_odd_tv_beside_one_answering_leaves_the_source_answering() {
     let mut heard = Heard::new();
-    remember(&mut heard, OTHER.into(), Reply::Page(answer()));
-    let odd = answer().replace(A_TV, "Samsung Soundbar");
+    let others = answer().replace(MAC, OTHER);
+    remember(&mut heard, OTHER.into(), Reply::Page(others.clone()));
+    let odd = others.replace(A_TV, "Samsung Soundbar");
     let (source, found) = read(
         vec![
             remember(&mut heard, OTHER.into(), Reply::Page(odd)),
@@ -593,21 +617,138 @@ fn a_tv_is_on_now_only_where_its_own_answer_says_on() {
 }
 
 #[test]
-fn the_tvs_a_daemon_kept_are_recalled_but_what_isnt_a_tvs_answer() {
+fn the_tvs_a_daemon_kept_are_recalled_but_what_isnt_its_own_tvs_answer() {
     let soundbar = answer().replace(A_TV, "Samsung Soundbar");
     let kept = serde_json::to_string(&Heard::from([
         (MAC.to_owned(), answer()),
         (OTHER.to_owned(), soundbar),
+        // Kept under one box, though it says it's another.
+        ("02:00:00:00:00:93".to_owned(), answer()),
     ]))
     .expect("the TVs write");
     assert_eq!(
         recalled(&kept),
         Heard::from([(MAC.to_owned(), answer())]),
-        "a TV kept is lost, or a soundbar's answer is taken for a TV's"
+        "a TV kept is lost, or a soundbar's or another box's answer is taken for its TV's"
     );
     for broken in ["", "not json", "[1, 2]", r#"{"02:00:00:00:00:90": 7}"#] {
         assert!(recalled(broken).is_empty(), "{broken:?} recalled a TV");
     }
+}
+
+#[test]
+fn a_strangers_tv_at_the_tvs_address_is_never_remembered_as_it() {
+    // Away from home, another TV answers at the address eero gave the
+    // home's, saying its own hardware address.
+    let mut tvs = Heard::new();
+    let eero = Ok::<Value, String>(json!({"devices": [listing()]}));
+    let asked = ask(&mut tvs, &eero, |_| {
+        Reply::Page(answer().replace(MAC, OTHER))
+    });
+    assert!(
+        tvs.is_empty() && asked.iter().all(|one| one.earlier.is_none()),
+        "a stranger's TV was kept as the home's: {:?}",
+        tvs.keys().collect::<Vec<_>>()
+    );
+    ask(&mut tvs, &eero, |_| Reply::Page(answer()));
+    let kept = tvs.keys().collect::<Vec<_>>();
+    assert_eq!(kept, [MAC], "the TV's own answer isn't kept");
+}
+
+#[test]
+fn a_strangers_tv_at_the_tvs_address_never_renames_it_for_the_minute() {
+    let mut heard = Heard::new();
+    remember(&mut heard, MAC.into(), Reply::Page(answer()));
+    let stranger = answer()
+        .replace(MAC, OTHER)
+        .replace("Living Room", "Lobby")
+        .replace("QN55Q70CAFXZC", "UN43TU7000");
+    let unsaid = answer().replace("wifiMac", "wiredMac");
+    for (page, how) in [(stranger, "by another's"), (unsaid, "giving no")] {
+        let asked = remember(&mut heard, MAC.into(), Reply::Page(page));
+        let (source, found) = read(vec![asked], NOW);
+        let [tv] = found.as_slice() else {
+            panic!("the TV should be kept as one: {found:?}");
+        };
+        let silent = Television {
+            power: None,
+            answering: false,
+            app: None,
+        };
+        assert_eq!(
+            (tv.name.as_deref(), tv.model.as_deref(), &tv.television),
+            (Some("Living Room"), Some("QN55Q70CAFXZC"), &silent),
+            "the stranger's answer was said as the home TV's"
+        );
+        assert_eq!(
+            source.and_then(|source| source.reason),
+            Some(format!(
+                "Living Room: a TV answers there {how} hardware address, so it's taken \
+                 for this one once it gives its own"
+            )),
+            "the stranger isn't said with the way back"
+        );
+    }
+}
+
+#[test]
+fn a_tv_never_heard_as_itself_is_taken_as_it_answers_but_while_away() {
+    // A cabled TV gives only its Wi-Fi address, which isn't eero's for it.
+    let cabled = || {
+        let page = Reply::Page(answer().replace(MAC, OTHER));
+        vec![remember(&mut Heard::new(), MAC.into(), page)]
+    };
+    let (source, found) = read(cabled(), NOW);
+    assert_eq!(
+        (
+            found
+                .iter()
+                .map(|tv| tv.name.as_deref())
+                .collect::<Vec<_>>(),
+            source.map(|source| source.state)
+        ),
+        (vec![Some("Living Room")], Some(SourceState::Answering)),
+        "a TV never heard as itself wasn't taken as it answers"
+    );
+    let mut away = cabled();
+    while_away(&mut away);
+    assert_eq!(
+        read(away, NOW),
+        (None, Vec::new()),
+        "a box met away from home was taken for a TV"
+    );
+}
+
+#[test]
+fn away_the_tvs_own_page_stands_a_strangers_is_said_and_neither_is_kept() {
+    let eero = Ok::<Value, String>(json!({"devices": [listing()]}));
+    let mut tvs = Heard::new();
+    let own = super::ask(&mut tvs, &eero, true, |_| Reply::Page(answer()));
+    assert!(tvs.is_empty(), "a page met away from home was kept");
+    let (_, found) = read(own, NOW);
+    assert_eq!(
+        found
+            .iter()
+            .map(|tv| (tv.name.as_deref(), tv.television.answering))
+            .collect::<Vec<_>>(),
+        [(Some("Living Room"), true)],
+        "the TV's own page, giving eero's hardware address, was refused away"
+    );
+    ask(&mut tvs, &eero, |_| Reply::Page(answer()));
+    let stranger = super::ask(&mut tvs, &eero, true, |_| {
+        Reply::Page(answer().replace(MAC, OTHER))
+    });
+    assert_eq!(
+        (tvs, read(stranger, NOW).0.and_then(|source| source.reason)),
+        (
+            Heard::from([(MAC.to_owned(), answer())]),
+            Some(
+                "Living Room: what answers at its address isn't it, as this machine is away"
+                    .to_owned()
+            )
+        ),
+        "a stranger met away was kept, or not said as met away"
+    );
 }
 
 #[test]

@@ -6,7 +6,7 @@ use crate::rent::tests::{machine, sample};
 use std::path::Path;
 
 /// What the notes say of `count` lines that didn't read.
-fn unread(count: u64) -> String {
+fn lines_unread(count: u64) -> String {
     format!(
         "Lines of the samples as they stand that didn't read, or were stamped ahead of the \
          clock: {count}."
@@ -31,7 +31,7 @@ fn a_sample_stamped_ahead_of_the_clock_is_passed_over() {
     );
     let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
     assert_eq!(
-        (rent.seen.as_str(), rent.notes.contains(&unread(1))),
+        (rent.seen.as_str(), rent.notes.contains(&lines_unread(1))),
         ("2026-10-14T14:20:00Z", true),
         "a sample stamped ahead was taken as the last, or wasn't said: {:?}",
         rent.notes
@@ -70,7 +70,7 @@ fn a_line_that_is_no_text_is_passed_over() {
     );
     let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
     assert!(
-        rent.notes.contains(&unread(1)),
+        rent.notes.contains(&lines_unread(1)),
         "a line that's no text wasn't said once: {:?}",
         rent.notes
     );
@@ -99,7 +99,7 @@ fn a_line_longer_than_a_pass_takes_is_passed_over() {
     );
     let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
     assert!(
-        rent.notes.contains(&unread(3)),
+        rent.notes.contains(&lines_unread(3)),
         "the three passes' worth of a line too long weren't said: {:?}",
         rent.notes
     );
@@ -722,7 +722,7 @@ fn the_clock_s_allowance_is_five_minutes_from_both_sides() {
         add(&renting.samples, line(-ahead, "RUNNING").as_bytes());
         let counted = take(&history, &renting, NOW, MOST);
         let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-        (counted, rent.notes.contains(&unread(1)))
+        (counted, rent.notes.contains(&lines_unread(1)))
     };
     assert_eq!(
         (taken(4.9), taken(5.1)),
@@ -741,7 +741,7 @@ fn the_unread_count_goes_with_a_file_emptied_or_gone() {
     let (history, zone) = (History::memory(), Zone::utc());
     let said = || {
         let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
-        rent.notes.contains(&unread(1))
+        rent.notes.contains(&lines_unread(1))
     };
     add(&renting.samples, b"not a sample\n");
     let first = said();

@@ -549,6 +549,17 @@ mod tests {
             "moving",
             "a waiting job that says no place gives no place in line to say"
         );
+        // A waiting job that says 0 beside one that says a place.
+        let beside = contract::inputs_but(|realm| {
+            realm["job"]["j-beacon"]["place"] = json!(5);
+            realm["job"]["a-first"] = json!({"state": "waiting", "place": 0,
+                "owner": {"session": "s-lamp02"}});
+        });
+        assert_eq!(
+            first(&beside, &crate::cells_place::lens(Standing::Moving)),
+            "5th in line",
+            "a place of 0 is none, and the nearest place another says is said"
+        );
         let queue = |inputs: &crate::inputs::Inputs| {
             let page = contract::made_of(inputs, "cell/LAMP02", &[]);
             page["row:cell/LAMP02:queue"]["row"]["side"][0]["said"].clone()

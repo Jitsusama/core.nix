@@ -18,10 +18,9 @@
 # them whole and this comment counts none: counted here, it was eleven
 # lines short after one change and eight after the next (two councils,
 # 2026-12-14). One line more is for the coming back whose keys were
-# held back while the node was unheard, and one for each tally dropped
-# for a clock read behind that his keys could still have counted by.
-# Each case that sets the clock back says its name to the log, read
-# here above the line it left, or above none where none is owed. The
+# held back while the node was unheard. A clock set back leaves no
+# line: his keys are read by a time no step moves, so none holds them
+# back. The
 # test's own cases read what the row and its drawer say; a press whose
 # door refused changes nothing else, so only its line tells afterwards
 # why the mark still stood.
@@ -270,9 +269,8 @@ fi
 # grep exits 1 where it finds none, which is an answer here.
 press="launcher: (said back at the desk|the press to say he's back ended"
 press="$press|said back by keys in use|saying he's back by his keys ended"
-press="$press|his keys say he's back, but|the clock reads? behind)"
-lay="marked-away: a clock read behind,"
-grep -a -o -E "(${press}|${lay})[^[:cntrl:]]*" heard > said || true
+press="$press|his keys say he's back, but)"
+grep -a -o -E "${press}[^[:cntrl:]]*" heard > said || true
 end="launcher: the press to say he's back ended"
 keys="launcher: saying he's back by his keys ended"
 # What the stood-in door's line ends with where it was told a mark's
@@ -285,24 +283,6 @@ held="$held isn't asked over a mark that may have been said again: Say You're Ba
 # What is written beside the exit of an ask of his keys that say-back
 # made bare, the door taking no mark's time.
 barely="(the door takes no mark's time, so it was asked as a press asks)"
-# What is written where the minutes his keys were heard in are dropped
-# for a clock read behind: once for a drop, again only after five
-# minutes heard anew or under a mark said again, and only for minutes
-# his keys could still have counted by, those of the coming back that
-# stands, after the mark, where the door may yet be asked. A drop his
-# keys come to wait on afterwards is told then, as one from before
-# (\$late): an ask in flight that failed, or a door found since, and
-# never once its minutes are heard anew. Each lay that sets the
-# clock back is named above what it left (\$lay, then the name the
-# test said), a line or none. A lay that only starts before the time
-# the one before it last read is of another coming back, and leaves
-# none either.
-behind="launcher: the clock reads behind where it was last read, so the minutes his keys"
-behind="$behind were heard in count for nothing and are asked for anew, the longer the"
-behind="$behind further it was set back: Say You're Back takes the mark off"
-late="launcher: the clock read behind where it was last read, some time before this line,"
-late="$late so the minutes his keys were heard in count for nothing and are asked for anew,"
-late="$late the longer the further it was set back: Say You're Back takes the mark off"
 if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
@@ -316,49 +296,8 @@ stdout: pi-here: on the other stream
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$lay with no mark standing
-$lay found by a tick
-$behind
-$lay found by a key
-$behind
-$lay a first time in a coming back
-$behind
-$lay again after five minutes heard anew
-$behind
-$lay and again with one minute heard
-$lay told before the door went
-$behind
-$lay again while no door was found
-$lay and that door then found
-$late
-$lay told a minute before the door went
-$behind
-$lay again with the door gone
-$lay and withheld once that door is found
-$lay keys in use from before the mark
-$lay a machine that keeps no mark
-$lay then on a machine that keeps one
-$late
-$lay a start that found no line kept, five minutes after the mark
-$lay a start that found no line kept, ten minutes after the mark
-$behind
-$lay no door found
-$lay then the door found
-$late
-$lay no door found, then five minutes heard anew before it was
-$lay with the mark off and its time left standing
-$lay then the mark said again at that time
-$late
-$lay under one mark
-$behind
-$lay then under a mark said again
-$behind
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z$told
-$lay after the door said him back
 $keys 20: nothing was marked: nobody is there$told
-$lay a coming back the door refused
-$lay the coming back after one the door refused
-$behind
 $keys 20: nothing was marked: nobody is there$told
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z$told
@@ -375,7 +314,6 @@ $end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other st
 $end 69: this machine's pi has no door for a press yet: tell a session
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $end 20: nothing was marked: asked between
-$lay under a press the door then refused
 $end 20: nothing was marked: asked before his keys
 $keys 20: nothing was marked: asked before his keys$told
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
@@ -384,13 +322,10 @@ $end 69: this machine's pi has no door for a press yet: tell a session
 $keys 20: nothing was marked: asked after presses that were no answer$told
 $end 20: nothing was marked: asked across two
 $keys 20: nothing was marked: asked across two$told
-$lay while his keys' ask was in flight
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$late
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$lay a coming back left to ask again
-$behind
 $keys 20: nothing was marked: asked after a set back$told
+$keys 20: nothing was marked: said before a step, asked --marked 1797231540000
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout

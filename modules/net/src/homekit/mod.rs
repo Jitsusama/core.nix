@@ -37,6 +37,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use crate::model::Device;
 use crate::television::kept::Unopened;
+use discover::Pairable;
 use forget::Unverified;
 pub use forget::{forget, here};
 use kept::Pairing;
@@ -64,9 +65,9 @@ fn whole(wait: Duration) -> Duration {
 
 /// The connection before verify: HTTP in the clear, as pairing is, each
 /// answer whole within its second field.
-struct Plain<'a>(&'a mut TcpStream, Duration);
+struct Plain<'a, S>(&'a mut S, Duration);
 
-impl Exchange for Plain<'_> {
+impl<S: Read + Write> Exchange for Plain<'_, S> {
     fn post(&mut self, path: &str, body: &[u8]) -> io::Result<Vec<u8>> {
         let request = http::request("POST", path, Some("application/pairing+tlv8"), body);
         self.0.write_all(&request)?;
@@ -82,6 +83,7 @@ impl Exchange for Plain<'_> {
             return Err(io::Error::other(Refusal {
                 path: path.to_owned(),
                 status: response.status,
+                body: response.body,
             }));
         }
         Ok(response.body)
@@ -161,9 +163,46 @@ fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<T
     Ok(stream)
 }
 
+/// Whether the accessory `name` is asked to pair, by what its advert
+/// `said` of taking a pairing, and why not, said for Joel. The advert is
+/// unproven mDNS, so it's said as the advert's word. Its flags say it's
+/// held while something holds the accessory, an Apple home or this
+/// machine's own pairing left behind, which only its own screen clears.
+/// One whose TXT never came in the ask's time may carry it at the next
+/// ask; one whose TXT says no flags says so at every ask, so asking
+/// again won't help.
+fn open(name: &str, said: Pairable) -> Result<(), Failure> {
+    match said {
+        Pairable::Open => Ok(()),
+        Pairable::Closed => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert says it takes no pairing now"),
+        )
+        .because(
+            "if it's paired already, with a HomeKit home or with this machine before, \
+             disconnect it from HomeKit on its own screen first",
+        )),
+        Pairable::Unsaid => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert doesn't say whether it takes a pairing"),
+        )
+        .because("its TXT holds no status flags HomeKit's own would")),
+        Pairable::Untold => Err(Failure::new(
+            Exit::TryAgain,
+            format!("{name}'s advert didn't say whether it takes a pairing now"),
+        )
+        .because(
+            "its TXT didn't come in the two seconds it was given; if it keeps on, \
+             restarting the accessory has it advertise afresh",
+        )),
+    }
+}
+
 /// Why pair-setup with the accessory `name` didn't end, said for Joel:
 /// HAP's error 2 there is the code refused, since the code is all
-/// setup proves.
+/// setup proves. An accessory refusing this machine's signature at M6
+/// says the same error, and is said so too, though only a fault in
+/// net's own signing would bring it.
 fn unpaired(name: &str, why: Missed) -> Failure {
     match why {
         Missed::Said(Missed::AUTHENTICATION) => Failure::new(
@@ -175,8 +214,11 @@ fn unpaired(name: &str, why: Missed) -> Failure {
 }
 
 /// Why a pairing exchange with the accessory `name` didn't end, said for
-/// Joel.
+/// Joel. HAP's error 2 is said as verify says it, before the accessory
+/// proved itself; a step that knows otherwise says it itself, as
+/// `unpaired` and forget's remove-pairing do.
 fn missed(name: &str, missed: Missed) -> Failure {
+    let passing = missed.passing();
     match missed {
         Missed::Unreached(error) => {
             Failure::new(Exit::TryAgain, format!("{name} broke off")).because(because(&error))
@@ -185,21 +227,36 @@ fn missed(name: &str, missed: Missed) -> Failure {
             Exit::Refused,
             format!("{name} refused this machine before proving it's the accessory"),
         ),
-        Missed::Answered(status) => Failure::new(
-            Exit::Refused,
-            format!("{name} refused, answering HTTP {status}"),
+        Missed::Answered { path, status } if passing => Failure::new(
+            Exit::TryAgain,
+            format!("{name} put off answering {path}, with HTTP {status}"),
         ),
+        Missed::Answered { path, status } => Failure::new(
+            Exit::Refused,
+            format!("{name} refused {path}, answering HTTP {status}"),
+        ),
+        // Another home's pairing, a full list and too many tries steer
+        // Joel to clear the accessory on its own screen, and come here
+        // from pair-setup or verify, where nothing may have proved
+        // itself yet, so each is said as what answered says. Forget says
+        // remove-pairing's, inside the session, as the proven
+        // accessory's.
         Missed::Said(Missed::UNAVAILABLE) => Failure::new(
             Exit::Refused,
-            format!("{name} is paired with another HomeKit home"),
+            format!("what answered at {name}'s address says it's paired with another HomeKit home"),
         )
         .because("an accessory takes one; disconnect it from HomeKit on its own screen first"),
         Missed::Said(Missed::MAX_PEERS) => Failure::new(
             Exit::Refused,
-            format!("{name} holds as many pairings as it takes"),
+            format!("what answered at {name}'s address says it holds as many pairings as it takes"),
         )
         .because("disconnect it from HomeKit on its own screen to clear them"),
-        Missed::Said(Missed::MAX_TRIES | Missed::BACKOFF) => Failure::new(
+        Missed::Said(Missed::MAX_TRIES) => Failure::new(
+            Exit::Refused,
+            format!("what answered at {name}'s address says it takes no more tries"),
+        )
+        .because("the accessory takes them again once it's reset on its own screen"),
+        Missed::Said(Missed::BACKOFF) => Failure::new(
             Exit::TryAgain,
             format!("{name} has had too many tries, and waits before taking another"),
         ),
@@ -225,10 +282,15 @@ fn missed(name: &str, missed: Missed) -> Failure {
             format!("{name} no longer knows this machine"),
         )
         .because("it was reset or paired again since; forget it, then pair it anew"),
-        Missed::Unrandom | Missed::Unkept => Failure::new(
+        Missed::Unrandom => Failure::new(
             Exit::Failed,
-            format!("net couldn't make or open its HomeKit key for {name}"),
+            format!("net couldn't make a HomeKit key for {name}"),
         ),
+        Missed::Unkept => Failure::new(
+            Exit::Failed,
+            format!("the HomeKit key net keeps for {name} doesn't open"),
+        )
+        .because("forgetting its pairing here and pairing anew draws another"),
         Missed::Unsealed => Failure::new(
             Exit::Failed,
             format!("net couldn't draw a key or seal a message for {name}"),
@@ -326,9 +388,7 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
     })?;
     let address = address(device)?;
     let advertised = advertised(&device.name, address)?;
-    if !advertised.pairable {
-        return Err(missed(&device.name, Missed::Said(Missed::UNAVAILABLE)));
-    }
+    open(&device.name, advertised.pairable)?;
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
     let mut stream = connected(&device.name, address, advertised.port, ANSWERED)?;

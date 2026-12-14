@@ -63,6 +63,7 @@ use crate::wire::{
 };
 use crate::within;
 use crate::{unanswered, words};
+use held_here::{hold_of, session_held};
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
@@ -87,6 +88,7 @@ mod cell;
 mod comes_back;
 mod first_look;
 mod held_before;
+mod held_here;
 mod kept_told;
 mod line_kept;
 pub use kept_told::AfterBoot;
@@ -2503,13 +2505,13 @@ const ORPHAN_WANTS: &str = "waits_on_person:";
 /// the hold, since with none what it does can't be told. And no
 /// session `sessions` show held there, a fresh presence beside a stale
 /// one included, may be at work, waiting on the person, or have steers
-/// waiting unread in the inbox of any address it goes by among
-/// `inboxes`, since each says something still answers for it, or may.
-/// An inbox that can't be read bars it too, as what waits there can't
-/// be told. A session whose presence has ended, parked or with its pi
-/// quit, is at work nowhere, but its holder starts it again on what
-/// waits in its inbox, so its steers bar the end as a standing one's do;
-/// so does a parked one's question to the person, whose answer wakes it.
+/// waiting unread, as [`steer::unread`] counts them, in the inbox of any
+/// address it goes by among `inboxes`, since each says something still
+/// answers for it, or may. An inbox that can't be read bars it too, as what
+/// waits there can't be told. A session whose presence has ended, parked or
+/// with its pi quit, is at work nowhere, but may be started again for what
+/// waits in its inbox, so its steers bar the end as a standing one's do; so
+/// does a parked one's question to the person, whose answer wakes it.
 /// Nor may one wait on work of its own, a job its presence `waits` on or
 /// one of the sessions `working` names, or any where `working` couldn't
 /// be read, since a lane waiting on its job is at work, not orphaned.
@@ -3099,32 +3101,6 @@ fn lost_told_beside(runs: &Path, realm: &str) -> ended::lost::Telling {
     let asked = runs.with_file_name(format!("lost-asked-{realm}.jsonl"));
     let relayed = ended::lost::relayed_in(&asked, jiff::Timestamp::now());
     ended::lost::Telling::keeping(told, relayed)
-}
-
-/// A presence as a session, with what holds it here and the window it is
-/// in. A hosted session is held too when a holder here joins it, as
-/// Joel's own window does once its pi handed it to a host.
-fn session_held(presence: &store::Presence, machine: &str, held: &[hold::Held]) -> Option<Session> {
-    let mut session = mesh::session(presence, machine)?;
-    if let Some(one) = hold_of(presence, held) {
-        session.held = Some(one.id.clone());
-        // A held session is in whichever window joined it last and is
-        // still joined, or in none.
-        session.window = one.windows.last().cloned();
-        // And as many terminals are joined to it as its holder counts,
-        // said which window each is or not.
-        session.joined = one.joined;
-        session.unjoined_since = one.unjoined_since.clone().filter(|_| one.joined == Some(0));
-    }
-    Some(session)
-}
-
-/// What of `held` holds `presence`'s session here, or joins it.
-fn hold_of<'held>(
-    presence: &store::Presence,
-    held: &'held [hold::Held],
-) -> Option<&'held hold::Held> {
-    mesh::held_by(presence, held).or_else(|| mesh::joined_by(presence, held))
 }
 
 /// Tells each machine within this one, as its configuration declares
@@ -7047,13 +7023,13 @@ struct Shared<S> {
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
     vouched: Option<Arc<Vouched>>,
-    /// How the asker of a sprout at this node's own socket stood, as
-    /// the node read it while it judged that sprout
-    /// ([`asking_hold::of_client`]), which the start that sprout makes
-    /// says of its asking where it counts toward the cell that was read
-    /// for ([`asking_hold::Stood::of`]); none for every client, a start
+    /// What the node read of the asker of a sprout at its own socket
+    /// while it judged that sprout ([`asking_hold::Asking`]): how its
+    /// hold stood and the surface proved to ask, which the start that
+    /// sprout makes says of its asking
+    /// ([`asking_hold::said_asking`]); none for every client, a start
     /// one asks itself among them, and for every ask of the node's own.
-    sprout_stood: Option<Arc<asking_hold::Stood>>,
+    sprout_asking: Option<Arc<asking_hold::Asking>>,
     /// The start this node asks to bring back a session whose carry
     /// it carried on failed, with what that carry's line kept of the
     /// session's starter here ([`Self::back_here`]); none for every
@@ -10763,7 +10739,7 @@ impl<S: Store> Shared<S> {
             client_started: None,
             client_user: None,
             vouched: None,
-            sprout_stood: None,
+            sprout_asking: None,
             brings_back: None,
             tree_kept: None,
             carry_starts: None,
@@ -15481,7 +15457,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
-            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
+            Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
@@ -15532,7 +15508,7 @@ impl<S: Store> Shared<S> {
                 after,
                 fences,
                 ..
-            } => self.room_senses((&room, &source), &units, after, &fences),
+            } => self.machine_senses((&room, &source), &units, after, &fences),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
@@ -20506,17 +20482,17 @@ impl<S: Store> Shared<S> {
     }
 
     /// Puts `steer` in its session's inbox here, unless it only wakes,
-    /// then wakes the session where it is parked this boot: a wake that
-    /// can't is refused, but a steer told and not woken is read at the
-    /// session's next wake, whatever wakes it. The park markers and the
-    /// holders' folders are read, once, only where no holder's own record
-    /// names its wake, and only after the inbox is written, so the wake is
-    /// judged from a look no older than the words it wakes the session to
-    /// read, and found exactly where a start would be refused for it
+    /// then wakes the session where it is parked this boot, unless it
+    /// leaves one asleep ([`Steer::leaves_asleep`]): a wake that can't is
+    /// refused, but a steer told and not woken is read at the session's
+    /// next wake, whatever wakes it. The park markers and the holders'
+    /// folders are read, once, only where no holder's own record names its
+    /// wake, and only after the inbox is written, so the wake is judged
+    /// from a look no older than the words it wakes the session to read,
+    /// and found exactly where a start would be refused for it
     /// ([`Self::parked_here`]). This look is its own, never the one
-    /// [`Self::steer`] routed by, so the two may differ: a holder gone
-    /// between them refuses a wake as not parked, and leaves words told
-    /// for the session's next wake.
+    /// [`Self::steer`] routed by: a holder gone between them refuses a
+    /// wake as not parked, and leaves words told for the next wake.
     fn steer_here(&self, steer: &Steer, sessions: &[Session]) -> Result<(), String> {
         let looked = std::cell::OnceCell::new();
         let address = &steer.address;
@@ -20529,7 +20505,7 @@ impl<S: Store> Shared<S> {
         let looked = || looked.get_or_init(|| self.looked(sessions));
         let waking = sessions
             .iter()
-            .filter(|session| session.machine == self.machine)
+            .filter(|session| session.machine == self.machine && !steer.leaves_asleep())
             .find_map(|session| {
                 steer::wake_among(session, boot.as_deref(), &self.held, |folder, id| {
                     looked().holder(folder, id)
@@ -20708,15 +20684,15 @@ impl<S: Store> Shared<S> {
             .judged_declaring(start.work.fence)
             .await
             .map_err(spawned)?;
-        let started = self
-            .counted(
-                (forked_by(by, kind), charged),
-                start,
-                START_WAITS_MOST,
-                Whither::Placed,
-                None,
-            )
-            .await;
+        let counted = self.counted(
+            (forked_by(by, kind), charged),
+            start,
+            START_WAITS_MOST,
+            Whither::Placed,
+            None,
+        );
+        // Apart from this future, as every start's counting is.
+        let started = Box::pin(counted).await;
         let started = match started {
             Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
@@ -21681,7 +21657,7 @@ impl<S: Store> Shared<S> {
             relay_proven: relayed.is_some_and(|(_, proven)| proven),
             quest,
             sprouted_from: self.vouched_sprouted_from(),
-            asked: (asked.asked.clone()).filter(|said| said.asker.is_some()),
+            asked: (asked.asked.clone()).filter(crate::wire::Asked::kept_by_its_counter),
             ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
@@ -21759,9 +21735,9 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) {
         let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        let stood = || self.sprout_stood.as_deref().and_then(|stood| stood.of(who));
-        asked.asked = sprouted
-            .or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, stood()));
+        let asking = self.sprout_asking.as_deref();
+        asked.asked =
+            sprouted.or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, asking));
     }
 
     /// What this node says asked a sprout it asks itself, for a
@@ -26029,7 +26005,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(asked @ Request::MachineSenses { .. }) = request {
-            return hold_room_senses(&shared, asked, lines, writing).await;
+            return hold_machine_senses(&shared, asked, lines, writing).await;
         }
         if let Ok(Request::DialTurn { machine, within }) = request {
             return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
@@ -26131,6 +26107,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             document,
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
+        Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Steer {
             address,
             steer,
@@ -27398,10 +27375,10 @@ async fn tell_dial_turn<S: Store>(
 }
 
 /// Holds `asked`, a room's ask of what it senses, until
-/// [`Shared::room_senses_held`] tells it something, and writes that.
+/// [`Shared::machine_senses_held`] tells it something, and writes that.
 /// A room's link says nothing more on an ask held; anything it does
 /// send, or its hanging up, ends the hold.
-async fn hold_room_senses<S: Store>(
+async fn hold_machine_senses<S: Store>(
     shared: &Shared<S>,
     asked: Request,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
@@ -27419,7 +27396,7 @@ async fn hold_room_senses<S: Store>(
         return;
     };
     tokio::select! {
-        told = shared.room_senses_held((&room, &source), &units, after, &fences) => {
+        told = shared.machine_senses_held((&room, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
         }
         _ = lines.next_line() => {}
@@ -27681,11 +27658,11 @@ mod tests {
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
-    mod rooms_stopped;
+    mod machines_stopped;
     // And which rooms the answer to that stop names.
-    mod rooms_named;
+    mod stop_reached;
     // And what that stop keeps of a room whose machine is gone.
-    mod rooms_gone;
+    mod machines_gone;
     mod stood_asked;
     mod stop_names;
     // And a carry's start asked under a name left unanswered before.
@@ -27740,8 +27717,8 @@ mod tests {
     mod stands_asked;
     // And a machine that holds this one off for a while.
     mod held_off;
-    // Kept apart for the same reason: a machine that keeps which one
-    // made it.
+    // And steers that wake no session, then a machine that keeps its maker.
+    mod left_asleep;
     mod makers;
     // And the machines made for agents, asked of by either word.
     mod agent_machines;
@@ -27821,6 +27798,8 @@ mod tests {
     mod guards;
     // And whether it says a hold on another machine reads as here.
     mod reads_as_here;
+    // And a document past one answer, asked of it a piece an ask.
+    mod long_document;
     // And which of those links it says it would let rest.
     mod rests;
     mod rests_asked;
@@ -37147,7 +37126,7 @@ esac
             (
                 &json!(false),
                 &json!({"s-harbour": "s-harbour"}),
-                &json!(["s-gone no longer runs here, so it isn't put to sleep"])
+                &json!(["s-gone no longer runs on skiff, so it isn't put to sleep"])
             ),
             "the line says who was asked and why the other wasn't"
         );

@@ -8,9 +8,11 @@
 //!
 //! An ask comes on its connection's own thread, and a search reads the
 //! realm, which only the daemon's loop holds. So a search is handed to
-//! the loop, which is woken as an ask of his own wakes it and answers it
-//! at its next turn, and the connection waits for that, a moment at the
-//! most: no list of every cell is kept ready for a search nobody types.
+//! the loop, which answers it at its next turn, ahead of anything it
+//! makes, and the connection waits for that, a moment at the most: no
+//! list of every cell is kept ready for a search nobody types. Typing
+//! changes no row, so a search wakes the loop as nobody's doing, where
+//! a star or a going wakes it as his.
 //! Whether a name is a network's (named.rs) is asked of the realm too,
 //! so it goes the same road.
 
@@ -58,18 +60,20 @@ pub struct Asks {
     /// Whether something the places read of this moved since the loop
     /// last made them.
     moved: AtomicBool,
-    wake: Box<dyn Fn() + Send + Sync>,
+    /// Wakes the loop, told whether what wakes it is his doing.
+    wake: Box<dyn Fn(bool) + Send + Sync>,
     /// The realm's name, which nothing but its node's socket says here.
     realm: String,
 }
 
 impl Asks {
     /// The asks of the realm `realm`, with the desk as `path` keeps it,
-    /// `wake` waking the loop to make what an ask moved.
+    /// `wake` waking the loop: to make what an ask moved, which is his
+    /// doing and told so, or only to answer a search, which is not.
     pub fn kept(
         path: PathBuf,
         realm: String,
-        wake: impl Fn() + Send + Sync + 'static,
+        wake: impl Fn(bool) + Send + Sync + 'static,
     ) -> Arc<Self> {
         Arc::new(Self {
             desk: Mutex::new(Desk::read(&path)),
@@ -105,7 +109,7 @@ impl Asks {
     /// Says something moved, and wakes the loop to make it.
     fn moves(&self) {
         self.moved.store(true, Ordering::SeqCst);
-        (self.wake)();
+        (self.wake)(true);
     }
 
     /// Changes the desk by `change`, writing it where that changed it and
@@ -192,7 +196,11 @@ impl Asks {
     }
 
     /// Hands the search `said` to the loop, waking it; the number its
-    /// answer goes by.
+    /// answer goes by. Typing moves no row, so the loop is woken as by
+    /// nobody's doing: woken as his, each letter lifted the floor under
+    /// the makings (floor.rs) and had every row made again at once,
+    /// which the search then waited behind, a third of a second at five
+    /// thousand cells (ZE2DMZ, 2026-12-14).
     fn asked(&self, said: &Value) -> u64 {
         let mut searching = self
             .searching
@@ -203,7 +211,7 @@ impl Asks {
         searching.asked.push((number, said.clone()));
         searching.waited.insert(number);
         drop(searching);
-        self.moves();
+        (self.wake)(false);
         number
     }
 
@@ -325,7 +333,8 @@ impl Asks {
 /// What serves `domain`, its own asks answered by the places' and then
 /// by `own`, with what the places' asks keep: the desk in a file beside
 /// `kept`, and the loop that hears `to` woken as an ask of Joel's own
-/// wakes it, since each of these is his doing. The realm goes by the
+/// wakes it, since each of these is his doing, but for a search, which
+/// wakes it as word that no file landed does. The realm goes by the
 /// name its node's socket has at `node`, `tide.sock` being tide's.
 pub fn shared(
     domain: Domain,
@@ -338,8 +347,12 @@ pub fn shared(
         .and_then(Path::file_stem)
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move || {
-        let _ = to.send(Heard::Asked);
+    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move |his| {
+        let _ = to.send(if his {
+            Heard::Asked
+        } else {
+            Heard::Files(Vec::new())
+        });
     });
     (Shared::new(domain, asks.answering(own)), asks)
 }
@@ -359,10 +372,34 @@ pub(crate) mod tests {
         let path = folder.join(desk::FILE);
         let woken = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&woken);
-        let asks = Asks::kept(path.clone(), "tide".to_owned(), move || {
+        let asks = Asks::kept(path.clone(), "tide".to_owned(), move |_| {
             count.fetch_add(1, Ordering::SeqCst);
         });
         (asks, path, woken)
+    }
+
+    #[test]
+    fn a_search_wakes_the_loop_as_nobodys_doing_and_a_star_as_his() {
+        let woken = Arc::new(Mutex::new(Vec::new()));
+        let told = Arc::clone(&woken);
+        let path = std::env::temp_dir().join(format!("agents-asks-whose-{}", std::process::id()));
+        // A star kept by a run that failed would change nothing here.
+        let _ = std::fs::remove_dir_all(&path);
+        let asks = Asks::kept(path.join(desk::FILE), "tide".to_owned(), move |his| {
+            told.lock().expect("nothing holds it").push(his);
+        });
+        let _ = asks.asked(&json!({"ask": "search", "place": "cells", "words": "reef"}));
+        assert!(
+            !asks.moved(),
+            "a search moves nothing the places are made from"
+        );
+        let _ = asks.answer(&json!({"ask": "favourite", "address": "REEF02"}), 0);
+        assert_eq!(
+            *woken.lock().expect("nothing holds it"),
+            [false, true],
+            "typing lifts no floor under the makings; a star, his doing, does"
+        );
+        let _ = std::fs::remove_dir_all(&path);
     }
 
     #[test]

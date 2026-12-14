@@ -1,14 +1,17 @@
 # The words that hold «room» or «seat» and stay, each line a file, one
 # word as it is written there and why it stays, in the order of file
 # and word: tests/sources/old.rs counts no such word of that file.
-# «Room» stays where it is how much more a machine, a disk or a line
-# can take: it takes no plural, no article that names a machine, and
-# «capacity» could stand in its place. A reader of source can't tell
+# «Room» stays where it is what is left under a bound: how much more
+# a machine, a disk, a line, a list, a buffer or a budget can take,
+# the width a row has left, or when a start has space. It takes no
+# plural, no article that names a machine, and «capacity» or «space»
+# could stand in its place. A reader of source can't tell
 # that sense from a machine's name, so a file is listed only once every
 # such word in it has that sense. A new line here waits on the lead's
 # yes by sha: so does the line of a head that must write an old word
 # anew to hold that it is still read, which goes when the reading does,
 # and the line of a case that writes one to hold that nothing says it.
+benches/many.rs room how much more a machine can take
 src/balance/mod.rs ROOM how much more a machine can take
 src/balance/mod.rs Room how much more a machine can take
 src/balance/mod.rs room how much more a machine can take
@@ -31,47 +34,127 @@ src/balance/shown/tests.rs roomy of a machine: with space for more work
 src/carry/ease.rs headroom how far a machine is from full, which placement ranks by
 src/carry/ease.rs roomier of a machine: with more space for more work
 src/carry/ease.rs roomy of a machine: with space for more work
+src/carry/easing.rs Room how much more a machine can take
 src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
+src/carry/kept/untold.rs room when there is space for a carry's start
+src/carry/refusal.rs room how much more a line can take
 src/disk.rs room the space a disk has free
 src/facts.rs Room how much more a machine can take
 src/facts.rs room how much more a machine can take
 src/facts.rs roomed of a machine: with its space for more work said
 src/facts.rs roomless of a machine's word: saying no space for more work
+src/forage.rs room how much more a line can take
 src/hindsight.rs headroom how far a machine is from full, which placement ranks by
 src/hindsight.rs headrooms how far each machine is from full, which placement ranks by
 src/hindsight.rs room how much more a machine can take
 src/hindsight.rs roomier of a machine: with more space for more work
 src/hindsight/filled.rs room how much more a machine can take
+src/hold/holder.rs room how much more a list can take
+src/hosted_attach/mod.rs room how much more a buffer can take
+src/lend/forge/mod.rs room how much more a buffer can take
+src/lend/lender/relay.rs room how much more a buffer can take
+src/lend/serve/mod.rs room how much more a buffer can take
+src/lib.rs room how much more a machine can take
+src/link/carried/readers.rs room how much more a list can take
+src/link/dial.rs room how much more a buffer can take
+src/link/filed.rs room how much more a list can take
+src/link/messages/sent/have.rs room how much more a list can take
+src/link/messages/sent/held_back.rs room how much more a list can take
+src/link/presence/heard/elsewhere.rs room how much more a list can take
+src/link/presence/heard/kept.rs room how much more a list can take
+src/link/presence/heard/refusals.rs room how much more a list can take
+src/link/presence/heard/unkept.rs room how much more a list can take
+src/machines.rs room how much more a machine can take, or the width a row has left
+src/main.rs room how much more a buffer can take
+src/networks/kept.rs room how much more a machine can take
+src/networks/made.rs room how much more a machine or a list can take
+src/networks/shown.rs room the width a row has left
 src/networks/tests.rs Roomy a made-up quest's name, for a long folder
+src/networks/tests.rs room how much more a machine can take, or the width a row has left
 src/networks/tests.rs roomy a made-up quest's key, for a long folder
+src/node/asker.rs room how much more a list can take
+src/node/begins_again.rs room how much more a machine can take
+src/node/carried/back.rs room when there is space for a carry's start
+src/node/carried/failed.rs room when there is space for a carry's start
+src/node/carried/kept.rs room when there is space for a carry's start
+src/node/carried/own_failed.rs room when there is space for a carry's start
+src/node/carried/stopped.rs room when there is space for a carry's start
+src/node/demand/mod.rs NoRoom how much more a budget can take
+src/node/demand/mod.rs Room how much more a budget can take
 src/node/ended/either_name.rs seats a kept file's earlier name, still read and written
 src/node/ended/tests/either_name.rs seats a kept file's earlier name and its reader's module
 src/node/machines_stopped.rs rooms a kept file's name, in the ending of the one written beside it
+src/node/once.rs room how much more a line can take
+src/node/placed/chosen.rs room how much more a machine can take
+src/node/placed/fed.rs room how much more a machine can take
+src/node/placed/made.rs room how much more a machine or a budget can take
+src/node/recall.rs room how much more a buffer can take
+src/node/rests.rs room how much more a machine can take
+src/node/run_asked.rs room how much more a line can take
+src/node/sensed/found.rs room how much more a list can take
+src/node/sensed/machines.rs room how many more bytes an answer can take
+src/node/sensed/rest.rs room how much more a list can take
+src/node/sensed/source.rs room how much more a list can take
+src/node/sensed/tests/sources.rs room how much more a list can take
+src/node/sensed/tied.rs room how much more a list can take
+src/node/sensing.rs room how much more a list can take
 src/node/sensing/tests/waited.rs room how many more a line of sensing can take
+src/node/starts.rs room when there is space for a start
+src/node/stops.rs ROOM how much more a list can take
+src/node/stops.rs room how much more a list can take
 src/node/tests/agent_machines.rs Rooms the request's earlier word, still answered
 src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earlier name
+src/node/tests/cordoned.rs room how much more a machine can take
+src/node/tests/eased_where.rs room how much more a machine can take
+src/node/tests/from_demand.rs NoRoom how much more a budget can take
+src/node/tests/keeps_the_word.rs room how much more a machine can take
+src/node/tests/machines_gone.rs rooms a key of the answer to a stop, as the wire says it
+src/node/tests/machines_stopped.rs rooms a key of the answer to a stop, as the wire says it
+src/node/tests/paced_asked_again/told.rs room when there is space for a start
+src/node/tests/rests.rs room how much more a machine can take
+src/node/tests/rests_more.rs room how much more a machine can take
+src/node/tests/rests_weighed.rs room how much more a machine can take
+src/node/tests/runs_where/named.rs room how much more a machine can take
+src/node/tests/stop_reached.rs rooms a key of the answer to a stop, as the wire says it
+src/node/tests/stops.rs ROOM how much more a list can take
+src/node/tests/stops.rs room how much more a list can take
+src/node/worker/sprout/tests/hosted.rs room how much more a list can take
 src/placement.rs headroom how far a machine is from full, which placement ranks by
 src/placement.rs roomier of a machine: with more space for more work
 src/placement.rs roomiest of a machine: with the most space for more work
 src/placement.rs roomy of a machine: with space for more work
+src/placement/saturation.rs Room how much more a machine can take
+src/placement/saturation.rs room how much more a machine can take
 src/placements.rs headroom how far a machine is from full, which placement ranks by
+src/receptor.rs room how much more a list can take
+src/replay.rs room how much more a machine can take
 src/room.rs ROOM how much more a machine can take
 src/room.rs Room how much more a machine can take
 src/room.rs room how much more a machine can take
+src/sprout.rs room how much more a machine can take
 src/sprout.rs roomy of a machine: with space for more work
 src/stand_in.rs ROOMY of a folder's path: short enough for a socket's
+src/stop_kept.rs ROOM how much more a list can take
+src/store/tidy.rs room how much more a list can take
+src/swarm/mod.rs ROOM the width a row has left
+src/swarm/mod.rs room the width a row has left
+src/swarm/tests.rs room the width a row has left
 src/within.rs Room how much more a machine can take
 src/within.rs room how much more a machine can take
 tests/asked.rs room an old form of a machine's name, written so a case refuses it in help
 tests/asked.rs rooms a form a case refuses in help, and the word the command is typed by
 tests/featured.rs ROOMY of a folder's path: short enough for a socket's
+tests/followed.rs room how much more a machine can take
 tests/gone.rs ROOMY of a folder's path: short enough for a socket's
 tests/held.rs ROOMY of a folder's path: short enough for a socket's
 tests/joined.rs ROOMY of a folder's path: short enough for a socket's
 tests/led.rs ROOMY of a folder's path: short enough for a socket's
 tests/names_refused.rs ROOMY of a folder's path: short enough for a socket's
+tests/realm/mod.rs room how much more a machine can take
+tests/taken.rs room how much more a machine can take
 tests/viewed.rs ROOMY of a folder's path: short enough for a socket's
 tests/windowed.rs ROOMY of a folder's path: short enough for a socket's
+tests/written.rs ROOM how much more a list can take
 tests/written.rs ROOMY of a folder's path: short enough for a socket's

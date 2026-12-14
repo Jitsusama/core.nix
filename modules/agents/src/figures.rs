@@ -44,13 +44,15 @@ fn number(value: Option<&Value>) -> f64 {
 
 /// How full a session's context is, as a whole percent of its window,
 /// from its record's `usage.context` ({ used, limit }), the harness's
-/// count of what the next turn sends; 0 where it isn't said.
+/// count of what the next turn sends; 0 where it isn't said, and never
+/// past 100, since a usage is the session's own writing and a row says
+/// this figure before all else.
 pub fn fullness(usage: Option<&Value>) -> f64 {
     let context = usage.and_then(|usage| usage.get("context"));
     let used = number(context.and_then(|context| context.get("used")));
     let limit = number(context.and_then(|context| context.get("limit")));
     if limit > 0.0 && used > 0.0 {
-        (used / limit * 100.0).floor()
+        (used / limit * 100.0).floor().min(100.0)
     } else {
         0.0
     }
@@ -209,8 +211,10 @@ pub fn figures(
         ("tokens", tokens_of),
         ("cache", cache),
     ];
+    // Never past the whole, as the word beside it stops at 100: a usage
+    // is the session's own writing.
     let stroke = Stroke {
-        value: used_now / limit,
+        value: (used_now / limit).min(1.0),
         warn: fullness(Some(usage)) >= FULL_AT,
     };
     known
@@ -289,7 +293,10 @@ mod tests {
     fn past_four_fifths_a_row_says_how_full() {
         let cases = [
             (json!(842), json!(1000), "84% full"),
+            (json!(800), json!(1000), "80% full"),
             (json!(799), json!(1000), ""),
+            (json!(5), json!(1), "100% full"),
+            (json!(1e300), json!(1e-300), "100% full"),
             (Value::Null, json!(200_000), ""),
             (json!(5), json!(0), ""),
         ];
@@ -363,6 +370,9 @@ mod tests {
         };
         let mut fuller = usage();
         fuller["context"] = json!({"used": 168_000, "limit": 200_000});
+        let mut over = usage();
+        over["context"] = json!({"used": 1e300, "limit": 1e-300});
+        assert_eq!(strokes(&over), ["context:1:true"], "never past the whole");
         assert_eq!(strokes(&usage()), ["context:0.71:false"]);
         assert_eq!(strokes(&fuller), ["context:0.84:true"]);
     }

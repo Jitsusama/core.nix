@@ -143,7 +143,7 @@ fn those_a_cell_started_are_listed_under_a_heading_of_their_own() {
 }
 
 #[test]
-fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
+fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrator() {
     let by = |address: &str| {
         let page = contract::made(&format!("cell/{address}"), &[]);
         page[&format!("row:cell/{address}:started-by")]["row"]["side"][0]["said"].clone()
@@ -151,11 +151,28 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
     assert_eq!(
         (by("TIDE01"), by("REEF02"), by("SKIF01")),
         (json!("you"), json!("Tide Tables"), json!("\u{2026}")),
-        "the record's word; else the cell its presence says orchestrates it; else unread"
+        "him where the node read him asking; else the cell its presence says orchestrates it; \
+         else unread"
     );
     let inputs = contract::inputs_but(|realm| {
         realm["session"]["s-reef02"]["started_by"] = json!("reef02");
         realm["session"]["s-nets01"]["presence"]["orchestratedBy"] = json!("nets01");
+        for (session, started, leads) in [
+            ("s-lamp02", "joel", "TIDE01"),
+            ("s-chan01", "not an address", "TIDE01"),
+            ("s-kelp01", "", "TIDE01"),
+            ("s-hlog01", "", "Joel"),
+            ("s-dory01", "", "you"),
+            ("s-skif01", "", "person"),
+            ("s-lamp01", "", "TIDE01"),
+        ] {
+            realm["session"][session]["started_by"] = json!(started);
+            realm["session"][session]["presence"]["orchestratedBy"] = json!(leads);
+        }
+        realm["session"]["s-lamp01"]["asked_by"] = json!("person");
+        realm["session"]["s-kelp01"]["made_by"] = json!("person");
+        realm["session"]["s-void01"]["asked_by"] = json!({"cell": "REEF02"});
+        realm["session"]["s-void01"]["presence"]["orchestratedBy"] = json!("TIDE01");
     });
     let by = |address: &str| {
         let page = contract::made_of(&inputs, &format!("cell/{address}"), &[]);
@@ -165,6 +182,62 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
         (by("REEF02"), by("NETS01")),
         (json!("Tide Tables"), json!("\u{2026}")),
         "no cell starts itself: its own address is passed over, in any case"
+    );
+    assert_eq!(
+        (by("LAMP02"), by("CHAN01"), by("KELP01"), by("HLOG01")),
+        (
+            json!("JOEL"),
+            json!("Tide Tables"),
+            json!("Tide Tables"),
+            json!("\u{2026}")
+        ),
+        "the record's starter names a cell and reads as him in no spelling; a word of no \
+         address's shape gives way to its orchestrator, as one whose maker alone says the \
+         person does; and a presence, the session's own writing, can't say he started it"
+    );
+    assert_eq!(
+        (by("DORY01"), by("SKIF01"), by("LAMP01"), by("VOID01")),
+        (
+            json!("YOU"),
+            json!("\u{2026}"),
+            json!("you"),
+            json!("Reef Survey")
+        ),
+        "an address no cell goes by is said in capitals, never as the word for him; a \
+         presence saying person names nobody; and the node's reading, of him or of a cell, \
+         stands over what the presence names"
+    );
+    let tide = |change: &dyn Fn(&mut Value)| {
+        let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
+        let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+        page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
+    };
+    assert_eq!(
+        (
+            tide(&|one| one["presence"]["addresses"] = json!(["TIDE01", "joel"])),
+            tide(&|one| one["started_by"] = json!("REEF02")),
+            tide(&|one| one["asked_by"] = json!({"cell": "tide01"})),
+            tide(&|one| one["asked_by"] = Value::Null),
+        ),
+        (
+            json!("you"),
+            json!("Reef Survey"),
+            json!("\u{2026}"),
+            json!("\u{2026}")
+        ),
+        "a presence that lists his name as its own address doesn't un-say him; a cell the \
+         book names is said over him; the node reading the cell itself asking names \
+         nobody; and where the node says no asker, as of one brought back, none is said"
+    );
+}
+
+#[test]
+fn a_pages_headline_says_what_its_cells_row_does_how_full_first() {
+    let head = contract::made("cell/KELP01", &[])["head:cell/KELP01"]["head"]["said"].clone();
+    assert_eq!(
+        head,
+        json!("84% full \u{b7} answered \u{b7} quiet"),
+        "the words its row says at its right wherever it is listed, in their order"
     );
 }
 

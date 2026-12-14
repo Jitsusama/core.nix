@@ -28,6 +28,7 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
+use crate::address::{capitals, shaped};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
@@ -474,25 +475,43 @@ impl<'a> Page<'_, 'a> {
             row["depth"] = json!(1);
             rows.push(row);
         }
-        // As the node reads who started a session: its record's word,
-        // else the orchestrator its presence names, neither where it
-        // is an address the session itself goes by, as no cell starts
-        // itself.
+        // As the node reads who started a session: the cell its
+        // record's `started_by` names, the book of its machine's node;
+        // else who the record's `asked_by` says, that node's own
+        // reading of who asked, `"person"` or `{"cell": ADDRESS}`
+        // (mycelium/protocol/the-socket.md, "A session's record says
+        // `asked_by`"); else the orchestrator its presence names. An
+        // address counts only where it has an address's shape and is
+        // none the session itself goes by, as no cell starts itself.
+        // He is read from the node's word alone: `started_by` names a
+        // cell and reads as him in no spelling, and `made_by` and a
+        // presence are a session's own writing.
         let session = self.session();
-        let own = |by: &&str| !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
-        let leads = Some(session.led_by()).filter(|by| !by.is_empty());
-        let by = &session.0["started_by"];
-        let by = by.as_str().or_else(|| by["address"].as_str());
-        let by = match by.filter(own).or(leads.filter(own)) {
-            Some("joel" | "person") => Says::words(words.agents.word("you")),
-            Some(other) => match self.realm.cell(other) {
-                Some(cell) => Says::words(
-                    cell_row::row(self.realm, cell, &self.place, None)["name"]
-                        .as_str()
-                        .unwrap_or(other),
-                ),
-                None => Says::words(other),
-            },
+        let other =
+            |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        let his = |by: &&str| {
+            ["joel", "person"]
+                .iter()
+                .any(|he| he.eq_ignore_ascii_case(by))
+        };
+        // A cell by its row's name; an address no cell goes by as an
+        // address is said, in capitals.
+        let cell = |by: &str| match self.realm.cell(by) {
+            Some(cell) => {
+                let row = cell_row::row(self.realm, cell, &self.place, None);
+                Says::words(row["name"].as_str().unwrap_or(by))
+            }
+            None => Says::words(capitals(by)),
+        };
+        let booked = &session.0["started_by"];
+        let booked = booked.as_str().or_else(|| booked["address"].as_str());
+        let read = &session.0["asked_by"];
+        let he = read.as_str() == Some("person");
+        let asker = read["cell"].as_str().filter(other);
+        let leads = Some(session.led_by()).filter(|by| !he && other(by) && !his(by));
+        let by = match booked.filter(other).or(asker).or(leads) {
+            Some(by) => cell(by),
+            None if he => Says::words(words.agents.word("you")),
             None => Says::Unread,
         };
         rows.push(self.figure(Some(PART), "started-by", "started-by", by));
@@ -538,7 +557,9 @@ impl<'a> Page<'_, 'a> {
     }
 
     /// Its machine, a step in to that machine's own page, which says how
-    /// the machine stands.
+    /// the machine stands. Its name is said at the row's right, as every
+    /// other part of the page says its value: a note is drawn on the
+    /// chosen row alone, so said there the row said nothing at rest.
     fn machine(&self) -> Vec<Value> {
         let words = self.words();
         let name = self.session().machine();
@@ -552,8 +573,7 @@ impl<'a> Page<'_, 'a> {
             "name": words.names.word("machine"),
             "depth": 0,
             "thing": format!("machine:{name}"),
-            "note": [{"said": name}],
-            "side": [],
+            "side": [{"said": name, "keep": 1}],
             "glyph": words.part_glyphs.word("machines"),
             "hue": "machine",
             "acts": [cells_place::step(&ready::named(&["machine", name])),

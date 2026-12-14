@@ -19,38 +19,40 @@
  * can't name, an answer from a node from before it said this, and no
  * answer at all.
  *
+ * A node that proved which of the person's own programs asked says
+ * that too (`surface`), and it is read by name: "launcher" and no
+ * other, since a word a node says of a program they don't drive by
+ * hand is no ask of theirs until it is named here. A start the
+ * answering node counted itself was relayed by no machine, so its
+ * `asked` names none: with a surface it is read as this machine's
+ * own word, and without one it stays nobody's; where the answer says
+ * a machine relayed the start, an ask that names none is nobody's
+ * too. A surface this reader doesn't know makes the ask nobody's,
+ * whatever machine is named beside it.
+ *
  * What `by` is worth: the counting node's reading of the process that
  * asked at its socket, and no more. An agent on that machine that runs
  * outside its fence and drops the marks a session carries is read as
  * the person. So this is the word of `from`, never proof, and what is
  * done on it says whose word it was.
  *
- * A second road, for a start a cell asked after its person typed for
- * it there: the node says which cell asked (`asked_of`: its address,
- * when, the hash of what the start was asked with, and how many of
- * the person's own windows were joined to that cell as it asked) and
- * what the cell said of the typed line (`typed`, lib/mesh/typed-
- * claim.ts). The two are taken together or not at all, and only where
- * the person was joined: a cell nobody was looking at has no line of
- * theirs to speak of. What that is worth is less again: the cell's
- * word about its own window, beside the node's word about who asked
- * and who was joined. A start taken this way says both.
- *
- * A third, for a start a session asked while the person was behind
- * it: the asking session says so (`behind`), and the node keeps
- * that beside the hold that asked. How many of the person's windows
- * were joined to that hold is not asked here: a session they are
- * behind works on for them after they have left it. It is worth
- * least: a session's word about itself, read from its own log. One
- * started on it says nothing of a start it asks
- * (lib/internal/session/person-behind.ts).
+ * A second road, for a start a session asked while the person was
+ * behind it: the node says which cell asked (`asked_of`: its address,
+ * when, and which machine read the hold), and the asking session says
+ * the person is behind it (`behind`), which the node keeps beside the
+ * hold that asked. How many of the person's windows were joined to
+ * that hold is not asked here: a session they are behind works on for
+ * them after they have left it. It is worth less: a session's word
+ * about itself, read from its own log. One started on it says nothing
+ * of a start it asks (lib/internal/session/person-behind.ts), and it
+ * is never read as the person's own ask: a cell's word that they
+ * typed a line makes no start theirs.
  */
 
 import { setTimeout as delay } from "node:timers/promises";
 import { isRecord } from "../internal/record.ts";
 import { askStarted } from "../internal/reload/laid.ts";
 import { isAddress } from "./address.ts";
-import { typedClaimIn } from "./typed-claim.ts";
 
 /** A start the person asked, as the session's node says it. */
 export interface PersonAsked {
@@ -60,27 +62,8 @@ export interface PersonAsked {
 	readonly words: string;
 	/** The machine whose node said the person asked. */
 	readonly from: string;
-	/**
-	 * Set where a cell asked the start and said the person typed for
-	 * it: whose word that is, and what it reaches.
-	 */
-	readonly typed?: TypedBy;
-}
-
-/**
- * A cell's word that the person typed a line in its window asking a
- * review of `changes`, kept by the node that counted the start it
- * then asked.
- */
-export interface TypedBy {
-	/** The cell that asked the start, as the counting node stamped it. */
-	readonly cell: string;
-	/** The typed line's hash, as the cell said it. */
-	readonly line: string;
-	/** When the cell says the line was typed, in milliseconds. */
-	readonly at: number;
-	/** The changes the cell's harness read out of that line. */
-	readonly changes: readonly string[];
+	/** Which of their own programs asked, where a node proved one. */
+	readonly surface?: string;
 }
 
 /**
@@ -124,48 +107,39 @@ export function personAskedIn(answer: unknown): PersonAsked | undefined {
 	const started = isRecord(done) ? done.StartedOwn : undefined;
 	if (!isRecord(started)) return undefined;
 	const { asked } = started;
-	if (!isRecord(asked) || asked.by !== "person") return typedBy(started);
-	const { at, words, from } = asked;
+	if (!isRecord(asked) || asked.by !== "person") return undefined;
+	const { at, words, from, surface } = asked;
 	if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) {
 		return undefined;
 	}
 	if (typeof words !== "string" || !HASH.test(words)) return undefined;
+	if (surface === undefined) {
+		if (typeof from !== "string" || !MACHINE.test(from)) return undefined;
+		return { at, words, from };
+	}
+	if (typeof surface !== "string" || !SURFACES.includes(surface)) {
+		return undefined;
+	}
+	if (from === undefined) {
+		// A relayed start's ask names its machine: one that names none
+		// is no word of this machine's own node.
+		if (started.relayed_from !== undefined) return undefined;
+		return { at, words, from: THIS_MACHINE, surface };
+	}
 	if (typeof from !== "string" || !MACHINE.test(from)) return undefined;
-	return { at, words, from };
+	return { at, words, from, surface };
 }
 
 /** What `from` says where the session's own node counted the start. */
 const THIS_MACHINE = "this machine";
 
 /**
- * The ask in a `StartedOwn` answer that says no ask of the person's
- * own: a cell's, for a line it says they typed, where the node says
- * they were joined to that cell. Nothing where either half is absent
- * or out of shape, or nobody was joined.
- */
-function typedBy(started: Record<string, unknown>): PersonAsked | undefined {
-	const hold = askingHold(started);
-	const claim = typedClaimIn(started.typed);
-	if (hold === undefined || claim === undefined) return undefined;
-	const { words, joined } = hold.of;
-	if (typeof words !== "string" || !HASH.test(words)) return undefined;
-	if (typeof joined !== "number" || !Number.isInteger(joined) || joined < 1) {
-		return undefined;
-	}
-	const { cell, at, from } = hold;
-	return { at, words, from, typed: { cell, ...claim } };
-}
-
-/**
  * The hold a start was asked from, as a `StartedOwn` answer says a
  * node read it (`asked_of`): the cell whose session asked, when the
- * start was counted and which machine's node read the hold, with
- * the rest of what it says. Nothing where one is absent or out of
- * shape.
+ * start was counted and which machine's node read the hold. Nothing
+ * where one is absent or out of shape.
  */
-function askingHold(
-	started: Record<string, unknown>,
-): (SaidBehind & { readonly of: Record<string, unknown> }) | undefined {
+function askingHold(started: Record<string, unknown>): SaidBehind | undefined {
 	const of = started.asked_of;
 	if (!isRecord(of)) return undefined;
 	const { address, at } = of;
@@ -180,7 +154,7 @@ function askingHold(
 	) {
 		return undefined;
 	}
-	return { cell: address, at, from, of };
+	return { cell: address, at, from };
 }
 
 /**
@@ -193,14 +167,18 @@ function saidBehindIn(answer: unknown): SaidBehind | undefined {
 	const done = isRecord(answer) ? answer.Ok : undefined;
 	const started = isRecord(done) ? done.StartedOwn : undefined;
 	if (!isRecord(started) || started.behind !== true) return undefined;
-	const hold = askingHold(started);
-	if (hold === undefined) return undefined;
-	const { cell, at, from } = hold;
-	return { cell, at, from };
+	return askingHold(started);
 }
 
 /** A hash as a node says one: 64 small hex letters. */
 const HASH = /^[0-9a-f]{64}$/u;
+
+/**
+ * The programs of the person's own a start may be asked from, by the
+ * word a node says of each: read by name, so a new word reads as
+ * theirs only once it is written here.
+ */
+const SURFACES: readonly string[] = ["launcher"];
 
 /** A machine's name, which is said back to the session: a name's shape alone. */
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;

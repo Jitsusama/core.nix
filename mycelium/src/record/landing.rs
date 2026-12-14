@@ -156,14 +156,21 @@ fn author<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error
 /// One of a post's words, refused where it is empty or past
 /// [`WORD_MOST`] letters.
 fn word<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    let word = String::deserialize(said)?;
-    if word.is_empty() || word.chars().count() > WORD_MOST {
-        return Err(de::Error::custom("a post's word is 1 to 64 letters"));
-    }
-    Ok(word)
+    bounded(String::deserialize(said)?)
 }
 
-/// A word a post may leave out, read as [`word`] where it is said.
+/// A word a post may leave out, held to [`word`]'s bound where it is
+/// said and none where it is said as null, as an author is.
 fn word_said<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
-    word(said).map(Some)
+    Option::<String>::deserialize(said)?
+        .map(bounded)
+        .transpose()
+}
+
+/// `word`, where it is 1 to [`WORD_MOST`] letters.
+fn bounded<E: de::Error>(word: String) -> Result<String, E> {
+    if word.is_empty() || word.chars().count() > WORD_MOST {
+        return Err(E::custom("a post's word is 1 to 64 letters"));
+    }
+    Ok(word)
 }

@@ -170,10 +170,11 @@ function watch(heeding: Heeding): Watches {
     get forage() {
       return forages.answered() ? forages.held : undefined;
     },
-    // A node that refuses its networks tells of none: an address naming one is then said to
-    // name none, where one not answered yet is waited for.
+    // A watch broken before its first answer is one the node dropped, is slow to answer or
+    // refused, and the page can't tell which: an address naming a network waits through all
+    // three, and is taken once the node says its networks.
     get network() {
-      return networks.answered() || networks.refused() ? networks.held : undefined;
+      return networks.answered() ? networks.held : undefined;
     },
   };
   document.addEventListener("visibilitychange", () => {

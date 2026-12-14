@@ -51,7 +51,7 @@ use serde_json::Value;
 use tokio::sync::Semaphore;
 
 use super::hyphae::{self, Hyphae};
-use crate::wire::{AskedBy, Document, Hypha, Kept, Open, View};
+use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Piece, View};
 use crate::{daemon, forage};
 
 mod asks;
@@ -60,6 +60,7 @@ mod folders;
 mod front;
 mod marked;
 mod open;
+mod pieces;
 mod shapes;
 
 use folders::{file_in, folder_in, root_at};
@@ -68,6 +69,7 @@ use front::lines_taken;
 use front::marked_home;
 pub(crate) use front::{OnDisk, kept_home, readme_says_home, text_says_home};
 pub(crate) use marked::{Mark, mark_here};
+use pieces::{At, MOST_WHOLE, Unsent};
 pub(in crate::node) use shapes::shape_of;
 
 #[cfg(test)]
@@ -190,13 +192,15 @@ impl Documents {
         quest: String,
         name: Option<String>,
     ) -> Result<Hypha, String> {
-        self.asked_for_one((asker, None), quest, name).await
+        self.asked_for_one((asker, None), quest, name, None).await
     }
 
     /// [`Self::asked`], where the asker is the end of a link that says
     /// `named` asked, whom the log names beside it
     /// ([`Self::told_named`]); an ask told to ask again is said of
-    /// the end alone.
+    /// the end alone. With `at`, the piece of the document that begins
+    /// there is asked for ([`pieces::sent`]), in a turn of its own as
+    /// any read is.
     ///
     /// # Errors
     ///
@@ -206,6 +210,7 @@ impl Documents {
         (asker, named): (String, Option<AskedBy>),
         quest: String,
         name: Option<String>,
+        at: Option<At>,
     ) -> Result<Hypha, String> {
         let what = asked_for(name.as_deref());
         let turn = Arc::clone(&self.reading).acquire_owned();
@@ -219,7 +224,7 @@ impl Documents {
         let (reader, by) = (Arc::clone(&self), asker.clone());
         let read = move || {
             let _turn = turn;
-            reader.answered((&by, named.as_ref()), &quest, name.as_deref())
+            reader.answered((&by, named.as_ref()), &quest, name.as_deref(), at.as_ref())
         };
         let reading = tokio::task::spawn_blocking(read);
         let Ok(read) = tokio::time::timeout(self.patience, reading).await else {
@@ -243,7 +248,25 @@ impl Documents {
     /// be read now.
     #[cfg(test)]
     pub(super) fn got(&self, asker: &str, quest: &str, name: &str) -> Result<Hypha, String> {
-        self.answered((asker, None), quest, Some(name))
+        self.answered((asker, None), quest, Some(name), None)
+    }
+
+    /// [`Self::got`] for the piece of the document that begins `begins`
+    /// bytes in, asked with `hash`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::got`], and when no piece is sent ([`Unsent`]).
+    #[cfg(test)]
+    pub(super) fn got_piece(
+        &self,
+        (quest, name): (&str, &str),
+        begins: u64,
+        hash: Option<&str>,
+    ) -> Result<Hypha, String> {
+        let hash = hash.map(str::to_owned);
+        let at = At { begins, hash };
+        self.answered(("tern", None), quest, Some(name), Some(&at))
     }
 
     /// The record of the quest `quest` alone, as `asker` asked for it,
@@ -255,18 +278,22 @@ impl Documents {
     /// read now.
     #[cfg(test)]
     pub(super) fn record(&self, asker: &str, quest: &str) -> Result<Hypha, String> {
-        self.answered((asker, None), quest, None)
+        self.answered((asker, None), quest, None, None)
     }
 
     /// [`Self::got`] where a document is named, else [`Self::record`],
-    /// the log naming beside `asker` whom a link's end says asked.
+    /// the log naming beside `asker` whom a link's end says asked;
+    /// with `at`, the piece of the document that begins there, which
+    /// the log says with where it began.
     fn answered(
         &self,
         (asker, named): (&str, Option<&AskedBy>),
         quest: &str,
         name: Option<&str>,
+        at: Option<&At>,
     ) -> Result<Hypha, String> {
-        let answered = self.read(quest, name);
+        let answered = self.read(quest, name, at);
+        let most = if at.is_some() { MOST_WHOLE } else { MOST_SENT };
         let (what, alone, name) = (asked_for(name), name.is_none(), name.unwrap_or_default());
         // What an asker names is said only once the node is known to
         // hold it: a quest as its index holds it, a document as its
@@ -290,9 +317,15 @@ impl Documents {
             Ok(Sent::Open(_, _)) => &format!("{quest}'s open view, which was sent"),
             Ok(Sent::Whole(_, _)) => &format!("{quest}'s {name}, which was sent"),
             Ok(Sent::Home(_)) => &format!("a document of {quest}, which keeps its documents home"),
-            Ok(Sent::Long(_)) => {
-                &format!("{quest}'s {name}, kept since it is past {MOST_SENT} bytes")
-            }
+            Err(Missing::Piece(why)) => &format!(
+                "{quest}'s {name}, of which no piece was sent: {}",
+                why.logged()
+            ),
+            Ok(Sent::Piece(_, piece)) => &format!(
+                "{quest}'s {name}, of which the piece from byte {} was sent",
+                piece.begins
+            ),
+            Ok(Sent::Long(_)) => &format!("{quest}'s {name}, kept since it is past {most} bytes"),
             Ok(Sent::Token(_, shape)) => &format!(
                 "{quest}'s {name}, kept since it holds something shaped like a token: {shape}"
             ),
@@ -304,7 +337,10 @@ impl Documents {
         }
         answered
             .map(Sent::answer)
-            .map_err(|missing| missing.said().to_owned())
+            .map_err(|missing| match &missing {
+                Missing::Piece(why) => format!("{}: {}", why.of(quest, name), missing.said()),
+                _ => missing.said().to_owned(),
+            })
     }
 
     /// Says `line` on the node's log unless it said the same within the
@@ -354,8 +390,9 @@ impl Documents {
 
     /// The quest `quest`'s record, with its document `name` where one
     /// is named, or what is missing. The store is looked at first, as
-    /// a get of the kind looks at it.
-    fn read(&self, quest: &str, name: Option<&str>) -> Result<Sent, Missing> {
+    /// a get of the kind looks at it. With `at`, the piece of the
+    /// document that begins there.
+    fn read(&self, quest: &str, name: Option<&str>, at: Option<&At>) -> Result<Sent, Missing> {
         let store = self.store.as_deref().ok_or(Missing::Quest)?;
         if !forage::is_quest_id(quest) {
             return Err(Missing::Quest);
@@ -366,7 +403,10 @@ impl Documents {
             .records()
             .remove(&daemon::key(hyphae::KIND, quest))
             .map(|record| record.value());
-        sent(store, record, quest, name)
+        match (name, at) {
+            (Some(name), Some(at)) => pieces::sent(store, record, quest, name, at),
+            _ => sent(store, record, quest, name),
+        }
     }
 }
 
@@ -394,7 +434,11 @@ enum Sent {
     Whole(Value, String),
     /// The quest keeps its documents home.
     Home(Value),
-    /// The document is past [`MOST_SENT`].
+    /// One piece of the document, as asked for; beside no record
+    /// where it is not the first.
+    Piece(Value, Piece),
+    /// The document is past [`MOST_SENT`], or past [`MOST_WHOLE`]
+    /// where a piece of it was asked for.
     Long(Value),
     /// The document holds something shaped like a token, and which
     /// shape, in the node's own words.
@@ -409,6 +453,7 @@ impl Sent {
             Self::Open(record, open) => (record, Some(Document::Open(open))),
             Self::Whole(record, text) => (record, Some(Document::Said(text))),
             Self::Home(record) => (record, Some(Document::Kept(Kept::Home))),
+            Self::Piece(record, piece) => (record, Some(Document::Piece(piece))),
             Self::Long(record) => (record, Some(Document::Kept(Kept::Long))),
             Self::Token(record, _) => (record, Some(Document::Kept(Kept::Token))),
         };
@@ -441,13 +486,7 @@ fn sent(
     if marked_home(readme)? {
         return Ok(Sent::Home(record));
     }
-    let names = |document: &Value| document["name"].as_str() == Some(name);
-    if !record["documents"]
-        .as_array()
-        .is_some_and(|documents| documents.iter().any(names))
-    {
-        return Err(Missing::Document);
-    }
+    named_in(&record, name)?;
     Ok(match text_of(&folder, name)? {
         Text::Said(text) => Sent::Whole(record, text),
         Text::Long => Sent::Long(record),
@@ -455,12 +494,24 @@ fn sent(
     })
 }
 
+/// That `record`, a quest's hypha, names the document `name`: only a
+/// document it names is ever opened.
+fn named_in(record: &Value, name: &str) -> Result<(), Missing> {
+    let is_it = |document: &Value| document["name"].as_str() == Some(name);
+    let listed = record["documents"].as_array();
+    if listed.is_some_and(|documents| documents.iter().any(is_it)) {
+        Ok(())
+    } else {
+        Err(Missing::Document)
+    }
+}
+
 /// What a document a quest's hypha names holds, read within the terms
 /// every document is sent on.
 enum Text {
     /// Its text, whole.
     Said(String),
-    /// It is past [`MOST_SENT`].
+    /// It is past the most that was read of it.
     Long,
     /// It holds something shaped like a token, and which shape.
     Token(&'static str),
@@ -471,6 +522,12 @@ enum Text {
 /// through a link, read to [`MOST_SENT`] at most, and kept where its
 /// name or its text holds something shaped like a token.
 fn text_of(folder: &fs::File, name: &str) -> Result<Text, Missing> {
+    text_within(folder, name, MOST_SENT)
+}
+
+/// [`text_of`], read to `most` bytes at the most: every term but the
+/// length is judged of the text whole, however long it may be.
+fn text_within(folder: &fs::File, name: &str, most: u64) -> Result<Text, Missing> {
     let (within, file) = name
         .rsplit_once('/')
         .map_or((None, name), |(within, file)| (Some(within), file));
@@ -483,8 +540,8 @@ fn text_of(folder: &fs::File, name: &str) -> Result<Text, Missing> {
     };
     let document = file_in(within, file)?.ok_or(Missing::Document)?;
     let mut bytes = Vec::new();
-    document.take(MOST_SENT + 1).read_to_end(&mut bytes)?;
-    if u64::try_from(bytes.len()).is_ok_and(|read| read > MOST_SENT) {
+    document.take(most + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).is_ok_and(|read| read > most) {
         return Ok(Text::Long);
     }
     // Text written two bytes a letter holds a byte of nothing between
@@ -544,6 +601,9 @@ enum Missing {
     Text,
     /// The store: it is there and can't be read now.
     Store(Errno),
+    /// The piece asked for: the document is there and no piece of it
+    /// is sent, and why.
+    Piece(Unsent),
 }
 
 impl Missing {
@@ -555,6 +615,8 @@ impl Missing {
             Self::Document => "the quest's hypha names no such document",
             Self::Text => "the document isn't text",
             Self::Store(_) => "the quest store can't be read now; ask again",
+            // Said after why, which names the document ([`Unsent::of`]).
+            Self::Piece(_) => crate::wire::FROM_ITS_START,
         }
     }
 }

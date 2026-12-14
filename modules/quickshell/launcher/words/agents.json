@@ -112,7 +112,13 @@
         "withdrawn": "session says withdrawn",
         "notWithdrawn": "session says not withdrawn: {why}",
         "notWithdrawnUnsaid": "session says not withdrawn, and not why",
-        "sessionEnded": "its session ended: dismiss the review on the change, which Return opens"
+        "sessionEnded": "its session ended: dismiss the review on the change, which Return opens",
+        "postedOwn": "your own change",
+        "postedList": "the change being yours, or its author on your posting list",
+        "postedLine": "a line in its log taken as yours",
+        "postedStart": "its start, which its node says you asked for",
+        "postedWord": "words it heard from you that its log doesn't hold",
+        "postedUnknown": "{word}, which this launcher has no words for"
       },
       "tells": {
         "holding": "What sessions landed in the past 30 days, newest first."
@@ -973,6 +979,16 @@
       "id": "agents:approval-not-withdrawn",
       "in": "agents",
       "name": "Session Says Not Withdrawn"
+    },
+    {
+      "id": "agents:posted-on",
+      "in": "agents",
+      "name": "Session Says It Went On"
+    },
+    {
+      "id": "agents:posted-count",
+      "in": "agents",
+      "name": "Posts"
     },
     {
       "id": "agents:wants",

@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime};
 
 use ready_rows::kept::Kept;
 use ready_rows::numbers::Numbers;
@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use crate::drawers;
 use crate::model::HomeNetwork;
 use crate::net;
+use crate::net::heard::{Flip, NOTHING_HEARD, Net, Read, Standing, flip, heard, stood};
 use crate::place;
 use crate::rows::{self, Words};
 
@@ -78,22 +79,17 @@ pub struct Mapped {
     pub record: PathBuf,
 }
 
-/// What net's record said, as of when it was written, and whether it was
-/// older than `net::STALE_AFTER` when heard; none written while there's
-/// no record.
+/// What net's record said, as of when it was written; how old it was
+/// when first seen, and when that was on the clock that stops while the
+/// machine sleeps; how it stood when heard, and why it couldn't be read
+/// if it couldn't. None written while there's no record.
 struct Heard {
     written: Option<SystemTime>,
-    old: bool,
+    aged: u64,
+    seen: Instant,
+    standing: Standing,
+    unread: Option<String>,
     net: Net,
-}
-
-/// What the rows draw of net's record: the worst it finds, which the map
-/// says, and what it tells of the devices it reads over their own
-/// interfaces. Nothing while net doesn't run or there's no map.
-#[derive(Debug, Clone, Default, PartialEq)]
-struct Net {
-    worst: Option<String>,
-    devices: net::Said,
 }
 
 /// Every vocabulary asked for, where they may be read from, the map of
@@ -155,7 +151,7 @@ impl Vocabularies {
             made: Made::new(),
             made_with: Net::default(),
         };
-        self.hear();
+        self.look();
         vocabulary.make(network, self.map_now().as_ref(), self.net());
         self.held.insert(said.clone(), vocabulary);
         Ok(said)
@@ -169,19 +165,10 @@ impl Vocabularies {
     /// Makes every vocabulary's rows again from the network, answering
     /// with what each held before.
     pub fn make(&mut self, network: &HomeNetwork) -> HashMap<Said, Made> {
-        self.hear();
+        self.look();
         // Heard once for every vocabulary, so each says the same.
-        let map = self.map.as_ref().map(|map| rows::Map {
-            page: &map.page,
-            worst: self
-                .heard
-                .as_ref()
-                .and_then(|heard| heard.net.worst.as_deref()),
-        });
-        let net = self
-            .heard
-            .as_ref()
-            .map_or(&NOTHING_HEARD, |heard| &heard.net);
+        let net = net_of(self.heard.as_ref());
+        let map = map_of(self.map.as_ref(), net);
         self.held
             .iter_mut()
             .map(|(said, vocabulary)| {
@@ -221,7 +208,7 @@ impl Vocabularies {
     /// hears too, and may hear a worst net has since dropped. With no map
     /// nothing is heard and every vocabulary was made with nothing.
     pub fn net_moved(&mut self) -> bool {
-        self.hear();
+        self.look();
         let now = self.net();
         self.held
             .values()
@@ -230,85 +217,137 @@ impl Vocabularies {
 
     /// What net was last heard to say, or nothing.
     fn net(&self) -> &Net {
-        self.heard
-            .as_ref()
-            .map_or(&NOTHING_HEARD, |heard| &heard.net)
+        net_of(self.heard.as_ref())
     }
 
-    /// Hears net's record again, if it's been written since it was last
-    /// heard, or has grown old since, so a record net stopped writing
-    /// stops saying its devices answer. Its time is taken before it's
-    /// read, so a write between the two is heard on the next look rather
-    /// than missed.
-    fn hear(&mut self) {
-        let Some(map) = &self.map else { return };
+    /// Hears net's record now, saying in the journal how it came to stand
+    /// otherwise.
+    fn look(&mut self) {
+        for said in self.hear(SystemTime::now(), Instant::now()) {
+            eprintln!("{said}");
+        }
+    }
+
+    /// Hears net's record again at `now`, with `awake` this moment on the
+    /// clock that stops in a suspend, if it's been written since it was
+    /// last heard, or has stood unwritten past `net::STALE_AFTER` since,
+    /// so a record net stopped writing stops saying its devices answer.
+    /// Its time is taken before it's read, so a write between the two is
+    /// heard on the next look rather than missed. Answers with what the
+    /// journal says of it: once each way it comes to stand otherwise, so a
+    /// net that stopped is found there beside the time its rows went
+    /// quiet, and why it can't be read once while that reason holds, so a
+    /// later net writing each minute says it once, not each write.
+    fn hear(&mut self, now: SystemTime, awake: Instant) -> Vec<String> {
+        let Some(map) = &self.map else {
+            return Vec::new();
+        };
         let written = std::fs::metadata(&map.record)
             .and_then(|record| record.modified())
             .ok();
-        let now = SystemTime::now();
-        let old = written.is_some_and(|at| {
-            now.duration_since(at)
-                .is_ok_and(|age| age.as_secs() > net::STALE_AFTER)
-        });
-        if self
+        let (aged, seen) = match &self.heard {
+            Some(heard) if heard.written == written => (heard.aged, heard.seen),
+            // A record seen to change was written since the last look.
+            Some(_) => (0, awake),
+            // One found at the daemon's start is aged by the wall clock,
+            // which counts any suspend since it was written: a runtime
+            // folder outlives one, so this may call a live net's record
+            // old until its next write, within the minute.
+            None => (
+                written
+                    .and_then(|at| now.duration_since(at).ok())
+                    .map_or(0, |age| age.as_secs()),
+                awake,
+            ),
+        };
+        let unwritten = stood(aged, seen, awake);
+        let was = self.heard.as_ref().map(|before| before.standing);
+        let old = written.is_some() && unwritten > net::STALE_AFTER;
+        let mut lost = written.is_none()
+            && self
+                .heard
+                .as_ref()
+                .is_some_and(|before| before.written.is_some() || before.standing.lost);
+        // The same write standing as it did is heard as it was.
+        let same = self
             .heard
             .as_ref()
-            .is_some_and(|heard| heard.written == written && heard.old == old)
-        {
-            return;
+            .filter(|before| before.written == written);
+        if same.is_some_and(|before| before.standing.old == old && before.standing.lost == lost) {
+            return Vec::new();
         }
-        let now = now
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
+        let (net, read) = heard(&map.record, old || lost, written.is_some());
+        // One gone between this look's glance and its read is gone, so
+        // the standing says what the map draws.
+        lost |= written.is_some() && read == Read::Absent;
+        let unread = match read {
+            Read::Unread(why) => Some(why),
+            Read::Whole | Read::Absent => None,
+        };
+        let standing = Standing {
+            old,
+            lost,
+            unread: unread.is_some(),
+        };
+        // Why it can't be read is said once while that reason holds.
+        let said_before = self
+            .heard
+            .as_ref()
+            .and_then(|before| before.unread.as_ref());
+        let why = unread.clone().filter(|why| said_before != Some(why));
+        let record = map.record.display();
+        let mut said: Vec<String> = flip(was.unwrap_or_default(), standing)
+            .map(|flip| match flip {
+                // The first look's age is by the wall clock, so it's said
+                // as found, not as how long net has been stopped.
+                Flip::Old if was.is_none() => format!(
+                    "eero: net's record at {record} was {unwritten} s old by the wall clock \
+                     at the start, so it's quiet until net writes it"
+                ),
+                Flip::Old => format!(
+                    "eero: net's record at {record} stood unwritten {unwritten} s, so it's \
+                     quiet; net may have stopped or can't write it, which its journal says"
+                ),
+                Flip::Gone => format!(
+                    "eero: net's record at {record} is gone, so it's quiet until net writes it"
+                ),
+                Flip::Back => format!("eero: net's record at {record} is written again"),
+            })
+            .into_iter()
+            .collect();
+        said.extend(why.map(|why| {
+            format!("eero: net's record at {record} can't be read, so it's quiet: {why}")
+        }));
         self.heard = Some(Heard {
             written,
-            old,
-            net: heard(&map.record, now),
+            aged,
+            seen,
+            standing,
+            unread,
+            net,
         });
+        said
     }
 
     /// The map's page, with the worst net was last heard to find.
     fn map_now(&self) -> Option<rows::Map<'_>> {
-        self.map.as_ref().map(|map| rows::Map {
-            page: &map.page,
-            worst: self.net().worst.as_deref(),
-        })
+        map_of(self.map.as_ref(), self.net())
     }
 }
 
-/// What's drawn while net is heard saying nothing.
-static NOTHING_HEARD: Net = Net {
-    worst: None,
-    devices: net::Said::NOTHING,
-};
-
-/// What net's record at `record` says at `now`, read once for both the
-/// worst and the devices; nothing while there's no record to read, since
-/// net may not run here.
-fn heard(record: &Path, now: u64) -> Net {
-    let Some(record) = std::fs::read_to_string(record)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-    else {
-        return Net::default();
-    };
-    Net {
-        worst: worst(&record),
-        devices: net::Said::read_at(&record, now),
-    }
+/// What `heard` says of net, or nothing while it's not been heard.
+fn net_of(heard: Option<&Heard>) -> &Net {
+    heard.map_or(&NOTHING_HEARD, |heard| &heard.net)
 }
 
-/// The worst of what net finds worth a look in its record, in net's
-/// words: the first of its concerns, which net lists worst first, but
-/// the internet's ceilings, which are the line's speed rather than a
-/// fault (net's own view says them apart). None while there's none.
-fn worst(record: &Value) -> Option<String> {
-    record["concerns"]
-        .as_array()?
-        .iter()
-        .find(|concern| concern["kind"] != "ceiling")?["says"]
-        .as_str()
-        .map(str::to_owned)
+/// The map's page, if there's one, with the worst `net` finds and whether
+/// it's quiet, the one way every row of the map is drawn.
+fn map_of<'a>(map: Option<&'a Mapped>, net: &'a Net) -> Option<rows::Map<'a>> {
+    map.map(|map| rows::Map {
+        page: &map.page,
+        worst: net.worst.as_deref(),
+        quiet: net.quiet,
+    })
 }
 
 /// A file in the store, read whole as JSON.
@@ -379,6 +418,8 @@ pub fn error(id: &Value, code: &str, message: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     /// net's record as it would be written, at a path of the test's own.
@@ -386,8 +427,8 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("eero-served-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("the test's folder is made");
         let path = folder.join(format!("{name}.json"));
-        std::fs::write(&path, json!({"concerns": concerns}).to_string())
-            .expect("the record is written");
+        let whole = json!({"schema": "net.network/1", "concerns": concerns});
+        std::fs::write(&path, whole.to_string()).expect("the record is written");
         path
     }
 
@@ -402,7 +443,7 @@ mod tests {
             ]),
         );
         assert_eq!(
-            heard(&path, 0).worst.as_deref(),
+            heard(&path, false, true).0.worst.as_deref(),
             Some("The modem's downstream channel 16 has lost 878"),
             "a ceiling is the line's speed, not a fault, as net's own view says it apart"
         );
@@ -415,14 +456,315 @@ mod tests {
             &json!([{"kind": "ceiling", "says": "The internet is the narrowest point up"}]),
         );
         assert_eq!(
-            heard(&path, 0).worst,
+            heard(&path, false, true).0.worst,
             None,
             "the line's speed alone is nothing to look at"
         );
         assert_eq!(
-            heard(Path::new("/nonexistent/net/network.json"), 0),
-            Net::default(),
+            heard(Path::new("/nonexistent/net/network.json"), false, false),
+            (Net::default(), Read::Absent),
             "with net not running, the map says what it is"
+        );
+    }
+
+    /// When the stale records below were written by the wall clock.
+    const WRITTEN: u64 = 1_800_000_000;
+
+    /// `seconds` past `WRITTEN` by the wall clock.
+    fn wall(seconds: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(WRITTEN + seconds)
+    }
+
+    /// net's record of a TV showing Netflix and a worst concern, at a path
+    /// of the test's own, its time `seconds` past `WRITTEN`.
+    fn written(name: &str, seconds: u64) -> PathBuf {
+        let path = record(
+            name,
+            &json!([{"kind": "lost", "says": "The modem has lost 878"}]),
+        );
+        let text = std::fs::read_to_string(&path).expect("the record reads");
+        let mut whole: Value = serde_json::from_str(&text).expect("the record is JSON");
+        whole["devices"] = json!([
+            {"name": "Den TV", "macs": ["02:00:00:00:a0:02"], "television": {
+                "power": "on", "answering": true,
+                "app": {"id": "3201907018807", "name": "Netflix"},
+            }},
+        ]);
+        std::fs::write(&path, whole.to_string()).expect("the record is written");
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(wall(seconds)))
+            .expect("the record's time is set");
+        path
+    }
+
+    /// Vocabularies hearing net's record at `record`.
+    fn hearing(record: PathBuf) -> Vocabularies {
+        Vocabularies::within(PathBuf::from(STORE)).mapped(Some(Mapped {
+            page: "http://map.home.arpa/".to_owned(),
+            record,
+        }))
+    }
+
+    /// What the TV is heard showing, and the worst heard, as the rows
+    /// would draw them now.
+    fn drawn(vocabularies: &Vocabularies) -> (Option<String>, Option<String>) {
+        let net = vocabularies.net();
+        (
+            net.devices
+                .of("02:00:00:00:a0:02")
+                .and_then(|device| device.television.as_ref())
+                .and_then(net::Television::showing)
+                .map(str::to_owned),
+            net.worst.clone(),
+        )
+    }
+
+    fn fresh() -> (Option<String>, Option<String>) {
+        (
+            Some("Netflix".to_owned()),
+            Some("The modem has lost 878".to_owned()),
+        )
+    }
+
+    #[test]
+    fn a_record_ages_by_the_wall_clock_when_first_seen_then_only_while_awake() {
+        let mut vocabularies = hearing(written("aged", 0));
+        let started = Instant::now();
+        vocabularies.hear(wall(170), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record 170 s old was stale"
+        );
+        // A night asleep moves the wall clock eight hours and the awake
+        // one ten seconds, which leaves it at the bound, not past it.
+        vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(10));
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a night's sleep aged a record net hadn't yet had the time to renew"
+        );
+        vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(11));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a record net stopped writing still says its TV and its worst"
+        );
+        assert!(
+            vocabularies.map_now().is_some_and(|map| map.quiet),
+            "a net that stopped reads on the map as one finding nothing wrong"
+        );
+    }
+
+    #[test]
+    fn a_record_dated_ahead_of_the_wall_clock_ages_from_its_first_look() {
+        let mut vocabularies = hearing(written("ahead", 500));
+        let started = Instant::now();
+        vocabularies.hear(wall(0), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record from ahead was stale"
+        );
+        vocabularies.hear(wall(0), started + Duration::from_secs(net::STALE_AFTER + 1));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a record from ahead never aged"
+        );
+    }
+
+    #[test]
+    fn a_wall_clock_stepped_back_leaves_a_record_aging_while_awake() {
+        let mut vocabularies = hearing(written("stepped", 0));
+        let started = Instant::now();
+        vocabularies.hear(wall(100), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record 100 s old was stale"
+        );
+        // The wall clock stepped back to the record's own time; 81 s awake
+        // still takes it past the bound from the 100 it was first seen at.
+        vocabularies.hear(wall(0), started + Duration::from_secs(81));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a step back in the wall clock made an old record young"
+        );
+    }
+
+    #[test]
+    fn a_record_that_appears_after_the_first_look_is_heard_fresh() {
+        let path = std::env::temp_dir()
+            .join(format!("eero-served-{}", std::process::id()))
+            .join("late.json");
+        // Gone already is as wanted: the first look must find none.
+        let _ = std::fs::remove_file(&path);
+        let mut vocabularies = hearing(path);
+        let started = Instant::now();
+        vocabularies.hear(wall(0), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "no record said something"
+        );
+        assert!(
+            vocabularies.map_now().is_some_and(|map| !map.quiet),
+            "a net with no record yet was said quiet"
+        );
+        // Looked at again, past the bound, a record never there is no net
+        // still, not a net gone quiet.
+        let again = vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(400));
+        assert!(
+            again.is_empty() && vocabularies.map_now().is_some_and(|map| !map.quiet),
+            "a machine where net never wrote went quiet at a later look: {again:?}"
+        );
+        // Written since the daemon looked, whatever its time says.
+        written("late", 0);
+        vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(405));
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record that appeared since the first look was aged by the wall clock"
+        );
+    }
+
+    #[test]
+    fn a_record_already_old_when_first_seen_says_nothing_answering() {
+        let mut vocabularies = hearing(written("old", 0));
+        let said = vocabularies.hear(wall(net::STALE_AFTER + 1), Instant::now());
+        assert!(
+            said.iter()
+                .any(|line| line.contains("181 s old by the wall clock at the start")),
+            "a record found old at the start was said as how long net stopped: {said:?}"
+        );
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a record found past the bound at the start was taken as now"
+        );
+    }
+
+    #[test]
+    fn a_record_written_anew_is_heard_fresh_whatever_its_time_says() {
+        let path = written("anew", 0);
+        let mut vocabularies = hearing(path.clone());
+        let started = Instant::now();
+        vocabularies.hear(wall(400), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a stale record was fresh"
+        );
+        // Written since the last look, by a clock that says otherwise.
+        written("anew", 10);
+        let rewritten = started + Duration::from_secs(5);
+        vocabularies.hear(wall(400), rewritten);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record net wrote since the last look was taken as stale"
+        );
+        assert!(
+            vocabularies.map_now().is_some_and(|map| !map.quiet),
+            "a net written again still reads as quiet"
+        );
+        // Its age starts again at the write, not at the first look: the
+        // bound is reached 180 s after the write, and passed a second on.
+        let bound = Duration::from_secs(net::STALE_AFTER);
+        vocabularies.hear(wall(400), rewritten + bound);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a rewritten record aged from the first look rather than its write"
+        );
+        vocabularies.hear(wall(400), rewritten + bound + Duration::from_secs(1));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a record rewritten once, then left, never went stale"
+        );
+    }
+
+    /// The first two words after the record's path of each line a look
+    /// `awake` seconds on tells the journal, with why where a line says
+    /// it, the lines joined by "; "; and whether the map is then quiet.
+    fn told(vocabularies: &mut Vocabularies, started: Instant, awake: u64) -> (String, bool) {
+        let said = vocabularies.hear(wall(0), started + Duration::from_secs(awake));
+        let lines: Vec<String> = said
+            .iter()
+            .map(|line| {
+                let after = line.split(".json ").nth(1).unwrap_or(line);
+                let words: Vec<&str> = after.split([' ', ',']).take(2).collect();
+                let why = after
+                    .split("quiet: ")
+                    .nth(1)
+                    .and_then(|why| why.split(':').next());
+                words.into_iter().chain(why).collect::<Vec<_>>().join(" ")
+            })
+            .collect();
+        let quiet = vocabularies.map_now().is_some_and(|map| map.quiet);
+        (lines.join("; "), quiet)
+    }
+
+    #[test]
+    fn the_journal_is_told_once_each_way_net_comes_to_stand() {
+        let path = written("journal", 0);
+        let mut ears = hearing(path.clone());
+        let started = Instant::now();
+        let mut look = |awake| told(&mut ears, started, awake);
+        // Fresh at the first look, then old, and old still a look on.
+        let mut looks = vec![look(0), look(181), look(200)];
+        written("journal", 10);
+        looks.extend([look(205), look(386)]);
+        std::fs::remove_file(&path).expect("the record goes");
+        looks.extend([look(390), look(400)]);
+        written("journal", 20);
+        looks.push(look(401));
+        // An ordinary write says nothing; one torn says why, and a good
+        // one before it goes old is heard again.
+        written("journal", 30);
+        looks.push(look(402));
+        std::fs::write(&path, "{").expect("a torn record is written");
+        looks.push(look(403));
+        written("journal", 35);
+        looks.push(look(404));
+        // Torn again, it says why again; torn the same way at its next
+        // write, it says nothing more, and as it goes old only that.
+        std::fs::write(&path, "{").expect("a torn record is written");
+        looks.push(look(405));
+        std::fs::write(&path, "{").expect("a torn record is written again");
+        let torn = std::fs::File::options().write(true).open(&path);
+        torn.and_then(|file| file.set_modified(wall(36)))
+            .expect("the torn record's time is set");
+        looks.extend([look(406), look(587)]);
+        written("journal", 40);
+        looks.push(look(590));
+        let quiet = |says: &str| (says.to_owned(), true);
+        let clear = |says: &str| (says.to_owned(), false);
+        assert_eq!(
+            looks,
+            [
+                clear(""),
+                quiet("stood unwritten"),
+                quiet(""),
+                clear("is written"),
+                quiet("stood unwritten"),
+                quiet("is gone"),
+                quiet(""),
+                clear("is written"),
+                clear(""),
+                quiet("can't be it isn't JSON"),
+                clear("is written"),
+                quiet("can't be it isn't JSON"),
+                quiet(""),
+                quiet("stood unwritten"),
+                clear("is written"),
+            ],
+            "each way net came to stand wasn't said once, or the map didn't follow"
         );
     }
 }

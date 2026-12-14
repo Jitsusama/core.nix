@@ -97,7 +97,7 @@ fn pair() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,
-        "the code isn't its own, or it's paired with an Apple home",
+        "the code isn't its own, it's paired elsewhere, or it takes no more tries",
     )
     .exit(
         Exit::Unavailable,
@@ -105,7 +105,7 @@ fn pair() -> Help {
     )
     .exit(
         Exit::TryAgain,
-        "it broke off, or waits after too many tries",
+        "it broke off, put the ask off, or its advert came short",
     )
     .exit(Exit::Failed, "the pairing couldn't be kept")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
@@ -117,7 +117,10 @@ fn forget() -> Help {
         "forget",
         "unpair a HomeKit accessory, each side forgetting the other",
     )
-    .argument("[here]", "forget it here alone, where it can't be reached")
+    .argument(
+        "[here]",
+        "forget it here alone, where it can't be reached or keeps on missing",
+    )
     .example(
         "net devices Hall forget",
         "the thermostat forgets this machine and takes a new pairing",
@@ -136,10 +139,13 @@ fn forget() -> Help {
         Exit::Unavailable,
         "it can't be reached, so its pairing is kept, or there's no record yet",
     )
-    .exit(Exit::TryAgain, "it broke off, so its pairing is kept")
+    .exit(
+        Exit::TryAgain,
+        "it broke off or put the ask off, so its pairing is kept",
+    )
     .exit(
         Exit::Refused,
-        "what answered isn't it, or it refused, so its pairing is kept",
+        "it refused, takes no more tries, or isn't it; its pairing is kept",
     )
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
@@ -178,13 +184,13 @@ fn thermostat() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,
-        "it refused the change, or no longer knows this machine",
+        "it refused, takes no more tries, or no longer knows this machine",
     )
     .exit(
         Exit::Unavailable,
         "it didn't answer, or there's no record yet",
     )
-    .exit(Exit::TryAgain, "it broke off")
+    .exit(Exit::TryAgain, "it broke off, or put the ask off")
     .exit(Exit::Failed, "the pairing couldn't be opened")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }

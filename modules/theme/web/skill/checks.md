@@ -24,8 +24,9 @@ through axe-core and its own console.
    as `browser_do`'s eval expression, or paste it into the console. It
    answers nothing, and leaves on the page what seven of the probes below
    ask about words kept for a screen reader, and the Escape `gate.js` and
-   `help.js` press on a Keys list; a probe run without it stops on
-   `forEarsOnly` of undefined, and `help.js` says so before it presses
+   `help.js` press on a Keys list, which takes each layer up as this ran
+   as shown before that list; a probe run without it stops on
+   `forEarsOnly` of undefined, and those two say so before they press
    anything. A script that runs a probe sends the two
    as one text, `seen.js`, a semicolon, then the probe. Then run `gate.js`
    the same way. It answers with what the page lacks or gets

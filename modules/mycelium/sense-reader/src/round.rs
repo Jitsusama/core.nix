@@ -53,7 +53,7 @@ const MYCELIUM_SAYS: &str = "mycelium: ";
 const NO_NODE: &str = "no node answers at ";
 
 /// How its why opens where a node was reached, before that node's
-/// socket and one of [`GAVE_NONE`], as `wanted` and `wanted_roomed`
+/// socket and one of [`GAVE_NONE`], as `wanted` and `wanted_on_worker`
 /// say them in mycelium's src/sense/wanted.rs.
 const THE_NODE: &str = "the node at ";
 

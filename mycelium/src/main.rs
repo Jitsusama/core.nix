@@ -3454,7 +3454,7 @@ struct ReceptorWants {
 fn receptor_wants(socket: &Path, worker: Option<&Path>, source: &str) -> io::Result<()> {
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
     let units = match worker {
-        Some(worker) => mycelium::sense::wanted_roomed(worker, source, SWARM_WITHIN)?,
+        Some(worker) => mycelium::sense::wanted_on_worker(worker, source, SWARM_WITHIN)?,
         None => mycelium::sense::wanted(socket, source, SWARM_WITHIN)?,
     };
     let mut lines = Vec::new();
@@ -4278,7 +4278,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 Tree::Held(id) => Some(id.as_str()),
                 _ => None,
             };
-            return held_roomed(worker, &realm, only).map(|()| ExitCode::SUCCESS);
+            return held_on_worker(worker, &realm, only).map(|()| ExitCode::SUCCESS);
         }
         if let (Tree::Holds | Tree::Held(_), Some(why)) =
             (&asked, own_hold_unasked(named.is_some(), held))
@@ -7816,14 +7816,14 @@ fn cells_read<'a>(
     worker: Option<&'a Path>,
     realm: &str,
 ) -> io::Result<(mycelium::networks::Mycelium, Option<&'a Path>)> {
-    use mycelium::networks::{Reach, read, read_asked, read_roomed};
+    use mycelium::networks::{Reach, read, read_asked, read_on_worker};
     let Some(worker) = worker else {
         return Ok((read_asked(socket, realm, SWARM_WITHIN)?, Some(socket)));
     };
     // This machine's first: every hold may read them, and their answer
     // names the node's realm, so cells of another realm are refused
     // before any are drawn under this one's name.
-    let (here, reach) = read_roomed(worker, realm, SWARM_WITHIN)?;
+    let (here, reach) = read_on_worker(worker, realm, SWARM_WITHIN)?;
     match reach {
         Reach::Realm => Ok((read(worker, realm, SWARM_WITHIN)?, Some(worker))),
         Reach::Here(why) => {
@@ -8614,6 +8614,7 @@ fn sprout(
         quest: asked.quest,
         unattended: asked.unattended.into(),
         once: None,
+        surface: None,
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -8868,8 +8869,7 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
 /// with none too, and goes to the node as it was said: only that it
 /// is asked so is said here, and the repository is answered, as a
 /// place says what its checkout fetches from, for what is said where
-/// the node refuses it ([`refused_by`]). Any other sprout answers
-/// none.
+/// the node refuses it ([`refused_by`]). Any other sprout answers none.
 fn with_none(
     asked: &mut Sprout,
     judged: &mycelium::sprout::Sprouted,
@@ -11585,7 +11585,7 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
 
 /// What `mycelium holds` says, ahead of why, where the hold a process
 /// runs in wasn't read of its node: a worker machine's node gave none
-/// ([`held_roomed`]), or the process is named a worker socket that
+/// ([`held_on_worker`]), or the process is named a worker socket that
 /// wasn't asked ([`own_hold_unasked`]). A hang-up notice repeats these
 /// words to the reader it sends to this command, so they are written
 /// here alone.
@@ -11601,7 +11601,7 @@ const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its no
 /// held that has ended says how it ended, as anywhere ([`not_held`]):
 /// only one of which nothing is kept here is said to be another's to
 /// read.
-fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
+fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
     let dir = place::held(realm);
     let own = own_held(worker)
         .inspect_err(|why| tell!("{HOLD_UNREAD}: {why}"))
@@ -11632,7 +11632,7 @@ fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()>
 /// worker socket and told no hold of its own ([`hold::HELD_SAID`]):
 /// a notice sends such a reader to the first record printed for its
 /// hold, which may then be another's, so it is told in the words
-/// [`held_roomed`] says where its node answers none. A socket was
+/// [`held_on_worker`] says where its node answers none. A socket was
 /// named to ask where `socket_named`; the process is held in the
 /// realm asked where `held`, and then a socket stands where that
 /// realm's node serves. None for any other process.

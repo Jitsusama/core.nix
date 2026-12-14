@@ -505,7 +505,7 @@
       "here": false,
       "machine": "heron",
       "attach": ["ssh", "heron"],
-      "started_by": "joel",
+      "asked_by": "person",
       "mission": {
         "purpose": "Print the year's tide tables for the harbour."
       },
@@ -707,7 +707,14 @@
           "status": "active"
         },
         "worksOn": "Skiff Repairs: repairs the skiff's hull",
-        "groups": ["#repo/charts"]
+        "groups": ["#repo/charts"],
+        "trees": [
+          {
+            "repo": "github:joel/charts",
+            "branch": "skiff-hull",
+            "key": "charts-skiff-hull"
+          }
+        ]
       }
     },
     "s-kelp01": {

@@ -50,12 +50,13 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
 | `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
+| `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
@@ -701,7 +702,8 @@ to 100, a review's `verdict` where it gave one, `comment`,
 `request-changes` or `approve`, what lets its session post `on` its
 person's behalf, `line`, `start` or `list`, and how many `posts` it
 stands for, a whole number to 4294967295, the three words each kept
-as said where it is 1 to 64 characters, known here or not; any it
+as said where it is 1 to 64 characters, known here or not, and an
+`author` or a `verdict` said as null read as one not said; any it
 can't read, one whose `approval` or `posted` it can't read among
 them, is left out), what its plan is `doing` (its `plan` by id, the
 `item` it works
@@ -2832,6 +2834,18 @@ a lent machine that doesn't say so is refused (Carrying a Quest); a
 build before the word reads none and says none, and one of the
 person's own machines needs none. Said in any shape but `true`, it
 is read as not said, with all else the machine declares.
+Where given, `proves_surfaces` says what this machine's node proves
+a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
+"background.slice/agents.service", "program":
+"/etc/profiles/per-user/wren/bin/agents"}`. `unit` is the unit the
+one program whose word of a surface is taken runs in, as the path
+below the person's service manager, whole. `program` is that
+program, a whole path, which may be a link only the system writes:
+the node reads where it leads at each proof, so a switch that moves
+the program moves nothing declared. Said in any other shape, with a
+unit that is empty or opens with a slash, or with a program that is
+no whole path, it declares none and spoils nothing else; a build
+from before the word reads none and says none.
 Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what
@@ -4927,7 +4941,8 @@ left out of every other line, so one an older node wrote, or wrote
 again, says none, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
-with how the asking hold stood, and of no other start (see
+with how the asking hold stood, or for the person by a surface it
+proved, with that surface, and of no other start (see
 `"Start"`), `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
@@ -5311,6 +5326,24 @@ to it, so between a newer node and an older one a start begins as it did
 and no session is told who asked. A session reads it by `StartedOwn`
 (The Worker Socket).
 
+Of the person's sprout whose surface that node proved (`"Sprout"`'s
+`surface`, below), `asked` says `"surface": WORD` beside its three
+keys: the one word the sprout said, 1 to 32 lowercase letters, such
+as `"launcher"`. It is that node's own proof, never an asker's word,
+and is worth what the proof is, a fence against habit and mistakes
+and no boundary. No node says it of a cell's ask, of a plain start
+or of a sprout whose word it dropped. A node keeps it only inside an
+`asked` it otherwise keeps, of the person's ask and in that shape:
+said of a cell's ask, in any other shape or twice, that key is left
+out and the `asked` stands without it. The node that counts such a
+sprout keeps on
+its own line the `asked` it said, which it keeps of no other start
+it counts for the person, so the session that start begins reads
+there who asked and by which surface (`StartedOwn`, The Worker
+Socket). A node from before the key passes over it inside an `asked`
+it otherwise keeps, so a session there is told who asked and no
+surface.
+
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
 as a sprout says it (`"Sprout"`). The node takes the word off the
@@ -5483,7 +5516,8 @@ costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A worker machine keeps them on its line by the very rule it
 keeps `asked` by, and a node that counts such a sprout, at either
 socket, keeps on its line the `asked` it said where that says how the
-hold stood, which it keeps of no other start it counts itself.
+hold stood, which it keeps of no other start it counts itself but
+the person's sprout whose surface it proved, above.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
@@ -6412,7 +6446,63 @@ N` and nothing is begun. A node from before `once` at this socket
 refuses a sprout that says it, as any field it doesn't know, and
 begins nothing; no command sends this socket a name until every
 node reads one, and `mycelium sprout --once` asked of it is refused
-by the command itself. The person's sprout
+by the command itself.
+`surface` is which of the person's surfaces asks, as its asker says
+it: one word of 1 to 32 lowercase letters, such as `"launcher"`. The
+node keeps the word only of an asker it proves to be the program its
+machine declares as proving its surfaces (`proves_surfaces`, above).
+That asker is the person's by every mark the node reads of who asks;
+the kernel's control group of the process at its connection ends,
+below the person's service manager, in the unit declared, whole; the
+kernel names as that process's program the file the declared path
+leads to, read at each proof; and the process is still the one that
+connected. That program answers for each surface that asks through
+it, and the node proves it alone. The log says one line of each
+sprout that says a surface, once who asks is judged, whether the
+sprout then starts or is refused: `a sprout is asked by the surface
+launcher: its asker runs in the unit background.slice/agents.service
+as the program this machine declares as proving its surfaces`, or `a
+sprout says the surface launcher asks it, and the word is dropped:
+WHY; it goes on as one that named no surface`. WHY is the first of
+these that holds: `its asker is an agent's process`; `what this
+machine declares gave no answer as it was read`; `this machine
+declares nothing as proving its surfaces`; `this machine's kernel
+names no unit of a process`, as on a Mac, whose node proves no
+surface; `nothing names the process that asks it`; `the unit its
+asker runs in couldn't be read: ERROR`; `its asker runs in the unit
+FOUND, not in DECLARED, which this machine declares as proving its
+surfaces`, or `its asker runs in no unit of the person's service
+manager, not in DECLARED, which this machine declares as proving its
+surfaces`; `DECLARED, the program this machine declares as proving
+its surfaces, leads nowhere: ERROR`; `the program its asker runs
+couldn't be read: ERROR`; `its asker runs the program FOUND, not
+LED, where DECLARED leads, which this machine declares as proving
+its surfaces`; `the process that asked can't be told from one that
+took its number since`. FOUND and LED are written with each line
+break and each letter that draws nothing as its escape, such as
+`\n`: a process names the unit it runs in and the path of its
+program, and one said as it is would begin a line of its own in the
+log. What is said for a surface in any other
+shape is never said back: `a sprout names the surface that asks it
+in no word of lowercase letters, 32 at most, and the word is
+dropped; it goes on as one that named no surface`. A dropped word
+refuses nothing: the sprout is judged and started as one that named
+none. After a switch that moves the declared link, the program still
+running is the old one, and its word is dropped until it is started
+again. The node says a proved word in the `asked` of the start that
+sprout makes and keeps it on that start's line (a start's `asked`,
+above), where the session it begins reads it (`StartedOwn`, The
+Worker Socket); it keeps the word nowhere else, and of a sprout
+that makes no start the log's line is all it leaves. As all of who
+asks, the proof is
+a fence against habit and mistakes, not a boundary: a process of the
+account that no fence holds can set itself in that unit and run that
+program. A sprout refused before who asks is read says no line of
+its surface, and a worker's sprout (The Worker Socket) names none. A
+node from before `surface` refuses a sprout that says it, as any
+field it doesn't know, naming the field, and begins nothing, so an
+asker that says it asks again without it.
+The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
 relayed to it as an agent's, and
@@ -7194,7 +7284,9 @@ steer inbox of the session going by `address` on the machine it runs on:
 `--steer` names, under a temporary name renamed to end in `.json`. A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
-it. A steer whose `from` is `machine`, in those letters, may say `by`,
+it. A node wakes no session already parked for one dated no later
+than its own clock (below).
+A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
 it of such a steer and of no other. It is written with the rest
@@ -7236,7 +7328,16 @@ inbox as it wakes, so what is said is there before it is woken. The node
 there then wakes it, when it parked this boot, by writing its holder's
 `<id>.wake`: the holder's it knows, else the one the session's presence
 names as `wake`, taken only as a holder's in a realm's `.held` folder
-beside its own. An ended session whose presence never said parked
+beside its own. For a `park` whose `at` reads as a time no later
+than its own clock the node writes no wake, since it asks what is
+already so, and the park is put in its inbox as any steer is and
+waits there; one dated ahead wakes as any steer does, since it would
+be read at a later start and park the session before it did what
+woke it, and so does one whose `at` the node reads as no time, since
+a reader may read one there. A node from before this word (14 December
+2026) wakes for
+every park, and no order of nodes is owed. An ended session whose
+presence never said parked
 counts too where a park marker of this boot names a running holder
 whose own record says its program is parked, and is woken through it.
 So is one whose presence said parked but names no such file, where a

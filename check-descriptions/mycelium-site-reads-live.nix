@@ -206,5 +206,7 @@
   go of the cell and then of the network, minus stepping out of the view first, the address
   going bare and the view staying, a name no network bears said so over the whole map, the
   address followed as it changes, a reading keeping the network and following its cells, and
-  the outline keeping it, its cells leading each list and the rest standing back
+  the outline keeping it, its cells leading each list and the rest standing back; the whole run
+  as five parts side by side, each part every fifth case, and the check passing only where the
+  cases the parts ran are, one for one, the cases the test holds
 ''

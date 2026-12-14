@@ -815,8 +815,9 @@ pub struct Config {
     /// offered to clear, and never asked about.
     pub keep: BTreeMap<PathBuf, String>,
     /// Marks another program leaves while the disk's writes must wait, as
-    /// while Joel is on a call: while any exists, the guard starts no
-    /// pass, listing or collection short of nearly full. Named apart from
+    /// while Joel is on a call: while any holds, which one does for four
+    /// hours from its last touch, the guard starts no pass, listing or
+    /// collection short of nearly full. Named apart from
     /// `holders`, what fills a disk, and the processes holding the store.
     pub writer_holds: Vec<PathBuf>,
     /// The folder of the accounts' runtime folders, `/run/user`, in each

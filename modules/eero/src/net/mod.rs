@@ -17,11 +17,13 @@ use serde_json::Value;
 
 use crate::model::HomeNetwork;
 
+pub mod heard;
 pub mod told;
 
-/// How long since net wrote its record, in seconds, before what it says
-/// of a device is no longer taken as now: net writes it each minute, so
-/// three minutes is two writes missed.
+/// How long net's record may stand unwritten, in seconds of the machine
+/// awake, before what it says of a device is no longer taken as now: net
+/// writes it each minute it's awake, so three minutes is two writes
+/// missed.
 pub const STALE_AFTER: u64 = 180;
 
 /// What net says, each device by every hardware address net knows it by,
@@ -132,26 +134,20 @@ impl Said {
         Said { devices }
     }
 
-    /// What net's record `record` says of its devices at `now`, in seconds
-    /// since 1970. A record net hasn't written for `STALE_AFTER` says each
-    /// device as not answering, since net isn't asking them, so a TV heard
-    /// on doesn't stay on, with its app, while net is stopped.
-    pub fn read_at(record: &Value, now: u64) -> Said {
-        let mut said = Said::read(record);
-        let old = record["collected_at"]
-            .as_u64()
-            .is_some_and(|at| now.saturating_sub(at) > STALE_AFTER);
-        if old {
-            for device in said.devices.values_mut() {
-                if let Some(television) = &mut device.television {
-                    television.answering = false;
-                }
-                if let Some(thermostat) = &mut device.thermostat {
-                    thermostat.answering = false;
-                }
+    /// The same, with each device said as not answering: what a record
+    /// net stopped writing says, since net isn't asking them, so a TV
+    /// heard on doesn't stay on, with its app, while net is stopped.
+    #[must_use]
+    pub fn unanswering(mut self) -> Said {
+        for device in self.devices.values_mut() {
+            if let Some(television) = &mut device.television {
+                television.answering = false;
+            }
+            if let Some(thermostat) = &mut device.thermostat {
+                thermostat.answering = false;
             }
         }
-        said
+        self
     }
 
     /// What net says of the device eero lists at `mac`, if anything.
@@ -270,27 +266,36 @@ mod tests {
 
     #[test]
     fn a_record_net_stopped_writing_says_no_device_answering() {
-        let record = |at: u64| {
-            json!({"collected_at": at, "devices": [
-                {"name": "Den TV", "macs": ["02:00:00:00:a0:02"], "television": {
-                    "power": "on", "answering": true,
-                    "app": {"id": "3201907018807", "name": "Netflix"},
-                }},
-            ]})
-        };
-        let showing = |said: Said| {
-            said.of("02:00:00:00:a0:02")
-                .and_then(|device| device.television.clone())
-                .and_then(|tv| tv.showing().map(str::to_owned))
-        };
-        let now = 1_794_702_033;
-        assert_eq!(
+        let record = json!({"devices": [
+            {"name": "Den TV", "macs": ["02:00:00:00:a0:02"], "television": {
+                "power": "on", "answering": true,
+                "app": {"id": "3201907018807", "name": "Netflix"},
+            }},
+            {"name": "Hall", "macs": ["02:00:00:00:a0:03"], "thermostat": {
+                "answering": true, "read_at": 100, "temperature_c": 21.5,
+            }},
+        ]});
+        let said = Said::read(&record);
+        let answering = |said: &Said| {
             (
-                showing(Said::read_at(&record(now - STALE_AFTER), now)),
-                showing(Said::read_at(&record(now - STALE_AFTER - 1), now)),
-            ),
-            (Some("Netflix".to_owned()), None),
-            "an old record's TV is said on, or a fresh one's isn't"
+                said.of("02:00:00:00:a0:02")
+                    .and_then(|device| device.television.as_ref())
+                    .and_then(Television::showing)
+                    .map(str::to_owned),
+                said.of("02:00:00:00:a0:03")
+                    .and_then(|device| device.thermostat.as_ref())
+                    .is_some_and(|thermostat| thermostat.answering),
+            )
+        };
+        assert_eq!(
+            answering(&said),
+            (Some("Netflix".to_owned()), true),
+            "a record read whole lost what its devices said"
+        );
+        assert_eq!(
+            answering(&said.unanswering()),
+            (None, false),
+            "an old record's TV or thermostat is said to answer"
         );
     }
 

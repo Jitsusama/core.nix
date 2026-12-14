@@ -86,11 +86,13 @@ let
   # Options.qml, which the account's configuration writes, is a stand-in
   # holding only whether reports are on, and they're off, as on a machine
   # that hasn't chosen, for a check whose files say a line by it
-  # (Presented.rowShown), and a name for the program that copies a look's
-  # whole file out, which no check here runs (Now.qml's wholeCopier; the
-  # real one is run through its doors by a check of its own, which also
-  # holds the account's Options to it). The table is given, so a check can
-  # give it another
+  # (Presented.rowShown), that no card is drawn as a notice comes, as on
+  # a machine with the margin's cat (pieces/Waiting.qml reads it), and a
+  # name for the
+  # program that copies a look's whole file out, which no check here runs
+  # (Now.qml's wholeCopier; the real one is run through its doors by a
+  # check of its own, which also holds the account's Options to it). The
+  # table is given, so a check can give it another
   # (core.nix's a-check-copies-what-each-file-imports).
   copiedWith =
     table: files:
@@ -102,6 +104,7 @@ let
       options = singleton "Options.qml" ''
         readonly property bool reports: false
         readonly property string lookWhole: "/stood/bin/look-whole"
+        readonly property var notices: ({ cards: false })
       '';
       source =
         file:
@@ -367,6 +370,10 @@ let
             {
               reports = true;
               notices.away = away;
+              # The cases on niri hold the arrival line's cards, which a
+              # machine set to show them still draws (`notices.reach`), so
+              # their shells are set so unless a check says otherwise.
+              notices.reach = lib.mkDefault "urgent";
               # A caret that holds still, as the desktop test's does, so a
               # launcher left still draws nothing.
               caret.fade = 0;

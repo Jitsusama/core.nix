@@ -1,21 +1,24 @@
 // How the launcher's catalogue (modules/quickshell/launcher/Catalogue.js)
 // tells what's asked of it from outside apart, run in Qt's own JavaScript
 // engine, the one the shell runs it in. The
-// `the-launcher-catalogues-what-it-does` check copies Catalogue.js beside
-// this file, with the key language's commands as commands.json and
-// Agents' words as agents.json, and runs
+// `the-launcher-catalogues-what-it-does` check lays Catalogue.js by this
+// file as the shell's folder holds it, with the key language's commands as
+// commands.json and Agents' words as agents.json, and runs
 // `qml -platform offscreen catalogue.qml`. Each case is
 // a promise pi-ask's tool leans on: a place opens and an action is done,
 // one that ends something is only offered, and what's only a figure, a
 // copy or a command's start isn't listed at all. A step into a row, as the
 // right arrow and the catalogue both show it, leads with Return's own act.
 // A place asked open is said opened only where the walk got
-// (launcher/Reached.js, which the check copies beside it too), and an act
-// is weighed by its cost as d weighs it (Operators.js, copied there too).
+// (launcher/Reached.js, laid there too), and an act is his own Return's
+// alone by the one rule both walks from outside ask (Reached.js's
+// hisAlone), weighed by its cost as d weighs it (Operators.js) under the
+// command its key's words name (CommandBinding.js).
 import QtQuick
-import "Catalogue.js" as Catalogue
-import "Reached.js" as Reached
+import "launcher/Catalogue.js" as Catalogue
+import "launcher/Reached.js" as Reached
 import "Operators.js" as Operators
+import "CommandBinding.js" as CommandBinding
 
 QtObject {
     Component.onCompleted: {
@@ -635,6 +638,72 @@ QtObject {
         expect("and so does one saying what it leaves",
             costs({ run: does, leaves: "3 unsaved" }, "open"), true);
         expect("an act that only opens costs nothing", costs({ run: does }, "open"), false);
+        // Whether an act is his own Return's alone, whole, as both walks
+        // from outside ask it of a row (Launcher.qml's onlyHis): of the act
+        // its Return does, never the row holding it, and by the word it
+        // shows, its cost, what it ends and a step that asked him to be
+        // sure alike. Held in the launcher's own lines, the rule was run
+        // only on a machine (a council, 2026-12-14).
+        const how = { table, off: false };
+        const his = (row, command) =>
+            Reached.hisAlone(row, Catalogue.named(command, "", table), how);
+        expect("a row whose Return's act costs is his alone",
+            his({ name: "Tide", returns: { run: does, costly: true } }, "open"), true);
+        expect("one that says it costs, its Return's act costing nothing, isn't",
+            his({ name: "Tide", costly: true, returns: { run: does } }, "open"), false);
+        expect("a lock is his by the word it shows, under a command that costs nothing",
+            his({ verb: "lock", run: does }, "open"), true);
+        expect("and an act that only opens isn't his alone", his({ run: does }, "open"), false);
+        // The row a step shows to ask him to be sure is done by Return
+        // there, since stepping in was the asking. A walk from outside
+        // steps in for him, so that row is his alone: a folder's Clear was
+        // done so with no Return of his (a council, 2026-12-14).
+        expect("a row asking him to be sure is his alone, under a command that costs nothing",
+            his({ verb: "clear", sure: true, stays: true, run: does }, "open"), true);
+        expect("the same row asking nothing isn't",
+            his({ verb: "clear", stays: true, run: does }, "open"), false);
+        // An act that ends something is his alone though it says how it's
+        // put back: d skips its ask since u then puts it back, and a walk
+        // keeps nothing for u. A device's Disconnect It, its row wearing no
+        // verb, was done from outside (a council, 2026-12-14).
+        const leaving = { act: "ending", ends: "disconnect", stays: true, run: does,
+            undo: does };
+        expect("the weighing passes an ending act that says how it's put back",
+            costs(leaving, "disconnect"), false);
+        expect("yet it's his alone, by what its command ends", his(leaving, "disconnect"), true);
+        expect("so is :set's no form of an option whose off ends what it holds",
+            Reached.hisAlone({ run: does, undo: does }, Catalogue.named("set", "", table),
+                { table, off: true }), true);
+        expect("where :set's other forms aren't", his({ run: does, undo: does }, "set"), false);
+        // A choice answering what was asked is marked sure too, stepping
+        // in having been the asking, yet is left to its act: a session's
+        // choice refuses a walk in its own words and opens nothing, where
+        // one held his alone opened his launcher at any program's asking.
+        const choice = { verb: "answer", sure: true, stays: true, run: does };
+        expect("a choice answering what was asked, marked sure, is left to its act",
+            his(choice, "answer"), false);
+        expect("where the same mark under any other command is his alone",
+            his(choice, "open"), true);
+        expect("and a thing holding acts of its own ends nothing, whatever its command",
+            his({ run: does, undo: does, verbs: () => [] }, "disconnect"), false);
+        // The command is the one the vocabulary names the act's key by,
+        // whatever name a daemon served it under (CommandBinding.js's
+        // wordsFor, as Launcher.qml's commandWords reads it).
+        const wordsOf = act => CommandBinding.wordsFor(act, id => agentsWord(id));
+        const keyed = Object.assign({ key: "verb:agents:landed:withdraw:9" }, served);
+        expect("the vocabulary names a served act's command by its key",
+            wordsOf(keyed).command, "withdraw");
+        expect("so one served under another name is his alone",
+            his(keyed, wordsOf(keyed).command), true);
+        // Known and kept until each daemon says what its acts cost: a key
+        // the vocabulary doesn't hold is named by the word it shows, and a
+        // word neither the guess nor the language knows weighs nothing.
+        const unheld = Object.assign({ key: "verb:tide:ebb" }, served);
+        expect("the vocabulary names no command for a key it doesn't hold",
+            wordsOf(unheld).command, undefined);
+        expect("and such an act, its word unknown, isn't his alone",
+            Reached.hisAlone(unheld,
+                Catalogue.named(wordsOf(unheld).command, served.verb, table), how), false);
         // An act walked from outside is said done only where nothing it ran
         // refused it, as a yes to a secret ask is withheld rather than sent.
         expect("an act nothing refused is done", Reached.refused([]), "");

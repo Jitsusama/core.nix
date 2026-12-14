@@ -57,7 +57,8 @@
   in five and then one six minutes on or nine, in three and then two touches five and
   seven minutes on, in five that follow one another before the tenth minute back, in nine
   and one more after a clock set back, which a tick finds or the touch itself with no
-  tick between, or in nine of ten at a locked screen, inside
+  tick between, over a mark said after a clock set back by keys in use since before it,
+  or in nine of ten at a locked screen, inside
   those ten minutes, at a locked screen,
   with no key come, over a mark with no time, over a time no mark stands by, while the
   node that says the mark is unheard or while a
@@ -81,7 +82,9 @@
   failed, were asked wrongly or found no door before his keys had asked leaving them to
   ask at its tenth minute, a press the door refused that was made under one coming back
   and ended under the next leaving the next to be asked for, a clock set
-  back leaving a retry as long again from its new reading with the journal told,
+  back five minutes leaving a retry at the time it was left to by the minutes heard
+  before the step, the coming back after it asking nothing in its first five minutes,
+  keys back after a mark said before a step asking at their tenth minute,
   and another coming back's first failure left a minute
   after two under the one before, one that found nobody at the keys, one that found a
   mark said since
@@ -94,17 +97,7 @@
   in, once, and none at a locked screen or with no key come, nor at a tick that finds the
   machine slept, where the piece has the shell weigh the gap first and keys in use from
   before it are forgotten, each such ask written in the journal in words of its own, and
-  the minutes kept and dropped for a clock read behind written there once for a drop,
-  under the name of the case that set the clock back, where a tick finds it and where a
-  key does, ending on the press that takes the mark off, again in the same coming back
-  after five minutes heard anew and under a mark said again, for a start that found no
-  line kept only ten minutes or more after the mark, and for a drop not told as it
-  happened once his keys wait on it, in words that say it was before, by their own ask in
-  flight that failed with four minutes heard since, a door found since, a mark kept or
-  said again since, or a door found after five minutes heard since the line before; and
-  not written with no mark standing, again with one minute heard whether or not the door
-  went between, for keys in use from before the mark, while no door is found or once it is
-  after five minutes heard anew, on a machine that keeps no mark, under a press the door
-  then refused, after the door said him back or for a coming back the door refused; that
-  the shell hears a key is not run here
+  no line there for a clock set back; that
+  the shell hears a key, and that its steady time stands through a real clock's step, are
+  not run here
 ''

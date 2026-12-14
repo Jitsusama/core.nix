@@ -5,7 +5,7 @@ use super::*;
 /// A folder of programs in `state` whose `portal` is a link to
 /// the first of two builds, and what has it name the second,
 /// as an update does.
-fn two_builds(state: &State) -> (PathBuf, impl Fn()) {
+pub(super) fn two_builds(state: &State) -> (PathBuf, impl Fn()) {
     let (bin, store) = (state.0.join("bin"), state.0.join("store"));
     std::fs::create_dir_all(&bin).expect("a folder of programs");
     for build in ["one", "two"] {

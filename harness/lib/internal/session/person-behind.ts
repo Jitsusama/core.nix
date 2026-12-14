@@ -22,9 +22,8 @@
  *   alone leaves the same words out. A roll says whether the person
  *   spoke in the log it left ({@link SPOKE_CARRY});
  * - its node says the person asked its start (lib/mesh/started-own.ts):
- *   at their own machine, or of a cell they were joined to as it asked
- *   for a line they typed there, or of a session that said they
- *   were behind it as it asked. That last is a session's word about
+ *   at their own machine, or of a session that said they were
+ *   behind it as it asked. That last is a session's word about
  *   itself and goes one start and no further ({@link handsOn}): a
  *   session started for their work is one they are behind, and one
  *   that session starts is not. Asked of a pi of its own alone: a
@@ -81,19 +80,17 @@ export type Behind =
 			readonly by: "start";
 			/** The machine whose node said so. */
 			readonly from: string;
-			/**
-			 * The cell that asked the start for them, or said they were
-			 * behind it as it asked, where one did.
-			 */
+			/** The cell that said they were behind it as it asked the start. */
 			readonly cell?: string;
+			/** Which of their own programs asked, where a node proved one. */
+			readonly surface?: string;
 	  };
 
 /**
  * Whether who is behind a session is its own to say with a start it
  * asks: its log holds a line of theirs, or they asked its start
  * themselves. Where a cell stands between them and its start, by
- * asking it for them or by saying they were behind it, the word ends
- * here. Nothing counts the starts between a session and a line of
+ * saying they were behind it, the word ends here. Nothing counts the starts between a session and a line of
  * theirs, so a word that passed from each to the next would let
  * every session grown from one line act in their name.
  */
@@ -295,10 +292,12 @@ export async function personBehind(
 	}
 	const start = state.start;
 	if (start === undefined) return undefined;
-	const cell = "cell" in start ? start.cell : start.typed?.cell;
+	const cell = "cell" in start ? start.cell : undefined;
+	const surface = "surface" in start ? start.surface : undefined;
 	return {
 		by: "start",
 		from: start.from,
 		...(cell === undefined ? {} : { cell }),
+		...(surface === undefined ? {} : { surface }),
 	};
 }

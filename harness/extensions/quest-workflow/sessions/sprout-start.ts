@@ -76,7 +76,6 @@ import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	askSeatsNode,
 	keepStartedAsk,
-	keepStartWords,
 	noteStartUnasked,
 	type SeedFrom,
 	startAskedByPerson,
@@ -406,12 +405,7 @@ async function keepPersonsAsk(
 		from: said.from,
 		words: said.words,
 		firstWords,
-		// A cell's word that they typed for it there, where one came.
-		...(said.typed === undefined ? {} : { typed: said.typed }),
 	});
-	// And the seed's words beside a cell's ask, for a line they type in
-	// the seat's own window to take up, as before a claim came with it.
-	if (said.typed !== undefined) keepStartWords(ctx, text);
 }
 
 /**

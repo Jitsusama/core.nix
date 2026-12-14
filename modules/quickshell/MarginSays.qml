@@ -11,7 +11,11 @@
 // `ledge` is whether anything lays the letters at all, which the cat's
 // surface says as it's made: on a machine without her a want is no letter
 // and the launcher's foot wears its mark (Marks.stands), so nothing that
-// wants Joel is counted here and drawn nowhere.
+// wants Joel is counted here and drawn nowhere. `laid` is whether she's
+// drawn on any screen now, and so whether the letters have anywhere to
+// lie: she's gone over a fullscreen window, in the overview and while
+// the screen is shared, and what can't wait stands in the corner then
+// (Margin.qml's post).
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -21,4 +25,5 @@ Singleton {
     property bool waited: false
     property int corner: 0
     property bool ledge: false
+    property bool laid: false
 }
