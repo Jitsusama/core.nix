@@ -504,6 +504,44 @@ mod tests {
     }
 
     #[test]
+    fn a_bid_that_cant_take_the_files_place_leaves_nothing_beside_it() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        let file = dir.path().join("biddings.json");
+        // A folder where the file stood: what is written beside it can't take its place.
+        fs::remove_file(&file).expect("the file goes");
+        fs::create_dir(&file).expect("a folder in its place");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect_err("a decline that never took the file's place was answered as kept");
+        assert!(
+            refused.contains("couldn't be written"),
+            "the refusal doesn't say the file: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            Some(post),
+            "the node holds a decline its next start won't read"
+        );
+        assert!(
+            !dir.path().join("biddings.json.new").exists(),
+            "a write that failed left its file beside the one it couldn't replace"
+        );
+        fs::remove_dir(&file).expect("the folder goes");
+        let decline = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect("asked again once the file can be written, the bid is refused");
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(decline),
+            "the next start doesn't read the bid asked again"
+        );
+    }
+
+    #[test]
     fn a_file_that_is_no_list_is_kept_aside_before_anything_writes() {
         let dir = tempfile::tempdir().expect("a folder");
         let file = dir.path().join("biddings.json");
