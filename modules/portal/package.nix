@@ -38,6 +38,8 @@ let
       ./Cargo.lock
       ./keys.toml
       ./src
+      # The contract's examples, which the window's own tests replay.
+      ./contract
       # Its own tests alone: what else the folder holds drives the built
       # portal for another check, and builds nothing here.
       (lib.fileset.fileFilter (file: file.hasExt "rs") ./tests)
