@@ -578,9 +578,14 @@ if [[ -n $MERGED ]]; then
     worst=90
   fi
   if [[ $worst == 0 ]]; then
-    if printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$line"; then
+    # Written under a name of its own and moved over the line's, so a
+    # link the tree's code laid there since is never written through.
+    rm -f "$line"
+    new=$(mktemp ../out/merged.XXXXXX) || new=
+    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -f "$new" "$line" && [[ -f $line && ! -L $line ]]; then
       say "merged-${HEAD_SHA:0:8}.log: head $HEAD_SHA main $main merged $judging rules $ruled_by"
     else
+      [[ -z $new ]] || rm -f "$new"
       say "merged: the line couldn't be written in out/, so the run ends 1 though the rules passed"
       worst=1
     fi
