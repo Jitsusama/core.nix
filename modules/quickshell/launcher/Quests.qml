@@ -341,14 +341,15 @@ Provider {
         const session = quest.session;
         const ongoing = session
             ? Sessions.running.find(one => one.address === session.address) : undefined;
-        // One parked is woken in its own window, never joined by a second.
+        // One parked is woken and gone to as any Go To's is (wakeToGo): in
+        // an ostiole, or with none installed in its own window, never a second.
         const resting = session && !ongoing
             ? Sessions.parked.find(one => one.address === session.address) : undefined;
         if (ongoing) {
             Sessions.goTo(ongoing);
         } else if (resting) {
             starting(quest, "wake");
-            Sessions.wake(resting);
+            Sessions.wakeToGo(resting, resting);
         } else {
             starting(quest, "start");
             Sessions.start(quest.id, quest.folder, false, quest.title);
