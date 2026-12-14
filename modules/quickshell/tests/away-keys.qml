@@ -127,158 +127,67 @@ QtObject {
                 back(here, said, hour, keyedAgo(came, hour, [45, 36, 27, 18, 9, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [15, 14, 13, 12, 11, 0]))],
             [0, 0, 0, 0, 0, 0, came, came, came, 0, 0, came, 0, 0, 0]);
-        // A clock set back leaves the minutes kept reading nearer than
-        // they were: eight minutes of his keys, the clock set back seven,
-        // and one touch eight minutes after he left followed them as
-        // the tenth minute (a council, 2026-12-14). So the tally is
-        // dropped whole whenever the clock reads behind the last time it
-        // was read at, by a millisecond as by an hour. A time that is
-        // none drops it too: kept through one, as it was, the guard that
-        // decides whether a tally stands was the one of this file that
-        // didn't default shut (a council, 2026-12-14). One that is null
-        // is held apart, since it compares as no time at all would not:
-        // as 0, which every clock reads on from.
-        const kept = keyedAgo(came, hour);
-        Expect.same("a tally is kept while the clock reads on from the last time it was "
-            + "read at, or the same, and is none once it reads behind it, or where "
-            + "either time is none",
-            [AwayKeys.clocked(kept, hour, hour + 1), AwayKeys.clocked(kept, hour, hour),
-                AwayKeys.clocked(kept, 0, hour), AwayKeys.clocked(kept, hour, hour - 1),
-                AwayKeys.clocked(kept, hour, hour - 60 * minute),
-                AwayKeys.clocked(null, hour, hour + 1),
-                AwayKeys.clocked(kept, hour, Number.NaN),
-                AwayKeys.clocked(kept, Number.NaN, hour),
-                AwayKeys.clocked(kept, undefined, hour),
-                AwayKeys.clocked(kept, null, hour)],
-            [kept, kept, kept, null, null, null, null, null, null, null]);
-        // A tally dropped so was told to nobody, so a mark that stood
-        // longer had no line saying why, where every other place his
-        // keys are held back writes one (a council, 2026-12-14). Only
-        // a tally that holds minutes is told of. The line promises no
-        // count of minutes: it said five more were waited for, where a
-        // clock set back an hour holds his keys off about an hour, the
-        // coming back's own time staying under the old reading (a
-        // council, 2026-12-14). A last reading that is words is held
-        // apart: the two that are no number compare as behind nothing
-        // whatever guards them, so no case told the guard from none.
-        const behind = "launcher: the clock reads behind where it was last read, so the "
-            + "minutes his keys were heard in count for nothing and are asked for anew, "
-            + "the longer the further it was set back: Say You're Back takes the mark off";
-        Expect.same("the journal is told where a tally that holds minutes is dropped for a "
-            + "clock read behind, ending on what takes the mark off, and nothing where "
-            + "the clock reads on, where either time is none and so reads behind "
-            + "nothing, where no tally stands or where it holds no minute",
-            [AwayKeys.behind(kept, hour, hour - 1), AwayKeys.behind(kept, hour, hour),
-                AwayKeys.behind(kept, hour, Number.NaN), AwayKeys.behind(kept, hour, null),
-                AwayKeys.behind(kept, undefined, hour), AwayKeys.behind(null, hour, hour - 1),
-                AwayKeys.behind({ since: came, keyed: [] }, hour, hour - 1),
-                AwayKeys.behind({ since: came }, hour, hour - 1),
-                AwayKeys.behind(kept, String(hour), hour - 1)],
-            [behind, "", "", "", "", "", "", "", ""]);
-        // A drop told after it happened says so: in the words of one
-        // seen now, the journal dated the clock's step to a moment it
-        // read on (a council, 2026-12-14).
-        const before = "launcher: the clock read behind where it was last read, some time "
-            + "before this line, so the minutes his keys were heard in count for nothing "
-            + "and are asked for anew, the longer the further it was set back: Say You're "
-            + "Back takes the mark off";
-        Expect.same("a drop the piece tells as it happens is said as one read now, and "
-            + "one told after it in words that say the clock read behind before the line",
-            [AwayKeys.behindSaid(false), AwayKeys.behindSaid(true)], [behind, before]);
-        // The line is for a tally that could have said him back: of the
-        // coming back that stands, which came after the mark. Told of
-        // any tally that held a minute, it said minutes were asked for
-        // anew where keys in use from before the mark, or those of an
-        // older coming back, were never going to count (a council,
-        // 2026-12-14).
-        const counting = (tally, still, marked) => AwayKeys.counting(tally, still, marked);
-        Expect.same("a tally counts for the coming back that stands, where it is of that "
-            + "one and that one came after the mark, and for none where it is of "
-            + "another, where his keys came back before the mark or as it was said, "
-            + "where they are still, where the mark bears no time or one that is none, "
-            + "or where no tally or no word of his keys stands",
-            [counting(kept, here, said), counting(keyedAgo(came - minute, hour), here, said),
-                counting(kept, here, came + 1), counting(kept, here, came),
-                counting(kept, { word: "still", since: came }, said), counting(kept, here, 0),
-                counting(kept, here, Number.NaN), counting(null, here, said),
-                counting(kept, null, said)],
-            [came, 0, 0, 0, 0, 0, 0, 0, 0]);
-        // A start that found no line kept is a coming back only ten
-        // minutes or more after the mark (`back`). Read by `back`
-        // alone, the line was written for a start sooner than that,
-        // whose minutes never count (a council, 2026-12-14).
-        const early = said + 5 * minute;
-        const late = said + 10 * minute;
-        Expect.same("a tally counts for a start that found no line kept only where the "
-            + "start came ten minutes or more after the mark, as his keys say him back "
-            + "by one",
-            [counting(keyedAgo(early, hour), started(early), said),
-                counting(keyedAgo(late, hour), started(late), said)], [0, late]);
-        // And only while his keys may yet ask the door for it: one the
-        // door answered waits on no minutes of theirs. One asked for
-        // before it is another's answer: read as "none asked for yet",
-        // the line was withheld from his first ask on, and every case
-        // passed (a council, 2026-12-14).
-        Expect.same("his keys may yet ask the door for a coming back not asked for, "
-            + "whether none was or another before it, or for one left to ask again, "
-            + "and no more for one the door answered, or for none",
-            [AwayKeys.yet(came, 0, 0), AwayKeys.yet(came, came, hour),
-                AwayKeys.yet(came, came - minute, 0), AwayKeys.yet(came, came, 0),
-                AwayKeys.yet(0, came, hour)],
-            [true, true, true, false, false]);
-        // A drop judged only as it happened went untold where his keys
-        // came to wait afterwards: their own ask in flight that then
-        // failed, or a door found a moment later (a council,
-        // 2026-12-14). So one not told is owed while either may yet
-        // turn into a wait, told once it has, and let go once the door
-        // answered or another coming back stands. A press in flight is
-        // an ask too: may, yet and asking all hold under one, and told
-        // then, the line named a wait the door's answer ended before
-        // it began. And the door's answer lets a drop go whether or
-        // not his keys may ask: said back, they may not (a later
-        // council, that day).
-        const stood = (may, yet, asking) => ({ may, yet, asking });
-        const settled = (owed, since, at) => AwayKeys.settled(owed, since, at);
-        Expect.same("minutes dropped are told where his keys may yet ask the door for "
-            + "that coming back and nothing is asked; stay owed while their own ask or "
-            + "a press is in flight, whether or not the door may be asked, or while it "
-            + "may not be; and are owed no more once the door answered, whether or not "
-            + "his keys may ask it, once another coming back or none stands, or where "
-            + "none were dropped",
-            [settled(came, came, stood(true, true, false)),
-                settled(came, came, stood(true, false, true)),
-                settled(came, came, stood(true, true, true)),
-                settled(came, came, stood(false, true, true)),
-                settled(came, came, stood(false, true, false)),
-                settled(came, came, stood(false, false, true)),
-                settled(came, came, stood(true, false, false)),
-                settled(came, came, stood(false, false, false)),
-                settled(came, came + minute, stood(true, true, false)),
-                settled(came, 0, stood(true, true, false)),
-                settled(0, came, stood(true, true, false))],
-            [{ owed: 0, tell: true }, { owed: came, tell: false },
-                { owed: came, tell: false }, { owed: came, tell: false },
-                { owed: came, tell: false }, { owed: came, tell: false },
-                { owed: 0, tell: false }, { owed: 0, tell: false },
-                { owed: 0, tell: false }, { owed: 0, tell: false },
-                { owed: 0, tell: false }]);
-        // The line is said once for a drop, not once for a coming back:
-        // kept for good, the coming back it was told of withheld it at
-        // every later clock set back, all day (a council, 2026-12-14).
-        // Hands, not a count: read as five keyed minutes in the tally,
-        // five stray touches over ten minutes let it go, and so did
-        // five that ended minutes ago (a later council, that day).
-        const short = keyedAgo(came, hour, [3, 2, 1, 0]);
-        Expect.same("the coming back a drop was told of is let go once its tally is hands "
-            + "at the keys again, and kept through a tally of another coming back, one "
-            + "short of five minutes that follow one another, five that don't follow "
-            + "one another, five that ended two minutes ago, and none; none is none",
-            [AwayKeys.latched(came, kept, hour), AwayKeys.latched(came, short, hour),
-                AwayKeys.latched(came, keyedAgo(came - minute, hour), hour),
-                AwayKeys.latched(came, keyedAgo(came, hour, [9, 7, 5, 2, 0]), hour),
-                AwayKeys.latched(came, keyedAgo(came, hour, [6, 5, 4, 3, 2]), hour),
-                AwayKeys.latched(came, null, hour), AwayKeys.latched(0, kept, hour)],
-            [0, came, came, came, came, came, 0]);
+        // His keys are read at the clock's time with every step it was
+        // set back by added back, so no step makes their reading go
+        // back. Read at the clock's own, a clock set back left the
+        // minutes kept reading nearer than they were: eight minutes of
+        // his keys, the clock set back seven, and one touch eight
+        // minutes after he left followed them as the tenth minute. The
+        // tally was dropped whole for that at any step back, with a
+        // line in the journal and rules for when it was owed, which
+        // three councils found wrong in turn (2026-12-14). A step is
+        // what the steady time ran on by that the clock's did not; one
+        // under a second is let by, the two being read a moment apart.
+        const read = (wall, steady) => ({ wall, steady });
+        const stepped = (last, now) => AwayKeys.stepped(last, now);
+        Expect.same("a clock is set back by as far as the steady time ran on that the "
+            + "clock's did not, a second or more: five minutes back as five minutes, an "
+            + "hour back over a minute gone by as an hour, a second as a second; and by "
+            + "nothing under a second, where the two ran on alike, where the clock was "
+            + "set on, through a sleep the steady time didn't run in, with no reading "
+            + "before, or with a time that is none or is written as words",
+            [stepped(read(hour, 1000), read(hour - 5 * minute + 20, 1020)),
+                stepped(read(hour, 1000), read(hour - 59 * minute, 1000 + minute)),
+                stepped(read(hour, 1000), read(hour - 1000, 1000)),
+                stepped(read(hour, 1000), read(hour - 999, 1000)),
+                stepped(read(hour, 1000), read(hour + minute, 1000 + minute)),
+                stepped(read(hour, 1000), read(hour + 60 * minute, 1000 + minute)),
+                stepped(read(hour, 1000), read(hour + 480 * minute, 1005)),
+                stepped(null, read(hour, 1000)),
+                stepped(read(hour, Number.NaN), read(hour - minute, 1000)),
+                stepped(read(hour, 1000), read(undefined, 2000)),
+                stepped(read(hour, 1000), read(hour - minute, "1000"))],
+            [5 * minute, 60 * minute, 1000, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // A time the clock gave, a coming back's or a mark's, is kept
+        // with how far the clock had been set back as his keys first
+        // read it, and read with that added: read bare, a coming back
+        // first seen after a step read that much older to keys read
+        // that much on, and the ten minutes back were no rule at all
+        // for the rest of the shell's day.
+        const seen = AwayKeys.sighted(null, came, 0);
+        const later = AwayKeys.sighted(seen, came, 5 * minute);
+        const next = AwayKeys.sighted(later, came + 90 * minute, 5 * minute);
+        Expect.same("a time is kept with how far the clock had been set back as his keys "
+            + "first read it, the same through a step after it, and another time is "
+            + "kept anew with the steps before it",
+            [seen, later, next],
+            [{ stamp: came, behind: 0 }, { stamp: came, behind: 0 },
+                { stamp: came + 90 * minute, behind: 5 * minute }]);
+        Expect.same("a time so kept reads with the steps before its sighting added; no "
+            + "time, one that is none, one before 1970 and none kept stay as they are",
+            [AwayKeys.slid(seen), AwayKeys.slid(next),
+                AwayKeys.slid({ stamp: 0, behind: minute }),
+                Number.isNaN(AwayKeys.slid({ stamp: Number.NaN, behind: minute })),
+                AwayKeys.slid({ stamp: -1, behind: minute }), AwayKeys.slid(null)],
+            [came, came + 95 * minute, 0, true, -1, 0]);
+        Expect.same("what the shell keeps of his keys bears the coming back's time as "
+            + "his keys read it where they are here, with all else it keeps, and is as "
+            + "it was where they are still or nothing is kept",
+            [AwayKeys.came(here, came + 5 * minute),
+                AwayKeys.came({ word: "still", since: came }, came + 5 * minute),
+                AwayKeys.came(null, 0)],
+            [{ word: "here", since: came + 5 * minute, stillFrom: said + 10 * minute },
+                { word: "still", since: came }, null]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
@@ -455,13 +364,11 @@ QtObject {
     }
 
     // What a tick's time is weighed as, which press ends his keys'
-    // asking, which coming back it ends it for, and what a clock set
-    // back makes of the time they were left to: each stood in the
+    // asking, and which coming back it ends it for: each stood in the
     // piece or nowhere, where a tick handled before its minute missed
     // the ask it was left to, a press asked wrongly ended a retry the
-    // words said it left, a press before his keys' first ask ended
-    // nothing, and a clock set back left the retry under its old
-    // reading (a council, 2026-12-14).
+    // words said it left, and a press before his keys' first ask ended
+    // nothing (a council, 2026-12-14).
     function leftAndAnswered() {
         const minute = 60000;
         const said = Date.UTC(2026, 11, 13, 5, 25, 36);
@@ -497,26 +404,6 @@ QtObject {
                 standing(here, Number.NaN), standing(null, said),
                 standing({ word: "here", since: Number.NaN }, said)],
             [came, 0, 0, 0, 0, 0, 0, 0]);
-        const releft = (again, tries, last, now) => AwayKeys.releft(again, tries, last, now);
-        Expect.same("a clock read behind leaves a coming back left to ask again as long "
-            + "again from its new reading, by the count of asks that failed, where "
-            + "that is sooner than it was left, and as it was where the clock went "
-            + "back by less than the time left, a second or a millisecond, though "
-            + "forty seconds back across a minute's half is a minute sooner; one read "
-            + "on or at the same time, a coming back left to nothing, and a time that "
-            + "is none change nothing",
-            [releft(at + minute, 1, at + 30, at - 10 * minute + 5) - at,
-                releft(at + 4 * minute, 3, at + 30, at - 10 * minute + 5) - at,
-                releft(at + minute, 1, at + 50000, at + 49000) - at,
-                releft(at + minute, 3, at, at - 1) - at,
-                releft(at + 4 * minute, 3, at + 30, at - 40000) - at,
-                releft(at + minute, 1, at, at + 5) - at,
-                releft(at + 4 * minute, 1, at, at) - at,
-                releft(0, 1, at + 30, at - 10 * minute),
-                releft(at + minute, 1, at, Number.NaN) - at,
-                releft(at + minute, 1, Number.NaN, at - minute) - at],
-            [-9 * minute, -6 * minute, minute, minute, 3 * minute, minute, 4 * minute, 0,
-                minute, minute]);
     }
 
     function cases() {
