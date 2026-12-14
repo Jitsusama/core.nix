@@ -25,11 +25,15 @@
 //! The node's reader says one log. A long session's log holds
 //! only what its model still saw when the harness rolled it over,
 //! so the talk before such a log's first entry is said to be
-//! lacking, where a log here goes on into the one before. A node
-//! or a reader from before the words that ask for a record's
-//! newest says a whole log from its first entry, tens of megabytes
-//! of it: one that says more than a block so is refused, in words
-//! that say why.
+//! lacking, where a log here goes on into the one before.
+//!
+//! A node or a reader from before the words that ask for a
+//! record's newest says a whole log from its first entry, tens of
+//! megabytes of it, and a page read that as it came, its newest
+//! last. No such node or reader is left on a machine he reaches,
+//! so one that says more than a block so is refused, in words
+//! that say why, and a short log said whole is the talk all the
+//! same.
 
 use std::borrow::Cow;
 use std::io;
@@ -38,7 +42,7 @@ use std::time::{Duration, Instant};
 
 use super::follows::Follows;
 use super::newest::{BLOCK, Wants};
-use super::wire::{FIRST, QUIET, Told, Wire};
+use super::wire::{FIRST, QUIET, Wire};
 use crate::record::talk::{Before, Branch, Entry, Gained, Stretch};
 use crate::wrote;
 
@@ -70,7 +74,7 @@ pub struct Afar {
     /// Whether an entry came that doesn't carry on from the last:
     /// he went back in the talk, and it is to be read anew.
     stale: bool,
-    follows: Follows,
+    pub(super) follows: Follows,
     /// How often the node is asked what the record gained, when it
     /// is next asked, and how many asks running it gave no answer
     /// to.
@@ -94,7 +98,7 @@ impl Afar {
 
     /// As `of`, waiting on the node for as long as `waits` says,
     /// and asking one that follows nothing each `every`.
-    fn within(
+    pub(super) fn within(
         socket: &Path,
         session: &str,
         waits: (Duration, Duration),
@@ -109,10 +113,8 @@ impl Afar {
         };
         let mut answer = wire.asks(Wants::Newest)?;
         let mut lines = Vec::new();
-        while let Some(told) = wire.hears(&mut answer)? {
-            if let Told::Entry(entry) = told {
-                lines.push(entry);
-            }
+        while let Some(entry) = wire.hears(&mut answer)? {
+            lines.push(entry);
             if lines.len() > BLOCK {
                 let whole = "the node said a whole log where the session's newest entries \
                     were asked for: it or its reader is from before the words that ask";
@@ -217,6 +219,18 @@ impl Afar {
         Ok(Some(Gained::Anew(stretch)))
     }
 
+    /// Whether the node says what the talk gains as it is written,
+    /// or is asked for it: none while an ask to follow is yet to
+    /// be answered and gone on with, which a node that follows
+    /// nothing answers too.
+    pub fn followed(&self) -> Option<bool> {
+        match (self.follows.stands(), self.follows.asked()) {
+            (true, _) => Some(true),
+            (false, false) => Some(false),
+            (false, true) => None,
+        }
+    }
+
     /// Asks the node once what the record gained, and gives the
     /// entries it said. An answer that stopped partway gives what
     /// came whole, and the next ask says why where it stops too:
@@ -227,8 +241,7 @@ impl Afar {
         let mut lines = Vec::new();
         let ended = loop {
             match self.wire.hears(&mut answer) {
-                Ok(Some(Told::Entry(entry))) => lines.push(entry),
-                Ok(Some(_)) => {}
+                Ok(Some(entry)) => lines.push(entry),
                 Ok(None) => break answer.asked.failed.map(io::Error::other),
                 Err(why) => break Some(why),
             }
@@ -295,25 +308,9 @@ mod tests {
     use super::*;
     use crate::record::far::newest::NEWEST;
     use crate::record::far::newest::tests::{answer, caught};
-    use crate::record::far::tests::{ENDED, Node, entering, entry, out};
+    use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, ids, out, read};
     use crate::record::talk::{Said, Talk, Why};
     use crate::wrote::{replied, rolled, typed};
-
-    /// A wait on the node no case's machine runs out, however
-    /// loaded.
-    const WAITS: (Duration, Duration) = (Duration::from_secs(20), Duration::from_secs(20));
-
-    /// The talk of `s1` as the node at `socket` says it, one that
-    /// follows nothing asked as often as a case reads.
-    fn read(node: &Node) -> io::Result<(Afar, Stretch)> {
-        Afar::within(&node.socket(), "s1", WAITS, Duration::ZERO)
-    }
-
-    /// The ids of `entries`, in their order.
-    fn ids(entries: &[Entry]) -> String {
-        let ids: Vec<&str> = entries.iter().map(|entry| &*entry.id).collect();
-        ids.join(" ")
-    }
 
     /// A stretch as the ids it holds and what is before it.
     fn held(stretch: &Stretch) -> (String, Before) {

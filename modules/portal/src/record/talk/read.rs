@@ -15,7 +15,11 @@
 //! read on was written anew, so its talk is read from its newest
 //! again. A node that gives no answer has only stopped answering:
 //! the talk said so far stands, that it failed is said once, and
-//! it is asked on, less and less often, until it answers.
+//! it is asked on, less and less often, until it answers. A node
+//! may also say what a talk gains as it is written, where a log
+//! is looked at each beat: whether it does is said as it comes
+//! to be so, since a talk asked for every other second stands
+//! that far behind its session.
 
 use std::collections::HashMap;
 use std::io;
@@ -45,13 +49,14 @@ const HERE: Pace = Pace {
     most: AGAIN,
 };
 
-/// How the realm's node is asked: again after two seconds where
-/// it gave no talk, then after twice as long each time, up to a
-/// minute. An ask for another machine's session holds a link
-/// while the node waits on it.
+/// How the realm's node is asked: again after a second where it
+/// gave no talk, then after twice as long each time, up to a
+/// minute. A link coming up or a node restarting answers within
+/// seconds, and an ask for another machine's session holds a
+/// link while the node waits on it.
 const AFAR: Pace = Pace {
     beat: BEAT,
-    again: Duration::from_secs(2),
+    again: AGAIN,
     most: Duration::from_secs(60),
 };
 
@@ -97,6 +102,13 @@ trait Source {
     /// What the talk gained since it was last read: none where it
     /// wasn't looked at, which is no answer.
     fn gained(&mut self) -> Result<Option<Gained>, Why>;
+
+    /// Whether what the talk gains is said as it is written, or
+    /// asked for: none where that isn't known now, and of a log
+    /// here, which is neither.
+    fn followed(&self) -> Option<bool> {
+        None
+    }
 }
 
 impl Source for Here {
@@ -121,6 +133,10 @@ impl Source for Afar {
     fn gained(&mut self) -> Result<Option<Gained>, Why> {
         Afar::gained(self).map_err(|why| Why::said(&why))
     }
+
+    fn followed(&self) -> Option<bool> {
+        Afar::followed(self)
+    }
 }
 
 /// One thing a talk's read says.
@@ -139,6 +155,10 @@ pub enum Said {
     /// is said once for each ask, and once when the talk stops
     /// being read, which is tried again until it is.
     Failed(Why),
+    /// That the realm's node says what the talk gains as it is
+    /// written, or that it no longer does and is asked for it.
+    /// Said as it comes to be so, and never of a log here.
+    Followed(bool),
 }
 
 /// Why a talk couldn't be read.
@@ -234,6 +254,8 @@ fn read<S: Source>(
     // Whether a talk that is kept has stopped saying what it
     // gains.
     let mut stopped = false;
+    // Whether the talk was last said to be followed.
+    let mut followed = false;
     loop {
         if let Err(lacked) = &talk {
             match open() {
@@ -264,26 +286,34 @@ fn read<S: Source>(
             (Ok(()), Err(lacked)) => {
                 heard(Said::Failed(lacked.why.clone().unwrap_or(Why::Absent)));
             }
-            (Err(RecvTimeoutError::Timeout), Ok(source)) => match source.gained() {
-                Ok(None) => {}
-                Ok(Some(Gained::Entries(entries))) if entries.is_empty() && !stopped => {}
-                Ok(Some(Gained::Entries(entries))) => {
-                    stopped = false;
-                    heard(Said::Gained(entries));
-                }
-                Ok(Some(Gained::Anew(newest))) => {
-                    stopped = false;
-                    heard(Said::Newest(newest));
-                }
-                // A log cut short was written anew, and is read so.
-                Err(_) if S::ANEW => talk = Err(Lacked::default()),
-                Err(why) => {
-                    if !stopped {
-                        heard(Said::Failed(why));
+            (Err(RecvTimeoutError::Timeout), Ok(source)) => {
+                let gained = source.gained();
+                let turned = source.followed().filter(|now| *now != followed);
+                match gained {
+                    Ok(None) => {}
+                    Ok(Some(Gained::Entries(entries))) if entries.is_empty() && !stopped => {}
+                    Ok(Some(Gained::Entries(entries))) => {
+                        stopped = false;
+                        heard(Said::Gained(entries));
                     }
-                    stopped = true;
+                    Ok(Some(Gained::Anew(newest))) => {
+                        stopped = false;
+                        heard(Said::Newest(newest));
+                    }
+                    // A log cut short was written anew, and is read so.
+                    Err(_) if S::ANEW => talk = Err(Lacked::default()),
+                    Err(why) => {
+                        if !stopped {
+                            heard(Said::Failed(why));
+                        }
+                        stopped = true;
+                    }
                 }
-            },
+                if let Some(now) = turned {
+                    followed = now;
+                    heard(Said::Followed(now));
+                }
+            }
             (Err(RecvTimeoutError::Timeout), Err(_)) => {}
         }
     }
@@ -339,8 +369,9 @@ mod tests {
 
     /// A talk of another machine's, standing in: asked what it
     /// gained it answers with each of these in turn and then with
-    /// nothing, and it gives no stretch before its newest.
-    struct Kept(VecDeque<Result<Option<Gained>, Why>>);
+    /// nothing, and it gives no stretch before its newest. It is
+    /// followed from the first time it says the talk anew.
+    struct Kept(VecDeque<Result<Option<Gained>, Why>>, Option<bool>);
 
     impl Source for Kept {
         const ANEW: bool = false;
@@ -350,7 +381,15 @@ mod tests {
         }
 
         fn gained(&mut self) -> Result<Option<Gained>, Why> {
-            self.0.pop_front().unwrap_or(Ok(None))
+            let gained = self.0.pop_front().unwrap_or(Ok(None));
+            if matches!(gained, Ok(Some(Gained::Anew(_)))) {
+                self.1 = Some(true);
+            }
+            gained
+        }
+
+        fn followed(&self) -> Option<bool> {
+            self.1
         }
     }
 
@@ -371,6 +410,7 @@ mod tests {
             Said::Earlier(held) => ("earlier", ids(&held.entries), Some(held.before)),
             Said::Gained(entries) => ("gained", ids(&entries), None),
             Said::Failed(why) => ("failed", format!("{why:?}"), None),
+            Said::Followed(now) => ("followed", now.to_string(), None),
         }
     }
 
@@ -478,7 +518,7 @@ mod tests {
             gained(Vec::new()),
         ];
         // Opened a second time, it would be read anew.
-        let mut talks = vec![Kept(gains.into())];
+        let mut talks = vec![Kept(gains.into(), Some(false))];
         let open = move || talks.pop().map(|kept| (kept, nothing())).ok_or(Why::Absent);
         let (again, most) = (QUICK, QUICK);
         let pace = Pace {
@@ -497,6 +537,8 @@ mod tests {
         // Read again, it said none where it gained nothing.
         assert_eq!(next(&said), failed, "that it stopped again");
         assert_eq!(next(&said), newest, "read again, and anew");
+        let follows = ("followed", "true".to_owned(), None);
+        assert_eq!(next(&said), follows, "that it is followed, once it is");
         let quiet = said.recv_timeout(QUICK * 40);
         assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "nothing gained");
         talk.earlier();
@@ -511,7 +553,7 @@ mod tests {
             let mut tries = 0;
             let open = move || {
                 tries += 1;
-                let read = (Kept(VecDeque::new()), nothing());
+                let read = (Kept(VecDeque::new(), None), nothing());
                 (tries > fails).then_some(read).ok_or(Why::Absent)
             };
             let again = Duration::from_millis(1);
