@@ -291,6 +291,16 @@ ShellRoot {
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
             ["3 of 12 moving \u00b7 $612 today", true, 2]);
+        const lays = places.homeLays("Agents");
+        const drawer = lays.drawer();
+        Expect.same("Home's row says its side as items, each giving way by what it keeps",
+            places.homeItems().map(item => [item.said, item.keep]),
+            [["3 of 12 moving", 1], ["$612 today", 2]]);
+        Expect.same("and wears its strip and the waiting mark while a cell needs him",
+            [lays.graph?.shape, lays.glyph === Theme.glyph.waitsOnJoel], ["strip", true]);
+        Expect.same("its drawer is titled by its row, with the facts served and no eyebrow",
+            [drawer.title, drawer.facts.length, drawer.eyebrow ?? ""], ["Agents", 8, ""]);
+        Expect.same("it holds no act the daemon doesn't serve it", lays.operands, undefined);
         root.cellsRow = cells;
         root.waiting = "Cells' rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }];
@@ -328,6 +338,9 @@ ShellRoot {
                 "verb:agent:stop"]);
         Expect.same("a count steps to its lens", named(rows, "Moving").watches,
             "lens/standing/moving");
+        Expect.same("the catalogue lists Cells whole and a lens only as a place",
+            [root.cellsRow.whole, named(rows, "Moving").list, tide.whole ?? tide.list], [true, true,
+                undefined]);
         tide.operands().find(row => row.wordsId === "verb:agent:pause").run();
         places.went("TIDE01");
         root.tide = tide;

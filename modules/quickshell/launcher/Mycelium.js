@@ -132,6 +132,18 @@ function oneOf(lent) {
     return Object.values(OURS_BY).some(by => lent?.[by.names] !== undefined);
 }
 
+// How the catalogue lists what a place holds (the seam's What the Shell
+// Does): "whole" for Cells, whose cells are listed, each by its own
+// Return, but not what each holds; "list" for a lens, listed only as a
+// place; "" for any other, listed as deep as the catalogue goes.
+function catalogued(place) {
+    const parts = partsOf(place);
+    if (parts[0] === "lens") {
+        return "list";
+    }
+    return parts.length === 1 && parts[0] === PAGES.cell ? "whole" : "";
+}
+
 // The thing a place is of: a page's own, with the lists it steps to, and
 // a lens's holder where that is a network or a machine, with the rest it
 // folds. "" for a place of the whole, as `cells`, `networks/rest/group`

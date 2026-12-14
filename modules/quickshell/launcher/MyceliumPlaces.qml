@@ -80,6 +80,32 @@ Scope {
         return home?.held?.["summary:mycelium"]?.summary ?? null;
     }
 
+    // What Home's row says at its right as items, each giving way by what it keeps, as a
+    // served row's side does; none before the record is told.
+    function homeItems() {
+        return summary === null ? [] : top.itemsOf({ side: summary.side });
+    }
+    // What the record lays over Home's row: its strip, the waiting mark while a cell needs
+    // him, its drawer titled by its row, since it has no title of its own, and its acts in
+    // reach of the row, as Map. Nothing before the record is told, so the row stands as
+    // the launcher makes any place's.
+    function homeLays(title) {
+        if (summary === null)
+            return {};
+        const acts = (Array.isArray(summary.acts) ? summary.acts : [])
+            .filter(one => Ready.actForm(one) !== "");
+        return Object.assign({
+            graph: summary.graph ?? null,
+            drawer: () => top.drawerOf({
+                drawer: Object.assign({ title: title }, summary.drawer ?? {})
+            })
+        }, summary.waits === true ? { glyph: Theme.glyph.waitsOnJoel } : {},
+            acts.length === 0 ? {} : {
+                operands: () => acts.map(one => top.actRow("summary:mycelium", one,
+                    `agents:home:${one.key}`))
+            });
+    }
+
     // He went to a cell, which only the shell knows, since Go To is its own doing: the
     // daemon keeps Lately from it (the seam's Cells). A daemon built before the places
     // has no such ask, so it's asked only of one serving them.
@@ -217,11 +243,13 @@ Scope {
 
     // What a row stepping to another place holds: that place's rows, read as they're asked
     // for, so a step taken before they come fills a round trip later. Its rows are things,
-    // so the foot reads none of them for its keys.
+    // so the foot reads none of them for its keys. The catalogue lists Cells' cells but
+    // not what each holds, and a lens only as a place (Catalogue.js).
     function stepping(to) {
         const inside = () => places.rowsOf(to);
-        return { verbs: inside, targets: inside, watches: to, nested: true,
-            empty: places.unread };
+        const lists = Mycelium.catalogued(to);
+        return Object.assign({ verbs: inside, targets: inside, watches: to, nested: true,
+            empty: places.unread }, lists === "" ? {} : { [lists]: true });
     }
 
     // A cell's acts as rows, made once they're first asked for and kept with its row: what

@@ -5219,8 +5219,13 @@ Scope {
         // Home Network's and WARP's `plate` make one of their rows' plates
         // and, asked with nothing, threw on every opening that listed them
         // (the net, 2026-11-09).
-        return typeof source.placePlate !== "function" ? row
-            : Object.assign(row, { plated: true, drawer: () => source.placePlate() });
+        if (typeof source.placePlate === "function")
+            return Object.assign(row, { plated: true, drawer: () => source.placePlate() });
+        // A collection served its own row for home, as Agents is its strip,
+        // its mark and its drawer's facts (`homeLays`), wears those over
+        // what's made here; only where it's read, as its side is.
+        return read && typeof source.homeLays === "function"
+            ? Object.assign(row, source.homeLays(title)) : row;
     }
 
     readonly property bool atHome: typed === "" && held.length === 0

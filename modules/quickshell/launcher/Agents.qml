@@ -183,6 +183,10 @@ Provider {
     readonly property string reopensAll: "verb:agents:to-reopen:all"
     function placeLeads(row) {
         const held = row?.held ?? {};
+        // Reopen Them All is served as a row with no act, since the daemon
+        // can do none of it: its one act is the shell's.
+        if (row?.kind === "act" && held.act === reopensAll)
+            return { key: reopensAll, ask: { ask: "reopen" } };
         const session = String(held.session ?? "");
         if (row?.kind !== "cell" || held.standing !== "ended" || session === "")
             return null;
@@ -4685,8 +4689,18 @@ Provider {
     // dollars and sharing can change it while no session's row changes,
     // and the launcher joins what a place says only when it says it
     // changed (Y2YBTS, 2026-11-07).
-    readonly property string standing: summary()
+    readonly property string standing: places.summary !== null
+        ? JSON.stringify(places.summary) : summary()
     onStandingChanged: changed()
+    // Home's row as the daemon serves it: its side as items, and its
+    // strip, its waiting mark, its drawer's facts and Map over the row the
+    // launcher makes (MyceliumPlaces.qml). As before where it's not served.
+    function homeItems() {
+        return places.homeItems();
+    }
+    function homeLays(title) {
+        return places.homeLays(title);
+    }
     // With no session to say, its right says so, "none running", rather
     // than standing bare, since Agents holds sessions (VKCF3Z, 00ca9231).
     function homeSays() {

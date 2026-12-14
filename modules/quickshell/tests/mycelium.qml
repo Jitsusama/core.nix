@@ -111,6 +111,10 @@ QtObject {
             { key: "collection:agents", opens: "agents" }, { watches: "cells" },
             { watches: "cell/TIDE01" }, { watches: "cells" }, {}]), ["cells", "cell/TIDE01"]);
 
+        Expect.same("the catalogue lists Cells whole, a lens as a place, the rest all the way",
+            ["cells", "lens/standing/moving", "lens/network/repo.kelp", "networks",
+                "cell/TIDE01", "health"].map(place => Mycelium.catalogued(place)),
+            ["whole", "list", "list", "", "", ""]);
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });
         Expect.same("Footprint by its", Mycelium.linked("footprint"), { place: "footprint" });
