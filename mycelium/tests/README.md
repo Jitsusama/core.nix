@@ -57,7 +57,8 @@ reader.
   64 with nothing written
 - `called/`: the call a refusal names in backticks, run by a shell as
   it is written with what the refused ask was given of its
-  environment, that `names_refused.rs` and `through.rs` share
+  environment, that `names_refused.rs`, `paused_named.rs` and
+  `through.rs` share
 - `carried_back.rs`: `mycelium carry QUEST --to` the machine it is
   typed on, against a stand-in node: with no `--why` asking that node
   a launcher's hello and its one-act carry and running no step,
@@ -254,6 +255,12 @@ reader.
   node's socket named in a folder a shell must be handed quoted:
   each says what it says whole, and the call or the word it names is
   run against the same stand-in and answers
+- `paused_named.rs`: `mycelium swarm pause` asked of a session paused
+  already, against a stand-in node that keeps each steer it is asked,
+  by the realm's own socket and by a node's socket named in a folder
+  a shell must be handed quoted: it says what it says whole and
+  steers nothing, and the call it names is run against the same
+  stand-in, which is asked the one resume of that session
 - `networks.rs` and `cells.rs`: the node's network and cell records each
   built for ten thousand cells within 32 MB, each cell holding two
   trees and woven in a network of ties, short of the 30 MB target by
