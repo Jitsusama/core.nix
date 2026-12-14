@@ -251,7 +251,9 @@ fn took(kept: &mut Kept, made: Option<Made>, unread: impl FnOnce() -> Option<Val
 
 /// The headline saying a place's list is unread, in the launcher's words
 /// for it (`<place>:head`'s unread), as cadence says it; none where those
-/// words don't say one, as Spec's don't, or can't be read.
+/// words don't say one, as Spec's don't, or can't be read. It says
+/// `unread` as data, as cadence's own does, since its mark is the one a
+/// headline with something out wears.
 fn unread_head(words: &Path, place: &str) -> Option<Value> {
     // Words that can't be read serve no unread headline, and the place keeps
     // what it served, as one whose words say none does; the journal says why.
@@ -268,7 +270,7 @@ fn unread_head(words: &Path, place: &str) -> Option<Value> {
     let said = thing["said"]["unread"].as_str()?;
     let key = format!("head:{place}");
     Some(json!({"key": key, "kind": "head",
-        "head": {"key": key, "place": place, "said": said, "glyph": "failed"}}))
+        "head": {"key": key, "place": place, "said": said, "glyph": "failed", "unread": true}}))
 }
 
 /// The rows a place last served, in their order, to serve again beside a

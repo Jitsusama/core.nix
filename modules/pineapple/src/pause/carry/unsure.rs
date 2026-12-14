@@ -12,7 +12,9 @@ use super::look::BROKE;
 /// What the journal is told, once, of the machine `one` asked the
 /// stop kept under `name` whose records left it unsure, once the
 /// machine had answered, that a resume undoes it, and `why`: the
-/// realm it was asked in, as a give says it, and, ahead of
+/// realm it was asked in, in brackets after the machine's name,
+/// each made plain on one line and no more (`Reached::named`), so
+/// not closed or in quotes as a give says them, and, ahead of
 /// the machine's own words of how it failed, that it answered that
 /// it holds the stop or that the ask `failed`. An ask fares one way
 /// or the other (`Took::recorded`), and nothing else tells which

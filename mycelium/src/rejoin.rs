@@ -2957,7 +2957,7 @@ mod tests {
     // and the case passed all the same since the newer is written
     // last (our council 000154).
     #[tokio::test(start_paused = true)]
-    async fn a_seat_unwritten_is_written_as_the_session_known_since() {
+    async fn a_session_unlisted_is_written_as_the_session_known_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut over, _tell) = join_of_a_hold(dir.path());
         let mut windows = over.windows.take().expect("the hold's windows");
