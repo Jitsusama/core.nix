@@ -148,9 +148,9 @@ such act is said so the same way. An approval they took back is not
 posted again by that session until they write a line in it. An
 approval the list lets go says nothing.
 
-Every post is said as a landing as well (`tools/posted-said.ts`), so
-the person is shown what was posted in their name where they read
-what their sessions landed: one landing a change a session, named by
+Every post is said as a landing as well (`tools/posted-said.ts`), for
+whatever reads a session's landings to show the person what was
+posted in their name: one landing a change a session, named by
 the change with «posts» after it, said again at each post with the
 newest post, what let it go and how many it stands for, and kept in
 the session's log (`review-posted`) so a later post counts on. It

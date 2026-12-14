@@ -57,7 +57,7 @@ export interface Posted {
 	readonly on: PostedOn;
 	/** Who wrote the change, as its host names them, where it was read. */
 	readonly author?: string;
-	/** A review's verdict, as its draft said it, where it gave one. */
+	/** The verdict a review was sent under, where its host takes one. */
 	readonly verdict?: string;
 }
 

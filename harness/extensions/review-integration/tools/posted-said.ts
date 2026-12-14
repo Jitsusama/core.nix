@@ -4,8 +4,9 @@
  *
  * A review or a remark that lands is written to the machine's own
  * record (`lib/core/review/posting/posted.ts`), which nothing shows
- * the person. So it is said where they read what their sessions
- * landed (`lib/internal/session/landings.ts`) as well: one landing a
+ * the person. So it is said as a landing as well
+ * (`lib/internal/session/landings.ts`), for whatever reads a
+ * session's landings to show them: one landing a
  * change a session, named by the change with «posts» after it and
  * said again at each post, with the newest post as its words and how
  * many posts it stands for. It bears no `person` line, which asks
