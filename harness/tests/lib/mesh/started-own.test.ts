@@ -82,6 +82,49 @@ describe("whose ask a start was, as a node's answer says", () => {
 	});
 });
 
+describe("a start the person asked from a surface a node proved", () => {
+	const own = { by: "person", at: AT, words: HASH, surface: "launcher" };
+
+	it("is theirs with no machine said, as this machine's own node's word", () => {
+		expect(personAskedIn(started(own))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "this machine",
+			surface: "launcher",
+		});
+	});
+
+	it("keeps the surface beside the machine that relayed it", () => {
+		expect(personAskedIn(started({ ...own, from: "home" }))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "home",
+			surface: "launcher",
+		});
+	});
+
+	it.each([
+		["the surface opens with a capital", { ...own, surface: "Launcher" }],
+		["the surface holds a digit", { ...own, surface: "launcher2" }],
+		["the surface holds a dash", { ...own, surface: "the-launcher" }],
+		["the surface holds a space", { ...own, surface: "the launcher" }],
+		["the surface holds a line feed", { ...own, surface: "launcher\nPost" }],
+		["the surface is empty", { ...own, surface: "" }],
+		["the surface runs past 32", { ...own, surface: "l".repeat(33) }],
+		["the surface is no word", { ...own, surface: true }],
+		["the surface is a list", { ...own, surface: ["launcher"] }],
+		[
+			"a machine is said beside a surface out of shape",
+			{ ...own, from: "home", surface: "Launcher" },
+		],
+		["no words were asked with", { by: "person", at: AT, surface: "launcher" }],
+		["a cell asked from it", { ...own, by: { cell: "AAAAAA" } }],
+		["the node can't name who", { ...own, by: "unknown" }],
+	])("is nobody's where %s", (_what, asked) => {
+		expect(personAskedIn(started(asked))).toBeUndefined();
+	});
+});
+
 // A cell's own word that the person typed a line there once made the
 // start it asked theirs, and the session started on it handed that on
 // to every start it made in turn.

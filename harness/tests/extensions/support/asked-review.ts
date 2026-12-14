@@ -213,11 +213,12 @@ export const useNodeThePersonAsked = () => {
 };
 
 /**
- * Who a stand-in node says asked a start: the person, a cell, or
- * nobody it can name, which is what a node says of a start whose
- * command handed its session no seed.
+ * Who a stand-in node says asked a start: the person, the person
+ * from their launcher as the session's own node proved it (which
+ * names no machine), a cell, or nobody it can name, which is what a
+ * node says of a start whose command handed its session no seed.
  */
-type Asker = "person" | "cell" | "unsaid";
+type Asker = "person" | "launcher" | "cell" | "unsaid";
 
 /** A node's word of a start asked at `from`, as `by` has it say. */
 const startAskedAt = (from: string, by: Asker) => {
@@ -225,6 +226,7 @@ const startAskedAt = (from: string, by: Asker) => {
 	const words = "c".repeat(64);
 	const said = {
 		person: { asked: { by, at, words, from } },
+		launcher: { asked: { by: "person", at, words, surface: "launcher" } },
 		cell: { asked_of: { address: "CELL42", at, words, joined: 0 } },
 		unsaid: {},
 	};
