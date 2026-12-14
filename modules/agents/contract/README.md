@@ -203,8 +203,12 @@ step in to those places.
 Every row has `key`, `place`, `kind`, `name`, `order`, `depth`, and where
 it has them `thing`, `note`, `side`, `graph`, `glyph`, `hue`, `drawer`,
 `acts`, `parent` and `held`. `side` and `note` are lists of
-`{said, hue?, keep?}`, or a time as `{as, at}` for the shell to word. The
-first act is Return's.
+`{said, hue?, keep?, path?}`, or a time as `{as, at}` for the shell to
+word. An item whose words hold a folder may name it as `path`, letter
+for letter as `said` holds it: a shell that reads the key folds that
+folder from its middle on a row short of room and keeps the words
+around it, where an item with none, or a shell that drops the key, is
+cut from its right. The first act is Return's.
 
 | `kind`    | Is                                           | Return                                    |
 | --------- | -------------------------------------------- | ----------------------------------------- |
@@ -274,8 +278,8 @@ and its folder's name), the door finds no row of Code's.
   the first to give way): none where spend-watch says none of it or
   a day under a cent, none on an ended cell, and none while the
   screen is shared. A watch that says no spans says each session's
-  day alone, which is read in their stead, as the cell's page reads
-  it. In the costliest lens that figure is the lens's
+  day alone, which the row reads in their stead, where the cell's
+  page takes such a file as a day not read. In the costliest lens that figure is the lens's
   own, said once at `keep` 3. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the
@@ -665,8 +669,18 @@ On a cell's page as the daemon makes it today:
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
-  words alone, so Its Own says "…" until it serves the figure. Nothing
-  is said while the screen is shared.
+  words alone, so Its Own says "…" until it serves the figure. Its
+  amounts stand as a network's and a machine's do: while the screen is
+  shared nothing is said, the row and each amount under it (Today, This
+  Hour, This Week, This Month, Its Runs) keeping its place with an empty
+  side; of a day spend-watch didn't read, or one a watch on hold wrote,
+  each says "…"; and of a day it read, a span it says in no words,
+  under a cent, is "none". A cell it says nothing of at all stays "…",
+  where a network's sum over such cells is none: its spans name only
+  sessions that spent in the last seven days, on the machines whose
+  logs it is brought, so they can't tell a cell that spent none from
+  one it never read. The row says what its Today does, and Its Runs
+  says "none" only beside a Today that was read.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -797,12 +811,12 @@ is gone too. Those words wear `hue` `text`, plain ink, so they read on
 a muted row, the row's own mark staying muted since one at rest needs
 nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
-(`keep` 2). One with nowhere to start, which the shell gives no act of
-its own, carries its own `drawer`, titled by its name, its one fact
-Folder saying the same words: why it can be neither reopened nor
-started afresh. The shell still lists what he said to it a step in, as
-it does for any closed one. The row a search finds by name is the same
-row.
+(`keep` 2). The item names the folder the session ran in as its `path`,
+for a shell that reads it to fold on a row short of room. One
+with nowhere to start, which the shell gives no act of its own, has no
+drawer: its row says why, and a drawer would say the row over again.
+The shell still lists what he said to it a step in, as it does for any
+closed one. The row a search finds by name is the same row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'

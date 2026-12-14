@@ -294,8 +294,9 @@ pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
     let id = cell.session.id();
     let today = &watch["sessionsOver"][id]["today"];
     // A watch that says no spans says each session's day alone, which
-    // the cell's page reads in their stead, so the row does too. How
-    // much is then unread, and the costliest lens orders it last.
+    // the row reads in their stead, where the cell's page takes such a
+    // file as a day not read. How much is then unread, and the
+    // costliest lens orders it last.
     let day = || watch["sessions"][id].as_str();
     let said = today["said"].as_str().or_else(day)?;
     let said = Some(said).filter(|said| !said.is_empty())?;

@@ -58,7 +58,7 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// is a file with no cut by session a day read: spend-watch writes
 /// that cut always, empty too, and it is where a cell's figure is
 /// looked for, so without it no cell could have been said to spend.
-fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
+pub(crate) fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
     let read = |spend: &&Value| spend["sessionsOver"].is_object() && !rent::on_hold(spend);
     match spend.filter(read) {
         _ if sharing => SpendSeen::Hidden,
