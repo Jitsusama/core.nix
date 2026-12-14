@@ -506,7 +506,7 @@ impl Guard {
         let Some((garbage, _)) = self.store() else {
             return Default::default();
         };
-        let Ok(space) = crate::sys::space(&self.config.nix.store) else {
+        let Ok(space) = self.space(&self.config.nix.store) else {
             return Default::default();
         };
         let keep = garbage.keep.0.as_secs_f64();
@@ -671,7 +671,7 @@ impl Guard {
         else {
             return false;
         };
-        crate::sys::space(&self.config.nix.store)
+        self.space(&self.config.nix.store)
             .is_ok_and(|space| space.free < min_free.saturating_add(garbage::ABOVE_MIN_FREE))
     }
 

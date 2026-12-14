@@ -448,7 +448,7 @@ impl Guard {
         };
         let mut previews = Vec::new();
         for (&device, watched) in &self.watched {
-            let Ok(space) = crate::sys::space(&watched.path) else {
+            let Ok(space) = self.space(&watched.path) else {
                 continue;
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
@@ -670,6 +670,7 @@ impl Guard {
         let home = self.home.clone();
         let state = self.state().to_owned();
         let stayed = Arc::clone(&self.remeasure.stayed);
+        let measure = Arc::clone(&self.measure);
         Box::new(move || {
             let now = wall_now();
             let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
@@ -686,7 +687,7 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        if let Ok(space) = crate::sys::space(&filesystem.path) {
+                        if let Ok(space) = measure(&filesystem.path) {
                             filesystem.measured(&space, &bands, now, home.as_deref());
                         }
                     }

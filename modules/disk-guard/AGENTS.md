@@ -610,6 +610,13 @@ or launchd, and [`home.nix`][2] the account's.
   pass would take its own thaw for one made by hand.
   An ended tree's pass that gave way leaves what it hadn't taken to
   upkeep's next survey.
+  A guard measures its disks through one function it holds, the
+  kernel's count unless `Guard::measure_with` hands it another: every
+  band, each pass's own measure, what a pass asks of the other disks,
+  the heartbeat's least and the status. That is how a case shows one
+  disk of two growing short, which real writes can't, since two disks
+  share one set of bars. A cargo source's budget and `disk-guard
+  account` read the kernel's count themselves.
   `src/giving_way.rs` holds it. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited

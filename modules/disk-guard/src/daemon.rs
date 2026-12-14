@@ -204,6 +204,10 @@ pub struct Guard {
     /// Where the answers are kept for the next guard.
     answers_path: PathBuf,
     watched: BTreeMap<u64, Watched>,
+    /// What measures a filesystem's space, for every band the guard
+    /// reads, each pass's own measure and what a pass asks of the
+    /// other disks.
+    measure: crate::filesystem::Measure,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere
     /// or ones that free nothing, until a pass on its disk frees some or
