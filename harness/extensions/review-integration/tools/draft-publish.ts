@@ -53,6 +53,7 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
+import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
 
@@ -93,23 +94,23 @@ export async function planOrPublish(
 			? postRefused(GUARDS.reviewPublish.name, label, posting.why)
 			: refuse(posting.why);
 	}
-	// What lands is written down for the person, whatever let it go:
-	// its verdict read now, since what lands leaves the draft.
-	const verdict = verdictOf(draft.state);
+	// What lands is written down for the person, whatever let it go.
+	// The approval is read now, since what lands leaves the draft.
 	const approved = approving(
 		posting,
-		verdict.verdict,
+		draft.state.verdict,
 		label,
 		ctx.sessionManager.getEntries(),
 	);
 	const went = (count: number, outcomes: readonly OpOutcome[]) => {
-		keepPosted(ctx.sessionManager.getSessionId(), {
+		const post: Posted = {
 			change: label,
-			what: "review",
 			landed: count,
 			...postedFacts(posting),
-			...verdict,
-		});
+			...landedAs(outcomes),
+		};
+		keepPosted(ctx.sessionManager.getSessionId(), post);
+		sayPosted(pi, ctx.sessionManager.getEntries(), post);
 		// An approval past the list is said where the person reads it.
 		sayApproved(pi, approved, outcomes);
 	};
@@ -117,11 +118,24 @@ export async function planOrPublish(
 }
 
 /** What the record keeps of a review beside its change and count. */
-type Kept = Pick<Posted, "on" | "author" | "verdict">;
+type Kept = Pick<Posted, "on" | "author" | "url">;
 
-/** A draft's verdict, as the record keeps it, where it gives one. */
-function verdictOf(draft: DraftState): Pick<Posted, "verdict"> {
-	return draft.verdict === undefined ? {} : { verdict: draft.verdict };
+/**
+ * What `outcomes` say landed, as the record keeps it: a review under
+ * the verdict it was sent with; a review with none where its host
+ * takes it as a comment; a remark where no review landed, as where
+ * its host refused the review and took a remark sent beside it.
+ */
+function landedAs(
+	outcomes: readonly OpOutcome[],
+): Pick<Posted, "what" | "verdict"> {
+	for (const { ok, op } of outcomes) {
+		if (ok && op.kind === "review") {
+			return { what: "review", verdict: op.verdict };
+		}
+		if (ok && op.kind === "comment") return { what: "review" };
+	}
+	return { what: "remark" };
 }
 
 /**
@@ -371,7 +385,7 @@ export async function publishStack(
 				`${node.ref}: ${posting.why} Publish the stack's other changes one at a time.`,
 			);
 		}
-		on.set(node.ref, { ...postedFacts(posting), ...verdictOf(one.state) });
+		on.set(node.ref, postedFacts(posting));
 		const approval = approving(
 			posting,
 			one.state.verdict,
@@ -477,12 +491,14 @@ async function sendAcross(
 			...outcome.changes.flatMap((one) => {
 				const landed = one.outcome.outcomes.filter((entry) => entry.ok).length;
 				const sent = sending.find((entry) => entry.ref === one.ref);
-				keepPosted(ctx.sessionManager.getSessionId(), {
+				const post: Posted = {
 					change: sent?.change.label ?? one.ref,
-					what: "review",
 					landed,
 					...(on.get(one.ref) ?? { on: { by: "list" } }),
-				});
+					...landedAs(one.outcome.outcomes),
+				};
+				keepPosted(ctx.sessionManager.getSessionId(), post);
+				sayPosted(pi, ctx.sessionManager.getEntries(), post);
 				said = sayApproved(
 					pi,
 					approved.get(one.ref),
