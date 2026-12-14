@@ -16285,6 +16285,7 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod reopened_here;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -17282,8 +17283,12 @@ mod tests {
             "the refusal says why, naming the machine: {refused}"
         );
         assert!(
-            (refused.to_string()).ends_with("of skiff's copy of its record is written here"),
-            "and it ends by when to ask the same again: {refused}"
+            (refused.to_string()).contains("of skiff's copy of its record is written here. "),
+            "it says when to ask the same again: {refused}"
+        );
+        assert!(
+            (refused.to_string()).ends_with(&format!("that {QUEST} here waits for skiff's copy")),
+            "and it ends with the finding to tell: {refused}"
         );
         assert!(
             kestrel
