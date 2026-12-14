@@ -6,9 +6,10 @@
 // #machine=<name> and #builder=<name>, which other pages link, land on that
 // one's row in the outline, as #balance and #spend land on those rows. A
 // network is no place on the page: #network=<its name>, which the launcher
-// opens the map at, lands as that network held (network.ts), and stays in
-// the address while it is, a cell opened taking its place until it is
-// shut. And what the page has said or landed of its address so far
+// opens the map at, lands as that network held (network.ts), or waited on
+// where the node tells none by the name, and stays in the address while it
+// is, a cell opened taking its place until it is shut. And what the page
+// has said or landed of its address so far
 // (`Address`), so a reading that changes nothing lands nowhere twice.
 
 import { addressIn } from "../../local-sites/kit/cell.ts";
@@ -60,7 +61,7 @@ function landing(hash: string): Landing | undefined {
 /** What a landing is held against: the marks the web holds, and the reading it was made of. */
 interface Told {
   readonly marks: { has: (id: string) => boolean };
-  readonly now: Pick<Now, "machines" | "builders" | "networks">;
+  readonly now: Pick<Now, "machines" | "builders">;
 }
 
 /**
@@ -69,16 +70,16 @@ interface Told {
  * row once the reading names it. The builders are watched apart from the
  * cells and answer a reading later, so a link followed as the page loads
  * waits for its row as it does for its cell. The balance and what was
- * spent have a row whatever the node says. A network lands once the node
- * has said its networks, whether or not one is named so: one that names
- * none is said to, and waits for nothing.
+ * spent have a row whatever the node says. A network lands at once,
+ * whether or not the node tells of one by the name: the page waits on a
+ * name it doesn't (site.ts).
  */
 function told(at: Landing, { marks, now }: Told): boolean {
   if (at.kind === "cell") {
     return marks.has(at.id);
   }
   if (at.kind === "network") {
-    return (now.networks ?? null) !== null;
+    return true;
   }
   const name = at.id.slice(2);
   if (at.id.startsWith("m:")) {
