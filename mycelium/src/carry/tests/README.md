@@ -16,7 +16,8 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   the file out as one an earlier carry left, and says how the file
   is dated and whose it may be where the clock went back, of each
   session with such a file, in the order they were told, and of no
-  other told beside it.
+  other told beside it. A session with no done file there is said
+  to be late and no more.
 - `failed_here.rs`: what whoever ordered a carry that failed is
   told behind how it ended, held whole: which sessions run again,
   which don't, and of a start that may have been asked where it

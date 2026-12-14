@@ -837,7 +837,15 @@ areas sharing one would hide one from a reader:
   judging is made, dated before the carry still, is told of by the
   date it says then. One no judgement tells of has nothing more
   said of it, and the log alone says it may rest closed; of two
-  such it says so of each.
+  such it says so of each. One whose session runs here still, one
+  seen on another machine, one whose done file was started from
+  before the look, and one whose done file is started from, or
+  written afresh, while its judging is made, have nothing more
+  said of them, nor has the log of the last two. One that runs
+  here still is judged once at the most, and one whose done file
+  was started from before the look not at all. One whose done file
+  is dated since the carry, or at its order's own instant, has no
+  look made for it.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed

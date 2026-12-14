@@ -14,6 +14,10 @@ use super::carry_failed::{QUEST, carried_on, carry_fails, said_to, told_orderer}
 use super::unbegun::handover_of;
 use super::*;
 
+/// Why a carry fails for a session whose done file it never waited
+/// on.
+const LATE: &str = "HARBOR didn't carry its work in time";
+
 /// Why the carry laid here failed, as a carry says it of a session
 /// whose done file it waited out as an earlier carry's.
 const DATED: &str = "HARBOR didn't carry its work in time; HARBOR's done file in the handover is \
@@ -260,6 +264,119 @@ async fn on_a_worker_machine_it_is_told_that_no_call_starts_it_yet() {
          until a carry there starts from it."
     );
     assert_eq!(told, whole(DATED, &none));
+}
+
+/// How many judgings of its sessions skiff's node has begun.
+fn judgings(skiff: &Shared<Memory>) -> u64 {
+    (skiff.judgements.begun).load(std::sync::atomic::Ordering::SeqCst)
+}
+
+// Most sessions late for a carry run on their machine still, over a
+// done file an earlier failed carry left: nothing rests closed, so
+// nothing more is said than why the carry failed. Waited on to end,
+// as one that left is, each such session would hold the telling for
+// that wait, which ends on a second judging.
+#[tokio::test]
+async fn one_whose_session_runs_here_still_is_told_nothing_more_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began, _) = dated_before(dir.path());
+    present(&skiff, "s-harbour", "HARBOR");
+    let before = judgings(&skiff);
+    let told = told(&skiff, (&session, began), DATED).await;
+    assert_eq!(told, whole(DATED, ""), "it runs here, so it rests nowhere");
+    let judged = judgings(&skiff) - before;
+    assert!(judged <= 1, "it is looked at once, not waited on: {judged}");
+}
+
+// One seen on another machine runs there, however its done file here
+// is dated: the call would start a second of it.
+#[tokio::test]
+async fn one_seen_on_another_machine_is_told_nothing_more_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began, _) = dated_before(dir.path());
+    let there = json!({"session": "s-harbour", "addresses": ["HARBOR"], "groups": [],
+                       "busy": true, "state": "working", "quest": QUEST,
+                       "at": jiff::Timestamp::now().to_string()});
+    skiff
+        .store
+        .put_presence("s-harbour", "tern", &there)
+        .expect("tern's word of it is kept");
+    let told = told(&skiff, (&session, began), DATED).await;
+    assert_eq!(
+        told,
+        whole(DATED, ""),
+        "it runs on tern, so it rests nowhere"
+    );
+}
+
+// A done file with a start marked beside it was started from, and
+// its session may run where that start went: a carry waits on no
+// such file, and the node says nothing more of it either, nor asks
+// a judging over it.
+#[tokio::test]
+async fn one_whose_done_file_was_started_from_is_told_nothing_more_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began, _) = dated_before(dir.path());
+    fs::write(handover_of(&skiff).join("s-harbour.started"), "s-harbour\n")
+        .expect("its start is marked");
+    let before = judgings(&skiff);
+    let told = told(&skiff, (&session, began), LATE).await;
+    assert_eq!(told, whole(LATE, ""), "nothing is left to start it from");
+    assert_eq!(judgings(&skiff), before, "so nothing is judged for it");
+}
+
+// A carry made while the sessions are judged for the look starts
+// from the done file. Read before that judging alone, the file would
+// be told of as unstarted, with a call that starts nothing more.
+#[tokio::test]
+async fn one_whose_done_file_is_started_from_as_it_is_judged_is_told_nothing_more_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let started = |handover: &Path, _: jiff::Timestamp| {
+        fs::write(handover.join("s-harbour.started"), "s-harbour\n").expect("its start is marked");
+    };
+    let (told, logged, _) = told_as_judged(dir.path(), started).await;
+    assert_eq!(told, whole(DATED, ""), "nothing is left to start it from");
+    assert!(logged.is_empty(), "the log says it of none: {logged:?}");
+}
+
+// A session late for the carry may write its done file afresh and
+// end while it is judged. Dated by what was read before that
+// judging, a file this carry's own would be told of as an earlier
+// carry's.
+#[tokio::test]
+async fn one_whose_done_file_is_written_afresh_as_it_is_judged_is_told_nothing_more_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let afresh = |handover: &Path, _: jiff::Timestamp| {
+        let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
+        fs::write(handover.join("s-harbour.done.json"), done.to_string())
+            .expect("it is written afresh");
+    };
+    let (told, logged, _) = told_as_judged(dir.path(), afresh).await;
+    assert_eq!(
+        told,
+        whole(DATED, ""),
+        "its done file is dated since the carry was ordered"
+    );
+    assert!(logged.is_empty(), "the log says it of none: {logged:?}");
+}
+
+// A session that left for the carry, its done file dated since the
+// order, is the bring-back's to see to, and one dated at the order's
+// own instant is the earliest such. Looked at over any unstarted
+// done file, whatever its date, or over one dated no later than the
+// order, it would be judged once more and, where no judgement ends,
+// said in the log as one that may rest over a done file dated
+// before the carry.
+#[tokio::test]
+async fn one_whose_done_file_is_dated_since_the_carry_has_no_look_made_for_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let done = json!({"session": "s-harbour", "at": began.to_string()});
+    let file = handover_of(&skiff).join("s-harbour.done.json");
+    fs::write(file, done.to_string()).expect("its done file says the order's own instant");
+    fails_unjudged(&skiff, (vec![session], began), LATE).await;
+    let logged = crate::lines::said_holding("may rest closed here over a done file dated");
+    assert!(logged.is_empty(), "no look is made for it: {logged:?}");
 }
 
 // A judgement that never ends says nothing of whether the session

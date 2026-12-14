@@ -122,3 +122,16 @@ fn it_is_said_of_each_session_whose_done_file_is_dated_so() {
         "each is said, in the order they were told"
     );
 }
+
+// A session that wrote nothing has no done file to say anything of:
+// that it was late is the whole of it.
+#[test]
+fn one_with_no_done_file_is_said_to_be_late_and_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut hands, _) = ordered_at(dir.path(), jiff::Timestamp::now());
+    assert_eq!(
+        gathers(&mut hands, &["BUSY01"]),
+        Err("BUSY01 didn't carry its work in time".to_owned()),
+        "no done file is in the handover to be dated before the order"
+    );
+}
