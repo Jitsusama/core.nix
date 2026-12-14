@@ -64,7 +64,7 @@ mod tests {
             ("kelp", "kelp"),
             ("core.nix", "core-nix"),
             ("Agentic_Harness.pi", "agentic-harness-pi"),
-            (".dotfiles", "dotfiles"),
+            (".tide.tables.", "tide-tables"),
             ("a -- b", "a-b"),
         ] {
             assert_eq!(spelled(name), spelling, "{name} is spelled {spelling}");
