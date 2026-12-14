@@ -2551,12 +2551,18 @@ or launchd, and [`home.nix`][2] the account's.
   frozen for one nothing has measured yet. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
   status. A beat or a step whose measure reads says it measured at
-  once, a beat with the fill and forecasts a failed beat set aside;
-  a step that writes with a measure older than a beat's failure, as
-  one whose pass ends does, keeps the beat's word. Its `since` is the
-  first failure, a beat's or a step's, after the last measure that
-  read and its `why` the last failure's; the room said is from before
-  then, or as a pass asked for since left it. The guard says the failure as a warning
+  once, a beat with the fill and forecasts a failed beat set aside,
+  unless the disk answers with another size or the failure is older
+  than the two hours a fill is taken over; a step that began before
+  a beat's failure, as one whose pass ends does, keeps the beat's
+  word. Its `since` is the first failure, a beat's or a step's, after
+  the last step's measure that read and its `why` the last failure's;
+  the room said is from before then, or as a pass asked for since
+  left it. A step judges a beat's word by when the step began, since
+  no row says when its room was read: a step that fails again after
+  a beat read says its own first failure and its own room, and a
+  pass's last measure gives way to a beat that failed during the
+  pass, each until the next beat or step measures. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,

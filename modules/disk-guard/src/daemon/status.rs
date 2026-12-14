@@ -602,7 +602,8 @@ impl Guard {
                         .map(|filesystem| filesystem.told(now))
                         .collect();
                     status.says = crate::words::machine(&rooms, home.as_deref());
-                    // A copy, so no step waits on this beat's write.
+                    // A copy, so nothing that says what stayed waits
+                    // on this beat's write.
                     let made = stayed
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
