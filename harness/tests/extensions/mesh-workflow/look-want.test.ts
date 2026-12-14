@@ -612,7 +612,9 @@ describe("a look laid again where one of its session's stands", () => {
 		expect(raisingOf(heard), "a new raising rings them again").toBe(first);
 	});
 
-	it("keeps its raising on the same thread, though it opens something else", () => {
+	// What it opens is what they read: «Go Ahead» on one is no word on
+	// the next (our round on the first cut).
+	it("is a new raising on the same thread where it opens something else", () => {
 		const { heard, wants, tell } = bound();
 		raiseLook(
 			lookAt("https://example.test/w5", { choices, thread: "t" }),
@@ -630,7 +632,8 @@ describe("a look laid again where one of its session's stands", () => {
 		expect(heard.at(-1)).toMatchObject({
 			ask: { look: { target: "https://example.test/w6" } },
 		});
-		expect(raisingOf(heard), "a new raising rings them again").toBe(first);
+		expect(first).toEqual(expect.any(Number));
+		expect(raisingOf(heard), "the raising they read was kept").not.toBe(first);
 	});
 
 	it("stays beneath a look raised after it, which goes on being said", () => {
