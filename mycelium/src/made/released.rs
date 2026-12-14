@@ -51,7 +51,15 @@ impl Book {
     /// is kept whole, and where it was cut before its machine,
     /// from then on. The doubt is of the place: a make or a
     /// release of the machine elsewhere leaves it, where
-    /// [`Book::standing`]'s, of when a machine ends, lets go.
+    /// [`Book::standing`]'s, of when a machine ends, lets go. So
+    /// a make cut before its place is doubted at every place but
+    /// the one its machine is released at, for as long as the book
+    /// keeps its line. A release lets go every make of its
+    /// machine's name at the place, cut short or whole: a name at
+    /// a place is one make, as [`Book::standing`] reads it. A line
+    /// cut before it says its realm may be this realm's, so it is
+    /// doubted here whichever realm wrote it, and another realm's
+    /// release, no line of this realm's, ends none of it.
     ///
     /// # Errors
     ///
