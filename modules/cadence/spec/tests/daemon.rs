@@ -160,7 +160,8 @@ fn asked(folder: &Path) -> String {
 fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
     let printed = json!({
         "rows": [{"key": "row:spec:scale", "place": "spec", "name": "Scale"}],
-        "head": {"key": "head:spec", "place": "spec", "said": "1 reading out of spec"},
+        "head": {"key": "head:spec", "place": "spec", "said": "1 reading out of spec",
+            "out": 1, "unread": false},
     });
     let daemon = started("served", &format!("echo '{printed}'"));
     let held = watched(&daemon, "spec");
@@ -168,6 +169,14 @@ fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
     assert_eq!(
         held["head:spec"]["head"]["said"], "1 reading out of spec",
         "{held:?}"
+    );
+    assert_eq!(
+        (
+            &held["head:spec"]["head"]["out"],
+            &held["head:spec"]["head"]["unread"]
+        ),
+        (&json!(1), &json!(false)),
+        "a headline's count and that it was read didn't reach a watcher as data: {held:?}"
     );
     assert_eq!(held["row:spec:scale"]["row"]["name"], "Scale", "{held:?}");
     assert_eq!(asked(daemon.folder()).trim(), "axes --served words.json");

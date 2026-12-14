@@ -14,11 +14,15 @@ cd kit
 "${node}" --test --test-reporter=spec tests/*.test.ts
 "${tsc}" -p tsconfig.json --noEmit false --outDir "${out}/kit"
 
-# A page links the sheet of the one head it wears, and each ends with what
-# every page's list of keys and empty places draw (panel.css).
-cat head.css panel.css >first-head.css
-cat quiet-head.css panel.css >redrawn-head.css
-bash "${bare_sheet}" "${esbuild}" switch.css "${out}/kit/switch.css"
+# A page links the sheet of the one head it wears, and each ends with the
+# list of keys every page draws (keylist.css) and what an empty place
+# says (panel.css). A document placed before that list was drawn links
+# switch.css and, of the kit's sheets, often nothing else, so the list
+# ends that one too: its script draws the list, and this is its sheet.
+cat head.css keylist.css panel.css >first-head.css
+cat quiet-head.css keylist.css panel.css >redrawn-head.css
+cat switch.css keylist.css >placed-switch.css
+bash "${bare_sheet}" "${esbuild}" placed-switch.css "${out}/kit/switch.css"
 bash "${bare_sheet}" "${esbuild}" first-head.css "${out}/kit/head.css"
 bash "${bare_sheet}" "${esbuild}" redrawn-head.css "${out}/kit/quiet-head.css"
 bash "${bare_sheet}" "${esbuild}" ask.css "${out}/kit/ask.css"

@@ -158,12 +158,6 @@ body {
   letter-spacing: 0.1em;
 }
 
-/* The switch acts only through the page's script, so the list of keys of
-   a page without one doesn't offer it. */
-html:not(.js) .keypanel .look {
-  display: none;
-}
-
 /* The beds. */
 main {
   flex: 1;
@@ -336,46 +330,6 @@ main {
   stroke-width: 1.4;
   stroke-linecap: round;
   opacity: 0.6;
-}
-
-.keypanel {
-  max-inline-size: min(28rem, calc(100vw - 2 * var(--inset)));
-  padding: var(--groups);
-  color: var(--text);
-  background: var(--raised);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-}
-
-.keypanel::backdrop {
-  background: color-mix(in oklab, var(--background) 70%, transparent);
-}
-
-.keypanel h2 {
-  margin-block-end: var(--items);
-  text-align: center;
-}
-
-.keypanel dl div {
-  display: grid;
-  grid-template-columns: 8rem 1fr;
-  gap: var(--items);
-  padding-block: var(--tie);
-  border-block-start: 1px solid var(--rule);
-}
-
-.keypanel dd {
-  margin: 0;
-}
-
-.keypanel .close {
-  margin-block-start: var(--groups);
-  min-block-size: var(--target);
-  padding: var(--mark) var(--items);
-  background: none;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  color: var(--strong);
 }
 
 /* A phone: the kind drops under the name, and the date keeps its place. */

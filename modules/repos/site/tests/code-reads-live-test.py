@@ -346,11 +346,6 @@ def cursor(page: Page) -> Locator:
     return page.locator("#outline [role=treeitem].here")
 
 
-def listed(page: Page, key: str) -> Locator:
-    """Find the one key named `key` the list of keys offers to a tap."""
-    return page.locator("#keys").get_by_role("button", name=key, exact=True)
-
-
 def reads_whole(page: Page) -> None:
     """Read Code live, shown, with every feed's answer drawn: core's change and cell, and the fold.
 
@@ -1176,8 +1171,8 @@ def test_a_redraw_replays_no_arrival_and_keeps_the_cursor_and_the_keys(
     )
 
 
-def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(code_page: Page) -> None:
-    """A key tapped in the list the head's Keys opens closes the list and acts as typed."""
+def test_a_key_pressed_with_the_list_of_keys_up_puts_it_away_and_acts(code_page: Page) -> None:
+    """The list the head's Keys shows goes at the key looked up, which acts as it does alone."""
     here = cursor(code_page)
     expect(here, "the cursor didn't start on core").to_have_attribute(
         "data-id", named("repository", CORE)
@@ -1188,85 +1183,16 @@ def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(code_page: 
     control.click()
     expect(keys, "the head's Keys didn't show the keys").to_be_visible()
     expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
-    listed(code_page, "j").click()
-    expect(keys, "a tapped j left the list of keys open over the step").to_be_hidden()
-    expect(here, "a tapped j didn't step to the next row").to_have_attribute(
+    code_page.keyboard.press("j")
+    expect(keys, "j left the list of keys up over the step").to_be_hidden()
+    expect(here, "j under the list didn't step to the next row").to_have_attribute(
         "data-id", named(*AT_REST)
     )
-    expect(code_page.locator("#outline"), "the outline didn't take the keys back").to_be_focused()
-    control.click()
-    listed(code_page, "k").click()
-    expect(here, "a tapped k didn't step back").to_have_attribute(
-        "data-id", named("repository", CORE)
-    )
-    control.click()
-    listed(code_page, "/").click()
-    expect(keys, "a tapped / left the list of keys open over the find").to_be_hidden()
-    expect(
-        code_page.locator("#find"), "a tapped / didn't take the keys to the find"
-    ).to_be_focused()
-
-
-def test_return_on_a_key_in_the_list_of_keys_presses_only_that_key(code_page: Page) -> None:
-    """Return on a key in the list does that key's act alone, and on Return opens the row."""
-    core = repository(code_page, CORE)
-    expect(cursor(code_page), "the cursor didn't start on core").to_have_attribute(
-        "data-id", named("repository", CORE)
-    )
-    control = code_page.locator(".page-head button.way-keys")
-    control.click()
-    # Core is the first row, so a pressed k keeps the cursor on it.
-    listed(code_page, "k").focus()
-    code_page.keyboard.press("Enter")
-    expect(code_page.locator("#keys"), "Return on k left the list open").to_be_hidden()
-    expect(cursor(code_page), "Return on k moved off core").to_have_attribute(
-        "data-id", named("repository", CORE)
-    )
-    expect(core, "Return on k opened the row too").to_have_attribute("aria-expanded", "false")
-    control.click()
-    listed(code_page, "Return").focus()
-    code_page.keyboard.press("Enter")
-    expect(core, "Return on the list's Return didn't open the row").to_have_class(OPEN)
-    expect(code_page.locator("#outline"), "the row opened lost the keys").to_be_focused()
-
-
-def test_tab_reaches_the_keys_in_the_list_of_keys_once(code_page: Page) -> None:
-    """The keys the list offers are one stop for Tab, stepped by the arrows, Home and End."""
-    code_page.locator(".page-head button.way-keys").click()
-    keys = code_page.locator("#keys dt [role=button]")
-    expect(keys, "the list's keys weren't made pressable").to_have_text(
-        ["j", "k", "g", "G", "Return", "-", "/", "o", "r", "w", "m", "y"]
-    )
-    told = code_page.locator("#keys dt kbd:not([role=button])")
-    expect(told, "a key that only names one was offered to a tap").to_have_text(["Esc", "?", "F1"])
-    # The outline's cursor stands on its first row, so a key that let End through to it would
-    # move it.
-    here = cursor(code_page)
-    expect(here, "the cursor didn't stand on the first row").to_have_attribute(
-        "data-id", named("repository", CORE)
-    )
-    keys.first.focus()
-    code_page.keyboard.press("ArrowRight")
-    expect(keys.nth(1), "the right arrow didn't move to the next key").to_be_focused()
-    code_page.keyboard.press("End")
-    expect(keys.last, "End didn't move to the last key").to_be_focused()
-    expect(here, "End on a key moved the outline's cursor too").to_have_attribute(
-        "data-id", named("repository", CORE)
-    )
-    keys.nth(2).focus()
-    code_page.keyboard.press("Home")
-    expect(keys.first, "Home didn't move to the first key").to_be_focused()
-    # A chord is the browser's or the reader's, never a step between the keys, nor the page's.
-    code_page.keyboard.press("Alt+ArrowRight")
-    expect(keys.first, "a key took Alt with the arrow as its own step").to_be_focused()
-    code_page.keyboard.press("Shift+ArrowRight")
-    expect(keys.first, "Shift with an arrow on a key went to the page").to_be_focused()
-    code_page.keyboard.press("ArrowRight")
-    code_page.keyboard.press("Tab")
-    left = code_page.evaluate("() => document.activeElement.closest('#keys dt') === null")
-    assert left, "Tab stopped on a second key in the list of keys"
-    code_page.keyboard.press("Shift+Tab")
-    expect(keys.nth(1), "Tab back didn't come to the key last left").to_be_focused()
+    code_page.keyboard.press("?")
+    expect(keys, "? didn't show the keys").to_be_visible()
+    code_page.keyboard.press("/")
+    expect(keys, "/ left the list of keys up over the find").to_be_hidden()
+    expect(code_page.locator("#find"), "/ didn't take the keys to the find").to_be_focused()
 
 
 def test_the_ways_home_and_to_the_keys_stand_on_the_marks_line_with_no_strip_over_the_page(
@@ -1832,7 +1758,7 @@ def test_a_press_while_a_first_visit_waits_shows_it(browser: Browser, code_serve
 # The one control the page holds before any feed draws that acts without leaving it, and
 # whether it has acted: the head's Keys, which opens the list of keys.
 KEYS_CONTROL = ".page-head .way-keys"
-KEYS_OPEN = "() => document.querySelector('#keys').open"
+KEYS_OPEN = "() => document.querySelector('#keys').matches(':popover-open')"
 
 
 def test_the_press_that_shows_a_first_visit_only_shows_it(

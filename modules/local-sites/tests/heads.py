@@ -696,15 +696,14 @@ def eyebrow_faults(eyebrow: Element) -> list[str]:
 # What the head's "?" is, for a person to write it so.
 CONTROL = (
     'its "?" must show "?" alone, be named by an aria-label starting "? " that says what it'
-    ' opens, and open the list of keys itself, by commandfor and command="show-modal"'
+    " shows, and show the list of keys itself, by popovertarget"
 )
 
 
 def help_faults(control: Element) -> list[str]:
-    """Say what the head's "?" must change to open the list of keys where no script runs."""
+    """Say what the head's "?" must change to show the list of keys where no script runs."""
     label = control.attributes.get("aria-label", "")
-    opens = control.attributes.get("commandfor", "").strip(SPACE)
-    by_itself = opens and control.attributes.get("command", "").strip(SPACE).lower() == "show-modal"
+    by_itself = control.attributes.get("popovertarget", "").strip(SPACE)
     if control.words().strip(SPACE) != "?" or not label.startswith("? ") or not by_itself:
         return [CONTROL]
     return []
@@ -736,8 +735,8 @@ WAYS = (
     "its mark's line must hold the ways out of the page and no other control: one"
     ' <a class="way-home" href="../"> saying where home is, then, on a page that finds its'
     ' things by name, one <button class="way-find"> showing "Find /", its "/" a <kbd>, then'
-    ' one <button class="way-keys"> showing "Keys ?", its "?" a <kbd>, that opens the list of'
-    ' keys itself, by commandfor and command="show-modal"'
+    ' one <button class="way-keys"> showing "Keys ?", its "?" a <kbd>, that shows the list of'
+    " keys itself, by popovertarget"
 )
 
 
@@ -764,9 +763,7 @@ def ways_faults(line: Element) -> list[str]:
     if [named(control) for control in controls] not in (home_then_keys, with_a_find):
         return [WAYS]
     home, *finds, keys = controls
-    opens = keys.attributes.get("commandfor", "").strip(SPACE)
-    command = keys.attributes.get("command", "").strip(SPACE).lower()
-    by_itself = opens and command == "show-modal"
+    by_itself = keys.attributes.get("popovertarget", "").strip(SPACE)
     goes_home = home.attributes.get("href") == "../" and home.words().strip(SPACE)
     found = all(shows_its_key(find, "Find", "/") for find in finds)
     if not (goes_home and found and shows_its_key(keys, "Keys", "?") and by_itself):

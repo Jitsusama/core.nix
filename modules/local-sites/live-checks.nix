@@ -32,6 +32,9 @@ let
   # A check that runs `test`, a page's live test, with what every one of
   # them reads: the server, the shared kit, the strip, the web-design
   # skill's checks, the browsers mycelium-map-check carries and live_page.
+  # A font is at hand too, as on a person's machine: with none at all a
+  # tab with scripts off loses every face the kit names, lays a title with
+  # no height and dies balancing it, which no page a person opens does.
   # `env` adds what the page's own test reads, and may name other browsers.
   # Each is built here once, so a fix to how a live test runs reaches all.
   readsLive =
@@ -46,6 +49,7 @@ let
           PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
           PYTHONPATH = "${./tests}";
           PYTHONDONTWRITEBYTECODE = "1";
+          FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         }
         // env;
       }
@@ -106,20 +110,18 @@ onLinux {
   # going, broken while the daemon is away and live once it's back, stale
   # once the server goes, the web-design skill's page checks passing at two
   # widths in both looks, and nothing logged. Beside it, the page's list of
-  # keys held to the sheet the kit draws for every redrawn page
-  # (keys-live-test.py), so one page's list measured is every page's: the
-  # page's ground under one hairline over the page dimmed, a key and its
-  # meaning on one line in two columns at a desk and a phone, its name and
-  # its groups' headings quiet and apart, its way out the Esc key in its
-  # corner, a button still and a whole target, its rows scrolling inside it
-  # and never the page behind, a press outside it closing it, the list
-  # itself holding focus while it is open and ringing nothing, however it
-  # was opened, and a row fading into the ground as it goes under the
-  # list's name. And the same list in use (keys-in-use-live-test.py): a
-  # press closing it only where it began and ended off the sheet, under a
-  # pointer and a finger, the list rested once as its key opens it, a row
-  # scrolled under its name painted out and fading back across the sheet,
-  # and a key Tab brings into sight standing below that band. Chromium
+  # keys held to the card the kit draws for every page
+  # (keys-live-test.py), so one page's list measured is every page's: low
+  # in the window and cloudy over the page, which is neither dimmed nor
+  # laid out again, a small share of the window at each size it is read
+  # in, focus left where it was and nothing ringed however it is shown, a
+  # key and its meaning on one line, its groups side by side or stacked as
+  # their words fit, the look its last line, its rows scrolling inside it
+  # in a short window, each ink read on its ground, and what it does for a
+  # reader who asks for less or reads by ear. And the same list in use
+  # (keys-in-use-live-test.py): a key of the page's putting it away and
+  # acting, a held "?" showing it once, Escape putting it away and doing
+  # nothing else, a press beside it, and Tab reaching the look. Chromium
   # builds only on Linux.
   system-site-reads-live =
     let
@@ -141,13 +143,16 @@ onLinux {
   # j, k and the arrows step its cursor and hold at the ends, g twice but not
   # once and G reach the first and the last, Return opens the site under the
   # cursor, ? and F1 show its keys and Escape hides them, its head shows
-  # one "?" and no key or switch, a key tapped in the list that "?" opens
-  # closes it and steps, a press of the "?" opens the list by the kit's script
-  # where the browser has no command for it, an arrow on the theme switch chooses a look and leaves the
-  # cursor, the look holds to the next visit, its mark takes each look's tint, a
+  # one "?" and no key or switch, a key pressed with the list up puts it
+  # away and steps, a press of the "?" shows the list and puts it away, the
+  # list takes no focus as it comes, a document placed with a list written
+  # by hand is shown the kit's card in its place, Tab reaches the look,
+  # where an arrow chooses one and leaves the cursor, the look holds to the
+  # next visit, its mark takes each look's tint, a
   # document under a hero answers a tap on its keys, and the web-design
   # skill's page checks pass at two widths in both looks with nothing logged,
-  # measuring nothing while a face is still on its way.
+  # measuring nothing while a face is still on its way, and with scripts
+  # off the home still stands, its title in a face the kit brought.
   # Chromium builds only on Linux.
   home-answers-its-keys = readsLive "home-answers-its-keys" {
     WEB_KIT = "${webKit}";
@@ -227,8 +232,8 @@ onLinux {
   # comes closer by key, the names he left shown as a cell is stepped out
   # of, every cell that needs him said in words, the scale of the view's
   # steps at the map's edge and the foot's words for it, the foot's line
-  # quiet whole, a window resized in a glide, and a reading that lands in
-  # a step made by hand.
+  # quiet whole, the list of keys clear of it, a window resized in a glide,
+  # and a reading that lands in a step made by hand.
   # And what he holds of the map and what its balance draws
   # (lets-go-live-test.py): no cell held until a key or a press takes one,
   # Escape and a press on open ground letting it go, a mark named only

@@ -118,6 +118,27 @@ fn sprouting(
     (node, given)
 }
 
+/// Each status the kernel keeps of a process a node can't tell is
+/// its session's harness, after how a case says it: one barred from
+/// gaining privileges, one of a kernel that says nothing of them, and
+/// one that a shell its pi started began.
+fn not_its_harness() -> [(&'static str, String); 3] {
+    [
+        (
+            "barred from gaining privileges, as each fenced command is",
+            format!("Name:\tmycelium\nPPid:\t{P4242}\nNoNewPrivs:\t1\n"),
+        ),
+        (
+            "of a kernel that says nothing of privileges",
+            format!("Name:\tmycelium\nPPid:\t{P4242}\n"),
+        ),
+        (
+            "started by a shell its pi started",
+            format!("Name:\tmycelium\nPPid:\t{P5151}\nNoNewPrivs:\t0\n"),
+        ),
+    ]
+}
+
 /// The session `01b2`, answering to `7WRKR1`, present through the worker
 /// socket below hold `5e551011`, once the node at `socket` lists it so.
 async fn present_in_its_hold(worker: &Path, socket: &Path) -> Client {
@@ -505,6 +526,7 @@ fn the_word_for_an_askers_own_hold_is_no_holders_id() {
 #[cfg(target_os = "linux")]
 mod afar;
 mod answered;
+mod behind;
 mod below;
 pub(in crate::node::worker) mod beside;
 mod counted;

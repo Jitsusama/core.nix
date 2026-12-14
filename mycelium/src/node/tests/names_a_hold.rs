@@ -1,0 +1,121 @@
+//! The sessions that name a hold, as a node tells its book of starts
+//! each time it judges its sessions: kept on the hold's newest start,
+//! eight at the most and each said once in the book's file, so a
+//! session that runs on in a hold the book never started reads a
+//! quest here by the start that began it.
+
+use super::names_here::carried;
+use super::reads_as_here::{NO_START, TERN, began, no, reads, the_persons, yes};
+use super::*;
+
+/// The hold on tern the book started, and one it never did.
+const STARTED: &str = "7e4a0b12";
+const ANOTHER: &str = "0f0f0f0f";
+
+/// Skiff's node and its store, its book holding the person's start
+/// of [`STARTED`] on tern.
+fn skiff_that_started(dir: &Path) -> (Shared<Memory>, Memory) {
+    let (skiff, store) = skiff_woven(dir, &[]);
+    began(&skiff, the_persons(), (TERN, STARTED));
+    (skiff, store)
+}
+
+/// Has tern's link write `session`'s presence in `store`, at
+/// `address` and naming [`STARTED`] as its hold.
+fn names_it(store: &Memory, session: &str, address: &str) {
+    let presence = carried(session, address, (TERN, STARTED, "QUAY01"));
+    store.start_elsewhere(session, TERN, presence);
+}
+
+// A start's ask names no session it begins, since pi makes its own
+// id. The session's presence names the hold, so the book learns it
+// there, and a session carried on between two worker machines, whose
+// new hold home never started, is found by the start that began it.
+#[tokio::test]
+async fn a_session_that_named_a_hold_the_book_started_reads_by_it_in_another_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-wren")).await,
+        no(NO_START),
+        "before any session names the hold, none is found by its start"
+    );
+
+    names_it(&store, "s-wren", "WREN01");
+    skiff.read_sessions();
+
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-wren")).await,
+        yes(),
+        "the session that named the hold reads by its start, from a hold the book never started"
+    );
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-reed")).await,
+        no(NO_START),
+        "and a session that named no hold of the book's is found by none"
+    );
+}
+
+// No kept line is written again for a naming: the file says it once,
+// on a line of its own, however often the node judges its sessions.
+#[tokio::test]
+async fn a_naming_is_said_in_the_books_file_once_on_a_line_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    names_it(&store, "s-wren", "WREN01");
+
+    skiff.read_sessions();
+    skiff.read_sessions();
+
+    let book = fs::read_to_string(dir.path().join("starts.jsonl")).expect("a book");
+    let namings: Vec<&str> = (book.lines())
+        .filter(|line| line.contains("\"names\""))
+        .collect();
+    let line =
+        format!(r#"{{"names":{{"machine":"{TERN}","held":"{STARTED}","session":"s-wren"}}}}"#);
+    assert_eq!(
+        namings,
+        [line],
+        "one line, with the hold and the session that names it: {book}"
+    );
+}
+
+// A program held may begin a session anew without leaving its hold,
+// so a start keeps each session that names its hold, eight at the
+// most. The ninth is kept nowhere, and the log says so once.
+#[tokio::test]
+async fn a_hold_keeps_eight_sessions_and_the_ninth_is_said_once_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    let sessions: Vec<String> = (1..=9).map(|one| format!("s-{one}")).collect();
+    for (at, session) in sessions.iter().enumerate() {
+        names_it(&store, session, &format!("WREN{at:02}"));
+    }
+
+    skiff.read_sessions();
+    skiff.read_sessions();
+
+    let mut unkept = Vec::new();
+    for session in &sessions {
+        if reads(&skiff, ANOTHER, Some(session.as_str())).await != yes() {
+            unkept.push(session.as_str());
+        }
+    }
+    let [ninth] = unkept.as_slice() else {
+        panic!("eight of the nine are found by the start and one is not: {unkept:?}")
+    };
+    let ninth = *ninth;
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some(ninth)).await,
+        no(NO_START),
+        "the ninth is found by no start"
+    );
+    let said = crate::lines::said_holding("keeps eight sessions for a hold");
+    let owed = format!(
+        "tern's hold {STARTED} is named by the session {ninth:?}, and skiff's book of starts \
+         keeps eight sessions for a hold and keeps these eight for it already. {ninth:?} is \
+         found by no start of this book once it runs in another hold, until skiff brings it \
+         in or back. This is said once of each hold while this node runs."
+    );
+    assert_eq!(said, [owed], "said once, over two judgements");
+}

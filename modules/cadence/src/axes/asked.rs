@@ -40,8 +40,14 @@
 //! The headline says its judgement as data beside its words, for what
 //! judges by it and reads no words, as the agents' Health does: how many
 //! are open (`open`), how many of those have no one on them (`off`), and
-//! on an unread one that it is (`unread`), since its mark is the one a
-//! headline with asks nobody is on wears.
+//! whether it is unread (`unread`), since an unread one's mark is the
+//! one a headline with asks nobody is on wears. A read one says so in
+//! so many words (`unread: false`), so a reader that asks for that
+//! takes a headline missing, older than this or unread alike as not
+//! read; `unread` is read before a count, since a headline cadence-spec
+//! kept over a read that failed still carries its last. The counts take in
+//! the musts a session filed, under whatever owner it wrote, as the
+//! words do.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -313,7 +319,7 @@ fn made(open: &[Open], seats: &Seats<'_>, words: &Words) -> (Vec<Value>, Value) 
     };
     // The counts as numbers too, so what judges by them parses no words.
     let mut head = json!({"key": format!("head:{PLACE}"), "place": PLACE, "said": said,
-        "open": open.len(), "off": off});
+        "open": open.len(), "off": off, "unread": false});
     if off > 0 {
         head["glyph"] = json!("failed");
     }

@@ -144,8 +144,10 @@ impl Asks {
     /// moment than the one kept moves anything. A moment yet to come,
     /// as a clock running ahead says one, is passed over until this
     /// machine's clock reaches it, so no cell is held the newest by a
-    /// time that hasn't been; and a name with no address's shape is no
-    /// cell's, as an ask's is held to.
+    /// time that hasn't been: a presence says its moment again at every
+    /// making, and the record of his lines keeps one stamped ahead for
+    /// the look that reaches it (typed.rs). A name with no address's
+    /// shape is no cell's, as an ask's is held to.
     pub fn wrote(&self, cells: &[(String, i64)], now_ms: i64) {
         let been: Vec<&(String, i64)> = cells
             .iter()
@@ -186,9 +188,9 @@ impl Asks {
         self.found.notify_all();
     }
 
-    /// Hands the search `said` to the loop and waits for its answer,
-    /// `at_most`; an error saying so where none came.
-    fn search(&self, said: &Value, at_most: Duration) -> Value {
+    /// Hands the search `said` to the loop, waking it; the number its
+    /// answer goes by.
+    fn asked(&self, said: &Value) -> u64 {
         let mut searching = self
             .searching
             .lock()
@@ -199,6 +201,19 @@ impl Asks {
         searching.waited.insert(number);
         drop(searching);
         self.moves();
+        number
+    }
+
+    /// Hands the search `said` to the loop and waits for its answer,
+    /// `at_most`; an error saying so where none came.
+    fn search(&self, said: &Value, at_most: Duration) -> Value {
+        let number = self.asked(said);
+        self.waits(number, said, at_most)
+    }
+
+    /// Waits `at_most` for the loop's answer to the search `said`,
+    /// handed over as `number`; an error saying so where none came.
+    fn waits(&self, number: u64, said: &Value, at_most: Duration) -> Value {
         let until = Instant::now() + at_most;
         let mut searching = self
             .searching
@@ -475,22 +490,18 @@ pub(crate) mod tests {
             asks.searched().is_empty(),
             "one given up on isn't kept to answer"
         );
-        let late = Arc::clone(&asks);
-        let taken = thread::spawn(move || {
-            let until = Instant::now() + Duration::from_secs(10);
-            loop {
-                let searched = late.searched();
-                if !searched.is_empty() || Instant::now() > until {
-                    return searched;
-                }
-                thread::yield_now();
-            }
-        });
-        let unanswered = asks.search(&said, Duration::from_millis(200));
+        // The loop takes one, its asker gives up, and only then is it
+        // answered: each step in turn, so none rests on a thread's luck.
+        let number = asks.asked(&said);
+        let taken = asks.searched();
+        assert_eq!(
+            taken.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
+            [number],
+            "the loop takes the search asked"
+        );
+        let unanswered = asks.waits(number, &said, Duration::ZERO);
         assert_eq!(unanswered["error"]["code"], "unanswered");
-        for (number, _) in taken.join().expect("the loop took it") {
-            asks.found(number, json!({"found": 1}));
-        }
+        asks.found(number, json!({"found": 1}));
         let held = asks.searching.lock().expect("nothing holds it");
         assert!(
             held.answered.is_empty() && held.waited.is_empty(),

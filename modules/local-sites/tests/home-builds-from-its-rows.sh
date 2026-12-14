@@ -7,7 +7,7 @@
 # llms.txt and the twin list all three; each stripped page gets its strip
 # after the skip link, linking home from its depth; the home's own files are
 # put beside it, its mark drawn in each look's tint, and its old scripts taken
-# away, while its page loads the kit's script and switch and the theme and its
+# away, while its page loads the kit's script and head and the theme and its
 # fonts from the sites' shared copy, never a kit/ of the documents'; its
 # theme-color and mark take each look's ground and tint from the theme it's
 # handed, not a kit/ among the documents, and names none without one, saying
@@ -108,8 +108,8 @@ done
 index=$root/index.html
 grep -q '<script type="module" src="/local-sites/kit/home.js"></script>' "$index" ||
   fail "the home doesn't load the kit's home.js"
-grep -q '<link rel="stylesheet" href="/local-sites/kit/switch.css">' "$index" ||
-  fail "the home doesn't load the kit's switch.css"
+grep -q '<link rel="stylesheet" href="/local-sites/kit/head.css">' "$index" ||
+  fail "the home doesn't load the kit's head.css, which draws its list of keys too"
 # The theme and its fonts come from the one copy the sites share, so a visit
 # from the home to a site fetches them once.
 for part in theme.css base.css fonts/fraunces.woff2; do
