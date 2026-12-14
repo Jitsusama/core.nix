@@ -37,7 +37,7 @@ fn answering_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<Value> {
 /// node was asked for them.
 async fn starts_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("room");
+    let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
     let mut asks = answering_node(&starting.node);

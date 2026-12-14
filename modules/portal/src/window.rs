@@ -961,12 +961,6 @@ impl<Out: Write> Window<Out> {
         })
     }
 
-    /// How many cells need Joel and how many are stuck, as the node
-    /// last said; none while it isn't answering.
-    fn counts(&self) -> Option<(usize, usize)> {
-        self.answering.then(|| cells::wanting(&self.held))
-    }
-
     /// Titles the window's terminal: the portal's mark, a space and the
     /// words, a cell's name or the title its own program set, so
     /// whatever reads the title knows the portal runs here and which
@@ -1043,6 +1037,7 @@ impl<Out: Write> Window<Out> {
             found: self.joined.found(),
             picked: self.rows_picked().or_else(|| self.joined.picked()),
             wanting: self.counts(),
+            ended: self.unlooked(),
             note: beside,
             whole: false,
             newer: self.newer.stands(),

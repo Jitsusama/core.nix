@@ -709,7 +709,7 @@ async fn a_link_crossed_as_its_dials_turn_came_is_dialled_as_its_twenty_minutes_
     // way's next dial waits for one.
     let mut turns = Vec::new();
     for number in 0..IN_FLIGHT {
-        let machine = format!("room-{number}");
+        let machine = format!("rook-{number}");
         turns.push(refusals.bringing.turn(&machine, "a room over a pipe").await);
     }
     let waited = began + SUCCEEDED_AT + successor::spread(&way.describe()) + IDLE_WITHIN;

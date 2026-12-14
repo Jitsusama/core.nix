@@ -1,5 +1,6 @@
 //! The samples file taken in, and what the hours kept then say of rent.
 
+use super::odd_tests::month;
 use super::*;
 use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
@@ -170,10 +171,11 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
 
 // The hour past which a list says no rate now is an hour to the
 // second: a list read an hour ago still says what the account costs an
-// hour, and one read six seconds before that says none, each machine's
+// hour, and one read a second before that says none, each machine's
 // own still said and the notes saying when it was last listed. The
 // guide gives a reader that hour as its bound, so it is held from both
-// sides here, where nothing between ten and ninety minutes was.
+// sides here, to the second, where nothing between ten and ninety
+// minutes was.
 #[test]
 fn a_list_says_a_rate_now_for_an_hour_and_no_longer() {
     let said = |minutes: f64| {
@@ -190,7 +192,7 @@ fn a_list_says_a_rate_now_for_an_hour_and_no_longer() {
         (rent.rate.map(round), own, listed)
     };
     assert_eq!(
-        [said(59.9), said(60.0), said(60.1)],
+        [said(59.9), said(60.0), said(60.0 + 1.0 / 60.0)],
         [
             (Some(3.5), vec![3.0], false),
             (Some(3.5), vec![3.0], false),
@@ -198,6 +200,71 @@ fn a_list_says_a_rate_now_for_an_hour_and_no_longer() {
         ],
         "a list an hour old or less didn't say a rate now, or one older said it, dropped \
          its machines' own or didn't say when it was last listed"
+    );
+}
+
+// Two samples say what ran between them for an hour to the second as
+// well: a span of an hour less a second and one of the hour are each
+// counted, at three and a half dollars an hour, and one a second
+// longer counts nothing. It is the same hour as a list's, and no case
+// held the span's own side of it.
+#[test]
+fn a_span_is_counted_up_to_an_hour_and_no_longer() {
+    let counted = |seconds: f64| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let history = History::memory();
+        for minutes in [10.0 + seconds / 60.0, 10.0] {
+            add(&renting.samples, line(minutes, "RUNNING").as_bytes());
+        }
+        let spans = take(&history, &renting, NOW, MOST);
+        (spans, month(&history, &renting))
+    };
+    assert_eq!(
+        [counted(3599.0), counted(3600.0), counted(3601.0)],
+        [(Ok(1), 3.499), (Ok(1), 3.5), (Ok(0), 0.0)],
+        "a span of an hour or less wasn't counted for what it ran, or one a second past \
+         the hour was"
+    );
+}
+
+// How the last line read opened is what a file is known by at the next
+// pass, so a history that keeps where its reading stopped and not that
+// opening, or keeps it empty, knows no file: the file is read from its
+// start. An opening not kept was read as matching, so a file written
+// anew and grown past where the old one's reading stopped was taken
+// for the old one, and its first lines went unread and unsaid: here
+// the two lines that don't read, and the length its reading from the
+// start began at. No pass of this watch leaves a history so, each
+// writing the opening with the place; one written by other hands may.
+#[test]
+fn a_history_without_how_its_last_line_opened_reads_the_file_from_its_start() {
+    let read = |emptied: bool| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let history = History::memory();
+        let two = line(70.0, "RUNNING") + &line(55.0, "RUNNING");
+        add(&renting.samples, two.as_bytes());
+        let counted = take(&history, &renting, NOW, MOST);
+        let forgotten = if emptied {
+            history.set_meta(LINE, "").map(|()| 1)
+        } else {
+            let gone = "DELETE FROM meta WHERE key = ?1";
+            history.db.execute(gone, [LINE]).map_err(sql)
+        };
+        let anew = format!("not a sample\nnor this\n{two}{}", line(40.0, "RUNNING"));
+        std::fs::write(&renting.samples, &anew).expect("the samples are written anew");
+        let again = take(&history, &renting, NOW, MOST);
+        let began = history.meta(ANEW) == Some(anew.len().to_string());
+        let unread = history.meta(LINES_UNREAD);
+        (counted, forgotten, again, unread, began)
+    };
+    let from_its_start = (Ok(1), Ok(1), Ok(1), Some("2".to_owned()), true);
+    assert_eq!(
+        [read(false), read(true)],
+        [from_its_start.clone(), from_its_start],
+        "a file written anew under a history that kept no opening of its last line, or \
+         an empty one, wasn't read from its start: its first lines went unread"
     );
 }
 

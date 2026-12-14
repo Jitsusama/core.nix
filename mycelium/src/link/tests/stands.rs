@@ -22,7 +22,7 @@ async fn stands_asked_of_skiff(
     asks: &[u64],
 ) -> (Vec<Value>, Vec<Value>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("room");
+    let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
     let mut node = braking_node(&starting.node);

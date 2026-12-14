@@ -10,3 +10,8 @@ each a module of it:
   other; an asker past the log's bound is answered in full, by the
   name it asked of, the log left as it was; and a kind's closing
   line says which kind it closes.
+- `shut.rs`: a feed its record's count has shut. A feed holds one
+  piece, a send beside it finding it full; the first piece refused
+  the count shuts it, so the send after fails; and of the sends
+  that waited behind that piece one at most is let in, which is
+  handed to nobody and is none of the count.

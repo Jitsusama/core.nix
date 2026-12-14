@@ -191,7 +191,7 @@ fn a_node_from_before_sprouts_were_its_own_is_asked_no_start_for_a_lane_nobody_a
 }
 
 /// A refusal of a node's own, which has nothing to do with the word.
-const NO_ROOM: &str = "no machine is what it needs, so nothing was started";
+const NO_MACHINE: &str = "no machine is what it needs, so nothing was started";
 
 // The command says its own words of a node from before the word only
 // where that node's refusal names the key and the ask held it. Any
@@ -204,7 +204,7 @@ fn any_other_refusal_is_said_as_the_node_said_it() {
     let names_the_key =
         |opens: &str| format!("{opens}: unknown field `unattended`, expected `words`");
     let cases = [
-        (true, NO_ROOM.to_owned(), NO_ROOM.to_owned()),
+        (true, NO_MACHINE.to_owned(), NO_MACHINE.to_owned()),
         (
             false,
             names_the_key(NOT_A_REQUEST),

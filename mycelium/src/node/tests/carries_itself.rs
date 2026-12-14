@@ -17,7 +17,7 @@ const WHY: &str = "skiff is short of memory";
 /// seat's connection to the worker socket presented it, so the node
 /// wrote its presence itself, its own process the owner.
 pub(super) struct PlayedSession {
-    room: Shared<Memory>,
+    node: Shared<Memory>,
     /// The presences its worker socket keeps, by connection.
     holdings: Holdings,
     /// The seat's own connection, held open as its pi holds it.
@@ -28,7 +28,7 @@ impl std::ops::Deref for PlayedSession {
     type Target = Shared<Memory>;
 
     fn deref(&self) -> &Shared<Memory> {
-        &self.room
+        &self.node
     }
 }
 
@@ -36,17 +36,17 @@ impl std::ops::Deref for PlayedSession {
 /// socket from this process, which runs below the hold its node
 /// started in the agent fence. No room beside it has a link here.
 pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> PlayedSession {
-    let room = skiff_worker_machine(dir, store);
+    let node = skiff_worker_machine(dir, store);
     let holdings = Holdings::default();
-    let (session, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
+    let (session, said) = presents(&node, &holdings, ("01b2", "7WRKR1")).await;
     assert_eq!(
         said,
         json!({"Ok": "Present"}),
         "its node keeps its presence"
     );
-    room.read_sessions();
+    node.read_sessions();
     PlayedSession {
-        room,
+        node,
         holdings,
         _session: session,
     }
@@ -80,11 +80,11 @@ pub(super) fn skiff_worker_machine(dir: &Path, store: &Memory) -> Shared<Memory>
     said["starts_carried"] = json!(true);
     said["takes_carries"] = json!(true);
     for beside in ["tern", "heron"] {
-        let room = facts::Machine {
+        let made = facts::Machine {
             declared: Some(serde_json::from_value(said.clone()).expect("read again")),
             ..facts::measure(beside, &facts::Sources::nowhere())
         };
-        store.put_machine(&room).expect("what it said is kept");
+        store.put_machine(&made).expect("what it said is kept");
         store.mark_worker(beside, true);
     }
     let membership = Realm {
@@ -92,17 +92,17 @@ pub(super) fn skiff_worker_machine(dir: &Path, store: &Memory) -> Shared<Memory>
         machine: "skiff".to_owned(),
     };
     let (to_dial, _) = mpsc::unbounded_channel();
-    let (mut room, _) = Shared::of(store.clone(), (membership.hello(), socket), given, to_dial);
-    room.starts_apart = true;
-    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
-    room.read_sessions();
-    room
+    let (mut node, _) = Shared::of(store.clone(), (membership.hello(), socket), given, to_dial);
+    node.starts_apart = true;
+    hold::say_fenced(&node.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
+    node.read_sessions();
+    node
 }
 
 /// What skiff's seat is answered `asked`, the first ask of a
-/// connection of its own to `room`'s worker socket.
-pub(super) async fn asks(room: &PlayedSession, asked: Value) -> Value {
-    asks_among(&room.room, &room.holdings, asked).await
+/// connection of its own to `here`'s worker socket.
+pub(super) async fn asks(here: &PlayedSession, asked: Value) -> Value {
+    asks_among(&here.node, &here.holdings, asked).await
 }
 
 /// A connection to `machine`'s worker socket, kept among `holdings`, on
@@ -509,17 +509,17 @@ async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_re
     use crate::declared::Kind;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = weighed::skiff_given_a_session(dir.path(), &store).await;
+    let here = weighed::skiff_given_a_session(dir.path(), &store).await;
     let session = ("5e551011", "01b2");
-    let fenced = fence_proved(&room.room, &room.holdings, session);
-    hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
-    let strict = fence_proved(&room.room, &room.holdings, session);
-    fs::remove_file(hold::fenced(&room.held, "5e551011")).expect("its word is gone");
-    let unsaid = fence_proved(&room.room, &room.holdings, session);
+    let fenced = fence_proved(&here.node, &here.holdings, session);
+    hold::say_fenced(&here.held, "5e551011", Kind::Strict).expect("said strict");
+    let strict = fence_proved(&here.node, &here.holdings, session);
+    fs::remove_file(hold::fenced(&here.held, "5e551011")).expect("its word is gone");
+    let unsaid = fence_proved(&here.node, &here.holdings, session);
     let before = crate::lines::said().len();
-    fs::set_permissions(&room.held, fs::Permissions::from_mode(0o777))
+    fs::set_permissions(&here.held, fs::Permissions::from_mode(0o777))
         .expect("opened to every account");
-    let unread = fence_proved(&room.room, &room.holdings, session);
+    let unread = fence_proved(&here.node, &here.holdings, session);
     let why = "the fence this node started 5e551011 in can't be read as its seat's carry is \
                asked: ";
     let lines = crate::lines::said();
@@ -619,10 +619,10 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
 async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_beside_its_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = weighed::skiff_given_a_session(dir.path(), &store).await;
+    let here = weighed::skiff_given_a_session(dir.path(), &store).await;
     let ask = |quest: &str, to: &str, why: &str| {
         asks(
-            &room,
+            &here,
             json!({"CarryOwn": {"quest": quest, "to": to, "why": why}}),
         )
     };
@@ -655,13 +655,13 @@ async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_bes
     // Nothing a session adds names another session, a fence or a folder.
     let mut named = carry_to("tern");
     named["CarryOwn"]["session"] = json!("02f9");
-    let said = asks(&room, named).await;
+    let said = asks(&here, named).await;
     assert!(
         (said["Err"].as_str()).is_some_and(|it| it.contains("unknown field `session`")),
         "an ask that says more is none: {said}"
     );
     // And it opens a connection, so nothing held through one asks it.
-    let door = room.room.clone();
+    let door = here.node.clone();
     let said = tokio::task::spawn_blocking(move || {
         let mut session = client_of(&door);
         // Another's, as the node keeps the seat's own as a session here.

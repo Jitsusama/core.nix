@@ -199,10 +199,8 @@ fn ending(error: &str) -> String {
 /// with no figure, no hour, no sample seen, and why in `notes`. The
 /// mark tells it from rent before a first sample, whose zeros are
 /// counted and whose hours are twenty, where no rent at all is an
-/// account that rents nothing. The rent places' reader, in no tree
-/// here yet, is to take the mark, or no hours, for rent unread and
-/// say the notes; the agents daemon's reads the machines alone, so it
-/// reads this as it reads no rent.
+/// account that rents nothing. The agents daemon's reader takes the
+/// mark, or no hours, for rent unread.
 fn none_read(notes: Vec<String>) -> Rent {
     Rent {
         unread: true,
@@ -481,17 +479,21 @@ fn anew(history: &History) -> Result<(), String> {
 
 /// How far into `file`, `length` bytes long, was read before: nothing
 /// where the last line read no longer opens, where it began, as it did
-/// then, as in a file cut short or written anew, or is kept as
-/// beginning past the file's end, which is no place to seek.
+/// then, as in a file cut short or written anew; where how it opened
+/// isn't kept, which is all a file is known by; or where it is kept
+/// as beginning past the file's end. No place past the end is sought:
+/// most read nothing there and began the file again all the same, but
+/// one past what a seek takes failed the pass, and every pass after.
 fn read_to(history: &History, file: &mut std::fs::File, length: u64) -> std::io::Result<u64> {
     let kept = |key: &str| {
         history
             .meta(key)
             .and_then(|value| value.parse::<u64>().ok())
     };
-    let opening = history.meta(LINE).unwrap_or_default();
     let within = |place: &u64| *place <= length;
-    let (Some(read), Some(at)) = (kept(READ).filter(within), kept(LINE_AT).filter(within)) else {
+    let places = (kept(READ).filter(within), kept(LINE_AT).filter(within));
+    let opening = history.meta(LINE).filter(|kept| !kept.is_empty());
+    let ((Some(read), Some(at)), Some(opening)) = (places, opening) else {
         return Ok(0);
     };
     let mut there = vec![0; opening.len() / 2];

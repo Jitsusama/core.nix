@@ -587,6 +587,12 @@ impl<Out: Write> Window<Out> {
             None => self.cell.standing,
         }
     }
+
+    /// How many cells need Joel and how many are stuck, as the node
+    /// last said; none while it isn't answering.
+    pub(super) fn counts(&self) -> Option<(usize, usize)> {
+        self.answering.then(|| cells::wanting(&self.held))
+    }
 }
 
 #[cfg(test)]
