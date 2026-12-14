@@ -256,7 +256,7 @@ QtObject {
         // or open, and the walk is told the call that works, as every
         // refusal of a walk ends. Neither half says his Return alone does
         // it or that he is the one asked: a terminal's do asks whoever
-        // types there, and does it told --yes (HBZALA, 2026-12-14).
+        // types there, and does it once sure (HBZALA, 2026-12-14).
         const unasked = Reached.offeredUnasked("Home \u203a Speed Test");
         expect("an act his Ask didn't ask for names its act and why it wasn't offered",
             unasked.split(" \u00b7 ")[0],
@@ -264,7 +264,7 @@ QtObject {
                 + "he waits on Ask for it, so it wasn't offered");
         expect("and ends, after a middle dot, by the call that works",
             unasked.split(" \u00b7 ").slice(1),
-            ["from a terminal, `launcher do` asks before it, and --yes does it"]);
+            ["from a terminal, `launcher do` asks before it"]);
         // While his own Ask answers, an offer comes over the launcher he
         // asked in and waits in, Ask's tool making the walk for him; at
         // any other stage of Ask's nothing is offered.
@@ -282,6 +282,18 @@ QtObject {
                 ["why so?", "", 0], ["why so?", "why so?", 1], ["", "", 0]]
                 .map(one => Reached.stoodOnAsked(one[0], one[1], one[2])),
             [true, true, false, false, false, false]);
+        // Said offered only where the walk got and the act's row is the
+        // one under his Return: a place reached whose rows lack it leaves
+        // another selected, or none, which the answer would have him
+        // press Return on. None selected is said "", never read of a row
+        // that isn't there, which threw (a council, 2026-12-14).
+        expect("an offer stands where the walk got with its row under his Return",
+            [[["home", "net"], ["home", "net"], "speed", "speed"],
+                [["home", "net"], ["home", "net"], "other", "speed"],
+                [["home", "net"], ["home", "net"], "", "speed"],
+                [["home"], ["home", "net"], "speed", "speed"]]
+                .map(one => Reached.offeredAt(one[0], one[1], one[2], one[3])),
+            [true, false, false, false]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,

@@ -20,10 +20,8 @@ import time
 from typing import TYPE_CHECKING, cast
 
 import launcher_on_niri
-import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
     from pathlib import Path
 
     from launcher_on_niri import Json, Shell
@@ -45,7 +43,7 @@ STEP = " \u203a "
 # comes inside it, and the next comes after it has ended.
 RETURNS = 4
 # How a run that offers nothing ends: the call that works.
-ASKS_FIRST = "from a terminal, `launcher do` asks before it, and --yes does it"
+ASKS_FIRST = "from a terminal, `launcher do` asks before it"
 # A question for Ask, whose stand-in leaves every one unanswered until it's stopped, that
 # nothing else the launcher finds answers.
 HELD_QUESTION = "would zzyx never end?"
@@ -64,17 +62,9 @@ OFFERED_UNKEPT = "ready for Return; the words given were not kept"
 
 # The shell, started once for the file's cases.
 shell = launcher_on_niri.shell
-
-
-@pytest.fixture(autouse=True)
-def left_shut(shell: Shell) -> Iterator[None]:
-    """Shut the launcher after each case, so one that fails with it open fails alone.
-
-    Three cases begin from shut: a case before them that failed past its opening left each to
-    fail in its first wait, by the other's fault (2026-12-14).
-    """
-    yield
-    shell.launcher_left_closed()
+# The launcher closed after each case, so one failing with it open fails alone: three begin
+# from shut, and each failed in its first wait by another's fault (2026-12-14).
+launcher_closed_after = launcher_on_niri.launcher_closed_after
 
 
 def eero_said(shell: Shell) -> Path:
