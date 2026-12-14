@@ -147,7 +147,8 @@ and `../README.md` says which file is its module:
   linked, and as owed lines, from the clock's time all the same, and
   one let in on its word alone reads so still. The keep's edge is
   held to the millisecond, for the letting in and for the drop: past
-  it neither mark moves.
+  it neither mark moves. A node begun or stopped inside the lead
+  still tells a stub of the machine's session.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is

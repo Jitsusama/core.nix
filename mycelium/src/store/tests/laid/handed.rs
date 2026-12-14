@@ -23,9 +23,18 @@
 //! an hour later, with the machine's last link kept at that since:
 //! the since keeps its date and the seen is written as the link,
 //! as it was.
+//!
+//! The since a sweep marks from, `swept_since`, asked of the fake
+//! at a clock of 1,000,000,000: the clock where no last link is
+//! kept, or one is kept from the clock to a millisecond under a
+//! keep ahead of it, as a letting in or as the link's own mark;
+//! that link where it is kept earlier, or a keep or more ahead; the
+//! clock where the link's own mark is kept a day back and its
+//! letting in a millisecond ahead; the keep is 60,000 milliseconds.
 
 use super::ahead::{AT, DAY, HOUR, MOST, SEEN, SINCE, judged, judged_at, laid_with, marks_of};
 use super::*;
+use crate::store::dropped::swept_since;
 use crate::store::{memory, out_of_reach, out_of_reach_of_unclaimed};
 
 // A link running apart from its node hands no seen, and the seen it
@@ -114,4 +123,45 @@ fn a_true_marks_seen_is_written_as_its_machines_last_link_where_both_read_past_t
     out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
 
     assert_eq!(marks_of(&store), (Some(linked), Some(linked)));
+}
+
+#[test]
+fn a_sweep_marks_from_its_clock_where_the_last_link_reads_under_a_keep_ahead_of_it() {
+    let keep = 60_000;
+    for (linked, since) in [
+        (None, AT),
+        (Some(AT - HOUR), AT - HOUR),
+        (Some(AT - 1), AT - 1),
+        (Some(AT), AT),
+        (Some(AT + 1), AT),
+        (Some(AT + keep - 1), AT),
+        (Some(AT + keep), AT + keep),
+        (Some(AT + DAY), AT + DAY),
+    ] {
+        for let_in in [true, false] {
+            let store = memory::Memory::default();
+            match linked {
+                Some(at) if let_in => store.mark_admitted("skiff", at).expect("let in"),
+                Some(at) => store.mark_linked("skiff", at).expect("its link marked"),
+                None => {}
+            }
+            assert_eq!(
+                swept_since(&store, "skiff", AT),
+                since,
+                "at a clock of {AT}, with the last link kept at {linked:?}, as a letting \
+                 in: {let_in}"
+            );
+        }
+    }
+    // Both marks, as a node killed with a link up leaves them: the
+    // link's own a day back and its letting in inside the lead. The
+    // later is the last link, held to the clock.
+    let store = memory::Memory::default();
+    (store.mark_linked("skiff", AT - DAY)).expect("its link marked a day back");
+    (store.mark_admitted("skiff", AT + 1)).expect("and let in a millisecond ahead");
+    assert_eq!(
+        swept_since(&store, "skiff", AT),
+        AT,
+        "at a clock of {AT}, with a link marked a day back and let in a millisecond ahead"
+    );
 }

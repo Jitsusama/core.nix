@@ -216,12 +216,11 @@ impl<S: Store> Drop for Owed<S> {
 /// stands the lead and two looks longer than its drop gives it, a
 /// hold and two looks at most ([`super::stubs`]): the machine is
 /// marked out of reach by the clock, behind the letting in, which
-/// reads there as a link back. But a node that stops more than a
-/// look inside the lead, the link standing, or is killed and begun
-/// again so, marks the machine out of reach from the letting in
+/// reads there as a link back. So it is where a node stops inside
+/// the lead, the link standing, or is killed and begun again so:
+/// its sweep marks the machine out of reach by its own clock too
 /// ([`store::stop_seeing_out_of_reach`],
-/// [`store::out_of_reach_of_unclaimed`]), ahead of its clock, and
-/// a stub of one of its sessions stands not at all. And the link's
+/// [`store::out_of_reach_of_unclaimed`]). And the link's
 /// drop, marked at its letting in, counts as one since a time
 /// ([`Store::endings`]) for the lead longer, to what asks whether
 /// the link dropped lately.
