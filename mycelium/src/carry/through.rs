@@ -6154,7 +6154,11 @@ mod tests {
         assert!(
             says([anchor, "a person stopped sharing it here"])
                 && says([beacon, "only for the quests under it"])
-                && says([harbour, "id_ed25519 in its handover here names a secret"])
+                && says([
+                    harbour,
+                    "id_ed25519 in its handover here names a secret, which a machine given a \
+                     session on it could ask for by name",
+                ])
                 && says([lagoon, "can't be told free of secrets"]),
             "the log says why each seat is withheld: {said:?}"
         );
