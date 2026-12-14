@@ -638,7 +638,13 @@ moves, until the client hangs up or sends anything more. A node too old
 to know the request refuses it, and the link says no health.
 
 A session's `state` is `busy`, `idle`, `ended`, or `unreachable` while no
-link reaches its machine. Its `address` is the first its presence lists.
+link reaches its machine. One out of reach says since when under its
+`presence`, as `unreachableSince`, in milliseconds since the epoch:
+the mark The Store tells of, laid in the copy this machine keeps
+of that presence as its link dropped or as the node next started
+or stopped. No key of the record's own says it, so it is said only
+of a session elsewhere, and it may read up to a day ahead of this
+machine's clock. Its `address` is the first its presence lists.
 Another machine's session whose presence lists none, as a worker's kept
 without each name another session holds may, is listed going by its
 `id`, so it is seen where it is kept. An id as the mesh writes one,
