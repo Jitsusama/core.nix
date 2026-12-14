@@ -91,15 +91,38 @@ impl Biddings {
     /// stamped the instant past that one: the person bid here after
     /// this node held it, so theirs is the later wherever both are
     /// read. None where [`MOST`] stand, each bid later.
-    pub fn bid_here(&self, _bid: Bidding, _now: Timestamp) -> Option<Bidding> {
-        todo!()
+    pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Option<Bidding> {
+        let key = (bid.change.clone(), bid.person.clone());
+        let mut held = self.lock();
+        let past = held
+            .get(&key)
+            .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
+        bid.at = past.map_or(now, |past| past.max(now));
+        held.insert(key.clone(), bid.clone());
+        bound(&mut held, now);
+        let kept = held.contains_key(&key);
+        self.keep(&held);
+        self.said.send_modify(|said| *said += 1);
+        kept.then_some(bid)
     }
 
     /// Each bidding standing at `now` as the daemon interface holds it,
     /// heard when it was bid. Its id is its change and its person as one
     /// list's text, which no two share.
-    pub fn records(&self, _now: Timestamp) -> BTreeMap<String, daemon::Record> {
-        todo!()
+    pub fn records(&self, now: Timestamp) -> BTreeMap<String, daemon::Record> {
+        self.lock()
+            .values()
+            .filter(|bid| stands(bid, now))
+            .filter_map(|bid| {
+                let id = Value::from(vec![bid.change.as_str(), bid.person.as_str()]).to_string();
+                let fields = serde_json::to_value(bid).ok()?;
+                let heard = bid.at.as_millisecond();
+                Some((
+                    daemon::key(KIND, &id),
+                    daemon::Record::from(daemon::record(KIND, &id, heard, fields)),
+                ))
+            })
+            .collect()
     }
 
     /// Writes `held` to the file, where it is kept there, saying so

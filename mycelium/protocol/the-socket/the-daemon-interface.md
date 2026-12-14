@@ -281,7 +281,11 @@ that can't be read forms none. One that doesn't parse is moved aside
 as the node starts, as `formed-<realm>.json.bad.<millis>`, so none
 is lost under another. One that can't be opened, or moved, is left
 as it is and never written, so what forms is kept only while the
-node runs. A tree
+node runs. The `bidding` kind holds each bidding standing
+([Biddings](biddings.md#biddings)), keyed by its change and its
+person as one JSON list's text: the bidding's six fields, heard at
+its `at`. A reader finds a change's by its `change` and `person`
+fields and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after
 the living ones. A network is heard when the latest of its cells was,
 or its team where its cells say nothing. Its records change as the
@@ -1914,7 +1918,8 @@ which is no trouble, and a folder not there is looked for again each
 minute. A source it can't read, or one of a folder's files, is a source
 `refused` in `health`, with why, while the records it could read are
 still served. A kind the node holds itself, `session`, `machine`,
-`message`, `team`, `network`, `formed`, `cell`, `unanswered`, `said`,
+`message`, `team`, `network`, `formed`, `bidding`, `cell`,
+`unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
 `wanted` or `hypha`, can't be served, and a node told to serve one
 doesn't start.
