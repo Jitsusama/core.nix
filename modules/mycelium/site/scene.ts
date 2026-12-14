@@ -15,7 +15,7 @@ import { busiest, chosen, type Named, neighbours, placedAgain, placedCuts } from
 import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
-import { type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
+import { heardOf, type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
 import { plural, STANDING_WORD } from "./words.ts";
 import { CLOSEST, clearedAt } from "./zoom.ts";
 
@@ -207,14 +207,14 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
       under.push({ line, width, alpha: pair.fresh * faded, ink: "talk" });
     }
   }
-  for (const want of web.wants) {
+  for (const want of heardOf(web)) {
     const ends = between(want.receptor, want.cell);
     if (ends !== undefined) {
       const faded = back(want.receptor, want.cell) ? RECEDED_TALK : 1;
       under.push({
         line: straight(...ends),
-        width: 0.8,
-        alpha: 0.8 * faded,
+        width: want.width,
+        alpha: want.alpha * faded,
         ink: "talk",
         dotted: true,
       });

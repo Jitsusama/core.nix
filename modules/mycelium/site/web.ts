@@ -1,11 +1,13 @@
 // The web the map draws of one reading: a mark for each cell, one line for
-// each pair that talks, one for each making and one for each cell a receptor
-// fed. No group, quest or machine is in it, since none is drawn. A mark is as
-// large as the number of cells it talks with, filled when at work and hollow
-// when it waits; a pair's line is as wide as the pair is strong and as bright
-// as the two heard each other lately; a maker that has ended is still a
-// mark, a husk, so its making has somewhere to start.
+// each pair that talks, one for each making and one from a receptor to each
+// cell that listens to it, brighter to one it fed. No group, quest or
+// machine is in it, since none is drawn. A mark is as large as the number of
+// cells it talks with, filled when at work and hollow when it waits; a
+// pair's line is as wide as the pair is strong and as bright as the two
+// heard each other lately; a maker that has ended is still a mark, a husk,
+// so its making has somewhere to start.
 
+import { type Fields, text, texts } from "../../local-sites/kit/records.ts";
 import { cellsOf } from "./cells.ts";
 import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
@@ -41,10 +43,16 @@ interface Making {
   readonly how: "made" | "asked" | "split";
 }
 
-/** A receptor and a cell that took what it heard. */
+/** A receptor and a cell: one that took what it heard, or one that listens to it. */
 interface Want {
   readonly receptor: string;
   readonly cell: string;
+}
+
+/** A receptor's line to a cell as it is drawn, dotted: how wide, and how bright. */
+interface Heard extends Want {
+  readonly width: number;
+  readonly alpha: number;
 }
 
 /** The web of one reading. */
@@ -54,7 +62,10 @@ interface Web {
   /** Every pair that talks, the faintest and lightest first, as they are painted. */
   readonly pairs: readonly Pair[];
   readonly makings: readonly Making[];
+  /** Each receptor and each cell it fed in the last ten minutes. */
   readonly wants: readonly Want[];
+  /** Each receptor and each cell that listens to it, fed or not. */
+  readonly hears: readonly Want[];
   /** What a cell is for and keeps, by its id, where its forage says: no mark is drawn by it. */
   readonly forages: ReadonlyMap<string, Forage>;
 }
@@ -133,6 +144,52 @@ function makingsOf(now: Pick<Now, "made">): Making[] {
   return [...by.values()];
 }
 
+/** What every receptor's own network is named with, before its source: `outside.slack`. */
+const OUTSIDE = "outside.";
+
+/**
+ * Each receptor of `cells` with each cell that listens to it. A receptor
+ * says what its source asks of its person on a network of its own,
+ * `outside.<source>`, and a cell's record says the networks it joined, so
+ * the cells on that network are the ones that hear it: the one thing the
+ * node serves a page of who listens. A cell holding a sense on a unit of a
+ * receptor's source is told by no record the page is served.
+ */
+function hearsOf(cells: readonly Fields[]): Want[] {
+  const joined = cells.flatMap((cell) => {
+    const [name, networks] = [text(cell, "name"), texts(cell, "networks") ?? []];
+    const outside = networks.filter((network) => network.startsWith(OUTSIDE));
+    return name === undefined ? [] : [{ name, receptor: cell["type"] === "receptor", outside }];
+  });
+  return joined
+    .filter((each) => each.receptor)
+    .flatMap(({ name: receptor, outside }) =>
+      joined
+        .filter((each) => !each.receptor && each.outside.some((one) => outside.includes(one)))
+        .map(({ name: cell }) => ({ receptor, cell })),
+    );
+}
+
+/** How a receptor's line to a cell it fed is drawn, and, thinner and fainter, to one that listens. */
+const FED = { width: 0.8, alpha: 0.8 } as const;
+const LISTENS = { width: 0.7, alpha: 0.5 } as const;
+
+/**
+ * Each line from a receptor of `web` to a cell, once: faint and thin to a
+ * cell that listens to it, and as bright as a feeding is drawn to one it
+ * fed in the last ten minutes, whether or not that cell listens.
+ */
+function heardOf(web: Pick<Web, "wants" | "hears">): Heard[] {
+  const lines = new Map<string, Heard>();
+  for (const want of web.hears) {
+    lines.set(`${want.receptor}~${want.cell}`, { ...want, ...LISTENS });
+  }
+  for (const want of web.wants) {
+    lines.set(`${want.receptor}~${want.cell}`, { ...want, ...FED });
+  }
+  return [...lines.values()];
+}
+
 /** The web `now` draws, or none until the node has said who talks with whom. */
 function webOf(now: Now): Web | undefined {
   if (now.ties === null) {
@@ -164,7 +221,10 @@ function webOf(now: Now): Web | undefined {
     }
   }
   const wants = [...fed.values()];
-  for (const want of wants) {
+  const hears = hearsOf(now.cells).filter(
+    (each) => cells.has(each.receptor) && cells.has(each.cell),
+  );
+  for (const want of heardOf({ wants, hears })) {
     count(want.receptor);
   }
   const marks = new Map<string, Mark>();
@@ -177,7 +237,7 @@ function webOf(now: Now): Web | undefined {
   }
   pairs.sort((one, other) => one.fresh - other.fresh || one.share - other.share);
   const forages = new Map(now.forages.map((each) => [each.cell, each]));
-  return { at: now.at, marks, pairs, makings, wants, forages };
+  return { at: now.at, marks, pairs, makings, wants, hears, forages };
 }
 
 /** The pairs of `web` that `id` is an end of, each with the mark at its other end. */
@@ -207,7 +267,7 @@ function nearOf(web: Web, id: string): Set<string> {
       near.add(making.by);
     }
   }
-  for (const want of web.wants) {
+  for (const want of heardOf(web)) {
     if (want.receptor === id) {
       near.add(want.cell);
     }
@@ -260,24 +320,26 @@ function bodiesOf(web: Web, phone: boolean): Body[] {
   }));
 }
 
-/** How hard a receptor is pulled to each cell it fed. */
+/** How hard a receptor is pulled to each cell it fed, or that listens to it. */
 const WANT_PULL = 0.5;
 
 /**
  * The pulls of `web`: a talking pair's, the stronger the pair, and a
- * receptor's to each cell it fed. A making pulls nothing.
+ * receptor's to each cell it fed or that listens to it, so it is laid
+ * beside who hears it. A making pulls nothing.
  */
 function springsOf(web: Web): Spring[] {
   return [
     ...web.pairs.map((pair) => ({ a: pair.a, b: pair.b, weight: 0.35 + pair.share })),
-    ...web.wants.map((want) => ({ a: want.receptor, b: want.cell, weight: WANT_PULL })),
+    ...heardOf(web).map((want) => ({ a: want.receptor, b: want.cell, weight: WANT_PULL })),
   ];
 }
 
-export type { Drawn, Making, Mark, Pair, Want, Web };
+export type { Drawn, Heard, Making, Mark, Pair, Want, Web };
 export {
   bodiesOf,
   freshOf,
+  heardOf,
   nearOf,
   needing,
   radiusOf,
