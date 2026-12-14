@@ -49,7 +49,7 @@ use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
     Answer, Draft, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, Run, Sprout,
-    StartsAct, title_refused,
+    StartsAct, Tell, title_refused,
 };
 use mycelium::{
     carry, from_before, hold, hosted_attach, install, link, node, place, rejoin, served,
@@ -4666,14 +4666,7 @@ fn said_text(text: String, input: impl io::Read) -> io::Result<String> {
 fn steer(socket: &Path, address: String) -> io::Result<()> {
     let steer = serde_json::from_reader(io::stdin().lock())
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
-    print_reply(
-        socket,
-        &Request::Steer {
-            address,
-            steer,
-            proven: false,
-        },
-    )
+    print_reply(socket, &Request::Steer(Tell::to(address, steer)))
 }
 
 /// Does what `asked` asks of the machines, through the node at `socket`,

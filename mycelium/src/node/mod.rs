@@ -59,7 +59,7 @@ use crate::steer::{self, Steer};
 use crate::store::{self, Change, Store};
 use crate::wire::{
     Answer, By, Draft, Event, Fork, Forked, Offers, Ran, Reply, Request, Response, Run, Sprout,
-    Start, Started,
+    Start, Started, Tell,
 };
 use crate::within;
 use crate::{unanswered, words};
@@ -15467,7 +15467,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
-            Request::Steer { .. } => Err("a steer is answered by `steer`".to_owned()),
+            Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
             Request::End { .. } => Err("an end is answered by `end`".to_owned()),
             Request::EndStart { .. } | Request::EndOrphan { .. } => {
                 Err("a starter's end is answered by `end_start`".to_owned())
@@ -26108,11 +26108,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
-        Ok(Request::Steer {
-            address,
-            steer,
-            proven,
-        }) => shared.steer(&address, &steer, proven).await.into(),
+        Ok(Request::Steer(told)) => shared
+            .steer(&told.address, &told.steer, told.proven)
+            .await
+            .into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()
@@ -28971,11 +28970,10 @@ mod tests {
         near_steers: &Path,
         far_steers: &Path,
     ) {
-        let asked = Request::Steer {
-            address: "sak9fz".to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
-            proven: false,
-        };
+        let asked = Request::Steer(Tell::to(
+            "sak9fz",
+            json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+        ));
         // Nothing the near node can read tells it who asks, so it lets
         // the steer go but can't say it saw the person ask, and the far
         // end takes nothing as the person on its word.
@@ -29028,11 +29026,7 @@ mod tests {
         })
         .await
         .expect("the talk's answer comes back to where it was asked");
-        let nobody = Request::Steer {
-            address: "NOPE".to_owned(),
-            steer: json!({"text": "hello"}),
-            proven: false,
-        };
+        let nobody = Request::Steer(Tell::to("NOPE", json!({"text": "hello"})));
         assert_eq!(
             ask(near_socket.to_owned(), nobody).await,
             Err("no session goes by NOPE now".to_owned()),
@@ -32767,11 +32761,10 @@ esac
 
         let paused = ask(
             socket.clone(),
-            Request::Steer {
-                address: "HERE12".to_owned(),
-                steer: json!({"act": "pause", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "HERE12",
+                json!({"act": "pause", "from": "person"}),
+            )),
         )
         .await;
         assert_eq!(
@@ -33255,12 +33248,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "ospht4".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "ospht4",
+                    json!({"act": "ordered-carry", "to": "tern",
+                                  "why": "it needs the camera"})
+                )),
             )
             .await,
             Err(
@@ -35835,12 +35827,11 @@ esac
         asks_below(socket, asker);
         ask(
             socket.to_owned(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "ordered-carry", "to": "tern",
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "ordered-carry", "to": "tern",
                               "why": "it needs the camera"}),
-                proven: false,
-            },
+            )),
         )
         .await
     }
@@ -39752,12 +39743,11 @@ esac
                 asks_below(&socket, P7001);
                 ask(
                     socket,
-                    Request::Steer {
-                        address: "harbor".to_owned(),
-                        steer: json!({"act": "ordered-carry", "to": machine,
+                    Request::Steer(Tell::to(
+                        "harbor",
+                        json!({"act": "ordered-carry", "to": machine,
                                       "why": "it needs the camera"}),
-                        proven: false,
-                    },
+                    )),
                 )
                 .await
             }
@@ -40259,12 +40249,11 @@ esac
         asks_below(&socket, P7003);
         let itself = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "self-carry", "to": "tern",
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "self-carry", "to": "tern",
                               "why": "skiff is short of memory"}),
-                proven: false,
-            },
+            )),
         )
         .await;
         assert_eq!(
@@ -40316,12 +40305,11 @@ esac
             asks_below(&socket, P7001);
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "ordered-carry", "to": "tern",
                                   "why": "skiff is short of memory"}),
-                    proven: false,
-                },
+                )),
             )
         };
         tern_says(&store, Some("macos"));
@@ -40377,12 +40365,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "self-carry", "to": "tern",
-                                  "why": "skiff is short of memory"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "self-carry", "to": "tern",
+                                  "why": "skiff is short of memory"})
+                )),
             )
             .await,
             Err(ACROSS.to_owned()),
@@ -41482,16 +41469,7 @@ esac
         .await;
         let inbox = inboxes(&socket).join("HARBOR");
         let kept = socket.with_file_name("carries.jsonl");
-        let carry = |said: Value| {
-            ask(
-                socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: said,
-                    proven: false,
-                },
-            )
-        };
+        let carry = |said: Value| ask(socket.clone(), Request::Steer(Tell::to("harbor", said)));
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory", "by": "WCJQSG"});
 
@@ -41578,15 +41556,7 @@ esac
         asks_below(&socket, P7003);
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory"});
-        let carried = ask(
-            socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: itself,
-                proven: false,
-            },
-        )
-        .await;
+        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", itself))).await;
         assert!(
             matches!(
                 carried,
@@ -41689,15 +41659,7 @@ esac
         asks_below(&socket, P7001);
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "skiff is short of memory"});
-        let carried = ask(
-            socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: ordered,
-                proven: false,
-            },
-        )
-        .await;
+        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", ordered))).await;
         assert_eq!(
             carried,
             Ok(Response::Steered {
@@ -42053,11 +42015,10 @@ esac
         asks_below(&socket, P7003);
         let asked = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "self-carry", "to": "tern", "why": "memory"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "self-carry", "to": "tern", "why": "memory"}),
+            )),
         )
         .await;
         assert_eq!(
@@ -42081,11 +42042,7 @@ esac
         let inbox = inboxes(&socket).join("HARBOR");
         let held = || held_in(&inbox);
         let kept = socket.with_file_name("carries.jsonl");
-        let harbor = |steer: Value| Request::Steer {
-            address: "harbor".to_owned(),
-            steer,
-            proven: false,
-        };
+        let harbor = |steer: Value| Request::Steer(Tell::to("harbor", steer));
         let order = |said: Value| ask(socket.clone(), harbor(said));
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "it needs the camera", "from": "person", "by": "OSPHT4"});
@@ -42221,11 +42178,7 @@ esac
         let order = |address: &str, said: Value| {
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: address.to_owned(),
-                    steer: said,
-                    proven: false,
-                },
+                Request::Steer(Tell::to(address.to_owned(), said)),
             )
         };
         let steered = |carries_on, carries_with| {
@@ -42300,11 +42253,10 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "tern", "from": "person"})
+                )),
             )
             .await,
             Ok(Response::Steered {
@@ -42337,11 +42289,7 @@ esac
         let address = "harbor".to_owned();
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: address.clone(),
-                steer: steer.clone(),
-                proven: false,
-            },
+            Request::Steer(Tell::to(address.clone(), steer.clone())),
         )
         .await;
         assert!(told.is_ok(), "it is told all the same: {told:?}");
@@ -42354,11 +42302,7 @@ esac
         let proven = true;
         let marked = ask(
             socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven,
-            },
+            Request::Steer(Tell::to(address, steer).proven(proven)),
         )
         .await;
         assert!(
@@ -42388,11 +42332,10 @@ esac
         let carry = || {
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "tern", "from": "person"}),
+                )),
             )
         };
 
@@ -42404,11 +42347,10 @@ esac
         assert!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "skiff", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "skiff", "from": "person"})
+                )),
             )
             .await
             .is_ok(),
@@ -42461,11 +42403,10 @@ esac
         assert!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "pause", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "pause", "from": "person"})
+                )),
             )
             .await
             .is_ok(),
@@ -44290,12 +44231,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "ordered-carry", "to": "tern",
+                                  "why": "it needs the camera"})
+                )),
             )
             .await,
             Err(
@@ -47603,10 +47543,11 @@ exec sleep 30 >/dev/null 2>&1
         }
         let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
         listed(near_socket.clone(), "0e50").await;
-        let said = |address: &str| Request::Steer {
-            address: address.to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
-            proven: false,
+        let said = |address: &str| {
+            Request::Steer(Tell::to(
+                address.to_owned(),
+                json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+            ))
         };
         let unopened = || -> Vec<String> {
             let said = crate::lines::said().into_iter();
@@ -47816,11 +47757,10 @@ exec sleep 30 >/dev/null 2>&1
         let _node = alone(&store, "skiff", &socket);
         listed(socket.clone(), "1e51").await;
         asks_as_person(&socket);
-        let said = Request::Steer {
-            address: "OAR002".to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
-            proven: false,
-        };
+        let said = Request::Steer(Tell::to(
+            "OAR002",
+            json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
+        ));
         let told = ask(socket.clone(), said).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
@@ -68383,15 +68323,7 @@ esac
         // (round 000059, F10).
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "dory".to_owned();
-        let told = ask(
-            socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven: false,
-            },
-        )
-        .await;
+        let told = ask(socket.clone(), Request::Steer(Tell::to(address, steer))).await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
         store.start_elsewhere("also-0", "wren", json!({"session": "s-dory"}));
         store
@@ -68568,11 +68500,7 @@ esac
     /// marked `proven` or not.
     async fn steered(socket: &Path, address: &str, steer: Value, proven: bool) -> Reply {
         let address = address.to_owned();
-        let asked = Request::Steer {
-            address,
-            steer,
-            proven,
-        };
+        let asked = Request::Steer(Tell::to(address, steer).proven(proven));
         ask(socket.to_path_buf(), asked).await
     }
 
@@ -69542,11 +69470,10 @@ esac
         assert!(first.is_ok(), "not in the one kept before: {first:?}");
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "carry", "to": "wren", "from": "person"}),
+            )),
         )
         .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
@@ -69582,15 +69509,7 @@ esac
         // held where HARBOR's record holds `s-ended`.
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "harbor".to_owned();
-        let untold = ask(
-            socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven: false,
-            },
-        )
-        .await;
+        let untold = ask(socket.clone(), Request::Steer(Tell::to(address, steer))).await;
         assert!(
             matches!(&untold, Err(why) if why.contains("no session goes by")),
             "an address no session runs under is steered nowhere: {untold:?}"
@@ -69694,11 +69613,10 @@ esac
         assert!(before.is_ok(), "it is taken as it runs: {before:?}");
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "carry", "to": "wren", "from": "person"}),
+            )),
         )
         .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");

@@ -27,11 +27,7 @@ async fn orders(socket: &Path, more: Value) {
     }
     let carried = ask(
         socket.to_path_buf(),
-        Request::Steer {
-            address: "harbor".to_owned(),
-            steer: ordered,
-            proven: false,
-        },
+        Request::Steer(Tell::to("harbor", ordered)),
     )
     .await;
     assert_eq!(

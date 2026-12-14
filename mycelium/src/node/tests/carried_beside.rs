@@ -50,11 +50,7 @@ pub(super) fn as_its_links_end(dir: &Path, machine: &Shared<Memory>) -> Shared<M
 /// What `asked` answers the person's carry of skiff's seat to `to`,
 /// marked as a link's end marks one its key proved.
 pub(super) async fn tells_its_session(asked: &Shared<Memory>, to: &str) -> Answer {
-    let steer = Request::Steer {
-        address: "7wrkr1".to_owned(),
-        steer: persons_carry(to),
-        proven: true,
-    };
+    let steer = Request::Steer(Tell::to("7wrkr1", persons_carry(to)).proven(true));
     answered(asked, Ok(steer)).await
 }
 
@@ -345,11 +341,7 @@ async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is(
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
-    let steer = Request::Steer {
-        address: "7wrkr1".to_owned(),
-        steer: persons_carry("tern"),
-        proven: false,
-    };
+    let steer = Request::Steer(Tell::to("7wrkr1", persons_carry("tern")));
     let told = answered(&asked, Ok(steer)).await;
     machine
         .stopped
@@ -411,11 +403,7 @@ async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
 /// `address` to `to`, marked as a link's end marks one its key
 /// proved.
 async fn tells(asked: &Shared<Memory>, address: &str, to: &str) -> Answer {
-    let steer = Request::Steer {
-        address: address.to_owned(),
-        steer: persons_carry(to),
-        proven: true,
-    };
+    let steer = Request::Steer(Tell::to(address.to_owned(), persons_carry(to)).proven(true));
     answered(asked, Ok(steer)).await
 }
 

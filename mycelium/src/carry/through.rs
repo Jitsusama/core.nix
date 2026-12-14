@@ -24,7 +24,7 @@ use crate::placement::Placement;
 use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::share::tree::content;
-use crate::wire::{Reply, Request, Response, Start, Started, Taking};
+use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod may_be_given;
 
@@ -1013,11 +1013,7 @@ impl Hands for Through {
     }
 
     fn steer(&mut self, address: &str, steer: Value) -> Result<Told, String> {
-        let asked = Request::Steer {
-            address: address.to_owned(),
-            steer,
-            proven: self.proven,
-        };
+        let asked = Request::Steer(Tell::to(address.to_owned(), steer).proven(self.proven));
         match self.ask(&asked)? {
             Response::Steered {
                 by,
@@ -3450,7 +3446,7 @@ mod tests {
             });
             let asked = std::mem::take(&mut *asked.lock().expect("unpoisoned"));
             let proven = |request| match request {
-                Request::Steer { proven, .. } => ("Steer", proven),
+                Request::Steer(told) => ("Steer", told.proven),
                 Request::Takes(Taking { proven, .. }) => ("Takes", proven),
                 other => panic!("asked {other:?}"),
             };
