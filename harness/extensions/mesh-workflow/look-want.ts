@@ -42,6 +42,7 @@ import {
 	SEEN,
 	sessionWants,
 	type WantChoice,
+	type WantLook,
 	type Wants,
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
@@ -141,6 +142,10 @@ interface Raised {
 	readonly title?: string;
 	/** The showing of the look the want was raised for, where it has one. */
 	readonly showing?: number;
+	/** What it offers the person to answer with ({@link offerOf}). */
+	readonly offer: string;
+	/** The look its answer is told of: the newest said on this raising. */
+	readonly asking: { look: Look };
 	readonly lower: () => void;
 }
 
@@ -235,6 +240,15 @@ function choicesOf(look: Look): WantChoice[] {
 		}));
 	}
 	return [{ value: SEEN, label: look.act?.trim() || "Seen" }];
+}
+
+/**
+ * What a look offers the person to answer with, as one string to
+ * compare: its choices in their order, with what follows each, and
+ * whether it takes their own words.
+ */
+function offerOf(look: Look): string {
+	return JSON.stringify([choicesOf(look), look.wants?.words === true]);
 }
 
 /** The whole of what a look's want asks: what happened, why, what opens. */
@@ -388,11 +402,76 @@ function coversSaid(covers: readonly Raised[]): string {
 	return ` Their list shows one look of a session at a time, so this one stands over the ${one ? "look" : `${covers.length} looks`} raised before it${named}. ${again} answered or taken back.`;
 }
 
+/** The thread a look folds on, where it names one. */
+function threadOf(look: Look): string | undefined {
+	return look.thread?.trim() || undefined;
+}
+
+/** The look itself as its want says it, so a launcher draws it as one. */
+function lookSaid(look: Look, carried: Carried | undefined): WantLook {
+	const thread = threadOf(look);
+	return {
+		kind: look.kind,
+		target: look.target,
+		title: look.title,
+		...(thread === undefined ? {} : { thread }),
+		...carriedParts(carried),
+	};
+}
+
+/** What is kept of `look` as it stands on the raising `lower` lowers. */
+function keptOf(look: Look, asking: { look: Look }, lower: () => void): Raised {
+	const thread = threadOf(look);
+	return {
+		kind: look.kind,
+		target: look.target,
+		title: look.title,
+		...(thread === undefined ? {} : { thread }),
+		...(look.raised === undefined ? {} : { showing: look.raised }),
+		offer: offerOf(look),
+		asking,
+		lower,
+	};
+}
+
+/**
+ * Say `look` on the raising `was` stands as, in place, where it
+ * offers what that one offered: the want keeps its raising and its
+ * place, so a launcher takes it for the ask it already listed and
+ * rings for nothing, and a look beneath another stays beneath it. A
+ * session that laid two looks again in other words, each over the
+ * other, rang the person five times in twenty-two minutes for
+ * nothing new to answer (14 December). A look that offers something
+ * else is another ask, and is raised as one. Answers whether it was
+ * said so; a raising that no longer stands, and wants from before a
+ * look could change in place, say nothing.
+ */
+function saidInPlace(
+	look: Look,
+	wants: Wants,
+	was: Raised,
+	carried: Carried | undefined,
+): boolean {
+	if (was.offer !== offerOf(look) || wants.resay === undefined) return false;
+	const now = lookSaid(look, carried);
+	const stood = wants.relook?.(was.lower, (said) =>
+		JSON.stringify(said) === JSON.stringify(now) ? said : now,
+	);
+	if (stood !== true) return false;
+	wants.resay(was.lower, `${LOOK_SAID}${look.title}`, askedOf(look));
+	// Its answer is told of the look as it reads now, and ends that one.
+	was.asking.look = look;
+	const all = raisedOn(wants);
+	all[all.indexOf(was)] = keptOf(look, was.asking, was.lower);
+	return true;
+}
+
 /**
  * Raise `look` with what it carries of its file, answering whether it
  * is said now and which looks raised before it wait beneath it. Its
  * want dates from `since`: now, unless it is raised again for a look
- * laid earlier.
+ * laid earlier. A look laid again over the one raising it replaces,
+ * offering the same, is said there in place ({@link saidInPlace}).
  */
 function raised(
 	look: Look,
@@ -401,11 +480,48 @@ function raised(
 	carried: Carried | undefined,
 	since: Date = new Date(),
 ): { listed: boolean; covers: Raised[] } {
-	const thread = look.thread?.trim() || undefined;
+	const thread = threadOf(look);
 	const replaced = (one: Raised) =>
 		(one.kind === look.kind && one.target === look.target) ||
 		(thread !== undefined && one.thread === thread);
 	const before = raisedOn(wants).filter(replaced);
+	const [was] = before;
+	const again =
+		before.length === 1 &&
+		was !== undefined &&
+		saidInPlace(look, wants, was, carried);
+	const lower = again
+		? was.lower
+		: raisedAnew(look, tell, wants, carried, since);
+	// Raised anew before the old is lowered, so the want never ends between.
+	if (!again) lowerWhere(wants, (one) => before.includes(one));
+	// Only those whose wants still stand: one ended whole, as his answer
+	// to a gate ends its kind, is beneath nothing.
+	const others = raisedOn(wants).filter(
+		(one) =>
+			one.lower !== lower &&
+			(wants.relook?.(one.lower, (same) => same) ?? true),
+	);
+	if (!again) raisedOn(wants).push(keptOf(look, { look }, lower));
+	// Wants kept by a copy from before they could say are taken as saying it.
+	const listed = wants.saidNow?.(lower) ?? true;
+	return { listed, covers: listed ? others : [] };
+}
+
+/**
+ * Raise `look` as a new ask of the session's approval, and answer
+ * what lowers it. Its answer is told of the look kept for the raising
+ * as it comes, which is the newest said on it.
+ */
+function raisedAnew(
+	look: Look,
+	tell: (text: string) => void,
+	wants: Wants,
+	carried: Carried | undefined,
+	since: Date,
+): () => void {
+	const asked = () =>
+		raisedOn(wants).find((one) => one.lower === lower)?.asking.look ?? look;
 	// Taken only once the person answers, long after the raise returned.
 	const lower: () => void = wants.raise(
 		"approval",
@@ -414,25 +530,19 @@ function raised(
 		{
 			choices: choicesOf(look),
 			...(look.wants?.words === true ? { allowOther: true } : {}),
-			// The look itself, so a launcher draws it as one (Y2YBTS).
-			look: {
-				kind: look.kind,
-				target: look.target,
-				title: look.title,
-				...(thread === undefined ? {} : { thread }),
-				...carriedParts(carried),
-			},
+			look: lookSaid(look, carried),
 			take(given) {
+				const now = asked();
 				// Told before it is lowered, so a pick that can't be told leaves
 				// the want standing to be answered again.
 				const live = sessionCell<(text: string) => void>(TELLER).get() ?? tell;
-				live(pickedText(look, given));
+				live(pickedText(now, given));
 				lowerWhere(wants, (one) => one.lower === lower);
 				lower();
 				// The want was his row for the look, so the look's own record
 				// ends with it, or a reader of presences lists it as waiting.
 				try {
-					sessionCell<LookEnder>(ENDER).get()?.(look, given);
+					sessionCell<LookEnder>(ENDER).get()?.(now, given);
 				} catch {
 					// The pick is told and the want lowered: the look's record
 					// stands until the clock or he ends it.
@@ -441,24 +551,7 @@ function raised(
 		},
 		askedOf(look),
 	);
-	// Raised anew before the old is lowered, so the want never ends between.
-	lowerWhere(wants, (one) => before.includes(one));
-	// Only those whose wants still stand: one ended whole, as his answer
-	// to a gate ends its kind, is beneath nothing.
-	const others = raisedOn(wants).filter(
-		(one) => wants.relook?.(one.lower, (same) => same) ?? true,
-	);
-	raisedOn(wants).push({
-		kind: look.kind,
-		target: look.target,
-		title: look.title,
-		...(thread === undefined ? {} : { thread }),
-		...(look.raised === undefined ? {} : { showing: look.raised }),
-		lower,
-	});
-	// Wants kept by a copy from before they could say are taken as saying it.
-	const listed = wants.saidNow?.(lower) ?? true;
-	return { listed, covers: listed ? others : [] };
+	return lower;
 }
 
 /**
