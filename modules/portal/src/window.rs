@@ -34,8 +34,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::cursor::{Hide, SetCursorStyle, Show};
 use crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
-    Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
-    PushKeyboardEnhancementFlags,
+    Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use crossterm::style::{Color, Print, ResetColor};
 use crossterm::terminal::{
@@ -429,17 +428,6 @@ enum By {
     Along,
 }
 
-/// The room the cell has in a window: all of it but the portal's line.
-/// Whether an event is something Joel does, and not what the terminal
-/// says of its focus, which the cell shown may or may not ask for.
-fn his(event: &Event) -> bool {
-    match event {
-        Event::Key(key) => key.kind != KeyEventKind::Release,
-        Event::Paste(_) => true,
-        _ => false,
-    }
-}
-
 /// What each thread that asks the node for the window answers by: its
 /// answer told to the window, which once closed hears nothing more.
 fn answers(tell: &Sender<Told>) -> impl Fn(Answered) + Send + Sync + 'static {
@@ -782,7 +770,7 @@ impl<Out: Write> Window<Out> {
                     return Ok(None);
                 };
                 self.moved_on(&event);
-                let his = his(&event);
+                let his = typing::his(&event);
                 let selecting = self.modes.selects().is_some();
                 let does = self.modes.take(&event, self.joined.mode(), at);
                 // Next goes on past a cell that couldn't be opened
