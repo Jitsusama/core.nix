@@ -71,8 +71,10 @@
     beside."quickshell/launcher/Caught.js" = ../../to-do/Caught.js;
   };
 
-  # A walk from outside offers an act that is his own Return's alone and
-  # never does it, and a terminal's do asks before it, of a real row: the
+  # A run from outside never does an act that is his own Return's alone,
+  # and offers it only where he waits on Ask for it, refusing it shut, in
+  # use or once he has typed on; a terminal's do asks before it. Held of a
+  # real row: the
   # Home Network's speed test, which starts something, served by the eero
   # daemon's stand-in, which says each act it's asked
   # (modules/quickshell/tests/walks-offered-on-niri-test.py). The rule's

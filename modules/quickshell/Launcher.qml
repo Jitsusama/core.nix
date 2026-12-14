@@ -1775,9 +1775,10 @@ Scope {
     // Does what an id names, as asked from outside, saying what it did: a
     // place opens, an action is done, and one that is his own Return's
     // alone is shown ready, selected, for it, only while a question of
-    // his to Ask waits (askAwaited), its answer saying what Return then
-    // asks and that any words given were not kept (launcher/Reached.js's
-    // offeredSaid). Said in the journal too, as the launcher's picks are.
+    // his to Ask waits and he stands on it still (askUnawaited), its
+    // answer saying what Return then asks and that any words given were
+    // not kept (launcher/Reached.js's offeredSaid). Said in the journal
+    // too, as the launcher's picks are.
     function catalogueRun(id, words) {
         cataloguing = true;
         // A walk from outside is an ask from outside, so no key of Joel's
@@ -2135,12 +2136,17 @@ Scope {
     function inUse() {
         return open || opening || talkLine.up;
     }
-    // Whether his own Ask is asked and not yet answered (launcher/Ask.qml's
-    // stage), the only time a walk's offer comes (launcher/Reached.js's
-    // awaited, which says what the stage doesn't hold).
-    function askAwaited() {
+    // Why no walk's offer comes now, for the journal, or "" where one may:
+    // his own Ask is asked and not yet answered (launcher/Ask.qml's stage)
+    // and he stands on the question still, at home with the line holding
+    // it as he put it (launcher/Reached.js's awaited and stoodOnAsked,
+    // which say what each doesn't hold).
+    function askUnawaited() {
         const ask = sources.find(one => one.settings.name === "ask");
-        return Reached.awaited(ask?.stage ?? "");
+        if (!Reached.awaited(ask?.stage ?? ""))
+            return "no question of his to Ask waits";
+        return Reached.stoodOnAsked(ask.posed, typed, held.length) ? ""
+            : "he has gone from the question he put to Ask";
     }
     readonly property var inUseSaid: ({
             done: false,
@@ -2475,13 +2481,15 @@ Scope {
         }
         if (onlyHis(target)) {
             // Offered only while a question of his to Ask waits, whose tool makes the run
-            // he asked for from the launcher he asked in. Any other run has no caller of
-            // his: from shut the offer opened his launcher by itself on a row a program
-            // chose, and over one he was in it took his place and stood under a Return he
-            // meant for the row he had selected (two councils, 2026-12-14).
-            if (!askAwaited()) {
-                console.info(`launcher: ${asked}, asked from outside, wasn't offered: no `
-                    + "question of his to Ask waits");
+            // he asked for from the launcher he asked in, and only where he stands on it
+            // still. Any other run has no caller of his: from shut the offer opened his
+            // launcher by itself on a row a program chose, and over one he was in, or had
+            // gone on in since he asked, it took his place and stood under a Return he
+            // meant for the row he had selected (three councils, 2026-12-14).
+            const unawaited = askUnawaited();
+            if (unawaited !== "") {
+                console.info(`launcher: ${asked}, asked from outside, wasn't offered: `
+                    + unawaited);
                 return { done: false, said: Reached.offeredUnasked(said) };
             }
             const trail = ids.slice(0, -1);
@@ -2490,11 +2498,11 @@ Scope {
             goTo({ trail: trail, spot: spot });
             // His keys on their way as it came are dropped, as a link's are.
             prompt.quieted();
-            // Said offered only where the walk got (launcher/Reached.js) and its row is
-            // the one under his Return: a place reached whose rows lack it leaves another
-            // selected, which the answer would have him press Return on.
-            const under = current < matches.length ? steadyId(matches[current]) : "";
-            if (!Reached.reached(held.map(step => steadyId(step.row)), trail) || under !== spot)
+            // Said offered only where the walk got and its row is the one under his Return
+            // (launcher/Reached.js's offeredAt), none selected read as no row.
+            const under = current >= 0 && current < matches.length
+                ? steadyId(matches[current]) : "";
+            if (!Reached.offeredAt(held.map(step => steadyId(step.row)), trail, under, spot))
                 return { done: false, said: `${said} didn't open` };
             return { done: false, offered: true, said: Reached.offeredSaid(said,
                 typeof returnOf(target).given === "function", (words ?? "") !== "") };
@@ -2908,8 +2916,8 @@ Scope {
         // costly or not, since what types there is as often an agent as
         // Joel, and --yes says it's sure; the launcher's own keys ask only
         // before what costs a lot (Operators.asks). It asks before what is
-        // his own Return's alone too (onlyHis), where the catalogue's run
-        // offers it: held by an older rule of its own, it did an act whose
+        // his own Return's alone too (onlyHis), which the catalogue's run
+        // never does: held by an older rule of its own, it did an act whose
         // source says it costs, under a command that changes nothing,
         // unasked (a council, 2026-12-14). The two walks don't hold such an
         // act alike: sure, a terminal's do does it, with no Return of his,
@@ -3850,8 +3858,9 @@ Scope {
     }
 
     // Whether a row is done only with his own Return, so the catalogue
-    // says so, its run from outside offers it and never does it, and a
-    // terminal's do asks first and does it once sure: the one rule both
+    // says so, its run from outside never does it, offering it only where
+    // he waits on Ask for it (askUnawaited), and a terminal's do asks
+    // first and does it once sure: the one rule both
     // walks ask (Reached.hisAlone), read of Return's own act by the
     // command it's named by.
     function onlyHis(row) {
@@ -10811,8 +10820,9 @@ Scope {
             return JSON.stringify(root.catalogue());
         }
 
-        // Does what an id names, or shows it ready when it ends something,
-        // saying what it did as JSON.
+        // Does what an id names, saying what it did as JSON; one that is
+        // his own Return's alone is never done, and shown ready only where
+        // he waits on Ask for it (catalogueRunWalked).
         function run(id: string): string {
             return JSON.stringify(root.catalogueRun(id, ""));
         }
