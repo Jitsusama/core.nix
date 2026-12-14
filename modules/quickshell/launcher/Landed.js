@@ -102,26 +102,28 @@ function written(daemon) {
     return (daemon?.wire ?? null) !== null;
 }
 
-// What Joel is told of his Withdraw, by the daemon's `answer` to it: nothing where it was
-// sent, when the row says how it went once its session answers; where the daemon itself
-// refused it or never reached its node (code `unsteered`, modules/agents/src/acts.rs), its
-// words of why in Landed's sentence for words not sent (`said.unsent`); for any other
-// error, a node sent it and silent or the node's own answer, those words alone, since the
-// ask left the daemon and a far machine may have taken it. An error in no words is told
-// by its code, and one with neither as not sent for no reason, never as sent. Null where
-// no answer came at all, the daemon gone before it answered: whether it went isn't known
-// then, and the vocabulary has no sentence that says so.
+// What Joel is told of his Withdraw, by the daemon's `answer` to it: nothing where it
+// says the ask was steered to a machine, as the node answers one it took
+// (mycelium/src/daemon), when the row says how it went once its session answers; where
+// the daemon itself refused it or never reached its node (code `unsteered`,
+// modules/agents/src/acts.rs, which the node says of nothing), its words of why in
+// Landed's sentence for words not sent (`said.unsent`); for any other error, a node sent
+// it and silent or the node's own answer, those words alone, since the ask left the daemon
+// and a far machine may have taken it, an error in no words told by its code. Null where
+// nothing is known of it: no answer came at all, the daemon gone before it answered, or
+// one came that says neither that it was steered nor an error in any words. The
+// vocabulary has no sentence for that.
 function unsentOf(answer, said) {
-    if (answer === null || answer === undefined) {
-        return null;
-    }
-    const refused = answer.error ?? null;
+    const refused = answer?.error ?? null;
     if (refused === null) {
-        return "";
+        return typeof answer?.steered === "object" && answer.steered !== null ? "" : null;
     }
-    const why = String(refused.message ?? "") || String(refused.code ?? "");
-    const unsent = String(said.unsent ?? "").replace("{why}", () => why);
-    return refused.code === "unsteered" || why === "" ? unsent : why;
+    const why = typeof refused === "string" ? refused
+        : String(refused.message ?? "") || String(refused.code ?? "");
+    if (refused.code === "unsteered") {
+        return String(said.unsent ?? "").replace("{why}", () => why);
+    }
+    return why === "" ? null : why;
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),

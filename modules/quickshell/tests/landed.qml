@@ -133,22 +133,25 @@ QtObject {
                 JSON.stringify(doings)}`);
         const why = "the review on core.nix#7 was taken back already, so $& was sent";
         const silent = "the node didn't answer: it took too long";
-        const answers = [{ steered: { machine: "skiff" } },
-            { error: { code: "unsteered", message: why } },
-            { error: { code: "unanswered", message: silent } },
-            { error: { code: "refused", message: silent } }, { error: { message: silent } },
-            { error: { code: "unreached" } }, { error: {} }, { error: { code: "unsteered" } }];
-        const told = answers.map(answer => Landed.unsentOf(answer, words));
         const unsent = reason => String(words.unsent).split("{why}").join(reason);
-        const wanted = ["", unsent(why), silent, silent, silent, "unreached", unsent(""),
-            unsent("unsteered")];
-        if (JSON.stringify(told) !== JSON.stringify(wanted) || !unsent(why).includes(why))
-            failures.push(`only what the daemon itself refused is told not sent, with why; ${
-                ""}any other error in its own words or its code; none is told as sent: ${
-                JSON.stringify(told)}`);
-        const none = [null, undefined].map(answer => Landed.unsentOf(answer, words));
-        if (none[0] !== null || none[1] !== null)
-            failures.push(`no answer at all is told as null and nothing else: ${none}`);
+        const answers = [[{ steered: { machine: "skiff" } }, ""],
+            [{ error: { code: "unsteered", message: why } }, unsent(why)],
+            [{ error: { code: "unsteered" } }, unsent("unsteered")],
+            [{ error: { code: "unanswered", message: silent } }, silent],
+            [{ error: { code: "refused", message: silent } }, silent],
+            [{ error: { message: silent } }, silent], [{ error: silent }, silent],
+            [{ error: { code: "unreached" } }, "unreached"], [{ error: {} }, null],
+            [{ error: true }, null], [{}, null], [{ steered: null }, null],
+            [{ steered: true }, null], [{ ok: true }, null], [null, null], [undefined, null]];
+        // Shown so that null, undefined and no words read apart, in the case and its line.
+        const shown = one => one === undefined ? "undefined" : JSON.stringify(one);
+        const told = answers.map(([answer]) => shown(Landed.unsentOf(answer, words)));
+        const wanted = answers.map(([, wants]) => shown(wants));
+        if (told.join(" ") !== wanted.join(" ") || !unsent(why).includes(why))
+            failures.push(`only an answer that says it was steered is told as sent, only ${
+                ""}what the daemon itself refused as not sent, with why, any other error in ${
+                ""}its own words or its code, and one that says none of these as not known: ${
+                told.join(" ")}, not ${wanted.join(" ")}`);
         const wires = [{ wire: {} }, { wire: null }, {}, null, undefined]
             .map(daemon => Landed.written(daemon));
         if (wires[0] !== true || wires.slice(1).some(other => other !== false))

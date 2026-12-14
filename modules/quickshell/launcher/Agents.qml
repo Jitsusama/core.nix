@@ -3670,8 +3670,9 @@ Provider {
     // said in the journal alone. Sent, the row says how it went once its
     // session answers; refused, he is told why on the foot. Where no
     // daemon is connected nothing is written, and the journal says it
-    // wasn't sent; where one was and it went before answering, the
-    // journal says it isn't known. Neither has a sentence for the foot.
+    // wasn't sent; where one was and it went before answering, or
+    // answered neither that it was sent nor why not, the journal says it
+    // isn't known. Neither has a sentence for the foot.
     function withdrawReview(one) {
         const launcher = provider.launcher ?? null;
         const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
@@ -3687,9 +3688,10 @@ Provider {
         const told = answer => {
             const unsent = Landed.unsentOf(answer, said);
             if (unsent === null)
-                console.info("launcher: a Withdraw got no answer from the agents daemon, so "
-                    + "whether the review was taken back isn't known: its row in Landed says "
-                    + "how it stands once its session answers");
+                console.info("launcher: a Withdraw got no answer from the agents daemon that "
+                    + "says it was sent or why not, so whether the review was taken back "
+                    + "isn't known: its row in Landed says how it stands once its session "
+                    + "answers");
             else if (unsent !== "")
                 launcher.tellOnOpen([[one.name ?? one.what, unsent, Theme.alert]]);
         };
@@ -3697,7 +3699,7 @@ Provider {
             rowsKind.ask(doing.ask, told);
         else
             console.info("launcher: a Withdraw wasn't sent, the agents daemon not being "
-                + "connected: Withdraw on its row sends it once Landed is read again");
+                + "connected: Withdraw on its row sends it once that daemon answers again");
     }
     // Joel's words on a landing go to the quest that landed it, or its
     // session, as a finding the agents daemon sends and keeps
