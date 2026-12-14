@@ -112,7 +112,9 @@ impl<Out: Write> Window<Out> {
         // A finder put away is forgotten, and so lists neither.
         let lists = self.finding.lists;
         let searches = matches!(lists, Lists::Search | Lists::All | Lists::Quest);
-        if searches || matches!(lists, Lists::Looks | Lists::Look) {
+        // The cells that need him are gone in to by what their
+        // sessions ask (asking.rs), which the same answer holds.
+        if searches || matches!(lists, Lists::Looks | Lists::Look | Lists::Needing) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);
         }

@@ -1,5 +1,6 @@
 //! A session's own question: its answers floated by `:Answer` over
-//! the cell that asks, and one of them picked there.
+//! the cell that asks, or gone in to by Return on that cell among
+//! those that need him, and one of them picked there.
 
 use super::super::*;
 
@@ -197,4 +198,132 @@ fn answer_over_a_cell_that_asks_nothing_to_pick_from_floats_nothing_and_says_so(
         0,
         "going out answered it"
     );
+}
+
+/// Floats the finder, goes out a level and down to the cells that
+/// need him, and in at `at`: the mirror alone is listed.
+fn lists_who_needs_him(opened: &mut Opened, at: Instant) {
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.type_in("-j");
+    opened.returns(at);
+    let titled = opened.starting("Needs you  ");
+    assert!(titled.ends_with("  1 of 1"), "one needs him: {titled}");
+}
+
+#[test]
+fn return_on_a_cell_that_needs_him_goes_in_to_the_answers_to_what_it_asks() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
+    let joined = |opened: &Opened| opened.asked().iter().any(|asked| asked.starts_with("join"));
+    let went = Instant::now();
+    let after = |seconds: u64| went + Duration::from_secs(seconds);
+    // Coming to the cells that need him asks the node what their
+    // sessions ask, which is where a question's answers are.
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.type_in("-j");
+    opened.gathers();
+    opened.returns(went);
+    assert_eq!(opened.gathers(), 1, "who needs him asked the node nothing");
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    // Return on the mirror, which asks a question with answers,
+    // goes in to them as it does to a look's: titled by the
+    // question, the first row the way to its cell, nothing opened
+    // and nobody told.
+    opened.returns(after(2));
+    let titled = opened.starting("Run it now?");
+    assert!(titled.ends_with("  3 of 3"), "titled by it: {titled}");
+    assert_eq!(opened.rested_on(), "Go to its cell");
+    assert!(!joined(&opened), "going in to its answers opened its cell");
+    assert_eq!(told(&opened), [], "going in to its answers answered it");
+    // `-` comes out to the cells that need him, on the one that asks.
+    opened.type_in("-");
+    let chosen = opened.rested_on();
+    assert!(chosen.starts_with("W The Mirror Builds"), "on it: {chosen}");
+    // An answer picked tells the mirror's session, by the want's
+    // name and the raising he read, and he is back among the cells
+    // that need him for the next.
+    opened.returns(after(4));
+    opened.type_in("j");
+    let chosen = opened.rested_on();
+    assert!(chosen.starts_with("Yes"), "its first answer: {chosen}");
+    opened.returns(after(6));
+    let pick = Tell {
+        answer: answer::Answer {
+            address: "MIRROR".to_owned(),
+            names: answer::Names::Want("question@2026-12-08T11:00:00.250Z".to_owned()),
+            raised: Some(2),
+            picked: Some(Box::new(answer::Pick {
+                value: "yes".to_owned(),
+                label: "Yes".to_owned(),
+            })),
+        },
+        by: "The Mirror Builds".to_owned(),
+    };
+    assert_eq!(told(&opened), [pick]);
+    let titled = opened.starting("Needs you  ");
+    assert!(!titled.is_empty(), "no list of those: {:#?}", opened.rows());
+    notes(&opened, &["telling The Mirror Builds you picked \"Yes\""]);
+    assert!(!joined(&opened), "an answer picked opened its cell");
+    // The first row is the way to its cell still: in, and Return.
+    opened.returns(after(8));
+    assert_eq!(opened.rested_on(), "Go to its cell");
+    opened.returns(after(10));
+    assert!(joined(&opened), "the way to its cell opened nothing");
+    assert_eq!(told(&opened), [], "going to its cell answered it");
+}
+
+#[test]
+fn return_on_a_cell_that_asks_nothing_to_pick_from_opens_it_as_it_did() {
+    // A reply that ended on a question carries no answers; another
+    // cell's question is not this one's; and a node that hasn't
+    // said yet is waited on by nothing.
+    let worded = json!({"kind": "question", "since": "2026-12-08T11:00:00Z",
+        "said": "Which machines?", "asked": "Which machines?"});
+    let said = [
+        Some(wants_of("s2", &worded)),
+        Some(wants_of("s1", &asks(1))),
+        Some(Told::Reach(Answered::Lines(None))),
+        None,
+    ];
+    for (which, said) in said.into_iter().enumerate() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let went = Instant::now();
+        lists_who_needs_him(&mut opened, went);
+        if let Some(said) = said {
+            opened.window.hear(said).expect("it hears");
+        }
+        opened.asked();
+        opened.returns(went + Duration::from_secs(2));
+        let asked = opened.asked();
+        assert_eq!(asked, ["look away", "join MIRROR"], "said {which}");
+    }
+}
+
+#[test]
+fn return_on_a_cell_that_asks_opens_it_from_a_list_of_every_cell() {
+    // Only the list of those that need him has a cell's answers a
+    // level in: in the list he floats first Return on a cell is
+    // the way to that cell, whatever its session asks.
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let said = wants_of("s2", &asks(2));
+    opened.window.hear(said).expect("it hears");
+    let chosen = opened.rested_on();
+    assert!(chosen.contains("The Mirror Builds"), "on it: {chosen}");
+    opened.asked();
+    opened.returns(Instant::now() + Duration::from_secs(2));
+    let asked = opened.asked();
+    assert_eq!(asked, ["look away", "join MIRROR"], "it went in");
 }
