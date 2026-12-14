@@ -65,20 +65,21 @@ fn made_unread(machine: &Machine, id: &str) {
 /// Has `far`'s walk of the quests made on its machine be due at its
 /// next look, as ten minutes of a link that stands make it.
 fn due_again(far: &mut Exchange) {
-    let _ = far;
+    far.made_here.again = Some(Instant::now());
 }
 
 /// Has `far`'s first walk be due at its next look though it heard
 /// nothing of what the other end shares, as ten minutes of a link
 /// make it.
 fn first_due(far: &mut Exchange) {
-    let _ = far;
+    far.made_here.first = Some(Instant::now());
 }
 
 /// Has `far` walk the quests made on its machine now, apart from any
 /// look.
 fn walks(far: &mut Exchange) {
     due_again(far);
+    far.shares_made_here();
 }
 
 /// Has `far` walk the quests made on its machine now ([`walks`]),
@@ -98,8 +99,8 @@ fn under(above: &str) -> String {
 /// How long from now `far`'s next walk is due: none where it has
 /// walked none.
 fn next_walk(far: &Exchange) -> Option<Duration> {
-    let _ = far;
-    None
+    let due = |again: Instant| again.saturating_duration_since(Instant::now());
+    far.made_here.again.map(due)
 }
 
 /// The quests `machine` shares, in the order of their ids.

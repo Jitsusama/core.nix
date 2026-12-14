@@ -49,6 +49,7 @@ use crate::wire::Draft;
 
 mod ended_here;
 mod kept_word;
+mod made_here;
 mod passed_by;
 mod quest_looked;
 mod seat_shared;
@@ -2783,11 +2784,13 @@ impl Places {
     /// the README that names one is the seat's to write, and a
     /// link there, or a person's stop of that one, is judged by no
     /// ask of the quest under it. Its handover is judged before
-    /// anything is kept ([`Self::seat_handover`]), and seats' asks
-    /// are answered one at a time, so no other seat's ask changes
-    /// what one judged before it has shared. What it answers is
-    /// how the quest stands, or why it isn't shared, in words a
-    /// seat may hear.
+    /// anything is kept ([`Self::seat_handover`]), and the asks one
+    /// process answers wait their turn, so in it no other ask
+    /// changes what one judged before it has shared; a link's walk
+    /// of the quests made here waits in that turn only where the
+    /// same process carries the link. What it answers is how the
+    /// quest stands, or why it isn't shared, in words a session may
+    /// hear.
     ///
     /// The record is judged a folder as the ask is, not followed;
     /// what a share reads of a record from then on is as of any
@@ -2877,9 +2880,11 @@ impl Places {
 
     /// The quest the README of quest `at` names above it, read for a
     /// seat's ask ([`Self::offer_for_a_session`]) as
-    /// [`Self::named_above`] reads it for any other. Each README,
-    /// and the record that holds it, is a seat's to lay, and the
-    /// turn seats' asks wait in is held as it is read. So the record
+    /// [`Self::named_above`] reads it for any other, and for a
+    /// link's walk of the quests made here. Each README, and the
+    /// record that holds it, is a session's to lay, and may change
+    /// as it is read: an ask holds the turn asks wait in, and a
+    /// walk holds none. So the record
     /// is opened as itself, never through a link, and the README in
     /// it by one open that follows no link and waits on no pipe,
     /// judged by what was opened and read no further than
@@ -4308,6 +4313,9 @@ pub struct Exchange {
     whole: BTreeSet<String>,
     /// The quests the last look withheld from the other end.
     passed_over: BTreeSet<String>,
+    /// What this link keeps of its walks of the quests made here
+    /// that nothing shared ([`Self::shares_made_here`]).
+    made_here: made_here::Walks,
     /// What the looks passed over of each quest, since this machine may
     /// not read it ([`Self::passes_over`]).
     unread: BTreeMap<String, Unread>,
@@ -5187,6 +5195,7 @@ impl Exchange {
             ungiven_holds: BTreeMap::new(),
             whole: BTreeSet::new(),
             passed_over: BTreeSet::new(),
+            made_here: made_here::Walks::default(),
             unread: BTreeMap::new(),
             look_failed: None,
             unlooked: BTreeSet::new(),
@@ -7946,6 +7955,9 @@ impl Exchange {
         self.says_let_go();
         turns.extend(self.hear_marked_since());
         self.tells_anew();
+        // A quest made here that nothing shared is shared before
+        // the look, which then says it with the rest.
+        self.shares_made_here();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
