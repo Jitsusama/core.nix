@@ -30,7 +30,7 @@ import { isMachineName } from "../internal/machine/machine.ts";
 import { isRealmName } from "../internal/machine/realm.ts";
 import { formerRuntimeDir, runtimeDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
-import { isAddress } from "./address.ts";
+import { type Maker, makerOnTheWire } from "./maker.ts";
 import {
 	type Need,
 	needOnTheWire,
@@ -177,23 +177,6 @@ async function placeAsking(
 	return placedFrom(line);
 }
 
-/**
- * Who asked for a start: the cell at an address, or the person by
- * their own hand. Never the hand that wrote the ask as such: a seat
- * starting one for another cell names that cell.
- */
-export type Maker = { readonly cell: string } | "person";
-
-/**
- * `maker` as a node takes it on a start: a cell's address in upper
- * case, as the node writes one; nothing for a cell that names no
- * address, which a node would read as none said.
- */
-function makerOnTheWire(maker: Maker | undefined): Maker | undefined {
-	if (maker === undefined || maker === "person") return maker;
-	return isAddress(maker.cell) ? { cell: maker.cell.toUpperCase() } : undefined;
-}
-
 /** A program to start held on a machine, through the node. */
 export interface NodeStart {
 	/** The machine it must start on, as its node names it. */
@@ -226,6 +209,13 @@ export interface NodeStart {
 	 * over it, so it is said to any node.
 	 */
 	readonly madeBy?: Maker;
+	/**
+	 * The asking session's word that the person is behind it
+	 * (lib/internal/session/person-behind.ts), which the node keeps
+	 * beside its own reading of the hold that asked. A node from
+	 * before the word passes over it.
+	 */
+	readonly behind?: true;
 }
 
 /** A program the node started held, and how to join it. */
@@ -296,6 +286,7 @@ export async function startAt(
 			command: start.command,
 			...(start.once !== undefined ? { once: start.once } : {}),
 			...(maker !== undefined ? { made_by: maker } : {}),
+			...(start.behind ? { behind: true } : {}),
 		},
 	};
 	const heard = await hearAt(socket, asked, patience);
