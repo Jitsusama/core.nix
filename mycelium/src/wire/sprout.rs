@@ -118,6 +118,21 @@ mod tests {
 
     use super::Sprout;
 
+    // The launcher's sprout says it is the launcher's by one key,
+    // and a node that takes the sprout on to another writes it as
+    // it read it.
+    #[test]
+    fn a_sprout_says_the_surface_that_asks_it_and_is_written_as_it_was_read() {
+        let said = json!({"words": ["make", "tea"], "surface": "launcher"});
+        let read = serde_json::from_value::<Sprout>(said.clone());
+        let read = read.expect("a sprout may say which surface asks it");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted the surface written back under its key"
+        );
+    }
+
     // A node from before the word refuses a sprout that holds the
     // key, so one that names no surface must write none, or every
     // sprout would be refused there.

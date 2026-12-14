@@ -18,6 +18,22 @@ fn said_with(proves: Option<Value>) -> Value {
     serde_json::to_value(read).expect("it says itself")
 }
 
+// The node takes one program's word of which surface asks, and only
+// the machine's built configuration may say which program that is
+// and where it runs: a link the system alone writes, and the unit
+// below the person's service manager.
+#[test]
+fn a_machine_declares_the_program_that_proves_its_surfaces_and_its_unit() {
+    let proves = json!({"unit": "background.slice/agents.service",
+                        "program": "/etc/profiles/per-user/wren/bin/agents"});
+    let said = said_with(Some(proves.clone()));
+    assert_eq!(
+        said.get("proves_surfaces"),
+        Some(&proves),
+        "wanted the unit and the program read as declared and said again"
+    );
+}
+
 // A build from before the word reads none, and a later one may be
 // told a shape it can't read: either way the machine declares
 // nothing as proving its surfaces, and all else it declares stands.
