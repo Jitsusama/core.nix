@@ -23,11 +23,19 @@ function reached(held, ids) {
 // it does: the walk got to its place (reached), and the row `under` his
 // Return there, "" where none is selected, is the act's own, `spot`. A
 // place reached whose rows lack it leaves another selected, or none,
-// which the answer would have him press Return on. Read in the view of
-// a row that wasn't there, none selected threw, and no case reached it
-// (a council, 2026-12-14).
+// which the answer would have him press Return on; `spot` is never "",
+// so none selected never passes for it.
 function offeredAt(held, trail, under, spot) {
-    return reached(held, trail) && under !== "" && under === spot;
+    return reached(held, trail) && under === spot;
+}
+
+// The row under his Return among `rows`, by where the selection is,
+// `at`: null where none is selected, which is -1, or it is past the
+// rows. Read bounded only above in the launcher's own file, none
+// selected read a row that wasn't there and threw once its id was
+// asked, and no case reached it (a council, 2026-12-14).
+function selected(rows, at) {
+    return at >= 0 && at < rows.length ? rows[at] : null;
 }
 
 // What d weighs of an act before it asks once (Operators.js's asks), for a

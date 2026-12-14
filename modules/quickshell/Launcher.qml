@@ -2499,9 +2499,9 @@ Scope {
             // His keys on their way as it came are dropped, as a link's are.
             prompt.quieted();
             // Said offered only where the walk got and its row is the one under his Return
-            // (launcher/Reached.js's offeredAt), none selected read as no row.
-            const under = current >= 0 && current < matches.length
-                ? steadyId(matches[current]) : "";
+            // (launcher/Reached.js's offeredAt), none selected read as no row (its selected).
+            const row = Reached.selected(matches, current);
+            const under = row === null ? "" : steadyId(row);
             if (!Reached.offeredAt(held.map(step => steadyId(step.row)), trail, under, spot))
                 return { done: false, said: `${said} didn't open` };
             return { done: false, offered: true, said: Reached.offeredSaid(said,
