@@ -871,9 +871,13 @@ ShellRoot {
     // keys' too: a retry left standing by an ask of theirs that failed
     // outlived the press, and the door was asked again with no press
     // after its own answer to one, up to an hour on (a council,
-    // 2026-12-14).
+    // 2026-12-14). A press that ended by a fault is no answer of the
+    // door's, so the retry stands through one: ended by any press, a
+    // door that failed under his press too was asked no more by his
+    // keys, and every case passed.
     function keysPressedBetween() {
-        Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
+        const failing = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
+        Options.backDoor = failing;
         marked(false, 0, answers);
         marked(true, root.saidAway, answers);
         const between = root.came + 440 * root.minute;
@@ -881,13 +885,21 @@ ShellRoot {
         keysAt("here", between, between + 10 * root.minute);
         const first = key();
         root.after("his keys' door to fail before a press", () => !piece.asking, () => {
-            press(door(true, 20, "nothing was marked: asked between"), () => {
+            press(failing, () => {
+                const faulted = piece.press.kind;
                 keysAt("here", between, between + 11 * root.minute);
-                Expect.same("a press the door refused, after his keys' ask ended by a "
-                    + "fault, ends their asking for that coming back: the time they "
-                    + "were left to comes and nothing is asked",
-                    [first, piece.press.kind, key()], [true, "refused", false]);
-                keysTriedAnew();
+                const still = key();
+                root.after("his keys' door to fail after a press that did", () => !piece.asking,
+                    () => press(door(true, 20, "nothing was marked: asked between"), () => {
+                        keysAt("here", between, between + 13 * root.minute);
+                        Expect.same("a press that ended by a fault, after his keys' ask did, "
+                            + "leaves them asking again when they were left to; a press the "
+                            + "door refused ends their asking for that coming back: the time "
+                            + "they were left to comes and nothing is asked",
+                            [first, faulted, still, piece.press.kind, key()],
+                            [true, "fault", true, "refused", false]);
+                        keysTriedAnew();
+                    }));
             });
         });
     }

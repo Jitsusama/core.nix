@@ -71,7 +71,8 @@
   gone asked at once, a tick's ask that failed asked again at the next tick though that
   one is handled sooner in its minute, a door that took five minutes to fail left two
   whole minutes from the one it ended in, a retry left standing asked no more once the
-  door answered a press of his, and another coming back's first failure left a minute
+  door answered a press of his and asked still after a press that ended by a fault,
+  and another coming back's first failure left a minute
   after two under the one before, one that found nobody at the keys, one that found a
   mark said since
   and one that said it was asked wrongly

@@ -723,14 +723,17 @@ QtObject {
             + "that stands on stderr, a tab after its name or a space or two, or under "
             + "a line say-back said before it, whatever "
             + "the door then answered, and never where it doesn't, under say-back's other "
-            + "line, a line that opens otherwise or one that only holds it",
+            + "line, a line that opens otherwise, one whose word runs on past the "
+            + "mark's time or one that only holds it",
             [barely(0, "pi-here: marked here", bare),
                 barely(20, "", `${bare}\npi-here: nobody is there`),
                 barely(1, "", `${bare}\nNode.js v22`),
                 barely(0, "pi-here: marked here", bare.replace(": ", ":\t")),
+                barely(0, "pi-here: marked here", bare.replace(": ", ":  ")),
                 barely(0, "pi-here: marked here", `say-back: couldn't mark\n${bare}`),
                 barely(0, "pi-here: marked here", "say-back: couldn't mark"),
                 barely(0, "pi-here: marked here", "say-back: this door takes no marks"),
+                barely(0, "pi-here: marked here", bare.replace("time,", "timetable,")),
                 barely(0, "pi-here: marked here", `pi-here: it said ${bare}`),
                 barely(0, "pi-here: marked here", undefined)],
             [`launcher: said back by keys in use ten minutes ${noted}: marked here`,
@@ -738,6 +741,8 @@ QtObject {
                 `${ended} 1 by a fault ${noted}: ${bare} | Node.js v22`,
                 `launcher: said back by keys in use ten minutes ${noted}: marked here`,
                 `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                "launcher: said back by keys in use ten minutes: marked here",
                 "launcher: said back by keys in use ten minutes: marked here",
                 "launcher: said back by keys in use ten minutes: marked here",
                 "launcher: said back by keys in use ten minutes: marked here",
