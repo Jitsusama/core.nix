@@ -1127,6 +1127,18 @@ same way: the round ends on its other tests and says which go on behind it,
 and what such a test comes to is settled as the round's own are, a failure by
 a search and a flake by a list handed on in its place.
 
+A round's pass is said of the tests it ran, so a round that leaves tests
+behind it says its head isn't green until they pass there too. A head is green
+once its round passed, each test behind it passed there, on a first run or a
+second, and no hold stands on a test: a held test runs again only where a head
+moves what it is built from, so a round can pass at a head as broken as the
+one before. The net says a head green then, in one line, and keeps it in
+`~/.local/state/net/green.json`; `merge-net status` prints it as `green`. A
+test that fails or stalls twice behind its round is said, and that head is
+never green; nor is one whose waiting run a later round took to its own head.
+Nothing reads the file to decide anything. The `passed` that `status` prints is
+the head the next round compares with, which a round that failed sets too.
+
 How long a test runs is the middle of its newest five passes whose runs built
 something, the longer middle where they are four. A run of a test that passed
 at its commit already, or whose build a store held, builds nothing and takes
