@@ -758,10 +758,10 @@ fn no_seats_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mu
             "{more:?} asks the node's own socket, which isn't there: {ran:?}"
         );
     }
-    let seats = ["run", "--need", "machine=tern", "--", "true"];
+    let words = ["run", "--need", "machine=tern", "--", "true"];
     for ran in [
-        mycelium(home, worker, "home", &seats),
-        told(home, worker, None, &seats),
+        mycelium(home, worker, "home", &words),
+        told(home, worker, None, &words),
     ] {
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(

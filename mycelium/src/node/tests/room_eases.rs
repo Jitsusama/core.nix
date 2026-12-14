@@ -73,7 +73,7 @@ pub(super) fn shares_its_quest(dir: &Path) {
 
 /// Skiff with its seat present ([`skiff_given_a_session`]), sharing the
 /// seat's quest itself ([`shares_its_quest`]).
-async fn skiff_sharing(dir: &Path, store: &Memory) -> carries_itself::Seated {
+async fn skiff_sharing(dir: &Path, store: &Memory) -> carries_itself::PlayedSession {
     let machine = skiff_given_a_session(dir, store).await;
     shares_its_quest(dir);
     machine

@@ -561,7 +561,7 @@ async fn a_session_present_and_never_seated_marks_a_hold_whose_command_names_non
     let old = minted(first - jiff::SignedDuration::from_hours(1), 1);
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let machine = unseated(dir.path());
     let command = ["pi".to_owned()];
     let found = seats::Found {
         session: &old,
@@ -575,18 +575,22 @@ async fn a_session_present_and_never_seated_marks_a_hold_whose_command_names_non
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    seat.seats
+    machine
+        .seats
         .look(&[found], &[hold], &[], first)
         .expect("a look");
-    assert!(!seat.seats.sits(&old, "5e551011"), "present, and no seat");
     assert!(
-        marks_its_hold(&seat, &old).await,
+        !machine.seats.sits(&old, "5e551011"),
+        "present, and no seat"
+    );
+    assert!(
+        marks_its_hold(&machine, &old).await,
         "present and never seated"
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
-    assert!(marks_its_hold(&seat, &old).await, "before any look");
+    let machine = unseated(dir.path());
+    assert!(marks_its_hold(&machine, &old).await, "before any look");
 }
 
 // The same round (000112 F5 and F11): «at any look» rested on seats

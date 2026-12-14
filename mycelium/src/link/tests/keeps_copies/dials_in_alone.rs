@@ -610,9 +610,9 @@ async fn a_session_that_cant_be_let_go_is_said_so_and_not_as_let_go() {
 #[tokio::test]
 async fn letting_that_machine_in_says_nothing_of_sessions_where_none_was_kept_as_its_own() {
     let skiff = Memory::default();
-    let seat = json!({"session": "wren01", "addresses": []});
+    let presence = json!({"session": "wren01", "addresses": []});
     skiff
-        .put_presence("wren01", "wren", &seat)
+        .put_presence("wren01", "wren", &presence)
         .expect("a memory store puts");
     let before = crate::lines::said().len();
     let ends = skiff_dialled_by_tern(skiff.clone(), None, None);

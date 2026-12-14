@@ -395,13 +395,13 @@ pub(super) fn presents<'a>(
     holdings: &'a Holdings,
     (session, address, lead): (&str, &str, &str),
 ) -> Present<'a, Memory> {
-    let seat = connects(shared, holdings, Some(500));
+    let present = connects(shared, holdings, Some(500));
     let mut said = presence(session, address);
     said["orchestratedBy"] = json!(lead);
-    let answer = seat.be(said);
+    let answer = present.be(said);
     assert!(answer.is_ok(), "{session} is present: {answer:?}");
     answers(shared, lead);
-    seat
+    present
 }
 
 // What became of a seat is told once a close. One told at five

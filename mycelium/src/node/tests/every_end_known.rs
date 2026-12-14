@@ -545,7 +545,7 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
     const QUEST: &str = "QEST-20261115-HARBOR";
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
-    let seat = minted(jiff::SignedDuration::from_secs(5), 10);
+    let id = minted(jiff::SignedDuration::from_secs(5), 10);
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
@@ -555,16 +555,16 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
     skiff.scratch = Some(scratch.clone());
     let handover = through::handover(&scratch, QUEST, &skiff.hostname);
     fs::create_dir_all(&handover).expect("the handover");
-    let said = (seat.as_str(), &json!({}));
+    let said = (id.as_str(), &json!({}));
     said_in((&store, &held), ("5e551089", &["pi"]), said, &mut let_go);
     looks(&skiff);
     let ordered = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
-    let carry = json!({"at": ordered.to_string(), "by": "person", "session": seat,
+    let carry = json!({"at": ordered.to_string(), "by": "person", "session": id,
                        "address": "0E98", "quest": QUEST, "from": "skiff", "to": "kestrel"});
     ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
-    over(dir.path(), &store, ("5e551089", &["pi"]), &seat);
+    over(dir.path(), &store, ("5e551089", &["pi"]), &id);
     looks(&skiff);
-    let kept = line_of(dir.path(), &seat).expect("the seat is kept");
+    let kept = line_of(dir.path(), &id).expect("the seat is kept");
     assert_eq!(
         (
             kept["until"].is_string(),
@@ -575,12 +575,12 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
         "as having left, for no machine yet: {kept}"
     );
     fs::write(
-        handover.join(format!("{seat}.started")),
-        format!("{seat}\nkestrel\nabc\n"),
+        handover.join(format!("{id}.started")),
+        format!("{id}\nkestrel\nabc\n"),
     )
     .expect("a mark");
     looks(&skiff);
-    let kept = line_of(dir.path(), &seat).expect("the seat is kept");
+    let kept = line_of(dir.path(), &id).expect("the seat is kept");
     assert_eq!(
         (&kept["to"], kept["why"].is_null()),
         (&json!("kestrel"), true),
@@ -593,7 +593,7 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
         "kestrel",
         "skiff",
         &crate::carry::Done {
-            session: seat.clone(),
+            session: id.clone(),
             started_before: None,
         },
         None,
@@ -602,11 +602,11 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
     let back: Vec<&str> = back.iter().map(String::as_str).collect();
     said_in((&store, &held), ("5e55108a", &back), said, &mut let_go);
     looks(&skiff);
-    assert_eq!(line_of(dir.path(), &seat), None, "it stands here again");
-    over(dir.path(), &store, ("5e55108a", &back), &seat);
+    assert_eq!(line_of(dir.path(), &id), None, "it stands here again");
+    over(dir.path(), &store, ("5e55108a", &back), &id);
     looks(&skiff);
     assert!(
-        line_of(dir.path(), &seat).is_some(),
+        line_of(dir.path(), &id).is_some(),
         "and the end of the hold it came back into is noted of it"
     );
 }
