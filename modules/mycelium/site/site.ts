@@ -7,8 +7,6 @@
 // kit's walk. Nothing under the reader moves unless they moved it: the
 // cursor, what is open and every mark stay put through each reading.
 
-import { type Action, type Actions, listen, type Pressed } from "../../local-sites/kit/keys.ts";
-import { minus } from "../../local-sites/kit/walk.ts";
 import { Address } from "./address.ts";
 import { bare, turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
@@ -19,6 +17,7 @@ import { writeFoot, writeNear } from "./footing.ts";
 import { Gestures } from "./gestures.ts";
 import { Glide } from "./glide.ts";
 import { actedOn, LET_GO, Pointer } from "./held.ts";
+import { hearKeys } from "./keymap.ts";
 import type { Now } from "./model.ts";
 import { Outlining } from "./outlining.ts";
 import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
@@ -62,6 +61,9 @@ const addressing = new Address();
 
 /** Whether the page shows the outline in the map's place. */
 const outlined = (): boolean => root.dataset["view"] === "outline";
+
+/** Gives the keys back to the map, or to the outline standing in its place. */
+const back = (): void => (outlined() ? tree : map).focus({ preventScroll: true });
 
 const placing = new Placing(() => draw());
 // A reading or a resized window that lands in a glide moves no view; the follow it would
@@ -349,7 +351,7 @@ const finder = new Finder(
       }
       draw(first !== undefined);
     },
-    back: () => (outlined() ? tree : map).focus({ preventScroll: true }),
+    back,
   },
 );
 
@@ -369,74 +371,37 @@ const work = new Work(
     stands: (address) => web?.marks.get(address)?.cell !== undefined,
     nameOf: (address) => web?.marks.get(address)?.cell?.short ?? address,
     say,
-    back: () => (outlined() ? tree : map).focus({ preventScroll: true }),
+    back,
   },
 );
 
-/** The keys the map itself answers: the arrows and h, j, k and l walk its marks. */
-const onMap: Actions = {
-  ...Object.fromEntries(
-    ["ArrowDown", "j", "ArrowUp", "k", "ArrowRight", "l", "ArrowLeft", "h"].map((key) => [
-      key,
-      () => walk(key),
-    ]),
-  ),
-  Enter: press,
-  "+": () => nearer(),
-  "=": () => nearer(),
-  "0": whole,
+// Which key does each of these, on the map and in the outline, is keymap.ts's.
+hearKeys(keys, {
+  outlined,
+  walk,
+  press,
+  nearer,
+  whole,
   // Being closer than the whole web is the last layer minus steps out of before it goes up.
-  "-": minus(work.layer, [() => open !== null, stepOut], finder.layer, [
-    () => hands.closer,
-    () => nearer(false),
-  ]),
+  layers: [
+    work.layer,
+    [() => open !== null, stepOut],
+    finder.layer,
+    [() => hands.closer, () => nearer(false)],
+  ],
   // Escape lets go: of a name being found, then, with nothing open, of the cell the keys hold.
-  Escape: () => (finder.query === "" && open === null ? letGo() : finder.letGo()),
-  // The map as its marks alone, and its names back (bare.ts); the foot says which.
-  m: () => {
+  letGo: () => (finder.query === "" && open === null ? letGo() : finder.letGo()),
+  names: () => {
     note = turnNames();
     draw();
   },
-};
-/** What `key` does among `held`, and nothing where they hold none, which leaves it to the browser. */
-const keyOf = (held: Actions, key: string, pressed?: Pressed): unknown =>
-  Object.hasOwn(held, key) ? held[key]?.(pressed) : false;
-// The keys that walk the outline are every outline's, the kit's, but minus, which shuts new
-// work's line first. On the map h and l are its left and right arrows, so they are here too.
-const rowKeys = outlining.keys(work.layer);
-const inOutline: Actions = {
-  ...rowKeys,
-  h: (pressed) => keyOf(rowKeys, "ArrowLeft", pressed),
-  l: (pressed) => keyOf(rowKeys, "ArrowRight", pressed),
-};
-/** What `key` does where the reader is: on the map, or in the outline standing in its place. */
-function where(key: string): Action {
-  return (pressed) => keyOf(outlined() ? inOutline : onMap, key, pressed);
-}
-const actions: Actions = {
-  ...Object.fromEntries(
-    [...Object.keys(onMap), ...Object.keys(inOutline)].map((key) => [key, where(key)]),
-  ),
-  n: nextNeeding,
-  o: () => way("o"),
-  // Its window's key on a cell that is open, as the drawing has it, so here g goes to no
-  // first row as it does on an outline alone: Home does.
-  g: () => way("g"),
-  c: () => way("c"),
-  s: () => work.show(),
-  ".": () => showOutline(!outlined()),
-  "/": () => finder.open(),
-};
-
-listen({
-  help: keys,
-  actions,
-  // A row's line is the cursor's, not a control of its own; a link among a cell's rows or its
-  // ways out is, and so are the words at the foot.
-  answersAt: (target) => {
-    const control = target.closest("a, button, select, summary");
-    return control === null || control.matches("#outline :is(.line, .kid, .cells a)");
-  },
+  // The outline's own keys, but minus, which shuts new work's line first.
+  rows: outlining.keys(work.layer),
+  nextNeeding,
+  way,
+  work: () => work.show(),
+  turn: () => showOutline(!outlined()),
+  find: () => finder.open(),
 });
 
 map.addEventListener("click", (event) => {
