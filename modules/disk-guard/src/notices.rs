@@ -226,12 +226,43 @@ fn with_no_address(name: &str) -> String {
     name.replace("://", "?//")
 }
 
-/// A writer's `name` as a notice says it: quoted, as the scope's
-/// description and what a pass gave way to say it, since a name is
-/// fifteen bytes of any words, and said bare «x. All is well» read on
-/// as the guard's own.
+/// A writer's `name` as a notice says it: between quotation marks,
+/// since a name is fifteen bytes of any words, and said bare «x. All
+/// is well» read on as the guard's own. A mark in it that would close
+/// the quotation to the eye is said as an apostrophe: the plain one,
+/// and those of Unicode's drawn as two small strokes side by side
+/// that `closes_a_quotation` lists. A font may draw some other
+/// character alike, which this doesn't stop. Nothing is escaped, as a journal's line escapes it, since a
+/// person reads this and a name's own apostrophe or backslash told
+/// with a backslash before it reads as a fault of the guard's; what
+/// a name holds that isn't to be drawn, `plain` says as a space.
 fn named_by_itself(name: &str) -> String {
-    with_no_address(&crate::quoted(std::path::Path::new(name)))
+    let within: String = name
+        .chars()
+        .map(|c| if closes_a_quotation(c) { '\'' } else { c })
+        .collect();
+    with_no_address(&format!("\"{within}\""))
+}
+
+/// Whether `c` reads as the mark that ends a quotation begun `"`:
+/// that mark and its full-width form, the double quotation marks,
+/// the double primes, the double apostrophe, the double acute
+/// accents, gershayim and the ditto mark.
+fn closes_a_quotation(c: char) -> bool {
+    matches!(
+        c,
+        '"' | '\u{ff02}'
+            | '\u{201c}'..='\u{201f}'
+            | '\u{301d}'..='\u{301f}'
+            | '\u{2ba}'
+            | '\u{2033}'
+            | '\u{2036}'
+            | '\u{2ee}'
+            | '\u{2dd}'
+            | '\u{2f6}'
+            | '\u{5f4}'
+            | '\u{3003}'
+    )
 }
 
 /// The notice of a disk nearly or critically full, before its pass ends.
@@ -268,7 +299,8 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         .iter()
         .find(|filesystem| filesystem.path == last.path);
     let free = here.map_or_else(|| "little".to_owned(), |here| shown(here.free));
-    let urgency = if last.band == Band::CriticallyFull {
+    let band = told_in(last, here);
+    let urgency = if band == Band::CriticallyFull {
         Urgency::Critical
     } else {
         Urgency::Normal
@@ -324,7 +356,7 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         ),
         // A critically full disk can't wait on a listing for its owner's
         // help, which it was asked for after each such pass before.
-        crate::pass::RELISTING if last.band == Band::CriticallyFull => format!(
+        crate::pass::RELISTING if band == Band::CriticallyFull => format!(
             "{cleared}. Nix's garbage is to be listed again, which may name more for the \
              guard to take. Delete something you don't need meanwhile; disk-guard plan \
              lists what's left."
@@ -337,9 +369,7 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
             "{cleared}. The guard ran as long as one pass may and takes up the rest at its \
              next look; nothing is needed from you yet."
         ),
-        "stopped" if last.gave_way.is_some() => {
-            gave_way(&cleared, last, here.map_or(last.band, |here| here.band))
-        }
+        "stopped" if last.gave_way.is_some() => gave_way(&cleared, last, band),
         // An error's own words, which may hold a path another process named.
         failed => format!(
             "{cleared}. The guard {}. disk-guard journal says more.",
@@ -356,13 +386,27 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         ),
         None => what,
     };
-    let still = match last.band {
+    let still = match band {
         Band::CriticallyFull => "still critically full",
         Band::NearlyFull => "still nearly full",
         _ if last.end == "exhausted" => "filling, with nothing left to clear",
         _ => "still filling",
     };
     said(&format!("{disk} is {still}"), &body, urgency)
+}
+
+/// The band the disk of `last` is told in, `here` being the status's
+/// account of it: the worse of the status's band and the worst a
+/// measure of the pass's own found. The status's is the step's, taken
+/// before the pass ran, and a disk can fill under a pass that runs for
+/// hours; the band the pass says it saw holds its aim too, and a
+/// forecast aims a reach at nearly full on a disk that measures
+/// filling. Only where neither measured is it that band: a disk the
+/// step couldn't measure, whose pass ended before its first measure.
+fn told_in(last: &LastPass, here: Option<&FilesystemStatus>) -> Band {
+    here.map(|here| here.band)
+        .max(last.measured)
+        .unwrap_or(last.band)
 }
 
 /// What is told of `last`, a pass that gave way, after what it

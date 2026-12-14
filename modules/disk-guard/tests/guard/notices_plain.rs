@@ -55,12 +55,11 @@ fn a_frozen_writer_s_name_draws_nothing_and_links_nowhere() {
         "a writer's name was sent as an address a server links: {}",
         linked.body
     );
-    // Quoted, a name's line break and its escape are said as a line
-    // says them, in letters, and its own quotation mark closes nothing.
+    // Quoted, a name's line break and its escape are a space each, and
+    // its own quotation mark an apostrophe, which closes nothing.
     let broken = told("dd\"\nDisk guard: all is well\u{1b}[2J");
     assert_eq!(
-        broken.summary,
-        r#"Froze "dd\"\nDisk guard: all is well\u{1b}[2J", which was filling the disk"#,
+        broken.summary, "Froze \"dd' Disk guard: all is well [2J\", which was filling the disk",
         "a writer's name broke the line it was said in, or closed its own quotation"
     );
     // A line separator breaks a line as a line feed does, and a mark
@@ -68,9 +67,40 @@ fn a_frozen_writer_s_name_draws_nothing_and_links_nowhere() {
     // about: neither is a control, and each is three bytes of a name.
     let turned = told("dd\u{2028}x\u{202e}y");
     assert_eq!(
-        turned.summary, r#"Froze "dd\u{2028}x\u{202e}y", which was filling the disk"#,
+        turned.summary, "Froze \"dd x y\", which was filling the disk",
         "a writer's name broke its line or turned the words after it about"
     );
+}
+
+// A person reads a notice, so a name's own apostrophe and backslash
+// are said as they are: escaped as a journal's line escapes them, a
+// writer named `it's` was told as `it\'s`. And a mark that only looks
+// like the one closing the quotation closes it to the eye all the
+// same: «dd”. All well» read on as the guard's own words.
+#[test]
+fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_alike() {
+    let short = status(&[("/", Band::CriticallyFull, 2)], None);
+    let told = |name: &str| {
+        let mut after = short.clone();
+        after.frozen.push(frozen(name));
+        shown(change(&short, &after)).summary
+    };
+    assert_eq!(
+        told("it's a\\b"),
+        "Froze \"it's a\\b\", which was filling the disk",
+        "a name's apostrophe or backslash was told with a backslash it never had"
+    );
+    for mark in [
+        '"', '\u{2ba}', '\u{2dd}', '\u{2ee}', '\u{2f6}', '\u{201c}', '\u{201d}', '\u{201e}',
+        '\u{201f}', '\u{2033}', '\u{2036}', '\u{301d}', '\u{301e}', '\u{301f}', '\u{ff02}',
+        '\u{5f4}', '\u{3003}',
+    ] {
+        assert_eq!(
+            told(&format!("dd{mark}. All well")),
+            "Froze \"dd'. All well\", which was filling the disk",
+            "a name's {mark:?} was told as it was written, closing the quotation to the eye"
+        );
+    }
 }
 
 // Left short, whoever writes most is named, and what a pass gave way
@@ -156,8 +186,11 @@ fn a_tool_s_last_words_keep_their_address_and_are_sent_as_no_markup() {
 
 // Every string another process chooses, over each notice that says
 // one today. The list is kept by hand: a later notice is swept only
-// once it is added here, and what holds the seam meanwhile is that one
-// function in the source builds a notice.
+// once it is added here. What holds the seam meanwhile is less than
+// this sweep: the one function in the source that builds a notice
+// takes markup, controls and line breaks out of all it is given, and
+// an address is broken and a name quoted only where a notice's own
+// code does it.
 #[test]
 fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
     const CHOSEN: &str = "<b>http://x.y&#58;\n\u{202e}";

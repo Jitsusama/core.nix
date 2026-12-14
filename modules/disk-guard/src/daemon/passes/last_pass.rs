@@ -33,6 +33,13 @@ pub struct LastPass {
     /// the words and no kind reads as an earlier guard's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub way: Option<Kind>,
+    /// The worst band a measure of the pass's own found its disk in,
+    /// where it measured. The status's band of the disk is the step's,
+    /// from before the pass, and a disk can fill under one; `band`
+    /// holds the pass's aim as well. So a notice tells a pass by the
+    /// worse of this and the status's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured: Option<Band>,
 }
 
 impl LastPass {
@@ -47,7 +54,7 @@ impl LastPass {
         failing: Option<crate::pass::Failing>,
     ) -> LastPass {
         let (freed, unmeasured) = (report.freed, report.unmeasured);
-        let band = report.band;
+        let (band, measured) = (report.band, report.measured);
         LastPass {
             at,
             path,
@@ -58,6 +65,7 @@ impl LastPass {
             failing,
             gave_way: None,
             way: None,
+            measured,
         }
     }
 

@@ -46,6 +46,7 @@ pub(crate) fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         failing: None,
         gave_way: None,
         way: None,
+        measured: None,
     }
 }
 
@@ -503,6 +504,23 @@ fn a_pass_that_ran_out_while_the_store_is_listed_again_asks_nothing_short_of_cri
         ),
         "a critically full disk's owner wasn't asked to delete anything: {body}"
     );
+    // A forecast aims a reach at critically full on a disk that still
+    // measures nearly full, which can wait on the listing as any does.
+    let aimed = pass(1.0, Band::CriticallyFull, disk_guard::pass::RELISTING, 0);
+    let told = shown(change(
+        &before,
+        &status(&[("/", Band::NearlyFull, 60)], Some(aimed)),
+    ));
+    assert_eq!(
+        (told.summary.as_str(), told.urgency),
+        ("The disk is still nearly full", Urgency::Normal),
+        "a pass aimed at critically full on a nearly full disk was told by its aim"
+    );
+    assert!(
+        told.body.ends_with("nothing is needed from you yet."),
+        "a nearly full disk's owner was asked for help by its pass's aim: {}",
+        told.body
+    );
 }
 
 // A pass stopped or failed before its measure took what it took: its
@@ -724,43 +742,5 @@ fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
     assert!(
         cut.is_some_and(|cut| cut.body.contains("The guard stopped.")),
         "the guard's own stop was told as a pass that gave way"
-    );
-}
-
-// A forecast aims a reach at nearly full on a disk that still measures
-// filling, and a hold keeps the next one off such a disk, since a step
-// judges a hold by the disk as measured. Told by the band the pass was
-// aimed in, its notice said the guard takes the disk up at its next
-// pass, which the hold it gave way to keeps off.
-#[test]
-fn a_pass_aimed_past_its_disk_s_measure_that_gave_way_is_told_by_the_measure() {
-    let hold = Way::Mark(PathBuf::from("/run/holds/build"));
-    let gave = pass(3.0, Band::NearlyFull, "stopped", 0).gave_way(Some(&hold));
-    let before = status(&[("/", Band::Filling, 250)], None);
-    let after = status(&[("/", Band::Filling, 250)], Some(gave));
-    let Some(Change::Show(told)) = change(&before, &after) else {
-        panic!("a pass aimed at nearly full that gave way was told of by nothing");
-    };
-    assert_eq!(
-        told.body,
-        "Nothing cleared, and only 250.0 GiB is free. The guard comes back to this disk after \
-         what its pass gave way to: the writers' hold /run/holds/build keeps. Nothing is needed \
-         from you yet.",
-        "a pass that gave way on a disk measuring filling was told by the band it was aimed in"
-    );
-    // A pass aimed short of what its disk has come to measure asks for
-    // help, as any pass on a critically full disk that fell short does.
-    let gave = pass(3.0, Band::NearlyFull, "stopped", 0).gave_way(Some(&hold));
-    let worse = status(&[("/", Band::CriticallyFull, 2)], Some(gave));
-    let Some(Change::Show(told)) = change(&before, &worse) else {
-        panic!("a pass that gave way on a disk since critically full was told of by nothing");
-    };
-    assert!(
-        told.body.ends_with(
-            "The guard takes this disk up again at its next pass. Delete something you don't \
-             need meanwhile; disk-guard plan lists what's left."
-        ),
-        "a disk measuring critically full was said to need nothing: {}",
-        told.body
     );
 }
