@@ -1045,18 +1045,18 @@ that names it; its headlines alone are then watched, and each is read
 as it stands for as long as the watch is held, which the journal is
 told once. A clock set back past a reading's making leaves both
 seconds ahead, so the headline is unread; set back by less, the
-reading stands that much longer than cadence meant. A reading the
-daemon has found standing no longer, which it judges each five
-seconds too while the watch is held, stays no reading until
-cadence-spec reads its place again, so a clock that then comes
-forward into its span brings no old count back.
+reading stands that much longer than cadence meant. A place whose
+reading the daemon has found standing no longer, which it judges
+each five seconds too while the watch is held, has no reading until
+cadence-spec serves it another that stands, so a clock that then
+comes back into the old one's span brings no old count back.
 
 Why the watch isn't read is said in the daemon's journal, once for
 each cause and once as it answers again: cadence not there, its
 refusal in its own words, or a cadence-spec that took the watch and
-hasn't answered it two waits on. A watch answered whose reading
-stands no longer is said there too, once, and once as every reading
-stands again. Its socket and open work's file are
+hasn't answered it two waits on. A place whose reading stands no
+longer on a watch that is answered is said there too, once, and once
+as cadence-spec reads it again. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one

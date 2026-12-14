@@ -272,10 +272,11 @@ struct Follower<'a, T, J> {
     away: Option<String>,
     /// This daemon's clock, in milliseconds since the epoch.
     now: fn() -> i64,
-    /// The places whose reading stopped standing, each no reading
-    /// until cadence reads it again; the journal is told as the first
-    /// joins them and as the last leaves.
-    spent: Vec<&'static str>,
+    /// The places whose reading stopped standing, each with the span
+    /// of the reading cadence last served it and no reading until
+    /// cadence serves it another that stands; the journal is told as
+    /// each joins them and as each leaves.
+    spent: Vec<(&'static str, Stands)>,
 }
 
 impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
@@ -309,11 +310,8 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                     }
                     for place in places {
                         self.told = true;
-                        if moved.changed.contains(&format!("read:{place}")) {
-                            self.reread(place);
-                        }
                         let served = self.served(&held, place);
-                        let served = served.map(|served| self.kept(place, served));
+                        let served = served.map(|served| self.reread(place, served));
                         if !(self.tell)(Said::Head(place, served)) {
                             return Ended::Gone;
                         }
@@ -376,24 +374,12 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
         Some(Headline { head, stands })
     }
 
-    /// `served` as it is told: no reading where its place's stopped
-    /// standing and cadence hasn't read it again.
-    fn kept(&self, place: &str, served: Headline) -> Headline {
-        if self.spent.contains(&place) {
-            let stands = Stands::Never;
-            Headline { stands, ..served }
-        } else {
-            served
-        }
-    }
-
     /// Judges each headline the watch holds by this daemon's own clock,
     /// each pace. One that says it is read and stands no longer is told
-    /// as no reading, once, and stays so until cadence reads its place
-    /// again: a making judges the same each time, but a clock set back
-    /// and come forward would bring an old count back into its span.
-    /// The journal is told as the first stops standing. False where the
-    /// hearer has gone.
+    /// as no reading, once, which the journal is told: a making judges
+    /// the same each time, but none is told why, and a clock set back
+    /// and come forward would bring the old count back into its span.
+    /// False where the hearer has gone.
     fn lapses(&mut self, held: &Held) -> bool {
         let now_ms = (self.now)();
         for place in PLACES {
@@ -401,21 +387,19 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                 continue;
             };
             let stale = served.head["unread"] == false && served.of_now(now_ms).is_none();
-            if !stale || self.spent.contains(&place) {
+            if !stale || self.spent.iter().any(|(spent, _)| *spent == place) {
                 continue;
             }
-            if self.spent.is_empty() {
-                let socket = self.socket.display();
-                (self.journal)(&format!(
-                    "agents: a reading of cadence's headlines at {socket} stands no longer \
-                     and it has read no other, so Health's Spec and what cadence counts in \
-                     Asked For are unread until it reads again"
-                ));
-            }
-            self.spent.push(place);
+            self.spent.push((place, served.stands));
+            let socket = self.socket.display();
+            (self.journal)(&format!(
+                "agents: cadence's headline of {place} at {socket} has no reading that \
+                 stands now, so Health holds it unread until cadence reads it again"
+            ));
             // One served with no reading was told as none already.
             let told = served.stands != Stands::Never;
-            let none = Said::Head(place, Some(self.kept(place, served)));
+            let stands = Stands::Never;
+            let none = Said::Head(place, Some(Headline { stands, ..served }));
             if told && !(self.tell)(none) {
                 return false;
             }
@@ -423,18 +407,27 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
         true
     }
 
-    /// Cadence has read `place` again: it is spent no longer, which the
-    /// journal is told as the last such place is read.
-    fn reread(&mut self, place: &str) {
-        let spent = self.spent.len();
-        self.spent.retain(|one| *one != place);
-        if spent > 0 && self.spent.is_empty() {
+    /// `served` as it is told. A place whose reading stopped standing
+    /// is no reading until cadence serves it another that stands now,
+    /// which the journal is then told: the one it lapsed on, back in
+    /// its span by a clock set back, is still that old count, and
+    /// another as old says nothing new.
+    fn reread(&mut self, place: &'static str, served: Headline) -> Headline {
+        let Some(at) = self.spent.iter().position(|(spent, _)| *spent == place) else {
+            return served;
+        };
+        let another = served.stands != self.spent[at].1;
+        if another && served.of_now((self.now)()).is_some() {
+            self.spent.remove(at);
             let socket = self.socket.display();
             (self.journal)(&format!(
-                "agents: cadence's headlines at {socket} are read again, each by a reading \
-                 of its own"
+                "agents: cadence's headline of {place} at {socket} is read again"
             ));
+            return served;
         }
+        self.spent[at].1 = served.stands;
+        let stands = Stands::Never;
+        Headline { stands, ..served }
     }
 
     /// Opens a watch, of the readings too where `reads`, and holds it
@@ -1268,7 +1261,8 @@ mod tests {
         let (said, noted) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
         // Each telling is answered by what happens next: the clock runs
         // past the reading; it is set back into its span and cadence,
-        // read no further, moves the headline alone; cadence reads again.
+        // read no further, moves the headline alone; cadence serves a
+        // reading older still; cadence reads again.
         let tell = |one: Said| {
             if one == Said::Still {
                 return true;
@@ -1280,7 +1274,8 @@ mod tests {
                     CLOCK.store(640_000, Ordering::SeqCst);
                     answers(json!({"id": 2, "changed": [head("spec", 3)]}));
                 }
-                3 => answers(json!({"id": 2, "changed": [read("spec", 1000)]})),
+                3 => answers(json!({"id": 2, "changed": [read("spec", 600)]})),
+                4 => answers(json!({"id": 2, "changed": [read("spec", 1000)]})),
                 _ => return false,
             }
             true
@@ -1302,22 +1297,24 @@ mod tests {
                 told("spec", &head("spec", 1), through(900)),
                 told("spec", &head("spec", 1), Stands::Never),
                 told("spec", &head("spec", 3), Stands::Never),
+                told("spec", &head("spec", 3), Stands::Never),
                 told("spec", &head("spec", 3), through(1000)),
             ],
             "past its last second it is told as no reading, once; it stays none though \
-             the clock comes back into its span and the headline moves; read again, it \
-             stands through the new reading's second"
+             the clock comes back into its span and the headline moves, and under a \
+             reading that stands no more than it did; read again, it stands through \
+             the new reading's second"
         );
         let noted = noted.into_inner();
         assert_eq!(
             ends(&noted),
             [
-                "stands no longer and it has read no other, so Health's Spec and what \
-                 cadence counts in Asked For are unread until it reads again",
-                "are read again, each by a reading of its own"
+                "has no reading that stands now, so Health holds it unread until cadence \
+                 reads it again",
+                "is read again"
             ],
-            "the journal is told as a reading stops standing and as cadence reads again: \
-             {noted:?}"
+            "the journal is told once as a place's reading stops standing and once as \
+             cadence reads it again: {noted:?}"
         );
     }
 
