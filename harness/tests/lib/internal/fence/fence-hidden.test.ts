@@ -222,23 +222,29 @@ describe("the places a machine hides of its own", () => {
 
 	// The fence lays a hide by the row's form, so a folder named as a
 	// file, or a file as a folder, would be hidden by nothing and probed
-	// by nothing.
+	// by nothing. A command inside the fence can make the other kind at
+	// a row's place before the place is there, which stops every fenced
+	// run, so the refusal names that place and the one command that takes
+	// it away: whoever is stopped is freed by any session outside the
+	// fence, with no source read.
 	it.each([
 		[
 			"a folder without its closing stroke",
 			{ home: ".local/state/shoal" },
 			"folder",
 			'names a folder without its closing "/"',
+			`the folder at its place (rmdir -- '${HOME}/.local/state/shoal', which takes only a folder that holds nothing)`,
 		],
 		[
 			"a file with a closing stroke",
 			{ home: ".local/state/shoal/" },
 			"file",
 			'names a file with a closing "/"',
+			`the file at its place (rm -- '${HOME}/.local/state/shoal')`,
 		],
 	] as const)(
-		"refuse where a row names %s, by its number and nothing of its text",
-		(_what, row, found, slip) => {
+		"refuse where a row names %s, by its number, its place and what takes away what lies there",
+		(_what, row, found, slip, taken) => {
 			const asked: string[] = [];
 			const hidden = hiddenBy(holding({ hidden: [TOOL, row] }), {
 				kind: (path) => {
@@ -249,7 +255,7 @@ describe("the places a machine hides of its own", () => {
 
 			expect({ hidden, asked }).toEqual({
 				hidden: {
-					refused: `row 2 of the places this machine hides of its own ${slip} (${PATH}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away what lies at its place. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.`,
+					refused: `row 2 of the places this machine hides of its own ${slip} (${PATH}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away ${taken}. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.`,
 					read: [TOOL, row],
 				},
 				asked: [`${HOME}/.local/state/tideline`, `${HOME}/.local/state/shoal`],

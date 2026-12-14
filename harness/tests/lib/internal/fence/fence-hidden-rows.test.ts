@@ -283,9 +283,9 @@ describe("a machine's rows held against the disk", () => {
 		);
 	};
 
-	/** The refusal for row `row`, a link on the disk. */
-	const linked = (row: number) =>
-		`row ${row} of the places this machine hides of its own is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away, or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`;
+	/** The refusal for row `row`, a link on the disk at `place`. */
+	const linked = (row: number, place: string) =>
+		`row ${row} of the places this machine hides of its own is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away (rm -- '${place}'), or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`;
 
 	const TOOL = { home: ".local/state/tideline/" };
 	const TOKEN = { home: ".local/state/shoal/token" };
@@ -328,8 +328,21 @@ describe("a machine's rows held against the disk", () => {
 		fs.symlinkSync(target(), place);
 
 		expect(machineHidden(home, { env: {} })).toEqual({
-			refused: linked(2),
+			refused: linked(2, place),
 			read: [{ home: ".local/state/kestrel/" }, row],
+		});
+	});
+
+	// The command is read by whoever is stopped and run as it stands,
+	// so a place holding a space or a quote is one word to their shell.
+	it("names the place of the wrong kind as one word to a shell, whatever it holds", () => {
+		const nest = { home: ".local/state/skiff's nest/" };
+		naming([nest]);
+		fs.writeFileSync(join(home, ".local/state/skiff's nest"), "");
+
+		expect(machineHidden(home, { env: {} })).toEqual({
+			refused: `row 1 of the places this machine hides of its own names a file with a closing "/" (${configOf(home)}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away the file at its place (rm -- '${home}/.local/state/skiff'\\''s nest'). No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.`,
+			read: [nest],
 		});
 	});
 
