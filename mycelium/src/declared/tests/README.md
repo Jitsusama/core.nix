@@ -18,4 +18,5 @@ its length, each a module of it:
   by, the program whose word of one is taken and the unit it runs
   in; said in a shape that isn't read, with a unit that is no path
   below a manager or a program that is no whole path, it declares
-  none, and the rest stands.
+  none, and the rest stands; a unit and a program of 255 bytes each
+  are read.

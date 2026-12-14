@@ -66,3 +66,17 @@ fn what_proves_a_surface_misshapen_or_unsaid_declares_none_and_the_rest_stands()
         );
     }
 }
+
+// The bound is on what a far end's word may cost to keep and to say
+// in a log line, and a unit or a program at the bound itself is
+// still a name a machine may declare.
+#[test]
+fn a_unit_and_a_program_of_255_bytes_each_are_read_as_declared() {
+    let proves = json!({"unit": "a".repeat(255), "program": format!("/{}", "a".repeat(254))});
+    let said = said_with(Some(proves.clone()));
+    assert_eq!(
+        said.get("proves_surfaces"),
+        Some(&proves),
+        "wanted a unit and a program of 255 bytes each read as declared"
+    );
+}
