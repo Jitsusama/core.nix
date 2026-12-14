@@ -9,7 +9,13 @@
 //!
 //! A figure with no source yet says "…" and holds its place: traffic,
 //! what holds its disk, the agents' slice of a machine other than this
-//! one, and its rent until spend-watch serves one.
+//! one, and the rent of a lent machine spend-watch doesn't list. Rent
+//! (rent.rs) stands under AI Spend: what it costs an hour, as its row
+//! in Machines says it, today and this month, since when it is rented
+//! and the cell it was made for, which is a door to that cell.
+//!
+//! Long because a machine's page holds seven parts, each with the
+//! figures under it, and its cases are a third of it.
 
 use ready_rows::money::dollars;
 use ready_rows::time::{Form, at};
@@ -19,6 +25,7 @@ use crate::machines_place::{self, busy_said, listed, short};
 use crate::networks_place;
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
+use crate::rent::{self, Rented};
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, Survey, share};
@@ -34,6 +41,7 @@ pub const DRAWER: &str = "drawer:machine:";
 pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     let page = Page::of(survey, name)?;
     let mut rows = vec![page.cells(), page.networks(), page.machines(), page.spend()];
+    rows.extend(page.rented());
     rows.extend(page.spent());
     rows.extend(page.footprint());
     rows.extend(page.health());
@@ -225,30 +233,83 @@ impl<'s, 'a> Page<'s, 'a> {
         (spent >= 0.005).then(|| dollars(spent))
     }
 
+    /// Its rent, where spend-watch lists it by this name.
+    fn rent(&self) -> Option<Rented<'a>> {
+        self.survey.rent?.machine(self.name)
+    }
+
     /// What it is rented for, by the hour and today: none for a machine
-    /// of Joel's own, and "…" for one lent whose rent spend-watch doesn't
-    /// say yet.
-    fn rent(&self) -> Option<(String, Option<String>)> {
+    /// of Joel's own, and "…" for one lent that spend-watch doesn't
+    /// list, or lists nothing of now.
+    fn rent_said(&self) -> Vec<Value> {
         let spoken = self.spoken;
-        match (self.survey.rent)(self.name) {
-            Some(rent) => Some((
-                spoken.say("agents:spend/anHour", &[("rate", &dollars(rent.rate))]),
-                Some(dollars(rent.today)),
-            )),
-            None if survey::lent(self.machine) => Some((spoken.unread(), None)),
-            None => None,
+        let said = self.rent().into_iter().flat_map(|rent| {
+            let rate = rent::an_hour(spoken, rent.rate).map(|rate| kept(rate, 3));
+            let today = rent::about(rent.today)
+                .map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2));
+            rate.into_iter().chain(today)
+        });
+        let said: Vec<Value> = said.collect();
+        // One listed at amounts too small to say is unread too: a lent
+        // machine costs something, and "none" would be a zero said.
+        if said.is_empty() && survey::lent(self.machine) {
+            return vec![kept(spoken.unread(), 3)];
         }
+        said
+    }
+
+    /// Rent's figures under AI Spend, each where spend-watch says it:
+    /// its rate as its row in Machines says it, what it cost today and
+    /// this month, since when it is rented and whom it was made for.
+    fn rented(&self) -> Vec<Row> {
+        let Some(rent) = self.rent() else {
+            return Vec::new();
+        };
+        let spoken = self.spoken;
+        let name = |id: &str| spoken.name(&format!("agents:spend:{id}"));
+        let figure = |id: &str, value: Option<String>| {
+            let value = value?;
+            Some(self.under("spend", id, &name(id), &value))
+        };
+        let since = rent.since.map(|since| {
+            let since = at(since, Form::Moment);
+            let id = "spend:rented-since";
+            page::moment(&self.place, id, &name("rented-since"), &since)
+                .under(&ready::key(&self.place, "spend"))
+        });
+        let figures = [
+            figure("rent", rent::an_hour(spoken, rent.rate)),
+            figure("rent-today", rent::about(rent.today)),
+            figure("rent-month", rent::about(rent.month)),
+            since,
+            self.made_for(rent.made_for, &name("made-for")),
+        ];
+        figures.into_iter().flatten().collect()
+    }
+
+    /// The cell a machine was made for, as a door to it: a figure whose
+    /// Return steps to the cell's own page. Its name says only a word,
+    /// so there is a row only where the realm holds a cell going by it.
+    fn made_for(&self, address: &str, name: &str) -> Option<Row> {
+        let cells = self.survey.cells.iter();
+        let cell = cells
+            .filter(|_| !address.is_empty())
+            .find(|cell| cell.address.eq_ignore_ascii_case(address))?;
+        let to = crate::cell_row::page(cell.address);
+        let acts = vec![
+            page::step_to(&to),
+            json!({"key": "verb:copy", "copy": cell.address}),
+        ];
+        let door = self
+            .under("spend", "made-for", name, cell.name)
+            .with("thing", format!("cell:{}", cell.address))
+            .acts(acts);
+        Some(door)
     }
 
     fn spend(&self) -> Row {
         let spoken = self.spoken;
-        let mut side = Vec::new();
-        if let Some((rate, today)) = self.rent() {
-            side.push(kept(rate, 3));
-            side.extend(
-                today.map(|today| kept(spoken.say("agents/today", &[("spent", &today)]), 2)),
-            );
-        }
+        let mut side = self.rent_said();
         if let Some(spent) = self.cells_spent() {
             side.push(kept(
                 spoken.say("agents:spend/itsCells", &[("spent", &spent)]),
@@ -519,7 +580,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::survey::fixture::{Read, names};
+    use crate::rent::Rent;
+    use crate::survey::fixture::{NOW, Read, names};
 
     #[test]
     fn no_page_is_made_of_a_machine_the_node_doesnt_list() {
@@ -616,7 +678,178 @@ mod tests {
         assert_eq!(
             row(&made, "spend")["side"],
             json!([{"said": "\u{2026}", "keep": 3}, {"said": "its cells $14", "keep": 1}]),
-            "its rent has no source yet; its cells' spend has"
+            "rent doesn't list it, so its rent is unread and never a zero; its cells' spend is"
+        );
+        let rented: Vec<&str> = names(&made)
+            .into_iter()
+            .filter(|name| name.contains("Rent") || *name == "Made For")
+            .collect();
+        assert_eq!(rented, Vec::<&str>::new(), "and no figure of rent is made");
+    }
+
+    /// The rows under AI Spend that say rent, by the last part of each key.
+    fn rent_rows(made: &Made) -> Vec<(&str, &Value)> {
+        let ids = [
+            "rent",
+            "rent-today",
+            "rent-month",
+            "rented-since",
+            "made-for",
+        ];
+        let rows = made.rows.iter().filter_map(|row| {
+            let (_, id) = row["key"].as_str()?.rsplit_once(':')?;
+            ids.contains(&id).then_some((id, row))
+        });
+        rows.collect()
+    }
+
+    #[test]
+    fn a_rented_machine_says_its_rent_under_ai_spend_before_its_cells() {
+        let read = Read::new();
+        let made = place(&read.survey(), "heron").expect("heron is listed");
+        assert_eq!(
+            row(&made, "spend")["side"],
+            json!([
+                {"said": "about $2.05 an hour", "keep": 3},
+                {"said": "about $41 today", "keep": 2},
+                {"said": "its cells $31", "keep": 1},
+            ]),
+            "every amount of rent is about, being priced by a table"
+        );
+        let rows = rent_rows(&made);
+        let said: Vec<(&str, &Value)> = rows.iter().map(|(id, row)| (*id, &row["side"])).collect();
+        assert_eq!(
+            said,
+            [
+                ("rent", &json!([{"said": "about $2.05 an hour"}])),
+                ("rent-today", &json!([{"said": "about $41"}])),
+                ("rent-month", &json!([{"said": "about $311"}])),
+                (
+                    "rented-since",
+                    &json!([{"as": "moment", "at": 1_796_977_800_000_i64}])
+                ),
+                ("made-for", &json!([{"said": "Tide Tables"}])),
+            ],
+            "rent's figures in their order, the time left for the shell to word"
+        );
+        let names: Vec<&Value> = rows.iter().map(|(_, row)| &row["name"]).collect();
+        assert_eq!(
+            names,
+            [
+                "Rent",
+                "Rent Today",
+                "Rent This Month",
+                "Rented Since",
+                "Made For"
+            ],
+            "each by the vocabulary's name"
+        );
+        let spend = &row(&made, "spend")["key"];
+        for (id, row) in &rows {
+            assert_eq!(&row["parent"], spend, "{id} lies under AI Spend");
+        }
+        let at = |id: &str| made.rows.iter().position(|one| one == row(&made, id));
+        assert!(
+            at("spend") < at("spend:rent") && at("spend:made-for") < at("spend:cell:REEF02"),
+            "rent comes first under AI Spend, before its cells' spend"
+        );
+    }
+
+    #[test]
+    fn made_for_is_a_door_to_the_cell_only_where_the_realm_holds_it() {
+        let read = Read::new();
+        let made = place(&read.survey(), "heron").expect("heron is listed");
+        let door = row(&made, "spend:made-for");
+        assert_eq!(
+            door["thing"],
+            json!("cell:TIDE01"),
+            "it is the cell's own thing"
+        );
+        assert_eq!(
+            door["acts"],
+            json!([
+                {"key": "verb:more", "step": "rows", "to": "cell/TIDE01"},
+                {"key": "verb:copy", "copy": "TIDE01"},
+            ]),
+            "Return steps to the cell's page, and its address can be copied"
+        );
+        let asked_by = |word: &str| {
+            let mut spend = read.spend().clone();
+            spend["rent"]["machines"]["heron"]["askedBy"] = json!(word);
+            let survey = Survey {
+                rent: Rent::read(Some(&spend), NOW),
+                ..read.survey()
+            };
+            let made = place(&survey, "heron").expect("heron is listed");
+            let rows = rent_rows(&made).into_iter();
+            let mut things = rows.map(|(id, row)| (id.to_owned(), row["thing"].clone()));
+            things.next_back()
+        };
+        assert_eq!(
+            asked_by("WRACK9"),
+            Some(("rented-since".to_owned(), Value::Null)),
+            "a word in a machine's name is no cell until the realm holds one going by it"
+        );
+        assert_eq!(
+            asked_by("tide01"),
+            Some(("made-for".to_owned(), json!("cell:TIDE01"))),
+            "a name's letters are small where an address's are capitals: the door is the cell's"
+        );
+    }
+
+    #[test]
+    fn a_stopped_machine_says_what_its_disks_still_cost() {
+        let read = Read::new();
+        let made = place(&read.survey(), "skiff").expect("skiff is listed");
+        assert_eq!(
+            row(&made, "spend")["side"],
+            json!([
+                {"said": "about $0.04 an hour", "keep": 3},
+                {"said": "about $0.96 today", "keep": 2},
+            ]),
+            "out of reach, it is paid for all the same"
+        );
+    }
+
+    #[test]
+    fn rent_of_under_half_a_cent_is_not_said() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        let heron = &mut spend["rent"]["machines"]["heron"];
+        heron["today"] = json!(0.004);
+        heron["month"] = json!(0.0);
+        heron["since"] = json!("some day");
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let made = place(&survey, "heron").expect("heron is listed");
+        let ids: Vec<&str> = rent_rows(&made).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(
+            ids,
+            ["rent", "made-for"],
+            "no amount is said as $0.00, and a making time that doesn't read is no time"
+        );
+        assert_eq!(
+            row(&made, "spend")["side"][1],
+            json!({"said": "its cells $31", "keep": 1}),
+            "nor does its part say a today of nothing"
+        );
+        spend["rent"]["machines"]["heron"]["rate"] = json!(0.0);
+        let survey = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        let made = place(&survey, "heron").expect("heron is listed");
+        assert_eq!(
+            row(&made, "spend")["side"][0],
+            json!({"said": "\u{2026}", "keep": 3}),
+            "a lent machine listed at nothing sayable is unread, never none"
+        );
+        assert_eq!(
+            rent_rows(&made).len(),
+            1,
+            "and only whom it was made for stands"
         );
     }
 

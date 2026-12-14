@@ -71,11 +71,17 @@ pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure>
 /// on, as eero's finder does, so a device on whose name spells an off
 /// one's address isn't taken for it, and by its own name only after.
 pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Device, Failure> {
+    /// The start of the id net gives a device by its hardware address.
+    const MAC: &str = "mac:";
     let devices = &network.devices;
     // A hardware address is found bare or as the id net gave it, so an
     // id said while a console was off still finds it once its address
-    // is another's too, docked.
-    let hardware = word.strip_prefix("mac:").unwrap_or(word);
+    // is another's too, docked; `mac:` in any case, as the address is.
+    let hardware = word
+        .get(..MAC.len())
+        .filter(|start| start.eq_ignore_ascii_case(MAC))
+        .and_then(|_| word.get(MAC.len()..))
+        .unwrap_or(word);
     let at = |device: &&Device| {
         device.addresses.iter().any(|address| address == word)
             || device

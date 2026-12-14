@@ -18,6 +18,7 @@ use serde_json::Value;
 use crate::address;
 use crate::clock;
 use crate::health::Signs;
+use crate::rent::Rent;
 use crate::said::Said;
 use crate::spoken::Spoken;
 use crate::standing::{STANDINGS, Standing};
@@ -59,14 +60,6 @@ pub struct Hold {
     pub memory: u64,
 }
 
-/// What a machine is rented for, as spend-watch says it: its rate, in
-/// dollars an hour, and what it has cost today.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Rent {
-    pub rate: f64,
-    pub today: f64,
-}
-
 /// The realm, as last heard.
 pub struct Survey<'a> {
     /// The places' words.
@@ -86,9 +79,13 @@ pub struct Survey<'a> {
     /// where something read it: this machine's own, until a node carries
     /// another's.
     pub slices: &'a HashMap<String, Hold>,
-    /// What a machine is rented for, by its name; none where spend-watch
-    /// says none.
-    pub rent: &'a dyn Fn(&str) -> Option<Rent>,
+    /// What the machines rented for the work cost; none where
+    /// spend-watch says none, or none that is a reading of now.
+    pub rent: Option<Rent<'a>>,
+    /// Spend-watch's notes on rent it holds that is no reading of now,
+    /// which say why no figure of it is said while spend-watch still
+    /// runs; none where it holds no rent, or holds a reading of now.
+    pub rent_lapsed: Option<Vec<String>>,
     /// What a session spent today, in dollars, by pi's id for it, and
     /// whether that is an estimate; none where spend-watch says none.
     pub spent: &'a dyn Fn(&str) -> Option<(f64, bool)>,
@@ -579,6 +576,12 @@ pub(crate) mod fixture {
             }
         }
 
+        /// The realm's spend, as spend-watch's collection holds it, for
+        /// a case that reads it changed.
+        pub(crate) fn spend(&self) -> &Value {
+            &self.records["spend"]
+        }
+
         /// The realm as the places read it, at the fixture's moment.
         pub(crate) fn survey(&self) -> Survey<'_> {
             let of = |kind: &str| -> Vec<&Value> {
@@ -593,7 +596,8 @@ pub(crate) mod fixture {
                 spoken: &self.spoken,
                 words: &self.words,
                 slices: &self.slices,
-                rent: &rent,
+                rent: Rent::read(Some(self.spend()), NOW),
+                rent_lapsed: Rent::lapsed(Some(self.spend()), NOW),
                 machines: of("machine"),
                 networks: of("network"),
                 cells: &CELLS,
@@ -624,14 +628,6 @@ pub(crate) mod fixture {
             _ => return None,
         };
         Some((dollars, false))
-    }
-
-    /// What each rented machine costs, as the realm's spend says it.
-    fn rent(machine: &str) -> Option<Rent> {
-        (machine == "heron").then_some(Rent {
-            rate: 2.05,
-            today: 41.0,
-        })
     }
 
     /// The fixture's orchestration offers no act but stepping in and Peek.
