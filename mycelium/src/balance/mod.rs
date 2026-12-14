@@ -302,8 +302,8 @@ pub struct Load {
     /// said, where it is the cordon's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuses_by: Option<String>,
-    /// Whether runs go there still: all that refuses is what its room
-    /// says a session started there would lack, which keeps no run
+    /// Whether runs go there still: all that refuses is what its own
+    /// record says a session started there would lack, which keeps no run
     /// off ([`placement::refuses_by_its_lacks_alone`]), so the key
     /// [`refuses_by`](Self::refuses_by) says is one a start, a carry
     /// or an eased session meets and a run never does. Left out where
@@ -475,7 +475,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
     let refuses_by = refusal.map(|taint| why_kept(&taint.key));
     // One that refuses is said as that, whatever it would rather not:
     // only work that tolerates the key goes there, and the runs kept
-    // off by nothing a room lacks.
+    // off by nothing its own record says it lacks.
     let takes_runs = Runs::from(placement::refuses_by_its_lacks_alone(machine));
     let cordoned = first(crate::declared::Effect::PreferNot, true)
         .filter(|_| refusal.is_none())
