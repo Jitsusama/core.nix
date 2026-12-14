@@ -62,7 +62,7 @@ it("gives a text a part for each of its first words and one for all the rest, lo
     hung({ ...bare, purpose: long }),
     hung({ ...bare, rows: [cell({ says: long, tone: "asks" })] }),
     hung({ ...bare, rows: [cell({ what: long })] }),
-    outline([line("A", { name: long, says: long })], drawing),
+    outline([line("A", { name: long, says: long, tone: "asks" })], drawing),
   ]) {
     const words = wordsOf(markup).filter((word) => word.includes("word"));
     const texts = markup.split(long.slice(0, 40)).length - 1;
@@ -82,18 +82,27 @@ it("gives a text a part for each of its first words and one for all the rest, lo
   );
 });
 
-// "Live Sites As Real Code: Built By Nix, Fed By Sockets,...": a row's name cut after a word
-// that ended in a comma kept the comma before its stops.
+// "Live Sites As Real Code: Built By Nix, Fed By Sockets,...": a name cut after a word that
+// ended in a comma kept the comma before its stops. A row's name wraps to a second line
+// before it is cut, and a line never starts on a comma, so there each stop stays with the
+// word it ends; a plan's title is one line, where the stop leads the part after it.
 it("sets a stop that ends a word in the next word's part on one line, so no cut ends on it", () => {
   const name = "Built By Nix, Fed By Sockets: Linted; And Tested,";
-  const row = outline([line("A", { name, says: "waiting, for its next word" })], drawing);
+  const says = "waiting, for its next word";
+  const row = outline([line("A", { name, says, tone: "asks" })], drawing);
   assert.deepEqual(
     wordsOf(within(row, "name")),
-    ["Built", " By", " Nix", ", Fed", " By", " Sockets", ": Linted", "; And", " Tested,"],
-    "a row's name: each stop leads the part after it, and the last word keeps its own",
+    ["Built", " By", " Nix,", " Fed", " By", " Sockets:", " Linted;", " And", " Tested,"],
+    "a row's name is kept to two lines: each stop stays with the word it ends",
   );
   assert.equal(wordsOf(within(row, "name")).join(""), name, "and reads as it was written");
-  assert.deepEqual(wordsOf(within(row, "says")), ["waiting", ", for", " its", " next", " word"]);
+  assert.deepEqual(wordsOf(within(row, "says asks")), [
+    "waiting,",
+    " for",
+    " its",
+    " next",
+    " word",
+  ]);
   const plan = hung({
     ...bare,
     rows: [{ kind: "document", what: "One Platform, Fed Live", says: "plan", href: null }],

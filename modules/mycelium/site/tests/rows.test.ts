@@ -346,7 +346,7 @@ it("writes the outline as a tree: each row an item at its level, open or shut", 
   );
   assert.ok(
     markup.startsWith(
-      '<div class="node cell" role="treeitem" data-id="A" aria-level="1" aria-expanded="false" aria-selected="false">',
+      '<div class="node cell needs" role="treeitem" data-id="A" aria-level="1" aria-expanded="false" aria-selected="false">',
     ),
     markup.slice(0, 160),
   );
@@ -365,16 +365,16 @@ it("opens a cell's row in place to what the cell opens to, and marks the one ope
   const shut = outline([line("A", { says: "needs you", tone: "asks", when: "3m" })], drawing);
   assert.ok(
     shut.includes(
-      `<span class="name">${worded("A")}</span><span class="says asks">` +
+      `<span class="name"><span class="wrap">${worded("A")}</span></span><span class="says asks">` +
         `<span class="wrap">${worded("needs", "you")}</span></span>`,
     ),
-    "a row at rest says what it asks beside its name, each in words the sheet can hide",
+    "a row at rest says what it asks after its name, each in words kept to two lines",
   );
   const markup = outline([line("A", { open: true, says: "needs you", tone: "asks", when: "3m" })], {
     ...drawing,
     deepest: "A",
   });
-  assert.ok(markup.includes('class="node cell open whole deepest"'), markup.slice(0, 200));
+  assert.ok(markup.includes('class="node cell needs open whole deepest"'), markup.slice(0, 200));
   assert.ok(
     markup.includes(
       '<span class="name">A</span><span class="when">3m</span></button>' +
@@ -404,9 +404,10 @@ it("opens a machine's row to its cells a level in, and a fold with nothing to op
   );
   assert.ok(
     markup.includes(
-      '<span class="name code" translate="no">kestrel</span><span class="says"></span></button>',
+      '<span class="name code" translate="no" title="kestrel"><bdi>kestrel</bdi></span>' +
+        '<span class="says"></span></button>',
     ),
-    "a machine's row keeps what it says beside its name once open: it is no cell",
+    "a machine's row keeps what it says after its name once open: it is no cell",
   );
   assert.ok(markup.includes('class="node machine open" role="treeitem" data-id="m:kestrel"'));
   assert.ok(

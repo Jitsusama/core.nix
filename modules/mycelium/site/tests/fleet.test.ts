@@ -55,7 +55,8 @@ it("keeps plans whose titles run past a row, and a purpose as long as a node say
 it("reads as an outline: who needs him, the machine in trouble in a phrase, then the folds", () => {
   const web = webOf(now);
   assert.ok(web);
-  const lines = outlineOf(now, web, { path: [], unfolded: new Set(), query: "", named: null });
+  const shown = { path: [], unfolded: new Set<string>(), query: "", named: null, picked: null };
+  const lines = outlineOf(now, web, shown);
   const needing = lines.slice(0, FLEET.needs.length);
   assert.ok(needing.every((each) => each.kind === "cell" && each.tone === "asks"));
   assert.equal(needing[0]?.id, `c:${fleetAddress(1)}`, "the busiest of them first");
