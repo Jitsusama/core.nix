@@ -69,6 +69,7 @@ mod elsewhere;
 mod gated;
 mod gits;
 mod going;
+mod green;
 mod holds;
 mod lists;
 mod macs;
@@ -605,9 +606,12 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
     Ok(ExitCode::FAILURE)
 }
 
-/// Say where the net is: the head it last passed, what it looked at last,
-/// any hold, how many findings it has written, and the count it last
-/// started at with what was wrong with the one its environment said.
+/// Say where the net is: the head its next round compares with, which
+/// is the last it judged, passed or not, and is printed as `passed`,
+/// as it was while each round ended whole; the newest head that is
+/// green (`green.rs`); what it looked at last, any hold, how many
+/// findings it has written, and the count it last started at with what
+/// was wrong with the one its environment said.
 fn status() -> ExitCode {
     let state = State::from_env();
     let (passed, seen) = state.heads();
@@ -615,6 +619,7 @@ fn status() -> ExitCode {
         head.map_or_else(|| "none".to_owned(), |head| short(&head).to_owned())
     };
     println!("passed  {}", name(passed));
+    println!("green   {}", name(green::newest(&state)));
     println!("seen    {}", name(seen));
     match state.hold() {
         // One its search couldn't settle leaves switches alone, and says so.

@@ -1671,10 +1671,11 @@ pub fn round_beside(
         // But one that left a folder's gate unpassed: the base stays the
         // last good main, whose list judges the next (`folded.rs`).
         state.set_heads(gate.base_after(&base, &head), &head)?;
+        crate::green::failed_round(state, &head);
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;
-    state.say(&trailing::said(&head, &behind, &world.elsewhere(&head)));
+    trailing::passed_round(state, &head, &behind, &world.elsewhere(&head));
     Ok(Round::Passed(head))
 }
 
@@ -6318,8 +6319,8 @@ mod tests {
         let log = said(&state);
         assert!(
             log.contains(
-                "behind it: vm-long; a pass of these was counted from another machine: vm-a on \
-                 one, vm-long on two"
+                "pass there too: vm-long; a pass of these was counted from another machine: \
+                 vm-a on one, vm-long on two"
             ),
             "the round's line doesn't name the machines its runs were counted from, or names \
              one of another commit: {log}"
