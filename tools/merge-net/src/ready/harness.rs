@@ -32,8 +32,9 @@
 //! The machine the gate ran on is not asked for.
 //! The gate that runs is main's copy, called from a tree at origin's
 //! main inside the head's harness folder, but its log names no copy,
-//! so no line of it is held to main's. And the base the run named is read, which is
-//! origin's main as the run's last step read it: where main's
+//! so no line of it is held to main's. And the base the run named is
+//! read, which is origin's main as the run's last step read it, or,
+//! of a run main moved under, as its whole gate began: where main's
 //! `harness` is no longer that base's, the pass is over a harness main
 //! no longer has, and is refused, and a run at the same head names
 //! the newer main. One such pass stands: a head's made early, over an

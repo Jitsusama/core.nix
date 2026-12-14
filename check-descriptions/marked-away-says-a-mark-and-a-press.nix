@@ -31,6 +31,11 @@
   line of that made only for a tally that held minutes at a clock read behind, by times
   that are numbers, naming no count of minutes, a tally counting only for the coming back
   that stands where it is of that one and that one came after a mark that bears a time,
+  a start that found no line kept counting only ten minutes or more after the mark, a
+  drop owed a line told where his keys may yet ask the door, kept while their ask is in
+  flight or the door may not be asked and let go once the door answered or another coming
+  back stands, the coming back a drop was told of let go once its tally is hands at the
+  keys again,
   and his keys left to ask only for a coming back not asked for or left to ask again; they
   say him back never while
   still, in use from before it or from as it was said, with a coming back that bears no
@@ -46,8 +51,14 @@
   mark said since, is a refusal with the door's line, and only a program that failed and a
   door gone let the same coming back ask again, never a 2 the door says under its name,
   a minute after
-  the minute its ask ended in began, then two, four and so on, an hour at most, the count
-  of those kept for one coming back and begun anew for another; and what the journal
+  the minute's start nearest its ask's end, then two, four and so on, an hour at most,
+  the count
+  of those kept for one coming back and begun anew for another; a tick is weighed at its
+  clock's minute where it is handled before it, a press the door answered is its word for
+  his keys too and one that found no door, was asked wrongly or failed is none, the
+  coming back a press answers for is the one that stands after the mark, and a clock read
+  behind leaves a coming back left to ask again as long again from its new reading; and
+  what the journal
   says of that
   names his keys and never a press, and says that the ask was made bare where say-back's
   line of that stands on stderr, under another line of say-back's too, and only there

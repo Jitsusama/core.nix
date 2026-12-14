@@ -1,12 +1,13 @@
 use disk_guard::band::Band;
 use disk_guard::daemon::{FilesystemStatus, LastPass, Passing, Status, Writing};
+use disk_guard::giving_way::Way;
 use disk_guard::notices::{Change, Notice, Urgency, change, standing};
 use disk_guard::pass::Failing;
 use std::path::PathBuf;
 
 const GIB: u64 = 1 << 30;
 
-fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
+pub(crate) fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
     Status {
         filesystems: bands
             .iter()
@@ -34,7 +35,7 @@ fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
     }
 }
 
-fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
+pub(crate) fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
     LastPass {
         at,
         path: PathBuf::from("/"),
@@ -199,7 +200,7 @@ fn only_a_pass_that_frees_room_on_the_failing_disk_takes_its_notice_away() {
     );
 }
 
-fn shown(change: Option<Change>) -> Notice {
+pub(crate) fn shown(change: Option<Change>) -> Notice {
     match change {
         Some(Change::Show(notice)) => notice,
         other => panic!("expected a notice, got {other:?}"),
@@ -681,23 +682,36 @@ fn the_notice_goes_once_no_disk_is_nearly_full() {
 // A pass that gave way stopped as it is meant to, and its disk is due
 // again once what it gave way to is over: told as the guard's own stop,
 // with the journal to read, it stood for as long as a call kept the
-// next pass off.
+// next pass off. What it gave way to is worded to end a line: carried
+// on from, «the writers' hold … keeps, and takes this disk up again»
+// read as the hold's file taking the disk up.
 #[test]
 fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
     let filling = |last| status(&[("/", Band::Filling, 250)], Some(last));
-    let hold = "the writers' hold /run/user/1000/calls-heard keeps";
-    let gave = LastPass {
-        gave_way: Some(hold.to_owned()),
-        ..pass(3.0, Band::Filling, "stopped", 0)
-    };
-    let told = standing(&filling(gave)).expect("a pass that gave way on a filling disk");
-    assert_eq!(
-        told.body,
-        format!(
-            "Nothing cleared, and only 250.0 GiB is free. The guard's pass gave way to {hold}, \
-             and takes this disk up again at its next pass; nothing is needed from you yet."
-        )
-    );
+    // As the guard words each, so a stop or a capital put on one there
+    // is read here in the sentence it ends.
+    let ways = [
+        Way::Hold(PathBuf::from("/run/user/1000/calls-heard")),
+        Way::Thaw {
+            path: PathBuf::from("/builds"),
+            writer: "\"cargo\" (app.scope)".to_owned(),
+        },
+        Way::Short(PathBuf::from("/builds")),
+    ];
+    for way in ways.map(|way| way.to()) {
+        let gave = LastPass {
+            gave_way: Some(way.clone()),
+            ..pass(3.0, Band::Filling, "stopped", 0)
+        };
+        let told = standing(&filling(gave)).expect("a pass that gave way on a filling disk");
+        assert_eq!(
+            told.body,
+            format!(
+                "Nothing cleared, and only 250.0 GiB is free. The guard comes back to this \
+                 disk after what its pass gave way to: {way}. Nothing is needed from you yet."
+            )
+        );
+    }
     let cut = standing(&filling(pass(3.0, Band::Filling, "stopped", 0)));
     assert!(
         cut.is_some_and(|cut| cut.body.contains("The guard stopped.")),

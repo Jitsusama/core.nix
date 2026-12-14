@@ -1496,17 +1496,16 @@ def test_tab_reaches_each_control_once_in_reading_order_and_leaves_the_map(page:
     assert page.evaluate(FOCUSED) == "way-keys", "Shift+Tab didn't leave the map"
 
 
-def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(page: Page) -> None:
+def test_a_key_pressed_with_the_list_of_keys_up_puts_it_away_and_acts(page: Page) -> None:
     page.keyboard.press("?")
     keys = page.locator("#keys")
-    expect(keys, "? didn't open the list of keys").to_be_visible()
-    keys.get_by_role("button", name="Return", exact=True).first.click()
-    expect(keys, "a tap on a key left its list open").to_be_hidden()
+    expect(keys, "? didn't show the list of keys").to_be_visible()
+    page.keyboard.press("Enter")
+    expect(keys, "Return left the list of keys up").to_be_hidden()
     goes_in(page, NEEDS)
-    expect(page.locator("#web"), "the keys didn't go back to the map").to_be_focused()
     page.keyboard.press("?")
-    keys.get_by_role("button", name=".", exact=True).click()
-    expect(page.locator("#outline"), "a tap on . didn't show the outline").to_be_focused()
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), ". under the list didn't show the outline").to_be_focused()
 
 
 def test_minus_steps_out_of_a_cell_then_a_name_and_then_goes_up_to_your_sites(page: Page) -> None:
@@ -2034,11 +2033,11 @@ def test_the_foots_word_goes_closer_then_shows_the_whole_web_and_stands_on_the_m
     expect(word, "back on the map the word was gone").to_be_visible()
     page.keyboard.press("?")
     keys = page.locator("#keys")
-    keys.get_by_role("button", name="+", exact=True).click()
-    expect(keys, "a tap on a key left its list open").to_be_hidden()
+    page.keyboard.press("+")
+    expect(keys, "+ left the list of keys up").to_be_hidden()
     closer(page, STEPS[0])
     page.keyboard.press("?")
-    keys.get_by_role("button", name="0", exact=True).click()
+    page.keyboard.press("0")
     closer(page, None)
 
 

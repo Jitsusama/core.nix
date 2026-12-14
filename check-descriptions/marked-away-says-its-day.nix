@@ -66,12 +66,17 @@
   alone takes the mark off; a door that refuses his keys is asked once for
   each coming back, leaves the row as it was and the press offered, and is asked no more
   by them after a press of his own then ends by a fault, one whose program
-  failed or that was gone as they asked is asked again by the same coming back a minute on
-  and no sooner, then two minutes after it failed again and not one, the look for a door
+  failed or that was gone as they asked is asked again by the same coming back a minute
+  from the minute's start nearest its end, so one that failed ten seconds short of a
+  minute is asked nothing at that minute's start, then two minutes after it failed again
+  and not one, the look for a door
   gone asked at once, a tick's ask that failed asked again at the next tick though that
-  one is handled sooner in its minute, a door that took five minutes to fail left two
-  whole minutes from the one it ended in, a retry left standing asked no more once the
-  door answered a press of his and asked still after a press that ended by a fault,
+  one is handled a moment before the minute its clock says, a door that took five minutes
+  to fail left two whole minutes from the start nearest its end, a retry left standing
+  asked no more once the door answered a press of his and asked still after a press that
+  ended by a fault, one asked wrongly or one that found no door, a press the door refused
+  before his keys had asked ending their asking for that coming back too, a clock set
+  back leaving a retry as long again from its new reading with the journal told,
   and another coming back's first failure left a minute
   after two under the one before, one that found nobody at the keys, one that found a
   mark said since
@@ -84,11 +89,14 @@
   in, once, and none at a locked screen or with no key come, nor at a tick that finds the
   machine slept, where the piece has the shell weigh the gap first and keys in use from
   before it are forgotten, each such ask written in the journal in words of its own, and
-  the minutes kept and dropped for a clock read behind written there once for a coming
-  back, under the name of the case that set the clock back, where a tick finds it and
-  where a key does, ending on the press that takes the mark off, and not written with no
-  mark standing, again for the same coming back, for keys in use from before the mark,
-  with no door found, on a machine that keeps no mark, after the door said him back or
-  for a coming back the door refused; that
+  the minutes kept and dropped for a clock read behind written there once for a drop,
+  under the name of the case that set the clock back, where a tick finds it and where a
+  key does, ending on the press that takes the mark off, again in the same coming back
+  after five minutes heard anew and under a mark said again, for a start that found no
+  line kept only ten minutes or more after the mark, and for a drop not told as it
+  happened once his keys wait on it, by their own ask in flight that failed or a door
+  found since; and not written with no mark standing, again with one minute heard, for
+  keys in use from before the mark, with no door found, on a machine that keeps no mark,
+  after the door said him back or for a coming back the door refused; that
   the shell hears a key is not run here
 ''

@@ -200,6 +200,7 @@ export async function runBatch(
 	threads: Thread[],
 	items: SayItem[],
 	word?: OnWord,
+	went: (landed: number) => void = () => {},
 ): Promise<Answer> {
 	// A remark goes out in the person's name as a review does, so it is
 	// held to the same: none of our workings, before anything resolves.
@@ -253,6 +254,7 @@ export async function runBatch(
 	// mid-send takes none back and sends no remark a second time on it.
 	const sent = holdsWordsOut(ctx);
 	const lines: string[] = [];
+	let landed = 0;
 	try {
 		for (const [at, one] of resolved.entries()) {
 			if (decision.rejected.includes(at)) {
@@ -266,6 +268,7 @@ export async function runBatch(
 			}
 			try {
 				lines.push(await one.perform());
+				landed += 1;
 			} catch (error) {
 				word?.failed();
 				// The ones before it have already been posted, so this reports
@@ -277,6 +280,7 @@ export async function runBatch(
 		}
 	} finally {
 		sent();
+		went(landed);
 	}
 	return say(lines.join("\n"));
 }

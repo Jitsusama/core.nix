@@ -216,14 +216,46 @@
     }
   },
   "budgets": {
+    "v": 1,
+    "at": "2026-12-14T11:58:00Z",
     "sessions": {
       "s-tide01": "proxy"
     },
     "budgets": [
       {
+        "name": "plan",
+        "label": "Your plan",
+        "standing": "85% of 5 hours",
+        "nearest": 0.85,
+        "health": "fine",
+        "allowances": [
+          {
+            "name": "five-hours",
+            "nearest": 0.85,
+            "warn": 0.8,
+            "state": "notified",
+            "said": {
+              "state": "warned"
+            }
+          }
+        ]
+      },
+      {
         "name": "proxy",
         "label": "Your AI proxy token",
-        "standing": "$24,349 of $40,000"
+        "standing": "$24,349 of $40,000",
+        "nearest": 0.61,
+        "health": "fine",
+        "allowances": [
+          {
+            "name": "month",
+            "nearest": 0.61,
+            "warn": 0.9,
+            "said": {
+              "state": ""
+            }
+          }
+        ]
       }
     ]
   },
@@ -735,6 +767,64 @@
       }
     }
   },
+  "carry": {
+    "s-kelp01:2026-12-14T09:30:00.000Z": {
+      "kind": "carry",
+      "at": "2026-12-14T09:30:00.000Z",
+      "by": "TIDE01",
+      "session": "s-kelp01",
+      "address": "KELP01",
+      "quest": "QEST-20261209-KELP01",
+      "from": "harbour",
+      "to": "tern",
+      "why": "tern has the room",
+      "state": "arrived"
+    },
+    "s-skif01:2026-12-13T20:00:00.000Z": {
+      "kind": "carry",
+      "at": "2026-12-13T20:00:00.000Z",
+      "by": "person",
+      "session": "s-skif01",
+      "address": "SKIF01",
+      "quest": "QEST-20261208-SKIF01",
+      "from": "harbour",
+      "to": "heron",
+      "why": "to build on more cores",
+      "state": "back"
+    },
+    "s-gull01:2026-12-14T11:58:00.000Z": {
+      "kind": "carry",
+      "at": "2026-12-14T11:58:00.000Z",
+      "by": "TIDE01",
+      "session": "s-gull01",
+      "address": "GULL01",
+      "quest": "QEST-20261214-GULL01",
+      "from": "harbour",
+      "to": "osprey",
+      "why": "heron is full",
+      "state": "ordered"
+    }
+  },
+  "talk": {
+    "KELP01/talk-1797249000000": {
+      "kind": "talk",
+      "address": "KELP01",
+      "id": "talk-1797249000000",
+      "lines": [
+        {
+          "stage": "delivered",
+          "from": "joel",
+          "at": "2026-12-14T11:50:00.000Z",
+          "text": "is the kelp bed charted?"
+        },
+        {
+          "stage": "replied",
+          "at": "2026-12-14T11:52:00.000Z",
+          "text": "Yes, to the north mark."
+        }
+      ]
+    }
+  },
   "job": {
     "j-beacon": {
       "state": "waiting",
@@ -1190,6 +1280,43 @@
       }
     }
   },
+  "receptor": {
+    "mail": {
+      "source": "mail",
+      "state": "reading",
+      "heard": 1797249590000
+    },
+    "calendar": {
+      "source": "calendar",
+      "state": "quiet",
+      "heard": 1797249000000
+    }
+  },
+  "cadence": {
+    "spec": {
+      "key": "head:spec",
+      "place": "spec",
+      "said": "all in spec",
+      "glyph": "fine",
+      "out": 0,
+      "unread": false
+    },
+    "asked": {
+      "key": "head:asked",
+      "place": "asked",
+      "said": "1 of 7 with no one on it",
+      "glyph": "caution",
+      "open": 7,
+      "off": 1,
+      "unread": false
+    }
+  },
+  "open_work": {
+    "heartbeat": 1797249000,
+    "items": 111,
+    "active": 2,
+    "stopped": false
+  },
   "hold": {
     "s-reef01": {
       "cores": 2.0,
@@ -1246,32 +1373,6 @@
       "memory": 5000000000
     }
   },
-  "link": [
-    {
-      "machine": "dory",
-      "state": "down"
-    },
-    {
-      "machine": "heron",
-      "state": "up"
-    },
-    {
-      "machine": "lighthouse",
-      "state": "up"
-    },
-    {
-      "machine": "osprey",
-      "state": "up"
-    },
-    {
-      "machine": "skiff",
-      "state": "down"
-    },
-    {
-      "machine": "tern",
-      "state": "up"
-    }
-  ],
   "busy": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
   "starts": {
     "stopped": false

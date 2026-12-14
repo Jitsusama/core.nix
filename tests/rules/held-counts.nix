@@ -343,6 +343,11 @@
 # before the folder was here don't lower either figure.
 # Repeated lines are held at the 37778 the tree counted the hour the
 # folder was main, and VM tests' lines at the 48647 it counted then.
+# On 14 December memory's service that says what kswapd woke for brought a
+# VM test for what only a kernel's tracing and systemd's view of the
+# files and way of stopping prove (what its lines say is proven with no
+# machine, in modules/memory/checks.nix): VM tests' lines rose by 176, to
+# the 48823 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -359,11 +364,11 @@
   held = {
     duplicated-lines = 37778;
     suppressions = 671;
-    vm-test-lines = 48647;
+    vm-test-lines = 48823;
   };
   setOn = {
     duplicated-lines = "2026-12-13";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-13";
+    vm-test-lines = "2026-12-14";
   };
 }

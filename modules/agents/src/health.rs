@@ -1,25 +1,31 @@
-//! Health (the place `health`): ten checks in one order always (Cells,
-//! Machines, Links, Queue, Receptors, Starts, Carried, Budgets, Spec,
-//! Asked For), each good, worth a look or bad, each stepping in to
-//! the place that holds what it judges, then Pause All Agents.
+//! Health (the place `health`): nine checks in one order always (Cells,
+//! Machines, Queue, Receptors, Starts, Carried, Budgets, Spec, Asked
+//! For), each good, worth a look or bad, each stepping in to the place
+//! that holds what it judges, then Pause All Agents.
 //!
-//! Machines and Links are judged by `system status`'s own code (the
-//! `system` crate's parts), handed the node's records in the form its
-//! owners answer in, so the two can't disagree; over it stands the
-//! contract's one rule: a machine out of reach that holds no cell is not
-//! ill health, and one that holds a cell is bad. A link to a machine out
-//! of reach is that machine's ill, said once, by Machines.
+//! Machines is judged by `system status`'s own code (the `system`
+//! crate's parts), handed the node's records in the form its owner
+//! answers in, so the two can't disagree; over it stands the contract's
+//! one rule: a machine out of reach that holds no cell is not ill
+//! health, and one that holds a cell is bad.
 //!
-//! A check whose source the daemon doesn't hear yet says "…" and holds
-//! its place; its reading is handed in once something reads it
-//! ([`Signs`]).
+//! Links is no check: the node says a link's state by its machine's
+//! readiness and nothing else, so a link down is a machine out of
+//! reach, which Machines judges, and a check of links could never be
+//! ill. It returns the day a link has a fact of its own on its
+//! machine's record: how often it ended in the last day, and why its
+//! last was refused.
 //!
-//! Long because ten checks are judged here, each by its own source and
-//! in its own words, and their cases are over a third of it: the rule of
-//! a machine out of reach alone takes three of them.
+//! A check whose source the daemon doesn't hear, or whose source is
+//! silent, says "…" and holds its place; its reading is handed in by
+//! what reads it ([`Signs`], signs.rs).
+//!
+//! Long because nine checks are laid out here, four of them judged
+//! here from the node's records, and their cases are two fifths of it:
+//! the rule of a machine out of reach alone takes three of them.
 
 use serde_json::{Value, json};
-use system::parts::{machines as judged_machines, mycelium as judged_links};
+use system::parts::machines as judged_machines;
 use system::record::{Health, Thing};
 
 use crate::clock;
@@ -37,13 +43,12 @@ pub const PLACE: &str = "health";
 /// The thing of the vocabulary that names and marks Health.
 const THING: &str = "agents:health";
 
-/// The ten checks, in their order, each with the thing of the
+/// The nine checks, in their order, each with the thing of the
 /// vocabulary that names it: a check goes by the name of the place it
 /// opens.
-const CHECKS: [(&str, &str); 10] = [
+const CHECKS: [(&str, &str); 9] = [
     ("cells", "agents:health:cells"),
     ("machines", "agents:health:machines"),
-    ("links", "agents:health:links"),
     ("queue", "agents:health:queue"),
     ("receptors", "agents:health:receptors"),
     ("starts", "agents:health:starts"),
@@ -88,9 +93,6 @@ pub struct Signs<'a> {
     /// Whether the node's watch of its machines is away, so what is
     /// held of them is what it last said and no reading of now.
     pub node_away: bool,
-    /// This machine's links as its node's health says them, each
-    /// `{machine, state}`, the state `up`, `down` or `stopped`.
-    pub links: Option<&'a [Value]>,
     /// Whether Joel has stopped agents starting sessions.
     pub starts_stopped: Option<bool>,
     /// The node's `carry` records of the last day.
@@ -108,7 +110,6 @@ pub struct Signs<'a> {
 /// No check's reading in hand yet: every one of them says "…".
 pub static UNREAD_SIGNS: Signs<'static> = Signs {
     node_away: false,
-    links: None,
     starts_stopped: None,
     carries: None,
     receptors: None,
@@ -150,24 +151,18 @@ impl Check {
     }
 }
 
-/// The ten checks, in their order.
+/// The nine checks, in their order.
 fn checks(survey: &Survey) -> Vec<Check> {
     let signs = survey.signs;
     let spoken = survey.spoken;
     let (machines, brief) = machines(survey);
     let stuck = ready::named(&["lens", "standing", Standing::Stuck.id()]);
-    let links = ready::named(&[PLACE, "links"]);
     vec![
         Check::of("cells", &stuck, Some(cells(survey))),
         Check {
             brief,
             ..Check::of("machines", machines_place::PLACE, machines)
         },
-        Check::of(
-            "links",
-            &links,
-            signs.links.map(|links| linked(survey, links)),
-        ),
         Check::of("queue", "queue", queue(survey)),
         Check::of("receptors", "receptors", signs.receptors.clone()),
         Check {
@@ -208,7 +203,7 @@ pub fn place(survey: &Survey) -> Made {
 
 /// Health at a glance, as Agents' top says it: "all well", else the two
 /// worst checks and how many more, each in its hue, with a strip of the
-/// ten, a stroke a check by how it reads.
+/// nine, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
     glance_of(survey.spoken, &checks(survey))
@@ -232,15 +227,16 @@ fn glance_of(spoken: &Spoken, checks: &[Check]) -> Glance {
     let Some(worst) = ill.first() else {
         // With the node away, or before it has said a machine, its
         // machines are unread, and an ill among them is not ruled out:
-        // nothing ill is then not well. The five checks no daemon reads
-        // yet are unread always, and hold nothing back.
-        let machines_unread = checks
+        // nothing ill is then not well. Another check unread holds
+        // nothing back: its source may not be on this machine at all,
+        // and Health would then never say all is well.
+        let machines_read = checks
             .iter()
-            .any(|check| check.id == "machines" && check.health() == Health::Unread);
-        let well = if machines_unread {
-            spoken.unread()
-        } else {
+            .any(|check| check.id == "machines" && check.health() != Health::Unread);
+        let well = if machines_read {
             spoken.word("agents:health/allWell")
+        } else {
+            spoken.unread()
         };
         return Glance {
             side: vec![said(well)],
@@ -408,74 +404,6 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
     (Some(Reading::new(Health::Good, said)), None)
 }
 
-/// The links whose machine the node reaches: a link to one out of reach
-/// is that machine's ill, which Machines judges.
-fn judged<'a>(survey: &Survey, links: &'a [Value]) -> Vec<&'a Value> {
-    links
-        .iter()
-        .filter(|link| {
-            let machine = link["machine"].as_str().unwrap_or_default();
-            survey.machine(machine).is_none_or(survey::reached)
-        })
-        .collect()
-}
-
-/// Links, by `system status`'s judgement of the mycelium's.
-fn linked(survey: &Survey, links: &[Value]) -> Reading {
-    let part = judged_links(&Ok(json!({"links": judged(survey, links)})));
-    match part.side.first() {
-        Some(down) if part.health > Health::Good => Reading::new(part.health, down.clone()),
-        _ => Reading::new(part.health, survey.spoken.word("agents:health:links/good")),
-    }
-}
-
-/// What Links steps in to (`health/links`): each link of this machine,
-/// those down first, and one to a machine out of reach muted, since it
-/// is no ill of the link's.
-#[must_use]
-pub fn links(survey: &Survey) -> Made {
-    let spoken = survey.spoken;
-    let place = ready::named(&[PLACE, "links"]);
-    let mut rows: Vec<(u8, String, Row)> = survey
-        .signs
-        .links
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|link| {
-            let name = link["machine"].as_str()?;
-            let machine = survey.machine(name);
-            let away = !machine.is_none_or(survey::reached);
-            let state = link["state"].as_str().unwrap_or_default();
-            let (rank, side) = match (away, state) {
-                (true, _) => (2, hued(spoken.word("machines/unreachable"), "muted", None)),
-                (false, "up") => (3, said(spoken.word("machines/reaches"))),
-                (false, "stopped") => (1, hued(spoken.word("machines/unreachable"), "muted", None)),
-                (false, _) => (0, hued(spoken.word("machines/unreaches"), "alert", None)),
-            };
-            let called = machine.map_or_else(
-                || name.to_owned(),
-                |machine| survey::name_of(machine).to_owned(),
-            );
-            let to = ready::named(&["machine", name]);
-            let row = Row::new(&place, &format!("link:{name}"), "machine", &called)
-                .with("thing", format!("machine:{name}"))
-                .marked(
-                    spoken.glyph("agents:machines").unwrap_or_default(),
-                    if rank == 0 { "alert" } else { page::MACHINE },
-                )
-                .side(vec![side])
-                .acts(vec![page::step_to(&to)]);
-            Some((rank, name.to_owned(), row))
-        })
-        .collect();
-    rows.sort_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
-    let rows = rows.into_iter().map(|(_, _, row)| row.made()).collect();
-    Made {
-        rows: page::bounded(&place, rows, spoken),
-        beside: Vec::new(),
-    }
-}
-
 /// Queue: the heavy work the machines the node reaches have in hand,
 /// worth a look while one with work waiting is short of memory; not
 /// read while the node is away, has said no machine or read no queue.
@@ -567,13 +495,12 @@ mod tests {
     use super::*;
     use crate::survey::fixture::Read;
 
-    /// The readings the contract's realm gives the checks whose sources
-    /// are other daemons'.
-    fn signs(links: &[Value]) -> Signs<'_> {
+    /// Readings made up for the checks whose sources are other
+    /// programs', as signs.rs hands them in.
+    fn signs() -> Signs<'static> {
         let good = |said: &str| Some(Reading::new(Health::Good, said));
         Signs {
             node_away: false,
-            links: Some(links),
             starts_stopped: Some(false),
             carries: Some(&[]),
             receptors: good("all taking in"),
@@ -595,8 +522,7 @@ mod tests {
     #[test]
     fn a_check_another_daemon_reads_says_what_that_one_judged() {
         let read = Read::new();
-        let links = read.links();
-        let signs = signs(&links);
+        let signs = signs();
         let survey = Survey {
             signs: &signs,
             ..read.survey()
@@ -643,7 +569,6 @@ mod tests {
             [
                 "cells",
                 "machines",
-                "links",
                 "queue",
                 "receptors",
                 "starts",
@@ -652,7 +577,7 @@ mod tests {
                 "spec",
                 "asked"
             ],
-            "ten checks, in the one order, whatever reads"
+            "nine checks, in the one order, whatever reads"
         );
         let spec = check(&made, "spec");
         assert_eq!(spec["side"], json!([{"said": "\u{2026}"}]));
@@ -826,58 +751,6 @@ mod tests {
     }
 
     #[test]
-    fn a_link_down_to_a_machine_in_reach_is_bad_and_one_to_a_lost_machine_is_machines_ill() {
-        let read = Read::new();
-        let mut links = read.links();
-        let survey = Survey { ..read.survey() };
-        assert_eq!(
-            linked(&survey, &links),
-            Reading::new(Health::Good, "all up"),
-            "the links to skiff and dory are down, and both machines are out of reach"
-        );
-        for link in &mut links {
-            if link["machine"] == "tern" {
-                link["state"] = json!("down");
-            }
-        }
-        assert_eq!(
-            linked(&survey, &links),
-            Reading::new(Health::Bad, "link to tern down"),
-            "in system status's own words for it"
-        );
-        let signs = Signs {
-            links: Some(&links),
-            ..Signs::default()
-        };
-        let survey = Survey {
-            signs: &signs,
-            ..read.survey()
-        };
-        let listed = super::links(&survey);
-        let said: Vec<(&str, &str)> = listed
-            .rows
-            .iter()
-            .map(|row| {
-                let name = row["name"].as_str().unwrap_or_default();
-                (name, row["side"][0]["said"].as_str().unwrap_or_default())
-            })
-            .collect();
-        assert_eq!(
-            said,
-            [
-                ("tern", "not reached"),
-                ("dory", "out of reach"),
-                ("skiff", "out of reach"),
-                ("heron", "reached"),
-                ("lighthouse", "reached"),
-                ("osprey", "reached"),
-            ],
-            "the one down first"
-        );
-        assert_eq!(listed.rows[0]["key"], json!("row:health/links:link:tern"));
-    }
-
-    #[test]
     fn carries_and_starts_read_from_what_the_node_says() {
         let read = Read::new();
         let survey = read.survey();
@@ -958,7 +831,13 @@ mod tests {
         assert_eq!(
             glance.head(),
             json!({"said": "all well"}),
-            "and no strip to draw"
+            "with its machines read and well, the checks whose sources are silent here hold \
+             nothing back, and there is no strip to draw"
+        );
+        assert_eq!(
+            glance_of(survey.spoken, &[]).head(),
+            json!({"said": "\u{2026}"}),
+            "with no check of its machines at all, nothing ill is not all well"
         );
         assert_eq!(glance.hue, None);
     }

@@ -195,7 +195,7 @@ pub struct Leaving {
     /// The latest of what says it left other than its newest
     /// carry's order: another machine's own word of it, the done
     /// file it wrote, the mark of its start elsewhere. Read only to
-    /// keep with its seat ([`super::seats::Seats::leaves`]), and by
+    /// keep with its seat ([`super::sessions_held::SessionsHeld::leaves`]), and by
     /// nothing that judges an end: a carry's order is kept with the
     /// carries, and a carry refused says no leaving, so what a
     /// refusal takes back is never kept beside it.

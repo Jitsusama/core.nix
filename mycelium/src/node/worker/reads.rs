@@ -324,7 +324,7 @@ pub(super) fn latch<S: Store>(shared: &Shared<S>, (pid, started): Asker, body: &
 /// connection of its was judged: what is said only tightens, so a
 /// session there that has said strict since ends what a connection
 /// opened before it reads.
-fn still<S>(shared: &Shared<S>, held: &str, kind: Kind) -> bool {
+pub(super) fn still<S>(shared: &Shared<S>, held: &str, kind: Kind) -> bool {
     crate::hold::fenced_in(&shared.held, held) == Some(kind)
 }
 
@@ -558,7 +558,7 @@ async fn stood_in_turn<S: Store>(
 
 /// What a connection that read hears once its hold's session has said
 /// strict.
-fn strict_since(held: &str) -> Reply {
+pub(super) fn strict_since(held: &str) -> Reply {
     Reply::Err(format!(
         "{held} runs in the strict fence, as its session has said since this connection \
          opened, so it reads its own machine's cells alone"

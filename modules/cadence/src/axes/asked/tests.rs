@@ -170,9 +170,9 @@ fn seats_come_in_his_order_then_those_not_on_it_then_the_most_open() {
 }
 
 // The headline says its counts as numbers too, so what reads it for a
-// judgement, as the agents' Health does, parses no words; and an unread
-// one says that it is, where its mark alone reads as asks with no one
-// on them.
+// judgement, as the agents' Health does, parses no words, and says in
+// so many words that it was read. A seat not on it holds two here, so
+// asks with no one on them aren't taken for seats.
 #[test]
 fn the_headline_says_what_is_open_and_with_no_one_on_it_as_numbers() {
     let open = open(
@@ -181,6 +181,7 @@ fn the_headline_says_what_is_open_and_with_no_one_on_it_as_numbers() {
             pain("BUSY", 2, "b"),
             pain("IDLE", 3, "c"),
             pain("", 4, "d"),
+            pain("IDLE", 5, "e"),
         ],
         &[],
         NOON,
@@ -196,16 +197,11 @@ fn the_headline_says_what_is_open_and_with_no_one_on_it_as_numbers() {
             counts(&[], &[]),
         ],
         [
-            [json!(4), json!(2), Value::Null],
-            [json!(2), json!(0), Value::Null],
-            [json!(0), json!(0), Value::Null],
+            [json!(5), json!(3), json!(false)],
+            [json!(2), json!(0), json!(false)],
+            [json!(0), json!(0), json!(false)],
         ],
         "the headline didn't say what is open, and what has no one on it, as numbers"
-    );
-    assert_eq!(
-        unread_made(&words())["head"]["unread"],
-        json!(true),
-        "an unread headline didn't say that it is unread as data"
     );
 }
 
@@ -555,8 +551,10 @@ fn a_ledger_with_a_line_torn_is_unread_and_keeps_the_last_rows() {
                 "said": "can't read what you asked for now",
                 "glyph": "failed",
                 "unread": true,
+                "why": "failed",
             },
-        })
+        }),
+        "an unread ledger's headline didn't say that it is unread, and why, as data"
     );
 }
 

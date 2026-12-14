@@ -1,13 +1,16 @@
 // What every document in the sites' home answers, once for all of them, so
 // none carries a copy of its own: j and k step from part to part, g twice
-// and G go to its ends, ? and F1 list its keys, the keys that list names can
-// be pressed as well as typed, and the theme switch keeps its look. A
-// document loads it as /local-sites/kit/document.js; its parts are the
-// `.part` sections, each opening with an h2, and its list of keys is the
-// dialog `#keys`.
+// and G go to its ends, ? and F1 list its keys, and the look that list ends
+// with is kept. A document loads it as /local-sites/kit/document.js; its
+// parts are the `.part` sections, each opening with an h2, and its list of
+// keys is `#keys`, which is drawn as the kit's card whenever it was written
+// (keylist.ts, placed.ts), so a document placed long ago shows the list
+// every page does.
 
+import { drawn } from "./keylist.ts";
 import { listen, toggle } from "./keys.ts";
-import { answersAt, closing, onTwice, pressable, stepped } from "./steps.ts";
+import { carded } from "./placed.ts";
+import { answersAt, onTwice, pressable, stepped } from "./steps.ts";
 import { themeSwitch } from "./theme.ts";
 
 /** How far below the top of the window a part counts as the one being read, past the head. */
@@ -68,20 +71,24 @@ function wire(): void {
   const top = onTwice(() => scrollTo(0, 0));
   const actions = { j: () => step(1), k: () => step(-1), g: top, G: bottom };
   // A document written since 11 December 2026 names its keys only in its
-  // list of them, where they can be tapped; one from before, which nobody
-  // writes again, shows a line of them in its header, whatever the page
-  // calls it (head, hero, threshold), and those can be tapped too.
+  // list of them; one from before, which nobody writes again, shows a line
+  // of them in its header, whatever the page calls it (head, hero,
+  // threshold), and those can be tapped.
   const older = "header .keys kbd";
   const taps = { j: actions.j, k: actions.k };
-  // A document without its list of keys still steps; only ? has nothing to open.
-  if (help instanceof HTMLDialogElement) {
-    listen({ help, actions, answersAt });
-    pressable(`${older}, #keys dt kbd`, { ...closing(help, taps), "?": () => toggle(help) });
+  // A document without its list of keys still steps; only ? has nothing to
+  // show, and a switch it wrote elsewhere is still kept.
+  if (help) {
+    // The card stands in an older list's place, so the older line's "?" is
+    // handed the card and not the list it was written beside.
+    const card = drawn(carded(help));
+    listen({ help: card, actions, answersAt });
+    pressable(older, { ...taps, "?": () => toggle(card) });
   } else {
     listen({ actions, answersAt });
     pressable(older, taps);
+    themeSwitch();
   }
-  themeSwitch();
 }
 
 // Imported for its helpers where there is no page, as its tests do, it wires nothing.

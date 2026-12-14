@@ -77,8 +77,8 @@ fail() {
 [[ -f ${folder}/index.html ]] || fail "the folder has no index.html at its root"
 grep -qF 'href="./web/theme.css"' "${folder}/index.html" ||
   fail "the page doesn't read the theme from the folder's own web/"
-grep -qF 'href="./kit/switch.css"' "${folder}/index.html" ||
-  fail "the page doesn't read the switch from the folder's own kit/"
+grep -qE 'href="\./kit/(quiet-)?head\.css"' "${folder}/index.html" ||
+  fail "the page doesn't read its head, and its list of keys, from the folder's own kit/"
 [[ -f ${folder}/web/fonts/fraunces.woff2 ]] || fail "the folder lacks the web kit's fonts"
 grep -qF '</html>' "${folder}/index.html" || fail "the page lost its end with the strip"
 grep -qF '<main' "${folder}/index.html" || fail "the page lost its main part with the strip"

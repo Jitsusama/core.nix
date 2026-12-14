@@ -31,7 +31,7 @@
 //! Every session ended for good, whatever its quest, is kept apart,
 //! past the node's own life ([`every`]), and where sessions run as
 //! another account than the node, only of a session in the hold that
-//! is its seat ([`seats`]).
+//! is its seat ([`sessions_held`]).
 //!
 //! A lane that ended with no end asked is told another way, to the
 //! cells this node's book says started and own it ([`lost`]): a quest's
@@ -56,7 +56,7 @@ pub mod finding;
 mod goings;
 pub mod lost;
 pub mod relayed;
-pub mod seats;
+pub mod sessions_held;
 
 /// The kind of an ended session's records.
 pub const KIND: &str = "ended";
@@ -388,7 +388,7 @@ struct Sight {
 /// 2026): only the look that judged the end read its leaving. So
 /// each look takes what it sees of the leaving of every session
 /// kept here ([`took`](Self::took)), as a seat's line keeps it
-/// where sessions have seats ([`seats::Seats::leaves`]), and an end
+/// where sessions have seats ([`sessions_held::SessionsHeld::leaves`]), and an end
 /// is judged by that too ([`with_left`](Self::with_left)). A
 /// session is watched where every look that could have seen it
 /// leave read all it needed. What says a session left counts from
@@ -586,7 +586,7 @@ impl Ran {
     /// later than a session leaving at this look could say. One
     /// kept before that still stands is kept as it is, with where
     /// it started once that is marked, as a seat's is
-    /// ([`seats::Seats::leaves`]); one that stands no more, since
+    /// ([`sessions_held::SessionsHeld::leaves`]); one that stands no more, since
     /// the session ran here after it, is let go. Where the look
     /// left unread something that could say it left
     /// ([`every::Leaving::unread`]), that is kept too: the
@@ -607,11 +607,11 @@ impl Ran {
         sight.went = match (left, was) {
             (Some(left), Some(went)) => Some(Left {
                 until: went.until,
-                to: went.to.or_else(|| seats::named(left.to.as_ref())),
+                to: went.to.or_else(|| sessions_held::named(left.to.as_ref())),
             }),
             (Some(left), None) => Some(Left {
                 until: left.until.min(by(now, LEFT_WITHIN)),
-                to: seats::named(left.to.as_ref()),
+                to: sessions_held::named(left.to.as_ref()),
             }),
             (None, was) => was,
         };

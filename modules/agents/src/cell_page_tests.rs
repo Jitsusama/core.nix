@@ -1,0 +1,425 @@
+//! The cases of `cell_page.rs`, in a file of their own so the two stay
+//! short enough to read: a page as the contract writes it, what it lists
+//! at the most, those it started, what holds a stuck cell, a quest held
+//! to an id's shape, and an answer leading its drawer.
+
+use super::*;
+use crate::contract;
+
+#[test]
+fn a_cells_page_is_made_as_the_contract_writes_it() {
+    contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
+}
+
+#[test]
+fn a_page_lists_twelve_networks_and_folds_the_rest_to_their_own_place() {
+    let inputs = contract::inputs_but(|realm| {
+        for at in 0..20 {
+            let name = format!("repo.extra{at:02}");
+            realm["network"][&name] = json!({"name": name, "shape": "repo",
+                "short": name, "cells": ["TIDE01"]});
+        }
+    });
+    let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+    let under = |kind: &str| {
+        let listed = page.values().filter(|record| {
+            let row = &record["row"];
+            row["kind"] == kind && row["parent"] == "row:cell/TIDE01:networks"
+        });
+        listed.map(|record| &record["row"]).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        under("network").len(),
+        LISTED_MOST,
+        "of twenty-three networks holding it the page lists twelve"
+    );
+    let folds = under("fold");
+    assert_eq!(folds.len(), 1, "and one row stands for the rest");
+    assert_eq!(
+        (&folds[0]["name"], &folds[0]["acts"][0]["to"]),
+        (&json!("11 More"), &json!("cell/TIDE01/networks")),
+        "counting them, a step in to the place that lists them all"
+    );
+    let part = &page["row:cell/TIDE01:networks"]["row"]["side"];
+    assert_eq!(
+        part[1]["said"], "22 more",
+        "the part still counts every one"
+    );
+    let all = contract::made_of(&inputs, "cell/TIDE01/networks", &[]);
+    assert_eq!(all.len(), 23, "its place lists every network holding it");
+    assert!(
+        all.values().all(|record| {
+            let row = &record["row"];
+            row["depth"] == 0
+                && row.get("parent").is_none()
+                && row["place"] == "cell/TIDE01/networks"
+        }),
+        "each a row of that place, under nothing"
+    );
+    let few = contract::made("cell/TIDE01", &[]);
+    assert!(
+        !few.contains_key("row:cell/TIDE01:networks:rest"),
+        "a cell in three networks has no fold of them"
+    );
+    assert!(
+        contract::made("cell/TIDE01/cells", &[]).is_empty(),
+        "and no other list is a place under a cell's page"
+    );
+}
+
+/// The Cells part of TIDE01's page.
+const CELLS: &str = "row:cell/TIDE01:cells";
+
+/// The rows of those TIDE01 started on its `page`, under Cells, in
+/// their order: where each stands in it, its kind, and the address of
+/// its cell, or for the fold its name.
+fn it_started(page: &std::collections::BTreeMap<String, Value>) -> Vec<(i64, String, String)> {
+    let mut rows: Vec<(i64, String, String)> = page
+        .iter()
+        .filter(|(key, _)| key.starts_with("row:cell/TIDE01:started:"))
+        .map(|(_, record)| &record["row"])
+        .filter(|row| row["parent"] == CELLS && row["depth"] == 1)
+        .map(|row| {
+            let said = |field: &str| row.pointer(field).and_then(Value::as_str);
+            (
+                row["order"].as_i64().unwrap_or(0),
+                said("/kind").unwrap_or("").to_owned(),
+                said("/held/address")
+                    .or(said("/name"))
+                    .unwrap_or("")
+                    .to_owned(),
+            )
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[test]
+fn those_a_cell_started_are_listed_under_a_heading_of_their_own() {
+    let few = contract::made("cell/TIDE01", &[]);
+    let order = |id: &str| few[&format!("row:cell/TIDE01:{id}")]["row"]["order"].as_i64();
+    let heading = &few["row:cell/TIDE01:heading:started"]["row"];
+    assert_eq!(
+        (&heading["kind"], &heading["name"], &heading["parent"]),
+        (&json!("heading"), &json!("Started"), &json!(CELLS)),
+        "those it started stand under a heading of their own"
+    );
+    assert!(
+        order("started-by") < order("heading:started"),
+        "after who started it"
+    );
+    let listed = it_started(&few);
+    assert_eq!(
+        (listed.iter())
+            .map(|(_, kind, address)| (kind.as_str(), address.as_str()))
+            .collect::<Vec<_>>(),
+        [("cell", "NETS01"), ("cell", "REEF02")],
+        "each live cell it orchestrates a cell's row, in the one order of cells, \
+         apart from the same cell where it talks with it"
+    );
+    assert!(
+        listed
+            .iter()
+            .all(|(at, ..)| Some(*at) > order("heading:started")),
+        "under their heading"
+    );
+    let row = &few["row:cell/TIDE01:started:NETS01"]["row"];
+    assert!(
+        (row["acts"].as_array().into_iter().flatten())
+            .any(|act| act["key"] == "verb:more" && act["to"] == "cell/NETS01"),
+        "a door to that cell's page: {row}"
+    );
+    assert!(
+        contract::made("cell/REEF02", &[])
+            .keys()
+            .all(|key| !key.contains(":started:") && !key.ends_with("heading:started")),
+        "one that started none has no heading of them"
+    );
+    assert!(
+        contract::made("cell/REEF02/started", &[]).is_empty(),
+        "nor a place of them"
+    );
+}
+
+#[test]
+fn past_twelve_it_started_the_rest_fold_to_a_place_of_their_own() {
+    let inputs = contract::inputs_but(|realm| {
+        let like = realm["session"]["s-reef02"].clone();
+        for at in 0..20 {
+            let (session, address) = (format!("s-crew{at:02}"), format!("CREW{at:02}"));
+            let mut one = like.clone();
+            one["presence"]["addresses"] = json!([address]);
+            one["presence"]["session"] = json!(session);
+            realm["session"][&session] = one;
+        }
+    });
+    let many = contract::made_of(&inputs, "cell/TIDE01", &[]);
+    let listed = it_started(&many);
+    assert_eq!(
+        listed.iter().filter(|(_, kind, _)| kind == "cell").count(),
+        LISTED_MOST,
+        "of twenty-two it started the page lists twelve"
+    );
+    assert_eq!(
+        listed.first().map(|(_, _, address)| address.as_str()),
+        Some("NETS01"),
+        "the most urgent first"
+    );
+    let fold = &many["row:cell/TIDE01:started:rest"]["row"];
+    assert_eq!(
+        (&fold["kind"], &fold["name"], &fold["acts"][0]["to"]),
+        (
+            &json!("fold"),
+            &json!("10 More"),
+            &json!("cell/TIDE01/started")
+        ),
+        "and one row stands for the rest, a step in to the place that lists them all"
+    );
+    assert_eq!(
+        listed.last().map(|(_, kind, _)| kind.as_str()),
+        Some("fold"),
+        "after those listed"
+    );
+    let part = &many[CELLS]["row"]["side"];
+    assert!(
+        part.to_string().contains("started 22"),
+        "the part still counts every one: {part}"
+    );
+    let all = contract::made_of(&inputs, "cell/TIDE01/started", &[]);
+    assert_eq!(all.len(), 22, "its place lists every cell it started");
+    assert!(
+        all.iter().all(|(key, record)| {
+            let row = &record["row"];
+            key.starts_with("row:cell/TIDE01/started:cell:")
+                && row["kind"] == "cell"
+                && row["depth"] == 0
+                && row.get("parent").is_none()
+        }),
+        "each a cell's row of that place, under nothing"
+    );
+}
+
+#[test]
+fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
+    let now = contract::now_ms();
+    let until = now - 7 * 60_000;
+    let ordered = now - 3_600_000;
+    let mut inputs = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["presence"]["waits"] = json!([{"job": "j7",
+            "label": "cargo test --lib", "until": clock::text_of(until)}]);
+    });
+    inputs.carries.took(&json!({"records": [
+        {"key": "carry:s-reef02:1", "kind": "carry", "at": clock::text_of(ordered),
+         "by": "TIDE01", "session": "s-reef02", "address": "REEF02", "from": "heron",
+         "to": "tern", "why": "it needs the camera", "state": "stuck",
+         "stuck": "tern never answered"},
+        {"key": "carry:s-lamp02:1", "kind": "carry", "at": clock::text_of(ordered),
+         "by": "person", "session": "s-lamp02", "address": "LAMP02", "from": "osprey",
+         "to": "tern", "state": "refused", "refused": "tern has no room"}]}));
+    let lens = contract::made_of(&inputs, "lens/standing/stuck", &[]);
+    let row = |address: &str| {
+        let key = format!("row:lens/standing/stuck:cell:{address}");
+        lens.get(&key).map(|record| &record["row"])
+    };
+    let late = row("TIDE01").expect("one whose job is past its time is stuck");
+    assert_eq!(
+        (&late["note"], &late["side"]),
+        (
+            &json!([{"said": "past its time"}, {"as": "lasted", "at": until}]),
+            &json!([{"said": "stuck", "hue": "warning", "keep": 2},
+                {"as": "lasted", "at": until}])
+        ),
+        "its row says so and since when, in words that stand, and never the job's label"
+    );
+    assert_eq!(
+        row("REEF02").map(|row| &row["note"]),
+        Some(&json!([{"said": "carried to tern by Tide Tables \u{b7} tern never answered"}])),
+        "a carry stuck is noted as Carried's own row notes it"
+    );
+    assert_eq!(
+        row("REEF02").map(|row| &row["side"][1]),
+        Some(&json!({"as": "lasted", "at": ordered})),
+        "since it was ordered"
+    );
+    assert!(
+        row("LAMP02").is_none(),
+        "one whose carry was refused never left, and isn't stuck"
+    );
+    assert_eq!(
+        row("NETS01").map(|row| &row["note"]),
+        Some(&json!([{"said": "waits on Tide Tables's answer"}])),
+        "the node's own reason is said as it words it"
+    );
+    let page = contract::made_of(&inputs, "cell/TIDE01", &["drawer:cell:TIDE01"]);
+    assert_eq!(
+        page["row:cell/TIDE01:waiting-on"]["row"]["side"][0]["said"], "cargo test --lib",
+        "its page says which job"
+    );
+    let facts = &page["drawer:cell:TIDE01"]["drawer"]["facts"];
+    assert!(
+        (facts.as_array().into_iter().flatten())
+            .any(|fact| *fact == json!({"name": "Waiting On", "said": "cargo test --lib"})),
+        "and so does its drawer: {facts}"
+    );
+}
+
+#[test]
+fn a_quest_of_no_ids_shape_is_no_quest_on_the_page_or_its_row() {
+    let said = "QEST-1\nrm -rf ~";
+    let inputs = contract::inputs_but(|realm| {
+        for session in ["s-tide01", "s-oldc01"] {
+            realm["session"][session]["presence"]["questInfo"]["id"] = json!(said);
+        }
+    });
+    let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+    let side = |id: &str| &page[&format!("row:cell/TIDE01:{id}")]["row"]["side"];
+    assert_eq!(side("quest-id")[0]["said"], "none", "its id isn't said");
+    let quest = &page["row:cell/TIDE01:quest"]["row"];
+    assert!(
+        !quest.to_string().contains("rm -rf"),
+        "nor copied, nor stepped in to: {quest}"
+    );
+    let lens = contract::made_of(&inputs, "lens/standing/moving", &[]);
+    let row = &lens["row:lens/standing/moving:cell:TIDE01"]["row"];
+    let acts = row["acts"].as_array().expect("a cell's row has acts");
+    assert_eq!(
+        acts.last(),
+        Some(&json!({"key": "verb:copy", "copy": "TIDE01"})),
+        "Copy It copies its address, as for a cell on no quest"
+    );
+    let ended = contract::made_of(&inputs, "lens/standing/ended", &[]);
+    let row = &ended["row:lens/standing/ended:cell:OLDC01"]["row"];
+    assert_eq!(
+        row["held"]["quest"], "",
+        "and a reopening is told of no quest"
+    );
+    let whole = contract::made("lens/standing/moving", &[]);
+    assert_eq!(
+        whole["row:lens/standing/moving:cell:TIDE01"]["row"]["acts"]
+            .as_array()
+            .and_then(|acts| acts.last()),
+        Some(&json!({"key": "verb:copy", "copy": "QEST-20261203-TIDE01"})),
+        "an id of an id's shape is copied whole"
+    );
+}
+
+/// The contract's realm with the answer KELP01 gave read by him.
+fn answer_read() -> crate::inputs::Inputs {
+    contract::inputs_but(|realm| {
+        let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
+        lines
+            .as_array_mut()
+            .expect("the fixture's talk has lines")
+            .push(json!({"stage": "read", "by": "joel", "at": "2026-12-14T11:55:00.000Z"}));
+    })
+}
+
+#[test]
+fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
+    const DRAWN: &str = "drawer:cell:KELP01";
+    let drawn = |inputs: &crate::inputs::Inputs| {
+        contract::made_of(inputs, "cell/KELP01", &[DRAWN])[DRAWN]["drawer"].clone()
+    };
+    let led = |drawer: &Value| -> Vec<(Value, Value)> {
+        let facts = drawer["facts"].as_array().into_iter().flatten();
+        facts
+            .take(2)
+            .map(|fact| (fact["name"].clone(), fact["said"].clone()))
+            .collect()
+    };
+    let talk = [
+        (json!("You Asked"), json!("is the kelp bed charted?")),
+        (json!("Its Answer"), json!("Yes, to the north mark.")),
+    ];
+    let unread = drawn(&contract::inputs());
+    assert_eq!(
+        led(&unread),
+        talk,
+        "what he asked and its answer lead its facts"
+    );
+    assert_eq!(
+        unread["reads"], "talk-1797249000000",
+        "and the drawer names the talk a stay on it reads"
+    );
+    let read = drawn(&answer_read());
+    assert_eq!(led(&read), talk, "an answer he read still leads");
+    assert!(
+        read.get("reads").is_none(),
+        "and names nothing left to read: {read}"
+    );
+    let row = |inputs: &crate::inputs::Inputs| {
+        contract::made_of(inputs, "cells", &[])["row:cells:cell:KELP01"]["row"]["side"][0]["said"]
+            .clone()
+    };
+    assert_eq!(
+        (row(&contract::inputs()), row(&answer_read())),
+        (json!("answered"), json!("quiet")),
+        "its row says first that it answered, until he has read it"
+    );
+}
+
+#[test]
+fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer() {
+    const DRAWN: &str = "drawer:cell:KELP01";
+    let inputs = contract::inputs_but(|realm| {
+        let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
+        let lines = lines.as_array_mut().expect("the fixture's talk has lines");
+        lines.truncate(1);
+        lines.push(json!({"stage": "reading", "at": "2026-12-14T11:51:00.000Z"}));
+    });
+    let drawer = contract::made_of(&inputs, "cell/KELP01", &[DRAWN])[DRAWN]["drawer"].clone();
+    let led: Vec<(&Value, &Value)> = (drawer["facts"].as_array().into_iter().flatten())
+        .take(2)
+        .map(|fact| (&fact["name"], &fact["said"]))
+        .collect();
+    assert_eq!(
+        led,
+        [
+            (&json!("You Asked"), &json!("is the kelp bed charted?")),
+            (&json!("How It Went"), &json!("reading"))
+        ],
+        "what he asked leads its facts with how far it has come: {drawer}"
+    );
+    assert!(
+        drawer.get("reads").is_none(),
+        "with no answer yet there is nothing a stay reads: {drawer}"
+    );
+    let row = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
+    assert_eq!(
+        row["side"][0],
+        json!({"said": "reading", "keep": 3}),
+        "its row says the stage first, so what he said is seen to have landed"
+    );
+}
+
+#[test]
+fn a_page_keeps_its_rows_whatever_its_cell_has_to_say() {
+    let inputs = contract::inputs();
+    let now = contract::now_ms();
+    inputs.knowing(0, |known| {
+        let realm = Realm::of(&inputs, known, now);
+        let ids = |address: &str| -> Vec<String> {
+            let made = made(&realm, &[address.to_owned()]).expect("a cell's page");
+            made.rows
+                .iter()
+                .filter(|row| row["kind"] == "part" || row["kind"] == "figure")
+                .filter_map(|row| Some(row["key"].as_str()?.rsplit_once(':')?.1.to_owned()))
+                .collect()
+        };
+        assert_eq!(
+            ids("TIDE01"),
+            ids("OLDC01"),
+            "a moving cell and an ended one have the same parts and figures"
+        );
+        assert!(
+            made(&realm, &["NONE99".to_owned()]).is_none(),
+            "no page for a cell the realm doesn't hold"
+        );
+        assert!(made(&realm, &[]).is_none(), "nor for no cell");
+        assert!(
+            made(&realm, &["tide01".to_owned()]).is_none() && drawer(&realm, "tide01").is_none(),
+            "nor by another spelling of its address, which its keys wouldn't be told by"
+        );
+    });
+}

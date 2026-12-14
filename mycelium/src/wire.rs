@@ -42,6 +42,9 @@ mod started;
 pub use started::{CutTree, Started};
 mod taking;
 pub use taking::Taking;
+mod typed;
+use typed::SaidTyped;
+pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
 
@@ -1127,12 +1130,13 @@ pub struct Asked {
 /// How the hold a start's asker ran in stood as its node counted the
 /// start: `"joined": COUNT`, how many terminals were joined to it;
 /// `"unjoined_since": TIME`, since when none was, as that hold's
-/// record says both ([`crate::hold::Held`]); and `"typed"`, what the
-/// asking session said the person typed there ([`Typed`]). The first
-/// two are the node's own reading of a hold it keeps, so a session
-/// started by the ask can tell whether a terminal was on its asker
-/// when the line it is said to come of was typed. The third is the
-/// asker's word alone and proves nothing by itself.
+/// record says both ([`crate::hold::Held`]); `"typed"`, what the
+/// asking session said the person typed there ([`Typed`]); and
+/// `"behind": true`, where that session said the person is behind
+/// it. The first two are the node's own reading of a hold it keeps,
+/// so a session started by the ask can tell whether a terminal was on
+/// its asker when the line it is said to come of was typed. The last
+/// two are the asker's word alone and prove nothing by themselves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asker {
     /// How many terminals were joined to the asking hold.
@@ -1143,6 +1147,9 @@ pub struct Asker {
     /// What the asking session said the person typed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub typed: Option<Typed>,
+    /// Whether the asking session said the person is behind it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub behind: bool,
 }
 
 impl Asker {
@@ -1156,65 +1163,14 @@ impl Asker {
             joined,
             unjoined_since,
             typed,
+            behind,
         } = self;
         unjoined_since.as_ref().is_none_or(timed).then(|| Self {
             joined,
             unjoined_since,
             typed: typed.and_then(Typed::fit),
+            behind,
         })
-    }
-}
-
-/// What a session asking a start says the person typed to it, which
-/// the start comes of: `{"line": HASH, "at": MILLISECONDS, "changes":
-/// [CHANGE, ...]}`. `line` is the SHA-256 of the typed line, in 64
-/// lowercase hex digits; `at` is when it was typed; `changes` are the
-/// changes its harness read out of that line, each as it names one,
-/// which no node reads. It is that session's word alone: a node
-/// carries it beside its own reading of the asking hold ([`Asker`])
-/// and judges nothing by it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Typed {
-    /// The hash of the line typed.
-    pub line: String,
-    /// When it was typed, in milliseconds since the epoch.
-    pub at: i64,
-    /// The changes read out of it.
-    pub changes: Vec<String>,
-}
-
-impl Typed {
-    /// The most changes one names.
-    pub const CHANGES_MOST: usize = 8;
-    /// The most bytes one change is named in.
-    pub const CHANGE_MOST: usize = 512;
-
-    /// It where it could be so: a line hashed to 64 lowercase hex
-    /// digits, typed at no time before the epoch, naming one change
-    /// to [`Self::CHANGES_MOST`], each in one byte to
-    /// [`Self::CHANGE_MOST`].
-    #[must_use]
-    pub fn fit(self) -> Option<Self> {
-        let named = |change: &String| (1..=Self::CHANGE_MOST).contains(&change.len());
-        let bounded = (1..=Self::CHANGES_MOST).contains(&self.changes.len());
-        (is_a_hash(&self.line) && self.at >= 0 && bounded && self.changes.iter().all(named))
-            .then_some(self)
-    }
-
-    /// What an ask says was typed: none where it says nothing, and
-    /// none too where what it says isn't one as this build writes it
-    /// ([`Self::fit`]) or says a word of its own twice, so that costs
-    /// the ask this word alone and never the start. A key this build
-    /// doesn't know is passed over.
-    ///
-    /// # Errors
-    ///
-    /// Only where what is said is held by no read at all, as
-    /// [`Maker::or_none`] says.
-    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        Ok(said
-            .deserialize_any(OrNone::<TypedSaid>::default())?
-            .and_then(Self::fit))
     }
 }
 
@@ -1283,15 +1239,6 @@ struct SaidBy(Option<Maker>);
 impl<'de> Deserialize<'de> for SaidBy {
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
         Maker::or_none(said).map(Self)
-    }
-}
-
-/// What is said typed, read as [`Typed::or_none`] reads it.
-struct SaidTyped(Option<Typed>);
-
-impl<'de> Deserialize<'de> for SaidTyped {
-    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Typed::or_none(said).map(Self)
     }
 }
 
@@ -1393,6 +1340,7 @@ struct AskedSaid {
     joined: Vec<Option<u32>>,
     unjoined_since: Vec<Option<String>>,
     typed: Vec<Option<Typed>>,
+    behind: Vec<Option<bool>>,
 }
 
 /// Text, where a value is text.
@@ -1424,6 +1372,7 @@ impl Keys for AskedSaid {
             }
             "unjoined_since" => self.unjoined_since.push(text(value(said)?)),
             "typed" => self.typed.push(said.next_value::<SaidTyped>()?.0),
+            "behind" => self.behind.push(value(said)?.as_bool()),
             _ => drop(value(said)?),
         }
         Ok(())
@@ -1444,6 +1393,7 @@ impl Keys for AskedSaid {
                 unjoined_since,
                 // Said twice or unfit, it is none and the rest stands.
                 typed: once(self.typed),
+                behind: once(self.behind).unwrap_or(false),
             }))
         };
         Some(Asked {
@@ -1451,47 +1401,6 @@ impl Keys for AskedSaid {
             at: once(self.at)?,
             words: once(self.words)?,
             asker: asker(),
-        })
-    }
-}
-
-/// What is said typed ([`Typed::or_none`]): one where `line`, `at` and
-/// `changes` are each said once, as text, a whole number and a list
-/// of text.
-#[derive(Default)]
-struct TypedSaid {
-    line: Vec<Option<String>>,
-    at: Vec<Option<i64>>,
-    changes: Vec<Option<Vec<String>>>,
-}
-
-impl Keys for TypedSaid {
-    type Made = Typed;
-    const WHAT: &'static str = "what was typed";
-
-    fn key<'de, A: serde::de::MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        said: &mut A,
-    ) -> Result<(), A::Error> {
-        let value = said.next_value::<serde_json::Value>()?;
-        match key {
-            "line" => self.line.push(text(value)),
-            "at" => self.at.push(value.as_i64()),
-            "changes" => self.changes.push(match value {
-                serde_json::Value::Array(changes) => changes.into_iter().map(text).collect(),
-                _ => None,
-            }),
-            _ => {}
-        }
-        Ok(())
-    }
-
-    fn made(self) -> Option<Typed> {
-        Some(Typed {
-            line: once(self.line)?,
-            at: once(self.at)?,
-            changes: once(self.changes)?,
         })
     }
 }
@@ -3292,6 +3201,7 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod behind;
     mod folders;
     mod senses;
     mod watch;

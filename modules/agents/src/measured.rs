@@ -2,7 +2,10 @@
 //! take of this one, for the places of Machines, Health and Footprint:
 //! the node's `machine` records, how its watch of them stands, each
 //! held session's hold of this machine (holds.rs) and the busy share of
-//! the whole's processors over its last readings.
+//! the whole's processors over its last readings. The node's receptors,
+//! cadence's two headlines (heads.rs) and open work's count
+//! (`open_work.rs`) are held beside them, for Health's checks of them
+//! (signs.rs).
 //!
 //! The node's machines are followed by daemon-serve, asking only for
 //! the fields a row shows, so a measure that moves none of them is not
@@ -23,7 +26,9 @@ use daemon_serve::watch::{Held, Stood, follow_standing};
 use serde_json::{Value, json};
 
 use crate::clock;
+use crate::heads;
 use crate::holds::{self, Reading, Wanted};
+use crate::open_work;
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
 
@@ -87,11 +92,23 @@ pub enum Told {
     /// How that watch stands, and the wall's milliseconds it was
     /// said at.
     Stands(Stood, i64),
+    /// An answer to the node's watch of its receptors.
+    Receptors(Value),
+    /// How that watch stands.
+    ReceptorsStand(Stood),
     /// A reading of the agents' slice of this machine.
     Holds(Reading),
     /// What the slice's reader waits on, said once as it starts, so a
     /// maker that shows a hold keeps it reading.
     Reads(Arc<Wanted>),
+    /// What cadence's headlines' follower waits on, said once as it
+    /// starts, so a maker that shows Health keeps them watched.
+    Shows(Arc<Wanted>),
+    /// What that follower says: a headline, or that its watch still
+    /// stands, which is told so the places are made again.
+    Cadence(heads::Said),
+    /// Open work's count, as its file holds it.
+    OpenWork(Option<Value>),
 }
 
 /// How many tellings were heard: of the node's machines, and of all
@@ -165,6 +182,17 @@ pub struct Measured {
     /// No node carries either yet, so both stay empty but in the cases.
     pub told_holds: HashMap<String, Hold>,
     pub told_slices: HashMap<String, Hold>,
+    /// The node's `receptor` records, none until its watch of them
+    /// answers and from its going away until it answers again: what was
+    /// held as it went is no reading of now.
+    pub receptors: Option<Held>,
+    /// Cadence's headline of Spec and of Asked For, each as last served
+    /// while its watch is held, and none otherwise.
+    pub spec: Option<Value>,
+    pub asked: Option<Value>,
+    /// Open work's count, as its file holds it, none while it has none.
+    pub open_work: Option<Value>,
+    shown: Arc<Wanted>,
     shared_at: Option<Instant>,
     heard: Tellings,
     read: Option<Reading>,
@@ -191,8 +219,23 @@ impl Measured {
             // again (daemon-serve's standing), so this is since when.
             Told::Stands(Stood::Away(_), at) => self.away = Some(at),
             Told::Stands(Stood::Answers, _) => self.away = None,
+            Told::Receptors(answer) => {
+                self.receptors.get_or_insert_default().took(&answer);
+            }
+            // A watch asked again is answered with every record first,
+            // so the next answer is the whole of them.
+            Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
             Told::Holds(reading) => self.read(reading),
             Told::Reads(wanted) => self.wanted = wanted,
+            Told::Shows(shown) => self.shown = shown,
+            Told::Cadence(heads::Said::Head("spec", head)) => self.spec = head,
+            Told::Cadence(heads::Said::Head(_, head)) => self.asked = head,
+            // A watch that answers again holds nothing until its answer
+            // comes. One that still stands is counted above, which is
+            // all it is told for: the places are made again, and one
+            // that shows Health says so.
+            Told::ReceptorsStand(Stood::Answers) | Told::Cadence(heads::Said::Still) => {}
+            Told::OpenWork(count) => self.open_work = count,
         }
     }
 
@@ -263,6 +306,12 @@ impl Measured {
         self.wanted.want(Instant::now());
     }
 
+    /// A maker shows Health, so cadence's headlines are watched on for
+    /// a while.
+    pub fn shows_health(&self) {
+        self.shown.want(Instant::now());
+    }
+
     /// What the session mycelium holds under `held` takes of this
     /// machine, where its scope was read.
     #[must_use]
@@ -327,6 +376,18 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
         |stood| Told::Stands(stood, i64::try_from(clock::now_ms()).unwrap_or(i64::MAX)),
         told.clone(),
     );
+    // Told a receptor that comes, goes or stands another way, and none
+    // of what it took in, which moves at every reading: a few tellings a
+    // day, so it is followed whether or not Health is on screen.
+    let receptors = json!({"kind": "receptor", "when": ["state"]});
+    follow_standing(
+        node.to_owned(),
+        receptors,
+        Told::Receptors,
+        Told::ReceptorsStand,
+        told.clone(),
+    );
+    follow_beside(&told);
     // A file not there holds nothing: a machine without control groups
     // has no slice to read, and its holds stay unread.
     let slice = std::fs::read_to_string(OWN_CGROUP)
@@ -346,6 +407,46 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
             }
         }
     });
+}
+
+/// Follows what other programs of this machine say for Health's Spec
+/// and Asked For: cadence's headlines, on its socket among the
+/// daemons', while a place shows Health, and open work's count, in the
+/// state folder, each where systemd's own `%t` and `%S` put it for the
+/// units that write them. A folder the environment names by no whole
+/// path is no folder, so nothing is read from wherever the daemon
+/// happens to run; a machine with no runtime folder or no home has
+/// neither source, and those checks stay unread. So do they where the
+/// daemon follows no node, as this is begun beside the node's watches:
+/// a machine in no realm has no agents for Health to be of.
+fn follow_beside(told: &Sender<Told>) {
+    let folder = |named: &str| {
+        let named = std::env::var_os(named).map(PathBuf::from);
+        named.filter(|folder| folder.is_absolute())
+    };
+    if let Some(runtime) = folder("XDG_RUNTIME_DIR") {
+        let socket = runtime.join("daemons").join("cadence-spec.sock");
+        let shown = Arc::new(Wanted::default());
+        if told.send(Told::Shows(Arc::clone(&shown))).is_ok() {
+            let told = told.clone();
+            thread::spawn(move || {
+                heads::follow(&socket, &shown, |said| {
+                    told.send(Told::Cadence(said)).is_ok()
+                });
+            });
+        }
+    }
+    let state =
+        folder("XDG_STATE_HOME").or_else(|| Some(folder("HOME")?.join(".local").join("state")));
+    if let Some(state) = state {
+        let told = told.clone();
+        let followed = open_work::follow(open_work::kept_in(&state), move |count| {
+            told.send(Told::OpenWork(count)).is_ok()
+        });
+        if let Err(why) = followed {
+            eprintln!("agents: can't hear open work's count, so Asked For says none of it: {why}");
+        }
+    }
 }
 
 /// Reads the slice on a thread of its own while a place shows a hold.

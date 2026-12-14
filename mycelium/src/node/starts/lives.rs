@@ -17,7 +17,10 @@
 //! and the node names each hold on its own machine: so a link that
 //! is down starts no day, the day is what a hold gets once nothing
 //! names it, and one judgement that came up short loses no line. The
-//! node says what lives each time it judges its sessions.
+//! node says what lives each time it judges its sessions. A start
+//! that keeps a session ([`names`]) has its hold count as named
+//! while the node holds that session's presence, whichever hold
+//! the session names by then.
 //! Nothing goes in the hour after a node first says so, since each
 //! link needs a while to say what lives on its machine and a node
 //! started again knows of no naming before it: until then the book
@@ -38,6 +41,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
+
+mod names;
 
 /// How long the newest start of a hold is held past the bound after
 /// the hold was last started or named by a session.
@@ -86,6 +91,9 @@ pub(super) struct Past {
     /// Whether it let starts go for being over [`PAST_MOST`] and the
     /// file was not written again since.
     thinned: bool,
+    /// The holds the log was told of a session past the most a
+    /// start keeps, each while the book holds a start of it.
+    ninth: BTreeSet<Hold>,
 }
 
 impl Past {

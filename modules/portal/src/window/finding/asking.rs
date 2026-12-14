@@ -14,6 +14,14 @@
 //! yet said the question of, is opened by Return as any cell is:
 //! nothing waits on the node.
 //!
+//! A question he answered is his no more (`Settled`), though the
+//! node list it a moment longer, its session not having taken the
+//! answer yet: after a pick he is back on the cell he answered,
+//! and a Return that went in to the same answers would send a
+//! second pick. And Return goes in only by what the node listed
+//! since he came to a list it keeps listed: lines an earlier list
+//! was told may be of a question asked no more.
+//!
 //! Nothing floats before the node has said: a list that came up
 //! empty, or as the node last listed it, would be one he couldn't
 //! trust to be the question asked now. And nothing floats where he
@@ -29,9 +37,40 @@ use super::super::Window;
 use super::NAMED;
 use crate::cells::{self, Cell};
 use crate::finder::Lists;
-use crate::looks::{self, Kind, Look};
+use crate::looks::{self, Kind, Look, answer};
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
+
+/// How many answered questions are kept at once. One whose session
+/// never says another gives way to those answered after it.
+const MOST: usize = 32;
+
+/// What he picked an answer of from here whose session was told,
+/// each as he read it, so a question the node still lists is his
+/// no more and another its session asks is.
+#[derive(Debug, Default)]
+pub(in crate::window) struct Settled(Vec<Look>);
+
+impl Settled {
+    /// Keeps `asked` as answered.
+    pub(super) fn settles(&mut self, asked: &Look) {
+        if self.0.len() == MOST {
+            self.0.remove(0);
+        }
+        self.0.push(answer::read(asked));
+    }
+
+    /// Whether `asked` is a question he answered, as he read it.
+    fn holds(&self, asked: &Look) -> bool {
+        self.0.contains(&answer::read(asked))
+    }
+
+    /// Forgets them all: an answer went nowhere or was refused, and
+    /// nothing says which, so each is his again where it stands.
+    pub(super) fn forgets(&mut self) {
+        self.0.clear();
+    }
+}
 
 impl<Out: Write> Window<Out> {
     /// What the cell shown is called, as a note has room to say it.
@@ -60,14 +99,16 @@ impl<Out: Write> Window<Out> {
 
     /// The questions the node's `sessions` ask him that are
     /// answered from here, each named to the cell the node holds
-    /// for its session.
+    /// for its session, but those he answered already.
     fn asked_among(&self, sessions: &[Value]) -> Vec<Look> {
         let all = cells::sessions(&self.held);
         let by = |id: &str| {
             let cell = all.iter().find(|cell| cell.session == id)?;
             Some((cell.address.clone(), cell.name.clone()))
         };
-        looks::asked::among(sessions, cells::now(), by)
+        let mut asked = looks::asked::among(sessions, cells::now(), by);
+        asked.retain(|asked| !self.beheld.settled.holds(asked));
+        asked
     }
 
     /// The one of those the cell at `address` asks.
@@ -105,11 +146,11 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Goes in to the answers to what `cell` asks, where the list
-    /// is of the cells that need him and the node last said its
-    /// session asks a question answered from here; and says
-    /// whether it did.
+    /// is of the cells that need him and the node has said, since
+    /// he came to a list it keeps listed, that its session asks a
+    /// question answered from here; and says whether it did.
     pub(super) fn goes_in_to_what_it_asks(&mut self, cell: &Cell) -> bool {
-        if self.finding.lists != Lists::Needing {
+        if self.finding.lists != Lists::Needing || self.finding.stale {
             return false;
         }
         let said = self.finding.lines.as_deref().unwrap_or_default();
@@ -131,5 +172,56 @@ impl<Out: Write> Window<Out> {
             _ => self.pointed(&cells::sessions(&self.held)),
         };
         listed.into_iter().find(|look| look.key == drawn.key)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// Half past 01:02 on 14 December 2026, in seconds since 1970.
+    const NOW: i64 = 1_797_210_150;
+
+    /// What the mirror's session asks as it raises it the
+    /// `raised`th time, read at `now`.
+    fn asked(raised: u64, now: i64) -> Look {
+        let ask = json!({"choices": [{"value": "yes"}], "raised": raised});
+        let wants = json!({"kind": "question", "since": "2026-12-14T01:00:00.250Z",
+            "said": "Run it now?", "asked": "Run it now?", "ask": ask});
+        let session = json!({"key": "session:s1", "wants": wants});
+        let cell = |_: &str| Some(("MIRROR".to_owned(), "The Mirror Builds".to_owned()));
+        let mut all = looks::asked::among(&[session], now, cell);
+        all.pop().expect("it asks a question")
+    }
+
+    #[test]
+    fn a_question_answered_is_held_as_he_read_it_until_all_are_forgotten() {
+        let mut settled = Settled::default();
+        assert!(!settled.holds(&asked(1, NOW)), "held before any was");
+        settled.settles(&asked(1, NOW));
+        // However long it has stood since, it is the one he read.
+        let later = asked(1, NOW + 600);
+        assert_ne!(later.ago, asked(1, NOW).ago, "it stood no longer");
+        assert!(settled.holds(&later), "the one he answered isn't held");
+        assert!(!settled.holds(&asked(2, NOW)), "one raised again is held");
+        settled.forgets();
+        assert!(!settled.holds(&later), "held once all were forgotten");
+    }
+
+    #[test]
+    fn the_oldest_answered_gives_way_once_the_most_are_kept() {
+        let mut settled = Settled::default();
+        let most = u64::try_from(MOST).expect("a count");
+        for raised in 1..=most {
+            settled.settles(&asked(raised, NOW));
+        }
+        assert!(settled.holds(&asked(1, NOW)), "the first went too soon");
+        settled.settles(&asked(most + 1, NOW));
+        assert_eq!(settled.0.len(), MOST, "more are kept than the most");
+        assert!(!settled.holds(&asked(1, NOW)), "the oldest was kept");
+        assert!(settled.holds(&asked(2, NOW)), "the next oldest went");
+        assert!(settled.holds(&asked(most + 1, NOW)), "the newest went");
     }
 }

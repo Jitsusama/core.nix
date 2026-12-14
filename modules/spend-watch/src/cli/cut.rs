@@ -209,7 +209,7 @@ fn told_tally(config: &Config, id: &str, now: f64, within: Duration) -> Option<r
 /// The first line the watch on `socket` answers `ask` with, up to
 /// `TOLD_AT_MOST`, each read and the write given `within`.
 fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<Vec<u8>> {
-    use std::io::{Read, Write};
+    use std::io::Write;
     let mut stream = std::os::unix::net::UnixStream::connect(socket).ok()?;
     stream.set_read_timeout(Some(within)).ok()?;
     stream.set_write_timeout(Some(within)).ok()?;
@@ -219,10 +219,23 @@ fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<V
     // leaves that answer still waiting to be read, so a refusal is no
     // reason to drop it.
     let _ = stream.shutdown(std::net::Shutdown::Write);
+    first_line(&mut stream)
+}
+
+/// The first line `stream` says, up to `TOLD_AT_MOST`; none where it
+/// says more than that before a line's end, or can't be read. A read
+/// broken off said nothing, whatever broke it off, and is made again:
+/// taken for no answer, the history was read in the watch's place,
+/// slower and unsaid. The ask's whole time still bounds it.
+fn first_line(stream: &mut impl std::io::Read) -> Option<Vec<u8>> {
     let mut answer = Vec::new();
     let mut chunk = [0_u8; 8 << 10];
     loop {
-        let read = stream.read(&mut chunk).ok()?;
+        let read = match stream.read(&mut chunk) {
+            Ok(read) => read,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return None,
+        };
         if read == 0 {
             return Some(answer);
         }

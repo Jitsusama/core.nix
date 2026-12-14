@@ -43,9 +43,12 @@
 //! Two heads that each lay a row of one table of `RETRIES.md` lay
 //! them a few lines apart, and a row of a table reads the same
 //! whatever row lies near it. A sentence doesn't: the programs that
-//! pin the pages' sentences read each with every line it wraps
-//! over, so two lines of a page that no blank line parts are held
-//! as code's are. And the crate is compiled alone, so a name it
+//! pin the pages' sentences read a page with each line's end as a
+//! space, and a pin is a sentence of one paragraph, so two lines of
+//! a page that no blank line parts are held as code's are. A blank
+//! line parts two changes only where neither laid it: a head that
+//! splits a paragraph where it rewords it moved the sentence main
+//! reworded. And the crate is compiled alone, so a name it
 //! loses that a line outside the folder holds is another thing of
 //! that name.
 //!
@@ -69,6 +72,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
+use std::ops::Range;
 use std::path::Path;
 
 use super::{JUDGED, Meeting, REMADE, files, listed, shown};
@@ -234,6 +238,17 @@ struct Near {
     pairs: usize,
     /// How many pages hold such a pair.
     pages: usize,
+    /// Of each such page, the nearest two it passed over.
+    over: Vec<String>,
+}
+
+/// Two changes of one file, one the head's and one main's, and how
+/// many lines lie between them.
+type Pair<'a> = (usize, &'a lines::Change, &'a lines::Change);
+
+/// The two of `pairs` with the fewest lines between them.
+fn nearest(pairs: Vec<Pair<'_>>) -> Option<Pair<'_>> {
+    pairs.into_iter().min_by_key(|(lies, ..)| *lies)
 }
 
 /// Whether each line `change` takes out or lays is a row of a table.
@@ -241,16 +256,26 @@ fn rows(change: &lines::Change) -> bool {
     (change.out.iter().chain(&change.laid)).all(|line| line.starts_with('|'))
 }
 
-/// Whether a blank line of `page`, the merged file's lines, parts
-/// two spans of it: one from the last line of the earlier to the
-/// first of the later.
-fn parted(page: &[&str], one: (usize, usize), other: (usize, usize)) -> bool {
-    let (from, to) = if one.0 <= other.0 {
-        (one.1, other.0)
+/// The lines of the merged file that lie between two changes and
+/// that neither laid: from the one after the last the earlier lays
+/// to the one before the first the later does. A change that lays
+/// none lies between the line it took lines out after and the next,
+/// which both stood.
+fn stood(one: &lines::Change, other: &lines::Change) -> Range<usize> {
+    let (earlier, later) = if one.at <= other.at {
+        (one, other)
     } else {
-        (other.1, one.0)
+        (other, one)
     };
-    (from..=to).any(|line| {
+    let from = earlier.at + earlier.laid.len().max(1);
+    let to = later.at + usize::from(later.laid.is_empty());
+    from..to
+}
+
+/// Whether a blank line of `page`, the merged file's lines, parts
+/// two changes: one that lies between them and that neither laid.
+fn parted(page: &[&str], one: &lines::Change, other: &lines::Change) -> bool {
+    stood(one, other).any(|line| {
         line.checked_sub(1)
             .and_then(|before| page.get(before))
             .is_some_and(|text| text.trim().is_empty())
@@ -289,15 +314,16 @@ fn same<'a>(met: &Meeting, tree: Option<&'a str>) -> Result<&'a str, String> {
 /// What the second term finds in `both`: of each where a line main
 /// changed since the tree `ran` lies near one the head changed, in
 /// the merge's `tree`, the nearest two. In a page, two that are each
-/// rows of a table, or that a blank line parts, are passed over and
-/// counted: a row reads the same whatever lies near it, and no
-/// sentence a program pins wraps over a blank line.
+/// rows of a table, or that a blank line neither laid parts, are
+/// passed over, counted, and the nearest of them named: a row reads
+/// the same whatever lies near it, and no sentence a program pins
+/// wraps over a blank line.
 fn near(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<Near, String> {
     let mut found = Near::default();
     for &file in both {
         let changes = |from: &str| lines::between(&met.repo, from, tree, Some(file));
         let (heads, mains) = (changes(&met.main)?, changes(ran)?);
-        let mut pairs: Vec<(usize, &lines::Change, &lines::Change)> = heads
+        let mut pairs: Vec<Pair> = heads
             .iter()
             .flat_map(|head| {
                 mains
@@ -307,17 +333,25 @@ fn near(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<Near, Str
             .filter(|(lies, ..)| *lies <= NEAR)
             .collect();
         let page = super::page(file);
+        let mut over: Vec<Pair> = Vec::new();
         if page && !pairs.is_empty() {
             let merged = crate::said_at(&met.repo, &["show", &format!("{tree}:{file}")])?;
             let merged: Vec<&str> = merged.lines().collect();
-            let all = pairs.len();
-            pairs.retain(|(_, head, main)| {
-                !((rows(head) && rows(main)) || parted(&merged, head.covers(), main.covers()))
+            (over, pairs) = pairs.into_iter().partition(|(_, head, main)| {
+                (rows(head) && rows(main)) || parted(&merged, head, main)
             });
-            found.pairs += all - pairs.len();
-            found.pages += usize::from(pairs.len() < all);
         }
-        if let Some((lies, head, main)) = pairs.into_iter().min_by_key(|(lies, ..)| *lies) {
+        found.pairs += over.len();
+        found.pages += usize::from(!over.is_empty());
+        if let Some((_, head, main)) = nearest(over) {
+            found.over.push(format!(
+                "in {} main's {} and the head's {}",
+                plainly(file),
+                span(main.covers()),
+                span(head.covers())
+            ));
+        }
+        if let Some((lies, head, main)) = nearest(pairs) {
             found.failed.push(format!(
                 "in {} main's {} and the head's {} lie {} apart{}",
                 plainly(file),
@@ -353,9 +387,10 @@ fn second(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<(bool, 
         String::new()
     } else {
         format!(
-            ", passing over {} in {}: {PASSED_OVER}",
+            ", passing over {} in {} (the nearest {}): {PASSED_OVER}",
             counted(found.pairs, "pair"),
-            counted(found.pages, "page")
+            counted(found.pages, "page"),
+            listed(found.over.into_iter())
         )
     };
     Ok((
