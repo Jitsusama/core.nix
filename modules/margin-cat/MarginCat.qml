@@ -243,7 +243,7 @@ Scope {
             posed = "";
             strollTaken = false;
             if (next.to === "wander")
-                wandering = { cells: next.cells, way: next.way };
+                wandering = { cells: next.cells, way: next.way, across: next.across === true };
             if (next.play !== undefined)
                 playing = { kind: next.play, pause: next.pause };
             strollTo = next.play !== undefined ? "play" : next.to;

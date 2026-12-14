@@ -187,13 +187,15 @@ QtObject {
         expect("the puppy 20 to 40, and a play that never rests, none",
             [Plays.restsFor("puppy", 0), Plays.restsFor("puppy", 1), Plays.restsFor("hop", 1)],
             [20 * 60_000, 40 * 60_000, 0]);
-        const lately = chances.map(chance => Plays.scene("idle", draws(0.8, chance), "",
-            { restsIn: { yarn: 1 } }).name);
+        // A wander drawn may go next door (margin-cat.qml), a wander still.
+        const move = played => played.name === "across" ? "wander" : played.name;
+        const lately = chances.map(chance => move(Plays.scene("idle", draws(0.8, chance), "",
+            { restsIn: { yarn: 1 } })));
         expect("while it rests, its other moves, never the yarn",
             Array.from(new Set(lately)).sort(),
             ["dash", "hop", "hops", "pounce", "puppy", "string", "wander"]);
-        const bothRest = chances.map(chance => Plays.scene("idle", draws(0.8, chance), "",
-            { restsIn: { yarn: 1, puppy: 1 } }).name);
+        const bothRest = chances.map(chance => move(Plays.scene("idle", draws(0.8, chance), "",
+            { restsIn: { yarn: 1, puppy: 1 } })));
         expect("while both rest, neither",
             Array.from(new Set(bothRest)).sort(),
             ["dash", "hop", "hops", "pounce", "string", "wander"]);
