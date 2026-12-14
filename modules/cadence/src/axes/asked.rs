@@ -36,6 +36,12 @@
 //! A ledger that can't be read whole prints a headline saying so and asks
 //! cadence-spec to keep the last rows (`keep`), rather than serving most
 //! of what he asked for as gone.
+//!
+//! The headline says its judgement as data beside its words, for what
+//! judges by it and reads no words, as the agents' Health does: how many
+//! are open (`open`), how many of those have no one on them (`off`), and
+//! on an unread one that it is (`unread`), since its mark is the one a
+//! headline with asks nobody is on wears.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -155,6 +161,9 @@ fn unread_made(words: &Words) -> Value {
             "place": PLACE,
             "said": words.said("asked:head", "unread", &[]),
             "glyph": "failed",
+            // Said as data, since the mark alone reads as asks with no
+            // one on them.
+            "unread": true,
         },
     })
 }
@@ -302,7 +311,9 @@ fn made(open: &[Open], seats: &Seats<'_>, words: &Words) -> (Vec<Value>, Value) 
             &[("off", &off_count), ("count", &count)],
         )
     };
-    let mut head = json!({"key": format!("head:{PLACE}"), "place": PLACE, "said": said});
+    // The counts as numbers too, so what judges by them parses no words.
+    let mut head = json!({"key": format!("head:{PLACE}"), "place": PLACE, "said": said,
+        "open": open.len(), "off": off});
     if off > 0 {
         head["glyph"] = json!("failed");
     }

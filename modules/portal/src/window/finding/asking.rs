@@ -7,6 +7,13 @@
 //! answer tells its session that one, as a pick in the panel its
 //! session draws does (looks/asked.rs).
 //!
+//! Among the cells that need him the same answers are a level in
+//! from the cell that asks: Return on its row goes in to them, as
+//! it does to a look's choices, and `-` comes out on that cell.
+//! A cell that asks nothing to pick from, and one the node hasn't
+//! yet said the question of, is opened by Return as any cell is:
+//! nothing waits on the node.
+//!
 //! Nothing floats before the node has said: a list that came up
 //! empty, or as the node last listed it, would be one he couldn't
 //! trust to be the question asked now. And nothing floats where he
@@ -20,7 +27,7 @@ use terminal_kit::layout::cut;
 
 use super::super::Window;
 use super::NAMED;
-use crate::cells;
+use crate::cells::{self, Cell};
 use crate::finder::Lists;
 use crate::looks::{self, Kind, Look};
 use crate::modes::{Mode, Step};
@@ -63,6 +70,12 @@ impl<Out: Write> Window<Out> {
         looks::asked::among(sessions, cells::now(), by)
     }
 
+    /// The one of those the cell at `address` asks.
+    fn asked_by(&self, sessions: &[Value], address: &str) -> Option<Look> {
+        let mut asked = self.asked_among(sessions).into_iter();
+        asked.find(|look| look.address.as_deref() == Some(address))
+    }
+
     /// Floats the answers to what the cell shown asks, among what
     /// the node's `sessions` say, the choice on the row that goes
     /// to its cell; or says that it asks nothing to pick from. Where
@@ -79,12 +92,7 @@ impl<Out: Write> Window<Out> {
             }
             _ => return,
         }
-        let here = Some(self.cell.address.as_str());
-        let asked = self.asked_among(&sessions).into_iter();
-        let Some(question) = asked
-            .into_iter()
-            .find(|look| look.address.as_deref() == here)
-        else {
+        let Some(question) = self.asked_by(&sessions, &self.cell.address) else {
             let none = format!("{} asks nothing to pick from here", self.asker());
             self.modes.note = Some(vec![none]);
             return;
@@ -94,6 +102,24 @@ impl<Out: Write> Window<Out> {
         self.finding.look = Some(question);
         self.finding.lines = Some(sessions);
         self.choose(Step::First);
+    }
+
+    /// Goes in to the answers to what `cell` asks, where the list
+    /// is of the cells that need him and the node last said its
+    /// session asks a question answered from here; and says
+    /// whether it did.
+    pub(super) fn goes_in_to_what_it_asks(&mut self, cell: &Cell) -> bool {
+        if self.finding.lists != Lists::Needing {
+            return false;
+        }
+        let said = self.finding.lines.as_deref().unwrap_or_default();
+        let Some(question) = self.asked_by(said, &cell.address) else {
+            return false;
+        };
+        self.goes_in(Lists::Look, None);
+        self.finding.look = Some(question);
+        self.find();
+        true
     }
 
     /// What the node lists now under the key of `drawn`, a look or

@@ -37,6 +37,8 @@ COUNTED = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests"
 RECORD = f"{COUNTED}\n\n  1. What you type in\n{ENDS}"
 NOT_WHOLE = "it does not end as a whole record does"
 UNWRITTEN = "open-work-page: the page can't be written: "
+PART = "DRIVING OR ACTIVE AMONG THEM: "
+NO_PART = "the record's second line counts no part of its first, so none is said\n"
 LAID = "4 lines laid as a page\n"
 STANDS = "the page stands: 4 lines\n"
 KEPT_LAID = "4 lines of the last record kept laid as a page\n"
@@ -100,7 +102,7 @@ class Sent:
         items, _, stopped = self.told()
         return items, stopped
 
-    def moving(self) -> tuple[int | None, int | None]:
+    def part(self) -> tuple[int | None, int | None]:
         """Give the count a pass wrote, and how many of it are driving or active."""
         items, active, _ = self.told()
         return items, active
@@ -602,66 +604,107 @@ def a_second_line_that_counts_the_driving_or_active_among_them_is_said(sent: Sen
     # A record that writes no such line is counted as it was, and says none of them.
     sent.came(RECORD)
     assert sent.run().returncode == 0
-    assert sent.moving() == (49, None)
-    # None, one, some and all of them are each a count.
-    for among, active in (
-        ("0 items in 0 quests", 0),
-        ("1 item in 1 quest", 1),
-        ("19 items in 3 quests", 19),
-        ("49 items in 19 quests", 49),
+    assert sent.part() == (49, None)
+    # None, one, some and all of them are each a count. The wholes are ones a part read as
+    # words, or a whole of none read as no whole, would be weighed against wrongly.
+    for whole, among, active in (
+        ("49 items in 19 quests", "0 items in 0 quests", 0),
+        ("49 items in 19 quests", "1 item in 1 quest", 1),
+        ("49 items in 19 quests", "19 items in 3 quests", 19),
+        ("49 items in 19 quests", "49 items in 19 quests", 49),
+        ("100 items in 30 quests", "99 items in 9 quests", 99),
+        ("10 items in 10 quests", "9 items in 9 quests", 9),
+        ("0 items in 0 quests", "0 items in 0 quests", 0),
     ):
-        sent.came(f"{COUNTED}\nDRIVING OR ACTIVE AMONG THEM: {among}\n\n  1. A line\n{ENDS}")
-        assert sent.run().returncode == 0
-        assert sent.moving() == (49, active), f"{among!r} was not said"
-        assert f"{COUNTED}\nDRIVING OR ACTIVE AMONG THEM: {among}\n" in sent.page.read_text()
+        opens = f"OPEN WORK WITH NO LIVE OWNER: {whole}\n{PART}{among}\n"
+        sent.came(f"{opens}\n{ENDS}")
+        ran = sent.run()
+        assert (ran.returncode, ran.stdout) == (0, LAID), f"{among!r} of {whole!r} was refused"
+        assert sent.part() == (int(whole.split()[0]), active), f"{among!r} was not said"
+        assert opens in sent.page.read_text()
 
 
-def a_second_line_that_is_no_such_count_gives_none_and_keeps_the_first(sent: Sent) -> None:
+def a_second_line_that_is_no_part_of_the_first_gives_none_and_is_said(sent: Sent) -> None:
     lines = (
         "DRIVING OR ACTIVE: 19 items in 3 quests",
-        "DRIVING OR ACTIVE AMONG THEM: 19 items",
-        "DRIVING OR ACTIVE AMONG THEM: 1 9 items in 3 quests",
-        "DRIVING OR ACTIVE AMONG THEM: -19 items in 3 quests",
-        "DRIVING OR ACTIVE AMONG THEM: 19.5 items in 3 quests",
-        "DRIVING OR ACTIVE AMONG THEM: \u0661\u0669 items in 3 quests",
-        "DRIVING OR ACTIVE AMONG THEM: 1234567890 items in 3 quests",
-        "DRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests, about",
-        " DRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests",
-        # A part past its whole is no part of it.
-        "DRIVING OR ACTIVE AMONG THEM: 50 items in 19 quests",
-        "",
+        f"{PART}19 items",
+        f"{PART}1 9 items in 3 quests",
+        f"{PART}-19 items in 3 quests",
+        f"{PART}19.5 items in 3 quests",
+        f"{PART}\u0661\u0669 items in 3 quests",
+        f"{PART}19 items in 3 quests, about",
+        f" {PART}19 items in 3 quests",
+        # A part past its whole, in items or in quests, is no part of it.
+        f"{PART}50 items in 19 quests",
+        f"{PART}19 items in 20 quests",
+        # Nor is one that no count of quests could be: more of them than items, or items in none.
+        f"{PART}3 items in 4 quests",
+        f"{PART}19 items in 0 quests",
+        f"{PART}0 items in 3 quests",
     )
     for line in lines:
-        sent.came(f"{COUNTED}\n{line}\nDRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests\n{ENDS}")
-        assert sent.run().returncode == 0
-        assert sent.moving() == (49, None), f"{line!r} was said"
+        sent.came(f"{COUNTED}\n{line}\n{PART}19 items in 3 quests\n{ENDS}")
+        ran = sent.run()
+        assert (ran.returncode, ran.stdout) == (0, f"{LAID}{NO_PART}"), f"{line!r} went unsaid"
+        assert sent.part() == (49, None), f"{line!r} was said"
+    # A whole of none has no part but none.
+    sent.came(f"OPEN WORK WITH NO LIVE OWNER: 0 items in 0 quests\n{PART}1 item in 1 quest\n{ENDS}")
+    assert sent.run().stdout == f"3 lines laid as a page\n{NO_PART}"
+    assert sent.part() == (0, None)
+    # It is said each pass it stands, where the page isn't written again.
+    assert sent.run().stdout == f"the page stands: 3 lines\n{NO_PART}"
 
 
 def no_part_is_said_of_a_record_that_gives_no_count(sent: Sent) -> None:
-    among = "DRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests"
-    # A first line that is no count leaves the second unread, whatever it says.
+    among = f"{PART}19 items in 3 quests"
+    # None came, so there is no count and no part of one.
+    sent.page.parent.mkdir()
+    sent.kept.parent.mkdir()
+    assert sent.run().returncode == 0
+    assert sent.part() == (None, None)
+    # A first line that is no count leaves the second unread, whatever it says, and unsaid.
     sent.came(f"OPEN WORK: 49 items in 19 quests\n{among}\n{ENDS}")
-    assert sent.run().returncode == 0
-    assert sent.moving() == (None, None)
-    # A record that ends at its first line says that line's count and no part of it.
+    ran = sent.run()
+    assert (ran.returncode, ran.stdout) == (0, "3 lines laid as a page\n")
+    assert sent.part() == (None, None)
+    # A record that ends at its first line says that line's count and no part of it, and
+    # nothing is said of a second line it never wrote.
     sent.came(f"{COUNTED}\n{ENDS}")
-    assert sent.run().returncode == 0
-    assert sent.moving() == (49, None)
+    ran = sent.run()
+    assert (ran.returncode, ran.stdout) == (0, "2 lines laid as a page\n")
+    assert sent.part() == (49, None)
     # One turned away says neither, though the one kept and shown beside it counts both.
     sent.came(f"{COUNTED}\n{among}\n{ENDS}")
     assert sent.run().returncode == 0
-    assert sent.moving() == (49, 19)
+    assert sent.part() == (49, 19)
     sent.came(f"{COUNTED}\n{among}\n")
     assert sent.run().returncode == 1
-    assert sent.moving() == (None, None)
+    assert sent.part() == (None, None)
     # One that stopped coming says neither figure.
     sent.came(f"{COUNTED}\n{among}\n{ENDS}", at=int(time.time()) - STOPPED - 60)
     assert sent.run().returncode == 0
-    assert (sent.moving(), sent.counted()) == ((None, None), (None, True))
+    assert (sent.part(), sent.counted()) == ((None, None), (None, True))
     # One whole and in time says both again.
     sent.came(f"{COUNTED}\n{among}\n{ENDS}")
     assert sent.run().returncode == 0
-    assert sent.moving() == (49, 19)
+    assert sent.part() == (49, 19)
+
+
+def a_record_shown_with_no_word_against_it_says_its_part_as_its_count(sent: Sent) -> None:
+    whole = f"{COUNTED}\n{PART}19 items in 3 quests\n{ENDS}"
+    # One that is gone is shown as it came, so that pass says the part of the one kept.
+    sent.came(whole)
+    assert sent.run().returncode == 0
+    sent.record.unlink()
+    sent.count.write_text(json.dumps({"heartbeat": 1, "items": 7, "active": 7, "stopped": True}))
+    assert sent.run().returncode == 0
+    assert sent.part() == (49, 19)
+    # One that can't be kept is laid and fails the pass, and says both all the same.
+    sent.kept.unlink()
+    sent.kept.mkdir()
+    sent.came(whole)
+    assert sent.run().returncode == 1
+    assert sent.part() == (49, 19)
 
 
 def main() -> None:
@@ -683,8 +726,9 @@ def main() -> None:
         a_record_that_stopped_or_was_turned_away_is_not_counted,
         a_first_line_that_is_no_count_of_open_work_gives_none,
         a_second_line_that_counts_the_driving_or_active_among_them_is_said,
-        a_second_line_that_is_no_such_count_gives_none_and_keeps_the_first,
+        a_second_line_that_is_no_part_of_the_first_gives_none_and_is_said,
         no_part_is_said_of_a_record_that_gives_no_count,
+        a_record_shown_with_no_word_against_it_says_its_part_as_its_count,
         a_count_that_cant_be_written_fails_the_pass,
         a_record_that_cant_be_kept_is_laid_and_fails_the_pass,
         a_record_unkept_and_a_count_unwritten_are_both_said,

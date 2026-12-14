@@ -66,6 +66,13 @@ const GONE: i16 = libc::POLLERR | libc::POLLHUP;
 /// for, and none where the wait ran out. Linux says a pipe with no
 /// reader and a stream whose far end is gone so; a kernel that says
 /// only what is asked for, as Darwin's does, would never answer here.
+/// Nothing that may sleep comes before the ask: a case holds a wait to
+/// waiting by a thread that lets a reader go at this one's first
+/// sleep, so a lock, a write that waits or a line logged ahead of it
+/// would be taken for the wait (a council, 2026-12-14). A failure is
+/// said of the case that asked, not of this line, which every ask in
+/// the file shares.
+#[track_caller]
 fn said_unasked(to: &impl AsFd, wait_ms: i32) -> i16 {
     let mut asked = libc::pollfd {
         fd: to.as_fd().as_raw_fd(),
@@ -107,12 +114,32 @@ fn said_unasked(to: &impl AsFd, wait_ms: i32) -> i16 {
 /// says the same words of a pipe's reading end with no writer left
 /// and of a socket with an error pending, so asked of those it would
 /// say nobody reads where that isn't what it was told.
+#[track_caller]
 fn nobody_reads(to: &impl AsFd, wait_ms: i32) -> bool {
-    said_unasked(to, wait_ms) & GONE != 0
+    gone(said_unasked(to, wait_ms))
+}
+
+/// Whether the kernel's word `said` of a writing end is that nothing
+/// reads it any longer. The ask with no wait and the wait both read
+/// the word here: each read it for itself, so a case that held the
+/// first to its answer said nothing of the second (a council,
+/// 2026-12-14).
+fn gone(said: i16) -> bool {
+    said & GONE != 0
+}
+
+/// The kernel's word of what `to` writes to once nothing reads it any
+/// longer, or its word after a minute where something still does: the
+/// wait itself, apart from what a case makes of its answer.
+#[track_caller]
+fn waited_out(to: &impl AsFd) -> i16 {
+    // A minute's bound only so a reader that never goes fails the
+    // case rather than never ending it: it takes no part in a pass.
+    said_unasked(to, 60_000)
 }
 
 /// Waits until nothing reads what `to` writes to any longer
-/// ([`nobody_reads`]). A case that drops its own reader is not there
+/// ([`waited_out`], read by [`gone`]). A case that drops its own reader is not there
 /// yet: a program another case starts holds a copy of every
 /// description in this process from its fork until its exec, and a
 /// line said in between is taken, so on a machine under load a case
@@ -124,25 +151,34 @@ fn nobody_reads(to: &impl AsFd, wait_ms: i32) -> bool {
 /// wrong word (a council, 2026-12-14).
 #[track_caller]
 fn read_by_nobody(to: &impl AsFd) {
-    // A minute's bound only so a reader that never goes fails the
-    // case rather than never ending it: it takes no part in a pass.
-    let said = said_unasked(to, 60_000);
+    let said = waited_out(to);
     assert!(
-        said & GONE != 0,
+        gone(said),
         "the kernel didn't say what a case writes to was read by nobody within a minute of \
          the case letting go of its own reader, its last word of it {said:#x}: a reader is \
          still held, or the ask reads the wrong word of the kernel's"
     );
 }
 
-/// Whether the thread `id` of this process sleeps, as the kernel's
-/// page on it says: the letter after its name, `S` for one that waits
-/// on something.
-fn asleep(id: libc::pid_t) -> bool {
-    let page = std::fs::read_to_string(format!("/proc/self/task/{id}/stat"))
-        .expect("the kernel's page on a thread of this process is read");
+/// The state the kernel's page on the thread `id` of this process
+/// says it is in: the letter after its name, `S` for one that waits
+/// on something. A page that can't be read, or one of another shape,
+/// fails here with its path or its words: read as a thread awake,
+/// either left a case asking for its whole minute and then saying a
+/// reader was held (a council, 2026-12-14). A page of another
+/// numbering than this process's own, as a sandbox that binds its
+/// host's gives, names no thread here or another one: nothing here
+/// tells that apart.
+fn state_of(id: libc::pid_t) -> char {
+    let path = format!("/proc/self/task/{id}/stat");
+    let page = std::fs::read_to_string(&path).unwrap_or_else(|why| {
+        panic!("the kernel's page on a thread of this process, {path}, wasn't read: {why}")
+    });
     page.rsplit_once(')')
-        .is_some_and(|(_, after)| after.trim_start().starts_with('S'))
+        .and_then(|(_, after)| after.trim_start().chars().next())
+        .unwrap_or_else(|| {
+            panic!("the kernel's page {path} names no state after its thread's name: {page:?}")
+        })
 }
 
 /// Says a case's wait is over as it goes, however the case ends, so a
@@ -493,11 +529,18 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
     // which once this one has said it is about to wait is the wait
     // itself: a line said under the copy is taken, and one said after
     // the wait is counted. A wait that doesn't wait never sleeps, so
-    // the copy is never let go and the wait's own assert fails, each
-    // time. Told to let go before the wait began, the other thread
-    // often had, and a wait that didn't wait passed (a council,
-    // 2026-12-14). No time is in it: the other thread asks again
-    // until the kernel says so, or the case is over.
+    // the copy is never let go and the wait comes back with a reader
+    // still held, each time. Told to let go before the wait began,
+    // the other thread often had, and a wait that didn't wait passed
+    // (a council, 2026-12-14). No time is in it: the other thread
+    // asks again until the kernel says so, or the wait is over.
+    // What went wrong is said from both threads: the wait's word and
+    // whether the other ever read this one asleep, with each state
+    // it read of it: the last alone was the one after the wait, so
+    // a thread the kernel said waited by another letter read as one
+    // that ran. Left to the wait's own assert, a wait that
+    // didn't wait and a thread never read asleep were both said as a
+    // reader held or a wrong word asked (the council on that).
     let (from, to) = std::io::pipe().expect("a pipe is made");
     let copy = from.try_clone().expect("the reading end is held twice");
     let ours = to.try_clone().expect("the writing end is held twice");
@@ -507,21 +550,58 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
     let held = aside.unsaid();
     // SAFETY: the call takes nothing and answers this thread's id.
     let asker = unsafe { libc::gettid() };
-    let (waiting, over) = (AtomicBool::new(false), AtomicBool::new(false));
-    let (waiting, over) = (&waiting, &over);
-    std::thread::scope(|scope| {
-        scope.spawn(move || {
-            let parked = || waiting.load(Ordering::SeqCst) && asleep(asker);
-            while !parked() && !over.load(Ordering::SeqCst) {
+    let flags = [(); 3].map(|()| AtomicBool::new(false));
+    let [waiting, over, let_go] = &flags;
+    let (said, parked, states) = std::thread::scope(|scope| {
+        let holder = scope.spawn(move || {
+            // Said however this thread ends, so the one that waits
+            // never waits on a holder that failed.
+            let _went = Over(let_go);
+            let (mut parked, mut states) = (false, String::new());
+            while !parked && !over.load(Ordering::SeqCst) {
+                if waiting.load(Ordering::SeqCst) {
+                    let state = state_of(asker);
+                    if !states.contains(state) {
+                        states.push(state);
+                    }
+                    parked = state == 'S';
+                }
                 std::thread::yield_now();
             }
             drop(copy);
+            (parked, states)
         });
-        let _ended = Over(over);
+        let ended = Over(over);
+        // From here to the ask inside the wait nothing may sleep: the
+        // other thread takes this one's first sleep for the wait.
         waiting.store(true, Ordering::SeqCst);
-        read_by_nobody(&ours);
-        aside.say("a line");
+        let said = waited_out(&ours);
+        drop(ended);
+        // Not slept through, as joining would: a holder that read
+        // this thread asleep there said a wait that never waited had.
+        while !let_go.load(Ordering::SeqCst) {
+            std::thread::yield_now();
+        }
+        match holder.join() {
+            Ok((parked, states)) => (said, parked, states),
+            Err(why) => std::panic::resume_unwind(why),
+        }
     });
+    let seen = if parked {
+        "let its copy go once it read this thread asleep".to_owned()
+    } else if states.is_empty() {
+        "read no state of this thread before the wait was over".to_owned()
+    } else {
+        format!("never read this thread asleep, the states it read of it {states:?}")
+    };
+    assert!(
+        gone(said) && parked,
+        "the wait for a pipe's last reader came back with the kernel's word {said:#x} of \
+         it, and the thread that held a copy of the reader {seen}: a wait back while the \
+         copy was held didn't wait or was never seen to, and one back with the copy let \
+         go and a reader still said is another reader held or the wrong word asked"
+    );
+    aside.say("a line");
     assert_eq!(
         (held, aside.unsaid()),
         (0, 1),
@@ -545,7 +625,13 @@ fn a_pipe_and_a_stream_are_read_for_as_long_as_this_case_holds_a_copy_of_the_far
     // being another, and its line is read off the far end first: gone
     // with a line unread, a stream is said in error as a pipe is,
     // and an ask that read that word alone passed here (a council,
-    // 2026-12-14).
+    // 2026-12-14); it failed only the case of a line said where
+    // nobody reads any longer, whose stream nothing was written to.
+    // That each then goes by a word of its own, the pipe in error and
+    // the stream hung up alone, is asked of the kernel once the waits
+    // are over: taken on trust, a stream that went in error too left
+    // the wait's reading of the other word unrun (the council on
+    // that).
     let (from, to) = std::io::pipe().expect("a pipe is made");
     let (near, far) = UnixStream::pair().expect("a pair of sockets is made");
     let mut copies = (
@@ -574,6 +660,10 @@ fn a_pipe_and_a_stream_are_read_for_as_long_as_this_case_holds_a_copy_of_the_far
     drop(copies);
     read_by_nobody(&ours.0);
     read_by_nobody(&ours.1);
+    let words = (
+        said_unasked(&ours.0, 0) & GONE,
+        said_unasked(&ours.1, 0) & GONE,
+    );
     pipe.say("a line");
     stream.say("a line");
     assert_eq!(
@@ -581,18 +671,22 @@ fn a_pipe_and_a_stream_are_read_for_as_long_as_this_case_holds_a_copy_of_the_far
             (unread, waited),
             held,
             taken.as_str(),
+            words,
             (pipe.unsaid(), stream.unsaid())
         ),
         (
             ((false, false), (false, false)),
             (0, 0),
             "while a copy is held\n",
+            (libc::POLLERR, libc::POLLHUP),
             (1, 1)
         ),
         "whether a pipe and a stream were said to be read by nobody while a copy of each \
          far end was held, asked with no wait and with one that ran out, the lines counted \
-         unsaid to each under that copy, what the stream's far end had taken, and the \
-         lines counted unsaid to each once the copies had gone and one more was said"
+         unsaid to each under that copy, what the stream's far end had taken, which of \
+         the kernel's words for a far end gone it said of each once the copies had gone \
+         (in error for the pipe, hung up alone for the stream), and the lines counted \
+         unsaid to each then, one more having been said"
     );
 }
 

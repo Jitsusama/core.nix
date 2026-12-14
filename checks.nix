@@ -699,6 +699,7 @@ gather {
     ./modules/machine/checks.nix
     ./modules/margin-cat/checks.nix
     ./modules/meaning/checks.nix
+    ./modules/memory/checks.nix
     ./modules/memory-modules/checks.nix
     ./modules/merge-net/checks.nix
     ./modules/merge-ready/checks.nix

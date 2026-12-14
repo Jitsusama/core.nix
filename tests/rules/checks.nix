@@ -392,6 +392,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         ir-camera-pipeline =
           script "ir-camera-pipeline" ../../hardware/dell-xps-14-da14260/camera/ir-camera-pipeline.sh
             { };
+        kswapd-wakes = script "kswapd-wakes" ../../modules/memory/kswapd-wakes.sh { };
         launched = script "launched" ../../modules/open-with/launched.sh { };
         lid-held = script "lid-held" ../../modules/quickshell/lid-held.sh { };
         loader-first-in-boot-order =

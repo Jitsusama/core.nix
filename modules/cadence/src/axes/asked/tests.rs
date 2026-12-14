@@ -169,6 +169,46 @@ fn seats_come_in_his_order_then_those_not_on_it_then_the_most_open() {
     );
 }
 
+// The headline says its counts as numbers too, so what reads it for a
+// judgement, as the agents' Health does, parses no words; and an unread
+// one says that it is, where its mark alone reads as asks with no one
+// on them.
+#[test]
+fn the_headline_says_what_is_open_and_with_no_one_on_it_as_numbers() {
+    let open = open(
+        vec![
+            pain("BUSY", 1, "a"),
+            pain("BUSY", 2, "b"),
+            pain("IDLE", 3, "c"),
+            pain("", 4, "d"),
+        ],
+        &[],
+        NOON,
+    );
+    let counts = |open: &[Open], on: &[&str]| {
+        let (_, head) = shown(open, on, &[], &[]);
+        ["open", "off", "unread"].map(|count| head[count].clone())
+    };
+    assert_eq!(
+        [
+            counts(&open, &["BUSY"]),
+            counts(&open[..2], &["BUSY"]),
+            counts(&[], &[]),
+        ],
+        [
+            [json!(4), json!(2), Value::Null],
+            [json!(2), json!(0), Value::Null],
+            [json!(0), json!(0), Value::Null],
+        ],
+        "the headline didn't say what is open, and what has no one on it, as numbers"
+    );
+    assert_eq!(
+        unread_made(&words())["head"]["unread"],
+        json!(true),
+        "an unread headline didn't say that it is unread as data"
+    );
+}
+
 #[test]
 fn a_seat_says_its_quest_how_many_it_has_open_and_only_then_that_it_is_not_on_them() {
     let open = open(
@@ -514,6 +554,7 @@ fn a_ledger_with_a_line_torn_is_unread_and_keeps_the_last_rows() {
                 "place": "asked",
                 "said": "can't read what you asked for now",
                 "glyph": "failed",
+                "unread": true,
             },
         })
     );

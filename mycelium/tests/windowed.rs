@@ -3614,7 +3614,7 @@ fn a_join_whose_try_dropped_ends_once_its_holder_is_killed_and_tries_no_more() {
 // then fails with the older seat left whole. The folder goes, and
 // the seat comes to say the session the join saw.
 #[test]
-fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
+fn a_join_writes_the_session_it_saw_again_over_an_older_listing_once_it_can() {
     let home = short_home();
     ssh_that_names(home.path());
     let node = node_saying(&home.path().join("node.sock"));
@@ -3662,7 +3662,7 @@ fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
 // of its own once the window is open: the seat comes to say the
 // session listed.
 #[test]
-fn a_window_opened_before_its_node_listed_keeps_the_session_listed_over_an_older_seat() {
+fn a_window_opened_before_its_node_listed_keeps_the_session_listed_over_an_older_listing() {
     let home = short_home();
     ssh_that_names(home.path());
     let node = node_saying(&home.path().join("node.sock"));
