@@ -1,6 +1,7 @@
 //! A buffer whose session ends while he is on another: what the row
-//! under the line says of it, and what the journal is told of it
-//! and of a buffer taken off the list.
+//! under the line says of it, what the journal is told of it and
+//! of a buffer taken off the list, and how the line counts it
+//! until he has looked at it.
 
 use std::os::unix::net::UnixDatagram;
 
@@ -103,4 +104,98 @@ fn buffers_whose_sessions_end_together_are_said_by_how_many() {
     let ended = "its session ended";
     let each = [entry(2, lanes, ended), entry(3, rooms, ended)];
     assert_eq!(told(&heard), each, "each end, by its number");
+}
+
+/// The window's theme with a mark for what stopped, which the
+/// count of ended buffers wears.
+fn marked() -> Theme {
+    let marks = [
+        ("separator", "\u{b7}"),
+        ("waitsOnJoel", "W"),
+        ("stopped", "#"),
+    ];
+    Theme::of(&[], &marks)
+}
+
+/// What the line counts of ended buffers once no note stands in
+/// the counts' place, from its mark on; nothing where it counts
+/// none.
+fn counted(opened: &mut Opened) -> String {
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let rows = opened.rows();
+    let line = &rows[rows.len() - 2];
+    let count = line.split_once('#').map(|(_, count)| format!("#{count}"));
+    count.unwrap_or_default()
+}
+
+#[test]
+fn an_ended_buffer_is_counted_on_the_line_until_he_looks_at_it_or_takes_it_off() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-counted");
+    opened.window.theme = marked();
+    assert_eq!(counted(&mut opened), "", "none ended and one is counted");
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 2", "the two that ended");
+    // He asks for the rooms and is told what they were: that is
+    // his look at them.
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "# 1", "one he has looked at since");
+    // Said ended again by the node, neither is a new end.
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 1", "an old end counted anew");
+    // The lanes leave the list, and the count with them.
+    runs(&mut opened, "bd 2");
+    assert_eq!(counted(&mut opened), "", "a buffer off the list counted");
+}
+
+#[test]
+fn a_session_that_begins_again_is_counted_no_more_and_anew_at_its_next_end() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-begun-again");
+    opened.window.theme = marked();
+    let rooms = || says("ROOMS1", "Rooms Link", "quiet");
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 1", "the rooms' end");
+    // The node holds the rooms again: nothing ended that stands.
+    node_says(&mut opened, &[rooms()]);
+    assert_eq!(counted(&mut opened), "", "one that began again");
+    // Its next end he looks at, and the one after is news again.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "", "an end he has looked at");
+    node_says(&mut opened, &[rooms()]);
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 1", "an end after his look");
+}
+
+#[test]
+fn a_look_at_an_ended_buffer_is_kept_for_the_realms_next_window() {
+    let state = State::of("buffer-looked");
+    let on_the_gate = || {
+        let opens = Opens {
+            theme: marked(),
+            last: state.last("work"),
+            ..opens_on("echo ready; sleep 30", Came::Named)
+        };
+        let mut opened = window_on(opens, (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened
+    };
+    let mut opened = on_the_gate();
+    let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+    node_says(&mut opened, &[lanes, says("ROOMS1", "Rooms Link", "quiet")]);
+    buffered(&mut opened, &["NEARBY", "ROOMS1"]);
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "# 1", "one he has looked at since");
+    drop(opened);
+    // The realm's next window reads both ends where the list is
+    // kept, and which of them he has looked at beside it.
+    let mut next = on_the_gate();
+    node_says(&mut next, &[]);
+    assert_eq!(counted(&mut next), "# 1", "a look the next window lost");
 }
