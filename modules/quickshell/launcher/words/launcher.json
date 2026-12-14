@@ -16,7 +16,7 @@
         "agents:budgets",
         "agents:spec"
       ],
-      "ask": "which session?",
+      "ask": "which cell?",
       "empty": "No sessions running.",
       "none": "none running",
       "said": {
