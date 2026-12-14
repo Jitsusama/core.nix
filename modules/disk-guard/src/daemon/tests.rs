@@ -305,6 +305,8 @@ fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
             backing: None,
             reach: None,
             measured_since,
+            seen: None,
+            unmeasured: super::outage::Outage::default(),
         };
         (1..)
             .zip([("/", measured[0]), ("/other", measured[1])].map(disk))

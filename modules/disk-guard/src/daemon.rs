@@ -25,6 +25,7 @@ mod steps;
 mod survey_says;
 mod surveying;
 mod swapping;
+mod unmeasured;
 mod who_writes;
 mod wont_run;
 
@@ -88,6 +89,12 @@ struct Watched {
     /// what that pass's own measures found is the newer. A step that
     /// can't measure it after one that did takes this back from none.
     measured_since: bool,
+    /// The space a step last measured it with, kept from the step whose
+    /// measure fails: until one measures again the status says the disk
+    /// as last seen, and not nothing of it.
+    seen: Option<Space>,
+    /// Its measure as one that fails, for as long as it does.
+    unmeasured: outage::Outage,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -257,6 +257,8 @@ impl Guard {
                     backing: crate::pool::backed_by(path),
                     reach: None,
                     measured_since: false,
+                    seen: None,
+                    unmeasured: super::outage::Outage::default(),
                 }
             });
             seen.insert(device, watched);

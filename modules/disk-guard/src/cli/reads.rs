@@ -262,6 +262,18 @@ fn disk_facts(status: &Value, now: f64) -> Vec<(String, String)> {
             // Writing to a String can't fail.
             _ = write!(said, "{}{next} in {}", layout::ITEMS, span(forecast));
         }
+        // The band and the room above are then as a step last measured
+        // them, which a row that said neither would pass off as now.
+        if let Some(unmeasured) = filesystem.get("unmeasured") {
+            let lasted = unmeasured["since"].as_f64().map(|since| span(now - since));
+            _ = write!(
+                said,
+                "{}unmeasured for {} ({})",
+                layout::ITEMS,
+                lasted.as_deref().unwrap_or("a time unsaid"),
+                unmeasured["why"].as_str().unwrap_or("?")
+            );
+        }
         disks.push((filesystem["path"].as_str().unwrap_or("?").to_owned(), said));
     }
     for disk in status["disks"].as_array().into_iter().flatten() {

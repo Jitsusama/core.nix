@@ -3878,6 +3878,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         filesystems: vec![FilesystemStatus {
             waiting: false,
             held: false,
+            unmeasured: None,
             path: disk.clone(),
             band: Band::Filling,
             free: 200,
@@ -3988,6 +3989,7 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
     let disk = |forecast: Option<f64>, fill: f64, full_in: f64, says: &str| FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4339,6 +4341,7 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
     let mut status = FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Filling,
         free: 200,
@@ -4424,6 +4427,7 @@ fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
     let mut status = FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Filling,
         free: 200,
@@ -4487,6 +4491,7 @@ fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
     let mut status = FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4556,6 +4561,7 @@ fn a_fresh_measures_machine_sentence_says_what_its_own_does() {
     let mut status = FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4601,6 +4607,7 @@ fn a_status_tells_the_time_to_nixs_floor_and_otherwise_to_full() {
     let mut status = FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
