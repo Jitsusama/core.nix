@@ -85,20 +85,37 @@ function folderPass(PKG: string): void {
 		return git(on.checkout, "rev-parse", "origin/main");
 	}
 
+	/** Where main keeps its list of what its gate judges by main's own copy. */
+	const LIST = "scripts/judged-by-main.txt";
+
+	/** Such a list on main, naming the package's scripts, as `packaged` takes it. */
+	const LISTED = {
+		[LIST]: `# What main's gate judges by its own copy.\n\n  ${PKG}/scripts/**\n`,
+	};
+
 	/**
-	 * A head that changes the package's lib/apart.ts, cut on a commit
-	 * of the branch `under` that changes its lib/loaded.ts, and that
-	 * commit.
+	 * A head that changes `file`, the package's lib/apart.ts unless a
+	 * case names another from the repository's top, cut on a commit of
+	 * the branch `under` that changes the package's lib/loaded.ts, or
+	 * what a case names of the package instead, and that commit.
 	 */
 	async function cutOnAnother(
 		on: Machine,
+		landing: Record<string, string> = {
+			"lib/loaded.ts": "export const loaded = 2;\n",
+		},
+		file = `${PKG}/lib/apart.ts`,
 	): Promise<{ under: string; sha: string }> {
-		const under = await committed(on, "under", {
-			[`${PKG}/lib/loaded.ts`]: "export const loaded = 2;\n",
-		});
+		const under = await committed(
+			on,
+			"under",
+			Object.fromEntries(
+				Object.entries(landing).map(([name, text]) => [`${PKG}/${name}`, text]),
+			),
+		);
 		await git(on.checkout, "checkout", "-q", "-B", "work", under);
-		writeFileSync(join(on.checkout, PKG, "lib/apart.ts"), "the head's\n");
-		await git(on.checkout, "add", `${PKG}/lib/apart.ts`);
+		writeFileSync(join(on.checkout, file), "the head's\n");
+		await git(on.checkout, "add", file);
 		await git(on.checkout, "commit", "-q", "-m", "work, on another");
 		return { under, sha: await git(on.checkout, "rev-parse", "HEAD") };
 	}
@@ -180,7 +197,7 @@ function folderPass(PKG: string): void {
 	// gate over the whole suite and was left no pass.
 	it("writes the pass against the main the whole gate began on, where origin's main has since moved the package only to what the head holds", async () => {
 		const on = await machine();
-		const first = await packaged(on);
+		const first = await packaged(on, LISTED);
 		const { under, sha } = await cutOnAnother(on);
 		const out = join(folder(made, "out"), "pass");
 		const gates = gatesReading(PKG);
@@ -206,7 +223,7 @@ function folderPass(PKG: string): void {
 		// judged the head's own change and owed no run of test:host. The
 		// line says both, so the pass claims no more than each gate did.
 		const after = new RegExp(
-			`^the folder ${PKG}, judged as ${before.head} against ${before.main} as the whole gate began, and as ([0-9a-f]{40}) against ([0-9a-f]{40}) by each gate that began after origin's main moved to ${main}$`,
+			`^the folder ${PKG}, judged as ${before.head} against ${before.main} as the whole gate began, and as ([0-9a-f]{40}) against ([0-9a-f]{40}) by the last gate, which began after origin's main moved to ${main}$`,
 		).exec(log[1] ?? "");
 		expect(after, `the folder's commits each gate judged: ${log[1]}`).not.toBe(
 			null,
@@ -225,7 +242,7 @@ function folderPass(PKG: string): void {
 			`host-gate: ${sha} (the folder ${PKG} as ${after?.[1]}) touches nothing pi hosts run, so test:host isn't needed`,
 		);
 		expect(answered.said).toContain(
-			`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, and only to what ${sha} holds there, so its pass is against the main the whole gate began on. The repository's own gate lets it stand where origin's main has moved nothing the gate judges by since then.`,
+			`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, and only to what ${sha} holds there, so its pass is against the main the whole gate began on.\nhost-gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began.\n`,
 		);
 		expect(answered.said).toContain(
 			`host-gate: the pass for ${sha} against ${first} is written in ${out}`,
@@ -246,7 +263,7 @@ function folderPass(PKG: string): void {
 		"ends 1, writing none, where main moved the package to what the head holds and the gate is handed %s",
 		async (_, handed) => {
 			const on = await machine();
-			const first = await packaged(on);
+			const first = await packaged(on, LISTED);
 			const { under, sha } = await cutOnAnother(on);
 			const out = join(folder(made, "out"), "pass");
 			const gates = gatesReading(PKG);
@@ -278,7 +295,7 @@ function folderPass(PKG: string): void {
 		"ends 1, writing none, where main moved the package to what the head holds and the check %s",
 		async (_, held) => {
 			const on = await machine();
-			const first = await packaged(on);
+			const first = await packaged(on, LISTED);
 			const { under, sha } = await cutOnAnother(on);
 			const out = join(folder(made, "out"), "pass");
 			const gates = gatesReading(PKG);
@@ -297,11 +314,79 @@ function folderPass(PKG: string): void {
 		},
 	);
 
+	// The repository's own gate lets no pass made early stand where main
+	// has moved what its gate judges by, or keeps no list that says, so
+	// a pass written there is one it is sure to refuse.
+	it.each([
+		[
+			"moved a file its list of what its gate judges by names",
+			LISTED[LIST],
+			{ "scripts/other.sh": "echo other\n" },
+		],
+		[
+			"moved its list of what its gate judges by, and nothing the list names",
+			`${PKG}/lists/**\n`,
+			{ [LIST]: `# Said anew.\n${PKG}/lists/**\n` },
+		],
+		["keeps no list of what its gate judges by", undefined, undefined],
+		[
+			"keeps a list of what its gate judges by that names no path",
+			"# Nothing is judged by main's own copy.\n",
+			undefined,
+		],
+	])(
+		"ends 1, writing none, where main moved the package to what the head holds and %s",
+		async (_, list, landing) => {
+			const on = await machine();
+			const first = await packaged(
+				on,
+				list === undefined ? {} : { [LIST]: list },
+			);
+			const { under, sha } = await cutOnAnother(on, landing);
+			const out = join(folder(made, "out"), "pass");
+			const gates = gatesReading(PKG);
+			const before = await began(on, gates.lent, sha);
+			await mainTakes(on, under);
+
+			const answered = await answer(on, gates.host, sha, undefined, {
+				HARNESS_GATE_OUT: out,
+				HARNESS_GATE_WHOLE: `${sha} ${before} ${first}`,
+				HARNESS_GATE_HELD: "nothing",
+			});
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(answered.said).toContain(refusal(sha, before));
+			expect(existsSync(out), "a folder made for the pass").toBe(false);
+		},
+	);
+
+	// Such a head isn't under main, yet its package is main's own once
+	// what lay under it lands: the last gate judged nothing.
+	it("ends 1, writing none, where what lay under the head landed and the head's own commits change nothing of the package", async () => {
+		const on = await machine();
+		const first = await packaged(on, LISTED);
+		const { under, sha } = await cutOnAnother(on, undefined, "NOTES.md");
+		const out = join(folder(made, "out"), "pass");
+		const gates = gatesReading(PKG);
+		const before = await began(on, gates.lent, sha);
+		await mainTakes(on, under);
+
+		const answered = await answer(on, gates.host, sha, undefined, {
+			HARNESS_GATE_OUT: out,
+			HARNESS_GATE_WHOLE: `${sha} ${before} ${first}`,
+			HARNESS_GATE_HELD: "nothing",
+		});
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(refusal(sha, before));
+		expect(existsSync(out), "a folder made for the pass").toBe(false);
+	});
+
 	// The gates after such a landing judge a head that changes nothing,
 	// so none of them ran what a pass of the whole gate says was run.
 	it("ends 1, writing none, where the head itself landed on origin's main after the whole gate began", async () => {
 		const on = await machine();
-		const first = await packaged(on);
+		const first = await packaged(on, LISTED);
 		const sha = await moved(on, `${PKG}/lib/apart.ts`);
 		const out = join(folder(made, "out"), "pass");
 		const gates = gatesReading(PKG);
@@ -324,7 +409,7 @@ function folderPass(PKG: string): void {
 	// no one tree met every gate.
 	it("ends 1, writing none, where origin's main took back, after the whole gate began, a change of its own the head never held", async () => {
 		const on = await machine();
-		await packaged(on);
+		await packaged(on, LISTED);
 		const sha = await moved(on, `${PKG}/lib/apart.ts`);
 		const ahead = await mainMoves(on, `${PKG}/lib/loaded.ts`);
 		const out = join(folder(made, "out"), "pass");
@@ -347,7 +432,7 @@ function folderPass(PKG: string): void {
 	// folder there now is the folder where the head leaves it.
 	it("ends 1, writing none, where origin's main no longer holds the main the whole gate began on", async () => {
 		const on = await machine();
-		const first = await packaged(on);
+		const first = await packaged(on, LISTED);
 		const beganOn = await mainMoves(on, `${PKG}/lib/apart.ts`);
 		const sha = await moved(on, `${PKG}/lib/other.ts`);
 		const out = join(folder(made, "out"), "pass");

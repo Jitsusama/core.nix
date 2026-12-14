@@ -73,6 +73,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			...judgedOnMain(),
 			"scripts/lent-check-run.sh": CHECK,
 			"scripts/pi-host.ts": "export const host = 1;\n",
+			"scripts/judged-by-main.txt": `${PKG}/scripts/**\n`,
 		};
 		await git(on.checkout, "checkout", "-q", "-B", "main", "origin/main");
 		for (const [file, text] of Object.entries(files)) {
@@ -422,7 +423,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			expect(log[0]).toBe(`head ${sha} base ${main} tip none`);
 			expect(log[1], "the folder's commits each gate judged").toMatch(
 				new RegExp(
-					`^the folder ${PKG}, judged as [0-9a-f]{40} against [0-9a-f]{40} as the whole gate began, and as [0-9a-f]{40} against [0-9a-f]{40} by each gate that began after origin's main moved to ${under}$`,
+					`^the folder ${PKG}, judged as [0-9a-f]{40} against [0-9a-f]{40} as the whole gate began, and as [0-9a-f]{40} against [0-9a-f]{40} by the last gate, which began after origin's main moved to ${under}$`,
 				),
 			);
 			expect(log.slice(2), "how the log ends").toEqual([
