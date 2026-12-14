@@ -373,8 +373,9 @@ reader.
 - `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
   asked by a session with no node socket, as on a room, of the worker
   socket its node named to it, each as a node's own socket is asked
-  it; and a hold refused them told why in its node's words, a list
-  refused at its hello among them
+  it; a hold refused them told why in its node's words, a list
+  refused at its hello among them; and the call a session refused a
+  quest is told reads its open view, run as it is lettered
 - `from_before.rs`: each command that asks a worker socket run where
   that socket's node was started before the ask, a worker machine's
   process with no node's socket in its reach: what a cell senses, a

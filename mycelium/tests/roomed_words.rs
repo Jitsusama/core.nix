@@ -2,7 +2,8 @@
 //! as its own process with no node's socket to open: `mycelium
 //! messages`, `unanswered` and `forage` asked of the worker socket its
 //! node named to it, and what a hold that reads no other seat's words
-//! is told in their place.
+//! is told in their place; and the call a session refused a quest is
+//! told works, run from there as it is lettered.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -27,10 +28,26 @@ const WHY: &str = "5e551011 runs in the strict fence, so it reads its own machin
                    started this session, or to the person where none did; what comes back is \
                    theirs to decide";
 
+/// A quest's open view, as the stand-in's node answers it.
+const OPENED: &str = "{\"Ok\":{\"Hypha\":{\"record\":{\"id\":\"QEST-20261208-OTHER1\",\
+                      \"title\":\"Other work\"},\"document\":{\"Open\":{\"summary\":\
+                      \"what it leaves open\"}}}}}";
+
+/// How the machine a worker hangs from ends what it tells a session
+/// it reads no quest as it would at home, of this quest: as
+/// `src/link/hyphae/reach.rs` says it and a case of
+/// `src/link/tests/read_as_here.rs` holds it to, letter for letter.
+const ANY_CELL: &str = "A quest's open view is answered to any cell: `mycelium hyphae show \
+                        QEST-20261208-OTHER1 --open`";
+
 /// What the stand-in's node answers `line` where its hold reads the
-/// realm: the latest messages, or by the daemon interface its hello
-/// and a list of what waits or of its cells' forages.
+/// realm: the latest messages, a quest's open view, or by the daemon
+/// interface its hello and a list of what waits or of its cells'
+/// forages.
 fn answer(line: &str) -> String {
+    if line.starts_with(r#"{"Hyphae":"#) {
+        return OPENED.to_owned();
+    }
     if line.starts_with(r#"{"Messages":"#) {
         return format!(r#"{{"Ok":{{"Messages":[{SENT}]}}}}"#);
     }
@@ -168,4 +185,48 @@ fn a_hold_refused_the_words_is_told_why_in_its_nodes_words() {
             "and nothing of a node that left or wants updating: {said}"
         );
     }
+}
+
+// A refusal that names a call is held to it: the call this one ends
+// on is run as it is lettered, from where it is said, a session on a
+// worker machine told its worker socket and the realm it is held in,
+// and is answered the quest's open view over the one connection that
+// asks that socket anything, which it opens with the view's ask.
+#[test]
+fn the_call_a_session_refused_a_quest_is_told_reads_its_open_view_as_lettered() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (socket, asked) = worker(dir.path(), true);
+    let ticked: Vec<&str> = ANY_CELL.split('`').collect();
+    let [_, call, ""] = ticked.as_slice() else {
+        panic!("one call between backticks, which the words end on: {ANY_CELL}");
+    };
+    let mut words = call.split(' ');
+    assert_eq!(words.next(), Some("mycelium"), "a call of the command");
+    let ran = std::process::Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(words)
+        .env("MYCELIUM_REALM", "work")
+        .env("MYCELIUM_WORKER_SOCKET", &socket)
+        .env("HOME", dir.path())
+        .env("XDG_RUNTIME_DIR", dir.path())
+        .env("XDG_STATE_HOME", dir.path())
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("mycelium runs");
+    let printed = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        ran.status.success()
+            && printed.contains("QEST-20261208-OTHER1  Other work")
+            && printed.contains("summary: what it leaves open"),
+        "the call runs as lettered and prints the quest's open view: {ran:?}"
+    );
+    let first = std::mem::take(&mut *asked.lock().expect("what was asked"));
+    let [ask] = first.as_slice() else {
+        panic!("one connection asks the worker socket anything: {first:?}");
+    };
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(ask).expect("an ask in JSON"),
+        serde_json::json!({"Hyphae": {"quest": "QEST-20261208-OTHER1", "document": "open"}}),
+        "which opens with the ask for that quest's open view"
+    );
 }
