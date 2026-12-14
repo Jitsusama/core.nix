@@ -40,6 +40,7 @@ import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
 import {
 	hiddenToProbe,
 	hiddenUnread,
+	rowsRead,
 } from "../../../../lib/internal/fence/fence-preflight-checks.ts";
 import { fenceRunText } from "../../../../lib/internal/fence/fence-run.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
@@ -463,6 +464,20 @@ describe("what the pre-flight probes under a home", () => {
 			),
 			"a machine naming none probes neither",
 		).toEqual([]);
+	});
+
+	// What the check's pass says of the machine's rows: a row probed by
+	// nothing is named, so one that names the wrong place shows.
+	it("tells how many rows a machine named, their file and which hold nothing to probe", () => {
+		const machine = {
+			places: [
+				{ home: ".local/state/tideline/" },
+				{ home: ".local/state/kestrel/" },
+			],
+			from,
+		};
+
+		expect(rowsRead(machine, home)).toEqual({ rows: 2, from, nothing: [2] });
 	});
 });
 

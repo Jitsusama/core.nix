@@ -2,7 +2,9 @@
  * A machine's rows held against the disk each time they are read: a
  * row whose place is a link is refused, whatever the link leads to,
  * and so is one the disk spells otherwise than the row does. A link
- * laid on the way to the config while it was read is judged too. The
+ * laid on the way to the config while it was read is judged too. A
+ * row whose place holds nothing is refused nothing and told by its
+ * number, since a row naming the wrong place looks the same. The
  * rows' reading itself is fence-hidden.test.ts's.
  */
 
@@ -15,6 +17,10 @@ import {
 	type MachineAsk,
 	machineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
+import {
+	foundSaid,
+	rowsWithNothing,
+} from "../../../../lib/internal/fence/fence-hidden-rows.ts";
 
 // A Mac's volume opens a name in another case, or folded otherwise, as
 // the folder it names, and its profile's rule is laid at the row's
@@ -337,5 +343,79 @@ describe("a machine's rows held against the disk", () => {
 			places: [TOOL],
 			from: configOf(home),
 		});
+	});
+});
+
+// A row whose place isn't there, or holds nothing, is laid as any
+// other and nothing probes it, and a folder row's place is made before
+// a fence, so a slip in a row's name stands as an empty folder and
+// reads as whole. Its number is what tells the person who wrote it.
+describe("a machine's rows whose places hold nothing", () => {
+	let home: string;
+
+	beforeEach(() => {
+		home = fs.mkdtempSync(join(tmpdir(), "fence-rows-found-"));
+		fs.mkdirSync(join(home, ".local/state/tideline/skiff"), {
+			recursive: true,
+		});
+		fs.mkdirSync(join(home, ".local/state/kestrel"));
+		fs.mkdirSync(join(home, ".local/state/shoal"));
+		fs.writeFileSync(join(home, ".local/state/shoal/token"), "t");
+	});
+
+	afterEach(() => {
+		fs.rmSync(home, { recursive: true, force: true });
+	});
+
+	it("are told by their numbers: a folder that holds nothing, one that isn't there and a file that isn't", () => {
+		expect(
+			rowsWithNothing(
+				[
+					{ home: ".local/state/tideline/" },
+					{ home: ".local/state/kestrel/" },
+					{ home: ".local/state/shoal/token" },
+					{ home: ".local/state/osprey/" },
+					{ home: ".local/state/shoal/login" },
+				],
+				home,
+			),
+		).toEqual([2, 4, 5]);
+	});
+
+	it("are none where each row's place holds something, and where no row is named", () => {
+		expect({
+			each: rowsWithNothing(
+				[
+					{ home: ".local/state/tideline/" },
+					{ home: ".local/state/shoal/token" },
+				],
+				home,
+			),
+			unnamed: rowsWithNothing([], home),
+		}).toEqual({ each: [], unnamed: [] });
+	});
+
+	it.each([
+		["nothing of a machine that names no row", 0, [], ""],
+		[
+			"that each found its place, where each did",
+			3,
+			[],
+			", each naming a place that holds something",
+		],
+		[
+			"the one row whose place holds nothing, and what to check",
+			3,
+			[2],
+			"; row 2 names a place that holds nothing yet, as a row naming the wrong place would: where it should hold something, check the row against a listing of the folder above it",
+		],
+		[
+			"each row whose place holds nothing, and what to check",
+			3,
+			[1, 3],
+			"; rows 1, 3 name places that hold nothing yet, as a row naming the wrong place would: where one should hold something, check its row against a listing of the folder above it",
+		],
+	])("are said after the count of rows read: %s", (_what, rows, nothing, said) => {
+		expect(foundSaid(rows, nothing)).toBe(said);
 	});
 });
