@@ -542,9 +542,12 @@ On a cell's page as the daemon makes it today:
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
-  `started_by` names, the book of its machine's node; else "you" where the record's
-  `asked_by`, that node's own reading of who asked, is `"person"`;
-  else the cell its presence says orchestrates it. An address counts
+  `started_by` names, the book of its machine's node; else who the record's
+  `asked_by` says, that node's own reading of who asked: "you" where
+  it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
+  else the cell its presence says orchestrates it. The node says
+  `asked_by` of a hold's booked start only, so a cell brought back
+  or carried says none from then on and falls to its orchestrator. An address counts
   only where it has an address's shape and is not the cell's own, and
   one no cell goes by is said in capitals. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
@@ -565,8 +568,9 @@ On a cell's page as the daemon makes it today:
   of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
   "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
   every one as each list is bound and has no headline.
-- Machine names its machine and steps in to it; what the machine says
-  beside it comes with the place Machines.
+- Machine names its machine at its right, as every part says its value,
+  and steps in to it; it has no note, which is drawn on the chosen row
+  alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
@@ -672,9 +676,10 @@ daemon's and its record as `held.closed`, which the shell reopens it
 from.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
-and for a repository's network `repository` too: the key Code keys
-that repository's row by (`github:owner/name`), so a row of Code finds
-how its cells stand without a rule of its own. It is read from the
+and for a repository's network `repository` too: the key its cells'
+trees say (`github:owner/name`), which for GitHub as it is commonly
+cloned is the key Code keys that repository's row by, so a row of Code
+finds how its cells stand without a rule of its own. It is read from the
 trees the network's cells work in, the one key they name whose name the
 mesh spells as the network is named. Where no cell of it holds a tree
 of the repository, or two repositories spelled alike both have trees
@@ -684,7 +689,18 @@ agree on: where a fork and its upstream share a name and only one has a
 tree in view, the row says that one's key though cells of both stand in
 the network, and it comes and goes with the cells that hold trees. It
 is a cell's own word, to be matched against Code's keys and never built
-from, and a repository with no remote has none Code would know.
+from. The harness and Code key by two rules. They give one key where
+the repository's `origin` names a host written in lower case with no
+`www.` and no port that is not `gitlab.com`: `github.com` as it is
+commonly cloned, or a plain host of one's own. They part where the
+host is `gitlab.com`, which Code says `gitlab`; where it is written
+with capitals, `www.` or a port, which Code drops and the harness
+keeps; where there is no `origin`, since Code then keys by the first
+remote and the harness by none; and where there is no remote, or it is
+a path on the machine, which Code says `local:` and the folder from
+home and the harness otherwise, `local:` and the folder's name where
+there is none. A key the rules part on is served all the same and
+matches no row of Code's.
 
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape
@@ -724,6 +740,16 @@ many it holds. A machine's note says what it is and how many cells it
 holds; its side says what it is short of first, then how busy its
 processors are, with a bar that warns from 95%. One out of reach is
 muted and says since when, as a time.
+
+The `held` of a machine's row here, and in a fold of this place, is the
+`name` the node calls it by, whether it is `here`, `cells`, how many
+living cells it holds as a number, and for one out of reach its
+`state`. The count is there so a door to this machine's cells elsewhere
+in the launcher is drawn only where it is above none, with no row's
+words read. A row of kind `machine` in another place (a cell's page)
+says no `cells`, and so does a daemon from before the count: none said
+is not known, never no cells, and a realm whose rows hold no machine
+that is `here` has not said which this one is.
 
 `head:machines` says how many machines hold cells and the busy share of
 the reached machines' processors, which is "…" with no bar while one of

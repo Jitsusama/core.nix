@@ -7,6 +7,7 @@ use serde_json::json;
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
+use super::http;
 use super::kept::{self, Pairing};
 use super::pairing::{self, Missed};
 use super::{ANSWERED, address, mac, missed, said, unopened, unopened_for, verifying, word_for};
@@ -161,15 +162,12 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
         // The next ask finds out: one that forgot refuses verify's proof,
         // which forgets it here; one that didn't is asked again. An
         // answer that came but can't be read may follow a forgetting as
-        // well as not, so it's asked again too.
-        Unverified::Removing(Missed::Unreached(error))
-            if error.kind() == io::ErrorKind::InvalidData =>
-        {
-            (
-                "was asked to forget this machine, but its answer can't be read",
-                again,
-            )
-        }
+        // well as not, so it's asked again too. A frame the session
+        // refused isn't that answer, so it's lost.
+        Unverified::Removing(Missed::Unreached(error)) if http::is_unlike(error) => (
+            "was asked to forget this machine, but its answer can't be read",
+            again,
+        ),
         Unverified::Removing(Missed::Unreached(_)) => (
             "was asked to forget this machine, but its answer was lost",
             again,
@@ -253,12 +251,28 @@ impl Unverified {
             .because(
                 "HomeKit gives that error when pairing anew, so it says no more of forgetting",
             ),
-            // A sealed answer that opened yet isn't HTTP is the proven
-            // accessory's, not a break, so it's said as unreadable.
+            // A sealed answer that opened yet won't read as HTTP, or as
+            // HTTP net holds, is the proven accessory's, not a break, so
+            // it's said as unreadable.
+            Unverified::Removing(Missed::Unreached(error)) if http::is_unlike(&error) => {
+                Failure::new(
+                    Exit::TryAgain,
+                    format!("{name} answered with what net can't read as HTTP"),
+                )
+                .because(error.to_string())
+            }
+            // A frame the session refused, its tag failed or its length
+            // past HAP's, proved nothing, so its loss names no sender:
+            // only the session's refusals carry this kind here, HTTP's own
+            // being caught above.
             Unverified::Removing(Missed::Unreached(error))
                 if error.kind() == io::ErrorKind::InvalidData =>
             {
-                Failure::new(Exit::TryAgain, error.to_string())
+                Failure::new(
+                    Exit::TryAgain,
+                    format!("the session with {name} lost an answer"),
+                )
+                .because(error.to_string())
             }
             Unverified::Missed(why) | Unverified::Removing(why) => missed(name, why),
         }

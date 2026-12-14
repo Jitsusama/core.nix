@@ -124,7 +124,7 @@ impl Guard {
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
-            unfrozen_looked: None,
+            left_behind: super::runaways::LeftBehind::default(),
             scopes_due: Some((f64::NEG_INFINITY, 0.0)),
             scopes_refused: None,
             unread: (0, None),

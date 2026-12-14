@@ -29,6 +29,7 @@ that day, in the look he took for Code (the web-design skill's
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
 | `follow.ts`    | the view that follows the keys, and what a glide owes them  |
+| `seeing.ts`    | the view the map is seen in: hands, glide, follow, as drawn |
 | `held.ts`      | what holds a cell: the keys once they take one, the pointer |
 | `network.ts`   | the one network the map is opened on: its record, its cells |
 | `keymap.ts`    | which key does what, on the map and in the outline          |
@@ -307,7 +308,9 @@ that network's (`network.ts`):
   quiet role and its mark at 45%, as what isn't on the way to an opened
   row does; Escape there, with nothing open, lets it go.
 - **A name no network bears is said so**, in the foot, "No network is
-  named repo.wren.", over the whole web. The networks are watched apart
+  named repo.wren.", over the whole web, and so is a network held that
+  the node stops telling: it is let go, and the address names it no
+  more. The networks are watched apart
   from the cells, so an address followed as the page loads waits for
   them. It waits through a watch that breaks before its first answer
   too, the web whole and the address kept, since the page can't tell a

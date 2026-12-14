@@ -5419,7 +5419,7 @@ fn upkeep_waits_for_a_machine_that_can_spare_it() {
 
 /// A service manager that freezes nothing, saying what it was asked.
 #[derive(Clone, Default)]
-struct Manager {
+pub(crate) struct Manager {
     calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// What each scope it was asked to freeze a writer in was described as.
     described: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
@@ -5546,7 +5546,7 @@ impl Home {
 
     /// A process of the account's in `cgroup`, with a child, writing a
     /// file on the guarded disk, having written `written` bytes so far.
-    fn writer(&self, pid: u32, cgroup: &str, written: u64) {
+    pub(crate) fn writer(&self, pid: u32, cgroup: &str, written: u64) {
         let proc = self.root.join("proc");
         let me = unsafe { libc::geteuid() };
         for (pid, parent, name) in [(pid, 1, "dd"), (pid + 1, pid, "dd-helper")] {
@@ -5604,11 +5604,21 @@ const GIB: u64 = 1 << 30;
 /// Steps `guard` as a runaway writer fills its disk: a step with nothing
 /// to take, then one 30 seconds later after 2 GiB more.
 fn running_away(home: &Home, guard: &mut Guard, cgroup: &str) {
+    running_away_from(home, guard, cgroup, wall());
+}
+
+/// As `running_away`, its first step at the time `start`, so a case that
+/// turns on the seconds between its steps gives them all.
+fn running_away_from(home: &Home, guard: &mut Guard, cgroup: &str, start: f64) {
     home.writer(700, cgroup, 0);
-    guard.step(&tick(), &CALM).unwrap();
+    let first = Tick {
+        wall: start,
+        ..tick()
+    };
+    guard.step(&first, &CALM).unwrap();
     home.writer(700, cgroup, 2 * GIB);
     let later = Tick {
-        wall: wall() + 30.0,
+        wall: start + 30.0,
         monotonic: 3630.0,
         ..tick()
     };
@@ -5744,7 +5754,7 @@ fn only_a_scope_named_as_the_guard_names_one_is_a_writers() {
 }
 
 /// The cgroup of the scope a freeze of pid 700 moves it into.
-fn its_scope() -> String {
+pub(crate) fn its_scope() -> String {
     format!(
         "/user.slice/user-{0}.slice/user@{0}.service/app.slice/disk-guard-freeze-700.scope",
         uid()
@@ -5753,13 +5763,29 @@ fn its_scope() -> String {
 
 /// A guard whose freeze of pid 700 failed, so the writer is left behind.
 fn left_by_a_failed_freeze(home: &Home, manager: &Manager) -> Guard {
+    left_by_a_failed_freeze_from(home, manager, wall())
+}
+
+/// As `left_by_a_failed_freeze`, the writer first seen at the time
+/// `start` and left behind half a minute on.
+pub(crate) fn left_by_a_failed_freeze_from(home: &Home, manager: &Manager, start: f64) -> Guard {
     manager
         .fails
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
-    running_away(home, &mut guard, &app(uid()));
+    running_away_from(home, &mut guard, &app(uid()), start);
     guard
+}
+
+impl Home {
+    /// A guard on this home's disk with room, freezing through `manager`
+    /// and remembering what the last guard here kept.
+    pub(crate) fn roomy(&self, manager: &Manager) -> Guard {
+        let mut guard = self.guard(self.critically_full(false));
+        guard.freeze_with(Box::new(manager.clone()));
+        guard
+    }
 }
 
 #[test]
@@ -5877,9 +5903,7 @@ fn steps_on(i: f64) -> Tick {
 
 /// A guard on a disk with room, freezing through `manager`, after a step.
 fn roomy_stepped(home: &Home, manager: &Manager) {
-    let mut roomy = home.guard(home.critically_full(false));
-    roomy.freeze_with(Box::new(manager.clone()));
-    roomy.step(&tick(), &CALM).unwrap();
+    home.roomy(manager).step(&tick(), &CALM).unwrap();
 }
 
 /// That a guard on a disk with room thaws pid 700's scope at its step,

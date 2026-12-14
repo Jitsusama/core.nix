@@ -397,9 +397,9 @@ pub struct Guard {
     /// walks; without one given, nothing stops a survey.
     stop: Box<dyn Fn() -> bool>,
     writers: Writers,
-    /// When the writers a freeze left behind were last looked at for one
-    /// their unit says is frozen, a minute apart, as each look asks systemd.
-    unfrozen_looked: Option<f64>,
+    /// The look at the writers a freeze left behind for one their unit
+    /// says is frozen.
+    left_behind: runaways::LeftBehind,
     /// When the guard's own scopes are next looked at for one frozen that
     /// nothing remembers, on the monotonic clock, and the wait that led
     /// there: at once, then after a failed look alone.

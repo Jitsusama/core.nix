@@ -43,6 +43,7 @@
   "ForYouHolds.qml" = [
     "Hearing.js"
     "launcher/ForYouAsks.js"
+    "launcher/ForYouCells.js"
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
@@ -444,6 +445,10 @@
     "launcher/NameOrWords.js"
     "launcher/ReceptorRows.js"
   ];
+  "launcher/Reached.js" = [
+    "Operators.js"
+    "launcher/Catalogue.js"
+  ];
   "launcher/Recent.js" = [ "launcher/Order.js" ];
   "launcher/Recents.qml" = [ "launcher/Recents.js" ];
   "launcher/Runs.qml" = [
@@ -540,5 +545,8 @@
     "pieces/AwayMark.js"
     "pieces/Drawers.js"
   ];
-  "pieces/Waiting.qml" = [ "pieces/Drawers.js" ];
+  "pieces/Waiting.qml" = [
+    "launcher/Lately.js"
+    "pieces/Drawers.js"
+  ];
 }

@@ -20,7 +20,9 @@ use super::{Keys, Maker, OrNone, Typed, is_a_hash, once, text};
 /// said the person is behind it; it is never said empty. Where a
 /// cell's session asked it as a sprout, or as such a start at the
 /// node's own socket, it says beside them how that session's hold
-/// stood ([`Asker`]).
+/// stood ([`Asker`]). Where the person's sprout named the surface
+/// that asked it and that node proved the word, it says
+/// `"surface": WORD` ([`super::Sprout::surface`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.
@@ -31,6 +33,10 @@ pub struct Asked {
     /// handed its session a seed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub words: Option<String>,
+    /// Which of the person's surfaces asked it, where the node that
+    /// counted the start proved the word its sprout said.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
     /// How the asking session's hold stood as that node counted it,
     /// written among the words above, where that node read it.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -89,19 +95,25 @@ impl Asked {
     /// one or by the person ([`Maker::fit`]), at no time before the
     /// epoch, of words hashed to 64 lowercase hex digits where it
     /// says any, and of none only where its asker said the person is
-    /// behind it.
+    /// behind it. A surface is kept only of the person's ask and as
+    /// a word one is named by ([`super::Sprout::is_a_surface`]),
+    /// which costs it that word alone.
     #[must_use]
     pub fn fit(self) -> Option<Self> {
         let Self {
             by,
             at,
             words,
+            surface,
             asker,
         } = self;
         let by = by.fit()?;
-        // How a hold stood is said only of a cell's ask.
+        // How a hold stood is said only of a cell's ask, and which
+        // surface asked only of the person's.
         let asker = asker.filter(|_| matches!(by, Maker::Cell(_)));
         let asker = asker.and_then(|asker| asker.fit()).map(Box::new);
+        let persons = matches!(by, Maker::Person);
+        let surface = surface.filter(|word| persons && super::Sprout::is_a_surface(word));
         let hashed = match &words {
             Some(words) => is_a_hash(words),
             None => asker.as_ref().is_some_and(|asker| asker.behind),
@@ -110,8 +122,18 @@ impl Asked {
             by,
             at,
             words,
+            surface,
             asker,
         })
+    }
+
+    /// Whether the node that counted it keeps it on its own line of
+    /// the start: where it says how a cell's hold stood or which
+    /// surface it proved asked, and never for who asked alone, which
+    /// the line says without it.
+    #[must_use]
+    pub fn kept_by_its_counter(&self) -> bool {
+        self.asker.is_some() || self.surface.is_some()
     }
 
     /// What a start or its line says of who asked it: none where it
@@ -122,7 +144,7 @@ impl Asked {
     /// said twice makes it none, since two readers would keep either.
     /// How its asker's hold stood ([`Asker`]) is read only where
     /// `joined` is a count said once, and otherwise costs it that
-    /// alone.
+    /// alone, as a surface said twice or as no text costs it that.
     ///
     /// # Errors
     ///
@@ -147,13 +169,15 @@ impl<'de> Deserialize<'de> for SaidBy {
 
 /// What is said of who asked a start ([`Asked::or_none`]): one where
 /// `by` and `at` are each said once, as who asks and a whole number,
-/// and `words` once, as text, or not at all; and with them how the
+/// and `words` once, as text, or not at all; with them which
+/// surface asked where `surface` is said once, as text; and how the
 /// asker's hold stood where `joined` is said once, as a count.
 #[derive(Default)]
 struct AskedSaid {
     by: Vec<Option<Maker>>,
     at: Vec<Option<i64>>,
     words: Vec<Option<String>>,
+    surface: Vec<Option<String>>,
     joined: Vec<Option<u32>>,
     unjoined_since: Vec<Option<String>>,
     typed: Vec<Option<Typed>>,
@@ -174,6 +198,7 @@ impl Keys for AskedSaid {
             "by" => self.by.push(said.next_value::<SaidBy>()?.0),
             "at" => self.at.push(value(said)?.as_i64()),
             "words" => self.words.push(text(value(said)?)),
+            "surface" => self.surface.push(text(value(said)?)),
             "joined" => {
                 let count = value(said)?.as_u64();
                 self.joined
@@ -216,6 +241,8 @@ impl Keys for AskedSaid {
             by: once(self.by)?,
             at: once(self.at)?,
             words,
+            // Said twice or as no text, it is none and the rest stands.
+            surface: once(self.surface),
             asker: asker(),
         })
     }

@@ -636,11 +636,19 @@ know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
 kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
-<milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
-and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. It is there
-to tell a seed by, so it is left out of a start whose line keeps
-no hash of one. Where that
+<milliseconds>, "words": "<hash>", "surface": "<word>", "from":
+"<machine>"}`: `by`, `at` and `words` as that node said them, `at`
+by its own clock, `surface` only where that node proved which of
+the person's surfaces asked (a start's `asked`, The Socket), and
+`from` the machine that said so, the one that made this one. It is
+there to tell a seed by, so it is left out of a start whose line
+keeps no hash of one. Of the person's sprout this node counted
+itself and proved the surface of, the answer says `asked` too, with
+that `surface` and no `from`, since no other machine said so. Of
+every other start this node counted it says none: who asked alone
+is the book's word for the person, above, and too little to tell a
+session by; such a session reads `asked_of` where its line keeps
+how the asking hold stood, below. Where that
 line keeps how the hold its start was asked from stood (a start's
 `asked`, The Socket), the answer says that apart, as
 `"asked_of": {"address": "<address>", "at": <milliseconds>,
@@ -662,9 +670,10 @@ person. `typed` is never answered without `asked_of`. Beside them
 it says `"behind": true`, a key of its own, where the asking session
 said the person is behind it, as the line keeps it: that session's
 word alone too, which proves nothing of a person, left out where it
-said nothing, and never answered without `asked_of`. Of a sprout
-this node counted itself the answer says `asked_of` and no `asked`,
-which stays its maker's word alone. Each is the
+said nothing, and never answered without `asked_of`. Of a cell's
+sprout this node counted itself the answer says `asked_of` and no
+`asked`, which it says of a start it counted only with a surface
+it proved, above. Each is the
 hold's first start's, and the node says it only until the hold may
 have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
@@ -959,7 +968,10 @@ either, nor does one for a quest whose folder its last look left out.
 Only what that machine could answer is asked for: a quest by an id
 shaped as one (`QEST-`, a date and six letters or digits), and a
 document as `README.md`, `JOURNEY.md` or a plainly named `.md` file in a
-folder of documents; any other name is refused here. It is the index
+folder of documents, or a quest's attachments as `attachments` or a
+name their list could give
+([A Quest's Attachments](hyphae.md#a-quests-attachments)); any other
+name is refused here. It is the index
 that is looked in, so a quest the store holds and the index doesn't yet
 is asked of that machine too, and the store's own answer for a document
 of one, above, is a worker machine's only for a folder named as no

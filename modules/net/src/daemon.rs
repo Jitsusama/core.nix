@@ -39,7 +39,7 @@ use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::homekit::heard;
-use crate::model::{self, Kept, Network};
+use crate::model::{self, Kept, Source, SourceState};
 use crate::record::{self, Record};
 use crate::room;
 use crate::serve as served;
@@ -54,6 +54,13 @@ const EVERY: Duration = Duration::from_secs(60);
 /// How long one modem page may take; a modem that answers at all answers
 /// in a fraction of this.
 const PAGE: Duration = Duration::from_secs(2);
+
+/// How long, in seconds by the wall clock, a round that heard the modem or
+/// the switch keeps the rounds after it at home while they hear neither:
+/// one round's missed read is a hiccup, as `television::off_home` takes
+/// it, two in a row the home network gone. The wall clock, since a
+/// suspend is how a laptop most often leaves, and it ages this.
+const GRACE: u64 = 2 * 60;
 
 /// The agent for the modem, and the one for the house's devices, which
 /// follows no redirect.
@@ -124,15 +131,18 @@ pub fn run() -> Result<(), String> {
     eprintln!("net: ready in {} ms", started.elapsed().as_millis());
     let (agent, at_home) = agents();
     let mut tvs = Televisions::recalled(&state);
+    // Each source as the last minute that named it said it.
+    let mut kept = last_sources(&record);
     // Whether the last record took this machine as away, when whatever
     // answers at a TV's address is a stranger's: at the start, the one a
-    // daemon before this one wrote, while it's fresh.
-    let mut away = away_at_start(&record);
+    // daemon before this one wrote, as far as its sources carry.
+    let mut away = away_at_start(&kept, time::now());
+    // When a round last heard the modem or the switch, by the wall clock:
+    // at the start, when the record before this daemon did.
+    let mut home_at = heard_at_start(&kept);
     // Each paired accessory's pairing and last reading, so a minute it's
     // silent keeps what it said.
     let mut accessories = heard::Heard::default();
-    // Each source as the last minute that named it said it.
-    let mut kept = last_sources(&record);
     let mut record = Record::at(record);
     let mut figures = Record::named(
         day,
@@ -148,15 +158,19 @@ pub fn run() -> Result<(), String> {
         let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
         let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
-        let televisions = tvs.ask(&heard, &at_home, away);
+        let modem = read_modem(&agent);
+        let switch = read_switch(Path::new(switch::REPORT));
+        let round = time::now();
+        if modem.is_ok() || switch_heard(&switch, round) {
+            home_at = Some(round);
+        }
+        let televisions = tvs.ask(&heard, &at_home, met_as_away(away, home_at, round));
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),
             heard::paired,
             |kept, mac, at| heard::read_now(kept, mac, at, time::now()),
         );
-        let modem = read_modem(&agent);
-        let switch = read_switch(Path::new(switch::REPORT));
         // Taken once every read is in, so the round's time and the ages it
         // judges never lead what they stamp, however long a read waited.
         let now = time::now();
@@ -219,17 +233,62 @@ fn each<T>(
         .collect()
 }
 
-/// Whether the record a daemon before this one left at `record` took
-/// this machine as away: none, or one too old to say where it is now,
-/// or one this net can't read, doesn't.
-fn away_at_start(record: &Path) -> bool {
-    // A record that won't read only starts this daemon at home, where
-    // its first rounds judge away for themselves within two minutes;
-    // last_sources, reading the same file just after, says nothing more.
-    fs::read_to_string(record)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Network>(&text).ok())
-        .is_some_and(|network| television::off_home(&network, time::now()))
+/// Whether the record a daemon before this one left took this machine
+/// as away, at `now`, from the sources `kept` from it: as far as they
+/// carry an outage (`model::LATELY`), which reaches past a restart after
+/// a failed round and the minute systemd waits, with neither the modem
+/// nor the switch heard. No record, one of another schema, one older,
+/// or one dated ahead of the clock, which `carry_over` drops too, says
+/// nothing; so a record this net reads the sources of says the same to
+/// the start as to the carried outages, whatever its devices are.
+fn away_at_start(kept: &[Kept], now: u64) -> bool {
+    let Some(&(at, _)) = kept.first() else {
+        return false;
+    };
+    let sources: Vec<Source> = kept.iter().map(|(_, source)| source.clone()).collect();
+    at <= now && now - at <= model::LATELY && television::unheard(&sources, at)
+}
+
+/// When the record a daemon before this one left heard the modem or the
+/// switch answering, from the sources `kept` from it: none where it heard
+/// neither, or there's none.
+fn heard_at_start(kept: &[Kept]) -> Option<u64> {
+    kept.iter()
+        .filter(|(_, source)| source.name == modem::ID || source.name == switch::NAME)
+        .filter(|(_, source)| source.state == SourceState::Answering)
+        .map(|(at, _)| *at)
+        .max()
+}
+
+/// Whether the switch's reader says this round, at `now` by the wall
+/// clock, that the switch answers: a report of this net's schema, saying
+/// it answers, written within `GRACE` and never ahead of the clock. A
+/// report left in /run from a lid closed at home is old by the wall clock
+/// once the lid opens, wherever it opens, so it can't make a round away
+/// read as home; `switch::read` ages it while awake, for the record.
+fn switch_heard(switch: &Result<switch::Report, String>, now: u64) -> bool {
+    switch.as_ref().is_ok_and(|report| {
+        report.schema == switch::SCHEMA
+            && report.state == SourceState::Answering
+            && report.read_at <= now
+            && now - report.read_at <= GRACE
+    })
+}
+
+/// Whether this round's TVs, at `now` by the wall clock, are met as
+/// away's are, with `away` what the last record said and `home_at` when
+/// a round last heard the modem or the switch, this one included: also
+/// where none did within `GRACE`. So a round no record has judged yet,
+/// the first after a boot away or after a lid closed at home opens
+/// elsewhere, takes no stranger's page for a TV and keeps nothing it
+/// hears. A round meeting TVs as away says no app on any screen and
+/// forgets each screen, so its next look sweeps afresh, and a cabled TV,
+/// never heard as itself, is left out for the round; at home that costs
+/// only two rounds running that hear neither, or a first round after a
+/// wake that misses the modem where the switch doesn't answer, never one
+/// missed read a minute after one heard.
+fn met_as_away(away: bool, home_at: Option<u64>, now: u64) -> bool {
+    away || !home_at.is_some_and(|at| at <= now && now - at <= GRACE)
 }
 
 /// Each source as the record a daemon before this one wrote said it, so a
@@ -349,9 +408,9 @@ impl Televisions {
 
     /// This minute's ask of each Samsung TV eero's record `eero` lists,
     /// through `at_home`, and of the screen of each that answers on,
-    /// keeping what's heard; while the last record took this machine as
-    /// `away`, nothing is kept, and a page not giving eero's hardware
-    /// address for its box is a stranger's.
+    /// keeping what's heard; while the round is met as `away`
+    /// (`met_as_away`), nothing is kept, and a page not giving eero's
+    /// hardware address for its box is a stranger's.
     fn ask(
         &mut self,
         eero: &Result<Value, String>,
@@ -396,7 +455,8 @@ impl KeptTvs {
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => {
                 eprintln!(
-                    "net: {} can't be read, so no TV is recalled from it: {error}",
+                    "net: {} can't be read, so no TV is recalled from it, and it's written \
+                     over once a TV is heard: {error}",
                     file.file().display()
                 );
                 None
@@ -469,13 +529,35 @@ impl KeptTvs {
 /// entries can't fill the journal.
 const NAMED: usize = 8;
 
-/// `macs` joined, at most `NAMED` of them, with how many more there are.
+/// `macs` joined, at most `NAMED` of them and only those shaped as a
+/// hardware address, with how many more there are, so a key of any
+/// length or with a line break in it never reaches the journal.
 fn listed_short(macs: &[&str]) -> String {
-    let named = macs[..macs.len().min(NAMED)].join(", ");
-    match macs.len().saturating_sub(NAMED) {
+    let shaped: Vec<&str> = macs
+        .iter()
+        .copied()
+        .filter(|mac| an_address(mac))
+        .take(NAMED)
+        .collect();
+    let named = shaped.join(", ");
+    match macs.len() - shaped.len() {
         0 => named,
+        more if shaped.is_empty() => format!("{more} entries"),
         more => format!("{named} and {more} more"),
     }
+}
+
+/// Whether `key` is written as a hardware address is: six pairs of hex
+/// digits between colons.
+fn an_address(key: &str) -> bool {
+    key.len() == 17
+        && key.bytes().enumerate().all(|(at, byte)| {
+            if at % 3 == 2 {
+                byte == b':'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
 }
 
 /// What an Apple TV says of itself, as its bytes: a property list, which

@@ -11,7 +11,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{MOST_SENT, Missing, Sent, Text, marked_home, named_in, opened, text_within};
+use super::{MOST_SENT, Missing, Sent, Text, marked_home, opened, text_asked};
 use crate::wire::Piece;
 
 /// The most bytes of a document that is sent in pieces: 4 MiB, some
@@ -100,8 +100,7 @@ pub(super) fn sent(
     if marked_home(readme)? {
         return Ok(Sent::Home(record));
     }
-    named_in(&record, name)?;
-    let text = match text_within(&folder, name, MOST_WHOLE)? {
+    let text = match text_asked(&folder, &record, name, MOST_WHOLE)? {
         Text::Said(text) => text,
         Text::Long => return Ok(Sent::Long(record)),
         Text::Token(shape) => return Ok(Sent::Token(record, shape)),

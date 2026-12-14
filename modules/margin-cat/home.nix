@@ -70,6 +70,13 @@
 
   config = {
     jitsusama.quickshell.surfaces.MarginCat = ./MarginCat.qml;
+    # Where she is, no card is drawn as a notice comes: it lies as a letter
+    # on her ledge instead (2026-12-14: "i really don't like large popups
+    # with notices taking up my screen so much"). Said here and not as the
+    # shell's default, since a home without her has no ledge for one to lie
+    # on; weaker than a default a machine or a check sets, stronger than
+    # the option's own.
+    jitsusama.quickshell.notices.reach = lib.mkOverride 1100 "count";
     # Each screen's cat, beside it rather than a surface of its own, and
     # the ledge beside each: its letters and the puppy on duty.
     xdg.configFile."quickshell/surfaces/MarginCatScreen.qml".source = ./MarginCatScreen.qml;

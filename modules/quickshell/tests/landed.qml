@@ -68,6 +68,34 @@ QtObject {
         if (onNow !== "a | a | b |  |  | ")
             failures.push(`the landing he's on, by its drawer or its step: "${onNow}"`);
         approvals(failures, Object.assign({}, landedSaid, { approval: launchersWords() }));
+        posts(failures);
+    }
+
+    // The words for what a post made in his name went on, as its record
+    // says it: a phrase for each word the record holds, each saying that
+    // word, so one dropped or two swapped fails here rather than drawing
+    // nothing or another ground. A word with no phrase is quoted last, after
+    // the words that say it is unknown, and one that can't be shown has
+    // words with no place to fill. Nothing in the launcher reads them yet.
+    function posts(failures) {
+        const said = launchersWords();
+        const unsaid = ["Own", "List", "Line", "Start", "Word"]
+            .filter(word => !String(said[`posted${word}`] ?? "").includes(word.toLowerCase()));
+        if (unsaid.length > 0)
+            failures.push(`each word a post's record says has a phrase saying it: ${
+                unsaid} have none`);
+        const unknown = String(said.postedUnknown ?? "");
+        if (!unknown.endsWith("\"{word}\"") || unknown.indexOf("{") !== unknown.lastIndexOf("{"))
+            failures.push(`a record's word with no phrase is quoted last, and once: "${unknown}"`);
+        const unshown = String(said.postedUnshown ?? "");
+        if (unshown === "" || unshown.includes("{"))
+            failures.push(`a word that can't be shown has words with no place to fill: "${
+                unshown}"`);
+        const things = Beside.json(Qt.resolvedUrl("words.json")).things;
+        const unnamed = ["agents:posted-on", "agents:posted-count"]
+            .filter(id => String(things.find(thing => thing.id === id)?.name ?? "") === "");
+        if (unnamed.length > 0)
+            failures.push(`each fact a post's drawer leads with has a name: ${unnamed} have none`);
     }
 
     // Landed's words as the launcher's vocabulary holds them, so a word a

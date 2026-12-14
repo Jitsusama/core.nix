@@ -1225,12 +1225,30 @@ or launchd, and [`home.nix`][2] the account's.
   UTF-8 is read with one U+FFFD for each character cut short, as a
   name the kernel cut inside one ends, and for each byte that begins
   none, where reading it as text left its process unseen, never named
-  and never frozen. One
-  whose control group isn't text is counted and named with its group
-  unknown, and so is never frozen. A step that can't read a stat that
-  is there takes nobody for gone, since its process may write still:
-  who was seen stands, none is frozen at that step, and the guard
-  says so once until a sample reads. A freeze
+  and never frozen. Its
+  control group is read the same way, since the guard only asks a
+  group whether it starts, ends or holds plain words, so a writer in a
+  group that isn't text is frozen as any other. A step that can't list
+  who runs, or can't read a file that is there of one that does (its
+  stat or what it wrote), takes nobody for gone, since its
+  process may write still: who was seen stands, none is frozen at that
+  step, and the guard says so once, as a warning, until a sample
+  reads; the look for what a freeze left behind says its own failure
+  once, as a warning, until who runs reads again at a look or at a
+  step's sample, whatever file fails meanwhile, since with descriptors
+  short that is another at each look. A group that won't read fails no
+  sample: a process can nest its own group until the kernel refuses
+  to tell a path that long, and would so end every freeze while it
+  lived, so it is counted with no group known, which nothing
+  freezes. A process whose stat or writes are refused is another
+  account's, or one `/proc` is mounted to hide, and is left out as none
+  of this guard's to sample. Known and left: a process of the account's
+  own that makes itself undumpable refuses its files as another
+  account's does, which is routine, so failing a sample for it would
+  end every freeze: it is never named or frozen, one the guard
+  remembered is forgotten as one gone, and what it writes is
+  outside the whole another writer is judged against, so a lesser
+  writer can be judged to have written more than half. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
@@ -1802,8 +1820,9 @@ or launchd, and [`home.nix`][2] the account's.
   run once, and of every class and every thing counted apart that names
   the run, so the classes' figures can come to more than the disk's. It
   is inside what a class holds and never beside it: writing the file
-  anew gives it back, and deleting the file gives back the whole run
-  where nothing else names it. A count kept by a guard from before it
+  anew gives it back once no snapshot or copy reads the run either, and
+  deleting the file gives back the whole run where nothing else names
+  it. A count kept by a guard from before it
   read them says nothing of it, and no key, rather than none kept, and
   so does a class of swap files the account adds from the kernel's
   list where the count kept none, since no count read it. A file of
@@ -1811,7 +1830,13 @@ or launchd, and [`home.nix`][2] the account's.
   than all of it, and the tally takes them from the file only for a
   run no place reads whole, joining those that meet as it gathers
   them: a run a thousand snapshots read alike in ten thousand
-  stretches takes the megabyte or two one reader's would. The
+  stretches takes the megabyte or two one reader's would. The tally
+  asks whether to stop by what it reads, each file's name for a run
+  and each stretch read of one alike, gathered or read past, so a run
+  read in very many stretches or named by very many files keeps a
+  stop waiting no longer than one run takes. A run an item says longer
+  than a file of runs has a number for is kept as the longest there
+  is, so one damaged item costs no count. The
   figure moves no bar and no band, and nothing in the guard acts on it.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
@@ -2131,7 +2156,11 @@ or launchd, and [`home.nix`][2] the account's.
   one's, takes it as damage and reads that subvolume again. So the first
   count after a switch to a guard that reads the parts, or back from
   one, reads every subvolume once, as the count after a balance of the
-  metadata does.
+  metadata does. The line says the layout by number too, and the note
+  of what was read of a subvolume says the same number: a file of
+  another number is damage whatever its note says, and one that says
+  none is of the first, which is how the files of the guard before the
+  number are read as they stand.
   A machine holds the account to budgets, said apart from the classes
   as `account.budgets` so a class another module declares is held to
   one without being declared again: `classes` and `each` by a class's

@@ -230,6 +230,18 @@ describe("who is behind a session", () => {
 		});
 	});
 
+	it("says the surface a node proved they asked from, beside whose word it is", async () => {
+		const surfaced = { ...ASKED, from: "this machine", surface: "launcher" };
+
+		expect(
+			await personBehind(session(), {
+				branch: [],
+				env: NODE,
+				ask: async () => surfaced,
+			}),
+		).toEqual({ by: "start", from: "this machine", surface: "launcher" });
+	});
+
 	it("keeps a node's yes for the process, and asks again after anything else", async () => {
 		const answers: (PersonAsked | undefined)[] = [undefined, ASKED];
 		const ask = vi.fn(async () => answers.shift());

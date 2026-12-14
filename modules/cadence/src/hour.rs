@@ -325,7 +325,9 @@ fn hour(
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
-    let told = |name: &str| std::env::var(name).ok();
+    // A value that is no Unicode is still one the hour was told of: its
+    // path comes turned, is opened nowhere, and the hour says so.
+    let told = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
     read_apart(
         &mut measures,
         &state_home,
@@ -345,8 +347,8 @@ fn hour(
     // counted once the misses are held, so it counts the lines the card
     // shows; only the definition's own count, which must hold this one to
     // its line too, comes after it.
-    let this_hour = falling::hour(&measures, now);
-    measures.push(falling::falling(&kept.red, this_hour));
+    let (fall, red) = falling::judged(&kept.red, &measures, now);
+    measures.push(fall);
     // And by how many stay out at every hour for a week, by the runs last
     // hour kept, which this hour carries on once the card is composed.
     measures.push(stuck::a_week(&kept, &measures, now, &TimeZone::system()));
@@ -362,7 +364,7 @@ fn hour(
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
     next.catch(&misses, &measures, &kept);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
-    next.red = falling::kept(&kept.red, this_hour);
+    next.red = red;
     // The card is written before the journal is told where it is kept,
     // so a run failing later, before the card is sent, still leaves it
     // somewhere; one that can't be written goes to the journal whole.
@@ -616,7 +618,9 @@ fn read_apart(
     // None of the landings is a realm's, so they are counted though no
     // realm is named, as the heavy runs are.
     let owner = measures::ORCHESTRATOR;
-    measures.extend(measures::to_see::measures(&mesh, now, owner, sends, told));
+    let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told);
+    measures.extend(landings);
+    measures.extend(file);
     if !sends && *open_work == measures::uncarried::Source::Untold {
         eprintln!(
             "cadence: this look was handed no --open-work, so it shows none of the open \

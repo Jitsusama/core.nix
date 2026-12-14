@@ -9,6 +9,20 @@
 // statement; whatever runs it and a probe as one text puts a semicolon
 // between them.
 (() => {
+  const layers = "dialog[open], [popover]:popover-open";
+  // Every layer up, in the page's tree and in each open shadow root under it.
+  const up = (root) => {
+    const found = [...root.querySelectorAll(layers)];
+    for (const element of root.querySelectorAll("*")) {
+      if (element.shadowRoot instanceof ShadowRoot) {
+        found.push(...up(element.shadowRoot));
+      }
+    }
+    return found;
+  };
+  // The layers up as this ran, before any probe asked for a Keys list, so
+  // each was shown before the list.
+  const rested = new Set(up(document));
   globalThis.webSkill = {
     // Text kept for a screen reader alone, clipped to a pixel, isn't shown:
     // `element` or a box round it, up to `root`, is clipped away. A wrapper
@@ -40,20 +54,21 @@
     // part is done here, on the layer round the heading the key reaches,
     // and only when the page let the key through. Which layer was shown
     // last can't be read from a page, so another one up beside the list,
-    // in a shadow root too, is named and nothing is closed. A sheet round
-    // the list is taken as shown before it, as a page shows one: a real
-    // Escape then closes the list whatever the sheet is, and naming a
-    // sheet that stays would fail each such page for the one that shows
-    // its sheet after the list in it, which is passed. A closed shadow
-    // root isn't seen, nor a watcher the page made itself. It answers with
-    // what keeps the list up, "" where nothing seen here does; a page that
-    // hides its own list on the key has done so by then.
+    // in a shadow root too, is named and nothing is closed, unless it was
+    // up as this file ran: that one was shown before the list and is asked
+    // after it. A sheet round the list as drawn, by a slot too, is taken as
+    // shown before it, as a page shows one: a real Escape then closes the
+    // list whatever the sheet is, and naming a sheet that stays would fail
+    // each such page for the one that shows its sheet after the list in
+    // it, which is passed. A closed shadow root isn't seen, nor a watcher
+    // the page made itself. It answers with what keeps the list up, ""
+    // where nothing seen here does; a page that hides its own list on the
+    // key has done so by then.
     escaped: (heading) => {
       const key = { key: "Escape", code: "Escape", keyCode: 27, which: 27 };
       const heard = (document.activeElement ?? document.body).dispatchEvent(
         new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true, composed: true }),
       );
-      const layers = "dialog[open], [popover]:popover-open";
       const card = (layer) => layer.matches(":popover-open");
       const passed = (layer) => card(layer) && layer.popover === "manual";
       // A browser that doesn't say how a dialog closes closes one shown modal.
@@ -76,17 +91,17 @@
           ? 'its dialog is closedby="none", which no Escape closes: leave closedby out'
           : "its dialog isn't modal, which no Escape closes: open it by showModal()";
       }
-      const up = (root) => {
-        const found = [...root.querySelectorAll(layers)];
-        for (const element of root.querySelectorAll("*")) {
-          if (element.shadowRoot !== null) {
-            found.push(...up(element.shadowRoot));
-          }
+      // Whether `layer` is round the heading as it is drawn: out through
+      // the slot that shows it and the host of each shadow root.
+      const round = (layer) => {
+        let at = heading;
+        while (at !== null && at !== layer) {
+          at = at.assignedSlot ?? at.parentNode ?? at.host ?? null;
         }
-        return found;
+        return at === layer;
       };
       const beside = up(document).some(
-        (layer) => !(passed(layer) || layer.contains(heading)),
+        (layer) => !(passed(layer) || rested.has(layer) || round(layer)),
       );
       if (beside) {
         const last = "and Escape closes the one shown last, which can't be told here";

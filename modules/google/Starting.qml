@@ -10,7 +10,17 @@
 // starts, each taking the last one back, unless another notice told him
 // the same already; notices held while Joel asked for quiet hold these
 // too. Its notice goes, read, once it no longer wants him: its call open,
-// or five minutes after its start.
+// or five minutes after its start. Where the machine draws no card, a
+// reminder had nothing to show for it further out than ten minutes, so
+// there its letter lies from a reminder come within the hour
+// (Calendar.js's lettered). Its notice sounds nothing, as it never
+// did, and isn't critical, which would draw its card through Do Not
+// Disturb where cards are drawn, so its start would draw nothing where
+// its letter lies already: there the puppy comes up from its start,
+// since people are then waiting on him (2026-12-14: "maybe even
+// introducing the puppy more for certain things"), until its call opens
+// or five minutes on. Its letter and the puppy are the margin's, which
+// Do Not Disturb hushes no more than it does For You's.
 import qs
 import QtQuick
 
@@ -24,7 +34,8 @@ Piece {
     active: meeting !== null
     kind: "wants"
     wants: true
-    collected: !Calendar.marked
+    collected: !(Options.notices.cards ? Calendar.marked : Calendar.lettered)
+    waited: !Options.notices.cards && Calendar.telling === "start"
     arrives: Calendar.telling !== "" && !Calendar.toldElsewhere(meeting, Notices.history)
     telling: Calendar.telling
     withdraws: true

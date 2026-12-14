@@ -132,6 +132,15 @@ QtObject {
         check("marked ten minutes off", Calendar.marked(standup, at(26, 15, 20)), true);
         check("marked once on", Calendar.marked(standup, at(26, 15, 32)), true);
         check("nothing is marked", Calendar.marked(null, now), false);
+        // Its letter, where no card says its reminders: from one come
+        // within the hour, never for a day.
+        const half = meeting("half", at(26, 15, 30), at(26, 15, 45), { reminders: [30] });
+        check("its letter lies from a reminder within the hour, as its mark, and not a day ahead",
+            [[half, at(26, 14, 59)], [half, at(26, 15, 0)], [standup, at(26, 15, 19)],
+                [standup, at(26, 15, 20)], [early, at(26, 9, 0)], [early, at(27, 8, 1)],
+                [early, at(27, 8, 50)], [null, now]]
+                .map(([one, time]) => Calendar.lettered(one, time)),
+            [false, true, false, true, false, false, true, false]);
 
         // What its notice tells: [at, told]
         const tells = [

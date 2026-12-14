@@ -301,7 +301,7 @@ The lines are:
    reach. One left unnamed is, to the other end, one that ended: what
    an earlier link kept of it there is let go with its leases, which
    a session there may then take, and kept among the gone, or has its
-   end held 20 seconds where that end is a worker's home node. A
+   end held 60 seconds where that end is a worker's home node. A
    presence of it has it kept anew, and the presences of those left
    unnamed are the first an end sends of those it tells the other of,
    in the order they would have been named; the other end takes them
@@ -4531,26 +4531,33 @@ Three seams shape a link:
   carried out, and dropped where the session returns first: a
   worker's node can say a session ended and say it again a moment
   later, and every machine told would see it go and return. Its
-  `Have` is taken the same way there: each session kept through its
-  machine that the `Have` doesn't name is held as one it said ended,
-  counted from the `Have`, rather than let go at once, since a
-  worker's node replaced as it runs opens its link naming none, and
-  its sessions say their presence again 12 to 14 seconds on. What is
-  kept so is this node's record of the session: while no link with
-  its machine stands the record reads out of reach, as any does, and
-  a stub of it told to other machines stands 20 seconds from the
-  link's drop, or a little longer from a link let in with its
-  machine since, as said of stubs below, then goes, and comes back
-  with the session's presence. A session returns by a presence
+  `Have` is taken much the same way there: each session kept through its
+  machine that the `Have` doesn't name is held 60 seconds, counted from
+  the `Have`, rather than let go at once, since a worker's node replaced
+  as it runs opens its link naming none, and each of its sessions says
+  its presence again at its next try at the node's socket: 1, 3, 7, 15
+  and 31 seconds after the node went and every 30 seconds from then, so
+  no more than 30 seconds after a node listens, and 60 is two whole
+  turns of that wait. What is kept so is this node's record of the
+  session: from the drop of its machine's link until the session says
+  its presence again the record reads out of reach, as any does, and a
+  stub of it told to other machines stands 122
+  seconds from the link's drop, as said of stubs below, then goes, and
+  comes back with the session's presence. A session returns by a
+  presence
   of it that this node keeps, whole or without a name another session
   holds, said since its end, or, while the link that heard its end
   stands, by a `Have` naming it as living. A
   presence refused is no return; one held back to judge again is
   none until it is kept, and while it waits its session's end isn't
-  carried out. Until then the session's record stands, so its id,
-  names, leases and holds free 20 seconds late, and a message sent
-  to it in that time goes to its machine as before any end was
-  known, where a session that truly ended takes none of it. The end
+  carried out. Until then the session's record stands, so its id, names,
+  leases and holds free that much late, 20 seconds for an end it said
+  and 60 for a session its `Have` left out. A message sent in that time
+  to one whose end was said goes to its machine as before any end was
+  known, where a session that truly ended takes none of it; one a
+  `Have` left out reads as it did before that `Have`: living where the
+  link before was taken over by a newer one, and out of reach, a steer
+  to it refused, where that link dropped. The end
   is carried out at the first look after, up to a second on. One
   that can't be carried out stays held and is tried again 2, 4 and
   then every 8 looks on, which this node's log says as it first
@@ -4559,7 +4566,9 @@ Three seams shape a link:
   each is carried out at its time, counted as before, unless its
   session has said its presence again by then or a link with the
   machine stands then, which holds each session its `Have` doesn't
-  name; so one is carried out at the first moment past its time that
+  name, an end said to the link before among them, 60 seconds from
+  that `Have`; so one is carried out at the first moment past its
+  time that
   no link with its machine stands, where no link held it its whole
   time. One a later link held again from its `Have` and left in
   turn is the same end, due as it first was. A machine has one
@@ -4575,19 +4584,33 @@ Three seams shape a link:
   past the hold it was, for ten minutes after, where the link that
   carried the end out hears the return. An end carried out with no
   link standing is named in the log as it goes, and its session's
-  return is a new presence to the next link. A node gone more than
-  15 seconds has its sessions' next try past the hold of an end it
-  said; one whose link dropped with it, having said no end, has its
-  sessions held from its next link's `Have`, so their next try is
-  past the hold only where it was gone more than 31 seconds. The
+  return is a new presence to the next link. A node that said an end
+  of a session no `Have` had left out has it carried out 20 seconds
+  after that word where the link that heard it stands still, or
+  dropped and no link with the machine stands then, and its
+  session's next try is a new presence; a word that a session a
+  `Have` had left out ended moves nothing of the hold that `Have`
+  began. A node whose link dropped and is made anew inside those 20
+  seconds, or dropped having said no end, has each session the new
+  link's `Have` leaves out held 60 seconds from that `Have` while
+  that link stands, and their next try is no more than 30 seconds
+  after it listens, however long it was gone. The
   sessions a `Have` left out are said in one line once the last is
   settled, or as the link ends, with how many were still held then.
   While an end is
   held its session stands, so another worker's presence of that
   session, as one carried from the one to the other says, waits and
   is kept once the first one's goes, rather than dropped for the id
-  it shares. It waits 45 seconds at most from when it is first said,
-  so the first worker's end may come up to 24 seconds after it; said
+  it shares. It waits 106 seconds at most from when it is first said:
+  the 24 seconds the first worker's end may come after it, the 20
+  that end is held, the 60 it is held again where the first worker's
+  link is made anew inside those and its `Have` leaves the session
+  out, and two looks. A first worker's record held longer than that
+  from the word outlasts the wait, as one whose link's `Have` comes
+  more than 44 seconds after the word or whose link is made anew a
+  second time: the word is let go, said once, and the session is kept
+  through the second worker only by a presence it says once that
+  record has gone. Said
   again past that it is let go as it comes, unsaid, while the
   session stands so, whatever ends the worker says of it between. A
   presence of a session standing through a
@@ -5453,20 +5476,20 @@ Three seams shape a link:
   it), is written with the next. So a folder made anew holds them
   all once one more session is let go, and none until then, and
   a copy a failed write left short is mended by the next session
-  let go, whichever machine's. A stub ends
-  when its session does, or once the link that carried its session
-  has been down 20 seconds, as long as a worker's word of an end is
-  held above: a stub told stands through a shorter drop, as a
-  worker's node replaced as it runs makes, so its session neither
-  ends nor begins again at the machines told of it. Where a link is
-  let in with that machine before the stub has ended, the stub
-  stands 22 seconds from then instead: the hold this node began at
-  that link's `Have`, and two looks more, so a session that returns
-  inside that hold stands wherever its stub was told, and one that
-  doesn't ends there as its record goes here. A link let in past
-  the first 20 seconds counts as let in at their end, so no stub
-  stands more than 42 seconds from the drop, however often its
-  machine links again without saying its sessions. A link let in
+  let go, whichever machine's. A stub ends when its session does, or
+  once the link that carried its session has been down 122 seconds: 60
+  for a link with that machine to come back, the 60 this node then holds
+  each session that link's `Have` leaves unnamed, as said above, and two
+  looks. So a stub told stands through a worker's node replaced as it
+  runs, its session neither ending nor beginning again at the machines
+  told of it, and where the link is back inside its 60 seconds and
+  stands, one whose session never says its presence again ends there
+  as its record goes here and never before it. It is counted from the
+  drop alone,
+  however often its machine links again without saying its sessions. A
+  session whose node never answers, or whose link never returns, reads
+  as living those 122 seconds wherever its stub was told, and what is
+  sent to it there waits that much longer for its refusal. A link let in
   once the stub has ended
   still has its sessions end and begin again where their stubs were
   told, and so has a session this node holds past its hold, a word
