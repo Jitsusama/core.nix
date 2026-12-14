@@ -874,13 +874,17 @@ them says no measure of it.
 What the rented machines cost is spend-watch's `rent`, in the
 collection the daemon already reads; nothing here prices anything.
 `head:machines`, and Machines on the top, say the whole's rate last, in
-spend-watch's own words (`said.rate`, "about $153 an hour"). A
+spend-watch's own words (`said.rate`, "about $153 an hour"): the rate
+of what the cloud lists, which a lent machine rent doesn't list is no
+part of, and no sum over Machines' rows. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
 way. Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
-list, the sum would be short of it and is not said. A rate gives way
+list, or lists as stopped, the sum would be short of it and is not
+said: every machine in the fold is one the node reaches, so one the
+last sample found stopped has started since. A rate gives way
 first when a row is short of room (`keep` 0), but for Idle's sum,
 which is kept longest (`keep` 2).
 
@@ -895,14 +899,15 @@ now, no
 figure of it is said anywhere, and never a zero: Machines on the top
 then gives the fact Rent saying "…", to its drawer and to Home's, and
 folds spend-watch's notes under it in its own drawer as `nerd`; they
-say why while spend-watch still runs. A spend-watch built before it
-marked rent unread writes none on hold, which only its one finding,
-keyed `held`, tells: that is rent unread too, with no note to fold.
-Where the collection holds no rent otherwise, or the screen is shared,
+say why while spend-watch still runs.
+Where the collection holds no rent, or the screen is shared, whatever
+rent it holds,
 no word of rent is said at all, and a lent machine's AI Spend still
-opens on "…", what it costs being unread. The same old build writes
-none on a pass whose hours it can't sum, which no row tells, and so
-reads as renting nothing.
+opens on "…", what it costs being unread. A spend-watch on hold whose
+config rents nothing writes no rent, and so does one built before it
+marked rent unread, on hold or on a pass whose hours it can't sum;
+nothing in the collection tells them apart, the two daemons are built
+and switched as one, and so each reads as renting nothing.
 AI Spend's own day holds none of rent: spend-watch sums rent beside the
 bill, and it joins no budget.
 Every amount is said as about, to the cent under ten dollars, and one
@@ -918,7 +923,10 @@ Two more follow from reading a sample: a machine stopped or made since
 the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
 doesn't price is said at its disks' rate alone, which only a note in
-Machines' drawer tells. When spend-watch itself stops, the notes are
+Machines' drawer tells. Rent Today and Rent This Month are
+spend-watch's sums as of its last pass, so for the hour a stopped
+watch's rent still stands, past midnight they are yesterday's and
+last month's. When spend-watch itself stops, the notes are
 its last and say nothing of that; Health's Budgets goes unread then.
 
 ## Footprint
