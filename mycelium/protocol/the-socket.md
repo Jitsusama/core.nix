@@ -5439,6 +5439,15 @@ Socket). A node from before the key passes over it inside an `asked`
 it otherwise keeps, so a session there is told who asked and no
 surface.
 
+Where a cell's session asked a start and the node that counted it
+proved which session that is, `asked` says `"asker": ID` beside its
+other keys: that session's id, 1 to 64 lowercase letters, digits and
+`-`. A node keeps it only inside an `asked` it otherwise keeps, of a
+cell's ask and in that shape: said of the person's ask, in any other
+shape or twice, that key is left out and the `asked` stands without
+it. A node from before the key passes over it. The socket reads the
+key and writes it back; no node says it of a start it counts.
+
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
 as a sprout says it (`"Sprout"`). The node takes the word off the
