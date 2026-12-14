@@ -3668,7 +3668,8 @@ Provider {
     // Return sends it (Sprouting.fromJoel), since it speaks to the change's
     // host in his name: asked from outside it is refused to the walk and
     // said in the journal alone. Sent, the row says how it went once its
-    // session answers; not sent, he is told why on the foot.
+    // session answers; refused, he is told why on the foot; and where no
+    // answer came, the daemon gone, the journal alone says it isn't known.
     function withdrawReview(one) {
         const launcher = provider.launcher ?? null;
         const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
@@ -3683,10 +3684,14 @@ Provider {
         const said = Words.of("agents:landed").said ?? {};
         const told = answer => {
             const unsent = Landed.unsentOf(answer, said);
-            if (unsent !== "")
+            if (unsent === null)
+                console.info("launcher: a Withdraw got no answer from the agents daemon, so "
+                    + "whether the review was taken back isn't known: its row in Landed says "
+                    + "how it stands once its session answers");
+            else if (unsent !== "")
                 launcher.tellOnOpen([[one.name ?? one.what, unsent, Theme.alert]]);
         };
-        // No daemon to ask is an answer of none, told as any not sent.
+        // No daemon to ask is an answer of none, said as any that never came.
         if (rowsKind)
             rowsKind.ask(doing.ask, told);
         else

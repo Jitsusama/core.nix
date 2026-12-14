@@ -131,13 +131,12 @@ pub fn withdraw(key: &str, approval: &Value, lives: bool) -> Option<Value> {
 
 /// `approval` as the record of the landing `key` serves it, with what
 /// can still be done about it: the ask that takes it back while one can
-/// be sent, and `ended` where its session no longer `lives` and the
-/// review stands, when only the change's own page takes it back.
+/// be sent. It says nothing of why none can: a session that no longer
+/// `lives` here may have ended, be on a machine out of reach, or not be
+/// heard yet since the daemon began, and the three aren't told apart.
 pub fn offered(key: &str, mut approval: Value, lives: bool) -> Value {
-    match withdraw(key, &approval, lives) {
-        Some(ask) => approval["withdraw"] = ask,
-        None if approval["withdrawn"]["taken"] != true => approval["ended"] = json!(true),
-        None => {}
+    if let Some(ask) = withdraw(key, &approval, lives) {
+        approval["withdraw"] = ask;
     }
     approval
 }

@@ -9,9 +9,9 @@ use crate::acts;
 use crate::carried::Carried;
 use crate::feedback::Landings;
 use crate::feedback::tests::{hearing, held, running};
-use crate::landed::{Reading, drawn, landed};
+use crate::landed::{APPROVAL_FACTS, Reading, drawn, landed};
 use crate::row::Words;
-use crate::said::Said;
+use crate::said::{LAUNCHERS, Said};
 use crate::session::Session;
 
 /// An hour after the landing was said, in milliseconds since 1970.
@@ -174,29 +174,31 @@ fn a_landings_record_carries_the_ask_only_while_its_approval_can_be_taken_back()
         let approval = of(&said(&more)).expect("an approval");
         let offered = offered("s core.nix#7 at", approval, lives);
         (
-            offered.get("withdraw").is_some(),
+            offered.get("withdraw").cloned(),
             offered.get("ended").cloned(),
         )
     };
-    let refused = json!({"withdrawn": {"at": AT, "how": "the host said no"}});
     let dismissed = json!({"withdrawn": {"at": AT, "how": "dismissed"}});
+    let itself = json!({"withdraw": {"ask": "stop"}, "ended": true});
+    let ask = json!({"ask": "withdraw-review", "landing": "s core.nix#7 at"});
     assert_eq!(
         [
             offers(json!({}), true),
             offers(json!({}), false),
-            offers(refused, false),
-            offers(dismissed.clone(), false),
+            offers(itself.clone(), false),
+            offers(itself, true),
             offers(dismissed, true)
         ],
         [
-            (true, None),
-            (false, Some(json!(true))),
-            (false, Some(json!(true))),
-            (false, None),
-            (false, None)
+            (Some(ask.clone()), None),
+            (None, None),
+            (None, None),
+            (Some(ask), None),
+            (None, None)
         ],
-        "as served it bears the ask or, its session ended with the review standing, that \
-         it ended, a refusal said before it ended too; one taken back bears neither"
+        "as served it bears the ask while one can be sent, and never a word that its \
+         session ended, which one not held here may not have; an ask or such a word its \
+         session wrote there itself is never served"
     );
 }
 
@@ -394,20 +396,25 @@ fn its_return_opens_the_change_it_approved_where_its_landing_names_no_page() {
         SOON,
     );
     let unpaged = listed(&records)[0]["url"].clone();
+    let urls = |paged: &Value| {
+        let session = presence(std::slice::from_ref(paged));
+        let sessions = [Session(&session)];
+        let (records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
+        listed(&records)[0]["url"].clone()
+    };
     paged["url"] = json!("https://example.org/its/own/page");
+    let own = urls(&paged);
     paged["approval"]["change"] = json!("https://example.org/core/pull/7");
-    let session = presence(std::slice::from_ref(&paged));
-    let (records, _) = landed(
-        std::iter::empty(),
-        &[Session(&session)],
-        &Reading::default(),
-        SOON,
-    );
     assert_eq!(
-        (unpaged, &listed(&records)[0]["url"]),
-        (json!(""), &json!("https://example.org/its/own/page")),
-        "a change named by no page a browser opens gives none, and a landing's own page \
-         stands ahead of its change's"
+        (unpaged, own, urls(&paged)),
+        (
+            json!(""),
+            json!("https://example.org/its/own/page"),
+            json!("https://example.org/core/pull/7")
+        ),
+        "a change named by no page a browser opens gives none, or its landing's own page \
+         where that names one; the page of the change it approved stands ahead of that, \
+         so Return opens what its drawer names"
     );
 }
 
@@ -441,11 +448,12 @@ fn a_review_approved_for_him_is_listed_with_its_ask_and_never_waits_in_to_try() 
         (
             listed(&records).len(),
             listed(&records)[0]["approval"].get("withdraw"),
-            &listed(&records)[0]["approval"]["ended"]
+            listed(&records)[0]["approval"].get("ended")
         ),
-        (1, None, &json!(true)),
+        (1, None, None),
         "one that names no change merged and says nothing to him is listed all the same, \
-         and with its session ended carries no ask, since nothing steers it, and says so"
+         and with its session not held here carries no ask, since nothing steers it, and \
+         no word that it ended"
     );
     one["approval"] = Value::Null;
     let session = presence(std::slice::from_ref(&one));
@@ -490,6 +498,19 @@ fn the_saying_that_answers_his_withdraw_is_the_one_listed_whichever_holds_it() {
              presence says so, and whatever the other says, a later refusal too"
         );
     }
+}
+
+#[test]
+fn the_launchers_words_name_each_fact_an_approvals_drawer_draws() {
+    let launchers = Said::names_under(LAUNCHERS, "agents").expect("the launcher's names read");
+    let unnamed: Vec<&str> = APPROVAL_FACTS
+        .into_iter()
+        .filter(|id| launchers.word(id).is_empty())
+        .collect();
+    assert!(
+        unnamed.is_empty(),
+        "a fact the launcher's words don't name is drawn on no drawer: {unnamed:?} unnamed"
+    );
 }
 
 #[test]

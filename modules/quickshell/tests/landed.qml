@@ -83,10 +83,14 @@ QtObject {
     // to send that is told in the daemon's words.
     function approvals(failures, said) {
         const words = said.approval;
-        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "sessionEnded",
-            "unsent"].filter(word => String(words[word] ?? "") === "");
+        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "unsent"]
+            .filter(word => String(words[word] ?? "") === "");
         if (needed.length > 0)
             failures.push(`the vocabulary names each word a review's side says: ${needed} unnamed`);
+        const whyless = ["notWithdrawn", "unsent"]
+            .filter(word => !String(words[word] ?? "").includes("{why}"));
+        if (whyless.length > 0)
+            failures.push(`each word that tells a why has its place for it: ${whyless} have none`);
         const ask = { ask: "withdraw-review", landing: "s core.nix#7 at" };
         const taken = { at: 5, taken: true };
         const stands = [
@@ -94,12 +98,7 @@ QtObject {
             ["a landing that approved nothing", {}, "11:19"],
             ["an approval that is no record", { approval: "yes" }, "11:19"],
             ["taken back", { approval: { withdrawn: taken } }, words.withdrawn],
-            ["taken back, its session ended since",
-                { approval: { withdrawn: taken, ended: true } }, words.withdrawn],
-            ["its session ended", { approval: { ended: true } }, words.sessionEnded],
-            ["refused, then its session ended",
-                { approval: { withdrawn: { at: 5, taken: false, why: "no" }, ended: true } },
-                words.sessionEnded],
+            ["approved, with no ask its session could be sent now", { approval: {} }, "11:19"],
             ["refused in the host's words, a $& among them",
                 { approval: { withdraw: ask, withdrawn: { at: 5, taken: false, why: "$& no" } } },
                 String(words.notWithdrawn).replace("{why}", () => "$& no")],
@@ -131,10 +130,16 @@ QtObject {
             failures.push(`his Withdraw sends the ask only at his own Return: ${
                 JSON.stringify(doings)}`);
         const why = "the review on core.nix#7 was taken back already, so $& was sent";
-        const told = [{ steered: { machine: "skiff" } }, { error: { message: why } }, null]
+        const silent = "the node didn't answer: it took too long";
+        const told = [{ steered: { machine: "skiff" } }, { error: { message: why } },
+            { error: { code: "unsteered", message: why } },
+            { error: { code: "unanswered", message: silent } }, null, undefined]
             .map(answer => Landed.unsentOf(answer, words));
-        const unsent = reason => String(words.unsent).replace("{why}", () => reason);
-        if (told[0] !== "" || told[1] !== unsent(why) || told[2] !== unsent(""))
-            failures.push(`a Withdraw not sent is told why: ${JSON.stringify(told)}`);
+        const unsent = String(words.unsent).split("{why}").join(why);
+        const wanted = ["", unsent, unsent, silent, null, null];
+        if (JSON.stringify(told) !== JSON.stringify(wanted) || !unsent.includes(why))
+            failures.push(`a Withdraw refused is told not sent and why, one the node fell ${
+                ""}silent on in the daemon's words alone, and none where no answer came: ${
+                JSON.stringify(told)}`);
     }
 }

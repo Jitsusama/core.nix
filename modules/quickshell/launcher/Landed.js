@@ -56,10 +56,9 @@ function sideOf(one, sides, day, said) {
 
 // How a review a session approved for him stands, `approval` as the agents daemon serves it
 // (modules/agents/src/approval.rs) and `said` Landed's words: taken back, which is its
-// session's word and no more; its session ended with the review standing, when only the
-// change's own page takes it back; not taken back, with the host's words where it gave any.
-// Nothing while it stands approved and can be taken back, or for a landing that approved
-// nothing, whose rows say when they landed.
+// session's word and no more; not taken back, with the host's words where it gave any.
+// Nothing while it stands approved, whether or not its session can be asked to take it back
+// now, or for a landing that approved nothing, whose rows say when they landed.
 function approvalSide(approval, said) {
     if (approval === null || typeof approval !== "object") {
         return "";
@@ -67,9 +66,6 @@ function approvalSide(approval, said) {
     const withdrawn = approval.withdrawn ?? null;
     if (withdrawn?.taken === true) {
         return String(said.withdrawn ?? "");
-    }
-    if (approval.ended === true) {
-        return String(said.sessionEnded ?? "");
     }
     if (withdrawn === null || typeof withdrawn !== "object") {
         return "";
@@ -81,7 +77,7 @@ function approvalSide(approval, said) {
 
 // The ask that takes back the review `one` approved, which the daemon lays whole on the
 // landing's record while it can be sent, so the shell sends nothing it made; null for any
-// other landing, and once the review was taken back or its session ended.
+// other landing, once the review was taken back, and while its session isn't held live.
 function withdrawOf(one) {
     const ask = one?.approval?.withdraw ?? null;
     return ask !== null && typeof ask.ask === "string" ? ask : null;
@@ -99,15 +95,23 @@ function withdrawal(one, own, outside) {
     return own === true ? { ask } : { refused: String(outside ?? "") };
 }
 
-// What Joel is told where his Withdraw wasn't sent, by the daemon's `answer` to it: its own
-// words of why in Landed's sentence for words not sent (`said.unsent`), and nothing where
-// it was sent, when the row says how it went once its session answers.
+// What Joel is told of his Withdraw, by the daemon's `answer` to it: nothing where it was
+// sent, when the row says how it went once its session answers; where the daemon refused
+// it, its own words of why in Landed's sentence for words not sent (`said.unsent`); where
+// the node was sent it and fell silent (code `unanswered`), the daemon's words alone, since
+// it may have gone. Null where no answer came at all, the daemon gone or going: whether it
+// went isn't known then, and the vocabulary has no sentence that says so.
 function unsentOf(answer, said) {
-    const refused = answer?.error ?? null;
-    if (refused === null && answer !== null && answer !== undefined) {
+    if (answer === null || answer === undefined) {
+        return null;
+    }
+    const refused = answer.error ?? null;
+    if (refused === null) {
         return "";
     }
-    return String(said.unsent ?? "").replace("{why}", () => String(refused?.message ?? ""));
+    const why = String(refused.message ?? "");
+    return refused.code === "unanswered" ? why
+        : String(said.unsent ?? "").replace("{why}", () => why);
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),
