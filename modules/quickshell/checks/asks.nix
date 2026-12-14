@@ -5,6 +5,7 @@
   account,
   copied,
   graphical,
+  languageCommands,
   lib,
   noFonts,
   pkgs,
@@ -58,7 +59,8 @@ in
   # asks' rows be; a yes walked from outside is never sent; a no goes as served;
   # and while the screen is shared, or niri hasn't said its casts, a row is
   # hidden, with no act and no frame timed, counting nothing once shown until
-  # his next move, and two hidden at once differ only by when each was asked.
+  # his next move, and two hidden at once differ only by when each was asked;
+  # and a standing yes's row refuses no walk itself, so the rule holds it his.
   the-asks-say-how-long-each-was-shown-over-passwords =
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what the shell runs them with.
@@ -71,6 +73,7 @@ in
         "Options.qml"
         "Words.qml"
         "launcher/Provider.qml"
+        "launcher/Reached.js"
         "launcher/ReadyRows.qml"
         "launcher/Shared.js"
         "launcher/words.json"
@@ -81,6 +84,7 @@ in
       cp ${recorder} Recorder.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       cp ${../tests/asks-over.qml} shell.qml
+      cp ${languageCommands} commands.json
       cp ${../../../tests/lib/Expect.js} Expect.js
       export XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
@@ -113,6 +117,7 @@ in
         "Options.qml"
         "Words.qml"
         "launcher/Provider.qml"
+        "launcher/Reached.js"
         "launcher/ReadyRows.qml"
         "launcher/Shared.js"
         "launcher/words.json"
@@ -123,6 +128,7 @@ in
       cp ${recorder} Recorder.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       cp ${../tests/asks-served.qml} shell.qml
+      cp ${languageCommands} commands.json
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../../tests/lib/PlaceCase.qml} PlaceCase.qml
       cp ${../../../tests/lib/Until.qml} Until.qml

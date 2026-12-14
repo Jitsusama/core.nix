@@ -16,15 +16,20 @@
 // screen is shared, or before niri has said its casts, an ask's row says
 // only that it's hidden, with no acts and no frame timed, and shown again it
 // counts nothing until his next move (Niri and Recorder stood in by the
-// check); two hidden at once differ only by when each was asked. It exits
+// check); two hidden at once differ only by when each was asked. A standing
+// yes's row, whose one act takes the yes away, says it refuses no walk, so
+// the rule a walk asks holds it as his alone. It exits
 // 0 once every case holds, and otherwise 1, saying which didn't. Long
 // because every case runs on one stand-in connection, launcher and frame
 // clock, which a split would have to copy into each half.
 import qs
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import KeyTimes
 import "launcher" as Launcher
+import "launcher/Catalogue.js" as Catalogue
+import "launcher/Reached.js" as Reached
 import "Arming.js" as Arming
 import "Expect.js" as Expect
 
@@ -36,6 +41,8 @@ ShellRoot {
     // A second ask's, asked before the first, for two hidden at once.
     readonly property string otherId: "fedcba9876543210fedcba9876543210"
     readonly property string otherKey: `row:asks:${root.otherId}`
+    // A standing yes's, as the daemon keys a grant's row.
+    readonly property string grantKey: "row:asks:grant:g1"
     readonly property var same: Expect.same
     // The row as it was made before the screen was shared, as a step the
     // launcher holds keeps it.
@@ -57,6 +64,15 @@ ShellRoot {
             drawer: { eyebrow: "S1", title: "op://Private/Kiln/password",
                 body: "To fire the kiln.", facts: [{ name: "Runs", said: "make kiln" }] }
         } };
+    }
+
+    // The key language's commands by their whole names, each with its flags,
+    // as the shell's Options.commands holds them, which the check writes
+    // beside this file.
+    FileView {
+        id: commands
+        path: `${Quickshell.shellDir}/commands.json`
+        blockLoading: true
     }
 
     // Passwords' connection to its daemon, as Asks is handed it: what it
@@ -117,6 +133,24 @@ ShellRoot {
             }) };
             held = next;
             heard([root.otherKey], []);
+        }
+
+        // A standing yes, as the daemon serves one (secret-asks' src/grant.rs):
+        // its one act, Forget It, takes the yes away and releases nothing.
+        function tellGrant() {
+            const thing = "grant:g1";
+            const next = Object.assign({}, held);
+            next[root.grantKey] = { key: root.grantKey, kind: "row", row: {
+                key: root.grantKey, thing, place: "asks", kind: "grant", state: "granted",
+                name: "op://Private/Kiln/password", glyph: "passwords", hue: "machine",
+                note: "make kiln", side: [{ said: "until 22 Dec", keep: 2 }], order: 2048,
+                acts: [{ key: "verb:grant:forget", ask: { ask: "revoke", key: thing },
+                    costly: false }],
+                drawer: { eyebrow: "Granted", title: "op://Private/Kiln/password",
+                    body: "Stands until it ends.", facts: [] }
+            } };
+            held = next;
+            heard([root.grantKey], []);
         }
 
         function forgetOther() {
@@ -329,7 +363,7 @@ ShellRoot {
             commandedThenShown, timedBeforeSharing, timedMove, sharing, sharedYes,
             sharingMoved, sharingMovedAsked, unshared, unsharedShown, unsharedMoved,
             unsharedMovedShown, unheard, ownRecording, sharedNo, heldThenShared, sharedEnded,
-            twoShared]);
+            twoShared, standingYesTold, standingYes]);
     }
 
     function arming() {
@@ -1056,5 +1090,25 @@ ShellRoot {
                 waits.some(one => rest(one.row).toLowerCase().includes(word))), []);
         link.forgetOther();
         Niri.casts = {};
+    }
+
+    // A standing yes's row serves one act that releases nothing, so neither
+    // it nor the row whose Return does it is marked as refusing a walk: a
+    // mark laid on every served row would pass the waiting ask's cases and
+    // let a walk from outside take a standing yes away, since the rule reads
+    // the mark before every other ground (a council, 2026-12-14).
+    function standingYesTold() {
+        link.tellGrant();
+    }
+
+    function standingYes() {
+        const stands = asks.everything().find(one => one.shownKey === root.grantKey) ?? null;
+        same("a standing yes's row is listed, with Forget It as what Return does",
+            [stands !== null, stands?.verb], [true, "forget"]);
+        same("and it says it refuses no walk itself", stands?.refusesWalks, false);
+        const table = JSON.parse(commands.text());
+        same("so the rule a walk asks holds taking a standing yes away as his alone",
+            Reached.hisAlone(stands, Catalogue.named(
+                Words.of("verb:grant:forget").command, "", table), { table, off: false }), true);
     }
 }
