@@ -491,6 +491,13 @@ fn a_cell_he_left_or_said_to_close_is_waited_for_no_more() {
     );
     // He closes the cell shown from a list: its end is his word.
     let mut opened = on_rooms_that_end_with(0);
+    let asked = closes_the_rooms_he_is_on(&mut opened);
+    assert_eq!(asked, ["join GATE01"], "a cell he closed was waited for");
+}
+
+/// Closes the rooms, the cell shown, from a list by his word, and
+/// ends their join: gives what the window asked of its node then.
+pub(super) fn closes_the_rooms_he_is_on(opened: &mut Opened) -> Vec<String> {
     opened.finds();
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     for _ in 0..4 {
@@ -500,15 +507,11 @@ fn a_cell_he_left_or_said_to_close_is_waited_for_no_more() {
     }
     opened.type_in("dd");
     opened.returns(Instant::now());
-    assert_eq!(opened.closes(), ["ROOMS1"]);
+    assert_eq!(opened.closes(), ["ROOMS1"], "the rooms weren't closed");
     opened.asked();
     opened.window.joined.write(b"\n".to_vec());
-    until_its_join_ends(&mut opened);
-    assert_eq!(
-        opened.asked(),
-        ["join GATE01"],
-        "a cell he closed was waited for"
-    );
+    until_its_join_ends(opened);
+    opened.asked()
 }
 
 #[test]
