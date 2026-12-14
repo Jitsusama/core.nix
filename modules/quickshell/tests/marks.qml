@@ -171,6 +171,28 @@ QtObject {
         expect("a timer rung lies at once beside a letter that already lay",
             shows(Marks.settled(lies, [post, fact("timers", "letter", { now: true })], false)),
             [[], [], 2, false]);
+        // What lay at once is known from what waited, from one change to
+        // the next: read as he types, it hands its place to no ask held
+        // back behind it, and the asks come with the keys' rest.
+        const pressed = Marks.settled(nothing, [urgent], false);
+        const read = Marks.settled(pressed, [asks], false);
+        expect("a critical notice read as he types leaves no letter for the asks behind it",
+            [[pressed.pressed, pressed.calm], shows(read),
+                shows(Marks.settled(read, [asks], true))],
+            [[1, 2], [[], [], 0, false], [[], [], 2, true]]);
+        const rung = fact("tokens", "letter", { now: true });
+        const eased = fact("tokens", "letter");
+        expect("one that stops pressing and is a letter still stays where it lies",
+            shows(Marks.settled(Marks.settled(nothing, [rung], false), [eased], false)),
+            [[], [], 1, false]);
+        // Where no letter can lie, what can't wait stands in the corner as
+        // one letter, however many press; what can wait stands nowhere.
+        const inCorner = fact("post", "thing", { drawn: "letter", now: true });
+        expect("where no letter can lie, what presses stands in the corner as one thing",
+            [shows(Marks.settled(nothing, [urgent, rung], false, inCorner)),
+                shows(Marks.settled(nothing, [asks], true, inCorner)),
+                shows(Marks.settled(nothing, [urgent], false, null))],
+            [[["post"], [], 2, false], [[], [], 2, true], [[], [], 1, false]]);
         const low = fact("low", "thing");
         const up = Marks.settled(nothing, [low], true);
         const again = Marks.settled(up, [low], false);

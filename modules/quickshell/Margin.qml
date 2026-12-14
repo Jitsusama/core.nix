@@ -36,6 +36,10 @@
 // and hear of him, nor does what his own keys turned on, which he's
 // waiting to see; and anything going goes at once.
 //
+// What needs him now doesn't wait: its letter lies at once, and where no
+// letter can lie, as over a fullscreen window, one stands in the corner
+// with the things instead (Marks.settled).
+//
 // What each is, in words, and what can be done about it, is the launcher's
 // Now (launcher/Now.qml): Super+O opens it, and clicking a thing opens it
 // on that thing's row. A piece whose program has a card on screen saying
@@ -125,9 +129,51 @@ Scope {
     property var stood: []
     property int letters: 0
     // How many of them lay without waiting for the keys, each for what
-    // needs him now (Marks.pressing).
+    // needs him now (Marks.pressing), and how many calm ones are asked
+    // for, lying or held back.
     property int pressed: 0
+    property int calm: 0
     property bool waited: false
+    // Whether letters are laid on this machine and can lie nowhere now:
+    // the cat is drawn on no screen, as over a fullscreen window, in the
+    // overview or while the screen is shared (MarginSays.laid). Said only
+    // once she has been gone as long as the keys' rest, since she's
+    // nowhere for a moment as he changes workspace, and a letter that
+    // stood in the corner for that moment would blink.
+    property bool nowhere: false
+    readonly property bool unlaid: MarginSays.ledge && !MarginSays.laid
+    onUnlaidChanged: {
+        if (unlaid) {
+            unlaying.restart();
+        } else {
+            unlaying.stop();
+            nowhere = false;
+        }
+    }
+    Timer {
+        id: unlaying
+        interval: Options.margin.rest * 1000
+        onTriggered: root.nowhere = true
+    }
+    // What stands in the corner for the letters that can't wait where
+    // none can lie (Marks.settled): the letter itself, once, however many
+    // press, shaped as the things held are so it's laid and told as one.
+    readonly property var post: nowhere ? {
+        entry: { mark: "post" },
+        piece: { value: "" },
+        mark: "post",
+        drawn: "letter",
+        app: "",
+        kind: "wants",
+        hushed: false,
+        order: 0,
+        tone: "strong",
+        rows: Theme.pixels.letter,
+        as: "thing",
+        arrives: true,
+        now: true
+    } : null
+    onPostChanged: settled()
 
     // Read from what's held itself: a property bound to it would still say
     // what it last was as this runs, on the same change, and a camera let
@@ -138,14 +184,16 @@ Scope {
             stood: root.stood,
             letters: root.letters,
             pressed: root.pressed,
+            calm: root.calm,
             waited: root.waited
-        }, root.held, root.rested);
+        }, root.held, root.rested, root.post);
         if (next.things !== root.things) {
             root.stood = next.stood;
             root.things = next.things;
         }
         root.letters = next.letters;
         root.pressed = next.pressed;
+        root.calm = next.calm;
         root.waited = next.waited;
     }
 
@@ -212,6 +260,8 @@ Scope {
     // screen, 19 and 34 of it making Now again (2026-11-17, 10:07 and
     // 10:21).
     function show(thing) {
+        // The corner's letter is For You's row or a piece's, whichever
+        // presses, so it opens Now where it opens by itself.
         const key = `on:${thing.entry.mark}`;
         root.launcher.intoOn("on", row => row.key === key);
     }

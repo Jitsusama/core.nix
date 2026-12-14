@@ -126,36 +126,48 @@ function relit(wears, kind) {
 }
 
 // What the top of the screen shows next, from what it showed (`was`, as
-// { things, stood, letters, pressed, waited }), what the margin holds now (`held`,
-// each with how it stands, `as`) and whether the keys are `still`: the
-// corner's `things`, each picture once; the marks of those that `stood`
-// before these, so only one that has just come rises; how many `letters`
-// lie, and how many of them `pressed`, lying without a wait, so the rest
-// are known to have waited; and whether somebody is `waited` on, which holds only while a
-// letter lies. What comes waits for the keys to rest and what goes goes
-// at once (arrived, rested), but for the letters that can't wait
-// (pressing), which lie at once. The same things in the same shades are the
-// things they were, so nothing is drawn again for the keys resting.
-function settled(was, held, still) {
-    const stood = was.things.map(thing => thing.mark);
-    const next = cornered(arrived(stood, held.filter(thing => thing.as === "thing"), still));
-    const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
-    const same = worn(next) === worn(was.things);
+// { things, stood, letters, pressed, calm, waited }), what the margin
+// holds now (`held`, each with how it stands, `as`) and whether the keys
+// are `still`: the corner's `things`, each picture once; the marks of
+// those that `stood` before these, so only one that has just come rises;
+// how many `letters` lie, how many of them `pressed`, lying without a
+// wait, and how many `calm` ones are asked for, lying or not, so the
+// next change knows which lay for which; and whether somebody is
+// `waited` on, which holds only while a letter lies. What comes waits
+// for the keys to rest and what goes goes at once (arrived, rested), but
+// for the letters that can't wait (pressing), which lie at once. One
+// that pressed and is read as he types is gone at once, and hands its
+// place to no calm one held back behind it; one that stops pressing and
+// is a letter still stays where it lies, which a count tells only as
+// the pressing falling while the calm rise. Where no letter can lie
+// (`post`, the thing that stands for them then, or null), what presses
+// stands in the corner as that one thing, so what needs him now is seen
+// over a fullscreen window too; calm letters wait for the ledge. The
+// same things in the same shades are the things they were, so nothing
+// is drawn again for the keys resting.
+function settled(was, held, still, post) {
     const asked = held.filter(thing => thing.as === "letter");
     const shows = held.filter(thing => thing.as !== "" && thing.app)
         .map(thing => thing.app.toLowerCase());
     const all = letters(asked, shows);
     const pressed = Math.min(all, pressing(asked, shows));
-    // Those that lay and still press aren't among the ones that waited;
-    // one that pressed and no longer does stays where it lies.
-    const calm = Math.max(0, was.letters - Math.min(was.pressed ?? 0, pressed));
-    const lie = rested(calm, all - pressed, still) + pressed;
+    const calm = all - pressed;
+    const lay = Math.max(0, was.letters - (was.pressed ?? 0));
+    const turned = Math.max(0, Math.min((was.pressed ?? 0) - pressed, calm - (was.calm ?? lay)));
+    const lie = rested(lay + turned, calm, still) + pressed;
     const waits = rested(was.waited ? 1 : 0, asked.some(thing => thing.waited) ? 1 : 0, still);
+    const stood = was.things.map(thing => thing.mark);
+    const standing = held.filter(thing => thing.as === "thing")
+        .concat(post && pressed > 0 ? [post] : []);
+    const next = cornered(arrived(stood, standing, still));
+    const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
+    const same = worn(next) === worn(was.things);
     return {
         things: same ? was.things : next,
         stood: same ? was.stood : stood,
         letters: lie,
         pressed,
+        calm,
         waited: lie > 0 && waits > 0
     };
 }
