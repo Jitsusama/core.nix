@@ -77,6 +77,29 @@ const AHEAD_AWAY: &str = "the last sample counted is stamped ahead of the clock,
                           at or before it is counted when the file is next read from its start";
 pub(super) const NEVER: &str = "no sample was counted before, so none is counted again";
 
+/// Keeps the place a reading stopped at from being written, so a pass
+/// that would keep or forget it fails, until it is [`let_go`].
+pub(super) fn held(history: &History) {
+    let held = "CREATE TRIGGER held BEFORE INSERT ON meta WHEN NEW.key = 'rent_read' \
+                BEGIN SELECT RAISE(ABORT, 'held'); END";
+    history.db.execute_batch(held).expect("the place is held");
+}
+
+/// Lets the place be written again ([`held`]).
+pub(super) fn let_go(history: &History) {
+    let free = "DROP TRIGGER held";
+    history.db.execute_batch(free).expect("it is let go");
+}
+
+/// Stamps the last sample kept ten hours ahead of NOW.
+pub(super) fn stamped_ahead(history: &History) {
+    let kept = history.meta(LAST).expect("a last sample is kept");
+    let mut last: serde_json::Value = serde_json::from_str(&kept).expect("it is JSON");
+    last["at"] = rfc3339(NOW + 36_000.0).into();
+    let ahead = last.to_string();
+    history.set_meta(LAST, &ahead).expect("it is kept");
+}
+
 /// What a pass says as it counts a file begun with no place in it
 /// kept, under no last sample that reads.
 fn begun() -> String {
@@ -102,18 +125,13 @@ fn a_file_begun_with_no_place_kept_is_said_by_the_pass_that_takes_a_line_of_it()
     add(&renting.samples, b"{\"at\"");
     let part = [told(&history, &renting), told(&history, &renting)];
     std::fs::write(&renting.samples, lines(&[70.0, 55.0])).expect("the samples are written");
-    let held = "CREATE TRIGGER held BEFORE INSERT ON meta WHEN NEW.key = 'rent_read' \
-                BEGIN SELECT RAISE(ABORT, 'held'); END";
-    history.db.execute_batch(held).expect("the place is held");
+    held(&history);
     let said = || {
         let (counted, said) = told(&history, &renting);
         (counted.ok(), said)
     };
     let unkept = [said(), said()];
-    history
-        .db
-        .execute_batch("DROP TRIGGER held")
-        .expect("it is let go");
+    let_go(&history);
     let quiet = || (Ok(0), Vec::new());
     assert_eq!(
         (part, unkept, [said(), said()]),
@@ -140,12 +158,7 @@ fn a_file_away_under_a_last_sample_ahead_says_what_holds_whenever_it_is_back() {
     let read = |emptied: bool, later: bool| {
         let dir = tempfile::tempdir().expect("a folder is made");
         let (renting, history) = unknown(dir.path());
-        let kept = history.meta(LAST).expect("a last sample is kept");
-        let mut last: serde_json::Value = serde_json::from_str(&kept).expect("it is JSON");
-        last["at"] = rfc3339(NOW + 36_000.0).into();
-        history
-            .set_meta(LAST, &last.to_string())
-            .expect("it is kept");
+        stamped_ahead(&history);
         if emptied {
             std::fs::write(&renting.samples, "").expect("the samples are emptied");
         } else {
@@ -238,9 +251,7 @@ fn hours_that_cannot_be_asked_fail_no_pass_and_are_not_noted_as_no_sample_read()
 fn a_pass_that_fails_says_the_place_and_then_its_failing() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    let held = "CREATE TRIGGER held BEFORE INSERT ON meta WHEN NEW.key = 'rent_read' \
-                BEGIN SELECT RAISE(ABORT, 'held'); END";
-    history.db.execute_batch(held).expect("the place is held");
+    held(&history);
     let (rent, said) = heard(&history, &renting, |say| {
         passed(&history, &renting, &Zone::utc(), NOW, say)
     });

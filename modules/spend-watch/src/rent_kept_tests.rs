@@ -2,6 +2,7 @@
 
 use super::odd_tests::{a_line, lines, month};
 use super::said_tests::{AGAIN, AHEAD_OF, NEVER, STANDS, UNREAD, UNREAD_AWAY, left, told};
+use super::said_tests::{held, let_go, stamped_ahead};
 use super::*;
 use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
@@ -396,12 +397,7 @@ fn a_file_back_under_a_last_sample_that_does_not_read_is_said_as_it_counts_again
 fn a_file_begun_again_under_a_last_sample_ahead_of_the_clock_says_nothing_is_counted() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    let kept = history.meta(LAST).expect("a last sample is kept");
-    let mut last: serde_json::Value = serde_json::from_str(&kept).expect("it is JSON");
-    last["at"] = rfc3339(NOW + 36_000.0).into();
-    history
-        .set_meta(LAST, &last.to_string())
-        .expect("it is kept");
+    stamped_ahead(&history);
     let again = told(&history, &renting);
     assert_eq!(
         (again, told(&history, &renting), month(&history, &renting)),
@@ -423,18 +419,13 @@ fn a_file_begun_again_under_a_last_sample_ahead_of_the_clock_says_nothing_is_cou
 fn a_place_the_history_cannot_forget_is_said_at_each_pass_until_it_is_forgotten() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    let held = "CREATE TRIGGER held BEFORE INSERT ON meta WHEN NEW.key = 'rent_read' \
-                BEGIN SELECT RAISE(ABORT, 'held'); END";
-    history.db.execute_batch(held).expect("the place is held");
+    held(&history);
     let said = || {
         let (counted, said) = told(&history, &renting);
         (counted.ok(), said)
     };
     let unkept = [said(), said()];
-    history
-        .db
-        .execute_batch("DROP TRIGGER held")
-        .expect("it is let go");
+    let_go(&history);
     let line = left(AGAIN.0, 2 * a_line(), AGAIN.1, STANDS);
     assert_eq!(
         (unkept, [said(), said()]),
