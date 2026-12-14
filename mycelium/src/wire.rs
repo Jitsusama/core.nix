@@ -29,7 +29,7 @@ pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
 mod hypha;
-pub use hypha::{AskedBy, Hypha};
+pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
 pub use joined::{Afar, Joined};
 mod none_joined;
@@ -323,6 +323,12 @@ pub enum Request {
         )]
         asked_by: Option<AskedBy>,
     },
+    /// One piece of a document too long for one answer
+    /// ([`HyphaPiece`]): answered with [`Response::Hypha`], the
+    /// document a piece of it ([`Piece`]), or as [`Request::Hypha`]
+    /// answers where it is short enough by now for one answer or is
+    /// kept. A node from before it reads this as no request.
+    HyphaPiece(HyphaPiece),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -1899,61 +1905,6 @@ fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>
     Ok(serde_json::from_value(said).ok())
 }
 
-/// A document asked of the node that holds it, or a view asked for by
-/// its word where a document's name would stand ([`View`]). A later
-/// build may answer a kind this one doesn't know, a view of its own
-/// say, which this one reads as [`Document::Otherwise`] rather than
-/// failing to read the answer: a link's end that can't read a frame
-/// ends its link there.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub enum Document {
-    /// What it says, whole and never cut.
-    Said(String),
-    /// It isn't sent, and why.
-    Kept(Kept),
-    /// The quest's open view ([`OPEN`]).
-    Open(Box<Open>),
-    /// The open view of a cell, or of a machine's ([`CELL`], [`CELLS`]).
-    Cells(Box<Cells>),
-    /// Of a kind this reader doesn't know, and nothing of what it said.
-    Otherwise,
-}
-
-impl<'de> Deserialize<'de> for Document {
-    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        /// The kinds this build reads, as they are written.
-        #[derive(Deserialize)]
-        enum Known {
-            Said(String),
-            Kept(Kept),
-            Open(Box<Open>),
-            Cells(Box<Cells>),
-        }
-        let said = serde_json::Value::deserialize(said)?;
-        // A kind is written as its name alone, or as its name over
-        // what it holds.
-        let kind = match &said {
-            serde_json::Value::String(kind) => Some(kind.as_str()),
-            serde_json::Value::Object(held) if held.len() == 1 => {
-                held.keys().next().map(String::as_str)
-            }
-            _ => None,
-        };
-        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open" | "Cells")) {
-            return Ok(Self::Otherwise);
-        }
-        // One it knows whose body it can't read fails, as it did.
-        Ok(
-            match serde_json::from_value(said).map_err(serde::de::Error::custom)? {
-                Known::Said(text) => Self::Said(text),
-                Known::Kept(why) => Self::Kept(why),
-                Known::Open(view) => Self::Open(view),
-                Known::Cells(view) => Self::Cells(view),
-            },
-        )
-    }
-}
-
 /// The word that asks for a quest's open view ([`Open`]), standing
 /// where a document's name would.
 pub const OPEN: &str = "open";
@@ -2180,22 +2131,6 @@ pub struct Cell {
     /// bytes, where that node could add it up.
     #[serde(default)]
     pub memory: Option<u64>,
-}
-
-/// Why a document stays on the node that holds it. A later node may
-/// give a reason this one doesn't know, which it reads as
-/// [`Kept::Otherwise`] rather than failing to read the answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Kept {
-    /// Its quest is marked to keep its documents home.
-    Home,
-    /// It holds something shaped like a token, by its name or its text.
-    Token,
-    /// It is longer than an answer may be.
-    Long,
-    /// For a reason this reader doesn't know.
-    #[serde(other)]
-    Otherwise,
 }
 
 /// The folders a node was started with, as it reads and writes them,
