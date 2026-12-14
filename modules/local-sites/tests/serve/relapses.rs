@@ -39,10 +39,16 @@ fn a_page_joining_the_outage_of_a_daemon_that_had_answered_is_told_what_it_holds
         &json!({"id": 2, "ask": "watch", "kind": "machine"}),
     );
     let first = told(&mut later);
-    assert!(
-        first["records"].is_array(),
-        "a page joining a watch whose daemon had answered was first told {first}, not what \
-         the watch holds"
+    assert_eq!(
+        first["records"].as_array().map(Vec::len),
+        Some(2),
+        "a page joining a watch whose daemon had answered was first told {first}, not the \
+         two records the watch holds"
+    );
+    let after = stands(&mut later);
+    assert_eq!(
+        after["state"], "broken",
+        "it was told what the watch holds and not that it is broken: {after}"
     );
 }
 
