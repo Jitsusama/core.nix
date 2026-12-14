@@ -1697,6 +1697,14 @@ Provider {
             spot: `row:cell/${session.address}:act:carry` };
     }
 
+    // The rows a walk into Agents takes to `session`'s page, Cells and then the page, where
+    // its talks stand under Talk and its acts after what's known of it: where the launcher
+    // goes once something outside Agents talked to it, as Ask's Talk to It does. None where
+    // the daemon serves no Cells.
+    function pageWalk(session) {
+        return places.cellWalk(session.address, footName(session));
+    }
+
     // Where a link to one of Agents' places leads, as `qs ipc call launcher place` asks it
     // (Launcher.qml's showPlace), by what follows the link's scheme (Mycelium.js's linked):
     // `collection`, the place of the launcher's it opens; `rows`, the walk under it, none
