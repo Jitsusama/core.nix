@@ -25121,7 +25121,7 @@ impl<S: Store> Shared<S> {
 
     /// How `machine`, made by this node, is used now: whether it is a room
     /// made for agents, and if so whether work runs there or is on its
-    /// way, as [`demand::Seen::room_use`] judges what this node sees
+    /// way, as [`demand::Seen::how_used`] judges what this node sees
     /// `now`.
     fn used(&self, machine: &str, now: jiff::Timestamp) -> demand::Use {
         if !self.book.agent_machines().contains(machine) {
@@ -25152,7 +25152,7 @@ impl<S: Store> Shared<S> {
             }
         }
         seen.starting = inner.starts.placed_on(machine, now);
-        seen.room_use()
+        seen.how_used()
     }
 
     /// Whether `made`'s link keeps it as its work hands over, as
