@@ -1424,7 +1424,7 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
         session: "01b2".to_owned(),
         started_before: None,
     };
-    let arrival = crate::carry::arriving(seated::QUEST, "skiff", "tern", &one, None);
+    let arrival = crate::carry::arriving(run_whole::QUEST, "skiff", "tern", &one, None);
     let asked = answered(&linked, Ok(Request::Start(arrival))).await;
     let Answer::Ok(Response::Started(began)) = &asked else {
         panic!("tern's node answers it as started: {asked:?}");

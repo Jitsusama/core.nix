@@ -27791,7 +27791,7 @@ mod tests {
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
-    mod seated;
+    mod run_whole;
     // And a run a room beside asks of a room no person works on.
     mod runs_beside;
     // And one let on the word of which machine made both rooms.
@@ -27897,7 +27897,7 @@ mod tests {
     // And the holds it stood in before, said there once it is back.
     mod held_before;
     // And its row where no presence of it outlasted the boot.
-    mod unseated;
+    mod boot_ended;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
@@ -27931,7 +27931,7 @@ mod tests {
     mod takes_said;
     // And a seat's own carry under the person's stop of agents'
     // starts.
-    mod seat_stopped;
+    mod carry_stopped;
     // And an orchestrator's ordered carry under that stop.
     mod ordered_stopped;
     // And the room beside asked before a seat is told its carry.

@@ -7,7 +7,7 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::{client_of, client_with};
 use super::super::worker::tests::{Client, presence, worker_within};
-use super::seated::{QUEST, declares_a_machine, shares_of_a_machine};
+use super::run_whole::{QUEST, declares_a_machine, shares_of_a_machine};
 use super::*;
 
 /// Why skiff's seat carries itself.
