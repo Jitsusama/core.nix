@@ -66,11 +66,12 @@ pub struct Hold {
 pub enum SpendSeen {
     /// Read, and shown: a thing it says nothing of spent none.
     Read,
-    /// Not read at all: what a thing spent is unread. None is a figure,
-    /// said only of a day that was read.
+    /// No day was read: the collection isn't there, is the one a watch
+    /// on hold writes, or holds no cut by session. What a thing spent
+    /// is unread. None is a figure, said only of a day that was read.
     Unread,
-    /// Read while the screen is shared: no amount is said, and none is
-    /// an amount, a false one there.
+    /// The screen is shared, whatever was read: no amount is said, and
+    /// none is an amount, a false one there.
     Hidden,
 }
 

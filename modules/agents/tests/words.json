@@ -806,7 +806,6 @@
       "in": "agents",
       "name": "Cells",
       "said": {
-        "cell": "on {machine} · cell",
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
         "toFind": "{count} more · type to find",

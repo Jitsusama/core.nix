@@ -55,11 +55,14 @@
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
 //! the pidfd for more than this does.
 
-use std::io;
+use std::io::{self, Read};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command, ExitStatus, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 /// The names quickshell's program goes by: Nix's wrapper runs the real
 /// one under this name, and an unwrapped build runs as itself.
@@ -278,11 +281,87 @@ pub fn takes(
     Ok(main_pid()? == seen.pid)
 }
 
+/// How long the account's manager is waited on to name a unit's main
+/// process, as long as the node is for a press (acts.rs), since the
+/// manager answers nothing while a switch reloads it. A press or a
+/// start waits on it on its own connection, and a manager that never
+/// answered held that connection for good.
+const MANAGER_PATIENCE: Duration = Duration::from_secs(5);
+
 /// The main process of this account's `unit`, as its manager says it.
 fn main_pid_of(unit: &str) -> io::Result<u32> {
-    let said = Command::new("systemctl")
-        .args(["--user", "show", "--property=MainPID", "--value", unit])
-        .output()?;
+    let mut asked = Command::new("systemctl");
+    asked.args(["--user", "show", "--property=MainPID", "--value", unit]);
+    let patience = MANAGER_PATIENCE;
+    main_pid_said(unit, said_within(asked, patience), patience)
+}
+
+/// What `command` said, waited on for `patience` and no longer: one
+/// that has not closed what it writes to by then is killed and waited
+/// out, so nothing waits on it for good and none is left behind. Three
+/// things no command asked here does are outside that: one that closes
+/// both and runs on is waited on still; one that fills what it writes
+/// its errors to before closing the other is read as silent, since the
+/// two are read in turn; and what a child of its own holds open is read
+/// on by a thread left behind.
+fn said_within(mut command: Command, patience: Duration) -> io::Result<Output> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let pipes = child.stdout.take().zip(child.stderr.take());
+    let (done, waited) = mpsc::channel();
+    thread::spawn(move || {
+        let read = pipes
+            .ok_or_else(|| io::Error::other("it was given nothing to write to"))
+            .and_then(|(mut out, mut err)| {
+                let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+                out.read_to_end(&mut stdout)?;
+                err.read_to_end(&mut stderr)?;
+                Ok((stdout, stderr))
+            });
+        let _ = done.send(read);
+    });
+    if let Ok(read) = waited.recv_timeout(patience) {
+        let (stdout, stderr) = read?;
+        return Ok(Output {
+            status: child.wait()?,
+            stdout,
+            stderr,
+        });
+    }
+    let _ = given_up(child);
+    Err(io::Error::new(
+        io::ErrorKind::TimedOut,
+        "it didn't answer in time",
+    ))
+}
+
+/// Ends `child`, a command given up on, and waits it out, so no process
+/// of it is left: how it ended.
+fn given_up(mut child: Child) -> io::Result<ExitStatus> {
+    child.kill()?;
+    child.wait()
+}
+
+/// The main process the manager's answer `said` names for `unit`, the
+/// answer waited on for `patience`.
+fn main_pid_said(unit: &str, said: io::Result<Output>, patience: Duration) -> io::Result<u32> {
+    let said = said.map_err(|why| {
+        if why.kind() == io::ErrorKind::TimedOut {
+            io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "systemd didn't say the main process of {unit} within {} s; asking again works \
+                     once it answers",
+                    patience.as_secs()
+                ),
+            )
+        } else {
+            why
+        }
+    })?;
     if !said.status.success() {
         return Err(io::Error::other(format!(
             "systemd couldn't say the main process of {unit}: {}",

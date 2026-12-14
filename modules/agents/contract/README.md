@@ -701,8 +701,9 @@ A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
 read and says none of them or the network has no cell, "…" where its
-collection wasn't read at all or is the one a spend-watch on hold
-writes, as the top's AI Spend says it, and nothing while the screen is
+collection wasn't read at all, is the one a spend-watch on hold
+writes, or holds no `sessionsOver`, the cut by session a cell's figure
+is read from, as the top's AI Spend says it, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
@@ -714,7 +715,8 @@ A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
-wasn't read at all or is the one a spend-watch on hold writes: none is
+wasn't read at all, is the one a spend-watch on hold writes or holds
+no `sessionsOver`: none is
 a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
@@ -1098,9 +1100,18 @@ watch opens as either place is made, and is let go some seconds after
 neither is; the whole's summary, made while the launcher is shut,
 never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
-machine, and where the daemon follows no node. While the launcher is
-shut the summary's Health counts neither of cadence's, so it may say
-less than the top does once Agents opens.
+machine, and where the daemon follows no node.
+
+While cadence is followed here and neither headline is in hand for no
+fault of cadence's, the two are awaited: nothing watches them, the
+launcher shut, or their watch was asked under ten seconds ago and has
+said nothing since. An ill of theirs is then not ruled out, so Health
+with no ill read says "…", never "all well": on its own head, on the
+top's row, which wears Health's own mark in `muted`, and in the fact
+the summary gives Home's drawer. An ill that is read is said and leads
+all the same. Once cadence has answered, or those ten seconds have
+passed, a headline not in hand is unread for a cause of cadence's and
+holds nothing back, as any check whose source is silent.
 
 A headline bears no time, so the watch names a second kind, `read`:
 cadence-spec's record of when each headline was read (`read:<place>`),
@@ -1109,8 +1120,7 @@ cadence itself lets that reading stand. A headline is a reading of now
 only where it says `unread` is false, its `read:<place>` came with it
 and the daemon's own clock is at or after that record's `made` and at
 or before its `until`, judged each time a place is made; otherwise it
-is no reading, so Spec says "…" and Asked For says what open work
-alone counts, or "…" where that is unread or says none. So one a hung
+is no reading, so Spec says "…" and Asked For does too. So one a hung
 cadence-spec stopped renewing, its socket still open, or one from
 before the machine slept, turns unread once its `until` has passed:
 minutes, the span cadence gives a reading with its deadlines and a
@@ -1128,7 +1138,8 @@ its last second, which it judges each five seconds too while the
 watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
-count back. A reading that ran out while no
+count back; one served ahead that the clock then passes whole ran out
+too, though no pace fell inside its span. A reading that ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1137,7 +1148,8 @@ refusal in its own words, or a cadence-spec that took the watch and
 hasn't answered it two waits on. A place cadence-spec says it has
 read whose reading ran out on a watch that is answered, or came
 with none, is said there too, once, with the two seconds, and once
-as cadence-spec reads it again. Its socket and open work's file are
+as it has a reading again, whether cadence-spec read it again or the
+clock reached one served ahead. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one
@@ -1151,17 +1163,21 @@ all that is open. It is heard as the file lands, and is unread where
 the file is absent, says its record `stopped` coming, was written over
 forty minutes ago or ahead of the clock, or has no such count, each as
 Open Work's own row holds its figure. Asked For says the two in the
-one count, "{count} with no one on it". It says an ill of either
-though the other is unread, and all with someone on them only where
-both are read and both say none.
+one count, "{count} with no one on it", and all with someone on them
+where both say none. It is read only where both are: one count alone
+would be said as the sum, short of the other, so with either unread it
+says "…". Open work's own count is still said on its own row.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, and no check
-is ill, it says "…": nothing ill is then not all well. Another check
-unread holds nothing back, since its source may not be on this machine
-at all.
+Machines is unread, the node away or yet to say a machine, or cadence's
+headlines are awaited, and no check is ill, it says "…": nothing ill
+is then not all well, and the top's row wears Health's mark in
+`muted`. Another check unread holds nothing back, since its source may
+not be on this machine at all. The top's row, this head and the
+summary's fact are made by the one rule from the one reading, and say
+the same.
 
 ## Carried
 
@@ -1225,13 +1241,16 @@ finds itself doing one of those asks for the row instead.
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is raised
-  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  answered, 64 asked wrongly), and one already on the cell is asked the
+  same ahead of it, never raised on its file's word, since an ostiole
+  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
   host's viewer), its own window opens as before, which the next Go To
   raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. A press the
-  ostiole is asked for went; what (3) or (4) then can't open is told as it
-  comes.
+  ostiole, or its bare join where no Ostiole is installed. An ostiole is
+  asked only for a cell (3) or (4) has a way to open: one with no hold
+  here, or no words to view or join it by, is refused as it's pressed. A
+  press the ostiole is asked for went; what (3) or (4) then can't open
+  all the same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

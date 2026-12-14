@@ -1842,7 +1842,7 @@ line a recall asked over a link has there too, said once between
 them. None names a session. A
 node from before this word answers the error it has for a line it
 can't read. The end of a link asks it of its node for each `Entries`
-frame it hands on (frame 33).
+frame it hands on that names no asker (frame 33).
 
 The end of a link asks its machine's node a session's entries for a
 session on the machine at the link's other end as `{"EntriesAs":

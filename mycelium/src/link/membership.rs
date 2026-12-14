@@ -312,6 +312,15 @@ pub struct Hello {
     /// skips the frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub watched: bool,
+    /// Whether it reads which session asks a session's entries (the
+    /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
+    /// hands such an ask to its node as that session's
+    /// ([`crate::wire::Request::EntriesAs`]). An end older than this
+    /// passes over the key, and its node answers the ask as the
+    /// person's own, so no ask bearing it is sent to an end that
+    /// doesn't say this.
+    #[serde(default)]
+    pub entries_as: bool,
 }
 
 /// Which machines a node links with.
@@ -526,6 +535,7 @@ impl Membership for Realm {
             lists: true,
             unattended: true,
             watched: true,
+            entries_as: true,
         }
     }
 

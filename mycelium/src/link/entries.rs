@@ -15,6 +15,14 @@
 //! a link no key proved, and says so in its log, once for each
 //! reason as it changes.
 //!
+//! That is of entries asked as the machine's. Those an end asks
+//! for a session, naming it as the ask's `asker`, are handed on as
+//! that session's ([`crate::wire::EntriesAs`]) over any link a key
+//! proved, a worker's too: its node judges a session with the
+//! machine the link proved, and answers none of them as the
+//! person's. An `asker` that is no session's id, a null among
+//! them, is refused here, never read as none.
+//!
 //! No more than [`AT_ONCE`] are answered over one link at a time,
 //! and no more than [`FOLLOWS_AT_ONCE`] of those that follow, which
 //! take turns of their own since each holds one for as long as it
@@ -30,13 +38,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use serde::{Deserialize, Deserializer, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::runs::{RUN_WINDOW, RunSaid, RunningHere};
 use super::{End, Frame, Refused};
 use crate::store::Store;
-use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
+use crate::wire::{self, Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Response};
 
 /// How many asks for entries that don't follow one link has
 /// answered at once.
@@ -54,6 +63,38 @@ pub(super) const FOLLOWS_AT_ONCE: usize = crate::node::entries_bounds::FOLLOWS_A
 /// [`crate::run::PIECE`] bytes in base64, the most a node says in
 /// one piece.
 pub(super) const PIECE_MOST: usize = crate::run::PIECE.div_ceil(3) * 4;
+
+/// A session's entries as one end asks them of the other: which,
+/// and the session that asks them where its machine's node proved
+/// one. With no `asker` the person asks, or a node for itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wanted {
+    /// The entries asked.
+    #[serde(flatten)]
+    pub entries: Entries,
+    /// The session that asks, by its id. Left out when none does.
+    #[serde(default, deserialize_with = "asker_said")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asker: Option<String>,
+}
+
+/// Reads an `asker` that is said. A null is one said, of no id's
+/// shape: read as none, a session's ask would be answered as the
+/// person's own.
+pub(super) fn asker_said<'de, D>(said: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Option::<String>::deserialize(said).map(|id| Some(id.unwrap_or_default()))
+}
+
+impl Wanted {
+    /// `entries` as the session `asker` asks them, or as none does.
+    #[must_use]
+    pub const fn by(asker: Option<String>, entries: Entries) -> Self {
+        Self { entries, asker }
+    }
+}
 
 /// The entries the other end asked of this machine, while they are
 /// read.
@@ -130,16 +171,22 @@ impl Entering {
 }
 
 impl<S: Store> End<S> {
-    /// Refuses the entries an end weighed as a worker asks as `ask`,
-    /// as all else such an end asks is refused, in a line that ends
-    /// them, and says so in this end's log.
-    pub(super) fn entries_refused(&mut self, ask: u64) -> Refused {
+    /// Refuses the entries an end weighed as a worker asks as `ask`
+    /// where they name no session as their `asker`, as all else
+    /// such an end asks is refused, in a line that ends them, and
+    /// says so in this end's log. Those that name one are refused
+    /// nothing here: they go on as any end's do
+    /// ([`Self::entries_here`]), and this machine's node judges them.
+    pub(super) fn entries_refused(&mut self, ask: u64, asker: Option<&str>) -> Option<Refused> {
+        if asker.is_some() {
+            return None;
+        }
         let why = self.does_nothing("says no session's entries for");
         self.says_entries_refused(&why);
-        Refused::Answered(Box::new(Frame::Entered {
+        Some(Refused::Answered(Box::new(Frame::Entered {
             ask,
             entered: Entered::Failed(why),
-        }))
+        })))
     }
 
     /// Has this end's log say that the other end's ask for entries
@@ -160,10 +207,12 @@ impl<S: Store> End<S> {
     /// the link drops. It is handed on only over a link its key
     /// proved, and said `made` where this machine's record names
     /// that machine as its maker; the node judges whom it answers.
+    /// Where a session asks, `by` its id, the ask is handed on as
+    /// that session's, and refused where `by` is no id.
     /// While [`AT_ONCE`] are being answered the next is refused, and
     /// so is the next that follows while [`FOLLOWS_AT_ONCE`] of
     /// those are ([`Entering::busy`]).
-    pub(super) fn entries_here(&mut self, ask: u64, asked: Entries) {
+    pub(super) fn entries_here(&mut self, ask: u64, asked: Entries, by: Option<String>) {
         let here = self.here.clone();
         let node = if self.proven {
             let unasked = || format!("{here} says no session's entries over this link");
@@ -174,6 +223,10 @@ impl<S: Store> End<S> {
                  which this one isn't"
             ))
         };
+        // An asker that is no id is never read as none: that would
+        // answer a session's ask as the person's own.
+        let shaped = by.as_deref().is_none_or(wire::Asked::is_a_session);
+        let node = node.and_then(|node| shaped.then_some(node).ok_or_else(|| no_asker(&here)));
         if let Err(why) = &node {
             self.says_entries_refused(why);
         }
@@ -188,11 +241,24 @@ impl<S: Store> End<S> {
                 return;
             }
         };
-        let asked = EntriesFor {
-            from: self.other.clone(),
-            asked,
-            proven: true,
-            made: self.vouches_for_its_maker(),
+        let (from, proven) = (self.other.clone(), true);
+        let made = self.vouches_for_its_maker();
+        // A session's ask is handed on as that session's alone: as
+        // the machine's it would be answered as the person's.
+        let asked = match by {
+            Some(session) => Request::EntriesAs(EntriesAs {
+                from,
+                asker: session,
+                asked,
+                proven,
+                made,
+            }),
+            None => Request::EntriesFor(EntriesFor {
+                from,
+                asked,
+                proven,
+                made,
+            }),
         };
         let window = Arc::new(Semaphore::new(RUN_WINDOW));
         let (stop, stopped) = oneshot::channel();
@@ -212,6 +278,16 @@ impl<S: Store> End<S> {
     }
 }
 
+/// How `here` refuses entries whose `asker` is no id a session is
+/// said by.
+fn no_asker(here: &str) -> String {
+    let longest = wire::Asked::SESSION_LONGEST;
+    format!(
+        "{here} reads no session in who asks: an id is 1 to {longest} lowercase letters, \
+         digits and `-`"
+    )
+}
+
 /// Asks this machine's node at `node` for the entries `asked`, and
 /// sends what it says to `back` as `ask`'s, a piece of what its
 /// reader wrote only once `window` lets it, until they end or `stop`
@@ -222,7 +298,7 @@ impl<S: Store> End<S> {
 /// or stops answering before the entries ended.
 async fn read(
     (node, here): (PathBuf, String),
-    asked: EntriesFor,
+    asked: Request,
     (ask, back): (u64, mpsc::UnboundedSender<RunSaid>),
     window: Arc<Semaphore>,
     mut stop: oneshot::Receiver<()>,
@@ -233,8 +309,7 @@ async fn read(
             .await
             .map_err(unanswered)?
             .into_split();
-        let mut line = serde_json::to_string(&Request::EntriesFor(asked))
-            .map_err(|error| error.to_string())?;
+        let mut line = serde_json::to_string(&asked).map_err(|error| error.to_string())?;
         line.push('\n');
         writing
             .write_all(line.as_bytes())

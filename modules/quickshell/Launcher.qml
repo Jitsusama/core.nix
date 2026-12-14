@@ -2247,16 +2247,19 @@ Scope {
     // own, on its row where it's listed, selected (Agents' placeWalk). A place is stepped
     // into as Return would step, so - climbs back out the same way. Says what it did as
     // JSON, as talkTo does, a place nothing here has as an id the catalogue hasn't, opening
-    // nothing; like every link, it opens nothing over a launcher in use.
+    // nothing; like every link, it opens nothing over a launcher in use. That is asked
+    // before the walk is, since a cell's walk makes its page's door under Cells: made
+    // first, a link refused as in use still left that row in Cells, and took the place of
+    // the page he stood on where that was a door too (a council, 2026-12-14).
     function showPlace(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
-        const walk = agents ? agents.placeWalk(said) : null;
         console.info("launcher: asked from outside to show the place "
             + Presented.typedShown(String(said ?? ""), Options.reports));
+        if (agents !== null && inUse())
+            return inUseSaid;
+        const walk = agents ? agents.placeWalk(said) : null;
         if (walk === null)
             return { error: `the launcher has nothing called ${String(said ?? "")}` };
-        if (inUse())
-            return inUseSaid;
         if (walk.lands !== null) {
             const spot = steadyId(walk.lands);
             intoOn(walk.collection, row => steadyId(row) === spot);

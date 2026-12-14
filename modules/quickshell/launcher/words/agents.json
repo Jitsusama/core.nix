@@ -720,7 +720,6 @@
       "glyph": "agent",
       "said": {
         "eyebrow": "on {realm} \u00b7 cells",
-        "cell": "on {machine} \u00b7 cell",
         "toFind": "{count} more \u00b7 type to find",
         "toReopen": "{count} to reopen",
         "lastAsked": "last asked: {ask}"

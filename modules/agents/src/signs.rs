@@ -236,20 +236,20 @@ pub fn open_work(count: Option<&Value>, now_ms: i64) -> Option<usize> {
 
 /// Asked For: what he asked for that no one is on, by cadence's own
 /// count of it (`off` on `head:asked`) and `open_work`'s, summed. Worth
-/// a look while either says any, and never bad. An ill known is said
-/// though the other is unread; all having someone on them is known only
-/// where both say none.
+/// a look while the two say any, and never bad. Read only where both
+/// are: one alone would be said as the sum, short of the other, as the
+/// top's first making said open work's 19 of 257 before cadence had
+/// answered (2026-12-14).
 #[must_use]
 pub fn asked(spoken: &Spoken, head: Option<&Value>, open_work: Option<usize>) -> Option<Reading> {
-    let off = counted(head, "off");
-    let unowned = off.unwrap_or(0).saturating_add(open_work.unwrap_or(0));
+    let unowned = counted(head, "off")?.saturating_add(open_work?);
     if unowned > 0 {
         let count = spoken.whole(unowned);
         let said = spoken.say("agents:health:asked-for/bad", &[("count", &count)]);
         return Some(Reading::new(Health::Watch, said));
     }
     let said = spoken.word("agents:health:asked-for/good");
-    (off.is_some() && open_work.is_some()).then(|| Reading::new(Health::Good, said))
+    Some(Reading::new(Health::Good, said))
 }
 
 #[cfg(test)]
@@ -661,14 +661,9 @@ mod tests {
             "well only where both say none"
         );
         assert_eq!(
-            asked(None, Some(19)),
-            Some(Reading::new(Health::Watch, "19 with no one on it")),
-            "an ill known is said though cadence is unread"
-        );
-        assert_eq!(
-            asked(Some(head(4)), None),
-            Some(Reading::new(Health::Watch, "4 with no one on it")),
-            "and though open work is"
+            [asked(None, Some(19)), asked(Some(head(4)), None)],
+            [None, None],
+            "one count alone is short of the other, and not said as the sum"
         );
         assert_eq!(
             (asked(None, Some(0)), asked(Some(head(0)), None)),

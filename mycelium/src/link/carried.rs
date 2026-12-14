@@ -50,7 +50,7 @@ use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::run::fed::Feed;
 use crate::steer::Steer;
-use crate::wire::{Entered, Entries, Ran, Reply, Response, Run, Start};
+use crate::wire::{Entered, Ran, Reply, Response, Run, Start};
 
 mod again;
 mod feeds;
@@ -215,7 +215,7 @@ enum Carried {
     Run(Run),
     /// A session's entries, said a piece at a time as a run's
     /// output is.
-    Entries(Entries),
+    Entries(super::entries::Wanted),
     Take {
         #[serde(flatten)]
         take: crate::take::Take,
@@ -3643,7 +3643,7 @@ mod tests {
     async fn entering(asks: &Asks, link: &mut Link) -> (u64, mpsc::Receiver<Entered>) {
         let mut asking = tokio::spawn({
             let asks = asks.clone();
-            async move { asks.entries("tern", its_entries()).await }
+            async move { asks.entries("tern", its_entries(), None).await }
         });
         let crossed = tokio::select! {
             biased;
@@ -3731,7 +3731,7 @@ mod tests {
         let mut link = Link::carrying(&asks, carries_entries()).await;
         let mut asking = tokio::spawn({
             let asks = asks.clone();
-            async move { asks.entries("tern", its_entries()).await.map(drop) }
+            async move { asks.entries("tern", its_entries(), None).await.map(drop) }
         });
         let crossed = tokio::select! {
             biased;
@@ -3787,7 +3787,7 @@ mod tests {
     async fn a_link_that_doesnt_say_it_carries_entries_is_handed_none() {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
-        let refused = tokio::time::timeout(PATIENCE, asks.entries("tern", its_entries()))
+        let refused = tokio::time::timeout(PATIENCE, asks.entries("tern", its_entries(), None))
             .await
             .map(|said| said.map(|_| ()));
         assert_eq!(
@@ -3841,7 +3841,7 @@ mod tests {
         answer
             .send(Ok(Response::Entering { machine }))
             .expect("the link answers");
-        (entries, entered)
+        (entries.entries, entered)
     }
 
     // The link's half. It says it carries them as it connects, asks
@@ -3947,7 +3947,7 @@ mod tests {
                 while asks.there("tern").is_none() {
                     tokio::task::yield_now().await;
                 }
-                asks.entries("tern", its_entries()).await
+                asks.entries("tern", its_entries(), None).await
             }
         });
         let (entries, entered) = entries_asked(&mut asked).await;
