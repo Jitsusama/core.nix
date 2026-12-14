@@ -45057,10 +45057,10 @@ esac
         let quests = dir.path().join("quests");
         let quest = quests.join("QEST-20261116-SKIFFS");
         fs::create_dir_all(quest.join("plans")).expect("its folders");
-        fs::create_dir_all(quest.join("attachments")).expect("its folders");
+        fs::create_dir_all(quest.join("memory")).expect("its folders");
         fs::write(quest.join("README.md"), "---\nstatus: active\n---\n# Row\n")
             .expect("its README");
-        fs::write(quest.join("attachments").join("chart.md"), "a chart").expect("a chart");
+        fs::write(quest.join("memory").join("chart.md"), "a chart").expect("a chart");
         let plan = "# Row to Tern\n\n- [ ] push off\n";
         fs::write(quest.join("plans").join("PLAN-20261116-ROWING.md"), plan).expect("its plan");
         let home = quests.join("QEST-20261116-TERNS1");
@@ -45116,9 +45116,9 @@ esac
             "an ask that names no document is answered by the quest's record alone"
         );
         assert_eq!(
-            asked("QEST-20261116-SKIFFS", "attachments/chart.md").await,
+            asked("QEST-20261116-SKIFFS", "memory/chart.md").await,
             Err("the quest's hypha names no such document".to_owned()),
-            "an attachment is never sent"
+            "a file of its memory is never sent"
         );
         assert_eq!(
             asked("QEST-20261116-ABSENT", "README.md").await,
