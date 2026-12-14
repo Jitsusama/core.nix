@@ -22,7 +22,7 @@
   };
   // The layers up as this ran, before any probe asked for a Keys list, so
   // each was shown before the list.
-  const rested = new WeakSet(up(document));
+  const rested = new Set(up(document));
   globalThis.webSkill = {
     // Text kept for a screen reader alone, clipped to a pixel, isn't shown:
     // `element` or a box round it, up to `root`, is clipped away. A wrapper
