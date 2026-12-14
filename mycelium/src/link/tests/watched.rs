@@ -59,15 +59,10 @@ async fn works_on(
     session: &str,
     quest: &str,
 ) {
-    let own = Frame::Presence {
-        session: session.to_owned(),
-        body: json!({"session": session, "quest": quest}),
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    };
+    let own = Frame::presence(
+        session.to_owned(),
+        json!({"session": session, "quest": quest}),
+    );
     says(writing, &[own]).await;
     until(skiff, |store| {
         store.presences().iter().any(|one| one.session == session)
