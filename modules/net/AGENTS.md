@@ -94,7 +94,7 @@ holds the types, and its tests hold the record to them both ways.
 `net daemon`, the user service `net` in background.slice, reads
 each source once a minute and writes the record whole, through
 `network.json.new` and a rename, so a view never reads half of one.
-It serves the same record on `$XDG_RUNTIME_DIR/daemons/net.sock`, which
+It serves the record on `$XDG_RUNTIME_DIR/daemons/net.sock`, which
 systemd holds for it, in the daemon interface every daemon speaks
 ([docs/daemons.md][daemons]), through daemon-serve. Each round hands
 daemon-serve the record split by kind ([`src/serve.rs`][serve]), so a
@@ -113,7 +113,9 @@ watch is told only what moved:
   watched, and only on Linux ([The Uplink](#the-uplink)).
 
 The record's `collected_at` isn't served: a device and a source carry
-their own `read_at`, and the internet its `measured_at`. Health says each
+their own `read_at`, and the internet its `measured_at`. Nor is its
+`offline`, which the file and the command line alone say, so a watch
+sees a console put away leave as its device goes. Health says each
 source's state, with its reason when it isn't answering.
 Each minute it also appends the figures that swing, each channel's losses
 and each radio's busy share, to `$XDG_STATE_HOME/net/day.jsonl`, and
@@ -601,13 +603,19 @@ words is `said.rs`, what the line carried over the last day is
 `carried.rs`, and the game consoles off the network are `offline.rs`.
 
 A client is a game console where eero's kind says `game_console`, or
-where its host name starts `steamdeck`, SteamOS's own, which an eero
-not knowing the Deck calls generic. One eero lists as off the network
+where eero gives no kind or calls it generic and its host name starts
+`steamdeck`, SteamOS's own: a host name is the device's own choice, so
+it never outranks a kind eero knows. One eero lists as off the network
 is kept beside the devices in the record's `offline`, with `since`,
-when eero last saw it on, and left out while there are none: it has
+when eero last saw it on, an empty list while there are none: it has
 no address, link or radio to draw, so the page draws no device for it.
-A device off that only joins, as a phone gone out, isn't kept, and one
-eero lists both on and off between two reads is on.
+A device off that only joins, as a phone gone out, isn't kept, and
+one that's on is kept on alone, by its address or, for a console
+docked on a wire beside its Wi-Fi address, by its name. eero lists
+only devices seen in the last seven days (14 December, the oldest of
+24 a week back), so a visitor's console leaves within the week. A
+record with a `game-console` role can't be read by a net from before
+the role, which says so (69) until its daemon writes the record anew.
 
 - `net`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
@@ -622,9 +630,10 @@ eero lists both on and off between two reads is on.
   address. Below it, a game console off the network is a line of its
   own, with when it was last on, its roles and model, the model then
   the roles giving way. `--json` lists them as `offline`.
-- A game console off the network asked for by name, address or id is
-  refused (69) as off, saying how long ago eero last saw it on, since
-  it has nothing more to show.
+- A game console off the network asked for by name, hardware address
+  or id is refused (69) as off, saying how long ago eero last saw it
+  on, since it has nothing more to show; a device on is found by its
+  hardware address too, so the same word finds it once it's back.
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a

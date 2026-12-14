@@ -340,19 +340,25 @@ fn picking(network: &Network, device: &Device) -> String {
         .clone()
 }
 
-/// The device a word names: its id, any of its addresses, or its name in
-/// any case. Two devices can share a name, as eero gives two phones the
-/// same one, and then the word is refused with where each one is and its
-/// id, offering the first one's address to choose by.
+/// `find_at` as of the record's own read, for the tests.
+#[cfg(test)]
 pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure> {
-    if let Some(device) = network.devices.iter().find(|device| device.id == word) {
-        return Ok(device);
-    }
-    if let Some(device) = network
-        .devices
-        .iter()
-        .find(|device| device.addresses.iter().any(|address| address == word))
-    {
+    find_at(network, word, network.collected_at)
+}
+
+/// The device a word names: its id, any of its addresses, a hardware one
+/// in any case, or its name in any case. Two devices can share a name, as
+/// eero gives two phones the same one, and then the word is refused with
+/// where each one is and its id, offering the first one's address to
+/// choose by. One off the network is refused as off, since when as of
+/// `now`.
+pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Device, Failure> {
+    let answers = |device: &&Device| {
+        device.id == word
+            || device.addresses.iter().any(|address| address == word)
+            || device.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word))
+    };
+    if let Some(device) = network.devices.iter().find(answers) {
         return Ok(device);
     }
     let sharing: Vec<&Device> = network
@@ -379,7 +385,7 @@ pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure>
         }
         [] => {}
     }
-    if let Some(off) = offline::refusal(network, word) {
+    if let Some(off) = offline::refusal(network, word, now) {
         return Err(off);
     }
     let names: Vec<String> = network

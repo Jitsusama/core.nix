@@ -18,7 +18,8 @@
 //! `$XDG_STATE_HOME/net/day.jsonl` (src/history.rs), so the record can say
 //! what a modem channel lost lately and when each radio was busiest.
 //!
-//! It serves the same record, split by kind (src/serve.rs), on the socket
+//! It serves the record, split by kind, less what the file alone keeps
+//! (src/serve.rs), on the socket
 //! systemd holds for it at `$XDG_RUNTIME_DIR/daemons/net.sock`, through
 //! daemon-serve, so a page or the launcher watches what moves rather
 //! than reading the file each minute.
