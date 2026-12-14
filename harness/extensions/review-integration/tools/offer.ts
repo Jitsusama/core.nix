@@ -452,7 +452,13 @@ export async function runOffer(
 				// Read as it is put before people, which is when its size is
 				// theirs to read, and before it is marked: a change whose other
 				// lines outweigh its program says why first, on the change.
-				const sized = wanted ? undefined : await sizedForReady(bound, change);
+				// Its writer's to say, so asked of the person's own alone: on
+				// another's, marked on a line they typed, the why would be a
+				// comment under a colleague's change in their name.
+				const sized =
+					wanted || acting.onLine !== undefined
+						? undefined
+						: await sizedForReady(bound, change);
 				if (sized?.asks !== undefined) {
 					return refuse(`${change.label} isn't marked ready: ${sized.asks}`);
 				}

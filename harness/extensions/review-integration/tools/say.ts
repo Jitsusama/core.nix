@@ -39,7 +39,12 @@ import {
 } from "../posting.ts";
 import { noteQueued, queuesMerge } from "../queued.ts";
 import { toldOfLine } from "../typed.ts";
-import { batchRefusal, runBatch, type SayItem } from "./batch.ts";
+import {
+	batchRefusal,
+	runBatch,
+	type SayItem,
+	saysUnderTheChange,
+} from "./batch.ts";
 import { sayPosted } from "./posted-said.ts";
 import type { SayParams } from "./say-tool.ts";
 import {
@@ -58,6 +63,37 @@ type Going = PostingHere & { may: true };
 /** Whether an item says the command that queues a change to merge. */
 function asksToMerge(item: SayItem): boolean {
 	return queuesMerge(item.body ?? "");
+}
+
+/**
+ * What a top-level comment on a change the person did not write is
+ * answered with. Joel, 14 December, of findings a session had posted
+ * under a colleague's two changes as comments, in his name: "we never
+ * post loose comments". What a session says of another's change goes
+ * as a review, and the refusal names how, so no session asks the
+ * person what to do with its words.
+ */
+const NO_LOOSE_COMMENT =
+	"No top-level comment is posted on a change the person did not write: what a session of theirs says of another's change goes as a review.";
+
+/** The same where the change couldn't be told from the person's own. */
+const ONLY_ON_THEIR_OWN =
+	"and a top-level comment is posted only on a change known to be theirs: said of another's, the words go as a review.";
+
+/** The way either refusal names, and that nobody is waited on. */
+const AS_A_REVIEW =
+	"Put these words in one with review_draft (action verdict with verdict comment and the words as its body, an answer to a top-level message among them; a remark on a line is action finding), then plan and publish it. An answer in a thread that is there ([T#]) is review_say reply. Nothing was sent, and nothing here waits on the person.";
+
+/** What a loose comment is refused with, by what was read of whose the change is. */
+function looseRefused(untold: string | undefined): string {
+	const why =
+		untold === undefined ? NO_LOOSE_COMMENT : `${untold}, ${ONLY_ON_THEIR_OWN}`;
+	return `${why} ${AS_A_REVIEW}`;
+}
+
+/** Whether an item is a comment under the change that queues no merge. */
+function isLooseComment(item: SayItem): boolean {
+	return saysUnderTheChange(item) && !asksToMerge(item);
 }
 
 /**
@@ -101,6 +137,18 @@ export async function saySomething(
 			params as SayItem,
 		];
 
+		// A comment under another's change is refused whole, before any
+		// of the batch is sent and before a merge beside it is weighed,
+		// which may lay a row for the person's yes: a batch that can't go
+		// as written asks nothing of them, and a reply posted beside a
+		// comment that was not would be half of what was meant.
+		if (posting.own !== true && items.some(isLooseComment)) {
+			return postRefused(
+				GUARDS.reviewSay.name,
+				change.label,
+				looseRefused(posting.untold),
+			);
+		}
 		// What queues a merge is no review: it lands the change, which is
 		// done on the person's own alone, whatever list they keep for
 		// reviews and whatever word of theirs a review went on. The command

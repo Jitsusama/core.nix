@@ -198,7 +198,12 @@ export type Posting =
 			/** The change is the person's own, so no list was read for it. */
 			readonly own?: true;
 	  }
-	| { readonly may: false; readonly why: string };
+	| {
+			readonly may: false;
+			readonly why: string;
+			/** Why the change can't be told from the person's own, where it can't. */
+			readonly untold?: string;
+	  };
 
 /** What a session may still do on a change it may not post on. */
 const FOR_THE_PERSON =
@@ -338,6 +343,7 @@ export async function postingOn(
 		return {
 			may: false,
 			why: `${is.untold}, and nothing is posted here. ${FOR_THE_PERSON}`,
+			untold: is.untold,
 		};
 	}
 	let short: keyof typeof SHORT | undefined;
