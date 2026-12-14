@@ -330,9 +330,15 @@ feed speaks.
   `src/rent_kept/place.rs` keeps where the reading stopped and what
   the file is known by. A file not known is read again from its
   start, and what keeps it from counting twice is the last sample
-  counted, which every sample no later than is passed over: with no
-  last sample that reads, its spans are counted again, and the pass
-  that begins it says so in the journal, once.
+  counted, which every sample no later than is passed over: under a
+  last sample that doesn't read, what was counted before is counted
+  again. The pass that forgets where a reading stopped says so in the
+  journal, once, with what of the last sample stands: of a file begun
+  again, of one emptied and of one gone, under `the machines'
+  samples:`, where a pass that failed says `taking in the machines'
+  samples:`. It says nothing where the place kept was no number, as
+  only other hands leave it, so a quiet journal isn't proof of that
+  history. The file's writer only adds lines, so the line is rare.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an
