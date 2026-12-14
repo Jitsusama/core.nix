@@ -216,7 +216,7 @@ fn reading_row(
         "said": words.said("spec:reading:on", on, &[]),
     }));
     let mut nerd = vec![json!({"label": "owner", "value": reading.owner})];
-    if let Some(figure) = reading.now.filter(|_| reading.held.is_none()) {
+    if let Some(figure) = reading.figure() {
         nerd.push(json!({"label": "figure", "value": raw(figure, reading.unit)}));
     }
     if let Some(Bar::AtMost(bar) | Bar::AtLeast(bar)) = reading.bar {
@@ -429,10 +429,12 @@ mod tests {
         let mut lost = axes();
         lost[0].readings[1].now = None;
         let mut uncounted = axes();
-        uncounted[3].readings[0] = Reading::new("{} surfaces", Some(9.0), "", "Y2YBTS")
+        uncounted[3].readings[0] = Reading::new("{} surfaces", None, "", "Y2YBTS")
             .bar(Bar::AtMost(1.0))
             .uncounted("nothing counts this yet")
             .his();
+        // Given a figure after it was said uncounted, it still has none.
+        uncounted[3].readings[0].now = Some(9.0);
         let said = |axes: &[Axis]| {
             let head = made(axes, &titles(), &words()).head;
             ["out", "read", "of", "unread"].map(|fact| head[fact].clone())
