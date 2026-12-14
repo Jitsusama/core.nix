@@ -123,13 +123,14 @@ class StandIn:
     answers: object = field(default_factory=list)
     ran: list[str] = field(default_factory=list)
 
-    def wait_for_function(self, _expression: str, *, timeout: float) -> None:
+    def wait_for_function(self, _expression: str, *, arg: object = None, timeout: float) -> None:
         """Wait for nothing where the page is shown, and run out of time where it isn't."""
+        del arg
         if not self.shown:
             late = f"Timeout {timeout}ms exceeded."
             raise PlaywrightTimeoutError(late)
 
-    def evaluate(self, expression: str) -> object:
+    def evaluate(self, expression: str, _arg: object = None) -> object:
         """Keep `expression` and answer as told, which is as a probe that found nothing."""
         self.ran.append(expression)
         return self.answers
@@ -140,8 +141,8 @@ def test_a_page_never_shown_fails_naming_its_window_and_look(
 ) -> None:
     """A bare timeout names neither, and which of a page's four tabs stayed unseen is the lead."""
     opened = tab("shoals/", PHONE)
-    monkeypatch.setattr(opened, "page", StandIn(shown=False), raising=False)
-    unseen = r"unseen or short a face past its cap, 10000 ms, at \(390, 844\) in the dark look"
+    monkeypatch.setattr(opened, "page", StandIn(shown=False, answers="unseen"), raising=False)
+    unseen = r"the page was unseen past its cap, 10000 ms, at \(390, 844\) in the dark look"
     with pytest.raises(AssertionError, match=unseen):
         opened.passes_the_skills_checks()
 
