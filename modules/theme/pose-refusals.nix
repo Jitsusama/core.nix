@@ -302,9 +302,18 @@ let
       whole = true;
       inherit strides;
     };
-  whollyStrode = wholly [ "walkingA" "strode" ];
-  whollyStiff = wholly [ "walkingA" "foreFoot" ];
-  whollySkidding = wholly [ "walkingC" "shifted" ];
+  whollyStrode = wholly [
+    "walkingA"
+    "strode"
+  ];
+  whollyStiff = wholly [
+    "walkingA"
+    "foreFoot"
+  ];
+  whollySkidding = wholly [
+    "walkingC"
+    "shifted"
+  ];
   whollyPairs = wholly drawnWalk;
   # The words the planted strides mean unless a plant says otherwise.
   ownPose = "its own pose";
