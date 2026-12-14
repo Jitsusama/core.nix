@@ -78,16 +78,25 @@ impl Watched {
         }
     }
 
-    /// Says that it is watched no longer, where a lookup of its
-    /// folders failed still: the last said of it was that it stays,
-    /// and its row is gone.
-    fn goes_unfound(&mut self) {
-        if let Some(over) = self.lookups.ends() {
+    /// Says in one line that it is watched no longer, where a lookup
+    /// of its folders or a measure of it failed and nothing has said
+    /// that over: the last said of it was that it stays, and its row
+    /// is gone. A warning as those were, since it goes with something
+    /// failing, and one who reads the warnings would end on a disk
+    /// that stays. It is named by where it was watched: another disk
+    /// may answer there, and be watched there, by now.
+    fn goes(&mut self) {
+        let unfound = self.lookups.ends();
+        let unfound = unfound.map(|over| {
+            let lasted = lasted(&over, "step");
+            format!("looking up its folders, {lasted}")
+        });
+        let said: Vec<String> = unfound.into_iter().chain(self.went_unmeasured()).collect();
+        if !said.is_empty() {
             say!(
-                "disk-guard: {} is watched no longer: no folder is found on it, or held \
-                 to lie on it; {}",
+                "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer: {}",
                 self.path.display(),
-                lasted(&over, "step")
+                said.join("; ")
             );
         }
     }
@@ -182,10 +191,7 @@ impl Guard {
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
         }
-        for gone in self.watched.values_mut() {
-            gone.goes_unfound();
-            gone.goes_unmeasured();
-        }
+        self.watched.values_mut().for_each(Watched::goes);
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
         // a disk no longer watched has none left here to judge.

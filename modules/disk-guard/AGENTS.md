@@ -2553,15 +2553,17 @@ or launchd, and [`home.nix`][2] the account's.
   failure's; the room said is from before then, or as a pass asked
   for since left it. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
-  on for a minute, or as it is watched no longer; a disk no step
+  on for a minute; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
   is gone lies on no disk, and a disk is held no longer once another
   answers where it was mounted (`src/daemon/watching.rs`). The guard
   says the failing lookup as a warning as it begins and a day on,
-  and plainly once the folders have been found for a minute, or as
-  the disk is watched no longer. A pass is
+  and plainly once the folders have been found for a minute. A disk
+  watched no longer while either telling stood is said to go in one
+  warning, named by where it was watched and unmeasured still only
+  where its last measure failed. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

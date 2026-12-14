@@ -96,17 +96,18 @@ impl Watched {
         }
     }
 
-    /// Says that it is watched no longer, where a measure of it
-    /// failed still: the last said of it was that it is held, and its
-    /// row is gone.
-    pub(super) fn goes_unmeasured(&mut self) {
-        if let Some(over) = self.unmeasured.outage.ends() {
-            say!(
-                "disk-guard: {} is watched no longer, unmeasured still: {}",
-                self.path.display(),
-                lasted(&over, "step")
-            );
-        }
+    /// What its going says of a measure of it that failed, where
+    /// nothing has said that over: the last said of it was that it is
+    /// held, and its row is gone. Unmeasured still only where the last
+    /// measure failed: one that read since left its room new, though
+    /// not yet for the minute that ends the telling.
+    pub(super) fn went_unmeasured(&mut self) -> Option<String> {
+        let over = self.unmeasured.outage.ends()?;
+        let how = match self.unmeasured.said {
+            Some(_) => "unmeasured still",
+            None => "measuring it",
+        };
+        Some(format!("{how}, {}", lasted(&over, "step")))
     }
 
     /// The room and the band the status says it has, and that no step

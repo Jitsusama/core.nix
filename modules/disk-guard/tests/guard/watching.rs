@@ -9,7 +9,7 @@ use crate::unmeasured::watching;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const SAYING: &str = "DISK_GUARD_TEST_WATCHING_SAYS";
 
@@ -61,9 +61,14 @@ fn a_disk_whose_folder_cant_be_looked_up_stays_in_the_status_as_last_measured() 
 fn a_disk_whose_folder_cant_be_looked_up_is_measured_as_before() {
     let (home, start) = (Home::new(), wall());
     let (mut guard, _) = watching(&home);
-    guard.measure_with(Arc::new(|at: &Path| fs::metadata(at).map(|_| room(12))));
+    let free = Arc::new(AtomicU64::new(10));
+    let read = Arc::clone(&free);
+    guard.measure_with(Arc::new(move |at: &Path| {
+        fs::metadata(at).map(|_| room(read.load(Ordering::Relaxed)))
+    }));
     guard.step(&after(start, 0.0), &CALM).unwrap();
     unfound(&home.root.join("scratch"));
+    free.store(12, Ordering::Relaxed);
     guard.step(&after(start, 5.0), &CALM).unwrap();
     guard.step(&after(start, 10.0), &CALM).unwrap();
     assert_eq!(
@@ -144,18 +149,21 @@ enum Lies {
     Gone,
 }
 
-/// What a guard's process says of its folders' lookups in the case
-/// `named`, as it steps at each of `steps`, the seconds it comes at
-/// and how `folder` lies then: each line by its kind, with the steps
-/// it counts and no date. None in the process that does the stepping.
-fn said_over(named: &str, folder: &str, steps: &[(f64, Lies)]) -> Option<Vec<String>> {
+/// What a guard's process says of its folders' lookups, and of its
+/// going, in the case `named`, as it steps at each of `steps`, the
+/// seconds it comes at, how `folder` lies then and the room the
+/// measure reads, none failing it: each line by its kind, with the
+/// steps it counts, whether it warns and no date. None in the process
+/// that does the stepping.
+fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Vec<String>> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
         let at = home.root.join(folder);
         fs::create_dir_all(&at).unwrap();
-        let (mut guard, _) = watching(&home);
+        let (mut guard, free) = watching(&home);
         let mut lay = Lies::Found;
-        for &(seconds, lies) in steps {
+        for &(seconds, lies, reads) in steps {
+            free.store(reads, Ordering::Relaxed);
             match lay {
                 Lies::Found => fs::remove_dir(&at).unwrap(),
                 Lies::Unfound => fs::remove_file(&at).unwrap(),
@@ -172,19 +180,28 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies)]) -> Option<Vec<Str
         return None;
     }
     let said = crate::quests_unread::said_in(&format!("watching::{named}"), SAYING, named);
-    let warns = format!("{}disk-guard: looking up ", disk_guard::WARNING_LEVEL);
-    let counted = |told: &str| told.split(", ").next().unwrap_or(told).to_owned();
+    let warns = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
+    // What a line counts, without the date after it.
+    let counted = |told: &str| match told.split_once(" went unread") {
+        Some((counted, _)) => format!("{counted} went unread"),
+        None => told.to_owned(),
+    };
     let kind = |line: &str| {
+        let warned = line.starts_with(&warns);
         if let Some((_, lasts)) = line.split_once(" stays watched as the disk it lay on") {
-            let warned = line.starts_with(&warns) && line.contains(&format!("/{folder}: "));
+            let warned = warned && line.contains(&format!("/{folder}: "));
             let lasts = lasts.split(" since ").next().unwrap_or(lasts);
             Some(format!("held{lasts}, warned {warned}"))
         } else if let Some((_, over)) = line.split_once(" are looked up again: ") {
-            Some(format!("again: {}", counted(over)))
+            Some(format!("again: {}, warned {warned}", counted(over)))
         } else {
-            let (_, over) = line.split_once(" is watched no longer: ")?;
-            let (_, over) = over.split_once("; ")?;
-            Some(format!("gone: {}", counted(over)))
+            let (disk, over) = line.split_once(" is watched no longer: ")?;
+            let named = disk.contains("the disk watched at /");
+            let over: Vec<_> = over.split("; ").map(counted).collect();
+            Some(format!(
+                "gone, named {named}: {}, warned {warned}",
+                over.join("; ")
+            ))
         }
     };
     Some(said.lines().filter_map(kind).collect())
@@ -198,15 +215,16 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies)]) -> Option<Vec<Str
 fn a_folder_that_cant_be_looked_up_is_said_as_it_begins_and_once_found_a_minute() {
     use Lies::{Found, Unfound};
     let steps = [
-        (0.0, Found),
-        (5.0, Unfound),
-        (10.0, Unfound),
-        (15.0, Found),
-        (20.0, Unfound),
-        (25.0, Found),
-        (30.0, Found),
-        (90.0, Found),
-        (95.0, Found),
+        (0.0, Found, 10),
+        (5.0, Unfound, 10),
+        (10.0, Unfound, 10),
+        (15.0, Found, 10),
+        (20.0, Unfound, 10),
+        (25.0, Found, 10),
+        (30.0, Found, 10),
+        (80.0, Found, 10),
+        (85.0, Found, 10),
+        (90.0, Found, 10),
     ];
     let Some(said) = said_over(
         "a_folder_that_cant_be_looked_up_is_said_as_it_begins_and_once_found_a_minute",
@@ -217,9 +235,42 @@ fn a_folder_that_cant_be_looked_up_is_said_as_it_begins_and_once_found_a_minute(
     };
     assert_eq!(
         said,
-        ["held, warned true", "again: 3 steps went unread"],
+        [
+            "held, warned true",
+            "again: 3 steps went unread, warned false"
+        ],
         "the failing lookup isn't said once as a warning naming the folder, or its end \
-         once, after a minute found, with every step it failed"
+         once and plainly, after a minute found, with every step it failed"
+    );
+}
+
+// The minute is counted from the first lookup that finds it after
+// the last that failed: found for less, nothing says it is over, or
+// a lookup that fails at every other try was said at each.
+#[test]
+fn a_folder_found_for_under_a_minute_isnt_said_to_be_looked_up_again() {
+    use Lies::{Found, Unfound};
+    let steps = [
+        (0.0, Found, 10),
+        (5.0, Unfound, 10),
+        (15.0, Found, 10),
+        (20.0, Unfound, 10),
+        (25.0, Found, 10),
+        (30.0, Found, 10),
+        (80.0, Found, 10),
+    ];
+    let Some(said) = said_over(
+        "a_folder_found_for_under_a_minute_isnt_said_to_be_looked_up_again",
+        "scratch",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        ["held, warned true"],
+        "a lookup found for 55 seconds since its last failure was said to be over, or \
+         its failing wasn't said the once"
     );
 }
 
@@ -229,11 +280,11 @@ fn a_folder_that_cant_be_looked_up_is_said_as_it_begins_and_once_found_a_minute(
 fn a_folder_that_still_cant_be_looked_up_is_said_again_a_day_on() {
     use Lies::{Found, Unfound};
     let steps = [
-        (0.0, Found),
-        (5.0, Unfound),
-        (10.0, Unfound),
-        (86_410.0, Unfound),
-        (86_415.0, Unfound),
+        (0.0, Found, 10),
+        (5.0, Unfound, 10),
+        (10.0, Unfound, 10),
+        (86_410.0, Unfound, 10),
+        (86_415.0, Unfound, 10),
     ];
     let Some(said) = said_over(
         "a_folder_that_still_cant_be_looked_up_is_said_again_a_day_on",
@@ -251,11 +302,17 @@ fn a_folder_that_still_cant_be_looked_up_is_said_again_a_day_on() {
 }
 
 // The last said of a held disk is that it stays watched, so its going
-// is said too, or the journal ends on a disk the status no longer has.
+// is said too, or the journal ends on a disk the status no longer
+// has: as a warning, which is where the line before it is read.
 #[test]
 fn a_held_disk_watched_no_longer_is_said_to_go() {
     use Lies::{Found, Gone, Unfound};
-    let steps = [(0.0, Found), (5.0, Unfound), (10.0, Unfound), (15.0, Gone)];
+    let steps = [
+        (0.0, Found, 10),
+        (5.0, Unfound, 10),
+        (10.0, Unfound, 10),
+        (15.0, Gone, 10),
+    ];
     let Some(said) = said_over(
         "a_held_disk_watched_no_longer_is_said_to_go",
         "scratch",
@@ -265,9 +322,12 @@ fn a_held_disk_watched_no_longer_is_said_to_go() {
     };
     assert_eq!(
         said,
-        ["held, warned true", "gone: 2 steps went unread"],
+        [
+            "held, warned true",
+            "gone, named true: looking up its folders, 2 steps went unread, warned true"
+        ],
         "a disk held for a folder that then went wasn't said to be watched no longer, \
-         with the steps its lookup had failed"
+         as a warning naming where it was watched, with the steps its lookup had failed"
     );
 }
 
@@ -277,7 +337,7 @@ fn a_held_disk_watched_no_longer_is_said_to_go() {
 #[test]
 fn a_folder_that_cant_be_looked_up_on_a_disk_another_is_found_on_is_said() {
     use Lies::{Found, Unfound};
-    let steps = [(0.0, Found), (5.0, Unfound), (10.0, Unfound)];
+    let steps = [(0.0, Found, 10), (5.0, Unfound, 10), (10.0, Unfound, 10)];
     let Some(said) = said_over(
         "a_folder_that_cant_be_looked_up_on_a_disk_another_is_found_on_is_said",
         "Trash",
@@ -297,28 +357,78 @@ fn a_folder_that_cant_be_looked_up_on_a_disk_another_is_found_on_is_said() {
 // last said of it was that it is held as last measured.
 #[test]
 fn a_disk_unmeasured_still_is_said_to_go() {
-    const CASE: &str = "a_disk_unmeasured_still_is_said_to_go";
-    if std::env::var(SAYING).is_ok_and(|asked| asked == CASE) {
-        let (home, start) = (Home::new(), wall());
-        let (mut guard, free) = watching(&home);
-        guard.step(&after(start, 0.0), &CALM).unwrap();
-        free.store(0, Ordering::Relaxed);
-        guard.step(&after(start, 5.0), &CALM).unwrap();
-        guard.step(&after(start, 10.0), &CALM).unwrap();
-        fs::remove_dir(home.root.join("scratch")).unwrap();
-        guard.step(&after(start, 15.0), &CALM).unwrap();
+    use Lies::{Found, Gone};
+    let steps = [
+        (0.0, Found, 10),
+        (5.0, Found, 0),
+        (10.0, Found, 0),
+        (15.0, Gone, 0),
+    ];
+    let Some(said) = said_over("a_disk_unmeasured_still_is_said_to_go", "scratch", &steps) else {
         return;
-    }
-    let said = crate::quests_unread::said_in(&format!("watching::{CASE}"), SAYING, CASE);
-    let gone: Vec<_> = said
-        .lines()
-        .filter_map(|line| line.split_once(" is watched no longer, unmeasured still: "))
-        .map(|(_, over)| over.split(", ").next().unwrap_or(over))
-        .collect();
+    };
     assert_eq!(
-        gone,
-        ["2 steps went unread"],
+        said,
+        ["gone, named true: unmeasured still, 2 steps went unread, warned true"],
         "a disk whose measure failed still as its folder went wasn't said once to be \
-         watched no longer, with the steps it went unmeasured: {said}"
+         watched no longer, with the steps it went unmeasured"
+    );
+}
+
+// A device that fails does so for the lookup and the measure both,
+// and its disk goes once: one line says it, with what each missed.
+#[test]
+fn a_disk_unfound_and_unmeasured_is_said_to_go_in_one_line() {
+    use Lies::{Found, Gone, Unfound};
+    let steps = [
+        (0.0, Found, 10),
+        (5.0, Unfound, 0),
+        (10.0, Unfound, 0),
+        (15.0, Unfound, 0),
+        (20.0, Gone, 0),
+    ];
+    let Some(said) = said_over(
+        "a_disk_unfound_and_unmeasured_is_said_to_go_in_one_line",
+        "scratch",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        [
+            "held, warned true",
+            "gone, named true: looking up its folders, 3 steps went unread; unmeasured \
+             still, 3 steps went unread, warned true"
+        ],
+        "a disk whose lookup and measure both failed as its folder went wasn't said to \
+         go in one line, with the steps each had failed"
+    );
+}
+
+// A measure that read since left the disk's room new, though the
+// telling of its failure waits a minute to end: gone inside that
+// minute, the disk isn't said to be unmeasured still.
+#[test]
+fn a_disk_measured_again_as_it_goes_isnt_said_to_be_unmeasured_still() {
+    use Lies::{Found, Gone};
+    let steps = [
+        (0.0, Found, 10),
+        (5.0, Found, 0),
+        (10.0, Found, 12),
+        (15.0, Gone, 12),
+    ];
+    let Some(said) = said_over(
+        "a_disk_measured_again_as_it_goes_isnt_said_to_be_unmeasured_still",
+        "scratch",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        ["gone, named true: measuring it, 1 step went unread, warned true"],
+        "a disk that went a step after its measure read again was said to be \
+         unmeasured still, or its going wasn't said with the step that failed"
     );
 }
