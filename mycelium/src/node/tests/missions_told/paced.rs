@@ -12,7 +12,8 @@
 //! way still, the one held back longest first and of two held back
 //! at once the one whose session's id sorts first, whatever ids sort
 //! before its session's and whatever order a store reads them in; of
-//! a session that left first the count is all the log holds.
+//! a session that left first the count is all the log holds. A node
+//! started again counts anew, the count being kept in memory alone.
 
 use std::ops::Range;
 
@@ -493,4 +494,27 @@ async fn of_two_whys_held_back_at_once_the_one_whose_sessions_id_sorts_first_is_
         [line_of("gull", BY), line_of("gull-2", ENDS)],
         "ten minutes on the one whose id sorts first is said first, though it was read last"
     );
+}
+
+// What a node counts it keeps in its memory alone, so a node started
+// again counts anew. Over the store and the folder the first node
+// left, the second tells of the same 512 sessions and counts the
+// same 512 whys held back, which the first's line counted already:
+// count lines added up across a restart count those twice.
+#[tokio::test]
+async fn a_node_started_again_counts_anew_what_the_node_before_it_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    fail(&store, 0..1024);
+    let mut told = whys(0..512);
+    told.push(held_back(512));
+    for run in ["as it starts", "started again"] {
+        let before = crate::lines::said_holding(UNKEPT).len();
+        let _skiff = started(dir.path(), &store);
+        assert_eq!(
+            told_since(before),
+            told,
+            "a node {run} tells of 512 and counts the 512 it holds back"
+        );
+    }
 }

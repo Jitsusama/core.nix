@@ -20,7 +20,8 @@ a module of it, with its helpers.
   session stands still, the one held back longest first: by when the
   way its mission fails now was held back, one that left and is back
   among them, and of two held back at once the one whose id sorts
-  first, over readings laid by hand in another order than by id.
+  first, over readings laid by hand in another order than by id. A
+  node started again counts anew what the node before it counted.
 - `short.rs`: a reading that came up short. It lets no session go,
   however long ago its line was said or readings have lacked it, and
   a full table has no place again while readings come up short.
