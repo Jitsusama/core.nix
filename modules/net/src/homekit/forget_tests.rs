@@ -125,8 +125,9 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         // accessory keeps on, which no other offer needs, in words: the
         // only command to type is the try line, which the kit draws
         // whole.
-        let named =
-            why.ends_with("; if it keeps on, the same ask with here added forgets it here alone");
+        let named = why.ends_with(
+            "; if it keeps on, the same ask with the word \"here\" added forgets it here alone",
+        );
         assert!(
             !why.contains("net devices"),
             "{row} names a command outside the try line: {why:?}"
@@ -198,12 +199,13 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             "wouldn't be asked to forget this machine",
             "before proving it's the accessory",
         ),
+        // At verify nothing has proved itself, so each is what answered.
         (
             Unverified::Missed(Missed::Said(Missed::UNAVAILABLE)),
             Exit::Refused,
             Offer::Here,
             "wouldn't be asked to forget this machine",
-            "another HomeKit home",
+            "what answered at living-room's address says it's paired with another HomeKit home",
         ),
         // It takes no more tries until it's reset, so a second ask can't
         // land.
@@ -212,7 +214,8 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             Exit::Refused,
             Offer::Here,
             "wouldn't be asked to forget this machine",
-            "takes no more",
+            "what answered at living-room's address says it takes no more tries: \
+             the accessory takes them again once it's reset on its own screen",
         ),
         (
             Unverified::Missed(answered("/pair-verify", 470)),
@@ -226,15 +229,29 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             Exit::Refused,
             Offer::Here,
             "wouldn't be asked to forget this machine",
-            "as many pairings as it takes",
+            "what answered at living-room's address says it holds as many pairings as it takes",
         ),
+        // Inside the session each is the proven accessory's own word.
         (
-            // Inside the session it's the proven accessory's word.
             Unverified::Removing(Missed::Said(Missed::MAX_TRIES)),
             Exit::Refused,
             Offer::Here,
             "refused to forget this machine",
-            "living-room takes no more tries",
+            "living-room takes no more tries: it takes them again once it's reset",
+        ),
+        (
+            Unverified::Removing(Missed::Said(Missed::UNAVAILABLE)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room is paired with another HomeKit home: an accessory takes one",
+        ),
+        (
+            Unverified::Removing(Missed::Said(Missed::MAX_PEERS)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room holds as many pairings as it takes: disconnect it",
         ),
     ]);
 }
