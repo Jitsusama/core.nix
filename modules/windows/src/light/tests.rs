@@ -4,6 +4,8 @@
 //! modules/quickshell/tests/plate.qml, and the Warmth of
 //! modules/quickshell/tests/answers.qml) moved here with it.
 
+use std::io::Read;
+
 use serde_json::{Value, json};
 
 use super::*;
@@ -428,14 +430,21 @@ fn a_look_ended_before_its_light_was_read_serves_what_is_held() {
         Reading::Read,
         "a look ended past its first second left the light held unread"
     );
-    let mut unheard = Held::default();
-    unheard.look(true);
-    unheard.lapsed(false);
-    unheard.look(false);
+    // A look the machine daemon hung up on ends the same: with nothing
+    // looking nothing is heard, so what's held is as it was last heard
+    // whatever ended the look, and left unread it stood so after every
+    // start of the machine daemon met while a screen was looked at.
+    held.look(true);
+    let look = held.awaited();
+    assert!(
+        held.ended(look),
+        "the machine daemon hanging up on the look that stands was passed over"
+    );
+    held.look(false);
     assert_eq!(
-        unheard.reading,
-        Reading::Unread,
-        "a light never heard is said read once a look ends"
+        held.reading,
+        Reading::Read,
+        "a look the machine daemon hung up on left the light held unread once it ended"
     );
 }
 
@@ -446,7 +455,7 @@ fn a_connection_ended_by_its_looks_end_leaves_the_next_look_waiting() {
     // word of the machine daemon's about the look that stands.
     let mut held = Held::default();
     held.look(true);
-    let first = held.looks;
+    let first = held.awaited();
     held.look(false);
     held.look(true);
     assert!(
@@ -458,8 +467,9 @@ fn a_connection_ended_by_its_looks_end_leaves_the_next_look_waiting() {
         Reading::Waiting,
         "a look begun as the last one's connection ended is said unread at once"
     );
+    let second = held.awaited();
     assert!(
-        held.ended(held.looks),
+        held.ended(second),
         "the machine daemon hanging up on the look that stands was passed over"
     );
     assert_eq!(
@@ -469,8 +479,123 @@ fn a_connection_ended_by_its_looks_end_leaves_the_next_look_waiting() {
     );
     held.look(false);
     assert!(
-        !held.ended(held.looks),
+        !held.ended(second),
         "a connection's end was said with nothing looking"
+    );
+}
+
+/// Whether the far end of a connection has been hung up on, asked
+/// without waiting: a read of it ends at once either way.
+fn hung_up(far: &mut UnixStream) -> bool {
+    far.set_nonblocking(true)
+        .expect("the far end wouldn't be read without waiting");
+    matches!(far.read(&mut [0_u8; 1]), Ok(0))
+}
+
+#[test]
+fn a_connection_is_numbered_for_the_look_it_is_attached_to() {
+    // The thread's order: its wait for a look ends, it connects with the
+    // light let go of, and only then is the connection attached. A look
+    // that ends and another that begins between is the one the
+    // connection serves, and the machine daemon hanging up on it is said
+    // of that one.
+    let (near, mut far) = UnixStream::pair().expect("no pair of sockets");
+    let mut held = Held::default();
+    held.look(true);
+    let ahead = held.awaited();
+    held.look(false);
+    held.look(true);
+    let look = held
+        .attached(near)
+        .expect("a connection made while a screen is looked at wasn't attached");
+    assert_ne!(
+        look, ahead,
+        "a connection was numbered for the look before the one it serves"
+    );
+    assert!(
+        !hung_up(&mut far),
+        "a connection attached to the look that stands was hung up on"
+    );
+    assert!(
+        held.ended(look),
+        "the machine daemon hanging up on the look its connection serves was passed over"
+    );
+    assert!(
+        held.stream.is_none() && hung_up(&mut far),
+        "a connection that ended is still held to be hung up on"
+    );
+}
+
+#[test]
+fn a_looks_end_hangs_up_and_attaches_nothing_after_it() {
+    let (near, mut far) = UnixStream::pair().expect("no pair of sockets");
+    let (late, mut left) = UnixStream::pair().expect("no pair of sockets");
+    let mut held = Held::default();
+    held.look(true);
+    assert!(
+        held.attached(near).is_some(),
+        "a connection made while a screen is looked at wasn't attached"
+    );
+    held.look(false);
+    assert!(
+        hung_up(&mut far),
+        "a look's end left its connection to the machine daemon open"
+    );
+    assert_eq!(
+        held.attached(late),
+        None,
+        "a connection was attached with nothing looking"
+    );
+    assert!(
+        hung_up(&mut left),
+        "a connection no look was left to take was kept open"
+    );
+}
+
+#[test]
+fn a_connections_first_second_is_said_of_its_own_look_alone() {
+    // The last look's connection lapses as the thread waits its turn,
+    // and a look has ended and another begun by the time it has it.
+    let (old, _far) = UnixStream::pair().expect("no pair of sockets");
+    let (new, _other) = UnixStream::pair().expect("no pair of sockets");
+    let mut held = Held::default();
+    held.look(true);
+    let first = held
+        .attached(old)
+        .expect("a connection made while a screen is looked at wasn't attached");
+    held.look(false);
+    held.look(true);
+    held.late(first);
+    assert_eq!(
+        held.reading,
+        Reading::Waiting,
+        "the last look's connection lapsing said a look just begun unread"
+    );
+    let second = held
+        .attached(new)
+        .expect("a connection made while a screen is looked at wasn't attached");
+    held.late(second);
+    assert_eq!(
+        held.reading,
+        Reading::Unread,
+        "a look whose own first second passed unheard was left waiting"
+    );
+}
+
+#[test]
+fn a_rest_after_a_connections_end_lasts_until_a_newer_look_begins() {
+    // The thread rests after a look the machine daemon didn't answer; a
+    // look begun meanwhile is asked about at once, not once it has slept.
+    let mut held = Held::default();
+    held.look(true);
+    let look = held.awaited();
+    assert!(held.rests(look), "a rest ended with no newer look begun");
+    held.look(false);
+    assert!(held.rests(look), "a look's end cut short the rest after it");
+    held.look(true);
+    assert!(
+        !held.rests(look),
+        "a look begun while the thread rested was left unasked"
     );
 }
 
