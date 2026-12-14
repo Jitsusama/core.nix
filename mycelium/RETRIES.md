@@ -896,7 +896,8 @@ it.
 5. ASKED AGAIN WHILE THE BOOT LASTS, FOR ALL ELSE. A start refused
    for anything but its line or its folder keeps on its line how
    many times it was so refused, and one word made of what the
-   machine declares and what its room lacks: no machine takes it now
+   machine declares and what its own record says a session there
+   would lack: no machine takes it now
    (placement's `nowhere`, as on a machine that holds as many
    sessions as it may), the hour's limits on agents' starts hold it,
    a start of it is still going, the node couldn't start what holds
@@ -1029,8 +1030,9 @@ kept on its line and not asked at the next look; and a machine short
 of memory begins none at two looks, says so once, and begins them
 when it is not. In `src/node/tests/begun_later.rs`: a return is
 begun on a machine marked to take no new session; one held back for
-what its room lacks marks no line and is begun at the look after the
-room lacks nothing; thirty held back are all begun at that look;
+what its machine's own record says a session there would lack marks
+no line and is begun at the look after that record names no lack;
+thirty held back are all begun at that look;
 and one
 no machine takes now is asked again at the pace its line keeps, and
 at once when what the machine declares changes. In

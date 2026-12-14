@@ -324,7 +324,7 @@ const AND_HERE: &str = ", and here: ";
 
 /// How a refusal goes on where its start first waited beside the one
 /// a machine linked for ([`Shared::waits_beside`]), and how it ends
-/// where that room's time ran out: the machine, the time its room was
+/// where that machine's time ran out: the machine, the time it was
 /// given and what it lacked between them, said after whatever refused
 /// the start ([`Shared::placed`]), which [`before_its_wait`] reads
 /// alone.
