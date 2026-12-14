@@ -21,12 +21,14 @@ use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
 mod answers;
+mod asking;
 mod became;
 mod bringing;
 mod buffers;
 mod ending;
 mod following;
 mod levels;
+mod outside;
 mod paging;
 mod pointing;
 mod rejoined;
@@ -677,13 +679,14 @@ impl<Out: Write> Window<Out> {
                         .retain(|ended| *ended != self.cell.address),
                 }
                 self.says_its_ask();
+                self.says_it_came_from_outside();
                 // Whatever key of his he went to it by, he is in
                 // the cell and has seen what it shows. One shown
                 // where a session ended is no going of his, and one
                 // that comes once the node holds it, of work he
                 // started or a buffer he asked for, comes at no key
                 // of his, who may not be looking.
-                if went && !matches!(self.by, By::Made | By::Up) {
+                if went && !matches!(self.by, By::Made | By::Up | By::Outside) {
                     self.comes_for_its_look();
                 }
                 if matches!(self.by, By::Return | By::Made) {

@@ -37,9 +37,19 @@ pub(super) struct Spacing {
 /// took too little nearly full, which the asker goes on past to its own
 /// files as this guard's reach does, since those are what the disk needs.
 /// The pass goes on past what the rest keeps meanwhile, so a batch of a
-/// GiB or more behind it still goes.
-pub(super) fn ends_waiting(end: &End, why: Why, deletes: Deletes, taken: &[String]) -> bool {
-    let waits = deletes.rested && !deletes.little;
+/// GiB or more behind it still goes. So is one that `gave_way`, asked in
+/// the band it names, and took none: what it gave way to ends as a rest
+/// does, and answered stopped its asker journalled the garbage as taken
+/// and went on to dearer files. Short of nearly full only, as a hold
+/// keeps an ask waiting: an asker nearly full goes on to its own files.
+pub(super) fn ends_waiting(
+    end: &End,
+    why: Why,
+    (deletes, gave_way): (Deletes, Option<Band>),
+    taken: &[String],
+) -> bool {
+    let gave_way = gave_way.is_some_and(|asked| asked < Band::NearlyFull);
+    let waits = deletes.rested && !deletes.little || gave_way;
     why == Why::Collect && waits && taken.is_empty() && !matches!(end, End::Reached)
 }
 
@@ -107,7 +117,7 @@ impl Guard {
         tick: &Tick,
         (device, band, why): (u64, Band, Why),
         collected: Collected,
-        end: &End,
+        (end, gave_way): (&End, Option<Band>),
     ) -> Option<End> {
         let Collected {
             deletes,
@@ -119,7 +129,8 @@ impl Guard {
         let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
         self.refused.extend(refused);
         self.held_alive(revived.into_iter().chain(given_up), ended);
-        let answer = ends_waiting(end, why, deletes, &taken).then_some(End::Waiting);
+        let kept = (deletes, gave_way);
+        let answer = ends_waiting(end, why, kept, &taken).then_some(End::Waiting);
         let pass = PassDeletes {
             store: self.store().map(|(_, store)| store),
             device,

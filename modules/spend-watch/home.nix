@@ -523,7 +523,11 @@ in
               default = [ ];
             };
             shapes = lib.mkOption {
-              description = "Dollars an hour a running machine of each shape costs.";
+              description = ''
+                Dollars an hour a running machine of each shape costs. Only a
+                machine whose state reads exactly `RUNNING` pays for its shape;
+                in any other it pays for its disks alone.
+              '';
               type = lib.types.attrsOf lib.types.numbers.nonnegative;
               default = { };
             };

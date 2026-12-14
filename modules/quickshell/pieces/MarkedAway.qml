@@ -25,9 +25,9 @@
 // 2026-12-11: "we need to have logic to auto-discover when i am back,
 // and it can't be tied simply to agentic use"). Once his keys have been
 // back in use ten minutes, after a stillness that ended since the mark
-// was said, with a key heard in five of the last ten minutes or more
-// and in one of the two before the newest of them, a key at a screen
-// that isn't locked asks the door. That is
+// was said, with a key heard in five minutes that follow one another,
+// each within two of the next and the newest of them this minute or
+// the last, a key at a screen that isn't locked asks the door. That is
 // the shell's own reading of keys at this desk (Still.qml), which no
 // walk from outside moves; keys a program types are taken for his. A
 // sleep of ten minutes or more is such a stillness to the shell, and
@@ -170,14 +170,14 @@ Piece {
     // him all day, with only the journal to say why (a council,
     // 2026-12-13). Each coming back is one a shell sees: a shell started
     // again has asked for none. How long it is left to grows with each
-    // ask in a row that ended so (`keysTries`, and when the last was
-    // asked, `keysAskedAt`; AwayKeys.js's leftTo), and another coming back
-    // starts the count anew: an answer of the door's own ends the asking
-    // for its coming back, so nothing is counted after one.
+    // ask in a row that ended so (`keysTries`), in whole minutes from
+    // the one it ended in (AwayKeys.js's leftTo), and another coming
+    // back starts the count anew (its tried): an answer of the door's
+    // own ends the asking for its coming back, a press's answer too, so
+    // nothing is counted after one.
     property bool byKeys: false
     property real keysAsked: 0
     property real keysAgain: 0
-    property real keysAskedAt: 0
     property int keysTries: 0
     // The coming back whose keys were last held back while the node was
     // unheard, which the journal is told of once (`keyed`).
@@ -196,6 +196,10 @@ Piece {
     // under the coming back from before the lid closed, a fifth
     // minute for one touch on waking (a council, 2026-12-14).
     property var keysTally: null
+    // The time `keyed` last read the clock at, which a clock since set
+    // back reads behind: the tally is dropped then (AwayKeys.js's
+    // clocked).
+    property real keysSeen: 0
     // Whether the row offers the press: while the mark stands, the door
     // is there, none is being asked and none has said him back, the mark
     // then only waiting for the node's word; and where the vocabulary
@@ -258,7 +262,7 @@ Piece {
     // second with none (Still.qml's `inUse`), at a screen that isn't
     // locked, once they have been back in use ten minutes after a
     // stillness that ended since the mark was said, a key heard in five
-    // of the last ten or more (AwayKeys.js's back). It is read, and
+    // minutes that follow one another (AwayKeys.js's back). It is read, and
     // the key counted, as a key comes and at each minute's tick
     // (`ticked`), since keys in use with no second's rest tell of no key
     // come. Which minute a tick counts, and whether a coming back
@@ -277,12 +281,17 @@ Piece {
     // shell weigh a line gone unsaid (Still.qml's `weigh`): after a
     // sleep the tick may be the first thing either hears, and keys in
     // use from before the lid closed were counted with nobody there.
+    // The clock is read at every call, a tick with no key in use among
+    // them, so one set back is seen within the minute and the minutes
+    // kept under its old reading are dropped (AwayKeys.js's clocked).
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
+        const now = keyedAt();
+        keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
+        keysSeen = now;
         if (Still.inUse !== true || Still.locked === true)
             return;
-        const now = keyedAt();
         const counted = AwayKeys.counts(ticked, keysFrom, now);
         if (counted > 0)
             keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);
@@ -299,11 +308,9 @@ Piece {
             keysHeld = since;
             return;
         }
-        if (since !== keysAsked)
-            keysTries = 0;
+        keysTries = AwayKeys.tried(keysTries, since, keysAsked);
         keysAsked = since;
         keysAgain = 0;
-        keysAskedAt = now;
         ask(AwayKeys.over(words, Sessions.markedSince), true);
     }
     // Asks the door, for a press or for his keys (`keys`).
@@ -356,16 +363,24 @@ Piece {
     // as it was, and the journal alone says why. A door that was gone
     // or a program that failed is no answer of the door's, so his
     // keys may ask again, a minute on and then later each time
-    // (AwayKeys.js's retries and leftTo).
+    // (AwayKeys.js's retries and leftTo), timed from when this one
+    // ended. A press the door answered is its word for that coming
+    // back, so a time his keys were left to ends with it: left
+    // standing, they asked the door again with no press, after its
+    // own answer to one (a council, 2026-12-14). An ask of theirs that
+    // say-back made bare, the door taking no mark's time, is written
+    // as that (AwayKeys.js's bare).
     function concluded(code, out, err, signalled) {
         const became = AwayMark.pressed(code, out, err, signalled);
         if (became.doorless === true)
             there = false;
         if (byKeys && AwayKeys.retries(became)) {
             keysTries += 1;
-            keysAgain = AwayKeys.leftTo(keysAskedAt, keysTries);
+            keysAgain = AwayKeys.leftTo(keyedAt(), keysTries);
         }
-        const says = AwayMark.written(code, became, byKeys);
+        if (!byKeys && !AwayKeys.retries(became))
+            keysAgain = 0;
+        const says = AwayMark.written(code, became, byKeys, AwayKeys.bare(err));
         if (says.warns)
             console.warn(says.text);
         else

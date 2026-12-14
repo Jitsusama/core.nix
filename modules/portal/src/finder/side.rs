@@ -214,7 +214,9 @@ fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     }
     side.part();
     side.say(Tone::Muted, 0, &look.by);
+    // A question points at nothing but its cell, named already.
     let whole = broken(&look.target, room.max(1)).into_iter();
+    let whole = whole.filter(|line| !line.is_empty());
     side.rows
         .extend(whole.map(|line| Row::Said(Tone::Text, 0, line)));
     if look.kind == Kind::File {
@@ -369,6 +371,16 @@ mod tests {
         // One whose instant can't be read says no age.
         let undated = read(&said(&look(&json!({"at": "then"})), On::Listed, 60));
         assert_eq!(undated[1], "W page");
+    }
+
+    #[test]
+    fn a_question_points_at_its_cell_alone_and_has_no_row_for_more() {
+        let mut asked = look(&json!({}));
+        asked.kind = Kind::Asked;
+        asked.target = String::new();
+        let side = read(&said(&asked, On::Listed, 60));
+        let last = side.last().map(String::as_str);
+        assert_eq!(last, Some("Mend the Status Bar"), "its last row");
     }
 
     #[test]

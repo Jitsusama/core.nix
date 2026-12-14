@@ -262,3 +262,18 @@ it("sets a machine's name and a flag's words as text, never as markup", () => {
   assert.ok(markup.includes('<li class="note">&lt;u>realm&lt;/u></li>'), markup);
   assert.ok(markup.includes("over while &lt;b>tern&lt;/b>&quot; has room"), markup);
 });
+
+it("draws a count of cells that is no number as none, never as markup", () => {
+  assert.ok(loads, NONE);
+  const odd = "<img src=x>";
+  const figure = loads.loadsOf(read([machine("kestrel", 0.2, { busy: odd, idle: [odd] })]));
+  assert.ok(figure);
+  assert.deepEqual(
+    figure.loads.map((each) => [each.busy, each.idle]),
+    [[0, 0]],
+    "a count a reading gives as text or a list is a stranger's word, and counts nothing",
+  );
+  const markup = loads.loadsDrawn(figure, safe);
+  assert.ok(!markup.includes("<img"), `a count is written as markup: ${markup}`);
+  assert.ok(markup.includes("kestrel, 20 of 100, 0 cells busy and 0 idle"), markup);
+});

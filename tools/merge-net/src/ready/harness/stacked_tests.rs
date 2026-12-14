@@ -11,7 +11,7 @@ use crate::tests::{commit, git_in, scratch};
 
 /// A repository where a head was cut on another that main has since
 /// taken in, its list naming one folder and one file's name at any
-/// depth.
+/// depth, and `rules` at its top a file no head moves.
 struct Stack {
     repo: PathBuf,
     /// The main both heads were gated against.
@@ -41,7 +41,8 @@ fn stack_listing(case: &str, list: &str) -> Stack {
     fs::write(repo.join("harness/gates/gate.sh"), "true\n").unwrap();
     fs::write(repo.join("harness/lib/deep/biome.json"), "{}\n").unwrap();
     fs::write(repo.join(LIST), list).unwrap();
-    git_in(&repo, &["add", "w", "harness"]);
+    fs::write(repo.join("rules"), "main's\n").unwrap();
+    git_in(&repo, &["add", "w", "rules", "harness"]);
     let older = commit(&repo, "a");
     git_in(&repo, &["checkout", "-q", "-b", "under"]);
     fs::write(repo.join("harness/a.ts"), "the head's under\n").unwrap();
@@ -64,23 +65,64 @@ fn stack_listing(case: &str, list: &str) -> Stack {
 impl Stack {
     /// Main after `write` changed the tree it is checked out in.
     fn moved(&self, write: &dyn Fn(&Path)) -> String {
-        git_in(&self.repo, &["checkout", "-q", &self.main]);
+        self.after(&self.main, write)
+    }
+
+    /// The commit `write` makes on `main`, changing the harness.
+    fn after(&self, main: &str, write: &dyn Fn(&Path)) -> String {
+        git_in(&self.repo, &["checkout", "-q", main]);
         write(&self.repo);
         git_in(&self.repo, &["add", "-A", "harness"]);
         commit(&self.repo, "d")
     }
 
-    /// A main that `write` moved before it took in the head that lay
-    /// under: the commit that moved it, and main past the taking.
-    fn moved_before(&self, write: &dyn Fn(&Path)) -> (String, String) {
-        git_in(&self.repo, &["checkout", "-q", &self.older]);
+    /// The commit `write` makes where the repository stands. Not
+    /// `commit`, whose own file the head that lay under moved too.
+    fn wrote(&self, write: &dyn Fn(&Path)) -> String {
         write(&self.repo);
         git_in(&self.repo, &["add", "-A", "."]);
-        // Not `commit`, whose own file the head under moved too.
         git_in(&self.repo, &["commit", "-qm", "x"]);
-        let moved = git_in(&self.repo, &["rev-parse", "HEAD"]);
+        git_in(&self.repo, &["rev-parse", "HEAD"])
+    }
+
+    /// A main that each of `writes` moved in turn before it took in
+    /// the head that lay under: the first's commit, and main past the
+    /// taking.
+    fn moved_before(&self, writes: &[&dyn Fn(&Path)]) -> (String, String) {
+        git_in(&self.repo, &["checkout", "-q", &self.older]);
+        let moved: Vec<String> = writes.iter().map(|write| self.wrote(write)).collect();
         git_in(&self.repo, &["merge", "-q", "--no-ff", "-m", "n", "under"]);
-        (moved, git_in(&self.repo, &["rev-parse", "HEAD"]))
+        (moved[0].clone(), git_in(&self.repo, &["rev-parse", "HEAD"]))
+    }
+
+    /// A main that took in a pull `write` made, then the head that
+    /// lay under: the pull's own commit, and main past both.
+    fn took(&self, write: &dyn Fn(&Path)) -> (String, String) {
+        git_in(&self.repo, &["checkout", "-q", &self.older]);
+        let pull = self.wrote(write);
+        git_in(&self.repo, &["checkout", "-q", &self.older]);
+        git_in(&self.repo, &["merge", "-q", "--no-ff", "-m", "p", &pull]);
+        git_in(&self.repo, &["merge", "-q", "--no-ff", "-m", "n", "under"]);
+        (pull, git_in(&self.repo, &["rev-parse", "HEAD"]))
+    }
+
+    /// The log of a gate that passed over `base`, `line` what it says
+    /// of the base, laid in a folder of its own named for `case`.
+    fn laid(&self, case: &str, base: &str, line: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!(
+            "merge-net-early-pass-{case}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the case's folder wasn't made");
+        let log = format!(
+            "head {} base {base} tip none\n{} as 9c1e against 9c1e\n{line}rc=0\n",
+            self.head,
+            gate::JUDGES
+        );
+        let file = format!("gate-{}.log", self.head.get(..8).unwrap());
+        fs::write(folder.join(file), log).expect("the case's log wasn't written");
+        folder
     }
 
     /// Whether a pass over `base` whose log says the base was held
@@ -167,6 +209,10 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
     fs::write(stack.repo.join("harness/a.ts"), "a stray's\n").unwrap();
     let stray = commit(&stack.repo, "e");
     let beside = stack.asked(&stray, true, &stack.main);
+    // One that moved nothing the gate judges by, and no main for that.
+    git_in(&stack.repo, &["checkout", "-q", &stack.older]);
+    let idle = stack.wrote(&|repo| fs::write(repo.join("aside"), "a stray's\n").unwrap());
+    let apart = stack.asked(&idle, true, &stack.main);
     // On the head's line alone.
     let ahead = stack.asked(&stack.head, true, &stack.main);
     fs::remove_dir_all(&stack.repo).unwrap();
@@ -208,6 +254,7 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
             "origin's main's harness/scripts/judged-by-main.txt names no path".to_owned(),
         ),
         (beside, not_left(&stray)),
+        (apart, not_left(&idle)),
     ] {
         assert!(
             matches!(&said, Err(Some(why)) if why.contains(&of)),
@@ -220,14 +267,56 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
 fn an_early_pass_over_a_main_past_the_fork_stands_where_main_moved_no_harness_between() {
     let stack = stack("stacked-past");
     let (base, main) =
-        stack.moved_before(&|repo| fs::write(repo.join("aside"), "elsewhere\n").unwrap());
+        stack.moved_before(&[&|repo| fs::write(repo.join("aside"), "elsewhere\n").unwrap()]);
     let stood = stack.asked(&base, true, &main);
     let held = stack.asked(&base, false, &main);
-    let (regated, remain) = stack.moved_before(&|repo| {
-        fs::write(repo.join("harness/d.ts"), "main's own\n").unwrap();
+    let since = stack.after(&main, &|repo| {
+        fs::write(repo.join("harness/gates/gate.sh"), "false\n").unwrap();
     });
+    let judged = stack.asked(&base, true, &since);
+    let (regated, remain) = stack.moved_before(&[&|repo| {
+        fs::write(repo.join("harness/d.ts"), "main's own\n").unwrap();
+    }]);
     let moved = stack.asked(&regated, true, &remain);
+    // A pull's own commit, which main holds and never was.
+    let (pull, took) = stack.took(&|repo| fs::write(repo.join("aside"), "a pull's\n").unwrap());
+    let pulled = stack.asked(&pull, true, &took);
+    // Main itself, past where the head left it.
+    let under = git_in(&stack.repo, &["rev-parse", "under"]);
+    let later = stack.asked(&stack.main, true, &stack.main);
     fs::remove_dir_all(&stack.repo).unwrap();
+    let itself = later.expect("a pass over main itself, which moved nothing judged, didn't stand");
+    assert!(
+        itself.starts_with(&format!(
+            "over {}, a main past {}, where the head left it",
+            short(&stack.main),
+            short(&under)
+        )),
+        "a pass over main itself wasn't told with where the head left it: {itself}"
+    );
+    let not_main = format!(
+        "{} is no commit the head left origin's main at or before",
+        short(&pull)
+    );
+    assert_eq!(
+        pulled,
+        Err(Some(not_main)),
+        "a pull's own commit that main took in was read as a main the gate ran over"
+    );
+    let older = short(&stack.older);
+    let of = format!(
+        "origin's main has moved 1 path(s) its gate judges by main's own copy \
+         (harness/scripts/judged-by-main.txt) since {older}, such as harness/gates/gate.sh; \
+         {older} is where the head left origin's main, and the pass over {}, a main past \
+         it, is read as one over it",
+        short(&base)
+    );
+    assert_eq!(
+        judged,
+        Err(Some(of)),
+        "a judge main moved since a base past the fork didn't refuse the pass, or didn't \
+         say what the commit it named is"
+    );
     let how = stood.expect("a pass over a main that moved elsewhere past the fork didn't stand");
     assert!(
         how.starts_with(&format!(
@@ -256,13 +345,17 @@ fn an_early_pass_over_a_main_past_the_fork_stands_where_main_moved_no_harness_be
 
 #[test]
 fn a_listed_path_outside_the_harness_moved_past_the_fork_lets_no_early_pass_stand() {
-    let stack = stack_listing("stacked-outside", "harness/gates/**\naside\n");
-    let (base, main) =
-        stack.moved_before(&|repo| fs::write(repo.join("aside"), "a judge\n").unwrap());
+    let stack = stack_listing("stacked-outside", "harness/gates/**\nrules\n");
+    // Moved and put back, so main as it is differs from the fork in
+    // nothing listed: only the gate's own main held the move.
+    let (base, main) = stack.moved_before(&[
+        &|repo| fs::write(repo.join("rules"), "a judge's\n").unwrap(),
+        &|repo| fs::write(repo.join("rules"), "main's\n").unwrap(),
+    ]);
     let said = stack.asked(&base, true, &main);
     fs::remove_dir_all(&stack.repo).unwrap();
     assert!(
-        matches!(&said, Err(Some(why)) if why.ends_with("such as aside")
+        matches!(&said, Err(Some(why)) if why.ends_with("such as rules")
             && why.contains("moved 1 path(s) under harness/ or of what its gate judges by")),
         "a pass stood over a main that moved a listed path outside harness/ past the fork: \
          {said:?}"
@@ -315,23 +408,7 @@ fn a_pass_beside_a_merged_run_is_held_to_mains_list_since_its_base() {
 #[test]
 fn a_stacked_heads_early_pass_read_here_merges_it_once_the_head_under_it_is_main() {
     let stack = stack("stacked-here");
-    let laid = |case: &str, line: &str| {
-        let folder = std::env::temp_dir().join(format!(
-            "merge-net-early-pass-{case}-{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&folder);
-        fs::create_dir_all(&folder).expect("the case's folder wasn't made");
-        let log = format!(
-            "head {} base {} tip none\n{} as 9c1e against 9c1e\n{line}rc=0\n",
-            stack.head,
-            stack.older,
-            gate::JUDGES
-        );
-        let file = format!("gate-{}.log", stack.head.get(..8).unwrap());
-        fs::write(folder.join(file), log).expect("the case's log wasn't written");
-        folder
-    };
+    let laid = |case: &str, line: &str| stack.laid(case, &stack.older, line);
     let folders = [
         laid("unheld", "held against the base: nothing\n"),
         laid("held", "held against the base: its own checkout was run\n"),
@@ -339,18 +416,36 @@ fn a_stacked_heads_early_pass_read_here_merges_it_once_the_head_under_it_is_main
         laid("more", "held against the base: nothing more\n"),
     ];
     let files = vec!["harness/c.ts".to_owned()];
+    let asked = |folder: &PathBuf, main: &str| {
+        gate::here(&stack.repo, &stack.head, main, &files, &|word| {
+            (word == gate::FOLDER).then(|| folder.clone().into_os_string())
+        })
+    };
     let said: Vec<_> = folders
         .iter()
-        .map(|folder| {
-            gate::here(&stack.repo, &stack.head, &stack.main, &files, &|word| {
-                (word == gate::FOLDER).then(|| folder.clone().into_os_string())
-            })
-        })
+        .map(|folder| asked(folder, &stack.main))
         .collect();
-    for folder in &folders {
+    // A gate names main as it ran, here one past where the head left it.
+    let (base, main) =
+        stack.moved_before(&[&|repo| fs::write(repo.join("aside"), "elsewhere\n").unwrap()]);
+    let later = stack.laid("past", &base, "held against the base: nothing\n");
+    let past = asked(&later, &main);
+    for folder in folders.iter().chain([&later]) {
         fs::remove_dir_all(folder).unwrap();
     }
     fs::remove_dir_all(&stack.repo).unwrap();
+    let past = past
+        .expect("an early pass over a main past where the head left it was refused")
+        .expect("an early pass over a main past the fork wasn't told");
+    assert!(
+        past.starts_with(&format!(
+            "the harness's gate passed at {}, over {}, a main past {}, where the head left it",
+            short(&stack.head),
+            short(&base),
+            short(&stack.older)
+        )),
+        "an early pass over a main past the fork wasn't told with both commits: {past}"
+    );
     let told = said[0]
         .clone()
         .expect("an early pass whose run held nothing against its base was refused")

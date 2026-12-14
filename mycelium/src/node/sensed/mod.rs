@@ -544,10 +544,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Takes the `lines` a receptor of `source` found, as
     /// [`Tray::found`] does, where the person's own login says them: a
     /// cell's word of what a change holds is never taken, since it
-    /// would be told to other cells as the source's. Who asks is
+    /// would be told to other cells as the source's, nor any word of
+    /// what the node reads of itself ([`crate::sense::kept`]). Who asks is
     /// judged, and the lines read, cut and put to rest, on a thread of
     /// their own.
     pub(super) async fn found(&self, source: String, lines: Vec<Value>) -> Reply {
+        crate::sense::kept::said_by_receptor(&source)?;
         let (client, processes) = (self.client, self.processes.clone());
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
@@ -692,6 +694,7 @@ mod again;
 mod answer;
 mod aside;
 mod found;
+mod kept_said;
 mod lanes;
 mod moved;
 mod record;

@@ -11,29 +11,32 @@ const MINUTE = 60000;
 // or two close together never do it.
 const IN_USE = 10 * MINUTE;
 
-// In how many of the last ten minutes a key must have been heard:
-// five. "Here since" ten minutes old is met by one touch after a
-// stillness, one more inside ten minutes of it and one past the tenth,
-// the pointer counting as a key, so a mouse nudged three times in a
-// night would have taken the mark off and let every bell ring until
-// morning (HBZALA, 2026-12-13). Hands at the keys give five minutes of
-// ten with a key in them; a nudge or two don't. Counted over all the
-// minutes since they came back, six touches nine minutes apart gave
-// five as well, and so did five minutes of his own keys and one stray
-// touch ten minutes after he left (a council, 2026-12-13): so the
-// five must lie among the last ten. Five stray touches in five minutes
-// of ten still do it.
+// In how many minutes a key must have been heard: five. "Here since"
+// ten minutes old is met by one touch after a stillness, one more
+// inside ten minutes of it and one past the tenth, the pointer
+// counting as a key, so a mouse nudged three times in a night would
+// have taken the mark off and let every bell ring until morning
+// (HBZALA, 2026-12-13). Hands at the keys give five minutes with a
+// key in them; a nudge or two don't. Five stray touches, each within
+// two minutes of the next, still do it.
 const KEYED = 5;
+
+// How many minutes a tally keeps: the ten up to the one last heard.
 const AMONG = 10;
 
-// How near the newest keyed minute another must lie: among the two
-// before it. The key that asks is itself one of the five, so after
-// five minutes of his own keys one stray touch in the tenth minute or
-// the eleventh still took the mark off, with nobody there since the
-// fifth (a council, 2026-12-14). Hands at the keys are heard in a
-// minute or two before the one that asks; a touch alone isn't. A
-// touch within two minutes of his last key, after eight minutes of
-// them or more, still does it: it is taken for his.
+// How near each of the five must lie to the next: within two minutes.
+// Counted over all the minutes since his keys came back, six touches
+// nine minutes apart gave five, and so did five minutes of his own
+// keys and one stray touch ten minutes after he left (a council,
+// 2026-12-13). Counted among the last ten, the key that asks was
+// itself one of the five, so one stray touch in the tenth minute
+// still did it; and asked for one more key in the two minutes before
+// the newest, two touches a minute or two apart did, five minutes
+// after three of his own (two councils, 2026-12-14). Hands at the
+// keys are heard minute on minute, or every other; touches after he
+// left stand apart from his own. A touch within two minutes of his
+// last key, after four minutes of them that follow one another, is
+// taken for his.
 const NEAR = 2;
 const UNHEARD = { since: 0, keyed: [] };
 
@@ -64,23 +67,31 @@ function heard(before, still, at) {
     return { since, keyed: among.concat([minute]) };
 }
 
-// The minutes of the ten up to `now` that the tally holds a key in.
-function lately(tally, now) {
-    const minute = Math.floor(now / MINUTE);
-    return tally.keyed.filter(one => one > minute - AMONG && one <= minute);
+// The tally as it stands once the clock reads `now`, having last been
+// read at `last`: none where the clock reads behind that, by however
+// little. The minutes kept are the clock's own names for them, so a
+// clock set back left them reading nearer than they were: nine
+// minutes of his keys, the clock set back five, and one touch minutes
+// after he left followed them as the next minute (a council,
+// 2026-12-14). `heard` sees a clock set back only where the next key
+// lands on a kept minute or before one. Dropped so, five minutes of
+// keys that follow one another are asked for anew.
+function clocked(tally, last, now) {
+    return now < last ? null : tally;
 }
 
-// Whether the tally is hands at the keys at `now`: a key in five of
-// the last ten minutes or more, the newest of them this minute or the
-// one before, and another in one of the two minutes before that one.
-// The newest may be the minute before, since a tick counts the minute
-// a second ago stood in (`counts`).
+// Whether the tally is hands at the keys at `now`: the five newest
+// minutes it holds a key in, none after this one, follow one another,
+// each within two of the next, and the newest is this minute or the
+// one before, since a tick counts the minute a second ago stood in
+// (`counts`). Five that follow so lie within nine minutes, so the
+// ten a tally keeps hold them all.
 function hands(tally, now) {
     const minute = Math.floor(now / MINUTE);
-    const keyed = lately(tally, now);
-    const newest = Math.max(...keyed);
-    return keyed.length >= KEYED && newest >= minute - 1
-        && keyed.some(one => one < newest && one >= newest - NEAR);
+    const newest = tally.keyed.filter(one => one <= minute)
+        .sort((one, other) => other - one).slice(0, KEYED);
+    return newest.length === KEYED && newest[0] >= minute - 1
+        && newest.every((one, at) => at === 0 || newest[at - 1] - one <= NEAR);
 }
 
 // The time a key is counted at, heard at `now`, and 0 where none is.
@@ -123,22 +134,53 @@ function over(words, marked) {
 // same coming back ask again: a door that was gone, a program that
 // failed. Any answer of the door's own is its word for that coming
 // back, nobody at the keys among them: the door's keeper says to ask
-// that again only at his press (AwayMark.js's KINDS).
+// that again only at his press (AwayMark.js's KINDS). So is the
+// door's word that it was asked wrongly (`wrongly`), a fault of ours
+// that the same ask a minute on doesn't mend: read as a program that
+// failed, it was asked again for as long as he typed (a council,
+// 2026-12-14).
 function retries(became) {
-    return became.doorless === true || became.kind === "fault";
+    return became.doorless === true || (became.kind === "fault" && became.wrongly !== true);
 }
 
-// From when the same coming back may ask again, its ask at `asked`
-// having been the `tries`th in a row to end so: a minute on, then two,
-// four, and so on to an hour at most. Timed from the ask and not from
-// its end, a tick's ask was asked again two ticks on and not one; and
-// with a minute between each, a door broken for good was started, and
-// the journal told so, at every minute he typed (a council,
-// 2026-12-14).
+// What the journal says beside the exit of an ask of his keys that
+// say-back made bare, and nothing where it made none so: a door from
+// before it took a mark's time is asked as a press asks, the mark
+// coming off unweighed, and the journal's line for that read as a
+// weighed ask's (a council, 2026-12-14). say-back says it did on
+// stderr (`err`) in a line under its name (../say-back.sh), known by
+// how it opens (BARE; tests/say-back-marks-first.sh reads the pattern
+// from this file and holds it to the line a run wrote, so it stays on
+// the one line and between its slashes).
+const BARE = /^say-back:\s+this door takes no mark's time\b/;
+const BARELY = "the door takes no mark's time, so it was asked as a press asks";
+function bare(err) {
+    return String(err ?? "").split("\n").some(one => BARE.test(one.trim())) ? BARELY : "";
+}
+
+// From when the same coming back may ask again, its ask having ended
+// at `ended`, the `tries`th in a row to end so: a minute on from the
+// start of the minute it ended in, then two, four, and so on to an
+// hour at most. With a minute between each, a door broken for good
+// was started, and the journal told so, at every minute he typed (a
+// council, 2026-12-14). It runs from the minute's start so that the
+// tick after a tick's ask asks again however soon in its minute it
+// is handled: run from the ask to the millisecond, that tick asked
+// only where it was handled no sooner than the last, and run from
+// the ask at all, a door slower to fail than it was left was asked
+// again the moment it ended (a council, 2026-12-14).
 const AGAIN_AT_MOST = 60 * MINUTE;
-function leftTo(asked, tries) {
+function leftTo(ended, tries) {
     const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
-    return asked + Math.min(AGAIN_AT_MOST, doubled);
+    return Math.floor(ended / MINUTE) * MINUTE + Math.min(AGAIN_AT_MOST, doubled);
+}
+
+// How many asks in a row ended so (`tries`) as his keys, back in use
+// since `since`, ask again: counted on for the coming back last asked
+// for (`asked`), and from none for another, whose first failure is
+// left a minute as any first is.
+function tried(tries, since, asked) {
+    return since === asked ? tries : 0;
 }
 
 // Since when his keys have been back in use, where at `now` that says

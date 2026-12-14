@@ -189,13 +189,15 @@ fn a_pass_keeps_on_where_no_thaw_waits_on_it() {
 
 // A writer is kept frozen with the filesystem it filled, by where
 // that's mounted, which is how a pass elsewhere knows whose thaw waits.
+// It names itself, so its name is quoted: one that holds a line break
+// stays on the line of the pass that gives way to its thaw.
 #[test]
 fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
     let frozen = Frozen {
         unit: "app.scope".to_owned(),
         pid: 7,
         start: 1,
-        name: "writer".to_owned(),
+        name: "writer\n<3>disk-guard:".to_owned(),
         path: PathBuf::from("/builds"),
         at: 0.0,
     };
@@ -211,10 +213,11 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
             (
                 PathBuf::from("/builds"),
                 Band::NearlyFull,
-                Some(WRITER.to_owned())
+                Some(r#""writer\n<3>disk-guard:" (app.scope)"#.to_owned())
             )
         ],
-        "a writer frozen for one disk was read as frozen for another, or for none"
+        "a writer frozen for one disk was read as frozen for another, or for none, or its \
+         name was said as it named itself"
     );
 }
 

@@ -21,6 +21,16 @@ use crossterm::event::{Event, KeyEventKind};
 use super::{Told, Window};
 use crate::modes::{self, Mode};
 
+/// Whether an event is something Joel does, and not what the terminal
+/// says of its focus, which the cell shown may or may not ask for.
+pub(super) fn his(event: &Event) -> bool {
+    match event {
+        Event::Key(key) => key.kind != KeyEventKind::Release,
+        Event::Paste(_) => true,
+        _ => false,
+    }
+}
+
 /// The kind of thing `told` is, as the journal says what the keys
 /// changed hands by. A key is not named here: one that went to a
 /// cell is his words there, and one the window took is said by the
@@ -32,6 +42,7 @@ pub(super) fn by(told: &Told) -> &'static str {
         Told::Terminal(Event::Paste(_), _) => "a paste",
         Told::Cell(..) => "what a cell said",
         Told::Node(_) | Told::Reach(_) => "what the node said",
+        Told::Outside(_) => "what was asked from outside",
         _ => "nothing he pressed",
     }
 }
@@ -145,5 +156,17 @@ mod tests {
             "a waking"
         );
         assert_eq!(by(&Told::Stop), "nothing he pressed", "a signal");
+        let (answer, _answered) = std::sync::mpsc::channel();
+        let asked = crate::door::Asked {
+            address: "GATE01".to_owned(),
+            by: None,
+            at: Instant::now(),
+            answer,
+        };
+        assert_eq!(
+            by(&Told::Outside(asked)),
+            "what was asked from outside",
+            "a caller at the door"
+        );
     }
 }

@@ -108,6 +108,7 @@ pub(super) struct Keeping {
 pub(crate) const PRESENCE: Kept = Only(&[
     ("addresses", Whole),
     ("cwd", Whole),
+    ("ended", Whole),
     ("footer", Whole),
     ("paused", Whole),
     ("questInfo", Only(&[("short", Whole), ("title", Whole)])),
@@ -116,6 +117,7 @@ pub(crate) const PRESENCE: Kept = Only(&[
     ("state", Whole),
     ("subjects", Whole),
     ("trees", Whole),
+    ("unreachableSince", Whole),
     (
         "usage",
         Only(&[

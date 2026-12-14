@@ -1889,8 +1889,13 @@ The lines are:
     again is paid as a `fed` written again is (The Socket, `Carry`):
     nothing more while the asking end waits on its asker for the
     piece the first is owed, and the next piece once that one went.
-    No clock bounds the
-    wait for a `FeedTaken`: the run's end or the link's ends it, and
+    The asking end waits 180 seconds for each `FeedTaken`, the first
+    from when it asks the run and each after from the piece it said,
+    on a link that stands; then it stops the run with an `Unrun`,
+    and the run's asker reads as its end which machine's end said no
+    word, for how long, and whether a piece went before, so whether
+    the run may have acted on one. The run's end or the link's ends
+    the wait sooner, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a worker
     machine beside the end asked asks is refused where it is fed, before
@@ -4505,8 +4510,12 @@ Three seams shape a link:
   sayer lived, where its link was told of the line before the
   presence. One is not said again where, of the worker's living sessions
   as it last read them, only ones it leaves this end untold of answer to
-  its sender's name: those past the most it tells another worker. Lines
-  said again go at most 200 between two keeps, and the
+  its sender's name: those past the most it tells another worker. That
+  holds once the worker has heard this end a worker. One said while
+  this end had yet to say its machine, or was held by its reach, is
+  not left out so, whoever answers to its name: the end's next word
+  says which of them it is told. Lines said again go at most 200
+  between two keeps, and the
   worker's log says how many went so. Each goes as it did the first
   time, and the worker judges it no more. This end judges it
   afresh, so one let go here at its two minutes is taken then. One

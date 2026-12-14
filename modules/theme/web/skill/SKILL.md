@@ -106,7 +106,7 @@ answers: every later choice is judged against them.
    thing seen; where most of a large drawing stays the same it's drawn
    once, what exists quiet and what's added in the second hue. A page
    proposing something he would look at or use sketches that thing
-   (`examples/diagnosis.md`).
+   (`examples/sketch.md`).
 
 ## The Process
 
@@ -120,7 +120,8 @@ answers: every later choice is judged against them.
    `site-of-pages.md`, an interface or anything worked in all day from
    `tracker.md`, a diagnosis, the order of a repair or any case made of
    counts and
-   changes in order from `diagnosis.md`, and a home, an index or a list of places from the
+   changes in order from `diagnosis.md`, a sketch of something he would
+   see or use from `sketch.md`, and a home, an index or a list of places from the
    Your Sites home itself (`modules/local-sites/home/`, in `rulings.md`'s
    What He's Loved). Where another skill layers the real sites' studies over
    these, read those too. Read `what-went-wrong.md` once, so you know the
@@ -201,7 +202,7 @@ make everything default to those design and text, and layout concepts?" What
 he asked to be the default is its way of making, and that is now in these
 files: the pair of drawings and the sketch (`language.md`, Figures), the count
 that says where and when it was read and the row that labels and decides
-(`writing.md`, Words That Label and Decide), the thread of pages, and the four
+(`writing.md`, Words That Label and Decide), the thread of pages, and the
 parts the kit now carries (`sites.md`, The Kit). The gates are no part of what
 changed: a site made this way runs every one of them (`gates.md`), which the
 Forest Floor did not, as its study says. Its world is not the default.
@@ -221,7 +222,8 @@ Load each when its step needs it, not before.
 | `examples/tour.md` | modelling a guided tour, a walk with stepped diagrams |
 | `examples/site-of-pages.md` | modelling a site of several pages, a replay as the hero |
 | `examples/tracker.md` | modelling an interface, a tracker, a live dashboard |
-| `examples/diagnosis.md` | modelling a diagnosis, a plan, counts and changes in order, sketches of something he would use |
+| `examples/diagnosis.md` | modelling a diagnosis, a plan, counts and changes in order |
+| `examples/sketch.md` | modelling a sketch of something he would see or use |
 | `examples/what-went-wrong.md` | once per site, to know the engineered page on sight |
 | `language.md` | choosing the world's materials: type, colour, space, ornament, figures, motion, words |
 | `writing.md` | writing any words on the page |
@@ -230,7 +232,7 @@ Load each when its step needs it, not before.
 | `craft.md` | the CSS for a technique: faces' axes, the switch, folds, side sheets, replays, diagrams |
 | `sites.md` | making, placing or publishing a site: the local home, links home, the kit |
 | `gates.md` | verifying, after the design is judged |
-| `checks.md` | running the verification, with `seen.js`, `gate.js`, `help.js`, `layout.js`, `map.js`, `homes.js`, `svgtext.js`, `looks.js`, `pixels.js`, `first.js`, `rest.js`, `floor.js`, `orphans.js`, `words.js` and `names.js` |
+| `checks.md` | running the verification, with `seen.js`, `gate.js`, `help.js`, `layout.js`, `map.js`, `homes.js`, `svgtext.js`, `looks.js`, `pixels.js`, `first.js`, `walls.js`, `rest.js`, `floor.js`, `orphans.js`, `words.js` and `names.js` |
 
 The kit (`~/.local/share/jitsusama/web/`, `sites.md`) gives a site its
 colours, faces, space ladder and a sensible base. It's a palette to

@@ -695,9 +695,9 @@ async fn sessions_an_earlier_link_kept_of_the_machine_that_keeps_copies_are_let_
         ("lane-9", "kestrel"),
         ("wren01", "wren"),
     ] {
-        let seat = json!({"session": session, "addresses": []});
+        let presence = json!({"session": session, "addresses": []});
         skiff
-            .put_presence(session, machine, &seat)
+            .put_presence(session, machine, &presence)
             .expect("a memory store puts");
     }
     let before = crate::lines::said().len();

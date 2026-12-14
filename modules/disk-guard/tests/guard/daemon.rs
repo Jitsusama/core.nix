@@ -3746,6 +3746,16 @@ fn a_status_the_disk_cant_hold_stops_no_pass() {
         (1, 1),
         "not one start for the one pass: {journal:?}"
     );
+    // The telling its survey began was dropped unwritten, and the row
+    // still says the moment its start line does.
+    let began = |event: &str| {
+        let line = journal.iter().find(|line| line["event"] == event);
+        line.map(|line| line["began"].clone())
+    };
+    assert!(
+        began("pass").is_some_and(|began| began.is_f64()) && began("pass") == began("start"),
+        "a pass's row said it began at another moment than its start line: {journal:?}"
+    );
     // A clear Joel asked for, standing as the disk filled, writes the
     // status before it clears, and stops neither the clear nor the step.
     let scratch = home.cold_scratch("build");
@@ -3853,6 +3863,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         freed: 0,
         unmeasured: 0,
         failing: None,
+        gave_way: None,
     };
     let status = Status {
         filesystems: vec![FilesystemStatus {

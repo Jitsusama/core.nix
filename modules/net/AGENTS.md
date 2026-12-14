@@ -201,7 +201,13 @@ the service to look at, and eero's devices stay as last read.
   answering or not. `src/sources/samsung.rs` makes eero's device for it
   a television, with its model, whether it's on or in standby, and the
   name it was given on its own screen, which stands for eero's unless
-  Joel nicknamed it there. A TV heard once is remembered while the
+  Joel nicknamed it there. A TV that answers on is asked which app is
+  on its screen, by the same pages `apps` reads (below): those on screen
+  or running at the last look first, so a minute showing the same app
+  costs an ask or two, and every app net knows only when none of them
+  is on it. Its block then carries `app`, the app's id and name; none
+  while it shows an input or its home screen, while it's silent or in
+  standby, or while the last record took this machine as away. A TV heard once is remembered while the
   daemon runs: a minute it's silent, or answers as something else, keeps
   its name, role and model and says it isn't answering as a TV. A TV
   asleep stays on eero's list but goes silent, so silence leaves the
@@ -221,12 +227,16 @@ the service to look at, and eero's devices stay as last read.
   source. Each minute the daemon asks each one eero lists on, at the
   address eero gives, over a session its pairing verifies afresh, and
   reads `/accessories` (`src/homekit/heard.rs`), each step held to 2 s
-  as a modem page is, and the whole of an answer to 6 s, so one that
-  half-answers holds the round no longer than any source. The pairing
-  is opened once while the daemon runs, and again after a verify it
-  fails, since it may have been made anew; one whose file won't open as
-  a pairing isn't tried again until the file changes. A minute eero's
-  record lists no devices asks none and forgets none.
+  as a modem page is. The deadline of an answer, 6 s, is checked before
+  each read inside a frame as between them, so an answer ends within
+  8 s; a round's read of one thermostat is three answers after a 2 s
+  ask and a 2 s connection, so one that trickles can hold the round
+  about 28 s, inside the minute. The pairing is opened once while its
+  file stays as it was, whatever the accessory answers, so the minute
+  doesn't start systemd-creds, and again once the file changes, as
+  pairing anew changes it. One whose file won't open as a pairing
+  isn't tried again until the file changes either. A minute eero's record
+  lists no devices, or an empty list, asks none and forgets none.
   `src/sources/homekit.rs` makes eero's
   device for it a thermostat, its figures in °C whatever its screen
   shows. One heard once keeps its last reading while it's silent, or
@@ -331,7 +341,7 @@ Its tests talk to a TV played on a local socket without TLS
 
 ## HomeKit Accessories
 
-`net devices NAME pair [CODE]`, `net devices NAME forget` and
+`net devices NAME pair [CODE]`, `net devices NAME forget [here]` and
 `net devices NAME thermostat` (`src/homekit/`) pair a HomeKit accessory
 with this machine directly, as a controller of its own rather than
 through an Apple home, unpair it, and read or set a thermostat through
@@ -340,10 +350,19 @@ wait 20 s at each step, since pair-setup's proof is slow work for an
 accessory. `pair` with no code reads it from standard input, prompting
 when a person is there, so the code stays out of the shell's history
 and an agent can pipe it. `forget` removes this machine's pairing on
-the accessory, over a verified session, then the kept pairing; one that
-won't verify or won't open is forgotten here anyway, and the answer
-says to disconnect it on the accessory's screen. A pairing that merely
-can't be opened now, systemd-creds not answering, is never deleted.
+the accessory, over a verified session, then the kept pairing. One that
+proves itself at verify's M2 and then refuses this machine's proof at
+M4 (`Forgotten`) no longer knows this machine, so it's forgotten here
+too; a pairing that won't open is forgotten here anyway, and the answer
+says to disconnect it on the accessory's screen. An error said before
+M2's proof counts for nothing, since anything at the address can say
+it; M4 is in the clear, so only one on the path could forge it. Every
+other miss keeps the pairing and fails by what kept it: `forget here`,
+which forgets it here alone, is offered where the accessory couldn't be
+asked or refused to forget, asking again where its answer was lost,
+and nothing where what answered couldn't prove itself. A pairing that
+merely can't be opened now, systemd-creds not answering, is never
+deleted.
 They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 (`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
 (`device`, `temperature_c`,
@@ -438,8 +457,8 @@ words is `said.rs`, and what the line carried over the last day is
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a
   printer's ink, what it's doing and the pages it has printed, a
-  television's power, that the TV didn't say it, or that it isn't
-  answering as a TV, a thermostat's figures, its room sensors and,
+  television's power and the app on its screen, that the TV didn't say
+  its power, or that it isn't answering as a TV, a thermostat's figures, its room sensors and,
   while it's silent, when it last read, then what each source says that those didn't, in
   the source's words. A list of records or a series of readings is left
   to `--json`, which keeps every source's detail whole, but for a

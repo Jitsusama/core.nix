@@ -367,20 +367,36 @@ describe("presence", () => {
 		expect(presences.of(session)?.driven, "the harness is no person").toBe(
 			false,
 		);
+		expect(presences.of(session)?.spoken_at, "nor a time").toBeUndefined();
 		await fire("input", { source: "rpc", text: "ship it" });
 		expect(presences.of(session)?.driven, "a client's prompt is").toBe(true);
+		const spoken = Date.parse(presences.of(session)?.spoken_at ?? "");
+		expect(Date.now() - spoken, "and when, as it came").toBeLessThan(5_000);
+		expect(Date.now() - spoken).toBeGreaterThanOrEqual(0);
 	});
 
 	it("says a person drives it from the log it starts on", async () => {
 		const presences = createPresences(join(fixture.paths.mesh, "presence"));
-		await startSession({}, {}, [
-			{
-				type: "message",
-				message: { role: "user", content: [{ type: "text", text: "." }] },
-			},
-		]);
+		const wrote = {
+			type: "message",
+			timestamp: "2020-05-01T09:30:00.000Z",
+			message: { role: "user", content: [{ type: "text", text: "." }] },
+		};
+		const log = [wrote];
+		const { reload } = await startSession({}, {}, log);
 		expect(presences.of(session)?.driven, "a lone dot is a person's").toBe(
 			true,
+		);
+		expect(presences.of(session)?.spoken_at, "and when, by its date").toBe(
+			wrote.timestamp,
+		);
+
+		// The log dates a line as it is appended, later than its input
+		// said: a reload that read it would move the time, nobody writing.
+		log.push({ ...wrote, timestamp: "2020-05-01T09:30:07.000Z" });
+		await reload();
+		expect(presences.of(session)?.spoken_at, "left by a reload").toBe(
+			wrote.timestamp,
 		);
 	});
 });

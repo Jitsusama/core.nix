@@ -287,8 +287,9 @@ impl Sources {
     /// # Errors
     ///
     /// When there are more than [`MOST_SOURCES`], a name isn't a
-    /// unit's source or is said twice, is `changes`, which is the
-    /// node's own, or is one no source goes by
+    /// unit's source or is said twice, is `changes` or one the node
+    /// reads of itself ([`kept`](super::kept)), or is one no source
+    /// goes by
     /// ([`NOT_SOURCES`](super::NOT_SOURCES)); when a source has no
     /// shape of unit or more than
     /// [`MOST_SHAPES`], a shape no level or more than a path holds, or
@@ -315,7 +316,7 @@ impl Sources {
                     super::LONGEST_SOURCE
                 ));
             }
-            if name == changes::SOURCE {
+            if name == changes::SOURCE || super::kept::reads(&name) {
                 return Err(format!(
                     "`sources` says {name}, which is the node's own and no table's to say"
                 ));

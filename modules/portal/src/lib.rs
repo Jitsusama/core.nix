@@ -31,6 +31,7 @@
 //! - `menu`: what could finish the command line, listed over it.
 //! - `far`: what a cell with no log on this machine wrote, asked of
 //!   the node.
+//! - `door`: the socket by which his launcher has a window show a cell.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `help`: every key the portal takes, as the finder lists them.
 //! - `quests`: the quests those cells work on, as the finder lists them.
@@ -62,6 +63,7 @@ pub mod chords;
 pub mod clipboard;
 pub mod coming;
 pub mod crossing;
+pub mod door;
 pub mod far;
 pub mod finder;
 pub mod folders;

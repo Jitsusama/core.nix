@@ -92,6 +92,9 @@ pub(in crate::window) struct Beheld {
     /// The address of the cell a key of his came to, until the node
     /// says what its sessions point him at.
     pub(super) came: Option<String>,
+    /// The address of the cell he asked the answers of
+    /// (asking.rs), until the node says what its session asks.
+    pub(super) asks: Option<String>,
     /// The look he last came to each cell for, its session told he
     /// saw it, kept for `g x` in that cell to open what it points
     /// at, whatever other cells he has been to since.
@@ -135,10 +138,15 @@ impl<Out: Write> Window<Out> {
     /// The cell of the session that points at a look on its own
     /// machine, where nothing of the look is handed to an opener
     /// here and the node holds that cell: the one Return on such a
-    /// look shows.
+    /// look shows. A session's own question leads to its cell too,
+    /// which is all it points at.
     pub(super) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
-        let leads = look.kind == Kind::There && !copied;
+        let leads = match look.kind {
+            Kind::There => !copied,
+            Kind::Asked => true,
+            _ => false,
+        };
         let address = look.address.as_deref().filter(|_| leads)?;
         cells::at(&self.held, address)
     }
@@ -342,11 +350,13 @@ impl<Out: Write> Window<Out> {
     /// choices he picked, the `nth`, and says so, back in the list
     /// of looks. It's told only while the look the node lists now
     /// is the one he read (looks/answer.rs): of one that has gone
-    /// or is another nothing is sent, and the line says which.
+    /// or is another nothing is sent, and the line says which. A
+    /// session's own question is answered the same (asking.rs),
+    /// and its list, floated over its cell from no other, is put
+    /// away: he stands on the cell he told.
     pub(super) fn answers_with(&mut self, drawn: &Look, nth: usize) {
-        let all = cells::sessions(&self.held);
-        let listed = self.pointed(&all);
-        let stands = listed.iter().find(|look| look.key == drawn.key);
+        let stands = self.stands_now(drawn);
+        let stands = stands.as_ref();
         let label = drawn.offers.choices.get(nth);
         let label = cut(label.map_or("", |choice| &choice.label), PICKED);
         let by = &drawn.by;
@@ -358,12 +368,20 @@ impl<Out: Write> Window<Out> {
         let said = match tell.map(|tell| self.lowers.send(tell)) {
             Ok(Ok(())) => format!("telling {by} you picked \"{label}\""),
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
+            Err(Unsent::Gone) if drawn.kind == Kind::Asked => {
+                "that question is gone: nothing was sent".to_owned()
+            }
             Err(Unsent::Gone) => "that look is gone: nothing was sent".to_owned(),
             Err(Unsent::Another) => format!("{by} asks something else now: nothing was sent"),
             Err(Unsent::Unnamed) => format!("nothing here can tell {by} you picked \"{label}\""),
             Err(Unsent::Long) => format!("\"{label}\" is too long to send from here"),
         };
-        self.out();
+        if self.finding.outer.is_empty() {
+            self.forgets();
+            self.modes.stand(&[]);
+        } else {
+            self.out();
+        }
         self.modes.note = Some(vec![said]);
     }
 

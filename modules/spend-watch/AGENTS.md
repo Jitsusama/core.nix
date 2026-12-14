@@ -208,18 +208,34 @@ feed speaks.
   list has gained, a JSON line a sample, written by whoever may ask the
   cloud; the watch asks no cloud itself. Each span between two samples is
   priced by the config's table: a running machine by its shape, a disk by
-  its kind and size whether its machine runs or not, a machine running in
-  one of the two samples for half the span. The spans are kept as each
-  clock hour's sum for each machine, so the file may be cut short behind
-  the watch, and `collection.json` says `rent` from them: an hour now,
-  today, this month, the last twenty hours, and each listed machine's own
-  with who asked for it where its name says. No bill is read, so every
-  figure is about; nothing reaches back before the first sample; two
-  samples over an hour apart count nothing between them, said in `notes`
-  with what the table doesn't price and the lines that didn't read. Rent
-  joins no budget, cap, forecast or finding, and nothing reads `rent`
-  yet. `src/rent.rs` prices a span, `src/rent_kept.rs` reads the file and
-  keeps the hours.
+  its kind and size whether its machine runs or not. Each thing pays
+  half the span as the one sample lists it and half as the other does:
+  one both list counts the whole span and one only one of them lists
+  half of it, a machine's running and its disks and the loose disks
+  alike, so a disk that moves between a machine and the loose list, as
+  one left loose by a machine deleted, pays once. The spans
+  are kept as each clock hour's sum for each machine, in dollars at the
+  table of that pass, so the file may be cut short behind the watch and
+  a rate corrected later doesn't reach hours already kept; hours over
+  sixty-two days old go. `collection.json` says `rent` from them: an
+  hour now, today, this month, the last twenty hours, and each listed
+  machine's own with who asked for it where its name says. No bill is
+  read, so every figure is about; nothing reaches back before the first
+  sample; today and the month begin at the UTC clock hour that holds
+  local midnight; two samples over an hour apart count nothing between
+  them. `notes` say that, with what the table doesn't price, a file
+  that isn't there, samples that couldn't be read and why, and the
+  lines that didn't read: one that's no sample, one stamped over five
+  minutes ahead of the clock, and one longer than the eight megabytes
+  a pass takes, each passed over and counted as the file stands, so
+  the count goes with a file emptied or gone. Only a plain file is
+  opened, since a pipe at that path would wait for its writer and stop
+  the watch. The five minutes are held against the clock as a pass
+  begins, so a pass whose clock is wrong loses the samples it reads
+  then, and deletes the hours its clock calls old; a last sample kept
+  ahead of the clock is let go. Rent joins no budget, cap, forecast or
+  finding, and nothing reads `rent` yet. `src/rent.rs` prices a span,
+  `src/rent_kept.rs` reads the file and keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

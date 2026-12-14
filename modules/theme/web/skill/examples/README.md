@@ -11,5 +11,8 @@ web-design skill that calls for one:
   order its repair.
 - `buy-in.md`: the Rehearsal, seven pages proposing a tool to the people
   who would use it, its first page the whole case.
+- `sketch.md`: the Ledge, one page sketching a new look for something on
+  his screen, with the page turned down an hour before it. It keeps its
+  own name, its subject being this repository's.
 - `what-went-wrong.md`: the pages turned down on 15 November, 11
   December and 13 December, and why.

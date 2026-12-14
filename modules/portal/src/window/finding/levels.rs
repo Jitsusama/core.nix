@@ -249,12 +249,22 @@ impl<Out: Write> Window<Out> {
     /// that holds the one he is in, the choice on the row he came out
     /// of, with what he typed there. From the list that names every
     /// other there's no further out, which it says, changing nothing.
+    /// A session's own question is of a cell that needs him and is
+    /// no look: out from its answers are those cells, the choice on
+    /// the one that asks.
     pub(in crate::window) fn out(&mut self) {
         if !self.floats() {
             return;
         }
         let from = self.finding.lists;
-        let Some(to) = from.parent() else {
+        let asker = self.finding.look.as_ref().filter(|_| from == Lists::Look);
+        let asker = asker.filter(|look| look.kind == looks::Kind::Asked);
+        let asker = asker.and_then(|look| look.address.clone());
+        let to = match asker {
+            Some(_) => Some(Lists::Needing),
+            None => from.parent(),
+        };
+        let Some(to) = to else {
             self.modes.note = Some(vec!["nothing is further out".to_owned()]);
             return;
         };
@@ -262,7 +272,8 @@ impl<Out: Write> Window<Out> {
         // key, a list's by its title.
         let quest = self.finding.quest.take().filter(|_| from == Lists::Quest);
         let look = self.finding.look.take().filter(|_| from == Lists::Look);
-        let left = quest.map(|(id, _)| id).or(look.map(|look| look.key));
+        let left = quest.map(|(id, _)| id).or(asker);
+        let left = left.or(look.map(|look| look.key));
         let left = left.unwrap_or_else(|| from.title().to_owned());
         let mut outer = std::mem::take(&mut self.finding.outer);
         let typed = outer.pop().unwrap_or_default();

@@ -101,6 +101,12 @@
               budget = "plan";
             };
             cap.allowance = 4000;
+            rent = {
+              samples = "/var/lib/someone/machines.jsonl";
+              named = [ "rent-" ];
+              shapes.big = 2;
+              disks.fast = 0.1;
+            };
             zone = "America/Toronto";
             premium = [ "big-model" ];
             detectors.notesOnly = [ "spikes" ];

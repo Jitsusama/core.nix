@@ -1,9 +1,10 @@
-/* Four parts a page to read is most often built from, on theme.css's
+/* Five parts a page to read is most often built from, on theme.css's
    properties and after base.css: two drawings of one idea side by side, a
-   count, the pages of one site as a numbered thread, and rows that label
-   and decide. The Forest Floor drew them by hand first
-   (modules/theme/web/skill/examples/diagnosis.md), and they sit apart from
-   base.css so a page that uses none sends none. A site turns each to its
+   count, the pages of one site as a numbered thread, rows that label and
+   decide, and one drawing in two forms. The Forest Floor drew the first
+   four by hand (modules/theme/web/skill/examples/diagnosis.md), four later
+   sites the fifth, and they sit apart from base.css so a page that uses
+   none sends none. A site turns each to its
    world after this sheet: its hues for how things stand and what they
    become, its scale, its ornament. */
 
@@ -157,6 +158,36 @@
 
 .entries dd {
   margin: 0;
+}
+
+/* One drawing in two forms: laid out across for a wide line (.wide) and
+   down for a narrow one (.narrow), since a drawing shrunk to a phone's
+   width sets its words under the floor. It turns on the width of its own
+   line, not the window's, so a drawing in a column beside something is
+   drawn narrow at a desk. The wrapper is what is measured, never the
+   figure: a figure that is measured can no longer take its rows from the
+   grid it sits in. What is measured has no width from what it holds, so
+   it takes its whole line, or a page that centres its parts would leave it
+   none. Each form is put away by its own range and neither by default, so
+   a browser that measures no line draws both rather than neither. Of the
+   four sites that drew it by hand, three turned between 31 and 38 rem
+   and one at 54; a drawing that needs another width writes its own query
+   on this wrapper. */
+.twice {
+  container-type: inline-size;
+  inline-size: 100%;
+}
+
+@container (inline-size < 32rem) {
+  .twice .wide {
+    display: none;
+  }
+}
+
+@container (inline-size >= 32rem) {
+  .twice .narrow {
+    display: none;
+  }
 }
 
 /* Under a phone's width a count's number and a row's label sit over their

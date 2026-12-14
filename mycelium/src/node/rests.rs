@@ -157,7 +157,7 @@ impl<'a> Marks<'a> {
             .any(|(to, asked)| to == machine || asked == machine)
             || given
                 .iter()
-                .any(|quest| places.seated_for_a_carry(machine, quest))
+                .any(|quest| places.given_a_session_for_a_carry(machine, quest))
     }
 }
 

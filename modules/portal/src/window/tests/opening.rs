@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod outside;
+
 #[test]
 fn a_list_keeps_the_order_it_floated_in_as_cells_take_turns_until_he_types() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));

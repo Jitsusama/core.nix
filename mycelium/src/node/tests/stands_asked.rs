@@ -560,9 +560,9 @@ async fn a_session_whose_hold_is_over_is_answered_with_no_presence_of_it() {
     }
     let skiff = started(dir.path(), &store);
     let ids = ["0e71", "0e72"];
-    let seats = stands(&skiff, &ids);
+    let sessions = stands(&skiff, &ids);
     for id in ids {
-        assert_eq!(seats[id], json!({"is": "runs"}), "{id}: {seats}");
+        assert_eq!(sessions[id], json!({"is": "runs"}), "{id}: {sessions}");
     }
 
     // Each hold ends as asked, and the node lets its presence go;
@@ -577,12 +577,15 @@ async fn a_session_whose_hold_is_over_is_answered_with_no_presence_of_it() {
                        "busy": false, "state": "listening", "at": later.to_string()});
     store.start_elsewhere("0e72", "kestrel", there);
     looks(&skiff);
-    let seats = stands(&skiff, &ids);
-    assert_eq!(seats["0e71"]["is"], "ended", "its hold is over: {seats}");
+    let sessions = stands(&skiff, &ids);
     assert_eq!(
-        seats["0e72"],
+        sessions["0e71"]["is"], "ended",
+        "its hold is over: {sessions}"
+    );
+    assert_eq!(
+        sessions["0e72"],
         json!({"is": "unknown"}),
-        "the one that went on is that machine's to say: {seats}"
+        "the one that went on is that machine's to say: {sessions}"
     );
     assert_eq!(
         said_ended(&skiff, &ids),
@@ -592,11 +595,11 @@ async fn a_session_whose_hold_is_over_is_answered_with_no_presence_of_it() {
 
     let mark = held.join("5e551053.kept");
     fs::write(&mark, "0".repeat(4097)).expect("a mark past what one holds");
-    let seats = stands(&skiff, &ids);
+    let sessions = stands(&skiff, &ids);
     assert_eq!(
-        seats["0e71"],
+        sessions["0e71"],
         json!({"is": "unknown"}),
-        "none is ended while a mark can't be read, before any look: {seats}"
+        "none is ended while a mark can't be read, before any look: {sessions}"
     );
     fs::remove_file(&mark).expect("the mark goes");
     assert_eq!(stands(&skiff, &ids)["0e71"]["is"], "ended", "and is again");
@@ -607,10 +610,10 @@ async fn a_session_whose_hold_is_over_is_answered_with_no_presence_of_it() {
     // so, and the node takes a mark with none away as no park, so
     // the answer stays with the record, which tells the seat ended.
     fs::write(&mark, "0e71\n").expect("a mark of a park that names it");
-    let seats = stands(&skiff, &ids);
+    let sessions = stands(&skiff, &ids);
     assert_eq!(
-        seats["0e71"]["is"], "ended",
-        "a mark with no presence beside it is no park: {seats}"
+        sessions["0e71"]["is"], "ended",
+        "a mark with no presence beside it is no park: {sessions}"
     );
     assert_eq!(
         said_ended(&skiff, &ids),

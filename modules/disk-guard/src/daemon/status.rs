@@ -2,10 +2,11 @@
 //! shell, with its heartbeat, and the previews it answers.
 
 use super::asked::mark;
+pub use super::passes::LastPass;
 use super::{Guard, WRITING_WINDOW, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
-use crate::journal::Line;
+use crate::journal::{Line, Ran};
 use crate::pass::{Disk, Goal, Learned, Outcome, Reclaimer, pass};
 use crate::plan::Candidate;
 use crate::state;
@@ -248,21 +249,6 @@ pub struct Passing {
     pub path: PathBuf,
     pub band: Band,
     pub why: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct LastPass {
-    pub at: f64,
-    #[serde(serialize_with = "shown")]
-    pub path: PathBuf,
-    pub band: Band,
-    pub end: String,
-    pub freed: u64,
-    /// What it took, as listed, and never measured.
-    pub unmeasured: u64,
-    /// How it went wrong, if it's a pass that ought to be told.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub failing: Option<crate::pass::Failing>,
 }
 
 /// Whether a status says something the one written didn't, beyond its
@@ -762,17 +748,17 @@ impl Guard {
     /// whatever the write did: a disk too full for the status file is the
     /// one most in need of its pass, and saying so is only a courtesy. A
     /// pass is journalled as started at its first telling, and a journal
-    /// that can't be written is told of as the pass goes on.
-    pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) {
-        let since = self
-            .passing
-            .as_ref()
-            .filter(|passing| passing.path == path)
-            .map_or_else(wall_now, |passing| passing.since);
-        // Known apart from the telling, which a status unwritten ends, as
+    /// that can't be written is told of as the pass goes on. Answers
+    /// when and where the pass runs, for its row.
+    pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) -> Ran {
+        // Kept apart from the telling, which a status unwritten ends, as
         // does another disk's pass run between this one's survey and its
-        // judging, and either journalled its start twice.
-        if self.started.insert(path.to_owned()) {
+        // judging: either journalled its start twice, and gave the
+        // pass's row a later start than its start line says.
+        let told = self.started.get(path).copied();
+        let since = told.unwrap_or_else(wall_now);
+        if told.is_none() {
+            self.started.insert(path.to_owned(), since);
             let line = Line::Start {
                 // As its own line is, so the journal, sorted by time,
                 // keeps the start before it.
@@ -795,6 +781,11 @@ impl Guard {
         if let Err(error) = self.write_status(tick.wall) {
             say!("disk-guard: telling the pass at work: {error}");
             self.end_passing();
+        }
+        Ran {
+            at: tick.wall,
+            began: since,
+            disk: path.to_owned(),
         }
     }
 }

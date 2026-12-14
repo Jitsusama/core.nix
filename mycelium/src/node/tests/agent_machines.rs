@@ -18,7 +18,7 @@ fn naming_two() -> (tempfile::TempDir, Shared<Memory>) {
 
 /// What the node of `shared` answers the line `asked`, as it writes it
 /// to whatever asked.
-async fn answers(shared: &Shared<Memory>, asked: Value) -> Value {
+pub(super) async fn answers(shared: &Shared<Memory>, asked: Value) -> Value {
     let request = serde_json::from_value::<Request>(asked).map_err(|error| error.to_string());
     let line = as_line(&answered(shared, request).await).expect("an answer is a line");
     serde_json::from_slice(&line).expect("the line is JSON")

@@ -25,13 +25,17 @@ pub struct Elsewhere {
     pub thresholds: Thresholds,
     pub band: Band,
     /// The writer the guard froze for it that stands frozen, by its
-    /// name and unit, which only a step thaws, before its passes.
+    /// name and unit, which only a step thaws, before its passes. The
+    /// name is the writer's own to choose, so it is quoted.
     pub frozen: Option<String>,
 }
 
 /// The filesystems of `watched`, each by where it's mounted, its bands
 /// and the band it last measured in, as a pass beside them gives way to
-/// them: with the first of `frozen` that stands frozen for it.
+/// them: with the first of `frozen` that stands frozen for it, its
+/// name quoted as a line says any name another process chose. A process
+/// names itself, and a name holding a line break wrote, in the line of
+/// a pass that gave way to its thaw, one that read as the guard's own.
 pub fn beside(
     watched: impl IntoIterator<Item = (PathBuf, Thresholds, Band)>,
     frozen: &[Frozen],
@@ -42,7 +46,10 @@ pub fn beside(
             frozen: frozen
                 .iter()
                 .find(|frozen| frozen.path == path)
-                .map(|frozen| format!("{} ({})", frozen.name, frozen.unit)),
+                .map(|frozen| {
+                    let name = crate::quoted(Path::new(&frozen.name));
+                    format!("{name} ({})", frozen.unit)
+                }),
             path,
             thresholds,
             band,

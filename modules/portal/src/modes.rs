@@ -40,6 +40,7 @@ use crate::keys;
 mod caret;
 mod changing;
 mod command;
+mod counted;
 mod ending;
 mod history;
 mod jumping;
@@ -59,6 +60,7 @@ mod wheel;
 mod yanking;
 
 use caret::word_back;
+pub use counted::Counted;
 pub use jumping::Jump;
 pub(crate) use keyed::named;
 use moving::moving;
@@ -335,28 +337,6 @@ pub enum Seek {
 /// a line can say.
 const MOST: u32 = 99_999;
 
-/// How a buffer was asked for by its number: his editor says of a
-/// number no buffer has what is the asking's own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Counted {
-    /// By a count before Ctrl+^.
-    Key,
-    /// By a count before `:b`.
-    Line,
-    /// By a count before `:bd`, which takes it off the list.
-    Unlists,
-}
-
-impl Counted {
-    /// What his editor says where no buffer has `number`.
-    pub fn none(self, number: u32) -> String {
-        match self {
-            Self::Key => format!("E92: Buffer {number} not found"),
-            Self::Line | Self::Unlists => "E16: Invalid range".to_owned(),
-        }
-    }
-}
-
 /// What a key did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Does {
@@ -527,6 +507,9 @@ pub enum Does {
     Browse,
     /// The finder floats on what cells point him at.
     Looks,
+    /// The node is asked what the cell shown asks him, whose
+    /// answers float once it has said.
+    Answers,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.

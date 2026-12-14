@@ -122,6 +122,22 @@ ShellRoot {
             && piece.standing
                 === "filling; nearly full in 1 h 30 min; Nix's garbage is to be listed again"
     }, {
+        what: "a filling disk whose pass gave way to a call",
+        // Stopped is how such a pass ends too, and the bare word read as
+        // the guard's own stop for as long as the call kept the next off.
+        account: status([disk("/", "filling", 120.5, 5400)],
+            { at: root.now, path: "/", band: "filling", end: "stopped", freed: 0,
+                gave_way: "the writers' hold /run/user/1000/calls-heard keeps" }),
+        machine: status([disk("/", "healthy", 400)]),
+        holds: piece => piece.context === "nearly full in 1 h 30 min; its last pass gave"
+                + " way to the writers' hold /run/user/1000/calls-heard keeps"
+    }, {
+        what: "a filling disk whose pass the guard's own stop cut",
+        account: status([disk("/", "filling", 120.5, 5400)],
+            { at: root.now, path: "/", band: "filling", end: "stopped", freed: 0 }),
+        machine: status([disk("/", "healthy", 400)]),
+        holds: piece => piece.context === "nearly full in 1 h 30 min; its last pass stopped"
+    }, {
         what: "a healthy disk full within a day",
         // cargo's builds on 7 November: healthy, 21 GiB free, full in 6.8
         // hours, and nothing said.

@@ -456,6 +456,17 @@ pub struct Television {
     /// Whether it answered as a TV this minute; a TV heard before keeps
     /// its name and role while it's silent or answers as something else.
     pub answering: bool,
+    /// The app on its screen, asked while it's on; none while it shows
+    /// none net knows, such as an input or its own home screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<ScreenApp>,
+}
+
+/// An app on a TV's screen: Samsung's id for it, and its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenApp {
+    pub id: String,
+    pub name: String,
 }
 
 /// What a receiver says it's doing.

@@ -5,10 +5,10 @@ use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
 use std::path::Path;
 
-const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
+pub(super) const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
 
 /// The table of rent.rs's cases, its samples at `path`.
-fn renting_at(path: &Path) -> Renting {
+pub(super) fn renting_at(path: &Path) -> Renting {
     Renting {
         samples: path.to_owned(),
         ..renting()
@@ -18,7 +18,7 @@ fn renting_at(path: &Path) -> Renting {
 /// One line of the samples: the list read `minutes` before NOW, of one
 /// big machine with a thousand GB of fast disk, three dollars an hour
 /// while it runs, and five thousand GB of loose slow disk, fifty cents.
-fn line(minutes: f64, state: &str) -> String {
+pub(super) fn line(minutes: f64, state: &str) -> String {
     let listed = sample(
         &rfc3339(NOW - minutes * 60.0),
         &[machine(
@@ -32,51 +32,58 @@ fn line(minutes: f64, state: &str) -> String {
     serde_json::to_string(&listed).expect("the sample is JSON") + "\n"
 }
 
-/// Adds `text` to the end of the file at `path`.
-fn add(path: &Path, text: &str) {
+/// Adds `bytes` to the end of the file at `path`.
+pub(super) fn add(path: &Path, bytes: &[u8]) {
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
         .expect("the samples open");
-    file.write_all(text.as_bytes())
-        .expect("the samples are written");
+    file.write_all(bytes).expect("the samples are written");
 }
 
 /// To the tenth of a cent.
-fn round(dollars: f64) -> f64 {
+pub(super) fn round(dollars: f64) -> f64 {
     (dollars * 1000.0).round() / 1000.0
 }
 
 // Three samples a quarter of an hour apart, across the hour: half an
 // hour at three and a half dollars an hour, shared by the two clock
 // hours it lay in, the machine's own apart from the loose disks'.
+// Before any sample, with no file there, rent says nothing spent, no
+// rate, and why.
 #[test]
 fn rent_is_summed_from_the_spans_between_samples() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let (history, zone) = (History::memory(), Zone::utc());
+    let unread = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
     assert_eq!(
-        pass(&history, Some(&renting), &zone, NOW),
-        None,
-        "rent was said before any sample"
+        (unread.rate, unread.month, &unread.notes[2..]),
+        (
+            None,
+            0.0,
+            &[
+                "The samples file isn't there, so nothing new is counted.".to_owned(),
+                "No sample has been read yet, so nothing is counted.".to_owned()
+            ][..]
+        ),
+        "rent before any sample didn't say nothing, or didn't say why"
     );
     for minutes in [40.0, 25.0, 10.0] {
-        add(&renting.samples, &line(minutes, "RUNNING"));
+        add(&renting.samples, line(minutes, "RUNNING").as_bytes());
     }
     assert_eq!(
-        take(&history, &renting),
+        take(&history, &renting, NOW, MOST),
         Ok(2),
         "three samples aren't two spans"
     );
     assert_eq!(
-        take(&history, &renting),
+        take(&history, &renting, NOW, MOST),
         Ok(0),
         "a file read was read again"
     );
-    let rent = rent(&history, &renting, &zone, NOW)
-        .expect("the hours read")
-        .expect("rent is said");
+    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
     let hours: Vec<f64> = rent.hours.iter().copied().map(round).collect();
     assert_eq!(
         (
@@ -128,7 +135,7 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let (history, zone) = (History::memory(), Zone::utc());
     for minutes in [180.0, 100.0, 90.0] {
-        add(&renting.samples, &line(minutes, "RUNNING"));
+        add(&renting.samples, line(minutes, "RUNNING").as_bytes());
     }
     let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
     assert_eq!(
@@ -146,16 +153,18 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
 // A file cut short behind the watch, though it has grown past where
 // reading stopped, is read from its start, and what was counted isn't
 // counted again; a line that doesn't read is counted and said, and one
-// not yet ended waits.
+// not yet ended waits. Cut a second time with the same bad line still
+// in it, that line is counted once, as the file stands, and not once a
+// cut.
 #[test]
 fn a_file_cut_short_is_read_again_and_a_bad_line_is_said() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let (history, zone) = (History::memory(), Zone::utc());
-    add(&renting.samples, &line(40.0, "RUNNING"));
-    add(&renting.samples, &line(25.0, "RUNNING"));
+    add(&renting.samples, line(40.0, "RUNNING").as_bytes());
+    add(&renting.samples, line(25.0, "RUNNING").as_bytes());
     assert_eq!(
-        take(&history, &renting),
+        take(&history, &renting, NOW, MOST),
         Ok(1),
         "two samples aren't one span"
     );
@@ -165,20 +174,20 @@ fn a_file_cut_short_is_read_again_and_a_bad_line_is_said() {
     let cut = format!("{kept}{stopped}not a sample\n{begun}");
     std::fs::write(&renting.samples, cut).expect("the samples are cut");
     assert_eq!(
-        take(&history, &renting),
+        take(&history, &renting, NOW, MOST),
         Ok(1),
         "a file cut short wasn't read from its start, a sample counted before the cut was \
          counted again, or a line not ended was read"
     );
-    add(&renting.samples, ended);
+    add(&renting.samples, ended.as_bytes());
     assert_eq!(
-        take(&history, &renting),
+        take(&history, &renting, NOW, MOST),
         Ok(1),
         "the line ended since wasn't read"
     );
-    let rent = rent(&history, &renting, &zone, NOW)
-        .expect("the hours read")
-        .expect("rent is said");
+    let unread = "Lines of the samples as they stand that didn't read, or were stamped ahead of \
+                  the clock: 1.";
+    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
     // A quarter of an hour running, a quarter in which it stopped,
     // counted as half of it running, and five minutes stopped; its disks
     // and the loose ones pay throughout.
@@ -188,10 +197,16 @@ fn a_file_cut_short_is_read_again_and_a_bad_line_is_said() {
         "a machine that stopped between two samples didn't count half the span"
     );
     assert!(
-        rent.notes
-            .iter()
-            .any(|note| note == "Lines of the samples that didn't read: 1."),
+        rent.notes.iter().any(|note| note == unread),
         "a line that didn't read wasn't said: {:?}",
         rent.notes
+    );
+    std::fs::write(&renting.samples, format!("not a sample\n{coming}"))
+        .expect("the samples are cut again");
+    let again = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+    assert!(
+        again.notes.iter().any(|note| note == unread),
+        "a bad line still in a file cut again wasn't counted once: {:?}",
+        again.notes
     );
 }

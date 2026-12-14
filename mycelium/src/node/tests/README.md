@@ -181,6 +181,14 @@ areas sharing one would hide one from a reader:
   waits at the store, with no clock. A read of fewer than 512 is
   made by one reader, and a message whose read fails is left out
   with every other kept.
+- `shown_as_made.rs`: what a node shows of a machine for a person to
+  read, what an hour of it costs and what it is called. A machine
+  this node made is shown at its offer's cost and by its make's name
+  until it is let go, and by its own name where its make gave none;
+  one dialled `--via` at the cost its `--via-marks` say, unless this
+  node made it too; neither
+  where its make is in doubt; and a machine that declares nothing is
+  given neither.
 - `stood_asked.rs`: a room saying how the take of the build it runs
   went. The build and its commit, when it was taken and proved, how
   often its node started on it since, the sessions it held before and
@@ -944,6 +952,16 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `reads_as_here.rs`: whether a node says a session on another
+  machine reads a quest here as it would here, to a link's end
+  that asks of the hold it runs in and the session said to run
+  there. By the book of starts alone: a hold the book started on
+  that machine, or a session a start of the book brought in or
+  back wherever it landed; the strictest of the starts found, so
+  one started strict is refused in those words and one the book
+  started nothing as in its own; a start that began nothing names
+  no session; and an ask that says a word the node doesn't know
+  is refused whole, naming the word.
 - `guards.rs`: which networks a node says it was started to guard, to
   whoever asks at its socket. Those it was given, in the order given,
   one given twice once, and an empty list where it was given none.

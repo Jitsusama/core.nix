@@ -132,12 +132,15 @@ export function onRuns(
 		if (!m.peer || typeof carry?.carried !== "object" || !carry.carried) {
 			return;
 		}
-		// That the person wrote in it goes too: the fresh log holds none
-		// of their words, and this presence may be gone by its start.
+		// That the person wrote in it goes too, and when: the fresh log
+		// holds none of their words, and this presence may be gone by its
+		// start.
+		const spoken = m.presences.of(m.peer.session)?.spoken_at;
 		(carry.carried as Record<string, unknown>)[CARRY_NAME] = {
 			session: m.peer.session,
 			...startedSoFar(m),
 			...(m.peer.driven ? { driven: true } : {}),
+			...(spoken ? { spoken_at: spoken } : {}),
 		};
 	});
 
@@ -146,7 +149,7 @@ export function onRuns(
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
 		// prompt is a person's too.
-		if (isPersonText(event.text)) m.peer?.setDriven();
+		if (isPersonText(event.text)) m.peer?.setDriven(Date.now());
 		// His first line may make the window his own (own-window.ts).
 		ownWindowNow(m);
 		if (event.source === "interactive") {

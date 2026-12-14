@@ -54,6 +54,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
+| `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
@@ -525,16 +526,25 @@ asker told that the run was stopped before its input ended, may
 have acted on what it read till then, and who to tell: only the
 node's own code can write such a piece. One for a run that ended
 or was let go is dropped. A `fed` written of a run the link
-hasn't answered is paid no piece. One
+hasn't answered is paid no piece, and the node's log says so once
+a run. One
 written again while the node still waits on its asker for the piece
 the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
 the piece: the word names no piece, so the node can't tell a word
 said twice from the next turn. One read as that piece goes is paid
-either. No clock
-bounds the wait for a `fed`: the run's end, its asker's hang-up or
-the connection's ends it, and the node then lets go where the input
-came, whether or not its asker says a piece more. A node from before
+either. The node waits 180 seconds for each `fed`, the first from
+when it hands the link the run and each after from the piece it
+said; then it has the link let the run go, and the run's asker
+reads as its end that the machine's end of the link, which stood,
+said no word, for how long, and whether a piece went before, so
+whether the run may have acted on one. A run the link never
+answers doesn't wait so long: its asker is answered first that the
+machine didn't answer, and the run is let go at the link then.
+The run's end, its
+asker's hang-up or the connection's ends the wait sooner, and the
+node then lets go where the input came, whether or not its asker
+says a piece more. A node from before
 the word hands a link
 no fed run, so no link writes it a `fed`. A link says
 `takes` as it connects too, since one older can't read a `Take`,
@@ -766,7 +776,8 @@ only that it is longer than 240 bytes. A node says 512 such lines in
 any ten minutes and no more, whatever sessions they are of, since a
 session's id is its writer's to pick: one past them is held back,
 its session keeping its place, and the log is told how many were
-held back and counted in no such line before, once in ten minutes.
+held back and counted in no such line before since this node
+started, once in ten minutes.
 A line held back is said once it may be, the one held back longest
 first, where its session's presence stands and fails that way still;
 of a session that left first, that count is all the log holds. A
@@ -1831,7 +1842,18 @@ is changed),
 out of what it reads), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `updated` is how its last
+can't be read is `null`, never a guess. Its `booted` is when it booted
+and what its network has carried since, as its kernel says them: `at`,
+the second it booted, and `received` and `sent`, the bytes that came
+and went since over each interface a default route of its leaves by,
+summed, each interface once and the loopback never. The two counts
+are absent together where it has no default route or its kernel
+counts none of those interfaces, and `booted` itself on macOS, from a
+node built before the word, and where a node hears a word in no shape
+it knows. The kernel counts `at` back from its clock, so a clock set
+moves it by as much and it is no name for a boot; a count is its
+interface's own, so one made again since the boot begins at nought.
+Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
 macOS), and absent where none is kept, as after a reboot. It carries `at`,
@@ -2479,7 +2501,26 @@ said on as it was said, so its network keeps its name and reads as the
 machine says it reached);
 `outlives`, what a session held there outlives (`window_close`,
 `node_restart`, `sleep`, `reboot`; a word a reader doesn't know is left
-out of what it reads); `costs_money`;
+out of what it reads); `costs_money`; and, where said, `costs`, what
+an hour of work there costs, in an offer's own words,
+`{"hourly": "0.47", "currency": "USD"}`, and `called`, a name a person
+can say for the machine, one line of at most 64 characters. Of a
+machine a node made, that node says both, the cost its offer said and
+the name its make gave, and that word stands over the machine's own;
+where its make gave no name the machine's own stands, and of a
+machine it didn't make, reached by a `--via` whose `--via-marks` say a
+cost, that cost stands the same way. Of any other machine its own
+configuration may say them, and a node that neither made a machine
+nor marks it so says of it only what the machine says itself. Of a
+machine whose make a node can't be sure of, that node says neither,
+and a machine that declares nothing is given neither. One nobody says
+is left out, and so is one said in a
+shape a reader doesn't read, a cost that is no decimal written out in
+a three-letter currency or a name that is empty, longer, of more than
+a line or of a character that isn't drawn, with all else the machine
+declares still read, and the reader's log says once, for each way one
+can be unread, which it left out and why: whoever shows a machine
+shows that none is said, never a guess;
 `taints`, what it refuses, each a `key` work tolerates it by, an
 `effect` (`never`, or `prefer_not` while anywhere else will do; a word
 a reader doesn't know reads as `never`, and is said on so) and
@@ -4565,7 +4606,11 @@ from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
 where it is, as `--via` names it, the name its node will say for
-itself, and when its provider ends it whatever else happens. The node
+itself, and when its provider ends it whatever else happens; and, where
+it has one, `"called"`, a name a person can say for the machine, which
+its `declared` then says as its maker's word. A name in a shape that
+isn't read leaves the machine made and kept with none, said in the
+node's log by machine. The node
 dials it as it would `--via PROGRAM:PLACE`, waits up to five minutes
 for it to link, places the work again by the machine's own facts, and
 starts it there. It lets the machine go, with `PROGRAM release PLACE`,
@@ -4585,7 +4630,8 @@ out of reach is no work. A start
 whose needs a shared machine with room meets goes to it before any make.
 Each make and release is kept as a JSON line in `made.jsonl` in
 mycelium's folder, `{"at", "made", "realm"}` with the machine, its
-place, shape, provider, `until`, hourly cost, the `sessions_at_most` its
+place, shape, provider, `until`, hourly cost, what it is `called` where
+its make said, the `sessions_at_most` its
 offer's `declared` promised, where it promised any, and its `marks`, the
 `reach` and `taints` that `declared` named, and
 `{"at", "released", "realm"}` with why, so what was made and for how

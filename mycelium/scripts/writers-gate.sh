@@ -132,16 +132,17 @@ out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
 mkdir -p "${out}" || usage "${out} can't be made"
 out=$(cd "${out}" && pwd) || usage "${out} can't be read"
 L=${out}/gate-${H:0:8}.log
+rm -f "${out}"/said.*
 # When and where this run began: a head's wait is counted nowhere else.
 began_at=$(date -u +%s)
 here=$(uname -n 2> /dev/null) || here=${HOSTNAME}
 aged=
 {
-  date -u +%FT%TZ
+  date -u +%FT%TZ 2>> "${out}/said.date"
   echo "${here}"
-  nproc
-  uptime
-} > "${L}" 2>&1
+  nproc 2>> "${out}/said.nproc"
+  uptime 2>> "${out}/said.uptime"
+} > "${L}"
 # What the shell that asked this names for the run's steps is said where
 # it names anything: where main is fetched from, where that isn't
 # origin, and the program red-first runs as cargo, where the name isn't
@@ -323,9 +324,21 @@ fi
 # letters, so a word of git's that is no text in this shell's locale is
 # sieved all the same, and one a sed can't read is left out with a line
 # that says so: nothing git says ends a run. Git names a place as it
-# was handed, so each line of its words is said as git's, and one that
-# holds a byte that is no plain one as bash writes it: none of them
-# reads as this run's own.
+# was handed, so each line a program this asks says of its errand is
+# kept by that program's name beside the log and said once under the
+# name ahead of a step, a red and the run's end, one that holds a byte
+# that is no plain one as bash writes it: none reads as the run's own.
+heard() {
+  local who one LC_ALL=C
+  for who in git bash grep cargo date nproc uptime; do
+    [[ -s ${out}/said.${who} ]] || continue
+    while IFS= read -r one || [[ -n ${one} ]]; do
+      [[ ${one} != *[![:print:]]* ]] || printf -v one '%q' "${one}"
+      [[ -z ${one} ]] || echo "${who} said: ${one}" >> "${L}"
+    done < "${out}/said.${who}"
+    rm -f "${out}/said.${who}"
+  done
+}
 within() {
   LC_ALL=C sed -E -e 's~((ssh|git\+ssh|ssh\+git)://)[^/[:space:]]*@~\1~g' \
     -e 's~([A-Za-z][A-Za-z0-9+.-]*://)[^/?#[:space:]]*@~\1~g'
@@ -356,11 +369,8 @@ sieved() {
     echo "what git said here couldn't be sieved of a key, so it is left out" >> "${L}"
     return 0
   }
-  local LC_ALL=C
-  while IFS= read -r one; do
-    [[ ${one} != *[![:print:]]* ]] || printf -v one '%q' "${one}"
-    [[ -z ${one} ]] || echo "git said: ${one}" >> "${L}"
-  done <<< "${words}"
+  printf '%s\n' "${words}" >> "${out}/said.git"
+  heard
 }
 # The address itself is said as git reads it, whatever names it:
 # what `origin` or a name handed stands for is the checkout's and
@@ -426,12 +436,13 @@ fi
 rm -f "${out}/rc" "${out}/rc.txt" "${out}"/fetch-*.words
 end() {
   {
-    date -u +%FT%TZ
-    uptime
+    date -u +%FT%TZ 2>> "${out}/said.date"
+    uptime 2>> "${out}/said.uptime"
+    heard
     echo "seconds=${SECONDS}"
     [[ -z ${aged} ]] || echo "head-age=${aged}"
     echo "rc=$1"
-  } >> "${L}" 2>&1
+  } >> "${L}"
   echo "rc=$1" > "${out}/rc"
   echo "rc=$1" > "${out}/rc.txt"
   echo "writers-gate: rc=$1, said in ${L}"
@@ -487,7 +498,7 @@ lay() {
   local sha=$1 at
   had "${sha}" || return 1
   at=$(git rev-parse HEAD)
-  [[ ${at} == "${sha}" ]] || git checkout -q --detach "${sha}" >> "${L}" 2>&1
+  [[ ${at} == "${sha}" ]] || git checkout -q --detach "${sha}" >> "${out}/said.git" 2>&1
   at=$(git rev-parse HEAD)
   [[ ${at} == "${sha}" ]]
 }
@@ -496,6 +507,7 @@ lay() {
 step() {
   local name=$1 target=$2 code=0 began=${SECONDS} ended
   shift 2
+  heard
   CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 || code=$?
   ended=$(date -u +%T)
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
@@ -555,11 +567,11 @@ echo "a step of tests that says nothing for ${quiet} seconds is ended and is red
 # run began is said and gives no `head-age`, which a count would
 # take for an age. A signature is not asked for: an account that
 # shows them would have git say one before the date.
-if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${L}") &&
+if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${out}/said.git") &&
   [[ ${made} =~ ^[0-9]+$ ]]; then
   aged=$((began_at - made))
   dated=$(TZ=UTC0 git log -1 --no-show-signature --date=format-local:%FT%TZ --format=%cd "${H}" \
-    2>> "${L}")
+    2>> "${out}/said.git")
   if ((aged < 0)); then
     echo "the head's last commit is dated ${dated}, $((-aged)) seconds after this run began:" \
       "its date or this machine's clock is wrong" >> "${L}"
@@ -576,6 +588,7 @@ fi
 # or one that isn't a whole script judges nothing: nothing is run,
 # and the run ends in a line that opens RED and `IS RED`.
 red() {
+  heard
   echo "$1 IS RED: ${*:2}" >> "${L}"
   end 1
   exit 1
@@ -605,9 +618,9 @@ part() {
   local at=${crate:+${crate}/}scripts/$3 is id
   part_red=$1 part_what=$4 part_lack=$6
   part_call="git show 'refs/remotes/origin/main:${at}'"
-  is=$(git ls-tree --full-tree refs/remotes/origin/main -- "${at}" 2>> "${L}")
+  is=$(git ls-tree --full-tree refs/remotes/origin/main -- "${at}" 2>> "${out}/said.git")
   if [[ -z ${is} ]]; then
-    git show "refs/remotes/origin/main:${at}" > /dev/null 2>> "${L}"
+    git show "refs/remotes/origin/main:${at}" > /dev/null 2>> "${out}/said.git"
     part_unread "$5"
   fi
   [[ ${is} =~ ^100(644|755)\ blob\ ([0-9a-f]+) ]] ||
@@ -615,9 +628,9 @@ part() {
       "run. \`git ls-tree --full-tree 'refs/remotes/origin/main' -- '${at}'\` in this checkout" \
       "shows what stands there, and whoever keeps main's merge rules says how it is mended."
   id=${BASH_REMATCH[2]}
-  part_words=$(git cat-file blob "${id}" 2>> "${L}") || part_unread "$5"
+  part_words=$(git cat-file blob "${id}" 2>> "${out}/said.git") || part_unread "$5"
   echo "$2 ${id}" >> "${L}"
-  "${BASH}" -n -c "${part_words}" 2>> "${L}" || part_short
+  "${BASH}" -n -c "${part_words}" 2>> "${out}/said.bash" || part_short
 }
 # The one address the head's commits bear is main's own, or nothing
 # is run. The rule ends the run by `address_red` on a refusal, and
@@ -653,9 +666,9 @@ left_count=$(grep -c . <<< "${left_there}")
   echo "the checkout holds ${left_count} files changed or untracked as the run begins"
   cut -c1-120 <<< "${left_there}" | sed -n '1,5p'
   git log -1 --format='signed %G? %ae' HEAD
-} >> "${L}" 2>&1
+} >> "${L}" 2>> "${out}/said.git"
 # Ahead of any build: a head's copy that lacks the word is asked nothing.
-if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${L}" &&
+if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${out}/said.grep" &&
   ! step pins "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh --pins "${base}" "${H}"; then
   grep -v '^warning\|^$' "${out}/pins.out" | cut -c1-900 | sed -n '1,40p' >> "${L}"
   echo "AHEAD IS RED: red-first, asked what it reads ahead of a build, ended in the words above," \
@@ -665,7 +678,7 @@ if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${L}" &&
 fi
 # Also ahead of any build: the head's Rust is laid out as rustfmt would.
 asks=scripts/rust-is-formatted.sh
-rust=$(git diff --name-only "${base}" "${H}" -- '*.rs' 2>> "${L}") || rust='?'
+rust=$(git diff --name-only "${base}" "${H}" -- '*.rs' 2>> "${out}/said.git") || rust='?'
 if [[ -z ${rust} ]]; then
   echo "format: not asked: the head moves no Rust in the crate" >> "${L}"
 elif [[ -f ${asks} ]] && ! step format "${K}/rf" "${dev[@]}" -c bash "${asks}"; then
@@ -677,6 +690,7 @@ elif [[ -f ${asks} ]] && ! step format "${K}/rf" "${dev[@]}" -c bash "${asks}"; 
   exit 1
 fi
 bad=0
+heard
 echo "the tests run at the head ${H:0:12}: what main gained since ${base:0:12} is not run" \
   "against it" >> "${L}"
 step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" &
@@ -724,7 +738,7 @@ wait "${op}" || bad=1
 # it; and a case built for another system alone is said by no line here,
 # so a head that moves one is a red.
 moved_said='^moved, the same words in another file: '
-moved_count=$(grep -c "${moved_said}" "${out}/red-first.out" 2>> "${L}")
+moved_count=$(grep -c "${moved_said}" "${out}/red-first.out" 2>> "${out}/said.grep")
 [[ ${moved_count} =~ ^[0-9]+$ ]] || moved_count=0
 if ((moved_count > 0)); then
   moved_unrun=$(awk -v first="${out}/red-first.out" -v said="${moved_said}" '
@@ -770,7 +784,7 @@ if ((moved_count > 0)); then
 fi
 # The last step: every test program cargo lists said a result: the
 # library, the command and each file under tests/, the doc tests one more.
-kinds=$("${dev[@]}" -c cargo metadata --no-deps --format-version 1 2>> "${L}")
+kinds=$("${dev[@]}" -c cargo metadata --no-deps --format-version 1 2>> "${out}/said.cargo")
 listed=$(grep -o '"kind":\["\(lib\|bin\|test\)"\]' <<< "${kinds}" | grep -c .)
 listed=$((listed + 1))
 said=$(cat "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" | grep -c '^test result:')
