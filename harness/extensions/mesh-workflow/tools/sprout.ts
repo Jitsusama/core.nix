@@ -55,8 +55,9 @@ export interface Seat {
 	readonly behind?: true;
 	/**
 	 * The session runs strict, so each start it makes says nothing of
-	 * who is behind it, and the answer says so: its model reads the
-	 * tool's promise as any session's does.
+	 * who is behind it, whatever else its seat says, and the answer
+	 * says so: its model reads the tool's promise as any session's
+	 * does.
 	 */
 	readonly strict?: true;
 }
@@ -112,7 +113,7 @@ export async function sproutFrom(
 		...(address ? { from: address } : {}),
 		...(name ? { once: name } : {}),
 		...(seat.worker ? { worker: true } : {}),
-		...(seat.behind ? { behind: true } : {}),
+		...(seat.behind && !seat.strict ? { behind: true } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
 	// cloud machine, so a start it places says the need. A worker's start
@@ -131,11 +132,13 @@ export async function sproutFrom(
 	const answered =
 		fell === undefined ? first : await sprout(sprouting, cwd, run, signal);
 	if (!answered.ok) {
-		return unstarted(
+		const said = unstarted(
 			fell === undefined
 				? answered
 				: { ...answered, reason: `${answered.reason}. ${fell.first}` },
 		);
+		// A start that may have begun began as a strict one's does.
+		return seat.strict && answered.mayLand ? saying(said, STRICT_UNSAID) : said;
 	}
 	// Said where a word of the person never left, or nobody knows what
 	// holds the session it started.
@@ -157,9 +160,9 @@ export async function sproutFrom(
 	);
 }
 
-/** What a start a strict session asked says, which says nothing of who is behind it. */
+/** What the answer to a strict session's start says, where it began or may have. */
 const STRICT_UNSAID =
-	"This session runs strict, so its start said nothing of who is behind it: the session this starts posts in the person's name only where their list allows.";
+	"This session runs strict, so the start it asked said nothing of who is behind this session: the session that start begins posts in the person's name only where their list allows, and what it would post past that it is told to tell this session.";
 
 /** What a start says whose word that the person is behind its asker went nowhere. */
 const BEHIND_UNSAID =
