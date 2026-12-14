@@ -14,7 +14,10 @@
   an answer steered to the session that approved and found by its landing alone, says why
   where that can't be sent, reads taken back once any saying of it says so, serves no
   word of its session's or of why no ask can be sent, opens the change it approved where
-  that names a page, draws only facts the vocabulary names; what a session is for, the purpose of
+  that names a page, draws only facts the vocabulary names; new work asked of the node says
+  the surface the shell is, a node that couldn't read that line asked once more without the
+  word, inside the one wait, and told of in the journal once where it then reads it, and a
+  silence or any other answer asked once; what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -76,7 +79,10 @@
   with it once and one open as the daemon
   starts isn't, and a search asked on the socket is answered from the loop's realm with
   each found cell's row, by its name before what names it before what it works on, its
-  late answer dropped once its asker gave up; and the top of the mycelium is eight rows
+  late answer dropped once its asker gave up, waking the loop as nobody's doing and
+  answered as the loop weighs what it heard, ahead of the making it owes, at five
+  thousand cells in under half of one making of the rows; and the top
+  of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
   nothing reads yet, which say so and keep their rows, a part's drawer served only
   where it says more than its row, Home's row counting the answers he hasn't read
@@ -103,7 +109,8 @@
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
   fifty, a lens shows twelve and its fold, a fold's place and a
   search list fifty, a search finding a closed orchestrator by its name as it
-  rests, after a cell found as well and never beside its own cell found too, and a
+  rests, after a cell found as well and never beside its own cell listed too, counting
+  as many found however many rows are asked for, and a
   cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files named for their day, the last thirty-two by name and
@@ -113,7 +120,10 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, this machine first with the idle and those out of reach folded, nine checks
+  them, a repository's network naming its repository by the key Code keys it by
+  where its cells' trees name one the mesh spells as the network is named and none
+  where two are spelled alike, this machine first with the idle and those out of
+  reach folded, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
@@ -138,11 +148,12 @@
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
   while it stands as it would wanting nothing, but where it is stuck or out of
   reach; a talk of his still on its way says
-  how far it has come first on its cell's row and in its drawer, an ended cell that
+  how far it has come ahead of how its cell stands on its row and first in its
+  drawer, an ended cell that
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
   count out at none, a cell in line says its place where another says it is
-  moving, one past four-fifths of its context says how full first, and the
+  moving, one at or past four-fifths of its context says how full first, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

@@ -1,9 +1,9 @@
 //! That a line a room is told is one its source's reader may say, so
 //! the room's node takes it as it takes its own reader's, on the
-//! helpers of `rooms.rs`: a change held with a state its ending
+//! helpers of `machines.rs`: a change held with a state its ending
 //! disagrees with is told without that state.
 
-use super::rooms::{asked_by_its_link, told_to};
+use super::machines::{asked_by_its_link, told_to};
 use super::*;
 
 #[tokio::test]

@@ -146,6 +146,43 @@ onLinux {
       ]);
       service = home.systemd.user.services.agents;
       socket = home.systemd.user.sockets.agents;
+      # What the realm's node proves the daemon by: its unit, and its
+      # program by the link only root writes, which leads to what the unit
+      # runs only where the very package the unit starts is among the
+      # account's.
+      proved = home.jitsusama.mycelium.provesSurfaces;
+      linked = lib.any (one: lib.hasPrefix "@${one}/bin/agents " started) home.home.packages;
+      # The same account on a machine that declares itself, which is where
+      # the node reads it.
+      declaring = account (bareNixos [
+        self.nixosModules.workstation
+        self.nixosModules.graphical
+        {
+          home-manager.users.someone.jitsusama.mycelium = {
+            realm = "harbour";
+            declares.reach = [ "internet" ];
+          };
+        }
+      ]);
+      # Read with its store paths forgotten, as fromJSON takes no text
+      # built from one and a declaration may name some.
+      declared = builtins.fromJSON (
+        builtins.unsafeDiscardStringContext declaring.xdg.configFile."mycelium/declared.json".text
+      );
+      # And an account told nothing of how its system links packages, as a
+      # home that no system holds is, so no link only root writes is known
+      # to name the program.
+      untold = account (bareNixos [
+        self.nixosModules.workstation
+        self.nixosModules.graphical
+        (
+          { config, ... }:
+          {
+            home-manager.extraSpecialArgs.osConfig = removeAttrs config [ "home-manager" ];
+            home-manager.users.someone.jitsusama.mycelium.realm = "harbour";
+          }
+        )
+      ]);
       # Home Manager keeps a unit's ExecStart as a list of its lines.
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
       alone = lib.concatStringsSep " " (
@@ -181,7 +218,7 @@ onLinux {
       );
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, or outlives a switch."
+      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, outlives a switch, or isn't declared for its node to prove by its unit and the system's link to its program."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock" started
         && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
@@ -209,5 +246,11 @@ onLinux {
         && service.Unit.X-SwitchMethod == "restart"
         && lib.hasInfix "--restore " alone
         && !lib.hasInfix "--node" alone
+        && proved.unit == "${service.Service.Slice}/agents.service"
+        && proved.program == "/etc/profiles/per-user/someone/bin/agents"
+        && !lib.hasPrefix builtins.storeDir proved.program
+        && linked
+        && declared.proves_surfaces == { inherit (proved) unit program; }
+        && untold.jitsusama.mycelium.provesSurfaces == null
       );
 }

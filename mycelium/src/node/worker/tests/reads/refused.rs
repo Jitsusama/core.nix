@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use serde_json::json;
 
 use super::stood::{asked, beside, refused, refused_by, went};
-use super::{client_of, room_below, worker_machine};
+use super::{client_of, worker_below, worker_machine};
 use crate::node::Shared;
 use crate::node::tests::P4343;
 use crate::node::tests::carried::{carried, handed, said};
@@ -21,7 +21,7 @@ use crate::wire::{Answer, NO_SUCH_ASK};
 /// a test of a line that names no room asks as this hold, so the
 /// line is its own to say.
 fn the_other_lanes(dir: &std::path::Path) -> Shared<Memory> {
-    let machine = room_below(dir, None, Some(P4343));
+    let machine = worker_below(dir, None, Some(P4343));
     let fenced = dir.join("held").join("b0b0d1ce.fenced");
     std::fs::write(&fenced, "\"fence\"").expect("its fence is said");
     std::fs::set_permissions(&fenced, std::fs::Permissions::from_mode(0o600))

@@ -1,7 +1,7 @@
 /**
  * Whether what a fenced session's children load lies where no fenced
  * command can write it: pi's installed packages, which the fence holds
- * read-only (`fence-home.ts`).
+ * read-only (`fence-read-only.ts`).
  *
  * A child's pi starts outside the fence its commands run in, and loads
  * this package's own files there as the person: its budget, brief and

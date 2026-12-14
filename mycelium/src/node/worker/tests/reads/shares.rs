@@ -15,19 +15,19 @@ use tokio::task::JoinHandle;
 
 use super::super::Client;
 use super::stood::{asked, beside, handed_nothing, next, refused, soon, unanswered, went};
-use super::{client_of, room_below};
+use super::{client_of, worker_below};
 use crate::node::Shared;
 use crate::node::tests::carried::{carried, handed, said};
 use crate::node::tests::{P5151, P5252, P5353};
 use crate::store::memory::Memory;
 
-/// Skiff as [`room_below`] makes it, with this process in a hold of
+/// Skiff as [`worker_below`] makes it, with this process in a hold of
 /// the test's own, `id`, whose program is `program` and which its
 /// node started in a fence it said. Each such room is a node's state
 /// of its own; the holds meet in the places and the memory of lines
 /// said, which the process keeps for every node in it.
 fn in_hold(dir: &Path, id: &str, program: u32) -> Shared<Memory> {
-    let machine = room_below(dir, None, Some(program));
+    let machine = worker_below(dir, None, Some(program));
     let held = dir.join("held");
     let keeps = crate::hold::Held {
         id: id.to_owned(),

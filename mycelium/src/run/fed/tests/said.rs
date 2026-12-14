@@ -90,11 +90,11 @@ fn a_list_handed_in_counts_apart_from_every_other() {
     );
 }
 
-// The log's bound is the log's alone: an asker past it is answered
-// what the first was, word for word, though the log says nothing
-// of it.
+// The log's bound is the log's alone: an asker past it is still
+// answered in full, by the name it asked of, though the log says
+// nothing of it.
 #[test]
-fn an_asker_the_log_says_nothing_of_is_answered_as_the_first_was() {
+fn an_asker_past_the_logs_bound_is_answered_in_full_and_the_log_left_be() {
     let said = Said::new();
     refused_for(Unmatched::NotFed, &said, MACHINES_SAID + 1);
     let before = crate::lines::said().len();
@@ -103,5 +103,26 @@ fn an_asker_the_log_says_nothing_of_is_answered_as_the_first_was() {
         (answered, crate::lines::said().len()),
         (asked_with_input_unfed("heron"), before),
         "wanted the asker answered in full and the log left as it was"
+    );
+}
+
+// Each kind closes by itself, so a kind's closing line says which
+// kind it closes: whoever reads that one line knows what the
+// machines past the sixteenth were refused for.
+#[test]
+fn a_kinds_closing_line_says_which_kind_it_closes() {
+    let said = Said::new();
+    refused_for(Unmatched::NotFed, &said, MACHINES_SAID + 1);
+    refused_for(Unmatched::NoInput, &said, MACHINES_SAID + 1);
+    let closing = crate::lines::said_holding(NO_MORE);
+    let closes = |how: &str| closing.iter().filter(|line| line.contains(how)).count();
+    assert_eq!(
+        (
+            closing.len(),
+            closes("each as one that does not say it is fed and came with input"),
+            closes("each as one that says it is fed and came with no input")
+        ),
+        (2, 1, 1),
+        "wanted two closing lines, each saying the kind it closes: {closing:?}"
     );
 }

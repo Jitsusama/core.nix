@@ -20,12 +20,10 @@ import {
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import { githubDoorFolder } from "../../../../lib/internal/fence/fence-github.ts";
 import { hiddenHome } from "../../../../lib/internal/fence/fence-hidden.ts";
-import {
-	foldersMadeFirst,
-	READ_ONLY,
-} from "../../../../lib/internal/fence/fence-home.ts";
+import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
 import { AGENTS_NIX_DOOR } from "../../../../lib/internal/fence/fence-nix-door.ts";
 import { mountsOf } from "../../../../lib/internal/fence/fence-pins.ts";
+import { READ_ONLY } from "../../../../lib/internal/fence/fence-read-only.ts";
 import { plantedCache } from "../../../../lib/internal/fence/fence-temp-caches.ts";
 
 /**

@@ -258,10 +258,9 @@ pub struct Guard {
     /// while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
-    /// The calls the accounts' calls-heard say are on, kept from look to
-    /// look, so one that says nothing for a moment, or `off` as it starts
-    /// again, ends none.
-    call: crate::calls::Call,
+    /// What the steps have seen of what holds, kept from look to look:
+    /// the writers' marks and the calls the accounts say are on.
+    holds_seen: holds::Looked,
     /// Since when a listing that's due has waited for the machine to have
     /// room.
     room_awaited: Option<f64>,

@@ -34,9 +34,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::forage::is_quest_id;
-use crate::wire::{NO_SUCH_ASK, Request};
+use crate::wire::{HyphaPiece, NO_SUCH_ASK, Request};
 
 mod drawn;
+mod whole;
 
 pub use drawn::{for_a_terminal, listed, read_from, shown};
 
@@ -142,16 +143,61 @@ fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
 /// with a `document` named, by the name the record lists it under,
 /// `{"record", "document"}`, the document said whole or kept and why.
 /// A room's node that had it of another machine says `from` with
-/// either, that machine's name ([`read_from`]).
+/// either, that machine's name ([`read_from`]). A document its node
+/// says is too long for one answer is read a piece an ask and given
+/// whole, in the shape one sent whole is ([`whole::read`]).
 ///
 /// # Errors
 ///
 /// When no node answers, or not in time, or it refuses, in its words,
 /// as it does a quest it doesn't hold and a document the record
-/// doesn't name.
+/// doesn't name; and as [`whole::read`] where the document is read in
+/// pieces.
 pub fn show(through: Through<'_>, quest: &str, document: Option<&str>) -> io::Result<Value> {
     let (socket, ask, within) = one(through, quest, document)?;
-    answered(socket, &ask, "Hypha", within).map_err(|error| older(through, error))
+    let answer = answered(socket, &ask, "Hypha", within).map_err(|error| older(through, error))?;
+    let long = answer["document"]["Kept"].as_str() == Some("Long");
+    let Some(name) = document.filter(|_| long) else {
+        return Ok(answer);
+    };
+    let piece = |begins: u64, hash: Option<&str>| {
+        let ask = piece_of(through, (quest, name), begins, hash)?;
+        answered(socket, &ask, "Hypha", within)
+    };
+    whole::read((quest, name), piece, &mut whole::Clock::now())
+}
+
+/// What the node asked `through` is asked for the piece of the
+/// document `name` of the quest `quest` that begins `begins` bytes in,
+/// with the `hash` the first piece gave where this is a later one: a
+/// machine's node by the ask of its own for a piece, and the node of
+/// a worker machine's session by the worker socket's ask for a
+/// document, with both said beside it.
+fn piece_of(
+    through: Through<'_>,
+    (quest, name): (&str, &str),
+    begins: u64,
+    hash: Option<&str>,
+) -> io::Result<Value> {
+    match through {
+        Through::Node(_) => {
+            let ask = Request::HyphaPiece(HyphaPiece {
+                quest: quest.to_owned(),
+                document: name.to_owned(),
+                begins,
+                hash: hash.map(str::to_owned),
+                asked_by: None,
+            });
+            serde_json::to_value(ask).map_err(io::Error::other)
+        }
+        Through::Worker(_) => {
+            let mut named = json!({"quest": quest, "document": name, "begins": begins});
+            if let Some(hash) = hash {
+                named["hash"] = json!(hash);
+            }
+            Ok(json!({"Hyphae": named}))
+        }
+    }
 }
 
 /// The socket `through` names, what its node is asked for the quest
@@ -299,6 +345,8 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+
+    mod whole;
 
     // A document is another's words, a worker's among them, read from
     // another machine's store: what a terminal would follow in it is

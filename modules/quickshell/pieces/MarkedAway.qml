@@ -35,6 +35,7 @@
 // start, which is taken as a coming back where it came ten minutes or
 // more after the mark was said (AwayKeys.js's back).
 import qs
+import KeyTimes
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -93,8 +94,10 @@ Piece {
     // come from one asking.
     property var madeAt: () => Date.now()
     // The time as a key is heard, a function too, so a case can say when
-    // one came and wait on no clock.
+    // one came and wait on no clock, and the shell's steady time beside
+    // it, which no setting of the clock moves (`read`).
     property var keyedAt: () => Date.now()
+    property var steadyAt: () => KeyTimes.now()
     // Its side and its drawer's fact (AwayMark.js), made again as the
     // minute turns while it's lit, so "yesterday" is said from midnight,
     // and as the mark changes. It is read against the clock's minute or
@@ -170,8 +173,7 @@ Piece {
     // back, a minute on from the minute's start nearest its end
     // (`keysAgain`, the time from which it may be, none while 0, read
     // against a tick's time as its clock says it, AwayKeys.js's
-    // weighed, and left anew by a clock set back, its releft): one
-    // swapped under the ask, or a program
+    // weighed): one swapped under the ask, or a program
     // that failed, spent the one ask, and his keys said nothing more of
     // him all day, with only the journal to say why (a council,
     // 2026-12-13). Each coming back is one a shell sees: a shell started
@@ -203,25 +205,18 @@ Piece {
     // under the coming back from before the lid closed, a fifth
     // minute for one touch on waking (a council, 2026-12-14).
     property var keysTally: null
-    // The time `keyed` last read the clock at, which a clock since set
-    // back reads behind: the tally is dropped then (AwayKeys.js's
-    // clocked); the coming back whose drop the journal was last told
-    // of, which withholds the line until five minutes are heard anew
-    // (AwayKeys.js's latched) or the mark is said again; and the one
-    // whose drop it is still owed a line for (`dropTold`).
-    property real keysSeen: 0
-    property real keysDropped: 0
-    property real keysOwed: 0
+    // The clock's time and the steady one as his keys were last read
+    // (`read`), how far the clock has been set back in all since the
+    // shell started, and the coming back and the mark as his keys first
+    // read each, with how far that was by then (AwayKeys.js's sighted).
+    // Every time kept of his keys above is of their own reading: the
+    // clock's with those steps added back.
+    property var keysRead: null
+    property real keysBehind: 0
+    property var keysCame: null
+    property var keysMarked: null
     // Whether his keys may ask the door at all: a mark stands, the door
     // is there, the machine keeps a mark and nothing has said him back.
-    // An ask of theirs sits behind it, and so does the journal's line
-    // for minutes dropped, which says they are asked for anew and names
-    // the press: read by the ask alone, the line was written on a
-    // machine with no door found, where the row offers no press, and
-    // after the door had said him back (a council, 2026-12-14). The
-    // press's name is not held here: where a machine's vocabulary
-    // names none (`offered`), his keys still ask the door and do wait,
-    // and the line ends on a press its row doesn't offer.
     readonly property bool keysMay: active && there && !never && press?.kind !== "back"
         && (door.says ?? []).length > 0
     // Whether the row offers the press: while the mark stands, the door
@@ -306,32 +301,25 @@ Piece {
     // sleep the tick may be the first thing either hears, and keys in
     // use from before the lid closed were counted with nobody there.
     // The clock is read at every call, a tick with no key in use among
-    // them, so one set back is seen within the minute and the minutes
-    // kept under its old reading are dropped (AwayKeys.js's clocked),
-    // which the journal is told where his keys still wait on them
-    // (`dropTold`), and a time they were left to ask again at is left
-    // anew from the new reading where that is sooner. A drop is
-    // weighed once this call's key is counted, so one whose minutes
-    // this key makes hands at the keys again is told no more.
+    // them, so one set back is seen within the minute (`read`), and
+    // the minutes his keys were heard in, the time they were left to
+    // ask again at and the ten minutes back all stand as they were.
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
-        const now = keyedAt();
-        const of = dropped(now);
-        keysAgain = AwayKeys.releft(keysAgain, keysTries, keysSeen, now);
-        keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
-        keysSeen = now;
+        const now = read();
+        const still = cameBack();
+        const marked = markedAt();
         const typing = Still.inUse === true && Still.locked !== true;
         const counted = typing ? AwayKeys.counts(ticked, keysFrom, now) : 0;
         if (counted > 0)
-            keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);
-        keysDropped = AwayKeys.latched(keysDropped, keysTally, now);
-        dropTold(AwayKeys.latched(of || keysOwed, keysTally, now), of === 0);
+            keysTally = AwayKeys.heard(keysTally, still, counted);
         if (!typing || !keysMay || asking)
             return;
         const words = door.says ?? [];
-        const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
-        if (!AwayKeys.asks(since, keysAsked, keysAgain, AwayKeys.weighed(ticked, readAt, now)))
+        const since = AwayKeys.back(still, keysTally, marked, now);
+        const at = AwayKeys.weighed(ticked, readAt + keysBehind, now);
+        if (!AwayKeys.asks(since, keysAsked, keysAgain, at))
             return;
         if (unheard) {
             if (since !== keysHeld)
@@ -344,34 +332,32 @@ Piece {
         keysAgain = 0;
         ask(AwayKeys.over(words, Sessions.markedSince), true);
     }
-    // The coming back whose minutes are dropped for a clock read behind
-    // at `now` (AwayKeys.js's behind), and 0 where none are or the
-    // tally was of no coming back his keys could say him back by (its
-    // counting). Read before the tally is dropped.
-    function dropped(now) {
-        const behind = AwayKeys.behind(keysTally, keysSeen, now) !== "";
-        return behind ? AwayKeys.counting(keysTally, Still.all?.state, Sessions.markedSince) : 0;
+    // The time his keys are read at: the clock's, with every step it
+    // has been set back by since the shell started added back
+    // (AwayKeys.js's stepped, which says what is seen as one and what
+    // isn't), so no setting back of the clock makes it read behind
+    // where it last read. Each time the piece keeps of his keys is
+    // one of these.
+    function read() {
+        const now = { wall: keyedAt(), steady: steadyAt() };
+        keysBehind += AwayKeys.stepped(keysRead, now);
+        keysRead = now;
+        return now.wall + keysBehind;
     }
-    // Tells the journal that the minutes his keys were heard in were
-    // dropped for a clock read behind, where they wait on them: `owed`
-    // is the coming back the drop was of, his keys may ask the door
-    // (`keysMay`), may yet ask it for that coming back (AwayKeys.js's
-    // yet) and no ask is in flight. A drop not told as it happened is
-    // weighed again at each call (its settled), so one made while an
-    // ask was in flight or the door was looked for is told once they
-    // do wait, in words that say it was before (`late`), and never
-    // once its minutes are heard anew (`keyed`). Once for a drop: the
-    // coming back it was told of withholds the line until five minutes
-    // are heard anew or the mark is said again.
-    function dropTold(owed, late) {
-        const since = AwayKeys.begun(Still.all?.state, Sessions.markedSince);
-        const became = AwayKeys.settled(owed, since, { may: keysMay,
-            yet: AwayKeys.yet(since, keysAsked, keysAgain), asking: asking });
-        keysOwed = became.owed;
-        if (!became.tell || since === keysDropped)
-            return;
-        keysDropped = since;
-        console.warn(AwayKeys.behindSaid(late));
+    // What the shell keeps of his keys, and the time the mark was said
+    // at, each time among them as his keys read it: the clock's own,
+    // with the steps from before they first read it added (AwayKeys
+    // .js's slid). Each is asked after `read`, so a step just seen is
+    // counted for a time first read now and for none read before.
+    function cameBack() {
+        const state = Still.all?.state;
+        const since = state?.word === "here" ? state.since : 0;
+        keysCame = AwayKeys.sighted(keysCame, since, keysBehind);
+        return AwayKeys.came(state, AwayKeys.slid(keysCame));
+    }
+    function markedAt() {
+        keysMarked = AwayKeys.sighted(keysMarked, Sessions.markedSince, keysBehind);
+        return AwayKeys.slid(keysMarked);
     }
     // Asks the door, for a press or for his keys (`keys`), keeping the
     // mark it is asked over and the coming back that stands over it
@@ -380,7 +366,8 @@ Piece {
         heard = {};
         byKeys = keys;
         askedOver = Sessions.markedSince;
-        askedFor = AwayKeys.standing(Still.all?.state, askedOver);
+        read();
+        askedFor = AwayKeys.standing(cameBack(), markedAt());
         asking = true;
         sayer.command = words;
         sayer.running = true;
@@ -445,7 +432,7 @@ Piece {
             there = false;
         if (byKeys && AwayKeys.retries(became)) {
             keysTries += 1;
-            keysAgain = AwayKeys.leftTo(keyedAt(), keysTries);
+            keysAgain = AwayKeys.leftTo(read(), keysTries);
         }
         if (!byKeys && AwayKeys.answered(became)) {
             keysAgain = 0;
@@ -478,16 +465,20 @@ Piece {
         target: Still
         function onInUseChanged() {
             if (Still.inUse === true)
-                piece.keysFrom = piece.keyedAt();
+                piece.keysFrom = piece.read();
             piece.keyed(false);
         }
     }
-    // A mark said again with another time is another mark.
+    // A mark said again with another time is another mark, read by his
+    // keys as it is said: first read at their next key, a clock set
+    // back between the two was counted for the mark, which then read
+    // as said after keys that came back since (`markedAt`).
     Connections {
         target: Sessions
         function onMarkedSinceChanged() {
             piece.press = null;
-            piece.keysDropped = 0;
+            piece.read();
+            piece.markedAt();
         }
     }
     Component.onCompleted: look()

@@ -1,11 +1,36 @@
 /**
  * What the suites of a machine's own hidden places share: the words
  * each refusal closes on, written out here so a case holds a refusal
- * whole, and a home's config laid on a disk.
+ * whole, a home's config laid on a disk, and a made-up machine whose
+ * config names rows.
  */
 
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import type { ConfigLoadResult } from "../../../../../lib/internal/config/loader.ts";
+import type { MachineAsk } from "../../../../../lib/internal/fence/fence-hidden.ts";
+
+/**
+ * A made-up machine whose config at `path` names `rows`, on a disk
+ * with no link on it, where every place lies as it is named.
+ */
+export const namingRows = (
+	path: string,
+	rows: readonly { home: string }[],
+): MachineAsk => ({
+	load: (): ConfigLoadResult => ({
+		ok: true,
+		path,
+		config: { version: 1, sections: { workplace: { hidden: rows } } },
+	}),
+	links: {
+		pointsTo: () => undefined,
+		leads: (place) => place,
+		stands: () => true,
+	},
+	env: {},
+	followed: (place) => place,
+});
 
 /** What every refusal says its reading comes to. */
 export const NOTHING_RUNS =

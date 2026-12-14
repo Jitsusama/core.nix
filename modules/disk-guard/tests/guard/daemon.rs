@@ -307,7 +307,7 @@ fn the_system_daemon_vouches_for_what_this_account_cant_read() {
 
 /// A config whose disk is filling, or nearly full where `nearly_full` is
 /// `100%`, and which heeds the writers' hold `mark`.
-fn held_by(home: &Home, mark: &Path, nearly_full: &str) -> Config {
+pub(crate) fn held_by(home: &Home, mark: &Path, nearly_full: &str) -> Config {
     Config::parse(&format!(
         r#"{{ "version": 1, "scope": "user", "status_file": true,
              "bands": {{ "filling": "100%", "nearly_full": "{nearly_full}",
@@ -324,7 +324,7 @@ fn held_by(home: &Home, mark: &Path, nearly_full: &str) -> Config {
 #[test]
 fn a_writers_hold_stops_a_pass_until_the_disk_is_nearly_full() {
     // A cell holding heavy disk writers, as while Joel is on a call, leaves
-    // a mark; only its presence counts, never what it says.
+    // a mark; what it says counts for nothing.
     let home = Home::new();
     let mark = home.root.join("velocity-hold/disk-writers");
     fs::create_dir_all(mark.parent().unwrap()).unwrap();

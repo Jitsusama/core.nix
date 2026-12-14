@@ -22,7 +22,7 @@
  *
  * pi writes and reads these names as they stand, following a link left
  * at one, since nothing that could leave one gains by it: the agent
- * fence holds pi's state read-only to the command (fence-home.ts, and
+ * fence holds pi's state read-only to the command (fence-read-only.ts, and
  * fence-bwrap's test of this folder), and an unfenced command runs as
  * the person, who can write whatever a link would lead pi to.
  *

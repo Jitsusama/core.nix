@@ -978,7 +978,7 @@ impl Sensing {
     /// receptors are asked to read ([`Self::records`]), telling the
     /// cover's watchers where that moved. A room reads no source, so
     /// a unit only a room asks of is read here or never.
-    pub(super) fn rooms_asked(&self, now: i64) {
+    pub(super) fn machines_ask(&self, now: i64) {
         let units = self.tray.asked_by_machines();
         let moved = self.lock().machines_ask(units, now);
         self.tell(moved, moved);
@@ -1245,7 +1245,7 @@ impl Sensing {
 
     /// What receptors are asked to read as the daemon interface holds
     /// it: the cover and what rooms ask of beside it
-    /// ([`Self::rooms_asked`]), a record a unit, saying the unit and
+    /// ([`Self::machines_ask`]), a record a unit, saying the unit and
     /// nothing of who wants it.
     pub(super) fn records(&self) -> BTreeMap<String, Value> {
         self.lock()

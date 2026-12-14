@@ -165,7 +165,8 @@ What holds it together:
   four files, 8 KB and 16 elements, so most changes never touch it. A
   change that grows the map says in its commit what it cost and why
   that's worth it. The figures come from the summary of a run that
-  built the check: one answered from the store prints nothing, and
+  built the check, in the log of the one of its five parts that ran the
+  first visit: one answered from the store prints nothing, and
   `nix log` keeps a built one's. A change that would pass the line sets
   it again to its measured cost plus the room, writing that cost beside
   it. Two changes that each fit can pass it together, since neither

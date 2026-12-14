@@ -87,7 +87,10 @@ node holding `node.json`, and where a case needs a day's talk or a thousand
 cells, beside a realm it grows from that file, heard as the case starts so
 its ties are fresh. Each of its cases holds one thing the page does, waits
 on what the page says of itself (`data-state`, a count, a word) and never
-on the clock, and reads what was painted off the canvas's own pixels. It
+on the clock, and reads what was painted off the canvas's own pixels. No
+case leans on the one before it, since the check runs them as five parts
+side by side, each part every fifth case, and so the summary that says
+what a first visit cost is in the log of the part that ran it. The test
 says, past pytest's capture, what a day's keys and a thousand cells cost,
 and its run's summary says what a first visit cost, which the page's
 budget is set from. `realm.ts` is
@@ -186,7 +189,10 @@ canvas; the keys stand on its lead, or on no cell where the map draws
 none for it; the foot says which network and no control is added;
 Escape, a press on open ground and minus let go a layer a press, the
 address following; a name no network bears is said so over the whole
-map; the address changing is followed and a reading keeps the network;
+map; a node that hasn't told its networks, its watch broken or refused,
+is waited on with the address kept and nothing said of the name, and
+the network taken once it tells them; the address changing is followed
+and a reading keeps the network;
 and the outline keeps it, its cells leading each list. The page fades
 each tie to the millisecond it reads, which moves
 the layout, so a fleet read by the day's own clock was another picture

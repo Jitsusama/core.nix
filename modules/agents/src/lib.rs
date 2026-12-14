@@ -138,6 +138,7 @@ pub mod mycelium;
 pub mod named;
 pub mod network_drawer;
 pub mod network_page;
+pub mod network_repository;
 pub mod networks;
 pub mod networks_place;
 pub mod node;

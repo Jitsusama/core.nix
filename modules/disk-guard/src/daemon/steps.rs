@@ -79,7 +79,7 @@ impl Guard {
             listing_ended: listing.as_ref().and_then(Listing::ended),
             listing_failed: false,
             writers_held: false,
-            call: crate::calls::Call::default(),
+            holds_seen: super::holds::Looked::default(),
             room_awaited: None,
             reached_short: BTreeMap::new(),
             upkeep_judged: None,

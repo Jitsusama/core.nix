@@ -5,14 +5,12 @@
 //! code from any other end. Run as the binary since the window runs
 //! it so, and goes by what it writes and how it ends alone. A
 //! session with no log there is asked of the node at the socket it's
-//! named, which a socket of the test's own stands in for, answering
-//! as mycelium's PROTOCOL.md has a node answer an ask for entries:
-//! no node is run.
+//! named (`afar`).
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::{FromRawFd, OwnedFd};
-use std::os::unix::net::{UnixDatagram, UnixListener};
+use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
@@ -21,6 +19,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use test_pace::Timed;
+
+#[path = "record/afar.rs"]
+mod afar;
 
 /// How long an idle host may take to start the program and have it
 /// read a log of a few lines, or read again one it looks at four
@@ -89,35 +90,6 @@ fn recorded(heard: &UnixDatagram, many: usize) -> (Vec<String>, Vec<String>) {
         entries.push(said);
     }
     (entries, words)
-}
-
-/// What a stand-in node is given as a line to say nothing more of
-/// an answer and not hang up, for longer than any case waits.
-const HOLD: &str = "hold";
-
-/// A node standing in at a socket under `folder`: it answers each
-/// ask in turn with the lines given for it and hangs up. Gives the
-/// socket.
-fn node(folder: &Folder, answers: Vec<Vec<String>>) -> PathBuf {
-    let socket = folder.0.join("node");
-    let listener = UnixListener::bind(&socket).expect("a socket is bound");
-    thread::spawn(move || {
-        for answer in answers {
-            let Ok((mut asker, _)) = listener.accept() else {
-                return;
-            };
-            let heard = asker.try_clone().expect("the connection, to read");
-            let _ = BufReader::new(heard).read_line(&mut String::new());
-            for line in answer {
-                if line == HOLD {
-                    thread::sleep(PATIENCE * 3);
-                }
-                // A program that has ended hears nothing more.
-                let _ = writeln!(asker, "{line}");
-            }
-        }
-    });
-    socket
 }
 
 /// The program running, and each row it writes as it writes it.
@@ -439,221 +411,6 @@ fn a_record_longer_than_its_terminal_keeps_says_how_many_rows_came_before() {
     assert!(!oldest, "a row not kept was written: {:?}", running.written);
 }
 
-/// A piece of the reader's output as the node says one, in base64:
-/// each of these is one entry as the harness's reader says it, a
-/// line, `{"type":"entry","entry":{…}}`. The first is e1, a message
-/// of the user's that reads «Run the gate»; the second e2, the
-/// assistant's after it, «It passed.».
-const TYPED: &str = "\
-    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTEiLCJtZXNzYWdl\
-    Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6IlJ1biB0aGUgZ2F0ZSJ9fX0K";
-const REPLIED: &str = "\
-    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTIiLCJwYXJlbnRJ\
-    ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRl\
-    eHQiLCJ0ZXh0IjoiSXQgcGFzc2VkLiJ9XX19fQo=";
-
-/// A node's answer that says `pieces` of a record and that it
-/// ended, which one whose last piece is [`HOLD`] never comes to.
-fn saying(pieces: &[&str]) -> Vec<String> {
-    let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
-    let said = pieces.iter().map(|piece| match *piece {
-        HOLD => HOLD.to_owned(),
-        piece => json!({ "Out": piece }).to_string(),
-    });
-    let mut answer: Vec<String> = std::iter::once(entering).chain(said).collect();
-    answer.push("\"Ended\"".to_owned());
-    answer
-}
-
-/// The program asked for `s1`, which has no log in a folder of the
-/// test's own, with a node standing in that answers each ask in
-/// turn with the pieces given for it.
-fn asked_afar(test: &str, pieces: &[&[&str]]) -> (Running, Folder) {
-    let folder = Folder::of(test);
-    (afar(&folder, pieces), folder)
-}
-
-/// As `asked_afar`, in a `folder` the test has made.
-fn afar(folder: &Folder, pieces: &[&[&str]]) -> Running {
-    let answers = pieces.iter().map(|pieces| saying(pieces)).collect();
-    let socket = node(folder, answers);
-    let mut asked = asked(folder, "s1");
-    asked.arg("--socket").arg(&socket);
-    Running::start(asked)
-}
-
-#[test]
-fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_more() {
-    let (mut running, _folder) = asked_afar("afar", &[&[TYPED], &[REPLIED]]);
-    running.until("Run the gate");
-    running.until("It passed.");
-}
-
-/// Where a reader that knows the words that ask for less says it
-/// is caught up, a line as the node says one, in base64: having
-/// said e2 alone with an entry before it, and having said e1, the
-/// log's first.
-const NEWEST: &str = "\
-    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUyIiwiZmlyc3QiOiJlMiIsImVhcmxpZXIiOnRydWV9\
-    Cg==";
-const FIRST: &str = "\
-    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOmZhbHNl\
-    fQo=";
-
-#[test]
-fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_read() {
-    // The newest entry, then the one before it, then nothing gained.
-    let pieces: [&[&str]; 3] = [&[REPLIED, NEWEST], &[TYPED, FIRST], &[]];
-    let (mut running, _folder) = asked_afar("newest", &pieces);
-    running.until("Run the gate");
-    let before = running.written.join("\n");
-    // The newest came a piece before the reader said more is
-    // before it, so it was written once without that said.
-    let (owed, newest) = (before.find("still being read"), before.rfind("It passed."));
-    assert!(
-        owed.is_some() && owed < newest,
-        "its newest first, under what is owed: {before:?}"
-    );
-    running.written.clear();
-    running.until("It passed.");
-    let whole = running.written.join("\n");
-    assert!(
-        !whole.contains("still being read"),
-        "nothing owed: {whole:?}"
-    );
-}
-
-#[test]
-fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
-    let (mut running, _folder) = asked_afar("coming", &[&[TYPED, HOLD]]);
-    running.until("Run the gate");
-}
-
-#[test]
-fn what_a_record_read_afar_gains_is_written_as_a_node_that_follows_it_says_it() {
-    // The node says an entry of its second answer and doesn't end
-    // it, as one that follows the log: an asker that waited for
-    // the answer's end would write the entry only then.
-    let (mut running, _folder) = asked_afar("followed", &[&[TYPED], &[REPLIED, HOLD]]);
-    running.until("Run the gate");
-    running.until("It passed.");
-}
-
-#[test]
-fn a_record_the_node_refuses_stays_on_a_terminal_as_a_page_that_says_why_whole() {
-    let folder = Folder::of("refused-shown");
-    // Longer than a line into a pipe is cut to.
-    let no_reader = "its node was given no reader of entries, ".repeat(7);
-    let refusal = format!("kestrel refused the entries: {no_reader}and that is all");
-    let socket = node(&folder, vec![vec![json!({"Err": refusal}).to_string()]]);
-    let mut asked = asked(&folder, "s1");
-    asked.arg("--socket").arg(&socket);
-    let mut running = Running::on_a_terminal(asked, 400);
-    running.until("this session's record can't be read from here");
-    running.until("kestrel refused the entries");
-    let whole = running
-        .written
-        .iter()
-        .any(|row| row.contains("and that is all"));
-    assert!(whole, "the why was cut: {:?}", running.written);
-    // The page is the window's to leave: the program stays under it.
-    thread::sleep(Duration::from_millis(300));
-    let ended = running.program.try_wait().expect("it is asked after");
-    assert_eq!(ended, None, "the page went from under him");
-}
-
-#[test]
-fn a_record_the_node_refused_is_asked_for_again_and_written_once_the_node_says_it() {
-    let folder = Folder::of("refused-again");
-    // A link that is down as he opens the record, twice over, and
-    // then up.
-    let refusal = "that session runs on kestrel: no link reaches kestrel now";
-    let refused = vec![json!({"Err": refusal}).to_string()];
-    let answers = vec![refused.clone(), refused, saying(&[TYPED])];
-    let socket = node(&folder, answers);
-    let mut asked = asked(&folder, "s1");
-    asked.arg("--socket").arg(&socket);
-    let mut running = Running::on_a_terminal(asked, 139);
-    running.until("no link reaches kestrel now");
-    running.until("The node is asked again");
-    running.until("Run the gate");
-    // The same refusal a second time is what he reads already, and
-    // a screen written again at each would be cleared under him.
-    let said = |words: &str| {
-        let rows = running.written.iter();
-        rows.filter(|row| row.contains(words)).count()
-    };
-    assert_eq!(
-        said("no link reaches kestrel now"),
-        1,
-        "the refusal, once: {:?}",
-        running.written
-    );
-    // The page takes the refusal's place as the one update that
-    // clears it, and is begun as no second inside that.
-    let updates = running.written.join("\n").matches(BEGUN).count();
-    assert_eq!(updates, 1, "the page, once: {:?}", running.written);
-}
-
-#[test]
-fn a_page_that_stays_ends_once_its_terminal_is_gone_though_nothing_hangs_up_on_it() {
-    let folder = Folder::of("refused-gone");
-    let refusal = json!({"Err": "kestrel refused the entries"}).to_string();
-    let socket = node(&folder, vec![vec![refusal]]);
-    let mut asked = asked(&folder, "s1");
-    asked.arg("--socket").arg(&socket);
-    // Eighty across is what a terminal that is gone is read as, so
-    // its width never says that it went, and a program that leads
-    // no session, as this one, is sent no hang-up as it goes.
-    let (mut ours, its) = terminal(80);
-    let program = asked.stdout(its).spawn().expect("the program runs");
-    drop(asked);
-    let mut running = Running {
-        program,
-        rows: mpsc::channel().1,
-        written: Vec::new(),
-    };
-    // The page is read here, so the terminal is the test's to close.
-    let shown = thread::spawn(move || {
-        let (mut said, mut piece) = (String::new(), [0; 1024]);
-        while !said.contains("kestrel refused") {
-            let read = ours.read(&mut piece).expect("its terminal is read");
-            said.push_str(&String::from_utf8_lossy(&piece[..read]));
-        }
-        ours
-    });
-    let started = Timed::start();
-    while !shown.is_finished() {
-        assert!(started.within(PATIENCE), "the page was never written");
-        thread::sleep(Duration::from_millis(10));
-    }
-    drop(shown.join().expect("the terminal is given back"));
-    running.ended();
-}
-
-#[test]
-fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
-    let folder = Folder::of("refused");
-    let refusal = "that session runs on kestrel: no link reaches kestrel now";
-    let socket = node(&folder, vec![vec![json!({"Err": refusal}).to_string()]]);
-    let ran = asked(&folder, "s1").arg("--socket").arg(&socket).output();
-    let ran = ran.expect("the program runs");
-    let said = String::from_utf8_lossy(&ran.stderr);
-    assert_eq!(ran.status.code(), Some(66), "how it ended: {said}");
-    // The window says the last line the program wrote as its why.
-    assert_eq!(said, format!("{refusal}\n"), "what it said");
-    assert_eq!(ran.stdout, b"", "it wrote a page of no record");
-    // A socket no node listens at is said the same way.
-    let nowhere = folder.0.join("nowhere");
-    let ran = asked(&folder, "s1").arg("--socket").arg(&nowhere).output();
-    let ran = ran.expect("the program runs");
-    let said = String::from_utf8_lossy(&ran.stderr);
-    assert_eq!(ran.status.code(), Some(66), "how it ended: {said}");
-    let unasked = format!("the node at {} couldn't be asked", nowhere.display());
-    assert!(said.starts_with(&unasked), "what it said: {said:?}");
-    assert_eq!(said.lines().count(), 1, "one line: {said:?}");
-}
-
 #[test]
 fn what_comes_of_a_log_s_record_is_told_the_journal_with_its_session() {
     let folder = Folder::of("journalled-here");
@@ -665,57 +422,6 @@ fn what_comes_of_a_log_s_record_is_told_the_journal_with_its_session() {
     assert_eq!(words, ["asked", "page", "whole"], "said: {entries:?}");
     let of = ", its whole log here\n";
     assert!(entries[1].contains(of), "its page: {entries:?}");
-}
-
-#[test]
-fn a_record_with_the_talk_before_it_owed_isn_t_told_the_journal_as_read_whole() {
-    let folder = Folder::of("journalled-owed");
-    let heard = journal(&folder);
-    let _running = afar(&folder, &[&[REPLIED, NEWEST], &[HOLD]]);
-    let (_, words) = recorded(&heard, 3);
-    assert_eq!(words, ["asked", "page", "newest"], "what came of it");
-    let soon = heard.set_read_timeout(Some(Duration::from_millis(500)));
-    soon.expect("a wait that ends");
-    assert_eq!(recorded(&heard, 1).1, [""; 0], "nothing more is said");
-}
-
-#[test]
-fn how_a_node_gave_a_record_and_that_it_follows_it_is_told_the_journal() {
-    let folder = Folder::of("journalled-afar");
-    let heard = journal(&folder);
-    // The newest entry, the one before it, and then a follow the
-    // node answers and goes on with.
-    let pieces: [&[&str]; 3] = [&[REPLIED, NEWEST], &[TYPED, FIRST], &[HOLD]];
-    let mut running = afar(&folder, &pieces);
-    running.until("Run the gate");
-    let (entries, words) = recorded(&heard, 5);
-    let said = ["asked", "page", "newest", "whole", "followed"];
-    assert_eq!(words, said, "what was said: {entries:?}");
-    let of = ", what the node says of it\n";
-    assert!(entries[1].contains(of), "what its page was of: {entries:?}");
-}
-
-#[test]
-fn a_record_a_node_refuses_or_gives_from_its_first_entry_is_told_the_journal_so() {
-    let folder = Folder::of("journalled-refused");
-    let heard = journal(&folder);
-    let refusal = "that session runs on kestrel: no link reaches kestrel now";
-    let refused = vec![json!({"Err": refusal}).to_string()];
-    // A link that is down twice over, and then a node from before
-    // the words that ask for a record's newest.
-    let answers = vec![refused.clone(), refused, saying(&[TYPED])];
-    let socket = node(&folder, answers);
-    let mut asked = asked(&folder, "s1");
-    asked.arg("--socket").arg(&socket);
-    let mut running = Running::on_a_terminal(asked, 139);
-    running.until("Run the gate");
-    let (entries, words) = recorded(&heard, 4);
-    let said = ["asked", "refused", "page", "whole"];
-    assert_eq!(words, said, "a refusal the once: {entries:?}");
-    let why = format!(": {refusal}\nPRIORITY=4\n");
-    assert!(entries[1].contains(&why), "why, as odd: {entries:?}");
-    let how = ", from its first entry: the node gave no newest first\n";
-    assert!(entries[3].contains(how), "how it came: {entries:?}");
 }
 
 /// The program given `notes` in a file under `folder`, as the window

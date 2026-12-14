@@ -97,6 +97,240 @@ fn a_pairing_is_removed_inside_the_session() {
 }
 
 #[test]
+fn an_http_refusal_inside_the_session_is_the_accessorys_own_answer() {
+    let mut session = scripted(&[http("470 Connection Authorization Required", "")]);
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let refused = pairing::remove(&mut session, &controller);
+    assert!(
+        matches!(&refused, Err(Missed::Answered { path, status: 470 }) if path == "/pairings"),
+        "a sealed refusal isn't read as the accessory's: {refused:?}"
+    );
+}
+
+/// HAP's state 2 with `error`, as an accessory answers a step it
+/// refuses, as the text `http` carries.
+fn refusing(error: u8) -> String {
+    String::from_utf8(
+        tlv::Items::new()
+            .with(tlv::kind::STATE, &[2])
+            .with(tlv::kind::ERROR, &[error])
+            .bytes(),
+    )
+    .expect("a TLV of small numbers is text")
+}
+
+#[test]
+fn a_refusals_body_is_read_for_haps_error_inside_the_session_and_in_the_clear() {
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let sealed = refusing(Missed::AUTHENTICATION);
+    let mut session = scripted(&[http("470 Connection Authorization Required", &sealed)]);
+    assert_eq!(
+        pairing::remove(&mut session, &controller).map_err(|why| format!("{why:?}")),
+        Err(format!("{:?}", Missed::Said(Missed::AUTHENTICATION))),
+        "a sealed refusal's body isn't read for its error"
+    );
+    let mut stream = Scripted {
+        answers: Cursor::new(http("400 Bad Request", &refusing(Missed::BUSY))),
+        sent: Vec::new(),
+    };
+    let clear = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+    assert_eq!(
+        clear.map_err(|why| format!("{why:?}")),
+        Err(format!("{:?}", Missed::Said(Missed::BUSY))),
+        "a refusal's body in the clear isn't read for its error"
+    );
+}
+
+#[test]
+fn an_http_refusal_in_the_clear_is_the_accessorys_answer() {
+    let mut stream = Scripted {
+        answers: Cursor::new(http("429 Too Many Requests", "")),
+        sent: Vec::new(),
+    };
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let refused = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+    assert!(
+        matches!(&refused, Err(why @ Missed::Answered { status: 429, .. }) if why.passing()),
+        "a refusal in the clear isn't read as the accessory putting it off: {refused:?}"
+    );
+}
+
+#[test]
+fn an_answer_that_isnt_http_is_a_broken_connection_not_a_refusal() {
+    // Something at the address that doesn't speak HTTP, or a status
+    // that isn't three digits from 100, reads as a break, so the pairing
+    // is kept and the ask may be made again. 600 to 999 are refusals,
+    // in the next case.
+    for answer in [
+        b"SSH-2.0-OpenSSH\r\n\r\n".to_vec(),
+        b"HTTP/1.1 abc\r\n\r\n".to_vec(),
+        b"HTTP/1.1 99\r\n\r\n".to_vec(),
+        b"HTTP/1.1 +99\r\n\r\n".to_vec(),
+        b"HTTP/1.1 099\r\n\r\n".to_vec(),
+        b"HTTP/1.1 007\r\n\r\n".to_vec(),
+        b"HTTP/1.1 000\r\n\r\n".to_vec(),
+        b"HTTP/1.1 1000\r\n\r\n".to_vec(),
+        b"HTTP/1.1 65535\r\n\r\n".to_vec(),
+        b"HTTP/1.1 99999\r\n\r\n".to_vec(),
+    ] {
+        let shown = String::from_utf8_lossy(&answer).into_owned();
+        let mut stream = Scripted {
+            answers: Cursor::new(answer),
+            sent: Vec::new(),
+        };
+        let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+        let missed = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+        assert!(
+            matches!(
+                &missed,
+                Err(Missed::Unreached(error)) if error.kind() == io::ErrorKind::InvalidData
+            ),
+            "{shown:?} reads as {missed:?}"
+        );
+    }
+}
+
+#[test]
+fn a_three_digit_status_past_http_s_own_is_still_a_refusal() {
+    for status in [600, 999] {
+        let mut stream = Scripted {
+            answers: Cursor::new(http(&format!("{status} Odd"), "")),
+            sent: Vec::new(),
+        };
+        let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+        let refused = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+        assert!(
+            matches!(
+                &refused,
+                Err(why @ Missed::Answered { status: got, .. }) if *got == status && !why.passing()
+            ),
+            "HTTP {status} isn't read as a refusal: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_sealed_answer_that_isnt_http_reads_as_unreadable() {
+    let mut session = scripted(&[b"HTTP/1.1 1000\r\n\r\n".to_vec()]);
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let missed = pairing::remove(&mut session, &controller);
+    assert!(
+        matches!(
+            &missed,
+            Err(Missed::Unreached(error)) if error.kind() == io::ErrorKind::InvalidData
+        ),
+        "a proven accessory's unreadable answer reads as {missed:?}"
+    );
+}
+
+#[test]
+fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_land() {
+    let refused = |status| format!("hall refused /pair-verify, answering HTTP {status}");
+    let put_off = |status| format!("hall put off answering /pair-verify, with HTTP {status}");
+    for (status, exit, what) in [
+        (404, Exit::Refused, refused(404)),
+        (470, Exit::Refused, refused(470)),
+        (499, Exit::Refused, refused(499)),
+        (429, Exit::TryAgain, put_off(429)),
+        (500, Exit::TryAgain, put_off(500)),
+        (501, Exit::TryAgain, put_off(501)),
+        (503, Exit::TryAgain, put_off(503)),
+        (599, Exit::TryAgain, put_off(599)),
+        (600, Exit::Refused, refused(600)),
+    ] {
+        let answered = Missed::Answered {
+            path: "/pair-verify".to_owned(),
+            status,
+        };
+        let said = missed("hall", answered);
+        assert_eq!((said.exit, said.what), (exit, what), "HTTP {status}");
+    }
+}
+
+#[test]
+fn pair_says_a_refused_code_as_one_and_other_misses_as_what_answered_said() {
+    let wrong = unpaired("hall", Missed::Said(Missed::AUTHENTICATION));
+    assert_eq!(
+        (wrong.exit, wrong.what.as_str()),
+        (
+            Exit::Refused,
+            "hall refused the code: it isn't the one on its screen"
+        ),
+        "a wrong code isn't said as one"
+    );
+    let busy = unpaired("hall", Missed::Said(Missed::BUSY));
+    assert_eq!(
+        (busy.exit, busy.what.as_str()),
+        (
+            Exit::TryAgain,
+            "hall is pairing with something else just now"
+        ),
+        "pair says busy otherwise than as a put-off"
+    );
+    let spent = unpaired("hall", Missed::Said(Missed::MAX_TRIES));
+    assert_eq!(
+        (spent.exit, spent.what.as_str()),
+        (
+            Exit::Refused,
+            "what answered at hall's address says it takes no more tries"
+        ),
+        "pair says too many tries as one to ask again"
+    );
+    for (code, what) in [
+        (
+            Missed::UNAVAILABLE,
+            "says it's paired with another HomeKit home",
+        ),
+        (
+            Missed::MAX_PEERS,
+            "says it holds as many pairings as it takes",
+        ),
+    ] {
+        let said = unpaired("hall", Missed::Said(code));
+        assert_eq!(
+            (said.exit, said.what),
+            (
+                Exit::Refused,
+                format!("what answered at hall's address {what}")
+            ),
+            "pair says HomeKit's error {code} as the accessory's own word, before anything \
+             proved itself"
+        );
+    }
+}
+
+#[test]
+fn pair_says_an_advert_closed_to_pairing_as_the_advert_s_word() {
+    let closed_now = closed("hall", Some(false));
+    assert_eq!(
+        (closed_now.exit, closed_now.what.as_str()),
+        (Exit::Refused, "hall's advert says it takes no pairing now"),
+        "an advert saying sf=0 isn't said as the advert's word"
+    );
+    let why = closed_now.why.as_deref().unwrap_or_default();
+    assert!(
+        why.contains("with this machine before") && why.ends_with("on its own screen first"),
+        "an advert closed to pairing doesn't say where it's opened again: {why:?}"
+    );
+    let unsaid = closed("hall", None);
+    assert_eq!(
+        (unsaid.exit, unsaid.what.as_str()),
+        (
+            Exit::TryAgain,
+            "hall's advert didn't say whether it takes a pairing now"
+        ),
+        "an advert saying nothing of pairing is said as refusing it"
+    );
+    for said in [&closed_now, &unsaid] {
+        assert!(
+            !said.to_string().contains("what answered")
+                && !said.to_string().contains("another HomeKit home"),
+            "an advert is said as another home's pairing: {said}"
+        );
+    }
+}
+
+#[test]
 fn a_set_point_must_be_one_a_home_is_kept_at() {
     assert!(
         matches!(asked(&["heat", "21"]), Ok(Asked::Heat(21.0))),

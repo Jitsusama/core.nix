@@ -132,7 +132,7 @@ pub(crate) fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
     // The line a hung wait fails at is the case's own, which says what
     // it waited for.
     let unmet = || "what the case waits for at this line".to_owned();
-    until_sensing(guard, wall, &CALM, done, &unmet);
+    until_sensing(guard, wall, 0, &CALM, done, &unmet);
 }
 
 /// As `until`, a wait taken as hung saying what `unmet` says was
@@ -144,20 +144,35 @@ pub(crate) fn until_or(
     done: &dyn Fn() -> bool,
     unmet: &dyn Fn() -> String,
 ) {
-    until_sensing(guard, wall, &CALM, done, unmet);
+    until_sensing(guard, wall, 0, &CALM, done, unmet);
 }
 
-/// As `until_or`, with the machine as `senses` say it is.
+/// As `until_or`, the guard's own time `past` steps on as it begins:
+/// five seconds a step, so hours where a case needs them.
+#[track_caller]
+pub(crate) fn until_past(
+    guard: &mut Guard,
+    wall: f64,
+    past: u32,
+    done: &dyn Fn() -> bool,
+    unmet: &dyn Fn() -> String,
+) {
+    until_sensing(guard, wall, past, &CALM, done, unmet);
+}
+
+/// As `until_or`, with the machine as `senses` say it is, the guard's
+/// own time `past` steps on as it begins.
 #[track_caller]
 fn until_sensing(
     guard: &mut Guard,
     wall: f64,
+    past: u32,
     senses: &Senses,
     done: &dyn Fn() -> bool,
     unmet: &dyn Fn() -> String,
 ) {
     let mut waited = Waited::begun();
-    let mut step = 0;
+    let mut step = past;
     while !done() {
         step += 1;
         guard.step(&tick(wall, step), senses).unwrap();
@@ -422,7 +437,7 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
     };
     let ended = || !walks(&home, "account").is_empty();
     let unmet = || "the count's walk journaled as it stands down".to_owned();
-    until_sensing(&mut guard, NIGHT, &saving, &ended, &unmet);
+    until_sensing(&mut guard, NIGHT, 0, &saving, &ended, &unmet);
     heard_only(&heard, &["stands down for low power, keeping what it read"]);
     let walk = &walks(&home, "account")[0];
     assert_eq!(

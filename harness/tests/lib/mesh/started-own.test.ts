@@ -82,9 +82,15 @@ describe("whose ask a start was, as a node's answer says", () => {
 	});
 });
 
+// A cell's own word that the person typed a line there once made the
+// start it asked theirs, and the session started on it handed that on
+// to every start it made in turn.
 describe("a start a cell asked for a line it says the person typed", () => {
-	const LINE = "b".repeat(64);
-	const typed = { line: LINE, at: AT - 5_000, changes: ["acme/world#281"] };
+	const typed = {
+		line: "b".repeat(64),
+		at: AT - 5_000,
+		changes: ["acme/world#281"],
+	};
 	const of = { address: "CELL42", at: AT, words: HASH, joined: 1 };
 	/** What a node answers of such a start, with `more` over it. */
 	const answers = (more: object = {}) => ({
@@ -100,60 +106,16 @@ describe("a start a cell asked for a line it says the person typed", () => {
 		},
 	});
 
-	it("is the person's by that cell's word, for the changes it handed on", () => {
-		expect(personAskedIn(answers())).toEqual({
-			at: AT,
-			words: HASH,
-			from: "this machine",
-			typed: { cell: "CELL42", ...typed },
-		});
+	it("is nobody's ask, whoever was joined to the cell", () => {
+		expect(personAskedIn(answers())).toBeUndefined();
 	});
 
-	it("says the machine whose node stamped who asked, where another's did", () => {
-		expect(
-			personAskedIn(answers({ asked_of: { ...of, from: "home" } }))?.from,
-		).toBe("home");
-	});
-
-	it("is the node's own reading first, where it says the person asked", () => {
+	it("is the person's where the node itself says they asked", () => {
 		expect(personAskedIn(answers({ asked: persons }))).toEqual({
 			at: AT,
 			words: HASH,
 			from: "home",
 		});
-	});
-
-	it.each([
-		["the node stamped nobody", { asked_of: undefined }],
-		["the cell said nothing typed", { typed: undefined }],
-		["nobody was joined to the cell", { asked_of: { ...of, joined: 0 } }],
-		[
-			"they had left the cell",
-			{
-				asked_of: { ...of, joined: 0, unjoined_since: "2026-12-11T15:00:00Z" },
-			},
-		],
-		["the count is no count", { asked_of: { ...of, joined: "1" } }],
-		["the count is a part", { asked_of: { ...of, joined: 1.5 } }],
-		[
-			"the cell's address is no address",
-			{ asked_of: { ...of, address: "a cell" } },
-		],
-		[
-			"the cell's address is a word",
-			{ asked_of: { ...of, address: "person" } },
-		],
-		["the seed's hash is no hash", { asked_of: { ...of, words: "review" } }],
-		["no second is stamped", { asked_of: { ...of, at: undefined } }],
-		["the machine's name holds a space", { asked_of: { ...of, from: "a b" } }],
-		["the claim names no change", { typed: { ...typed, changes: [] } }],
-		["the claim's line is no hash", { typed: { ...typed, line: "review it" } }],
-		[
-			"a cell is said to have asked as well",
-			{ asked: { ...persons, by: { cell: "AAAAAA" } }, asked_of: undefined },
-		],
-	])("is nobody's where %s", (_what, more) => {
-		expect(personAskedIn(answers(more))).toBeUndefined();
 	});
 });
 

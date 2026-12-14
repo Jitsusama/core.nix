@@ -741,7 +741,10 @@ fn serve(args: Args) -> Result<(), Failure> {
         // What the fleet says of itself is made at most once a second;
         // what Joel asks, and all that's heard just after, at once.
         let heard = (&mut still, &mut floor);
-        let Some(ahead) = inputs.weighed(said, heard, &paths, (began, ms)) else {
+        // A search is answered as what was heard is weighed, before
+        // anything is made: a making of the rows is far the longer.
+        let made = mycelium.weighed(&mut inputs, said, heard, &paths, (began, ms));
+        let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.
             mycelium.serve_moved(&shared, &inputs);
             continue;

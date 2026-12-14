@@ -1,0 +1,151 @@
+//! Which of the person's surfaces asks, as the node proves it. A
+//! sprout says a surface by one word, and the word is kept only
+//! where the process at its connection is the one program this
+//! machine declares as proving its surfaces
+//! ([`crate::declared::ProvesSurfaces`]), running in the unit it
+//! declares for it, and is the person's by every other mark. That
+//! program answers for each surface that asks through it; the node
+//! proves it alone. A word the node can't prove is dropped, its log
+//! saying why, and the ask goes on as one that named no surface.
+//!
+//! As the rest of who asks, this is a fence against habit and
+//! mistakes, not a boundary: a process of the account that no fence
+//! holds can set itself in that unit and run that program.
+
+use std::fs;
+use std::path::Path;
+
+use super::{Processes, unit};
+use crate::declared::{Declared, NotKnown, ProvesSurfaces};
+use crate::wire::By;
+
+/// The longest word a surface is named by.
+const LONGEST: usize = 32;
+
+/// What the node reads of the surface a sprout says asks it.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::node) enum Read {
+    /// The surface it names asks it: its asker runs in `unit` as the
+    /// program this machine declares.
+    Proved { surface: String, unit: String },
+    /// The word is dropped, and `why`.
+    Dropped { surface: String, why: String },
+    /// What it said is no word a surface is named by, which a log
+    /// says none of, and is dropped.
+    Misnamed,
+}
+
+impl Read {
+    /// The one line the node's log says of it.
+    pub(in crate::node) fn line(&self) -> String {
+        /// How a sprout whose word is dropped goes on.
+        const GOES_ON: &str = "it goes on as one that named no surface";
+        match self {
+            Self::Proved { surface, unit } => format!(
+                "a sprout is asked by the surface {surface}: its asker runs in the unit {unit} \
+                 as the program this machine declares as proving its surfaces"
+            ),
+            Self::Dropped { surface, why } => format!(
+                "a sprout says the surface {surface} asks it, and the word is dropped: {why}; \
+                 {GOES_ON}"
+            ),
+            Self::Misnamed => format!(
+                "a sprout names the surface that asks it in no word of lowercase letters, \
+                 {LONGEST} at most, and the word is dropped; {GOES_ON}"
+            ),
+        }
+    }
+}
+
+/// What the node reads of the surface a sprout `said` asks it, none
+/// where it said none: proved where its asker, judged `by` what
+/// marks the person, is the process `client` at its connection, read
+/// again as the one that began when it connected, in the unit and
+/// as the program this machine declares, as far as that is `known`.
+pub(in crate::node) fn read(
+    said: Option<String>,
+    by: By,
+    client: (Option<i32>, Option<u64>),
+    processes: &Processes,
+    known: &Result<Option<Declared>, NotKnown>,
+) -> Option<Read> {
+    let surface = said?;
+    if !(1..=LONGEST).contains(&surface.len()) || !surface.bytes().all(|c| c.is_ascii_lowercase()) {
+        return Some(Read::Misnamed);
+    }
+    Some(match proved(by, client, processes, known) {
+        Ok(unit) => Read::Proved { surface, unit },
+        Err(why) => Read::Dropped { surface, why },
+    })
+}
+
+/// The unit the asker runs in, where it is proved the program this
+/// machine declares as proving its surfaces; else why it isn't.
+fn proved(
+    by: By,
+    (client, started): (Option<i32>, Option<u64>),
+    processes: &Processes,
+    known: &Result<Option<Declared>, NotKnown>,
+) -> Result<String, String> {
+    if by != By::Person {
+        return Err("its asker is an agent's process".to_owned());
+    }
+    let declared = known
+        .as_ref()
+        .map_err(|NotKnown| "what this machine declares gave no answer as it was read")?;
+    let proves = declared
+        .as_ref()
+        .and_then(|declared| declared.proves_surfaces.as_ref())
+        .ok_or("this machine declares nothing as proving its surfaces")?;
+    let Processes::Folder(procs) = processes.kernel() else {
+        return Err("this machine's kernel names no unit of a process".to_owned());
+    };
+    let pid = client.ok_or("nothing names the process that asks it")?;
+    let process = procs.join(pid.to_string());
+    in_its_unit(&process, proves)?;
+    runs_its_program(&process, proves)?;
+    crate::node::worker::still_the_asker((pid, started), processes)?;
+    Ok(proves.unit.clone())
+}
+
+/// That the process whose folder is `process` runs in the unit
+/// `proves` names, whole; else which it runs in.
+fn in_its_unit(process: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
+    let cgroup = fs::read_to_string(process.join("cgroup"))
+        .map_err(|error| format!("the unit its asker runs in couldn't be read: {error}"))?;
+    let declared = &proves.unit;
+    match cgroup.lines().find_map(unit::below_manager) {
+        Some(found) if found == declared => Ok(()),
+        Some(found) => Err(format!(
+            "its asker runs in the unit {found}, not in {declared}, which this machine \
+             declares as proving its surfaces"
+        )),
+        None => Err(format!(
+            "its asker runs in no unit of the person's service manager, not in {declared}, \
+             which this machine declares as proving its surfaces"
+        )),
+    }
+}
+
+/// That the process whose folder is `process` runs the program
+/// `proves` names, read where that leads now; else which it runs.
+fn runs_its_program(process: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
+    let declared = proves.program.display();
+    let leads = fs::canonicalize(&proves.program).map_err(|error| {
+        format!(
+            "{declared}, the program this machine declares as proving its surfaces, leads \
+             nowhere: {error}"
+        )
+    })?;
+    let found = fs::read_link(process.join("exe"))
+        .map_err(|error| format!("the program its asker runs couldn't be read: {error}"))?;
+    if found == leads {
+        return Ok(());
+    }
+    Err(format!(
+        "its asker runs the program {}, not {}, where {declared} leads, which this machine \
+         declares as proving its surfaces",
+        found.display(),
+        leads.display()
+    ))
+}
