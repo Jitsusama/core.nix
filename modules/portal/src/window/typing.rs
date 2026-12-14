@@ -42,6 +42,7 @@ pub(super) fn by(told: &Told) -> &'static str {
         Told::Terminal(Event::Paste(_), _) => "a paste",
         Told::Cell(..) => "what a cell said",
         Told::Node(_) | Told::Reach(_) => "what the node said",
+        Told::Outside(_) => "what was asked from outside",
         _ => "nothing he pressed",
     }
 }
@@ -155,5 +156,17 @@ mod tests {
             "a waking"
         );
         assert_eq!(by(&Told::Stop), "nothing he pressed", "a signal");
+        let (answer, _answered) = std::sync::mpsc::channel();
+        let asked = crate::door::Asked {
+            address: "GATE01".to_owned(),
+            by: None,
+            at: Instant::now(),
+            answer,
+        };
+        assert_eq!(
+            by(&Told::Outside(asked)),
+            "what was asked from outside",
+            "a caller at the door"
+        );
     }
 }

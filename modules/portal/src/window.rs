@@ -53,6 +53,7 @@ use crate::cell::{Joined, Size};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::chords;
 use crate::clipboard;
+use crate::door;
 use crate::far::{self, Far};
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
@@ -132,6 +133,8 @@ pub enum Told {
     /// What the clipboard here held when he pressed Ctrl+V over a
     /// cell on another machine.
     Pasted(clipboard::Read),
+    /// A caller at the portal's door asked that a cell be shown.
+    Outside(door::Asked),
 }
 
 /// What a window opens on.
@@ -420,6 +423,9 @@ enum By {
     /// A buffer he asked for before its cell was up, shown once the
     /// node holds it: as the command line's, at no key of his then.
     Up,
+    /// A caller at the portal's door (door.rs): at no key of his
+    /// in this window, as one that comes up.
+    Outside,
     /// The leader's n, which goes on past a cell that couldn't be
     /// opened.
     Next,
@@ -837,6 +843,7 @@ impl<Out: Write> Window<Out> {
             Told::Reach(answered) => self.answered(answered)?,
             Told::Opened(went) => self.opened(went),
             Told::Pasted(read) => self.pasted(read),
+            Told::Outside(asked) => self.asked_from_outside(&asked),
             Told::Woke(at) => return Ok(self.woke(at)),
             Told::Took(wrote) => wrote?,
             Told::Node(Heard::Answer(answer)) => {

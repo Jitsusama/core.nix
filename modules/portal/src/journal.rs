@@ -23,6 +23,8 @@ use std::path::PathBuf;
 
 use crate::cells::Cell;
 
+mod outside;
+
 /// Where systemd's journal takes entries in its own form.
 const SOCKET: &str = "/run/systemd/journal/socket";
 
