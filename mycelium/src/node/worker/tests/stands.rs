@@ -20,6 +20,7 @@ use crate::store::memory::Memory;
 
 mod asked;
 mod book_word;
+mod by_node;
 mod carried;
 mod drawn;
 mod filed;
