@@ -293,8 +293,8 @@ const TOO_LONG: &str = "mycelium can't run: Argument list too long (os error 7)"
 
 /// What only the run that writes the first stop names, where the act
 /// asked ahead of it, whose copy is short, starts and is answered: the
-/// file its script writes before it renames it.
-const C1_WRITTEN: &str = "/slack-C1-1.000000.new";
+/// stop's name ahead of the place its script writes it under.
+const C1_WRITTEN: &str = "name='slack-C1-1.000000'\nplace=";
 
 #[test]
 fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
@@ -402,7 +402,7 @@ fn a_stop_that_cant_start_here_leaves_the_wait_a_machine_out_of_reach_had_grown(
     let failed_at = asleep_an_hour(&state, &mut carrier, &mut here);
     keep(&state, C2, &heard("slack:C2:2.000000"));
     here.unreached = None;
-    here.refusing = Some("/slack-C2-2.000000.new");
+    here.refusing = Some("name='slack-C2-2.000000'\nplace=");
     here.refusal = Some(TOO_LONG);
 
     let tried = carry(&mut carrier, &state, failed_at + AGAIN_MS, &mut here);
