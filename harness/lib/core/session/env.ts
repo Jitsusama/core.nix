@@ -1,4 +1,5 @@
 /** Environment and launch hints belong to a conversation in a host. */
+import { startsOwn } from "../../internal/automated.ts";
 import { hosted, type LaunchHints, type SessionEnvironment } from "./host.ts";
 import { requireSession, type SessionRef } from "./identity.ts";
 
@@ -27,6 +28,8 @@ const SPROUT_SEED = "QUEST_WORKFLOW_SPROUT";
  * or the words themselves for a pi spawned from another machine. A
  * sprout's seed comes beside them, as the node sets it for the plain pi
  * it starts; a host hands its own hints, a seed among them if it has one.
+ * The words a variable holds were set by a start and never typed, so
+ * they are a start's own, under its header.
  */
 export function launchHints(ref?: SessionRef): LaunchHints {
 	const host = hosted();
@@ -34,7 +37,9 @@ export function launchHints(ref?: SessionRef): LaunchHints {
 	const questId = process.env.QUEST_WORKFLOW_AUTOLOAD_ID;
 	const orchestrate = process.env.QUEST_WORKFLOW_ORCHESTRATE === "1";
 	const firstWordsToken = process.env.QUEST_WORKFLOW_FIRST_WORDS;
-	const firstWords = process.env.QUEST_WORKFLOW_FIRST_TEXT || undefined;
+	const firstWords = startsOwn(
+		process.env.QUEST_WORKFLOW_FIRST_TEXT || undefined,
+	);
 	const sprout = process.env[SPROUT_SEED] || undefined;
 	delete process.env[SPROUT_SEED];
 	delete process.env.QUEST_WORKFLOW_AUTOLOAD_ID;

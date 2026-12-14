@@ -51,6 +51,7 @@ import type {
 	SpawnHostSetting,
 	StartHostSetting,
 } from "../../lib/core/quest/config.ts";
+import { startsOwn } from "../../lib/internal/automated.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	firstWordsDir,
@@ -210,7 +211,8 @@ export async function handToHost(
 			questId: spawn.questId,
 			cwd: spawn.cwd,
 			chosenBy: "the folder its window was opened in",
-			first: words,
+			// A start's, though they lay bare: a host says them as handed.
+			first: startsOwn(words),
 			...(spawn.model ? { model: spawn.model } : {}),
 			...(spawn.thinkingLevel ? { thinkingLevel: spawn.thinkingLevel } : {}),
 			...(carried ? { carried } : {}),
