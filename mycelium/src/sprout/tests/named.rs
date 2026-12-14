@@ -137,3 +137,192 @@ fn a_name_past_the_bound_from_every_place_is_told_no_place() {
         );
     }
 }
+
+// A path from a checkout's top that holds zones is where their work
+// lies, though no manifest names the path itself, and a refusal
+// offering zones elsewhere that end as it does leaves its asker to
+// find the folder by hand. It begins as a zone does: in the folder
+// where one stands at it; and where none does, at its checkout's
+// top, its path kept for a rule that moves the work out.
+#[test]
+fn a_zones_path_that_holds_zones_begins_there_as_a_zone_does() {
+    let zones = [
+        "//areas/nesting/osprey/api",
+        "//areas/nesting/osprey/cli",
+        "//areas/tools/osprey",
+    ];
+    let place = "//areas/nesting/osprey";
+    let within = Path::new("areas/nesting/osprey");
+
+    let began = begun(&basin(&zones, &["areas/nesting/osprey"]), place);
+    assert_eq!(
+        began.folder,
+        Path::new(BASIN).join(within),
+        "it begins in the folder standing at the path"
+    );
+    assert_eq!(
+        (&began.note, &began.out, &began.took),
+        (&None, &None, &None),
+        "as asked: its session told nothing, no path kept and no place taken for it"
+    );
+
+    let began = begun(&basin(&zones, &[]), place);
+    assert_eq!(
+        began.folder,
+        Path::new(BASIN),
+        "not checked out, it begins at its checkout's top"
+    );
+    assert_eq!(
+        began.out.as_deref(),
+        Some(within),
+        "its path from the top kept, for a rule that moves the work out"
+    );
+    let told = began.note.unwrap_or_default();
+    assert!(
+        told.contains("//areas/nesting/osprey, which isn't checked out in"),
+        "and its session is told why it begins at the top: {told}"
+    );
+}
+
+// A zone's path is a path from a checkout's top, so one that stands
+// as a folder in the one checkout naming zones is the place meant,
+// whatever that manifest lists; and it is that folder, never another
+// place that happens to end as it does.
+#[test]
+fn a_zones_path_standing_in_the_one_checkout_naming_zones_begins_in_that_folder() {
+    let disk = basin(&["//areas/tools/wren"], &["docs", "system/tools/wren"]);
+    for (place, stands) in [
+        ("//docs", "docs"),
+        ("//system/tools/wren", "system/tools/wren"),
+    ] {
+        let began = begun(&disk, place);
+        assert_eq!(
+            began.folder,
+            Path::new(BASIN).join(stands),
+            "{place} begins in the folder standing at it"
+        );
+        assert_eq!(
+            began.took, None,
+            "{place} is the place asked, so none is said to be taken for it"
+        );
+    }
+}
+
+// A command listing every place leaves the asker of a name whose
+// last step no place's is to search them. The node names the near
+// ones itself: those whose last step holds the one asked or is
+// held in it, however many letters apart and whatever their case,
+// the fewest apart alone, and only those under the steps said before
+// it where any is.
+#[test]
+fn a_name_no_place_ends_as_is_told_those_whose_last_step_holds_it_or_is_held() {
+    let disk = basin(&WRENS_AND_HARBOURS, &[]);
+    for (place, near) in [
+        ("//system/port/oldharbour", vec!["//system/port/harbour"]),
+        ("OldHarbour", vec!["//system/port/harbour"]),
+        ("//gone/harb", vec!["//system/port/harbour"]),
+        ("//gone/harbours-kit", vec!["//system/port/harbours"]),
+        ("//areas/tools/wrens", vec!["//areas/tools/wren"]),
+        (
+            "//gone/wrens",
+            vec!["//areas/kit/wren", "//areas/tools/wren"],
+        ),
+        (
+            "//gone/Wren",
+            vec!["//areas/kit/wren", "//areas/tools/wren"],
+        ),
+        (
+            "//gone/wren-kit",
+            vec!["//areas/kit/wren", "//areas/tools/wren"],
+        ),
+    ] {
+        let (_, nearest) = refused(&disk, place);
+        assert_eq!(
+            nearest, near,
+            "{place} is told the places nearest it by its last step"
+        );
+    }
+}
+
+// A slip of the hand is near too, where neither last step holds the
+// other: a place within two edits of the name's last step, and
+// within one where either has fewer than five letters, the fewest
+// edits away alone. One measure ranks both kinds, so a place a
+// letter longer and one a letter changed are both told.
+#[test]
+fn a_name_an_edit_or_two_from_a_places_last_step_is_told_that_place() {
+    let disk = basin(&WRENS_AND_HARBOURS, &[]);
+    for (place, near) in [
+        ("//system/port/habrour", vec!["//system/port/harbour"]),
+        ("//system/port/harboor", vec!["//system/port/harbour"]),
+        ("//gone/wre", vec!["//areas/kit/wren", "//areas/tools/wren"]),
+        (
+            "//gone/harbourz",
+            vec!["//system/port/harbour", "//system/port/harbours"],
+        ),
+    ] {
+        let (_, nearest) = refused(&disk, place);
+        assert_eq!(
+            nearest, near,
+            "{place} is told the places the fewest edits from its last step"
+        );
+    }
+    let (_, nearest) = refused(&basin(&["//areas/kit/heron"], &[]), "//gone/herno");
+    assert_eq!(
+        nearest,
+        ["//areas/kit/heron"],
+        "five letters are not short, so a name two edits from heron is told it"
+    );
+}
+
+// The person is handed no command to run: each arm of the refusal
+// ends on the names to pick from, or on there being none near.
+#[test]
+fn a_refusal_of_a_name_that_names_no_place_ends_on_names_and_never_on_a_command() {
+    let disk = basin(&WRENS_AND_HARBOURS, &[]);
+    for (place, wanted) in [
+        (
+            "//gone/far",
+            "no checkout or zone here is named //gone/far, and none here is named near it",
+        ),
+        (
+            "//system/port/oldharbour",
+            "no checkout or zone here is named //system/port/oldharbour: the nearest is \
+             //system/port/harbour",
+        ),
+        (
+            "//gone/wrens",
+            "no checkout or zone here is named //gone/wrens; the nearest are \
+             //areas/kit/wren, //areas/tools/wren, so say which",
+        ),
+        (
+            "//gone/wren",
+            "no checkout or zone here is named //gone/wren, and several end as it does, so \
+             say which: //areas/kit/wren, //areas/tools/wren",
+        ),
+    ] {
+        let (why, _) = refused(&disk, place);
+        assert_eq!(why, wanted, "{place} is refused in these words whole");
+    }
+}
+
+// A refusal naming the places that share one plain name in its
+// words alone leaves a surface that offers names to pick from a
+// sentence to take apart. It lists them beside its words, as the
+// refusal of a name that names none does.
+#[test]
+fn a_name_several_places_share_lists_them_beside_its_words() {
+    let Err(refused) = named("reef") else {
+        panic!("reef names two zones, so it is refused");
+    };
+    assert_eq!(
+        refused.code,
+        Code::SeveralPlaces,
+        "reef is refused as naming several places"
+    );
+    assert_eq!(
+        refused.nearest,
+        ["//areas/reef", "//system/reef"],
+        "each place it names is listed, by its whole name"
+    );
+}

@@ -2653,7 +2653,11 @@ pub(crate) mod tests {
         for gone in ["gone", "//system/gone"] {
             let none = named(gone).err().expect("refused");
             assert_eq!(none.code, Code::NoSuchPlace, "{gone}");
-            assert!(none.why.contains("`mycelium places`"), "{gone}");
+            assert!(
+                none.why.ends_with("none here is named near it"),
+                "{gone} is told that none is named near it: {}",
+                none.why
+            );
         }
     }
 
@@ -2697,9 +2701,7 @@ pub(crate) mod tests {
         };
         let (one, said) = refused("//areas/skiff");
         assert_eq!(
-            one,
-            "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff, and \
-             `mycelium places` lists them all",
+            one, "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff",
             "one place ends in its last step alone, any common name, so it isn't taken"
         );
         assert_eq!(
@@ -2723,7 +2725,7 @@ pub(crate) mod tests {
             let (why, said) = refused(none);
             assert_eq!(
                 why,
-                format!("no checkout or zone here is named {none}: `mycelium places` lists them"),
+                format!("no checkout or zone here is named {none}, and none here is named near it"),
                 "one ending as none does, or one plain step, is told what it was"
             );
             assert_eq!(

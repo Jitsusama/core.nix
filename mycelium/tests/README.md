@@ -523,9 +523,8 @@ reader.
   asked of the node as it was said, its asker told that it is asked
   to begin with none only where no checkout here fetches from it;
   and a place nothing here names refused by the command itself, its
-  node asked nothing, in words that name the call that lists the
-  places, which is run as lettered by the same person naming no
-  socket and lists each place a node standing in answers
+  node asked nothing, in words that end on the name to pick or on
+  there being none near, and that name no call
 - `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
   quest a sprouted session works. Said to the node's own socket and
   to a worker socket, below its hold and on a room beside, and by a
