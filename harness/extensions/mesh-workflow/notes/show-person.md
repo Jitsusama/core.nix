@@ -207,6 +207,14 @@ is away, which he answers at the session itself; the tool's answer
 then says the look is kept behind what the session already asks,
 never that it is on his list.
 
+No look is laid to hold back a review the person asked for. A
+session confident in one publishes it (`review_draft`), and the
+posting rule alone holds what must wait, in a refusal that says
+what to do; a look laid by a session's own caution or a peer's word
+would be a thing waiting on him for what he already asked.
+Only "show me first" in his own line to the session makes a review
+wait, and the tool's description says so.
+
 A look of kind `file` names a path only its own machine holds, so
 the want carries the file's text beside it, as `text` in its look
 ([`text.ts`](../../../lib/mesh/looks/text.ts)), and a launcher on
