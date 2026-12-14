@@ -27,7 +27,6 @@ import type { BoundTarget } from "../../../lib/core/review/index.ts";
 import { keepPosted } from "../../../lib/core/review/posting/posted.ts";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
-import { endWords, toldOfWord, wordsEnded } from "../asked.ts";
 import {
 	actingFor,
 	type PostingHere,
@@ -36,9 +35,8 @@ import {
 	postRefused,
 } from "../posting.ts";
 import { noteQueued, queuesMerge } from "../queued.ts";
-import { toldOfSeat } from "../seat.ts";
 import { toldOfLine } from "../typed.ts";
-import { batchRefusal, type OnWord, runBatch, type SayItem } from "./batch.ts";
+import { batchRefusal, runBatch, type SayItem } from "./batch.ts";
 import type { SayParams } from "./say-tool.ts";
 import {
 	type Answer,
@@ -53,34 +51,6 @@ import { isRefusal } from "./view.ts";
 /** Whether an item says the command that queues a change to merge. */
 function asksToMerge(item: SayItem): boolean {
 	return queuesMerge(item.body ?? "");
-}
-
-/** Why nothing more goes on a word a typed line has ended. */
-const HELD_BY_A_LINE =
-	"the person has since typed a line that holds posts back, so nothing more posts here on their earlier word";
-
-/** Why nothing more goes on a word once a send on it failed. */
-const HELD_BY_A_FAILURE =
-	"a send before it failed and may have landed, so nothing more posts here on the person's earlier word";
-
-/**
- * The person's word for a review as a batch goes on it: asked again
- * before each send, since they may type a stop while one is under
- * way, and ended by a send that failed, which may have landed.
- */
-function wordHeld(ctx: ExtensionToolContext): OnWord {
-	const ended = wordsEnded(ctx);
-	const sends = { failed: false };
-	return {
-		held: () => {
-			if (sends.failed) return HELD_BY_A_FAILURE;
-			return wordsEnded(ctx) === ended ? undefined : HELD_BY_A_LINE;
-		},
-		failed: () => {
-			sends.failed = true;
-			endWords(ctx);
-		},
-	};
 }
 
 /**
@@ -105,16 +75,12 @@ export async function saySomething(
 		}
 
 		// Before anything is read or gated: on a change the person did not
-		// write, by an author not on their list, nothing is said but on a
-		// word of theirs: a line typed for it, the ask a session was
-		// started on, or their word for a review of it that went from here.
-		const posting = await postingFor(bound, ctx, { sends: true });
+		// write, by an author not on their list, nothing is said but
+		// where they are behind this session.
+		const posting = await postingFor(bound, ctx);
 		if (!posting.may) {
 			return postRefused(GUARDS.reviewSay.name, change.label, posting.why);
 		}
-		// Counted from here, before they are told: a stop typed at the
-		// telling holds the whole batch.
-		const word = posting.onWord === undefined ? undefined : wordHeld(ctx);
 
 		const cannot = batchRefusal(params as Record<string, unknown>);
 		if (cannot) return refuse(cannot);
@@ -146,34 +112,10 @@ export async function saySomething(
 				);
 			}
 		}
-		// What rides beside such a command is told as any remark is; a
-		// batch of nothing else was told above, all of it.
+		// What rides beside such a command is recorded as any remark is.
 		const remarks: PostingHere & { may: true } = items.every(asksToMerge)
 			? { may: true }
 			: posting;
-		if (remarks.onLine !== undefined) {
-			toldOfLine(
-				ctx,
-				GUARDS.reviewSay.name,
-				`review_say on ${change.label}`,
-				remarks.onLine,
-			);
-		} else if (remarks.onWord !== undefined) {
-			toldOfWord(
-				ctx,
-				GUARDS.reviewSay.name,
-				`review_say on ${change.label}`,
-				remarks.onWord,
-			);
-		} else if (remarks.onSeat !== undefined) {
-			toldOfSeat(
-				ctx,
-				GUARDS.reviewSay.name,
-				`review_say on ${change.label}`,
-				remarks.onSeat,
-			);
-		}
-
 		// One read of the conversation for the whole call, so [T26] cannot
 		// mean two different threads inside one gate. Skipped entirely
 		// when nothing in the batch refers to a thread.
@@ -188,7 +130,6 @@ export async function saySomething(
 			change,
 			threads,
 			items,
-			word,
 			// What lands is written down for the person, whatever let it go.
 			(landed) =>
 				keepPosted(ctx.sessionManager.getSessionId(), {

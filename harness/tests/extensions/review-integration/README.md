@@ -11,9 +11,8 @@ folder each:
   how each is drawn and fits its panel, what a decision or a redirect
   hands back, and the guard policy over them.
 - `posting/`: who may post a review in the person's name: the list of
-  changes that are theirs, a draft shown and their typed word, a line
-  of theirs that asks for a review, and an ask a session was started
-  with.
+  changes that are theirs, and whether the person is behind the
+  session.
 - `offer/`: putting a change up and moving it along through
   `review_offer`: proposing, stacks, sections, the merge guard, merge
   gates and the queue.

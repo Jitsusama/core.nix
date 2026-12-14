@@ -16,6 +16,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type GuardReport,
@@ -87,6 +88,19 @@ const WINDOW = {
 	ui: { notify: (line: string) => void told.push(line) },
 };
 
+/** A session with no window whose log holds `lines` as the person's. */
+const logged = (...lines: string[]) => {
+	const sessionManager = SessionManager.inMemory(process.cwd());
+	for (const content of lines) {
+		sessionManager.appendMessage({
+			role: "user",
+			content,
+			timestamp: Date.now(),
+		});
+	}
+	return { ...HEADLESS, sessionManager };
+};
+
 /** The tools over two changes, by `author` and by `other`, and what a person types there. */
 const over = (author: string, other = author) => {
 	const stub = activate(answers(author, other));
@@ -126,7 +140,6 @@ beforeEach(() => {
 	for (const kept of [
 		"pi:review-shown-and-typed",
 		"pi:held-for-the-persons-word",
-		"pi:review-asked:2",
 		"agentic-harness.pi/first-prompt",
 	]) {
 		delete (globalThis as Record<symbol, unknown>)[Symbol.for(kept)];
@@ -223,77 +236,17 @@ describe("an act on another's change that the person typed for", () => {
 		);
 	});
 
-	it("is a comment too, said outside any draft", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply on it and say we will split the change");
+	it("is a comment too, where their line stands in the session's log", async () => {
+		const { call, writes } = over("morgan");
 
 		expect(
-			await call("review_say", {
-				action: "comment",
-				body: "We will split this.",
-			}),
+			await call(
+				"review_say",
+				{ action: "comment", body: "We will split this." },
+				logged("reply on it and say we will split the change"),
+			),
 		).not.toMatch(/^⊘/);
 		expect(writes()).toHaveLength(1);
-	});
-
-	it("is a comment on the first change its line goes on, as often as it takes, and says which on the next", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply to Sam and say we will split it");
-
-		for (const body of ["We will split this.", "The second half follows."]) {
-			expect(await call("review_say", { action: "comment", body })).not.toMatch(
-				/^⊘/,
-			);
-		}
-		const refused = await call("review_say", {
-			action: "comment",
-			change: OTHER,
-			body: "This one too.",
-		});
-
-		expect(refused).toMatch(/^⊘ morgan wrote this change/);
-		expect(refused).toContain(
-			'the line the person typed ("reply to Sam and say we will split it") spoke of one change and went on Harbour/world#31, so',
-		);
-		// What the list says of the author is still said beside it.
-		expect(refused).toContain("review.posting.authors");
-		expect(writes()).toHaveLength(2);
-	});
-
-	it("is not spent by a read of another change before the comment is made", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply to Sam and say we will split it");
-
-		const read = await call("review_see", { action: "change", change: OTHER });
-		const said = await call("review_say", {
-			action: "comment",
-			body: "We will split this.",
-		});
-
-		expect(read).not.toMatch(/went on/);
-		expect(said).not.toMatch(/^⊘/);
-		expect(writes()).toHaveLength(1);
-	});
-
-	it("stays on the change a comment went on, whatever is read after", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply to Sam and say we will split it");
-		await call("review_say", { action: "comment", body: "We will split it." });
-
-		await call("review_see", { action: "change", change: OTHER });
-		const again = await call("review_say", {
-			action: "comment",
-			body: "The second half follows.",
-		});
-		const other = await call("review_say", {
-			action: "comment",
-			change: OTHER,
-			body: "This one too.",
-		});
-
-		expect(again).not.toMatch(/^⊘/);
-		expect(other).toMatch(/went on Harbour\/world#31, so/);
-		expect(writes()).toHaveLength(2);
 	});
 });
 
@@ -384,10 +337,15 @@ describe("an act on another's change that no line of the person's asked for", ()
 
 	it("is a comment that queues a merge, where the line said only to comment", async () => {
 		const { hears, call, writes } = over("morgan");
-		hears("comment on it that the checks are green");
+		const line = "comment on it that the checks are green";
+		hears(line);
 
 		expect(
-			await call("review_say", { action: "comment", body: "/merge" }),
+			await call(
+				"review_say",
+				{ action: "comment", body: "/merge" },
+				logged(line),
+			),
 		).toMatch(UNASKED);
 		expect(writes()).toEqual([]);
 	});

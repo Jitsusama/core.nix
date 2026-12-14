@@ -23,7 +23,6 @@ import type {
 } from "../../../lib/core/review/index.ts";
 import { isReactableRefusal } from "../../../lib/core/review/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
-import { holdsWordsOut } from "../asked.ts";
 import { confirmBatch, type GateItem, REDIRECT_QUOTE_WIDTH } from "../gate.ts";
 import { cellAddresses, workingsComplaint } from "../in-his-name.ts";
 import {
@@ -175,16 +174,6 @@ interface Resolved {
 }
 
 /**
- * A word of the person's that a batch goes on, asked again before
- * each send and told of a send that failed.
- */
-export interface OnWord {
-	/** Why nothing more goes on it, or nothing while it stands. */
-	readonly held: () => string | undefined;
-	readonly failed: () => void;
-}
-
-/**
  * Say everything in the batch, behind one gate.
  *
  * References are resolved before the gate opens and against one read of
@@ -199,7 +188,6 @@ export async function runBatch(
 	change: ChangeRef,
 	threads: Thread[],
 	items: SayItem[],
-	word?: OnWord,
 	went: (landed: number) => void = () => {},
 ): Promise<Answer> {
 	// A remark goes out in the person's name as a review does, so it is
@@ -249,10 +237,6 @@ export async function runBatch(
 			: say(nothingSent(items));
 	}
 
-	// From the gate's answer, not before it: no record holds a word a
-	// review went on while the batch is sent, so a pi that starts again
-	// mid-send takes none back and sends no remark a second time on it.
-	const sent = holdsWordsOut(ctx);
 	const lines: string[] = [];
 	let landed = 0;
 	try {
@@ -261,16 +245,10 @@ export async function runBatch(
 				lines.push(`${GLYPH.refused} ${one.address} dropped`);
 				continue;
 			}
-			const held = word?.held();
-			if (held !== undefined) {
-				lines.push(`${GLYPH.refused} ${one.address} held: ${held}`);
-				continue;
-			}
 			try {
 				lines.push(await one.perform());
 				landed += 1;
 			} catch (error) {
-				word?.failed();
 				// The ones before it have already been posted, so this reports
 				// rather than throws: a batch that half landed has to say which
 				// half, and an exception here would lose the record.
@@ -279,7 +257,6 @@ export async function runBatch(
 			}
 		}
 	} finally {
-		sent();
 		went(landed);
 	}
 	return say(lines.join("\n"));
