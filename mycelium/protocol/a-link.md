@@ -2418,7 +2418,8 @@ The lines are:
     in the node that restarts goes with it, and the asker of a take
     whose link dropped before its answer hears that no answer came and
     not a refusal (The Socket), as the asker of a carry does (frame 16).
-22. `{"Hypha": {"ask", "quest", "document", "by"}}`: answer the quest
+22. `{"Hypha": {"ask", "quest", "document", "by", "held", "below",
+    "session"}}`: answer the quest
     `quest` the other end's node holds: its record, and its document
     `document` where one is named, as a `"Hypha"` request says it
     ([One Document of a Quest](the-socket/hyphae.md#one-document-of-a-quest)), answered by
@@ -2428,6 +2429,19 @@ The lines are:
     says and nothing weighs; the answering end hands it to its node
     with the asking machine's name, for the node's own log
     ([One Document of a Quest](the-socket/hyphae.md#one-document-of-a-quest)).
+    `held`, `below` and `session` say where the session that asked
+    runs on the asking end's machine. `held` and `below` are that
+    machine's node's own reading and never a word the session says:
+    the hold its process runs in, and the hold that one grew below.
+    `session` is the id of the one session the node lists as held
+    there, of `below` where that is said and else of `held`: the
+    node proved the hold that session is listed in, and the id is
+    the session's own word, which no node proves. Each is left out
+    where the node says none, and no worker's node says `below` yet:
+    the answering end reads it where one is said. An
+    end from before them sends none and drops any it is sent, so
+    each end reads the other as it did before them, and the
+    answering end weighs them only as said below.
     Where `document` is a view's word, `open`, the answer is the
     quest's open view ([A Quest's Open View](the-socket/hyphae.md#a-quests-open-view)),
     which the other end answers of any quest its node holds, asking
@@ -2578,12 +2592,60 @@ The lines are:
     the mark has its quest answered. A mark the README here holds is
     one no worker's README takes off, though
     ([A Shared Quest](a-shared-quest.md#a-shared-quest)).
+    A worker, or a machine made, whose ask names a hold is answered
+    a quest its machine doesn't reach so, where the answering
+    machine would read that quest to the same session at home: its
+    own book of starts started the hold, or brought in or back the
+    session the ask names, and no such line of the book began
+    strict. The answering end asks its own node, once
+    and of nothing else (`ReadsAsHere`, The Socket): of the hold
+    `below` names where that is said and else of `held`, on the
+    asking machine, with `session` where one is said. It asks only
+    over a link whose far end's name was proved ahead of its hello
+    as a fence it says is (`Senses`, below): a program of this machine's
+    that releases it dialled the name a make booked, or a place
+    that is the name, or its way said the name before. Any other
+    end's words of a hold are taken for nothing: it is answered by
+    what its machine was given alone, and the log says why on the
+    line of each quest it is refused so. A yes is
+    answered any quest that machine holds, as its node answers it,
+    but one that keeps its documents home, which stays a quest this
+    end doesn't reach, as above, and so does one that machine
+    doesn't hold. A no is refused in one line, the same whether
+    that machine holds the quest or not: ``<here> reads a quest to
+    a session of <machine>'s as it would to the same session here,
+    by the fence <here>'s own book of starts wrote for its hold,
+    and no hold of <machine>'s in that book reads so: <reason>. A
+    quest's open view is answered to any cell: `mycelium hyphae
+    show <id> --open` ``. `<reason>` is the node's:
+    `<here>'s book holds no start of that hold`, as of a session
+    started by hand there, a lane grown below one, and a session
+    another worker carried there, none of which that book can tell
+    apart, unless the ask names a session the book brought in or
+    back, an id no node proves; or `that hold was started strict`.
+    The line is the same where a mark of the quest couldn't be read
+    on the way, which the log says in its place. `<id>` is the quest
+    as it was asked for: an id not shaped as a quest's is refused
+    as any quest this end doesn't reach, its node asked nothing. A
+    node from before the ask, which refuses it, one that says a
+    word the end doesn't know and one that answers another ask are
+    each no yes: the ask is refused as any quest this end doesn't
+    reach, the log says on that quest's line what the node said in
+    place of a yes, and nothing is asked again. A
+    node that gives no answer, as one that isn't there or hangs up,
+    is said so as it is of the quest's own ask, `<here>'s node gave
+    no answer for the quest; ask again`, and the log says which ask
+    it left. A machine beside the answering one is
+    never read a quest so, whatever hold it names: no book of that
+    machine's started a session there.
     Any other quest, held there or not, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never
-    hears of it. That bound is where the rulings stand (KP0L6A, 5
-    December 2026) and not where the design ends: any quest of the
-    realm is a wider reach, a rule to loosen by a ruling of its own.
+    hears of it. That bound on what a machine reaches is where the
+    rulings stand (KP0L6A, 5 December 2026) and not where the design
+    ends: any quest of the realm, read to a machine whatever session
+    asks there, is a wider reach, a rule to loosen by a ruling of
+    its own.
     What its node refuses is answered in the node's words; a node
     that gives no answer, or none in time, is said so in words that
     tell nothing of where it is. The answering end's log says, of

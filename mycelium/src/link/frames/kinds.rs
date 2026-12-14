@@ -6,6 +6,7 @@ use crate::facts::Machine;
 use crate::hold;
 use crate::lend::{Hands, Lend, Lent};
 use crate::link::asks::senses::Senses;
+use crate::link::hyphae::reader::Reader;
 use crate::link::membership::Hello;
 use crate::link::steers::Replies;
 use crate::link::{before, path_read, ways};
@@ -475,6 +476,11 @@ pub enum Frame {
         /// Who asked the asking end's node, in its words, which the
         /// answering end's log says and nothing weighs.
         by: String,
+        /// Where the session that asked runs on the asking end's
+        /// machine, as `held`, `below` and `session`, each left out
+        /// where its node says none ([`Reader`]).
+        #[serde(flatten)]
+        reader: Reader,
     },
     /// What this end's machine hands the other's, a machine it lends to,
     /// to lend its own sessions from, its key with it, in place of all it

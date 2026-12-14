@@ -45,6 +45,7 @@ use tokio::task::JoinSet;
 
 pub(super) use self::again::Left;
 use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
+use super::hyphae::reader::QuestAsk;
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::run::fed::Feed;
@@ -197,12 +198,7 @@ enum Carried {
         by: crate::hold::end::Asker,
     },
     Lend(Lend),
-    Hypha {
-        quest: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        document: Option<String>,
-        by: String,
-    },
+    Hypha(QuestAsk),
     Senses {
         source: String,
         units: Vec<String>,
@@ -265,11 +261,8 @@ impl Carried {
                 quest,
                 document,
                 by,
-            } => Self::Hypha {
-                quest,
-                document,
-                by,
-            },
+                reader,
+            } => Self::Hypha(QuestAsk::of(quest, document, by, reader)),
             Asked::Lend(lend, answers) => {
                 return (Self::Lend(lend), Some(Askers::Lent(answers)));
             }
@@ -334,15 +327,7 @@ impl Carried {
                 asked,
             },
             Self::End { held, by } => Asked::End { held, by },
-            Self::Hypha {
-                quest,
-                document,
-                by,
-            } => Asked::Hypha {
-                quest,
-                document,
-                by,
-            },
+            Self::Hypha(asked) => asked.into(),
             Self::Senses {
                 source,
                 units,
@@ -540,7 +525,7 @@ impl Carries {
                 (Newer::Beside, "a build asked of it by name")
             }
             Carried::Reopen(_) => (Newer::Reopening, "a reopening"),
-            Carried::Hypha { .. } => (Newer::Hypha, "a quest's ask"),
+            Carried::Hypha(_) => (Newer::Hypha, "a quest's ask"),
             Carried::Senses { .. } => (Newer::Senses, "what a room senses"),
             Carried::Run(_) => (Newer::Run, "a run"),
             Carried::Entries(_) => (Newer::Entries, "a session's entries"),
