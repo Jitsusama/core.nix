@@ -72,7 +72,9 @@ would miss what another binds over it.
   (`~/.config/pi/agentic-harness.pi/config.json`), the one file the
   fence keeps from every command, whatever config home pi was
   started with. Nothing fenced runs where that config tried to name
-  such places and can't be read, where it is reached through a link
+  such places and can't be read (a pipe or a folder at its place is
+  opened without waiting on it and said to be no plain file), where
+  it is reached through a link
   that leads nowhere, or, where a config is there, out of the home's
   `.config`, on through a second link or back out of a folder its
   target names, the config left unopened, where a row names a folder as a
@@ -89,10 +91,12 @@ would miss what another binds over it.
   command on the machine until it is mended. Sessions with no
   sandbox run as they did, and a copy pi's own process makes for
   one is judged meanwhile by the package's list and whatever rows
-  the refusal still read, a row the disk contradicts, another
-  config home's or a link found only once the config was read leaving
-  the home's own read whole, since it is who
-  mends the file. The preflight's check of the hidden files says
+  the refusal still read, a row the disk contradicts or another
+  config home's leaving the home's own read whole, since it is who
+  mends the file. A link's refusal carries no rows, though it is made
+  once the config was read: what was read past a link refused then is
+  what a command made or moved meanwhile, and its rows are that
+  command's own. The preflight's check of the hidden files says
   how many of the machine's rows it read and from which file. A
   folder row's place not there yet is made before the fence where a
   command may write there, below a hidden entry of the home

@@ -18,7 +18,7 @@ let
   file = "${config.xdg.configHome}/pi/agentic-harness.pi/config.json";
   # Whether the file is one config holding the declared list, whole.
   took = "length == 1 and .[0].sections.workplace.hidden == $rows";
-  unlaid = "pi-harness: ${file} doesn't hold the places this machine declares it hides of its own (${toString (builtins.length rows)}) after its settings were laid, so the harness would hide none of them, or run nothing fenced, and the switch ends as failed, its other steps done. Mend the file by hand, outside the fence, where pi-settings said above that it isn't one JSON object, or see that this account can write it and its folder, then switch again.";
+  unlaid = "pi-harness: ${file} doesn't hold the places this machine declares it hides of its own (${toString (builtins.length rows)}) after its settings were laid, so the harness would hide none of them, or run nothing fenced, and the switch ends as failed, its other steps done. Mend the file by hand, outside the fence, where pi-settings said above that it isn't one JSON object, make it a plain file where pi-settings said it is a link, or see that this account can write it and its folder, then switch again.";
   # The entry that asks whether the file holds the rows.
   holds = "piHarnessHoldsItsRows";
 in
@@ -62,7 +62,11 @@ in
       made a plain file in plain folders under the home's own `.config`,
       or taken away from where the link leads, and the link with it, since
       the next switch of a machine that declares settings may write the
-      config there again.
+      config there again. A config that is itself a link is left as it
+      is by a switch, which says so, rather than made a plain file
+      holding what the link led to with nobody having read it; a link
+      that leads nowhere holds nothing to read, so a switch lays the
+      plain file in its place.
 
       A folder a row names is made before a fenced command runs where a
       command could write there, which is below a hidden folder of the
@@ -114,8 +118,9 @@ in
       }
     ];
 
-    # A file left not one JSON object is said and skipped rather than
-    # stopping the rest of the switch, since a person edits it by hand.
+    # A file left not one JSON object, or a link, is said and skipped
+    # rather than stopping the rest of the switch, since a person edits
+    # it by hand.
     home.activation.piHarnessTakesItsSettings = lib.mkIf (settings != { }) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${
@@ -123,6 +128,7 @@ in
             import ./settings.nix {
               inherit pkgs settings;
               forgets = false;
+              leavesLinks = true;
             }
           )
         } ${lib.escapeShellArg file} || :
