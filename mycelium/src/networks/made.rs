@@ -22,6 +22,7 @@ use crate::swarm::{self, Standing};
 mod begun;
 mod led;
 mod read;
+mod said;
 mod session;
 mod titled;
 
@@ -29,8 +30,12 @@ pub(crate) use begun::begun;
 pub use read::{Reach, read, read_here, read_roomed};
 use session::session_cell;
 
+pub use led::LeadBy;
+pub use said::LIVE;
+pub use titled::TitleBy;
+
 use led::led;
-use titled::{shared_title, titled_by_quests, titled_by_repos, titled_by_teams};
+use titled::{reckoned, shared_title, titled_by_quests, titled_by_repos, titled_by_teams};
 
 impl Mycelium {
     /// The mycelium of `realm` that the node's `teams`, `sessions` and
@@ -221,15 +226,16 @@ impl Mycelium {
                     .filter_map(|name| sessions.get(&name.to_ascii_uppercase()))
                     .map(|cell| cell.name.as_str())
                     .collect();
-                Some(Network {
-                    title: shared_title(&self.networks, &placed, cells),
+                let mut tied = Network {
                     bridges: cells
                         .iter()
                         .filter(|cell| bridging.contains(cell.name.as_str()))
                         .map(|cell| cell.name.clone())
                         .collect(),
                     ..network_of(name, Shape::Ties, cells)
-                })
+                };
+                tied.give(shared_title(&self.networks, &placed, cells).as_deref());
+                Some(tied)
             })
             .collect();
         // Where in `woven` each cell is named, by its place among the
@@ -355,7 +361,7 @@ impl Mycelium {
         }
         let outside = sensing.into_iter().map(|(name, cells)| {
             let mut network = network_of(name, Shape::Outside, &cells);
-            network.title = cells.first().and_then(|cell| cell.title.clone());
+            network.give(cells.first().and_then(|cell| cell.title.as_deref()));
             network
         });
         let mut networks = std::mem::take(&mut self.networks);
@@ -375,6 +381,7 @@ fn bare(name: String, is: Is) -> Cell {
         name,
         is,
         title: None,
+        quested: false,
         id: None,
         window: super::Window::default(),
         standing: None,
@@ -697,7 +704,8 @@ fn counted<'a>(cells: impl Iterator<Item = &'a Cell>) -> BTreeMap<&'static str, 
     counts
 }
 
-/// A network named `name`, of `shape`, holding `cells`.
+/// A network named `name`, of `shape`, holding `cells`, titled and led
+/// as is reckoned of them until something gives it a title or a lead.
 fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
     let machines: BTreeSet<&str> = cells
         .iter()
@@ -710,12 +718,14 @@ fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
         Shape::Ties => name.to_owned(),
         _ => name.rsplit('.').next().unwrap_or(name).to_owned(),
     };
-    Network {
-        kind: "network",
+    let network = Network {
         name: name.to_owned(),
         shape,
         short,
         title: None,
+        title_by: TitleBy::default(),
+        lead_by: None,
+        lead: 0,
         glyph: None,
         within: None,
         cells: cells.iter().map(|cell| cell.name.clone()).collect(),
@@ -723,7 +733,8 @@ fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
         builders: Vec::new(),
         bridges: Vec::new(),
         counts: counted(cells.iter().copied()),
-    }
+    };
+    reckoned(network, cells)
 }
 
 /// What a weaving's networks tie of a mycelium.
@@ -773,6 +784,7 @@ fn joined(
     titled_by_teams(&mut networks, teams, sessions, quests);
     titled_by_quests(&mut networks, quests);
     titled_by_repos(&mut networks, sessions);
+    led::by_teams(&mut networks, teams, &holding);
     networks.extend(shared_trees(sessions, formed));
     networks.extend(shared_files(sessions, formed));
     networks
@@ -798,15 +810,17 @@ fn shared_files(sessions: &[Cell], formed: &BTreeSet<String>) -> Vec<Network> {
             let (_, first) = shared.first()?;
             let name = first.network();
             let cells: Vec<&Cell> = shared.iter().map(|(cell, _)| *cell).collect();
-            (cells.len() > 1 || formed.contains(&name)).then(|| Network {
+            (cells.len() > 1 || formed.contains(&name)).then(|| {
+                let mut network = network_of(&name, Shape::Files, &cells);
                 // A cell saying nothing it is for has no say in its title.
-                title: most_said(
+                let said = most_said(
                     shared
                         .iter()
                         .map(|(_, share)| share.about.as_str())
                         .filter(|about| !about.is_empty()),
-                ),
-                ..network_of(&name, Shape::Files, &cells)
+                );
+                network.give(said.as_deref());
+                network
             })
         })
         .collect()
@@ -878,6 +892,9 @@ fn shared_trees(sessions: &[Cell], formed: &BTreeSet<String>) -> Vec<Network> {
         .into_iter()
         .map(|(mut each, said, depth)| {
             each.short.clone_from(&said[depth]);
+            // Named anew where its name titles it, as its short name is
+            // only now what a person says.
+            each.give(None);
             each
         })
         .collect()
@@ -937,11 +954,13 @@ fn machines_network(machines: &[Value], sessions: &[Cell]) -> Network {
         .filter_map(|machine| machine["name"].as_str().map(str::to_owned))
         .collect();
     Network {
-        kind: "network",
         name: MACHINES.to_owned(),
         shape: Shape::Machines,
         short: MACHINES.to_owned(),
         title: Some("the realm's machines".to_owned()),
+        title_by: TitleBy::default(),
+        lead_by: None,
+        lead: 0,
         glyph: None,
         within: None,
         cells: names.clone(),

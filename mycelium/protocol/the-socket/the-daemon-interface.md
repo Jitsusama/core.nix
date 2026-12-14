@@ -128,7 +128,18 @@ by the very model `mycelium networks` draws, of the node's teams,
 sessions, machines, receptors and builders, with its fields: its
 `shape` (`ties`, `orchestration`, `project`, `repository`, `tree`,
 `files`, `group`, `machines` or `outside`), the `short` name a person
-types, its `title` and `glyph` where something says them, the network
+types, its `title`, which every network says, on one line of at most
+120 characters, and `title_by`, which gave it: `given` (what says what
+it is about), else `quests` (the title most of its cells' quests
+bear), else `repository` (the plain name of the one most of its cells
+work in), else `name` (its short name, a network of ties' without
+`ties.`), only a `given` one finding it or drawn in a terminal;
+its `lead`, the name of the one of its cells that stands for it, and
+`lead_by`, which gave it: `named` (its team names that cell's session)
+or `standing` (its session that has stood longest), both left out
+where it holds no session, as the machines' and a source's hold none,
+and each of the four among the fields that change while a network
+lives; its `glyph` where its team says one, the network
 it is `within`, its `cells` and the `machines` they run on, the
 machines' own network's `builders` beside its machines, a network of
 ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
@@ -171,7 +182,7 @@ stays one while any cell shares it. Each machine keeps its own copy, so
 one is known by its key alone, such as `quest:<id>` for a quest's
 scratch folder: its name is `files.<key>`, its short name the key, and
 its title what more of its cells say it is `for` than say anything
-else, or none where two things are said as often or none says. A key
+else, or none given where two things are said as often or none says. A key
 is 3 to 96 letters, digits, colons, dashes and underscores, beginning
 with a letter or digit and saying its kind, a colon and what it is of,
 as `quest:<id>`, so its short name is never a group's, as no group's
@@ -280,7 +291,8 @@ and no accent composed first, so one written as its own mark is a
 subject apart, as is one that only looks like another in a different
 script; the rest are dropped without a word,
 though the session's presence keeps them all), `usage`, the networks it
-`leads`, `machine`, `since`, `quest`, `started_by` (the cell its
+`leads` (those its team names it to lead only, never one it leads by
+`standing`), `machine`, `since`, `quest`, `started_by` (the cell its
 session's record says a book of starts names, else the orchestrator it
 names, each only as an address other than its own) with
 `started_by_from` (`book` or `presence`; only `book` is a node's word,

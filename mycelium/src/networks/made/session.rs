@@ -123,6 +123,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         also: also(session),
         window: Window::of(session, &title),
         title: Some(title),
+        quested: session["presence"]["questInfo"]["title"].is_string(),
         standing: Some(standing.counted()),
         doing: standing.doing(session).map(Box::from),
         asks: session["wants"]["said"].as_str().map(str::to_owned),

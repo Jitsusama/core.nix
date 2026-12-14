@@ -1,14 +1,135 @@
-//! What a network is called: an orchestration's by its team, a
-//! project's by its quest, a repository's by its own name, and a
-//! network of ties' by what most of its cells share.
+//! What a network is called, which every network says: by what gave
+//! it a title before one was reckoned, an orchestration's team, a
+//! project's quest, a repository's own name, what a folder is for, what
+//! most of a network of ties' cells share; else as most of its cells'
+//! quests are titled, else by the repository most of them work in,
+//! else by its own name.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::slug;
-use crate::networks::{Cell, Is, Network, Shape};
+use super::{led, slug};
+use crate::networks::{Cell, Is, Network, SHARE_FOR_MOST, Shape};
 use crate::swarm;
+
+/// Which gave a network its title, so a place draws one something
+/// said apart from one reckoned of its cells or its name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TitleBy {
+    /// What says what it is about: its team, its quest, its repository's
+    /// own name, what its folder is for, what a network of ties' cells
+    /// share, or what it is, as the machines' and a source's are.
+    #[default]
+    Given,
+    /// The title most of its cells' quests bear.
+    Quests,
+    /// The repository most of its cells work in.
+    Repository,
+    /// Its own name, as a person says it.
+    Name,
+}
+
+impl Network {
+    /// Its title where something gave it one. A terminal draws a
+    /// network and a word finds one by this alone, as both did before
+    /// any title was reckoned: a repository's name or a quest's title
+    /// reckoned for a dozen networks would make each of them answer
+    /// to it.
+    pub(in crate::networks) fn given(&self) -> Option<&str> {
+        let given = self.title_by == TitleBy::Given;
+        self.title.as_deref().filter(|_| given)
+    }
+
+    /// This network titled by `said`, where that says anything once
+    /// [`held`] to a line: else it keeps what was reckoned, named
+    /// anew where that is its name, since its short name may have
+    /// moved since.
+    pub(super) fn give(&mut self, said: Option<&str>) {
+        if let Some(title) = said.and_then(held) {
+            self.title = Some(title);
+            self.title_by = TitleBy::Given;
+        } else if self.title_by == TitleBy::Name {
+            self.title = Some(plain(self));
+        }
+    }
+}
+
+/// `network`, holding `cells`, with what is reckoned of them: titled
+/// as most of its sessions' quests are, else by the repository most
+/// of them work in, else by its own name, until something gives it a
+/// title; and led by the session that has stood longest, until its
+/// team names one.
+pub(super) fn reckoned(mut network: Network, cells: &[&Cell]) -> Network {
+    let sessions = || cells.iter().filter(|cell| cell.is == Is::Session);
+    let quests = sessions()
+        .filter(|cell| cell.quested)
+        .filter_map(|cell| Some((cell.title.as_deref()?, *cell)));
+    let repos = sessions().filter_map(|cell| Some((repo_name(cell.repo.as_deref()?), *cell)));
+    let (title, by) = most(quests)
+        .map(|title| (title, TitleBy::Quests))
+        .or_else(|| most(repos).map(|title| (title, TitleBy::Repository)))
+        .unwrap_or_else(|| (plain(&network), TitleBy::Name));
+    network.title = Some(title);
+    network.title_by = by;
+    led::standing(&mut network, cells);
+    network
+}
+
+/// What most of `said` say, each beside the cell saying it, [`held`]
+/// to a line: the most common, of two as common the one whose cells
+/// have stood longest, then the first by name. One holding nothing a
+/// line keeps is passed over for the next.
+fn most<'a>(said: impl Iterator<Item = (&'a str, &'a Cell)>) -> Option<String> {
+    // How many say each, and the longest any saying it has stood.
+    let mut counted: BTreeMap<&str, (usize, (bool, Option<&str>))> = BTreeMap::new();
+    for (each, cell) in said {
+        let stood = led::stood(cell);
+        let (times, longest) = counted.entry(each).or_insert((0, stood));
+        *times += 1;
+        *longest = (*longest).min(stood);
+    }
+    let mut most: Vec<_> = counted.into_iter().collect();
+    // Sorted in place from a map's order, so those alike stay by name,
+    // and only the one taken is cleaned, never each cell's.
+    most.sort_by_key(|(_, (times, stood))| (Reverse(*times), *stood));
+    most.into_iter().find_map(|(each, _)| held(each))
+}
+
+/// A repository's plain name: the last part of what a cell says it
+/// works in, with no host and no owner, such as `oars` of
+/// `github:harbour/oars`.
+fn repo_name(repo: &str) -> &str {
+    let repo = repo.trim_end_matches(['/', ':']);
+    repo.rsplit(['/', ':']).next().unwrap_or(repo)
+}
+
+/// `network`'s own name as a person says it: its short name, and a
+/// network of ties', whose short name is its whole one, without the
+/// `ties.` no one says. Its whole name where that holds nothing a
+/// line keeps, so a network is never untitled.
+fn plain(network: &Network) -> String {
+    let said = match network.shape {
+        Shape::Ties => network.name.strip_prefix("ties.").unwrap_or(&network.name),
+        _ => network.short.as_str(),
+    };
+    held(said).unwrap_or_else(|| network.name.clone())
+}
+
+/// `said` as a title holds it: on one line with nothing that steers a
+/// terminal or turns its text, and cut to [`SHARE_FOR_MOST`]
+/// characters, the bound a folder's title is kept to, ended as a cut
+/// is. None where nothing is left.
+fn held(said: &str) -> Option<String> {
+    let mut title = swarm::unmarked(said);
+    if let Some((cut, _)) = title.char_indices().nth(SHARE_FOR_MOST) {
+        title.truncate(cut);
+    }
+    Some(swarm::unmarked_and_ended(&title)).filter(|title| !title.is_empty())
+}
 
 /// What most of `cells` share, as the title, else the short name, of the
 /// project among `networks` holding most of them, or where none holds
@@ -43,12 +164,9 @@ pub(super) fn shared_title(
                 _ => Some(each),
             })
     };
-    let said = |network: &Network| {
-        network
-            .title
-            .clone()
-            .unwrap_or_else(|| network.short.clone())
-    };
+    // By what gave it a title, never one reckoned, so a network of ties
+    // is titled as it was before any was.
+    let said = |network: &Network| network.given().unwrap_or(&network.short).to_owned();
     let project = holding(Shape::Project);
     let half = |held: usize| held * 2 >= cells.len();
     if let Some((_, network)) = project.filter(|(held, _)| half(*held)) {
@@ -122,11 +240,11 @@ pub(super) fn titled_by_teams(
         let Some(team) = by_name.get(&each.short.to_ascii_lowercase()) else {
             continue;
         };
-        each.title = Some(swarm::title(team).to_owned());
         each.glyph = team["glyph"].as_str().map(str::to_owned);
         if let Some(short) = shorts.get(swarm::address(team)) {
             each.short.clone_from(short);
         }
+        each.give(Some(swarm::title(team)));
         each.within = team["within"]
             .as_str()
             .map(str::to_ascii_lowercase)
@@ -147,7 +265,7 @@ pub(super) fn titled_by_quests(networks: &mut [Network], quests: &BTreeMap<Strin
         .iter_mut()
         .filter(|each| each.shape == Shape::Project)
     {
-        each.title = quests.get(&each.short).cloned();
+        each.give(quests.get(&each.short).map(String::as_str));
         let mut above = each.name.as_str();
         each.within = loop {
             match above.rsplit_once('.') {
@@ -180,11 +298,11 @@ pub(super) fn titled_by_repos(networks: &mut [Network], sessions: &[Cell]) {
         .iter_mut()
         .filter(|each| each.shape == Shape::Repository)
     {
-        each.title = each
+        let own = each
             .cells
             .iter()
             .filter_map(|name| repos.get(name.as_str()).copied())
-            .find(|repo| *repo != each.short && slug(repo) == each.short)
-            .map(str::to_owned);
+            .find(|repo| *repo != each.short && slug(repo) == each.short);
+        each.give(own);
     }
 }
