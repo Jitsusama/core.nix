@@ -320,29 +320,19 @@ export function autoFocusSaid(focus: AutoFocus): string | undefined {
 }
 
 /**
- * Persist the current loaded-quest and focused-document
- * pointers into the session history.
+ * Persist the current loaded-quest and focused-document pointers into
+ * the session history.
  *
- * Skips the append when the snapshot equals the most
- * recent persisted entry. The tool_result hook fires on
- * every tool, so a long session that never touches the
- * quest tool used to accumulate dozens of identical
- * entries; the restore path only reads the latest one, so
- * everything past the first was dead weight. The skip
- * preserves restore semantics because `restore` still
- * reads the same data; it just doesn't have a fresh
- * copy of it on every keystroke.
+ * Skips the append when the snapshot equals the most recent persisted
+ * entry: the tool_result hook fires on every tool, `restore` reads only
+ * the latest entry, and a long session used to gather dozens alike.
  *
- * Dedup uses an in-memory key on QuestState (O(1)) when
- * one is set, falling back to a one-time `getLastEntry`
- * disk read when the cache is empty (fresh session). The
- * cache stays write-only inside `persist`: once we've
- * appended, we update it; every subsequent call within
- * the session compares against it without touching disk.
+ * The comparison is against an in-memory key on QuestState where one is
+ * set, and against one `getLastEntry` read where it isn't, as in a
+ * fresh session; `persist` alone writes the key, once it has appended.
  *
- * Wired centrally from the tool_result hook in the
- * extension entry point, mirroring the pr-workflow
- * pattern.
+ * Wired centrally from the tool_result hook in the extension entry
+ * point, mirroring the pr-workflow pattern.
  */
 export function persist(
 	state: QuestState,
@@ -494,12 +484,21 @@ function hydrate(
 ): boolean {
 	if (!loadQuest(state, pi, saved.questId).ok) return false;
 	letPendingGo(state);
+	refocus(state, saved);
+	return true;
+}
+
+/**
+ * Focus what a log focused in the quest now loaded, or leave down what
+ * it put down on purpose. A document missing or unreadable is not
+ * fatal: the quest stays loaded. A plan concluded since is not worth
+ * focusing again; the active one is.
+ */
+function refocus(
+	state: QuestState,
+	saved: { documentPath?: string | null; unfocused?: boolean },
+): void {
 	if (saved.documentPath) {
-		// The quest is loaded; try to restore the focused
-		// document. A missing or unparsable document is not
-		// fatal: the quest stays loaded and the user re-focuses
-		// if they care to. A plan concluded since is not worth
-		// focusing again; the active one is.
 		focusDocument(state, saved.documentPath);
 		if (state.documentPath && !ACTIVE_STAGES.has(state.documentStage)) {
 			unfocusDocument(state);
@@ -510,7 +509,6 @@ function hydrate(
 	} else {
 		autoFocusPlan(state);
 	}
-	return true;
 }
 
 /** How the startup resolver chose the quest to load. */
@@ -566,7 +564,13 @@ export function resolveStartup(
 	// Kept once: what a spawn from inside a sandbox is held to.
 	noteStartedOn(ctx, startsOn);
 	if (startsOn) {
-		autoFocusPlan(state);
+		// A session begun again is handed its spawn's quest once more, and
+		// its log's focus is still its own where that is the quest it had.
+		const had = logOf(ctx).length
+			? getLastEntry<PersistedState>(ctx, SESSION_KEY)
+			: undefined;
+		if (had?.questId === startsOn) refocus(state, had);
+		else autoFocusPlan(state);
 		if (orchestrating) orchestrate(state, { action: "orchestrate" }, true);
 		return { source: "explicit", questId: state.questId };
 	}
