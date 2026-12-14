@@ -868,15 +868,22 @@ def moved_from(shell: Shell, window: Json, left: float) -> Json:
         time.sleep(POLL)
 
 
-def side_by_side(shell: Shell) -> tuple[Json, Json, Json, Json]:
+CUT_VISITS = ("a column a cut visit rides with", "a column moved past a cut visit")
+
+
+def side_by_side(
+    shell: Shell, titles: tuple[str, str] = CUT_VISITS
+) -> tuple[Json, Json, Json, Json]:
     """Open two columns of half the screen, side by side, the keys and the cat on the left one.
 
     It gives both windows, where the cat sits, and how niri lays the left one out. Neither
     column is centred and both are wholly on the screen, so neither a focus nor a move between
-    them scrolls the strip.
+    them scrolls the strip. Each case that opens a pair gives it `titles` of its own, since the
+    shell is started once and a window is found by its title: a second pair under the first's
+    titles gave the first pair's windows, over which the cat never sat (2026-12-14).
     """
-    first = shell.opened("a column a cut visit rides with")
-    second, _ = sitting_over(shell, "a column moved past a cut visit")
+    first = shell.opened(titles[0])
+    second, _ = sitting_over(shell, titles[1])
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {first['id']}")
     seats: list[Json] = []
@@ -1130,7 +1137,8 @@ def test_away_it_goes_over_the_gap_onto_the_top_next_door_and_walks_back(shell: 
 
     It's the last case, so the columns its two windows open as are the only thing it leaves.
     """
-    first, second, seat, _ = side_by_side(shell)
+    titles = ("a column it sets off from", "a column next door")
+    first, second, seat, _ = side_by_side(shell, titles)
     beside = layout_now(shell, second)
     left, wide = beside["tile_pos_in_workspace_view"][0], beside["tile_size"][0]
     ask(shell, "across")
