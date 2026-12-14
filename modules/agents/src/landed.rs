@@ -415,7 +415,6 @@ impl Lander {
 /// One landing, by the session that landed it.
 fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Value) {
     let key = lander.key_of(one);
-    let url = text(one, "url");
     let what = text(one, "what");
     let what = if what.is_empty() {
         text(one, "ref")
@@ -428,6 +427,17 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     // says: it is listed so he sees what was said in his name.
     let approval = approval::of(one);
     let asks = approval.is_none() && tries(&person);
+    // Where Return goes: the landing's own page, else the page of the
+    // change it approved, which the node's record of a landing keeps.
+    let url = Some(text(one, "url"))
+        .filter(|url| url.starts_with("https://"))
+        .or_else(|| {
+            approval
+                .as_ref()
+                .and_then(approval::page)
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
     // Named by what it asks Joel to do, the line's first sentence, where
     // it asks anything, since that's what he scans To Try for; else by
     // what landed (VKCF3Z, c2d01d53). The same wherever it's listed, as
@@ -445,7 +455,7 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
         "what": what,
         "person": person,
         "tries": asks && at.is_some_and(|at| now - at < TRY_FOR_MS),
-        "url": if url.starts_with("https://") { url } else { String::new() },
+        "url": url,
         "quest": text(one, "quest"),
         "repo": text(one, "repo"),
         "machine": text(one, "machine"),
@@ -453,11 +463,8 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     });
     // The one ask that takes the review back rides its record whole,
     // while it can be taken back, so the shell sends nothing it made.
-    if let Some(mut approval) = approval {
-        if let Some(ask) = approval::withdraw(&key, &approval, lander.lives) {
-            approval["withdraw"] = ask;
-        }
-        said["approval"] = approval;
+    if let Some(approval) = approval {
+        said["approval"] = approval::offered(&key, approval, lander.lives);
     }
     (key, at, said)
 }
@@ -656,7 +663,7 @@ fn approved(approval: &Value, words: &Words) -> Vec<Value> {
             taken.map(|at| json!({"value": "", "at": {"at": at, "as": "dated"}})),
         ),
         (
-            "approval-refused",
+            "approval-not-withdrawn",
             withdrawn["why"].as_str().map(|why| json!({"value": why})),
         ),
     ];

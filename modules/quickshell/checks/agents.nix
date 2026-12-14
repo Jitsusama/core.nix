@@ -557,22 +557,28 @@
     '';
 
   # Landed's row says how many landed today, a landing's row says at its side
-  # when it landed, or the word of what Joel said of it while that goes, and
-  # the landing he's on is found by its drawer or its step, as
+  # when it landed, the word of what Joel said of it while that goes, or how
+  # a review it approved for him stands in the launcher's own words, its
+  # record's ask taken whole and a Withdraw not sent told why, and the landing
+  # he's on is found by its drawer or its step, as
   # modules/quickshell/tests/landed.qml holds launcher/Landed.js to them in
   # Qt's own engine.
   the-launcher-says-how-each-landing-stands =
-    pkgs.runCommandLocal "the-launcher-says-how-each-landing-stands" { }
-      ''
-        cp ${../tests/landed.qml} landed.qml
-        cp ${../launcher/Landed.js} Landed.js
-        export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-        export FONTCONFIG_FILE=${noFonts}
-        ${shellFolderLint}
-        QML_IMPORT_PATH=${pkgs.qt6.qtdeclarative}/lib/qt-6/qml timeout 60 \
-          ${pkgs.qt6.qtdeclarative}/bin/qml landed.qml
-        touch $out
-      '';
+    let
+      vocabulary = (account graphical).xdg.configFile."quickshell/launcher/words.json".text;
+    in
+    pkgs.runCommandLocal "the-launcher-says-how-each-landing-stands" { } ''
+      cp ${../tests/landed.qml} landed.qml
+      cp ${../launcher/Landed.js} Landed.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${pkgs.writeText "words.json" vocabulary} words.json
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${pkgs.qt6.qtdeclarative}/lib/qt-6/qml timeout 60 \
+        ${pkgs.qt6.qtdeclarative}/bin/qml landed.qml
+      touch $out
+    '';
 
   # What became of Joel's line to the void, as the Super+S line reads it: its
   # talk and reply, where the void says it went and how a take-back stands, as

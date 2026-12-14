@@ -1,12 +1,14 @@
 // What Agents' Landed says at its own row's side and at each landing's, and
 // which landing he's on, run in Qt's own JavaScript engine, the one the
 // shell runs it in. The `the-launcher-says-how-each-landing-stands` check
-// copies modules/quickshell/launcher/Landed.js beside this file and runs
-// `qml -platform offscreen landed.qml`. Which landings are listed, whose
-// each is and each one's drawer are the agents daemon's
-// (modules/agents/src/landed.rs), proven in its crate.
+// copies modules/quickshell/launcher/Landed.js beside this file, with the
+// launcher's words, and runs `qml -platform offscreen landed.qml`. Which
+// landings are listed, whose each is, each one's drawer and the ask that
+// takes a review back are the agents daemon's (modules/agents/src/landed.rs
+// and approval.rs), proven in its crate.
 import QtQuick
 import "Landed.js" as Landed
+import "Beside.js" as Beside
 
 QtObject {
     // A case that throws is one more failure, so qml ends and says it.
@@ -65,5 +67,74 @@ QtObject {
             .map(([drawn, steps]) => Landed.on(drawn, steps)).join(" | ");
         if (onNow !== "a | a | b |  |  | ")
             failures.push(`the landing he's on, by its drawer or its step: "${onNow}"`);
+        approvals(failures, Object.assign({}, landedSaid, { approval: launchersWords() }));
+    }
+
+    // Landed's words as the launcher's vocabulary holds them, so a word a
+    // side needs and the vocabulary doesn't name fails here.
+    function launchersWords() {
+        const things = Beside.json(Qt.resolvedUrl("words.json")).things;
+        return things.find(thing => thing.id === "agents:landed")?.said ?? {};
+    }
+
+    // A review a session approved for him says at its row's side how it
+    // stands once that is other than approved, each in the vocabulary's own
+    // words; its record carries the ask that takes it back, and a refusal
+    // to send that is told in the daemon's words.
+    function approvals(failures, said) {
+        const words = said.approval;
+        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "sessionEnded",
+            "unsent"].filter(word => String(words[word] ?? "") === "");
+        if (needed.length > 0)
+            failures.push(`the vocabulary names each word a review's side says: ${needed} unnamed`);
+        const ask = { ask: "withdraw-review", landing: "s core.nix#7 at" };
+        const taken = { at: 5, taken: true };
+        const stands = [
+            ["approved, and it can be taken back", { approval: { withdraw: ask } }, "11:19"],
+            ["a landing that approved nothing", {}, "11:19"],
+            ["an approval that is no record", { approval: "yes" }, "11:19"],
+            ["taken back", { approval: { withdrawn: taken } }, words.withdrawn],
+            ["taken back, its session ended since",
+                { approval: { withdrawn: taken, ended: true } }, words.withdrawn],
+            ["its session ended", { approval: { ended: true } }, words.sessionEnded],
+            ["refused, then its session ended",
+                { approval: { withdrawn: { at: 5, taken: false, why: "no" }, ended: true } },
+                words.sessionEnded],
+            ["refused in the host's words, a $& among them",
+                { approval: { withdraw: ask, withdrawn: { at: 5, taken: false, why: "$& no" } } },
+                String(words.notWithdrawn).replace("{why}", () => "$& no")],
+            ["refused in no words",
+                { approval: { withdraw: ask, withdrawn: { at: 5, taken: false, why: "" } } },
+                words.notWithdrawnUnsaid],
+            ["his words on it going, whatever it approved",
+                { saying: "replying", approval: { withdrawn: taken } }, "replying"]
+        ];
+        const sides = { day: "", sides: {} };
+        for (const [which, more, wanted] of stands) {
+            const one = Object.assign({ at: "2026-11-07T11:19:00Z" }, more);
+            const side = Landed.sideOf(one, sides, "2026-11-07", said);
+            if (side !== wanted || side === "")
+                failures.push(`a review's side, ${which}: "${side}", not "${wanted}"`);
+        }
+        const asks = [{ approval: { withdraw: ask } }, { approval: { withdraw: "withdraw" } },
+            { approval: { withdraw: {} } }, { approval: { ended: true } }, {}, undefined]
+            .map(one => Landed.withdrawOf(one));
+        if (asks[0] !== ask || asks.slice(1).some(other => other !== null))
+            failures.push(`the ask a record carries, whole or none: ${JSON.stringify(asks)}`);
+        const doings = [[{ approval: { withdraw: ask } }, true],
+            [{ approval: { withdraw: ask } }, false], [{ approval: { withdraw: ask } }, undefined],
+            [{}, true], [{ approval: { ended: true } }, false]]
+            .map(([one, own]) => Landed.withdrawal(one, own, "only at his own Return"));
+        const refused = JSON.stringify({ refused: "only at his own Return" });
+        if (doings[0]?.ask !== ask || JSON.stringify(doings[1]) !== refused
+            || JSON.stringify(doings[2]) !== refused || doings[3] !== null || doings[4] !== null)
+            failures.push(`his Withdraw sends the ask only at his own Return: ${
+                JSON.stringify(doings)}`);
+        const why = "the review on core.nix#7 was taken back already, so $& was sent";
+        const told = [{ steered: { machine: "skiff" } }, { error: { message: why } }, null]
+            .map(answer => Landed.unsentOf(answer, words));
+        const unsent = reason => String(words.unsent).replace("{why}", () => reason);
+        if (told[0] !== "" || told[1] !== unsent(why) || told[2] !== unsent(""))
+            failures.push(`a Withdraw not sent is told why: ${JSON.stringify(told)}`);
     }
 }

@@ -170,6 +170,34 @@ fn a_landings_record_carries_the_ask_only_while_its_approval_can_be_taken_back()
         "while its session lives and it isn't taken back, also once the host refused; \
          never once taken back, nor for a session that has ended"
     );
+    let offers = |more: Value, lives: bool| {
+        let approval = of(&said(&more)).expect("an approval");
+        let offered = offered("s core.nix#7 at", approval, lives);
+        (
+            offered.get("withdraw").is_some(),
+            offered.get("ended").cloned(),
+        )
+    };
+    let refused = json!({"withdrawn": {"at": AT, "how": "the host said no"}});
+    let dismissed = json!({"withdrawn": {"at": AT, "how": "dismissed"}});
+    assert_eq!(
+        [
+            offers(json!({}), true),
+            offers(json!({}), false),
+            offers(refused, false),
+            offers(dismissed.clone(), false),
+            offers(dismissed, true)
+        ],
+        [
+            (true, None),
+            (false, Some(json!(true))),
+            (false, Some(json!(true))),
+            (false, None),
+            (false, None)
+        ],
+        "as served it bears the ask or, its session ended with the review standing, that \
+         it ended, a refusal said before it ended too; one taken back bears neither"
+    );
 }
 
 #[test]
@@ -343,6 +371,47 @@ fn listed(records: &[Value]) -> Vec<&Value> {
 }
 
 #[test]
+fn its_return_opens_the_change_it_approved_where_its_landing_names_no_page() {
+    let one = said(&json!({}));
+    let session = presence(std::slice::from_ref(&one));
+    let (records, _) = landed(
+        std::iter::empty(),
+        &[Session(&session)],
+        &Reading::default(),
+        SOON,
+    );
+    assert_eq!(
+        listed(&records)[0]["url"],
+        json!("https://example.org/core/pull/7"),
+        "the page of the change it approved, its landing naming no page of its own"
+    );
+    let mut paged = said(&json!({"change": "core.nix#7"}));
+    let session = presence(std::slice::from_ref(&paged));
+    let (records, _) = landed(
+        std::iter::empty(),
+        &[Session(&session)],
+        &Reading::default(),
+        SOON,
+    );
+    let unpaged = listed(&records)[0]["url"].clone();
+    paged["url"] = json!("https://example.org/its/own/page");
+    paged["approval"]["change"] = json!("https://example.org/core/pull/7");
+    let session = presence(std::slice::from_ref(&paged));
+    let (records, _) = landed(
+        std::iter::empty(),
+        &[Session(&session)],
+        &Reading::default(),
+        SOON,
+    );
+    assert_eq!(
+        (unpaged, &listed(&records)[0]["url"]),
+        (json!(""), &json!("https://example.org/its/own/page")),
+        "a change named by no page a browser opens gives none, and a landing's own page \
+         stands ahead of its change's"
+    );
+}
+
+#[test]
 fn a_review_approved_for_him_is_listed_with_its_ask_and_never_waits_in_to_try() {
     let mut one = said(&json!({}));
     one["person"] = json!("After the next switch, open Agents.");
@@ -371,11 +440,12 @@ fn a_review_approved_for_him_is_listed_with_its_ask_and_never_waits_in_to_try() 
     assert_eq!(
         (
             listed(&records).len(),
-            listed(&records)[0]["approval"].get("withdraw")
+            listed(&records)[0]["approval"].get("withdraw"),
+            &listed(&records)[0]["approval"]["ended"]
         ),
-        (1, None),
+        (1, None, &json!(true)),
         "one that names no change merged and says nothing to him is listed all the same, \
-         and with its session ended carries no ask, since nothing steers it"
+         and with its session ended carries no ask, since nothing steers it, and says so"
     );
     one["approval"] = Value::Null;
     let session = presence(std::slice::from_ref(&one));
@@ -427,7 +497,7 @@ fn its_drawer_says_its_author_his_words_and_how_taking_it_back_went() {
     let vocabulary = r#"{"things": [
         {"id": "agents:approval-author", "name": "Author"},
         {"id": "agents:approval-withdrawn", "name": "Taken Back"},
-        {"id": "agents:approval-refused", "name": "Not Taken Back"},
+        {"id": "agents:approval-not-withdrawn", "name": "Not Taken Back"},
         {"id": "agents:landed", "said": {"approvedOn": "It went on your words: {words}"}}]}"#;
     let words = Words {
         names: Said::names_under(vocabulary, "agents").expect("the names read"),
