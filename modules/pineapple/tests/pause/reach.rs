@@ -177,7 +177,7 @@ fn a_machine_in_two_realms_says_which_its_stop_never_reached() {
     assert_eq!(
         pause::said("stopping", &both, Some(2)),
         format!(
-            "stopping 2 sessions on here and mac; mac in personal couldn't stop there: \
+            "stopping 2 sessions on here and mac; mac (in personal) couldn't stop there: \
              {NEVER_RAN}, so its agents run on"
         ),
         "Joel is told which of the Mac's realms runs on, not that the whole Mac does"
@@ -223,7 +223,7 @@ fn what_a_far_machine_says_or_calls_itself_reaches_joels_line_plain() {
     assert_eq!(
         pause::said("stopping", &took, Some(1)),
         "stopping 1 session on (not to the letter) 'mac <3>forged'; (not to the \
-         letter) 'far' in (not to the letter) 'work [2K' couldn't stop there: \
+         letter) 'far' (in (not to the letter) 'work [2K') couldn't stop there: \
          nowhere, so its agents run on",
         "nor can a machine's name or realm break the line or turn it around: each \
          is shown plain, in quotes and marked as not shown to the letter, so what \

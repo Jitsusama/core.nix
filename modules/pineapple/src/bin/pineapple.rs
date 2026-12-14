@@ -233,7 +233,7 @@ fn host() -> String {
         .map(|name| name.trim().to_owned())
         .ok()
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "this machine".to_owned())
+        .unwrap_or_else(|| pause::THIS_MACHINE.to_owned())
 }
 
 fn now() -> u64 {

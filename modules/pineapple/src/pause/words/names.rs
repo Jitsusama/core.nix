@@ -4,11 +4,11 @@
 //! of one let go, on the one line told of a stop on everything or
 //! its undo, in the list of stops and in a typed resume. A
 //! stop's own name is under it on the left-out line and on a
-//! give's line that names words to type, and said by [`one_line`]
-//! on the others. A machine of no name stands as empty quotes
-//! under its mark on those two, and is said in words ([`machine`])
-//! on the others. Each line not named here still says a name by
-//! [`one_line`] alone.
+//! give's line that names words to type, and on no other. A
+//! machine of no name stands as empty quotes under its mark on
+//! those two, and is said in words ([`machine`]) on the others.
+//! No other line is under it: each says a name as its own doc
+//! gives, Joel's row among them.
 
 use super::{SAID_MOST, closed, cut, one_line, typed};
 
@@ -22,6 +22,18 @@ pub(in crate::pause) fn machine(name: &str) -> String {
     } else {
         near(name)
     }
+}
+
+/// `said`, where it says a machine of whose name nothing is drawn
+/// ([`machine`]), as `several` such that are said alike: by their
+/// number, since a count after those words would say one machine
+/// and then several named, with what follows them, a realm in its
+/// brackets, as it was. Nothing where `said` names a machine: no
+/// name is said as those words are, one of more than a word
+/// standing in quotes.
+pub(in crate::pause) fn nameless(said: &str, several: usize) -> Option<String> {
+    let after = said.strip_prefix(NAMELESS)?;
+    Some(format!("{several} machines with no usable name{after}"))
 }
 
 /// What a machine of whose name nothing is drawn is said as: words

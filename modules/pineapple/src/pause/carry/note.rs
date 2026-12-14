@@ -637,8 +637,8 @@ mod tests {
                 vec!["holds"]
             ),
             "each machine lacking the stop is let go and named in quotes where its \
-             name is more than a word, and marked where it isn't shown to the \
-             letter, so one calling itself by a realm's brackets reads as no \
+             name is more than one bare word, and marked where it isn't whole, \
+             so one calling itself by a realm's brackets reads as no \
              machine found in that realm, its quotes alone telling it where it \
              is shown to the letter; one of no name is said in words; one \
              holding the stop is kept"

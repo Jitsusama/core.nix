@@ -498,13 +498,13 @@ fn a_machine_let_go_unasked_at_a_resume_is_told_once_in_the_journal() {
     here.unreached = Some(NO_LINKS);
     look_under(&named, &mut looking, &state, 1_000, &mut here);
     resumed(&state, 2_000);
-    let of_room = |lines: Vec<String>| -> Vec<String> {
-        let room = |line: &String| line.starts_with("let ");
-        lines.into_iter().filter(room).collect()
+    let let_go_in = |lines: Vec<String>| -> Vec<String> {
+        let lets = |line: &String| line.starts_with("let ");
+        lines.into_iter().filter(lets).collect()
     };
 
-    let told = of_room(look_under(&named, &mut looking, &state, 3_000, &mut here));
-    let again = of_room(look_under(&named, &mut looking, &state, 4_000, &mut here));
+    let told = let_go_in(look_under(&named, &mut looking, &state, 3_000, &mut here));
+    let again = let_go_in(look_under(&named, &mut looking, &state, 4_000, &mut here));
 
     assert_eq!(
         (told, again),

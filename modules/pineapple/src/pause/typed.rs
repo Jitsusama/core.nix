@@ -19,7 +19,7 @@ use std::path::Path;
 
 use super::reach::Reached;
 use super::told::said_held;
-use super::words::{and, closed, listed, one_line};
+use super::words::{and, closed, listed, nameless, one_line};
 use super::{Took, carry, file_of, undoing};
 use crate::resume;
 
@@ -114,7 +114,7 @@ const RESUME_OWED: &str = "the resume of a stop resumed here";
 /// no longer, which the daemon ends there ([`carry::end_owed`]).
 const END_OWED: &str = "the end of a stop kept here no longer";
 
-/// The most machines a line of the list names as still owed
+/// The most names a line of the list says of machines still owed
 /// something before it only counts the rest: a line Joel reads at
 /// each listing, which machines gone for good would otherwise fill.
 /// The list says where the notes that name the rest are kept; a
@@ -128,7 +128,8 @@ const OWED_MOST: usize = 8;
 /// it may be. A machine several stops' notes name is one, named
 /// once. Machines apart by name or by realm that are said alike,
 /// as only those not shown to the letter or of no name are, are
-/// named once with how many are named so, so the line counts
+/// named once with how many are named so, those of no name by
+/// their number, so the line counts
 /// each one owed and never tells two as one. Past `most` names
 /// the rest are counted, each of them.
 fn still_owed(machines: &[Reached], what: &str, most: usize) -> Option<String> {
@@ -152,7 +153,9 @@ fn still_owed(machines: &[Reached], what: &str, most: usize) -> Option<String> {
         .iter()
         .map(|(name, places)| match places.len() {
             1 => name.clone(),
-            several => format!("{name} ({several} named so)"),
+            several => {
+                nameless(name, several).unwrap_or_else(|| format!("{name} ({several} named so)"))
+            }
         })
         .collect();
     let said = match of(rest) {
@@ -286,7 +289,7 @@ fn left_paused(what: &str) -> String {
 /// unread: such stops may between them name every agent, so those
 /// that carry on beside them are said as any other agents. What a
 /// stop names came from whoever said it, so each id and each thing
-/// left is made plain, as the machines [`said`](super::said) names are. An id is
+/// left is made plain, as the stops [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
 /// plain, each machine's name in it already said as the rule for

@@ -223,12 +223,12 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
         (
             vec![format!("room and {not} 'room' are {owed}{}", under(&state))],
             vec![format!(
-                "a machine with no usable name (4 named so), {not} {cut}, {fits}, {not} \
+                "4 machines with no usable name, {not} {cut}, {fits}, {not} \
                  {far}, {far}, room and {not} 'room' (2 named so) are {owed}{}",
                 under(&state)
             )],
             vec![format!(
-                "a machine with no usable name (4 named so), {not} {cut}, {fits}, {not} \
+                "4 machines with no usable name, {not} {cut}, {fits}, {not} \
                  {far}, {far}, m0, m1, m2 and 10 more are {owed}{}",
                 under(&state)
             )]
@@ -242,9 +242,10 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
          it can't pass for the line's own words, and one shown other than as it \
          is, cut, closed or without what is never drawn, is marked, so it reads as \
          no machine whose name is what is shown; those said alike, a run of blanks \
-         apart, a character never drawn or nothing drawn of any, are named once \
-         with how many are named so; past eight names the rest are counted, each \
-         of them, the two named alike as two"
+         apart or a character never drawn, are named once with how many are \
+         named so, and those of nothing drawn by their number, as machines \
+         with no usable name; past eight names the rest are counted, each of \
+         them, the two named alike as two"
     );
     let _ = fs::remove_dir_all(&state);
 }

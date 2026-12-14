@@ -14,8 +14,8 @@ use super::look::BROKE;
 /// machine had answered, that a resume undoes it, and `why`: the
 /// realm it was asked in, in brackets after the machine's name,
 /// each said as a give's line that names no words to type says it
-/// (`Reached::said`), closed, in quotes where it is more than a
-/// word and marked where it isn't shown to the letter, so a
+/// (`Reached::said`), closed, in quotes where it is more than one
+/// bare word and marked where it isn't whole (`words/names.rs`), so a
 /// machine reads here as on a give's lines, and, ahead of
 /// the machine's own words of how it failed, that it answered that
 /// it holds the stop or that the ask `failed`. An ask fares one way

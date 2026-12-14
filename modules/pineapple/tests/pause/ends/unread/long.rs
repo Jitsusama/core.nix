@@ -197,9 +197,14 @@ fn the_first_machine_owed_gives_way_where_it_has_no_room_and_every_one_is_counte
         ids.iter().map(one).collect()
     };
     let owed = |machine: &str, ids: &[String]| named(&past, machine, ids);
-    // A name and a realm of quotes alone, each said in four characters.
-    let quotes = "'".repeat(pause::SAID_MOST);
     let (ours, theirs) = (ids("a"), ids("b"));
+    // A name and a realm of quotes alone, or of backslashes, each
+    // said in four characters.
+    let wide = |of: &str| {
+        let all = of.repeat(pause::SAID_MOST);
+        let took = [named(&all, "1", &ours), named(&all, "2", &ours)].concat();
+        said(2 * pause::LINE_MOST, &took)
+    };
     let first = format!(
         "{} (in {}, for {} and 36 more)",
         cut(&format!("{past}1")),
@@ -214,10 +219,7 @@ fn the_first_machine_owed_gives_way_where_it_has_no_room_and_every_one_is_counte
         2 * pause::LINE_MOST,
         &[owed("1", &ours), owed("2", &theirs)].concat(),
     );
-    let wide = said(
-        2 * pause::LINE_MOST,
-        &[named(&quotes, "1", &ours), named(&quotes, "2", &ours)].concat(),
-    );
+    let wide = ["'", "\\"].map(wide);
     assert!(
         same.chars().count() <= pause::LINE_MOST
             && same.ends_with(&format!("; {first} and 1 more machine {HOLDS_ON}"))
@@ -226,27 +228,30 @@ fn the_first_machine_owed_gives_way_where_it_has_no_room_and_every_one_is_counte
                 "; 2 machines (for {} and 77 more) {HOLDS_ON}",
                 ours[..5].join(", ")
             ))
-            && wide.chars().count() <= pause::LINE_MOST
-            && wide.ends_with(&format!(
-                "; 2 machines (for {} and 36 more) {HOLDS_ON}",
-                ours[..5].join(", ")
-            )),
+            && wide
+                .iter()
+                .all(|wide| wide.chars().count() <= pause::LINE_MOST
+                    && wide.ends_with(&format!(
+                        "; 2 machines (for {} and 36 more) {HOLDS_ON}",
+                        ours[..5].join(", ")
+                    ))),
         "half a line has room for the first machine owed a record however long its \
          name, its realm and its stops' ids, beside a bare count of the rest, who \
          are owed the same stops; where the rest are owed other stops that fill \
          what a line names of them it gives way, and so it does where its own \
-         name and realm are of quotes, each said in four characters, and then \
+         name and realm are of quotes or of backslashes, each said in four \
+         characters, and then \
          every machine is counted with the stops named as far as a line names \
-         them, which half a line always has room for: {} {} {}",
+         them, which half a line always has room for: {} {} {:?}",
         same.chars().count(),
         other.chars().count(),
-        wide.chars().count()
+        wide.each_ref().map(|wide| wide.chars().count())
     );
 }
 
 #[test]
 fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_however_many() {
-    let forty = |of: &str| format!("{of}{}", "s".repeat(40 - of.len()));
+    let forty = |of: &str| format!("{of}{}", "s".repeat(40 - of.chars().count()));
     let ids =
         |of: &str| -> Vec<String> { (1000..2100).map(|at| forty(&format!("{of}{at}"))).collect() };
     let owed = |machine: &str, ids: &[String]| -> Vec<Took> {
@@ -257,14 +262,18 @@ fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_howeve
         ids.iter().map(one).collect()
     };
     let (ours, theirs, others) = (ids("a"), ids("b"), ids("c"));
-    let mut took = [owed("1", &ours), owed("2", &theirs)].concat();
-    for (machine, other) in others.iter().enumerate().take(999) {
-        took.extend(owed(
-            &(machine + 3).to_string(),
-            std::slice::from_ref(other),
-        ));
-    }
-    let line = said(2 * pause::LINE_MOST, &took);
+    // The line where the first machine owed is called by `first`.
+    let lined = |first: &str| {
+        let mut took = [owed(first, &ours), owed("2", &theirs)].concat();
+        for (machine, other) in others.iter().enumerate().take(999) {
+            took.extend(owed(
+                &(machine + 3).to_string(),
+                std::slice::from_ref(other),
+            ));
+        }
+        said(2 * pause::LINE_MOST, &took)
+    };
+    let (line, marked) = (lined("1"), lined("\u{e9}"));
     assert!(
         line.chars().count() == pause::LINE_MOST - 16
             && line.ends_with(&format!(
@@ -274,13 +283,21 @@ fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_howeve
                 forty("realm"),
                 ours[..40].join(", "),
                 theirs[..40].join(", ")
+            ))
+            && marked.chars().count() <= pause::LINE_MOST
+            && marked.ends_with(&format!(
+                "; 1001 machines (for {} and 3159 more) {HOLDS_ON}",
+                ours[..40].join(", ")
             )),
         "a first machine whose name, realm and stops' ids are forty characters each \
          keeps its name on a line long before it, where no second machine fits \
          beside it and a thousand are counted with stops only they are owed, though \
          it and they are owed more stops than a line names and each count runs to \
-         four figures; 16 characters are left of what the line may hold: {}",
-        line.chars().count()
+         four figures; 16 characters are left of what the line may hold, which \
+         a mark on that name passes, so a first machine of forty characters \
+         with a letter from outside ASCII is counted with the rest: {} {}",
+        line.chars().count(),
+        marked.chars().count()
     );
 }
 
