@@ -446,8 +446,9 @@ for an arrival that machine is asked whether it would let,
 they stand there, `{"StartsOf": act}` for the starts agents ask of
 that machine, to stop, resume or list,
 `{"Entries": {"session", "after"?, "follow"?, "last"?, "before"?,
-"lean"?}}` for a session's
-entries that machine is asked to say, or `"Update"`, and the
+"lean"?, "asker"?}}` for a session's
+entries that machine is asked to say, `asker` the id of the session
+that asks them where one does, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -593,7 +594,15 @@ ask of a room's starts`.
 A link says `entries` as it connects too, since one older can't
 read an `Entries`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a session's
-entries`. Such an ask's `reply` is the link's own, as a run's is:
+entries`. A link says `entries_as` as it connects where it hands on
+which session asks them, since one older reads the line passing
+over its `asker` and its end asks the entries as the person's own;
+to one that doesn't the node answers an ask that names one itself
+as `<machine>'s link is too old to carry entries asked as a
+session; it carries them once this machine's way in starts a newer
+build and that machine dials again; until then ask the quest of
+the session they are of`.
+Such an ask's `reply` is the link's own, as a run's is:
 `{"Ok": {"Entering": {"machine"}}}`, or an `Err` saying why the
 other end is asked none, as where it is too old to be asked one or
 the link drops first. The link writes

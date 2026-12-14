@@ -45,7 +45,7 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
-   "watched"}}`,
+   "watched", "entries_as"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -185,6 +185,12 @@ The lines are:
    (`Watched`, in 4 below) and tells each with its `footer` while it
    is named; an end older than it skips the frame, as one it can't
    read, so none is sent it.
+   `entries_as` says it reads which session asks a session's entries
+   (the `asker` of `Entries`, below) and hands such an ask to its
+   node as that session's (`EntriesAs`, The Socket); an end older
+   than it passes over the key, and its node answers the ask as the
+   person's own, so no ask that names one is sent to an end that
+   doesn't say it.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3421,10 +3427,13 @@ The lines are:
     where it said `starts_of` as it connected. The answer is waited
     on as a steer's is, thirty seconds, and never asked again by the
     link: whatever asked sees how it ended, and asks again.
-33. `{"Entries": {"ask", "asked"}}`: say the entries of a session's
-    log on the other end's machine, as an `"Entries"` request says
-    them: `asked` is its `session`, `after` and `follow`, and a
-    page's `last`, `before` and `lean`. The other end
+33. `{"Entries": {"ask", "asked", "asker"}}`: say the entries of a
+    session's log on the other end's machine, as an `"Entries"`
+    request says them: `asked` is its `session`, `after` and
+    `follow`, and a page's `last`, `before` and `lean`. `asker` is
+    the id of the session that asks them, said only where the
+    asking end's node handed it one, and left out where the person
+    asks or a node for itself. The other end
     answers `{"Entered": {"ask", "entered"}}` a line for each
     `Entered` its node's reader says, how they ended last. It hands
     the ask to its own node's socket as `EntriesFor` (The Socket,
@@ -3432,17 +3441,30 @@ The lines are:
     saying that machine as `from`, `proven`, and `made` only where
     its record of the machine that made it names that machine and a
     hand pinned the key, as a run is said `made` (frame 15); its
-    node judges whom it answers. Four kinds of ask are answered a
+    node judges whom it answers. An ask that names an `asker` it
+    hands on as `EntriesAs` (The Socket, below), which says the
+    same three and the `asker`, and never as `EntriesFor`: read
+    without its asker, a session's ask would be answered as the
+    person's own. Five kinds of ask are answered a
     `Failed` in the answering end's own words with its node asked
     nothing, by the first of these that holds: an end weighed as a
-    worker, `HERE says no session's entries for a worker`; one
-    yet to say what it declares, where the answering end's machine
+    worker whose ask names no `asker`, `HERE says no session's
+    entries for a worker`; one
+    yet to say what it declares whose ask names none, where the
+    answering end's machine
     declares itself a worker that end didn't make, `HERE says no
     session's entries for OTHER until it says what it declares`;
     an end no key proved, `HERE says a session's entries only when
-    asked over a link its key proved, which this one isn't`; and
+    asked over a link its key proved, which this one isn't`;
     any where the answering end was given no socket of its node,
-    `HERE says no session's entries over this link`. Its log says
+    `HERE says no session's entries over this link`; and an
+    `asker` that is no id a session is said by, a `null` among
+    them, ``HERE reads no session in who asks: an id is 1 to 64
+    lowercase letters, digits and `-` ``. An `asker` that is
+    neither words nor `null` is a body this end can't read, and
+    ends the link as any is. A worker's ask that names an `asker` is
+    handed on as any end's is, since its node is the one that
+    judges a session. Its log says
     `OTHER asked HERE for a session's entries, refused: WHY`, where
     the reason isn't the one it last said. What its node refuses
     is a `Failed` that names its machine first, as `osprey refused
@@ -3483,7 +3505,15 @@ The lines are:
     a number it gives no other ask while the link stands, and only
     to an end whose hello says `entries`: one that doesn't is sent
     nothing, and the node is told
-    `OTHER's mycelium is too old to say a session's entries`. It
+    `OTHER's mycelium is too old to say a session's entries`. An
+    ask that names an `asker` is sent only to an end whose hello
+    says `entries_as` too, and bears the key only there: one that
+    doesn't is sent nothing, and the node is told `OTHER's mycelium
+    is too old to say a session's entries to the session that
+    asks: no ask of a cell's lifts that, and that isn't the
+    person's to do by hand: tell your orchestrator, as a finding,
+    naming OTHER; until then ask the quest of the session they are
+    of`. It
     hands its node each `Entered` as it comes, says `Taken` as it
     hands on each but the last, and says `Unentries` once its node
     lets go of an answer that hasn't ended; an `Entered` under a
