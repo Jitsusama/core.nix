@@ -504,6 +504,11 @@
       "name": "Item"
     },
     {
+      "id": "agents:journey",
+      "in": "agents",
+      "name": "Journey"
+    },
+    {
       "id": "agents:works",
       "in": "agents",
       "name": "Working On",
@@ -710,6 +715,14 @@
       "term": "Machine/wake",
       "verb": "wake",
       "glyph": "resume"
+    },
+    {
+      "id": "verb:agent:park",
+      "command": "park",
+      "in": "agents",
+      "name": "Park",
+      "verb": "park",
+      "glyph": "suspend"
     },
     {
       "id": "verb:agent:stop",

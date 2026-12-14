@@ -542,7 +542,11 @@ On a cell's page as the daemon makes it today:
   the number ("none" where the item has none). No record the daemon
   hears says how many items a plan has, how many are done or its stage:
   that is read through the Quest door (`quest/<id>`), where the
-  launcher's Quests place says it.
+  launcher's Quests place says it. Where its record says what it last
+  chose, the newest line of its quest's Journey, Plan has a drawer,
+  `drawer:cell:<ADDRESS>:plan`, titled Plan, its one fact Journey with
+  that line whole, and Peek is Plan's first act; a record that says
+  none has no such drawer and no Peek.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
   `started_by` names, the book of its machine's node; else who the record's

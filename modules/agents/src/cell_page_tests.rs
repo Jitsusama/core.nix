@@ -8,7 +8,8 @@ use crate::contract;
 
 #[test]
 fn a_cells_page_is_made_as_the_contract_writes_it() {
-    contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
+    let drawers = ["drawer:cell:TIDE01", "drawer:cell:TIDE01:plan"];
+    contract::holds("cell/TIDE01", &drawers);
 }
 
 #[test]
@@ -490,6 +491,42 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
         row["side"][1],
         json!({"said": "reading", "keep": 3}),
         "its row says the stage ahead of how it stands, so what he said is seen to have landed"
+    );
+}
+
+#[test]
+fn what_a_cell_last_chose_is_peeked_at_from_its_plan() {
+    const DRAWN: &str = "drawer:cell:TIDE01:plan";
+    let page = contract::made("cell/TIDE01", &[DRAWN]);
+    let plan = &page["row:cell/TIDE01:plan"]["row"];
+    assert_eq!(
+        (&plan["drawer"], &plan["acts"][0]),
+        (
+            &json!(DRAWN),
+            &json!({"key": "verb:details", "step": "drawer"})
+        ),
+        "Plan's row names its drawer and is peeked at first"
+    );
+    assert_eq!(
+        page[DRAWN]["drawer"],
+        json!({"title": "Plan", "facts": [{"name": "Journey", "words": true,
+            "said": "Take the tide gauge's readings over the almanac's"}]}),
+        "which says the newest line of its quest's Journey"
+    );
+    let unsaid = contract::inputs_but(|realm| {
+        let doing = &mut realm["session"]["s-tide01"]["presence"]["doing"];
+        doing
+            .as_object_mut()
+            .expect("it says what it does")
+            .remove("chose");
+    });
+    let page = contract::made_of(&unsaid, "cell/TIDE01", &[DRAWN]);
+    let plan = &page["row:cell/TIDE01:plan"]["row"];
+    assert!(
+        !page.contains_key(DRAWN)
+            && plan.get("drawer").is_none()
+            && plan["acts"][0]["key"] == "verb:copy",
+        "a record that says no choice has no drawer to peek at: {plan}"
     );
 }
 
