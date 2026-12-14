@@ -5,26 +5,32 @@
 use serde::{Deserialize, Serialize};
 
 use super::typed::SaidTyped;
-use super::{Keys, Maker, OrNone, Start, Typed, is_a_hash, once, text};
+use super::{Keys, Maker, OrNone, Typed, is_a_hash, once, text};
 
-/// Who asked a [`Start`], as the node that counted it at its own socket
-/// read its asker there: `{"by": "person" | {"cell": ADDRESS}, "at":
-/// MILLISECONDS, "words": HASH}`. `by` is the person, or the cell whose
-/// session claims the asking process; `at` is when that node counted
-/// it; `words` is the SHA-256, in 64 lowercase hex digits, of the words
-/// and the link its seed carried as that node received it
-/// ([`crate::sprout::seed_hash`]), so a session told who asked can tell
-/// whether the seed it was handed is the one that was asked. Where a
-/// cell's session asked it as a sprout through its worker socket, it
-/// says beside them how that session's hold stood ([`Asker`]).
+/// Who asked a [`super::Start`], as the node that counted it at its
+/// own socket read its asker there: `{"by": "person" | {"cell":
+/// ADDRESS}, "at": MILLISECONDS, "words": HASH}`. `by` is the person,
+/// or the cell whose session claims the asking process; `at` is when
+/// that node counted it; `words` is the SHA-256, in 64 lowercase hex
+/// digits, of the words and the link its seed carried as that node
+/// received it ([`crate::sprout::seed_hash`]), so a session told who
+/// asked can tell whether the seed it was handed is the one that was
+/// asked. `words` is left out where the start's command handed its
+/// session no seed, which is said only of a cell's start whose asker
+/// said the person is behind it; it is never said empty. Where a
+/// cell's session asked it as a sprout, or as such a start at the
+/// node's own socket, it says beside them how that session's hold
+/// stood ([`Asker`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.
     pub by: Maker,
     /// When that node counted it, in milliseconds since the epoch.
     pub at: i64,
-    /// The hash of its seed's words and link.
-    pub words: String,
+    /// The hash of its seed's words and link, where its command
+    /// handed its session a seed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
     /// How the asking session's hold stood as that node counted it,
     /// written among the words above, where that node read it.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -81,10 +87,11 @@ impl Asker {
 impl Asked {
     /// It where it could be so: asked by a cell whose address could be
     /// one or by the person ([`Maker::fit`]), at no time before the
-    /// epoch, of words hashed to 64 lowercase hex digits.
+    /// epoch, of words hashed to 64 lowercase hex digits where it
+    /// says any, and of none only where its asker said the person is
+    /// behind it.
     #[must_use]
     pub fn fit(self) -> Option<Self> {
-        let hashed = is_a_hash(&self.words);
         let Self {
             by,
             at,
@@ -95,6 +102,10 @@ impl Asked {
         // How a hold stood is said only of a cell's ask.
         let asker = asker.filter(|_| matches!(by, Maker::Cell(_)));
         let asker = asker.and_then(|asker| asker.fit()).map(Box::new);
+        let hashed = match &words {
+            Some(words) => is_a_hash(words),
+            None => asker.as_ref().is_some_and(|asker| asker.behind),
+        };
         (hashed && at >= 0).then_some(Self {
             by,
             at,
@@ -135,9 +146,9 @@ impl<'de> Deserialize<'de> for SaidBy {
 }
 
 /// What is said of who asked a start ([`Asked::or_none`]): one where
-/// `by`, `at` and `words` are each said once, as who asks, a whole
-/// number and text, and with them how the asker's hold stood where
-/// `joined` is said once, as a count.
+/// `by` and `at` are each said once, as who asks and a whole number,
+/// and `words` once, as text, or not at all; and with them how the
+/// asker's hold stood where `joined` is said once, as a count.
 #[derive(Default)]
 struct AskedSaid {
     by: Vec<Option<Maker>>,
@@ -194,11 +205,52 @@ impl Keys for AskedSaid {
                 behind: once(self.behind).unwrap_or(false),
             }))
         };
+        // The seed's hash may go unsaid, and costs the whole where
+        // it is said twice or as no text.
+        let words = if self.words.is_empty() {
+            None
+        } else {
+            Some(once(self.words)?)
+        };
         Some(Asked {
             by: once(self.by)?,
             at: once(self.at)?,
-            words: once(self.words)?,
+            words,
             asker: asker(),
         })
+    }
+}
+
+/// What a [`super::Start`] says of who is behind the session that
+/// asks it (`behind`): on the wire `true` where it says the person
+/// is, and left out where it says nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Behind {
+    /// Nothing is said, so nobody is known to be behind the asker.
+    #[default]
+    Nobody,
+    /// The person is, by the asking session's own word.
+    Person,
+}
+
+impl Behind {
+    /// Whether it says nothing, so is left off the wire and has no
+    /// hold read for it.
+    #[must_use]
+    pub fn nobody(&self) -> bool {
+        *self == Self::Nobody
+    }
+}
+
+impl From<bool> for Behind {
+    fn from(person: bool) -> Self {
+        if person { Self::Person } else { Self::Nobody }
+    }
+}
+
+impl From<Behind> for bool {
+    fn from(behind: Behind) -> Self {
+        !behind.nobody()
     }
 }

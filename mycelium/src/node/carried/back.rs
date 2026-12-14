@@ -402,6 +402,7 @@ impl<S: Store> Shared<S> {
             asked: None,
             starter: None,
             unattended: crate::wire::Unattended::Unsaid,
+            behind: false.into(),
         }
     }
 

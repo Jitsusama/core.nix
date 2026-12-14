@@ -176,6 +176,7 @@ mod spares;
 mod sprouted;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
+mod start_behind;
 mod start_unread;
 use start_unread::start_taken;
 mod start_refused;
@@ -21031,6 +21032,7 @@ impl<S: Store> Shared<S> {
             asked: None,
             starter: None,
             unattended: self.runs_unattended(source).into(),
+            behind: false.into(),
         };
         Ok((start, resumes))
     }
@@ -26110,7 +26112,7 @@ async fn say_answer<S: Store>(
 /// carry it vouched for.
 async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>) -> Answer {
     match request {
-        Ok(Request::Start(asked)) => shared.start(asked).await.into(),
+        Ok(Request::Start(asked)) => shared.start_said_behind(asked).await.into(),
         Ok(Request::Takes(asked)) => shared.would_take(&asked).await.into(),
         Ok(Request::Relayed {
             from,
@@ -28306,6 +28308,7 @@ mod tests {
     /// (`..bare_start()`), so a word a start gains is said here once.
     fn bare_start() -> Start {
         Start {
+            behind: false.into(),
             work: work(Vec::new()),
             folder: None,
             strict: false,

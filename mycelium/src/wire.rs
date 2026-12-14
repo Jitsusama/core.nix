@@ -27,7 +27,7 @@ pub use acts::{Act, Acting};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
-pub use asked::{Asked, Asker};
+pub use asked::{Asked, Asker, Behind};
 mod hypha;
 pub use hypha::{AskedBy, Hypha};
 mod joined;
@@ -1102,6 +1102,19 @@ pub struct Start {
     /// `unattended`, and is refused of any other.
     #[serde(default, skip_serializing_if = "Unattended::unsaid")]
     pub unattended: Unattended,
+    /// Asked of a node at its own socket by a cell's session: that
+    /// the person is behind that session, its word alone. That node
+    /// takes the word off the start and keeps it in what it says
+    /// asked the start ([`Asked`]), beside how the asking hold stood
+    /// as it read it, only where the process that asks is the very
+    /// one that session's presence names its owner. Said on any
+    /// other road it is nobody's word and nothing reads it. Left
+    /// out where false. A node from before it passes over the
+    /// word, and the start begins as one that said nothing of who
+    /// is behind it. A word of any shape but a boolean is no start
+    /// at all.
+    #[serde(default, skip_serializing_if = "Behind::nobody")]
+    pub behind: Behind,
 }
 
 /// Whether `said` is a SHA-256 as these words write one: 64 lowercase
