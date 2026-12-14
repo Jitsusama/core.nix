@@ -220,13 +220,15 @@ the service to look at, and eero's devices stay as last read.
   sweeps an hour, the hourly one among them; a doubling sweep that
   finds apps starts the hour over, as does a list of apps it owned to
   coming back empty, but not asks a sweep left to make again answered
-  later. A failed look at a TV keeping apps as its own, or asks a
-  sweep left to make again, counts toward the hour, so one that says
-  nothing of those few is swept whole within it; at a TV owning to
-  none and holding none it isn't counted, since that count is when
-  it's next swept, so one whose sweeps keep failing is swept each
-  minute until one answers, at most a second or two of asks, as a TV
-  never looked at is. Each look between asks
+  later; a doubling sweep of one holding asks to make again asks those
+  first, so a TV still slow carries the cut-short sweep on. A failed
+  look at a TV keeping apps as its own, or asks a sweep left to make
+  again, counts toward the hour, so one that says nothing of those few
+  is swept whole within it; a failed look at a doubling sweep of one
+  owning to none isn't counted, since that count is when it's next
+  swept, so one whose sweeps keep failing is swept each minute until
+  one answers, at most a second or two of asks, as a TV never looked
+  at is. Each look between asks
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
@@ -270,7 +272,8 @@ the service to look at, and eero's devices stay as last read.
   machine as away (at its start, the record a daemon before it left,
   as far as its sources carry an outage: five minutes, past a restart
   after a failed round), or while two rounds running have heard
-  neither the modem nor the switch, or none has in the last three
+  neither the modem nor a new report from the switch, or none has in
+  the last three
   minutes by the wall clock, as at a boot away before any record says
   so or a lid closed at home opened elsewhere, such a page is refused
   whether the TV was heard as itself or not, said as met away, so a
@@ -291,9 +294,10 @@ the service to look at, and eero's devices stay as last read.
   hearing neither, or a first round after a wake, or after a start
   whose record heard neither in the last three minutes, that misses
   the modem. A move to another network with the lid open is met as
-  home for that one round, as the report the switch's reader wrote
-  before it is a miss once taken; a reader slower than two rounds
-  while the modem is down costs a round met away. Away is judged by
+  home for two rounds at most: a report the switch's reader wrote
+  after the last round at home is heard once, and the round after it
+  is a hiccup; a reader slower than two rounds while the modem is down
+  costs a round met away, said as no new report heard. Away is judged by
   the modem and the switch,
   so a network elsewhere that answers JSON at the modem's address
   reads as home. A record dated ahead of the clock says nothing at the
