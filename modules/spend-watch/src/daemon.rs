@@ -706,7 +706,8 @@ pub fn pass(
     let said = heard(&findings, watched.as_deref());
     let mut shown = status::status(&picture, &said);
     shown.tokens = tokens;
-    let collection = crate::collection::collection(&picture, &findings, config);
+    let mut collection = crate::collection::collection(&picture, &findings, config);
+    collection.rent = crate::rent_kept::pass(history, config.rent.as_ref(), &picture.zone, now);
     steps.ended("status");
     writer.write(&config.runtime()?, &shown, &collection, Some(&standing))?;
     hub.publish(&collection, Some(&standing));
@@ -2190,41 +2191,6 @@ mod tests {
         }
     }
 
-    // The time left shrinks as the wait goes by and stops at nothing, so a
-    // pass falls due once its whole wait has gone by, and stays due however
-    // late the loop comes to ask.
-    #[test]
-    fn a_pass_falls_due_as_its_wait_runs_out() {
-        let took = Duration::from_secs(16);
-        assert_eq!(
-            until_pass(true, took, Duration::from_secs(60)),
-            Duration::from_secs(4),
-            "the wait left didn't count down"
-        );
-        assert!(
-            until_pass(true, took, Duration::from_secs(64)).is_zero(),
-            "a pass wasn't due when its wait ran out"
-        );
-        assert!(
-            until_pass(true, took, Duration::from_mins(15)).is_zero(),
-            "a pass long overdue wasn't due"
-        );
-    }
-
-    // Five seconds first, as the contract says, doubling while a feed
-    // keeps stopping quickly, and five again after one that ran a while.
-    #[test]
-    fn a_feed_that_keeps_failing_waits_longer_each_time() {
-        let quick = Duration::from_secs(1);
-        let first = backoff(None, quick);
-        assert_eq!(first, Duration::from_secs(5));
-        let second = backoff(Some(first), quick);
-        assert_eq!(second, Duration::from_secs(10));
-        let most = Duration::from_secs(300);
-        assert_eq!(backoff(Some(most), quick), most);
-        assert_eq!(backoff(Some(second), Duration::from_secs(600)), first);
-    }
-
     // A watch starting while a reader holds the history's lock, as one
     // bringing it to a newer shape does, takes it once the reader lets go,
     // where it used to end at once and be restarted into the same lock.
@@ -2554,3 +2520,11 @@ mod tests {
 #[cfg(test)]
 #[path = "daemon_first_pass_tests.rs"]
 mod first_pass_tests;
+
+#[cfg(test)]
+#[path = "daemon_waits_tests.rs"]
+mod waits_tests;
+
+#[cfg(test)]
+#[path = "daemon_rent_tests.rs"]
+mod rent_tests;
