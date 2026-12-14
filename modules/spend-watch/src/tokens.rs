@@ -48,7 +48,7 @@ pub enum Level {
 
 impl Level {
     /// The time left under which a level holds, in seconds.
-    fn under(self) -> f64 {
+    pub(crate) fn under(self) -> f64 {
         match self {
             Level::Out => 0.0,
             Level::Minutes => 15.0 * 60.0,
@@ -784,14 +784,14 @@ mod tests {
     use super::*;
 
     // A reading on Sat 31 Oct 2026 at 05:02:34 in Toronto, and two minutes on.
-    const AT: f64 = 1_793_437_354.0;
+    pub(super) const AT: f64 = 1_793_437_354.0;
     const NOW: f64 = AT + 120.0;
 
-    fn toronto() -> Zone {
+    pub(super) fn toronto() -> Zone {
         Zone::named("America/Toronto").expect("a zone")
     }
 
-    fn cap(spent: f64, at: f64, state: &str) -> Cap {
+    pub(super) fn cap(spent: f64, at: f64, state: &str) -> Cap {
         Cap {
             feed: "proxy".into(),
             budget: String::new(),
@@ -812,7 +812,7 @@ mod tests {
         }
     }
 
-    fn inputs(spent: f64, rate: f64, rolled: f64) -> Inputs {
+    pub(super) fn inputs(spent: f64, rate: f64, rolled: f64) -> Inputs {
         Inputs {
             cap: cap(spent, AT, "ok"),
             rate,
@@ -1018,65 +1018,6 @@ mod tests {
             Some(Level::Unread),
             "a count at three quarters of its cap wasn't said as not read"
         );
-    }
-
-    /// The cap's row under Budgets, or another cap's, standing at `spent`.
-    fn row(name: &str, spent: f64) -> crate::picture::CapView {
-        crate::picture::CapView {
-            cap: Cap {
-                name: name.into(),
-                ..cap(0.0, AT, "ok")
-            },
-            budget: String::new(),
-            owner: String::new(),
-            spent,
-            used: None,
-            clock: None,
-            ends_at: None,
-            resets: None,
-        }
-    }
-
-    // The count takes the feed's whole bill, so where the cap counts less
-    // than its budget is billed and a week rolls out, it falls further
-    // than the cap's row under Budgets: 65% beside a row at 77.5%.
-    #[test]
-    fn a_stale_count_stands_no_lower_than_its_row_under_budgets() {
-        let days = AT + 5.0 * 24.0 * HOUR;
-        let stood = |rows: &[crate::picture::CapView]| {
-            let mut given = Inputs {
-                stands: 9_750.0,
-                ..inputs(13_500.0, 30.0, 0.0)
-            };
-            given.at_least(rows);
-            let level = outlook(&given, None, &toronto(), days).map(|tokens| tokens.level);
-            (given.stands, level)
-        };
-        let (stands, level) = stood(&[row("premium", 14_000.0), row("weekly", 11_625.0)]);
-        assert!(
-            (stands - 11_625.0).abs() < 1e-9,
-            "beside its row at 11625, the count stands at {stands}"
-        );
-        assert_eq!(
-            level,
-            Some(Level::Unread),
-            "a cap its own row puts at 77.5% wasn't said as not read"
-        );
-        for (what, rows) in [
-            ("a row under it", vec![row("weekly", 2_000.0)]),
-            ("another cap's row over it", vec![row("premium", 14_000.0)]),
-            ("no row", Vec::new()),
-        ] {
-            let (stands, level) = stood(&rows);
-            assert!(
-                (stands - 9_750.0).abs() < 1e-9,
-                "beside {what}, the count stands at {stands}, not 9750"
-            );
-            assert_eq!(
-                level, None,
-                "beside {what}, a count at 65% was said as not read"
-            );
-        }
     }
 
     /// The columns a cap's reading had before budgets.
@@ -1343,3 +1284,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "tokens_rows_tests.rs"]
+mod rows_tests;
