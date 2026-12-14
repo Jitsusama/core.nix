@@ -3,7 +3,7 @@
 //! round, so removing it learns the switch anew without a restart, and a
 //! keep that failed made again before the file is read.
 
-use super::tests::{ANOTHER, MAC, PASSWORD, round, switch_on_loopback};
+use super::tests::{ANOTHER, MAC, PASSWORD, round, signed_in_by_now, switch_on_loopback};
 use super::*;
 
 /// Where a test's switch is said to be, in what's journalled.
@@ -49,11 +49,15 @@ fn a_kept_file_removed_learns_the_switch_anew_without_a_restart() {
     fs::write(&file, format!("{MAC}\n")).expect("the kept file");
     let mut keeping = kept_at(&file);
     let start = keeping.told(ADDRESS);
+    let path = file.display().to_string();
     assert!(
         start.as_deref().is_some_and(|said| {
-            said.contains(MAC) && said.contains("removing that file learns it anew")
+            said.contains(MAC)
+                && said.contains(&path)
+                && said.contains("removing that file at home learns it anew")
+                && said.contains("removing it elsewhere sends its password")
         }),
-        "the start doesn't say which box is kept and the way out: {start:?}"
+        "the start doesn't say which box is kept, where, and the way out: {start:?}"
     );
     assert_eq!(
         keeping.reread(ADDRESS),
@@ -194,10 +198,9 @@ fn the_table_is_asked_only_once_a_sign_in_has_connected() {
         matches!(&sent, Sent::Withheld(why) if why == "not the switch"),
         "a sign-in the table withheld went"
     );
-    let posted = heard
-        .lock()
-        .expect("the log")
-        .iter()
-        .any(|request| request.contains("POST"));
-    assert!(!posted, "the password went once the table withheld it");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "the password went once the table withheld it"
+    );
 }
