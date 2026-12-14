@@ -63,7 +63,7 @@ fn said_of(answer: &Value) -> Result<&str, &str> {
 async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_given_a_session_alone(dir.path(), &store).await;
+    let here = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let handover = places(dir.path())
         .join("scratch")
@@ -78,7 +78,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
 
     // One whose record is no folder of the room's quests is refused.
     let none = "QEST-20261210-NONE01";
-    let refused = asks(&room, share_of(none)).await;
+    let refused = asks(&here, share_of(none)).await;
     assert_eq!(
         said_of(&refused),
         Err(no_folder(none).as_str()),
@@ -90,7 +90,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     );
 
     let before = crate::lines::said().len();
-    let shared = asks(&room, share_of(MADE)).await;
+    let shared = asks(&here, share_of(MADE)).await;
     assert_eq!(
         said_of(&shared),
         Ok(
@@ -114,7 +114,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     // Asked again, nothing changes: no byte of its ledger, no line.
     let ledger = fs::read(ledger_of(dir.path(), MADE)).expect("its ledger read");
     let before = crate::lines::said().len();
-    let again = asks(&room, share_of(MADE)).await;
+    let again = asks(&here, share_of(MADE)).await;
     assert_eq!(
         said_of(&again),
         Ok(
@@ -132,7 +132,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
         .iter()
         .any(|line| line.contains("asked this node to share"));
     assert!(!logged, "and the log says nothing more");
-    room.stopped
+    here.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -737,14 +737,14 @@ async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask()
 async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_given_a_session_alone(dir.path(), &store).await;
+    let here = skiff_given_a_session_alone(dir.path(), &store).await;
     let quests = places(dir.path()).join("quests");
 
     let full = "QEST-20261210-FULL01";
     made_here(dir.path(), full);
     let readme = quests.join(full).join("README.md");
     fs::write(&readme, "x".repeat(1 << 20)).expect("a README of exactly the bound");
-    let shared = asks(&room, share_of(full)).await;
+    let shared = asks(&here, share_of(full)).await;
     assert!(said_of(&shared).is_ok(), "a mebibyte is read: {shared}");
     assert!(
         ledger_of(dir.path(), full).exists(),
@@ -753,12 +753,12 @@ async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing
 
     let none = "QEST-20261210-NONE01";
     fs::create_dir_all(quests.join(none)).expect("a record with no README");
-    let shared = asks(&room, share_of(none)).await;
+    let shared = asks(&here, share_of(none)).await;
     assert!(
         said_of(&shared).is_ok(),
         "no README refuses nothing: {shared}"
     );
-    room.stopped
+    here.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 

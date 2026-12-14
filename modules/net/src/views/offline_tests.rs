@@ -184,6 +184,7 @@ fn a_console_off_asked_for_is_refused_as_off_and_since_when() {
         "mac:02:00:00:00:00:18",
         "02:00:00:00:00:1E",
         "mac:02:00:00:00:00:1e",
+        "MAC:02:00:00:00:00:1E",
     ] {
         let failure = find(&network, word).expect_err("a console off has no page");
         assert_eq!(
@@ -251,6 +252,70 @@ fn a_refusal_from_a_source_not_answering_says_when_it_last_did_under_a_fresh_rec
 }
 
 #[test]
+fn a_refusal_says_each_of_a_quiet_source_and_an_old_record_that_holds() {
+    const HOUR: u64 = 3600;
+    let golden = network();
+    let at = golden.collected_at;
+    for (case, quiet, state, read_at, after, said) in [
+        (
+            "eero unheard since its first answer",
+            "eero",
+            SourceState::Unreachable,
+            None,
+            0,
+            "7 d 2 h ago, though eero isn't answering",
+        ),
+        (
+            "eero signed out",
+            "eero",
+            SourceState::SignedOut,
+            Some(at - 3 * HOUR),
+            0,
+            "7 d 2 h ago, as eero last answered 3 h ago",
+        ),
+        (
+            "eero quiet under a record an hour old",
+            "eero",
+            SourceState::Unreachable,
+            Some(at - 3 * HOUR),
+            HOUR,
+            "7 d 3 h ago, as eero last answered 4 h ago, by net's record read 1 h ago",
+        ),
+        (
+            "eero unheard under a record an hour old",
+            "eero",
+            SourceState::Unreachable,
+            None,
+            HOUR,
+            "7 d 3 h ago, though eero isn't answering, by net's record read 1 h ago",
+        ),
+        (
+            "the modem quiet, eero answering",
+            "modem",
+            SourceState::Unreachable,
+            Some(at - 3 * HOUR),
+            0,
+            "7 d 2 h ago",
+        ),
+    ] {
+        let mut network = golden.clone();
+        let source = network
+            .sources
+            .iter_mut()
+            .find(|source| source.name == quiet)
+            .expect("the golden record reads each source a case quiets");
+        source.state = state;
+        source.read_at = read_at;
+        let failure = find_at(&network, "game console 2", at + after).expect_err("it's off");
+        assert_eq!(
+            failure.why,
+            Some(format!("eero last saw it on the network {said}")),
+            "{case} was said otherwise"
+        );
+    }
+}
+
+#[test]
 fn a_device_on_named_for_an_off_consoles_address_doesnt_answer_for_it() {
     let mut network = network();
     network.devices[0].name = "02:00:00:00:00:18".into();
@@ -294,17 +359,17 @@ fn a_record_written_before_consoles_off_were_kept_reads_with_none() {
 }
 
 #[test]
-fn two_consoles_off_by_one_name_are_refused_as_the_one_eero_lists_first() {
-    // The second last on an hour after the first, so it reads otherwise
-    // and the refusal is held to eero's order, the last on first, not to
-    // the times net reads.
+fn two_consoles_off_by_one_name_are_refused_as_the_one_listed_first() {
+    // The second last on an hour after the first, a list net's reading
+    // of eero never makes, so the refusal is held to the record's order,
+    // which that reading makes last on first, not to the times in it.
     let later = network().offline[0].since.map(|since| since + 3600);
     let network = with_another_off("game console 2", later);
     let failure = find(&network, "game console 2").expect_err("both are off");
     assert_eq!(
         failure.why,
         Some(format!("eero last saw it on the network {LAST_ON}")),
-        "two off by one name aren't refused as the one eero lists first"
+        "two off by one name aren't refused as the one listed first"
     );
 }
 
@@ -321,11 +386,30 @@ fn a_device_on_is_found_by_its_hardware_address_in_any_case() {
     network.devices[at].macs.push("02:00:00:00:00:1f".into());
     let console = &network.devices[at];
     let mac = console.macs[0].to_uppercase();
-    for word in [mac.as_str(), "02:00:00:00:00:1F", "mac:02:00:00:00:00:1f"] {
+    for word in [
+        mac.as_str(),
+        "02:00:00:00:00:1F",
+        "mac:02:00:00:00:00:1f",
+        "MAC:02:00:00:00:00:1F",
+    ] {
         assert_eq!(
             find(&network, word).map(|device| &device.name).ok(),
             Some(&console.name),
             "a device on isn't found by its hardware address {word}"
+        );
+    }
+}
+
+#[test]
+fn a_name_shorter_than_the_ids_start_or_cut_inside_a_character_there_is_found() {
+    let mut network = network();
+    // "abcé" ends with a character of two bytes, the fourth and fifth.
+    for word in ["tv", "abcé"] {
+        network.devices[0].name = word.to_owned();
+        assert_eq!(
+            find(&network, word).map(|device| device.name.as_str()).ok(),
+            Some(word),
+            "a device named {word} isn't found by it"
         );
     }
 }

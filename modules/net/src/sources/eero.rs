@@ -7,6 +7,8 @@
 //! kept apart, with when it was last on. The whole of what eero says of
 //! each device on the network stays under `detail.eero`.
 
+use std::cmp::Reverse;
+
 use serde_json::{Map, Value};
 
 use crate::model::{
@@ -114,58 +116,90 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
 /// One on the network isn't also off it. eero's reader splits one answer
 /// in two, so its address can't be in both; but a console docked on a
 /// wire joins by the dock's address while eero keeps its Wi-Fi one off,
-/// or the other way about, and one put away from both leaves both off. So
-/// a console off is the one of its roles and name on now, or off and last
-/// on first, by the other of a wire and Wi-Fi, and its address is that
-/// one's too; two of one name both on Wi-Fi are two consoles. A console
-/// has one dock and one Wi-Fi address, so each takes one of the other: a
-/// second of its name off stays listed.
-fn folded(devices: &mut [Device], off: Vec<(Offline, bool)>) -> Vec<Offline> {
+/// or the other way about, and one put away from both leaves both off.
+/// A console has one Wi-Fi radio but may sit in more than one dock, or on
+/// an adapter, each with an address of its own. So a console of a name,
+/// on or off, takes every wired address off of that name, and one Wi-Fi
+/// address besides its own radio: one on Wi-Fi takes none, so two of one
+/// name on Wi-Fi are two consoles. A console on takes only an address
+/// last on before it joined, by eero's `first_active`, give or take
+/// `OVERLAP`, since one last on later was on beside it and is another
+/// console's; so one docked takes the Wi-Fi address it left when it
+/// docked, the latest before it joined. So the rows are taken last on
+/// first, those with no time last, and a console off is said by its
+/// address last on latest, with that time, and listed last on first.
+fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> Vec<Offline> {
+    off.sort_by_key(|(off, _)| Reverse(off.since));
     let mut docked: Vec<usize> = Vec::new();
-    let mut kept: Vec<Kept> = Vec::new();
+    let mut kept: Vec<Off> = Vec::new();
     for (off, wired) in off {
         if devices.iter().any(|device| device.id == off.id) {
             continue;
         }
-        let dock = devices
+        let on = devices
             .iter()
             .enumerate()
             .find(|(at, device)| {
-                !docked.contains(at)
-                    && device.radios.is_empty() != wired
+                (wired || (device.radios.is_empty() && !docked.contains(at)))
                     && same_console(&device.roles, &device.name, &off)
+                    && joined_after(device, off.since)
             })
             .map(|(at, _)| at);
-        if let Some(at) = dock {
+        if let Some(at) = on {
             devices[at].macs.extend(off.macs);
-            docked.push(at);
+            if !wired {
+                docked.push(at);
+            }
             continue;
         }
         let twin = kept.iter_mut().find(|each| {
-            !each.twinned
-                && each.wired != wired
-                && same_console(&each.off.roles, &each.off.name, &off)
+            (wired || !each.wifi) && same_console(&each.off.roles, &each.off.name, &off)
         });
-        if let Some(each) = twin {
-            each.off.macs.extend(off.macs);
-            each.twinned = true;
-            continue;
+        match twin {
+            Some(each) => each.take(off, wired),
+            None => kept.push(Off { off, wifi: !wired }),
         }
-        kept.push(Kept {
-            off,
-            wired,
-            twinned: false,
-        });
     }
+    kept.sort_by_key(|each| Reverse(each.off.since));
     kept.into_iter().map(|each| each.off).collect()
 }
 
-/// A console off as `read` keeps it: whether eero last saw it by a wire,
-/// and whether it has taken its twin's address by the other already.
-struct Kept {
+/// A console off as `folded` gathers it, and whether it holds a Wi-Fi
+/// address yet.
+struct Off {
     off: Offline,
-    wired: bool,
-    twinned: bool,
+    wifi: bool,
+}
+
+impl Off {
+    /// Takes `other`'s addresses as this console's, by a wire where
+    /// `wired`. One last on later than this is said by: its id, address
+    /// and time lead.
+    fn take(&mut self, other: Offline, wired: bool) {
+        self.wifi |= !wired;
+        if other.since > self.off.since {
+            let earlier = std::mem::replace(&mut self.off, other);
+            self.off.macs.extend(earlier.macs);
+        } else {
+            self.off.macs.extend(other.macs);
+        }
+    }
+}
+
+/// How long a console's address may be heard after it joined by another
+/// and still be its own: a Wi-Fi radio eero heard a moment after the
+/// console docked.
+const OVERLAP: u64 = 600;
+
+/// Whether `device` joined after an address of it was last on at
+/// `last`, give or take `OVERLAP`: so where eero gave either no time.
+fn joined_after(device: &Device, last: Option<u64>) -> bool {
+    let said = device.detail.get(NAME);
+    let joined = said
+        .and_then(|said| text(said, "first_active"))
+        .and_then(time::parse);
+    last.zip(joined)
+        .is_none_or(|(last, joined)| last <= joined.saturating_add(OVERLAP))
 }
 
 /// Whether a device of `roles` and `name` is the console `off` by them:
@@ -205,13 +239,13 @@ fn offline(record: &Value) -> Vec<(Offline, bool)> {
 }
 
 /// What a client does, by eero's word for its kind: a game console where
-/// eero says so, or where eero, not knowing the Deck, gives no kind or
-/// calls it generic or an unknown computer, and it goes by the name a
+/// eero says so, or where eero, not knowing the Deck, gives no kind, an
+/// empty one, or calls it generic or an unknown computer, and it goes by the name a
 /// Deck gives itself, `steamdeck`; otherwise it only joins. A host name
 /// is the device's own choice, so it never outranks a kind eero knows.
 fn client_roles(client: &Value) -> Vec<Role> {
     let kind = text(client, "kind");
-    let steam_os = matches!(kind, None | Some("generic" | "unknown_computer"))
+    let steam_os = matches!(kind, None | Some("" | "generic" | "unknown_computer"))
         && text(client, "hostname")
             .and_then(|name| name.get(..STEAM_OS.len()))
             .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_OS));

@@ -68,13 +68,13 @@ pub fn table(network: &Network, now: u64, pen: &Pen, room: Room) -> Option<Vec<S
 }
 
 /// The refusal of the first device off the network that `answers`, as
-/// eero lists them, the last on first: off, it has nothing to show past
+/// the record lists them, the last on first: off, it has nothing to show past
 /// its line under `net devices`, so it's said off, and since when as of
 /// `now`, as its line and its row say it. Where the source that listed it
 /// isn't answering, net keeps copying its last list each minute, so the
-/// refusal says when that source last answered; else, from a record older
-/// than `STALE`, when that record was read: either way it isn't taken as
-/// news of now.
+/// refusal says when that source last answered; and from a record older
+/// than `STALE`, when that record was read, as both may hold: either way
+/// it isn't taken as news of now.
 pub fn refusal(network: &Network, now: u64, answers: impl Fn(&Offline) -> bool) -> Option<Failure> {
     let off = network.offline.iter().find(|off| answers(off))?;
     let failure = Failure::new(
@@ -90,16 +90,18 @@ pub fn refusal(network: &Network, now: u64, answers: impl Fn(&Offline) -> bool) 
         .iter()
         .find(|source| source.name == off.source && source.state != SourceState::Answering);
     let read = now.saturating_sub(network.collected_at);
-    let why = match quiet {
-        Some(source) => match source.read_at {
-            Some(at) => format!("{why}, as {} last answered {}", off.source, ago(now, at)),
-            None => format!("{why}, though {} isn't answering", off.source),
-        },
-        None if read > STALE => format!(
+    let why = match quiet.map(|source| source.read_at) {
+        Some(Some(at)) => format!("{why}, as {} last answered {}", off.source, ago(now, at)),
+        Some(None) => format!("{why}, though {} isn't answering", off.source),
+        None => why,
+    };
+    let why = if read > STALE {
+        format!(
             "{why}, by net's record read {}",
             ago(now, network.collected_at)
-        ),
-        None => why,
+        )
+    } else {
+        why
     };
     Some(failure.because(why).try_this("net devices"))
 }

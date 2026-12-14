@@ -1,7 +1,7 @@
 //! A start that waits for a machine to be fed. What is here is read
 //! by these cases alone, and the cases lie beside, by what each is
-//! of. More cases of this wait, and those of a start asked beside one
-//! that waits, are in `../mod.rs` still.
+//! of. More cases of this wait are in `../mod.rs` still, and those of
+//! a start asked beside one that waits are in `waits_beside.rs`.
 
 use super::*;
 

@@ -2,10 +2,11 @@
 //! built (a mount), which is served whole at `/<name>/`; anything else is
 //! the documents sessions write. A folder answers with its `index.html`,
 //! and one named without its last slash is sent to it with one, so its
-//! page's relative links resolve. Nothing outside a root is reached: a
-//! `..`, a hidden name (a writer's half-made `.now.XXXX`), or a link in
-//! the documents leading out of them is refused, as the server before
-//! this one refused it.
+//! page's relative links resolve: to the steps that found it, so the
+//! place is on this host however the path was asked. Nothing outside a
+//! root is reached: a `..`, a hidden name (a writer's half-made
+//! `.now.XXXX`), or a link in the documents leading out of them is
+//! refused, as the server before this one refused it.
 //!
 //! A mount is the whole of its site but for one file: its `homes.json`,
 //! where the things it's home to are listed for every other site to link
@@ -83,7 +84,7 @@ fn among(config: &Config, path: &str, built: bool) -> Option<Found> {
     let mut file = root.join(named);
     if file.is_dir() {
         if !decoded.ends_with('/') {
-            return Some(Found::Folder(format!("{path}/")));
+            return Some(Found::Folder(sent_to(&parts)));
         }
         file.push("index.html");
     }
@@ -97,6 +98,25 @@ fn among(config: &Config, path: &str, built: bool) -> Option<Found> {
         return Some(Found::Refused);
     }
     Some(Found::File(file))
+}
+
+/// Where a folder found by `parts` is sent: each step escaped, under
+/// one slash, and one after the last. The path as asked may open `//`,
+/// which a browser reads as another host's.
+fn sent_to(parts: &[&str]) -> String {
+    let mut to = String::from("/");
+    for part in parts {
+        for byte in part.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+                to.push(char::from(byte));
+            } else {
+                to.push('%');
+                to.extend(format!("{byte:02X}").chars());
+            }
+        }
+        to.push('/');
+    }
+    to
 }
 
 /// What a file is, by its name, as a browser is told it.
@@ -264,6 +284,25 @@ mod tests {
             find(&folders.config, "/mycelium"),
             Found::Folder("/mycelium/".to_owned())
         );
+    }
+
+    #[test]
+    fn a_folder_is_sent_to_on_this_host_however_its_path_was_asked() {
+        let folders = folders("host");
+        fs::create_dir_all(folders.config.documents.join("tide pool")).expect("a folder");
+        // A browser reads a place that opens `//` as another host's.
+        for (asked, to) in [
+            ("//mycelium", "/mycelium/"),
+            ("/%2fmycelium", "/mycelium/"),
+            ("//code", "/code/"),
+            ("/tide%20pool", "/tide%20pool/"),
+        ] {
+            assert_eq!(
+                find(&folders.config, asked),
+                Found::Folder(to.to_owned()),
+                "{asked}"
+            );
+        }
     }
 
     #[test]

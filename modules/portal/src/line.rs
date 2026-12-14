@@ -114,8 +114,10 @@ use crate::select::Picked;
 use crate::theme::Theme;
 
 mod footer;
+mod told;
 
 pub use footer::Footer;
+use told::told;
 
 /// Where the keys go, as the line says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +242,9 @@ pub struct Says<'a> {
     /// while the node isn't answering, since a count last heard is no
     /// count now.
     pub wanting: Option<(usize, usize)>,
+    /// How many buffers' sessions ended that he hasn't looked at
+    /// since, counted last where the cells are.
+    pub ended: usize,
     /// Words for the moment, in the counts' place, as parts the line
     /// joins: what a key with no meaning here would do instead, or the
     /// commands that could finish the one being typed.
@@ -409,21 +414,6 @@ fn placed(says: &Says, theme: &Theme) -> Option<Span> {
     Some((words, Style::inked(theme.ink("muted"))))
 }
 
-/// What the right side counts of one standing: every such cell, the
-/// figure the launcher and the map give, as a number alone after its
-/// mark, which is how his editor's line counts what's wrong in a
-/// buffer (Joel, 2026-12-12: "the x more need you feels quite
-/// different from what my neovim config looks like"). It said the
-/// count in words, "6 more need you", and left the shown cell out of
-/// it; a number with no word can't say one was left out, so none is.
-/// Nothing while none is elsewhere: the cell in the window says how
-/// it stands itself, and a count of it alone would tell him of no
-/// other.
-fn counted(count: usize, shown: bool) -> usize {
-    let elsewhere = count.saturating_sub(usize::from(shown));
-    if elsewhere == 0 { 0 } else { count }
-}
-
 /// What stands between two parts said side by side on the line.
 pub(crate) fn separator(theme: &Theme) -> String {
     format!(" {} ", theme.mark(&["separator"]))
@@ -463,51 +453,6 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let place = placed(says, theme).into_iter().collect();
     for part in [place, told(says, theme, given), newer(says, theme)] {
         apart(&mut spans, part);
-    }
-    spans
-}
-
-/// What the right side tells of the cells: the counts, or the words in
-/// their place, a note for the moment or a node gone silent. The
-/// counts are the same whoever has the keys.
-fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
-    let text = Style::inked(theme.ink("text"));
-    let muted = Style::inked(theme.ink("muted"));
-    let bare = given.steps >= STEPS;
-    if let Some(note) = says.note {
-        // A note's first part is what it has to say; the rest is what
-        // could be done instead, which goes before the stuck count.
-        let separator = separator(theme);
-        let parts = if bare {
-            &note[..note.len().min(1)]
-        } else {
-            note
-        };
-        return vec![(one_line(&parts.join(&separator)).into_owned(), muted)];
-    }
-    let Some((needs, stuck)) = says.wanting else {
-        let mut spans: Vec<Span> = marked(theme, &["caution"], "warning").into_iter().collect();
-        let words = if bare {
-            "node silent"
-        } else {
-            "the node isn't answering"
-        };
-        spans.push((words.to_owned(), muted));
-        return spans;
-    };
-    let needs = counted(needs, says.standing == Standing::NeedsYou);
-    let stuck = counted(stuck, says.standing == Standing::Stuck);
-    let mut spans = Vec::new();
-    if needs > 0 {
-        spans.extend(marked(theme, &["waitsOnJoel", "on"], "alert"));
-        spans.push((needs.to_string(), text));
-    }
-    if stuck > 0 && !given.stuck {
-        if !spans.is_empty() {
-            spans.push((APART.to_owned(), Style::default()));
-        }
-        spans.extend(marked(theme, &["caution"], "warning"));
-        spans.push((stuck.to_string(), text));
     }
     spans
 }
@@ -827,7 +772,7 @@ mod tests {
 
     /// The line over a cell he is choosing among cells from, under the
     /// finder, the one place it names no mode.
-    fn shown(standing: Standing) -> Says<'static> {
+    pub(super) fn shown(standing: Standing) -> Says<'static> {
         Says {
             mode: Mode::Finder,
             standing,
@@ -836,6 +781,7 @@ mod tests {
             found: None,
             picked: None,
             wanting: Some((7, 2)),
+            ended: 0,
             note: None,
             whole: false,
             newer: false,

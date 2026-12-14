@@ -65,6 +65,12 @@ fn the_acting_name_serves_what_nix_built_and_forbids_its_framing() {
         Some("/kit/"),
         "a mount named without its slash left the acting name"
     );
+    let (_, headers, _) = asked(served.port, &host, "GET //kit", "");
+    assert_eq!(
+        header(&headers, "location"),
+        Some("/kit/"),
+        "a mount asked with two slashes was sent to another host"
+    );
     // The same asked of a plain name is answered as it always was, with
     // nothing said of framing, a document among them.
     let plain = format!("localhost:{}", served.port);

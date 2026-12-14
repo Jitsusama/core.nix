@@ -52,18 +52,19 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, the far end of a link it dialled
   having said no word that it takes one, is none of the count its
-  record ends with; one that end said it takes is counted as it
-  goes on to the link, though no command there reads it.
+  record ends with; each that end said it takes is counted as it
+  goes on to the link, a second as the first.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
 - `fed_wait.rs`: a start that waits for a machine to be fed, with
   consts and helpers that its cases alone read. More cases of this
-  wait, and those of a start asked beside one that waits, are in
-  `../mod.rs` still. `fed_wait/starts.rs` holds the wait itself: a
-  start a machine was started again for waits for it to be fed and
-  goes on once it is, and one that tolerates what the machine
-  lacks, or that something else refuses too, waits for no feeding.
+  wait are in `../mod.rs` still, and those of a start asked beside
+  one that waits are in `waits_beside.rs`. `fed_wait/starts.rs`
+  holds the wait itself: a start a machine was started again for
+  waits for it to be fed and goes on once it is, and one that
+  tolerates what the machine lacks, or that something else refuses
+  too, waits for no feeding.
   `fed_wait/unfed.rs` holds what the wait goes on through and what
   ends it, how long a machine left unfed is kept so, what has one
   waited for again, and that one watch stands for a machine however
@@ -72,6 +73,22 @@ areas sharing one would hide one from a reader:
   lacking other names, and the asking for a machine stopped as a
   start waited, stopped after it linked, or up before a start
   would ask.
+- `waits_beside.rs`: a start asked beside one that waits for a
+  machine to be fed, with consts and helpers that its cases alone
+  read. `waits_beside/asked.rs` holds which start waits beside: one
+  that tolerates the lack is asked there at once, one that a need
+  keeps off too is refused at once, one that the lack alone keeps
+  off waits beside, and one asked once the start the machine linked
+  for was answered or dropped, or a reopening, waits beside none.
+  `waits_beside/ends.rs` holds how long it waits and how it goes
+  on: until the last of two starts a machine linked for ends, as it
+  stands once the wait ran out or the machine stopped, on once the
+  start the machine linked for was dropped, and placed as whoever
+  asked it. `waits_beside/weighed.rs` holds a start beside weighed
+  again as the realm's machines move: the log is told nothing anew
+  of this machine's launcher, the start goes to a machine that
+  comes to take it, one place elsewhere takes one of two starts
+  beside, and a weighing that ends no wait is kept in no log.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -448,6 +465,16 @@ areas sharing one would hide one from a reader:
   command takes the session up, its times unmoved, and keeps it; one
   noted longer ago than an outcome is kept is given none. On a room
   it is how the session's own seat's hold ended and no other's.
+- `said_stuck.rs`: that a session is stuck, said in its record by
+  the node that finds it so. One of this machine's whose process
+  went with nothing said of its end is said gone, since its end was
+  first seen, with the signal or the code that ended its hold where
+  the end says one, and no more once it runs again; one whose carry
+  stands stuck is said so since the carry counted as stuck, with how
+  it stands, cut to its first line and a hundred and twenty
+  characters; the look that finds one tells the sessions' watchers.
+  None is said of one that said it ended, that parked, or whose hold
+  was ended as asked.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was
@@ -1054,7 +1081,8 @@ areas sharing one would hide one from a reader:
 - `rest_kept.rs`: what keeps a rest honest. A rest goes with the way
   that waited on it, none is taken while something is asked of its
   machine, and a start dials a machine at rest though its link also
-  ended lately.
+  ended lately. What a way in said its machine rests by goes with the
+  way taken out, though its words moved since it began.
 - `rest_marks.rs`: what marks a machine out of reach as its link is
   let rest. Over two ways whichever takes the rest, and a rest that
   can't be marked taken back.

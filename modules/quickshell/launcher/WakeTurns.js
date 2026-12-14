@@ -1,7 +1,8 @@
 .pragma library
 
-// What each turn of a kept opening's waking does, and whether a refresh
-// waits for one (Launcher.qml's wakeNext and refreshDue). A source woken
+// What each turn of a kept opening's waking does, whether a refresh waits
+// for one (Launcher.qml's wakeNext and refreshDue), and the mode its fill
+// takes the keys in (takenIn). A source woken
 // says it changed, and its refresh was made in the turn its slice ran in:
 // one such turn in his opening ran 22 ms (waking 5, placing the time 4,
 // showing again 4, joining 3) and the stall it made held his keys 35 ms
@@ -39,4 +40,19 @@ function does(stands) {
     const refreshes = stands.held && (last || !stands.refreshedLast);
     const wakes = !last && (!refreshes || stands.typed);
     return { finds: false, refreshes, wakes, ends: last };
+}
+
+// The mode an opening takes the keys in (Launcher.qml's open handler):
+// "normal" where it's a kept card's fill (`byFill`) whose card landed in
+// normal as it was drawn, stands there still and lands there again once
+// filled (`lands`, what its landsOnFill held as the handler began), else
+// "", the line's own. Taken on the find and landed in normal again, the
+// fill turned the mode over twice more, and each turn works the foot and
+// every row's keys out anew: Joel's Super+N over a notice on screen filled
+// with "keys" 2 to 3 ms that the same chord with none out never said (his
+// journal, 2026-12-14), and a lab's 16 such fills each said that lap, 2 to
+// 4 ms, where none of 16 says it once the line stays.
+function takenIn(byFill, lands, mode) {
+    const stays = byFill && lands !== null && lands.normal === true && mode === "normal";
+    return stays ? "normal" : "";
 }

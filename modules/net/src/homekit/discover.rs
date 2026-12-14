@@ -380,30 +380,35 @@ fn ask(at: SocketAddr, needs: Needs) -> io::Result<Advertised> {
 /// The next datagram `socket` receives into `buffer`, and its sender,
 /// waiting no later than `until`: none once that has passed. Each read
 /// waits only what's left, so datagrams arriving through a round can't
-/// stretch it.
+/// stretch it; and a read the kernel wakes short of `until` waits out the
+/// rest, so a round gives the accessory all of its time.
 fn read_until(
     socket: &UdpSocket,
     buffer: &mut [u8],
     until: Instant,
 ) -> io::Result<Option<(Vec<u8>, IpAddr)>> {
-    let left = until.saturating_duration_since(Instant::now());
-    // std refuses a read timeout of zero, so a round with nothing left
-    // ends here rather than with that refusal.
-    if left.is_zero() {
-        return Ok(None);
-    }
-    socket.set_read_timeout(Some(left))?;
-    match socket.recv_from(buffer) {
-        Ok((length, from)) => Ok(Some((buffer[..length].to_vec(), from.ip()))),
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-            ) =>
-        {
-            Ok(None)
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        // std refuses a read timeout of zero, so a round with nothing
+        // left ends here rather than with that refusal.
+        if left.is_zero() {
+            return Ok(None);
         }
-        Err(error) => Err(error),
+        socket.set_read_timeout(Some(left))?;
+        match socket.recv_from(buffer) {
+            Ok((length, from)) => return Ok(Some((buffer[..length].to_vec(), from.ip()))),
+            // A read timing out, or broken off by a signal, as a stop and
+            // resume breaks one, says nothing went wrong: the loop's head
+            // ends the round at `until`, or waits out what's left of it.
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock
+                        | io::ErrorKind::TimedOut
+                        | io::ErrorKind::Interrupted
+                ) => {}
+            Err(error) => return Err(error),
+        }
     }
 }
 

@@ -1477,14 +1477,14 @@ async fn a_key_that_cant_be_had_is_refused_and_never_said() {
     );
 }
 
-/// A lend handed to `skiff-` machines through the budget `room`, whose
+/// A lend handed to `skiff-` machines through the budget `agents`, whose
 /// upstream is `relay`, with `key` as its key.
 fn hands(relay: &Path, key: &str) -> Hands {
     Hands {
         lend: json!({
-            "vms": [{"prefix": "skiff-", "budget": "room", "requests_a_day": 3,
+            "vms": [{"prefix": "skiff-", "budget": "agents", "requests_a_day": 3,
                      "usd_a_day": 10.0}],
-            "budgets": {"room": {
+            "budgets": {"agents": {
                 "upstream": relay,
                 "host": "models.example",
                 "paths": ["/v1/messages"],
@@ -1554,7 +1554,7 @@ async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
         .hand(hands(&relay, "Bearer handed-key"))
         .expect("a lend is taken first");
     let mut commanded = hands(&relay, "Bearer handed-key");
-    commanded.lend["budgets"]["room"]["key"] = json!(["/bin/sh", "-c", "printf key"]);
+    commanded.lend["budgets"]["agents"]["key"] = json!(["/bin/sh", "-c", "printf key"]);
     let why = handed
         .hand(commanded)
         .expect_err("a budget handed runs no command of its own");
@@ -1571,7 +1571,7 @@ async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
     // within the login's runtime folder, where no other account's
     // process can stand a socket to read it.
     handed
-        .hand(hands(Path::new("relay/room.sock"), "Bearer handed-key"))
+        .hand(hands(Path::new("relay/agents.sock"), "Bearer handed-key"))
         .expect("an upstream named within the runtime folder is taken");
     for upstream in [
         PathBuf::from("/elsewhere/relay.sock"),
@@ -1600,7 +1600,7 @@ async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
     assert!(why.contains("outside this login's runtime folder"), "{why}");
     assert!(!homeless.lends(), "and nothing is handed");
     homeless
-        .hand(hands(Path::new("relay/room.sock"), "Bearer handed-key"))
+        .hand(hands(Path::new("relay/agents.sock"), "Bearer handed-key"))
         .expect("one named within it is found there once there is one");
     // Round 2's F18: a refused hand can't stand in for the lend before
     // it, but leaves it standing neither, so it fails closed.
@@ -1621,11 +1621,11 @@ async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
 async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     let lending = Lending::bare(&json!({"vms": [], "budgets": {}}));
     let script = lending.folder.path().join("key.sh");
-    fs::write(&script, "printf 'Bearer room-key\\n'\n").expect("the key's script");
+    fs::write(&script, "printf 'Bearer agents-key\\n'\n").expect("the key's script");
     let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
     let key = json!([shell, script]);
     let machine = json!({
-        "upstream": "relay/room.sock",
+        "upstream": "relay/agents.sock",
         "host": "models.example",
         "paths": ["/v1/messages"],
         "auth_header": "authorization",
@@ -1641,10 +1641,10 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     keyed["key"] = key.clone();
     let lend = json!({
         "vms": [
-            {"prefix": "skiff-", "budget": "models", "hands": "room",
+            {"prefix": "skiff-", "budget": "models", "hands": "agents",
              "requests_a_day": 40, "usd_a_day": 12.5},
             {"prefix": "tern-", "budget": "models", "requests_a_day": 3},
-            {"prefix": "wren-", "budget": "models", "hands": "room",
+            {"prefix": "wren-", "budget": "models", "hands": "agents",
              "requests_a_day": 5},
         ],
         "budgets": {
@@ -1655,20 +1655,20 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
                 "auth_header": "authorization",
                 "key": key,
             },
-            "room": keyed,
+            "agents": keyed,
         },
     });
     fs::write(lending.folder.path().join("lend.json"), lend.to_string()).expect("the lend");
     lending.spend_watch_says(&proxy(1.0));
 
     let handing = budget_of(&lending.lender, "skiff-1").await;
-    assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
+    assert_eq!(handing.key, Key("Bearer agents-key".to_owned()));
     assert_eq!(
         handing.lend,
         json!({
-            "vms": [{"prefix": "skiff-1", "budget": "room", "requests_a_day": 40,
+            "vms": [{"prefix": "skiff-1", "budget": "agents", "requests_a_day": 40,
                      "usd_a_day": 12.5}],
-            "budgets": {"room": handed},
+            "budgets": {"agents": handed},
         }),
         "the lend names skiff-1 alone, and its budget no key command or spend-watch"
     );
@@ -1713,14 +1713,14 @@ fn proxy(spent: f64) -> serde_json::Value {
 #[tokio::test]
 async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will() {
     let lending = Lending::with(&json!({
-        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room",
+        "vms": [{"prefix": "skiff-", "budget": "agents", "hands": "agents",
                  "requests_a_day": 3}],
-        "budgets": {"room": {
-            "upstream": "relay/room.sock",
+        "budgets": {"agents": {
+            "upstream": "relay/agents.sock",
             "host": "models.example",
             "paths": ["/v1/messages"],
             "auth_header": "authorization",
-            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+            "key": ["/bin/sh", "-c", "printf 'Bearer agents-key\\n'"],
         }},
     }));
     assert_eq!(
@@ -1748,21 +1748,21 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
     lending.spend_watch_says(&proxy(1.0));
     // Within its week again, it is handed again.
     let handing = budget_of(&lending.lender, "skiff-1").await;
-    assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
+    assert_eq!(handing.key, Key("Bearer agents-key".to_owned()));
 }
 
 #[tokio::test]
 async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_takes_it_back() {
     let lend = json!({
-        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
-                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
-                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3}],
-        "budgets": {"room": {
-            "upstream": "relay/room.sock",
+        "vms": [{"prefix": "skiff-", "budget": "agents", "hands": "agents", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "agents", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "agents", "requests_a_day": 3}],
+        "budgets": {"agents": {
+            "upstream": "relay/agents.sock",
             "host": "models.example",
             "paths": ["/v1/messages"],
             "auth_header": "authorization",
-            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+            "key": ["/bin/sh", "-c", "printf 'Bearer agents-key\\n'"],
         }},
     });
     let lending = Lending::with(&lend);
@@ -1791,7 +1791,7 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
             Handed::Budget(hands) => Some(hands.key),
             _ => None,
         }),
-        Ok(Some(Key("Bearer room-key".to_owned()))),
+        Ok(Some(Key("Bearer agents-key".to_owned()))),
         "a hand is made of what its look found, the file not read again"
     );
     assert!(
@@ -1815,16 +1815,16 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
 #[tokio::test]
 async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     let lend = json!({
-        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
-                 {"prefix": "tern-", "budget": "room", "requests_a_day": 3},
-                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
-                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3}],
-        "budgets": {"room": {
-            "upstream": "relay/room.sock",
+        "vms": [{"prefix": "skiff-", "budget": "agents", "hands": "agents", "requests_a_day": 3},
+                 {"prefix": "tern-", "budget": "agents", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "agents", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "agents", "requests_a_day": 3}],
+        "budgets": {"agents": {
+            "upstream": "relay/agents.sock",
             "host": "models.example",
             "paths": ["/v1/messages"],
             "auth_header": "authorization",
-            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+            "key": ["/bin/sh", "-c", "printf 'Bearer agents-key\\n'"],
         }},
     });
     let lending = Lending::with(&lend);
@@ -1921,7 +1921,7 @@ fn a_hand_answers_what_it_changed_of_what_stood() {
     );
     assert_eq!(
         unread(json!({
-            "vms": [{"prefix": "skiff-", "name": "skiff-1", "budget": "room",
+            "vms": [{"prefix": "skiff-", "name": "skiff-1", "budget": "agents",
                      "requests_a_day": 3}],
             "budgets": {},
         })),

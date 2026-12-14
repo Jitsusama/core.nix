@@ -101,7 +101,7 @@ fn pair() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer as a HomeKit accessory, or there's no record yet",
+        "it didn't answer as a HomeKit accessory, there's no record yet, or it's a console off",
     )
     .exit(
         Exit::TryAgain,
@@ -137,7 +137,7 @@ fn forget() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it can't be reached, so its pairing is kept, or there's no record yet",
+        "it can't be reached (its pairing is kept), there's no record yet, or it's a console off",
     )
     .exit(
         Exit::TryAgain,
@@ -188,7 +188,7 @@ fn thermostat() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer, or there's no record yet",
+        "it didn't answer, there's no record yet, or it's a console off",
     )
     .exit(Exit::TryAgain, "it broke off, or put the ask off")
     .exit(Exit::Failed, "the pairing couldn't be opened")
@@ -222,7 +222,7 @@ fn press() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "the TV is asleep or off, or there's no record of the home network yet",
+        "the TV is asleep or off, there's no record of the home network yet, or it's a console off",
     )
     .exit(Exit::TryAgain, "the TV broke off")
     .exit(
@@ -254,7 +254,7 @@ fn apps() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "the TV is asleep or off, or there's no record of the home network yet",
+        "the TV is asleep or off, there's no record of the home network yet, or it's a console off",
     )
     .exit(Exit::TryAgain, "the TV broke off")
     .exit(
@@ -279,7 +279,7 @@ fn wake() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Unavailable,
-        "the TV didn't wake (on Wi-Fi it needs Power On with Mobile), or there's no record yet",
+        "the TV didn't wake (Wi-Fi: Power On with Mobile), it's a console off, or no record yet",
     )
     .exit(Exit::Failed, "the wake couldn't be sent")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")

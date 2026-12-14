@@ -27,8 +27,8 @@
 # asks no node anything, and a pass after the first reads only the files
 # that moved, so it costs the account little each hour. The first pass
 # after the program changes reads every file again: every open quest's
-# first, then the documents of the quests that ended lately, four hundred
-# of them at the most.
+# first, then the documents of the quests that ended lately, and what it
+# has no time for it counts and reads the next hour.
 # Where `jitsusama.open-quests.into` names no folder, nothing is written
 # and no timer is laid; on a Mac, which has no such timers, the option is
 # taken and nothing is written either.
@@ -245,7 +245,7 @@ in
       weeks also goes out, in `open-quests-left-a-00.json` and on,
       named by the index's `left`: its title, when it ended and every
       line it left unticked, in its ended documents too, the last to
-      end first, four hundred quests and ten parts at the most; one
+      end first and ten parts at the most, the rest counted; one
       that ended before that goes by its id alone. A quest marked
       `documents: home` gets its id and a count alone, ended or not.
       A line holding something shaped like a

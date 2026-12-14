@@ -36,6 +36,12 @@ Small enough to read, with every standing and every shape of network.
 | skiff      | out of reach since yesterday | 96    | none | 0     |
 | dory       | out of reach for three hours | 96    | none | 1     |
 
+spend-watch's `rent` lists three of them, sampled twelve minutes ago:
+heron at $2.05 an hour, made three days ago for TIDE01; lighthouse at
+the same rate, running and idle; and skiff, stopped, whose disks still
+cost $0.04 an hour. The whole is $4.94 an hour, $0.80 of it for disks
+no machine uses, with two notes of what its figures leave out.
+
 | Cell              | Address | Standing  | Machine | Says                                     |
 | ----------------- | ------- | --------- | ------- | ---------------------------------------- |
 | Chart the Reef    | REEF01  | needs you | osprey  | asks "land the survey tonight, or wait"  |
@@ -179,7 +185,7 @@ step in to those places.
 - **One order for cells**, in every list: needs you by longest wait, stuck,
   paused, moving by newest turn, quiet, dormant, out of reach, ended. A lens with a
   figure (costliest, heaviest) orders by the figure and says it after the
-  standing.
+  standing, ahead of what the cell spent today.
 - **One row for a thing.** A cell's row has the same `thing`,
   `cell:<ADDRESS>`, in every place, and likewise `network:<name>` and
   `machine:<name>`. A row of a thing found outside its own place is a
@@ -262,7 +268,19 @@ and its folder's name), the door finds no row of Code's.
   far that has come, in Talks' words ("delivered", "reading",
   "replying"), so what he said is seen to have landed. An ended cell
   that went by a live one's address says neither. In a lens with a
-  figure, the figure follows.
+  figure, the figure follows. Last of all, every cell's row says what
+  it spent today, wherever it is listed or found, in spend-watch's
+  own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
+  the first to give way): none where spend-watch says none of it or
+  a day under a cent, none on an ended cell, and none while the
+  screen is shared. A watch that says no spans says each session's
+  day alone, which is read in their stead, as the cell's page reads
+  it. In the costliest lens that figure is the lens's
+  own, said once at `keep` 3. In the heaviest lens it follows what
+  the cell holds at `keep` 0: the memory before it is at 1 and the
+  shell gives way the earlier of two alike, so one under it keeps the
+  money the first to go. A cell page's headline, being its
+  row's words, ends with it too.
 - No graph: a title is long and the graph's column would cut it.
 - `held`: `address`, `session`, `machine`, `standing`, `favourite`.
 - `acts`, as its standing allows, in the order every kind keeps: its ask
@@ -404,8 +422,8 @@ Eight rows of kind `part`, ids `cells`, `networks`, `machines`, `spend`,
 | -------------- | ------------------------------------------------------------------- | --------------------------------------- |
 | Cells          | how many need him (alert; left out at none), moving, live           | strip: the cells by standing            |
 | Networks       | how many have a cell moving, of how many                            | strip: networks by worst standing       |
-| Machines       | how many hold cells, the busy share of the ready cores              | bar: the busy share                     |
-| AI Spend       | today's sum of model calls and rent, against the usual, a budget    | spark: the last twenty hours            |
+| Machines       | how many hold cells, the busy share of the ready cores, their rent  | bar: the busy share                     |
+| AI Spend       | today's sum of model calls, against the usual, a budget             | spark: the last twenty hours            |
 | Footprint      | cores busy, disk held, traffic a day                                | spark: cores busy, twenty readings      |
 | Health         | "all well", else the two worst checks and how many more             | strip: a reading a check, when not well |
 | Landed         | how many today                                                      | spark: landings a day, twenty days      |
@@ -416,8 +434,13 @@ that need him, each with what it asks, then the three he was with last.
 Any other part's drawer holds the facts that part gives Home's row, and
 is served only where it says more than the row: a part whose one fact is
 named as the part, saying its side again, has no `drawer` and no Peek.
-In the fixture AI Spend has one (its week's cap) and Networks, Machines,
-Footprint, Health and Landed have none.
+A part may give its own drawer facts Home's row doesn't say, after
+the others, and detail folded away as `nerd`; either is more than its
+row. In the fixture AI Spend has one (its week's cap), Machines has one
+(Rent Today and Rent This Month, and under `nerd` each of spend-watch's
+notes as `{"name": "Note", "said": ..., "words": true}`, which is the
+only place a note is said), and Networks, Footprint, Health and Landed
+have none.
 
 A part whose figures nothing reads yet says "…" and keeps its row.
 
@@ -496,6 +519,22 @@ The asks Cells answers, each on the daemon's socket:
   dropped. Typing changes no row, so a search wakes the loop as
   nobody's doing and is answered before anything is made: it waits
   for no making of the rows but one already under way.
+  A found cell is in none of Cells' rows unless it needs him, is
+  starred or was lately with him, so nothing the watch says would tell
+  that such a cell reads otherwise now. Cells' headline therefore says
+  `moved`: a whole number, the daemon's clock in milliseconds when
+  something it heard last changed what the realm is made from. It is
+  no word and is never drawn. The shell reads it only for whether it
+  differs from the one it held, and asks a search that stands again
+  when it does: never as more or less, since a daemon begun again may
+  say an earlier one. It moves for all a found row says (a standing,
+  how full, an answer unread, a talk's stage, a name), and for a thing
+  heard that no found row says too, which costs one ask answered as
+  before. A minute passing or the day turning with nothing heard does
+  not move it. It is said as often as the rows are made, once a second
+  at the most but for what he asks, and only while Cells is watched.
+  Absent before anything was heard, which reads as not moved. No other
+  headline says it.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
   and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
   address on this desk, through a restart. A desk file that cannot be
@@ -607,7 +646,11 @@ On a cell's page as the daemon makes it today:
   and "…" where it wasn't; its other figures say "…".
 - Context Rebuilt, Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
-  today's rows make it, each fact as `name` and `said`. Where the cell
+  today's rows make it, each fact as `name` and `said`. Its eyebrow is
+  its address, then its machine ("TIDE01 · heron"), and the address
+  alone where no machine is known; both are names from the world, so
+  the drawer says `eyebrowNames` and the shell sets them as written,
+  not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
   `reads`: a stay on the drawer reads it, said by the ask the shell
@@ -625,16 +668,33 @@ network's Health.
 
 A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
-it, each a figure `spend:cell:<ADDRESS>`; Footprint sums what its cells
+it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
+read and says none of them, "…" where its collection wasn't read
+at all, as the top's AI Spend says it, and nothing while the screen is
+shared, where the row keeps its place with an empty side and its
+drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
 many of its machines are out of reach; its names are Name, Shape and
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
-spend-watch's `rent` says them, then its cells' sum, with its costliest
-cells under it; a machine lent with no rent said yet says "…", and one
-of Joel's own none. Footprint holds Processor, Memory, Disk, the three
+spend-watch's `rent` says them, then its cells' sum; a machine lent
+that rent doesn't list, or while rent is no reading of now, says "…",
+and one of Joel's own none, or "…" too where spend-watch's collection
+wasn't read at all: none is a figure, said only of a day that was
+read. While the screen is shared it says nothing, the row keeping its
+place with an empty side and its drawer leaving the fact out, since
+none is an amount and a false one there. Under it stand rent's figures first, each
+only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
+Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
+Rented Since (`spend:rented-since`, the cloud's making time as a
+moment) and Made For (`spend:made-for`); then its costliest cells.
+Made For is a door: its side is the cell's name, its `thing` is
+`cell:<ADDRESS>`, and its acts are a step to that cell's page, then a
+copy of its address. Rent knows only a word cut from the machine's
+name, so the row is made only where the realm holds a cell going by
+that word. Footprint holds Processor, Memory, Disk, the three
 pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
 percent), Agents' Slice, Traffic, Queue and What Holds Disk. Health says
 its reach or what it is short of and, under it, when it was last
@@ -776,6 +836,58 @@ that is `here` has not said which this one is.
 the reached machines' processors, which is "…" with no bar while one of
 them says no measure of it.
 
+### Rent
+
+What the rented machines cost is spend-watch's `rent`, in the
+collection the daemon already reads; nothing here prices anything.
+`head:machines`, and Machines on the top, say the whole's rate last, in
+spend-watch's own words (`said.rate`, "about $153 an hour"). A
+machine's row says its own rate last, where rent lists a machine of its
+name, one out of reach or stopped too, whose disks are paid for either
+way. Idle's fold says, after how many it holds and their cores, the sum
+of the rates of those rent says still run: the most that stopping
+them could save. Where a lent machine in the fold is one rent doesn't
+list, the sum would be short of it and is not said. A rate gives way
+first when a row is short of room (`keep` 0), but for Idle's sum,
+which is kept longest (`keep` 2).
+
+Rent is a reading of now only while its last sample (`seen`) is within
+an hour of the daemon's clock, or up to five minutes ahead of it: the
+file bears no stamp of spend-watch's pass, and a watch that stopped
+leaves its last rate standing. Rent spend-watch marks `unread`, as it
+does on hold or with hours it couldn't sum, is no reading of now
+either, nor is rent whose `hours` hold none, which is how a
+spend-watch from before the mark wrote it. Where rent is no reading of
+now, no
+figure of it is said anywhere, and never a zero: Machines on the top
+then gives the fact Rent saying "…", to its drawer and to Home's, and
+folds spend-watch's notes under it in its own drawer as `nerd`; they
+say why while spend-watch still runs. A spend-watch built before it
+marked rent unread writes none on hold, which only its one finding,
+keyed `held`, tells: that is rent unread too, with no note to fold.
+Where the collection holds no rent otherwise, or the screen is shared,
+no word of rent is said at all, and a lent machine's AI Spend still
+opens on "…", what it costs being unread. The same old build writes
+none on a pass whose hours it can't sum, which no row tells, and so
+reads as renting nothing.
+AI Spend's own day holds none of rent: spend-watch sums rent beside the
+bill, and it joins no budget.
+Every amount is said as about, to the cent under ten dollars, and one
+under half a cent is not said.
+
+A machine is matched to rent by its name, letter for letter, which is
+the cloud's name for it. Three things are known wrong in every figure
+and are spend-watch's to mend: a spot machine is priced as a standard
+one; the rates are the billing account's on-demand ones; and stopping a
+machine saves cash only above what the region has committed to, and
+never its disks' part, so Idle's sum is more than a stop would save.
+Two more follow from reading a sample: a machine stopped or made since
+the last one says its old rate, or none, until the next, up to an hour
+where the sampler is late; and a running machine whose shape the table
+doesn't price is said at its disks' rate alone, which only a note in
+Machines' drawer tells. When spend-watch itself stops, the notes are
+its last and say nothing of that; Health's Budgets goes unread then.
+
 ## Footprint
 
 Nine rows of kind `part`: Processors, Memory and Disk, each with the
@@ -789,7 +901,10 @@ Processors then draws no line of readings from before. Queue sums the
 queues the node has read and says "…" where it has read none: a machine
 that keeps no queue's record says nothing of one for good, so the sum is
 of the queues there are. Traffic, and what holds disk on another
-machine, have no source yet and say "…".
+machine, have no source yet and say "…". Disk says last what the disks
+no machine uses cost an hour ("loose disks about $0.80 an hour"),
+where rent says they cost anything; rent counts no such disks, so no
+number of them is said.
 
 `head:footprint` says the processors busy and the disk held, with a
 spark of the busy share over the last twenty readings, each at least
@@ -823,7 +938,14 @@ in the last day, and why its last was refused.
 
 A check whose source is silent, too old to be a reading of now, or not
 on this machine has `held.health` `unread`, says "…" in `muted`, and is
-no ill. Machines is judged by `system status`'s own
+no ill. Unread it wears neither the tick nor caution, since a well not
+known isn't said, but the mark of the place it judges as the words mark
+that place: Cells `agents:cells`, Machines `agents:machines`, Queue the
+launcher's Queue (`jobs`), Receptors `receptors`, Starts
+`agents:start`, since it judges whether a cell may start, Carried the
+agents' own, since what is carried is a cell, and Budgets, Spec and
+Asked For their places' (`agents:budgets`, `agents:spec`,
+`agents:asked-for`). Machines is judged by `system status`'s own
 code over the node's machines. It and Queue are unread while the node's
 watch of its machines is away, or has said no machine yet, and Queue
 while no machine's queue is read: what a node last said is no reading

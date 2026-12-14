@@ -79,6 +79,7 @@ function sessionHolding(
 	const said: string[][] = [];
 	const told: string[] = [];
 	const heard: string[][] = [];
+	const emitted: string[] = [];
 	const state = {
 		peer: {
 			addresses: [ADDRESS],
@@ -106,13 +107,19 @@ function sessionHolding(
 		},
 		pi: {
 			on: () => undefined,
-			events: { emit: () => undefined, on: () => () => undefined },
+			events: {
+				emit: (name: string) => {
+					emitted.push(name);
+				},
+				on: () => () => undefined,
+			},
 		},
 	};
 	// The steerer is wired against the whole peer state; these are the
 	// parts an answer to a to-do reaches.
 	const m = state as unknown as MeshState;
-	return { m, said, told, heard, kept: () => waitingOf(waiting, QUEST) };
+	const kept = () => waitingOf(waiting, QUEST);
+	return { m, said, told, heard, emitted, kept };
 }
 
 /**
@@ -162,6 +169,9 @@ describe("an answer from away that names a to-do", () => {
 		expect(one.heard, "its settle watch knew it before it went").toEqual([
 			["eero-login", "beside"],
 		]);
+		// A to-do marked starts no turn, so it answers no question the
+		// session's last reply asked: nothing says it did.
+		expect(one.emitted, "nothing is said on the session's bus").toEqual([]);
 	});
 
 	it("marks ready what the machine found ready, and says it so", () => {

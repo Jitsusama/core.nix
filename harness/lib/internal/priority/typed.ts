@@ -30,8 +30,33 @@ import { followPidMark } from "./pid-mark.ts";
 export const PERSON_TALKED = "priority:person-talked:v1";
 
 /**
- * When the words a PERSON_TALKED says were written, never after `now`;
- * none when it says no time that reads, so nothing takes them as typed.
+ * Said on `pi.events` as the mesh hands a session an answer of the
+ * person's own from away: a pick or their words on a look, or on a
+ * row the session raised. It answers what the session asked of them
+ * as a typed line does, though it is none: it starts its turn as an
+ * extension's message. `at`, an ISO time, says when they gave it, and
+ * is read as a talk's is; `words` is true where they answered in
+ * their own words, whose reply they wait for as for a typed line's,
+ * and a pick's reply is no answer to them. Word that they only saw a
+ * look is no answer and is never said, nor is an answer a gate or a
+ * panel takes inside a run, which tells the session nothing of them.
+ */
+export const PERSON_ANSWERED = "priority:person-answered:v1";
+
+/** Whether the answer a PERSON_ANSWERED says was in their own words. */
+export function inOwnWords(said: unknown): boolean {
+	return (
+		typeof said === "object" &&
+		said !== null &&
+		"words" in said &&
+		said.words === true
+	);
+}
+
+/**
+ * When the words a PERSON_TALKED says were written, or the answer a
+ * PERSON_ANSWERED says was given, never after `now`; none when it
+ * says no time that reads, so nothing takes them as typed.
  */
 export function talkedAt(
 	said: unknown,
