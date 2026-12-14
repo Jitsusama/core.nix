@@ -26,24 +26,13 @@ pub mod steers;
 
 #[cfg(test)]
 pub(crate) use asks::{ASKS_FIT, together};
+pub use asks::{Swarm, read, records};
 pub(crate) use asks::{asked, asking};
-pub use asks::{read, records};
 pub(crate) use joining::kept as joiner_kept;
 pub use names::short_names;
 pub(crate) use names::{drawn_form, says_again, shell_word, title_holds, title_holds_unaccented};
 pub use shapes::Shapes;
 pub(crate) use standing::Standing;
-
-/// The swarm as the node holds it.
-#[derive(Debug, Default)]
-pub struct Swarm {
-    /// The realm it is, such as `work`.
-    pub realm: String,
-    /// Its `team` records.
-    pub teams: Vec<Value>,
-    /// Its `session` records.
-    pub sessions: Vec<Value>,
-}
 
 /// How it is drawn: how many columns it may take, whether in colour, when
 /// now is, for the times it says, and the marks it draws shapes by.

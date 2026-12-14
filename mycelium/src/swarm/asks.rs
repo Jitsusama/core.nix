@@ -10,8 +10,18 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::Swarm;
 use crate::client::{Answers, Bounds, written_bounded};
+
+/// The swarm as the node holds it.
+#[derive(Debug, Default)]
+pub struct Swarm {
+    /// The realm it is, such as `work`.
+    pub realm: String,
+    /// Its `team` records.
+    pub teams: Vec<Value>,
+    /// Its `session` records.
+    pub sessions: Vec<Value>,
+}
 
 /// Reads the swarm from the node at `socket` in the daemon interface,
 /// giving up on any read or write taking longer than `within`.
