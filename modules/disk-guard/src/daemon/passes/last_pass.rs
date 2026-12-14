@@ -5,8 +5,7 @@
 use super::super::Watched;
 use crate::band::Band;
 use crate::giving_way::Way;
-use serde::ser::SerializeMap;
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -34,7 +33,7 @@ pub struct LastPass {
     /// that words it itself as the bar does. Kept as one thing, so no
     /// status says the words and no kind, which reads as an earlier
     /// guard's.
-    #[serde(flatten, serialize_with = "said_under_two_keys")]
+    #[serde(flatten)]
     pub gave_way: Option<Way>,
     /// The worst band a measure of the pass's own found its disk in,
     /// where it measured. The status's band of the disk is the step's,
@@ -104,16 +103,4 @@ impl LastPass {
         }
         standing.filter(|failed| !self.ends(failed))
     }
-}
-
-/// What a pass gave way `to` as the status says it: its words and its
-/// kind, each under its own key, or no key where it gave way to nothing.
-#[expect(clippy::ref_option, reason = "serde hands a field over by reference")]
-fn said_under_two_keys<S: Serializer>(to: &Option<Way>, serializer: S) -> Result<S::Ok, S::Error> {
-    let mut said = serializer.serialize_map(None)?;
-    if let Some(to) = to {
-        said.serialize_entry("gave_way", &to.to())?;
-        said.serialize_entry("way", &to.kind())?;
-    }
-    said.end()
 }

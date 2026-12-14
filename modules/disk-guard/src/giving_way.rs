@@ -11,7 +11,8 @@
 
 use crate::band::{Band, Space, Thresholds};
 use crate::writers::Frozen;
-use serde::Serialize;
+use serde::ser::SerializeMap;
+use serde::{Serialize, Serializer};
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -92,6 +93,17 @@ pub enum Kind {
     Thaw,
     Mark,
     Call,
+}
+
+/// A way as the status says it, under two keys: `gave_way`, its
+/// words, and `way`, its kind.
+impl Serialize for Way {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut said = serializer.serialize_map(Some(2))?;
+        said.serialize_entry("gave_way", &self.to())?;
+        said.serialize_entry("way", &self.kind())?;
+        said.end()
+    }
 }
 
 impl Way {
