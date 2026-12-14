@@ -444,6 +444,10 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
     by_quest = "quest-workflow, its quest QEST-20261129-SJ9KW9 being concluded"
     asking = f"This session is being ended ({by_quest}). Before it ends, leave your necromass"
     machine.log("sealed", turn, typed("2026-11-29T21:00:00.000Z", asking))
+    # A session that sealed its own quest is asked the same way, and the ask says so.
+    by_itself = "itself, having concluded its quest QEST-20261129-SJ9KW9"
+    asking = f"This session is being ended ({by_itself}). Before it ends, leave your necromass"
+    machine.log("sealed-itself", turn, typed("2026-11-29T21:00:00.000Z", asking))
     # An ask taken back, by the word that the session carries on, ended nothing.
     carry_on = "Disregard the ask to end: mesh_end from WCJQSG did not end this session."
     machine.log(
@@ -467,7 +471,16 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
     )
     on = typed("2026-11-29T21:00:30.000Z", "Carry on with the plan.")
     machine.log("typed-on", turn, brought("2026-11-29T21:00:00.000Z", END_ASK), on, said)
-    sessions = ("asked", "sealed", "kept-on", "quoted", "reported", "digested", "typed-on")
+    sessions = (
+        "asked",
+        "sealed",
+        "sealed-itself",
+        "kept-on",
+        "quoted",
+        "reported",
+        "digested",
+        "typed-on",
+    )
     for session in sessions:
         machine.keep("quest-workflow/sessions", session, closed_as("signalled"))
     machine.sweep()
@@ -476,6 +489,7 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
         "quit": ("ended by tending", None),
         "asked": ("ended by tending", "mesh_end from WCJQSG"),
         "sealed": ("ended by tending", by_quest),
+        "sealed-itself": ("ended by tending", by_itself),
         "kept-on": (None, None),
         "quoted": (None, None),
         "reported": ("ended by tending", "mesh_end from WCJQSG"),

@@ -26,7 +26,8 @@ A line says how its cell ended in the mycelium's words, or says nothing and give
 - `landed`: it merged a change.
 - `ended by tending`: whoever tends ended it and it left no words of its own. Its record
   closed on a quit, which a person's or a peer's word or its hypha's end brings, or its log
-  holds the ask that ends a session, whose asker `ended_by` names.
+  holds the ask that ends a session, whose asker `ended_by` names. It opens with `itself`
+  where the session sealed its own quest, and with the rule's name where another did.
 - `lost`: it went with nobody's word. The harness found its pi gone, or kept a record that
   shows no close since its last write, or its log stops in the middle of a turn that no
   swap of its window cut off.

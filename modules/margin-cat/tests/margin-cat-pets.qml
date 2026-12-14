@@ -42,14 +42,14 @@ QtObject {
     // shade, which the shell mixes from the theme's voice.
     function shaded(expect) {
         const letters = drawing => Array.from(new Set(drawing.join(""))).sort().join("");
-        expect("sitting, it's drawn in six shades and clear, a letter each",
-            letters(Drawings.poses.sitting), "#'+.=@o");
+        expect("sitting, it's drawn in eight shades and clear, a letter each",
+            letters(Drawings.poses.sitting), "#'+-.=@ow");
         const all = Object.values(Drawings.poses).concat(Object.values(Drawings.pixels));
         const square = MarginCat.CELLS * MarginCat.FINE;
-        expect("and each drawing of it, its yarn and the puppy in those alone, 24 pixels square",
-            [square, all.filter(drawing => /[^#'+.=@o]/.test(drawing.join(""))
+        expect("and each drawing of it, its yarn and the puppy in those alone, 32 pixels square",
+            [square, all.filter(drawing => /[^#'+\-.=@ow]/.test(drawing.join(""))
                 || drawing.length !== square || drawing.some(row => row.length !== square))],
-            [24, []]);
+            [32, []]);
     }
 
     // Petted with the mouse (VKCF3Z, b8fc852e): a pointer that moved onto
@@ -112,16 +112,17 @@ QtObject {
         const brow = sitting.slice(0, eyes - 1);
         expect("and only its head a pixel down and toward the hand, eyes shut",
             [toLeft.slice(1, eyes), toRight.slice(1, eyes),
-                /'o/.test(toLeft.concat(toRight).join(""))],
+                /wo/.test(toLeft.concat(toRight).join(""))],
             [brow.map(row => moved(row, -1)), brow.map(row => moved(row, 1)), false]);
     }
 
-    // The rows of sitting's drawing its open eyes begin on, its head ends
-    // above, and its body is all there is from: what a lean and a swat
-    // leave where they are.
-    readonly property int eyes: 8
-    readonly property int neck: 13
-    readonly property int body: 16
+    // The rows of sitting's drawing its open eyes begin on, its tail's tip
+    // begins on, its head ends above, and its body is all there is from:
+    // what a lean and a swat leave where they are.
+    readonly property int eyes: 13
+    readonly property int tail: 17
+    readonly property int neck: 20
+    readonly property int body: 22
 
     // A swat (VKCF3Z, 73c59942): a pointer crossing it on its way elsewhere,
     // gone before a pet would lean it in, has it swat after it now and then,
@@ -143,24 +144,23 @@ QtObject {
         const sitting = Drawings.poses.sitting;
         const toLeft = MarginCat.swatting(-1, Drawings.poses);
         const toRight = MarginCat.swatting(1, Drawings.poses);
-        expect("swatting either way, its body and tail are on sitting's pixels",
-            [toLeft.slice(neck), toRight.slice(neck)], [sitting.slice(neck), sitting.slice(neck)]);
-        // Its paw is what's drawn that sitting draws otherwise, by columns.
-        const paw = drawing => drawing.slice(0, neck).reduce((lit, row, r) => lit.concat(row
-            .split("").map((letter, c) => letter !== "." && sitting[r][c] !== letter ? c : -1)
-            .filter(c => c >= 0)), []);
-        // Its head's edges: its outline's first and last columns, over its neck.
-        const head = sitting.slice(0, neck - 1)
-            .map(row => [row.indexOf("@"), row.lastIndexOf("@")]);
-        const left = Math.min(...head.map(ends => ends[0]));
-        const right = Math.max(...head.map(ends => ends[1]));
-        expect("a paw raised toward the side it left by, at its head's edge, the rest unmoved",
-            [paw(toLeft).length > 0 && paw(toLeft).every(c => c <= left),
-                paw(toRight).length > 0 && paw(toRight).every(c => c > right),
-                toLeft.slice(0, neck).map(row => row.slice(left + 1)),
-                toRight.slice(0, neck).map(row => row.slice(0, right + 1))],
-            [true, true, sitting.slice(0, neck).map(row => row.slice(left + 1)),
-                sitting.slice(0, neck).map(row => row.slice(0, right + 1))]);
+        // Its paw is every pixel drawn otherwise than sitting draws it, and
+        // so the rest of it is on sitting's pixels: by row and column.
+        const paw = drawing => drawing.reduce((lit, row, r) => lit.concat(row.split("")
+            .map((letter, c) => sitting[r][c] === letter ? null : { r, c })
+            .filter(at => at !== null)), []);
+        // Its head's right edge, its outline's last column over its tail,
+        // and its chest's left, its outline's first where its body begins.
+        const right = Math.max(...sitting.slice(0, tail).map(row => row.lastIndexOf("@")));
+        const chest = sitting[body].indexOf("@");
+        expect("a paw raised by its ear on its tail's side, clear over its tail, the rest unmoved",
+            [paw(toRight).length > 0, paw(toRight).filter(at => at.c < right - 1 || at.r >= tail)],
+            [true, []]);
+        // Its tail is where a low reach would go on that side, so only the
+        // other has one (Joel, 2026-12-14: "more action in each part").
+        expect("or reached out low from its chest on its other side, under its head",
+            [paw(toLeft).length > 0, paw(toLeft).filter(at => at.c > chest + 1 || at.r < neck)],
+            [true, []]);
     }
 
     // Picked up by Joel's hand (VKCF3Z, 9ead6710; Joel, 2026-11-12: "i want
@@ -172,8 +172,8 @@ QtObject {
         const at = { cell: 1, wide: 8, tall: 8, across: 1000, height: 600 };
         expect("held by the scruff, it hangs under the pointer, wholly on the screen",
             [MarginCat.held({ x: 100, y: 50 }, at), MarginCat.held({ x: 1, y: 0 }, at),
-                MarginCat.held({ x: 999, y: 599 }, at)],
-            [{ x: 96.5, y: 49.5 }, { x: 0, y: 0 }, { x: 992, y: 592 }]);
+                MarginCat.held({ x: 1000, y: 599 }, at)],
+            [{ x: 92, y: 46.5 }, { x: 0, y: 0 }, { x: 992, y: 592 }]);
         const tiled = { floats: false };
         const floating = { floats: true };
         expect("over the windows held and falling, then by its landing, then its seat",

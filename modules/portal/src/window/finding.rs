@@ -391,7 +391,7 @@ impl<Out: Write> Window<Out> {
                 let gone = cut(&cell.address, NAMED);
                 let gone = vec![format!("nothing to open: {gone} is gone")];
                 // By what it was called, where that's remembered.
-                let was = self.no_cell(&cell.address);
+                let was = self.asked_for(&cell.address);
                 self.modes.note = Some(was.unwrap_or(gone));
                 return;
             }

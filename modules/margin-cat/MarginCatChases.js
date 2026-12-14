@@ -12,19 +12,21 @@
 .import "MarginCatWays.js" as Ways
 
 // Its hops along the top: how far each goes and how high, in cells, half its own length and
-// a sixth of it, so they read as hops rather than leaps; how many, as its room allows; and
-// how long it crouches before each and after, in ms, quicker than a lone hop's, since it
+// an eighth of it, as high as the gap leaves clear over its ears, so they read as hops rather
+// than leaps and the screen's edge cuts none on the top row; how many, as its room allows;
+// and how long it crouches before each and after, in ms, quicker than a lone hop's, since it
 // bounces on.
-const HOPS = { cells: 6, rises: 2, least: 2, most: 3, crouches: 150, lands: 110 };
-// Its dash: how far it runs out, in cells, from three of its lengths to twenty, a second's
-// run at the most, stopping a length short of its room's end; how far past where it sat it
-// runs back, two lengths where there's room; and how long it looks about at each end, in ms.
-const DASH = { least: 36, most: 240, short: 12, past: 24, looks: 400 };
+const HOPS = { cells: 8, rises: 2, least: 2, most: 3, crouches: 150, lands: 110 };
+// Its dash: how far it runs out, in cells, from three of its lengths to fifteen, two
+// seconds' run at the most, stopping a length short of its room's end; how far past where it
+// sat it runs back, two lengths where there's room; and how long it looks about at each end,
+// in ms.
+const DASH = { least: 48, most: 240, short: 16, past: 32, looks: 400 };
 // The string: how far past its paws it stops, in cells, as the yarn does; how far it darts
 // each time it slips away, three of the cat's lengths, a short run; how many times at the
 // most; and how long its sliding in, each dart and its whisking off take at the least, in ms,
 // longer from further off (Games.rolls).
-const STRING = { near: 2, darts: 36, most: 3, comes: 1200, slips: 300, goes: 900 };
+const STRING = { near: 2, darts: 48, most: 3, comes: 1200, slips: 300, goes: 900 };
 // The string's drawings by the theme's names, lying and as it goes, turning as the yarn's do.
 const DRAWN = { still: "string", moving: ["stringWigglingA", "stringWigglingB"] };
 

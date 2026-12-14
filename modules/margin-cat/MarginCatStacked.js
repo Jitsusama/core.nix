@@ -36,14 +36,19 @@ const GRABS = 34;
 const AWAY = 120;
 // How far across a corner it reaches as it drops past one, in its widths.
 const REACHES = 1;
-// How many of its rows it puts over the screen's edge as it peeks in, its
-// ears and its eyes, a row and a drawing of its paws each CREEPS 60 Hz
-// frames, so the first is seen as long as the rest; and how long it
-// peers, then looks about, in ms.
-const PEEKS = 3;
+// How much of itself it puts over the screen's edge as it peeks in: half,
+// its ears and its eyes, which sit low in its face, a cell and a drawing
+// of its paws each CREEPS 60 Hz frames, so the first is seen as long as
+// the rest; and how long it peers, then looks about, in ms.
+const PEEKS = 1 / 2;
 const CREEPS = 3;
 const PEERS = 200;
 const LOOKS = 200;
+
+// How many of its cells that is, for a cat `at.tall` high in cells of `at.cell`.
+function peeking(at) {
+    return Math.round((PEEKS * at.tall) / at.cell);
+}
 
 // How far apart niri stacks a screen's workspaces, in logical pixels: a
 // tenth of its height between each, to its device pixel and never under
@@ -93,9 +98,10 @@ function peeks(x, up, side, at) {
     if (!up) {
         Ways.clings(way, side, 1);
     }
-    const shows = PEEKS * at.cell;
+    const cells = peeking(at);
+    const shows = cells * at.cell;
     Ways.leg(way, "climbs", { x, y: up ? at.height - shows : shows - at.tall },
-        { name: "peeks", ms: (PEEKS * CREEPS * MarginCat.MS) / 60, bounds: PEEKS / 2 });
+        { name: "peeks", ms: (cells * CREEPS * MarginCat.MS) / 60, bounds: cells / 2 });
     Ways.holds(way, "peers", PEERS);
     Ways.holds(way, "looks", LOOKS);
     way.turn = 0;
@@ -148,7 +154,8 @@ function comesIn(from, at, holds) {
     const side = from.x < 0 ? -1 : 1;
     const cols = at.cols ?? [];
     const seen = side > 0 ? from.x < at.across : from.x + at.wide > 0;
-    const peeked = side > 0 ? at.across - PEEKS * at.cell : PEEKS * at.cell - at.wide;
+    const cells = peeking(at);
+    const peeked = side > 0 ? at.across - cells * at.cell : cells * at.cell - at.wide;
     // The window past the edge it comes in on, where niri lays one there: the
     // nearest the edge, so a gap at the edge is peeked over from that
     // window's top, never from the air where the cat was drawn.
@@ -166,7 +173,7 @@ function comesIn(from, at, holds) {
         Ways.leg(way, "rides", way, { ms: holds, slide: () => 0, posed: () => null });
     }
     Ways.leg(way, "climbs", { x: peeked, y },
-        { name: "peeks", ms: (PEEKS * CREEPS * MarginCat.MS) / 60, bounds: PEEKS / 2 });
+        { name: "peeks", ms: (cells * CREEPS * MarginCat.MS) / 60, bounds: cells / 2 });
     Ways.holds(way, "peers", PEERS);
     Ways.holds(way, "looks", LOOKS);
     // The window inside the edge, nearest it, and the gap to it, leapt

@@ -6,6 +6,13 @@
 //! again is counted no more, and one he was on as it ended never:
 //! the window said so as it turned from it.
 //!
+//! A look is a key of his answered with what the buffer was,
+//! whatever the node says became of it: one it let go as much as
+//! one that ended by itself. A key answered that the buffer is
+//! waited for told him nothing of it, and what the window says
+//! once that wait is given up comes at no key of his, who may not
+//! be looking: neither is a look.
+//!
 //! Which he has looked at is kept for the realm beside its buffers,
 //! since he starts the portal again at each update and the ends he
 //! had read would else all be counted anew. Two windows of a realm
@@ -74,6 +81,23 @@ impl Looked {
 }
 
 impl<Out: Write> Window<Out> {
+    /// What the line says of a buffer the node holds no cell for
+    /// (`no_cell`), at a key of his that asks for it: his look at
+    /// it, where that says what the buffer was and not that it is
+    /// waited for. A look at one that hasn't ended is forgotten as
+    /// the node next answers.
+    pub(in crate::window) fn asked_for(&mut self, address: &str) -> Option<Vec<String>> {
+        let waits = match self.brings_back(address) {
+            Some(returns) => returns.coming(),
+            None => self.coming_up() && self.buffers.number(address).is_some(),
+        };
+        let said = self.no_cell(address)?;
+        if !waits {
+            self.rejoins.looked.looks(address);
+        }
+        Some(said)
+    }
+
     /// How many listed buffers' sessions ended that he hasn't looked
     /// at since, for the line to count.
     pub(in crate::window) fn unlooked(&self) -> usize {

@@ -219,13 +219,17 @@ the service to look at, and eero's devices stay as last read.
   asks a sweep left to make again, so a TV that owns to its apps only
   once awake is found within minutes and one that never does costs seven
   sweeps an hour, the hourly one among them; a doubling sweep that
-  finds apps starts the hour over, as does a list of apps it owned to
-  coming back empty, but not asks a sweep left to make again answered
-  later; a doubling sweep of one holding asks to make again asks those
-  first in time, so a TV still slow carries the cut-short sweep on, and
-  holds none of the rest it leaves unasked, since it said it hasn't
-  those, so a sweep needing three looks asks each app once; what it
-  keeps stays in the TV's own order. A failed
+  finds apps and hears of every one starts the hour over, as does a
+  list of apps it owned to coming back empty, but not asks a sweep left
+  to make again answered later; a doubling sweep of one holding asks to
+  make again asks those first in time, so a TV still slow carries the
+  cut-short sweep on, and while it finds no app holds none of the rest
+  it leaves unasked, since it said it hasn't those, so a sweep needing
+  three looks asks each app once. One that finds an app holds them all
+  and asks them again the next minute, since the TV, awake now, may
+  have said it hasn't them just as it woke; an ask that failed is held
+  whatever it finds, and what it keeps stays in the TV's own order. A
+  failed
   look at a TV keeping apps as its own, or asks a sweep left to make
   again, counts toward the hour, so one that says nothing of those few
   is swept whole within it; a failed look at a doubling sweep of one
@@ -625,11 +629,15 @@ range, and a box there holding the address would otherwise be handed the
 password, for anyone on that network to read. The table is asked again
 at each sign-in once its connection is made, so it names the box that
 connection reached, as a round may span a lid shut and opened elsewhere.
-Once one is kept, a status is read as the switch's only where the table
-names the kept box, at the first read and after a sign-in alike: a box
-off the network, answered for by a gateway, is never listed. Elsewhere
-the report says the switch is unreachable, why, and how a switch
-replaced at home is learned anew.
+A status is read as the switch's only where the table names the kept
+box, or any box before one is kept, at the first read and after a
+sign-in alike: a box off the network, answered for by a gateway, is
+never listed, and at home the switch just answered. Elsewhere the report
+says the switch is unreachable and why, then what removing its kept
+file away from home would send where, and last how a switch replaced at
+home is learned anew, so a terminal cutting the reason short cuts the
+way out before the warning. A neighbour table that can't be read lists
+none, and the journal says so at the start.
 Before the switch has ever served a status, every box at its address is
 sent the password, each round, until one serves a status; so the reader
 must first run at home, as a machine is set up, and its kept file must
@@ -644,7 +652,8 @@ HTTP. Where another box answers, the report, which any account may
 read, names the kept address as well as that box's.
 The kept address is never replaced by a status, which takes no secret
 to serve, so a box elsewhere serving one gets no sign-in; a kept file
-that's empty or can't be read trusts no box. The file is read again each
+that's empty or can't be read trusts no box until it's removed, which,
+as for a kept address, is done only at home. The file is read again each
 round, so a new switch is learned once it's removed, without a restart,
 except while a keep is failing, when the file is left unread until the
 keep is written over it.
@@ -683,24 +692,32 @@ Wi-Fi radio but may sit in more than one dock, or on an adapter, each
 with an address of its own, so a console of a name, on or off, takes
 every wired address off of that name and one Wi-Fi address besides
 its own radio. One on Wi-Fi takes none, so two of one name on Wi-Fi
-are two consoles. One on takes only an address last on before it
-joined, by eero's `first_active` (when it came on this time, as eero
+are two consoles. One on takes only a Wi-Fi address last on before it
+joined, by eero's `first_active` (when its session began, as eero
 wrote it in December 2026), give or take ten minutes, since one last
 on later was on beside it, so it's another console's; so one docked
 takes the Wi-Fi address it left as it docked, the latest last on
-before it joined, whichever of two of its name was put away first, and
-a second's dock unplugged while it was on stays listed. One off is said
-by its address last on latest, with that time. What the times can't
-tell apart is a second console of a name put away, from a dock or from
-Wi-Fi, before one of its name joined: it's taken for that one's. So
-once a console has sat docked a week, eero has dropped its own Wi-Fi
+before it joined, whichever of two of its name was put away first. It
+takes a dock's address off whenever, since a Steam Deck's Wi-Fi may
+stay joined while it's docked, so a second's dock unplugged while it
+was on is taken for its. A dock's address off goes with the console
+off whose Wi-Fi was last on latest before it, or, last on before any,
+nearest after it. One off is said by its address last on latest, with
+that time. A session begins again when a node restarts or a wire
+drops, so after either a console docked takes the latest Wi-Fi address
+of its name again, as with no time. What the times can't tell apart is
+a second console of a name put away before one of its name joined:
+it's taken for that one's. So once a console has sat docked a week,
+eero has dropped its own Wi-Fi
 address, and a second of its name put away from Wi-Fi before it docked
 is taken for it until the first leaves its dock. A row eero gives no
 time can't be placed, so it's taken last, by any console of its name;
 and a console on with no time takes the latest. The fold also needs
 both rows named alike in eero's app: a nickname on one alone keeps a
 docked console listed off too, until both carry it. Each guess it
-makes hides a console off rather than listing one twice. eero
+makes hides a console off rather than listing one twice, but one: a
+console whose Wi-Fi stays joined more than ten minutes after it docks,
+then drops, is listed off by that address too while it's docked. eero
 listed only devices seen in the last seven days when asked on 14
 December 2026 (the oldest of 24 a week back), so a visitor's console
 leaves within the week; that is eero's doing as seen, not net's. A

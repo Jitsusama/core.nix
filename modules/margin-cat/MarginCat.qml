@@ -14,11 +14,13 @@
 // no keys it curls up asleep, one frame, and wakes as they come again; as
 // the screen unlocks it stretches, then sits. Between, it's livelier the
 // less Joel is engaged (MarginCat.js's level): while he types, one small
-// move held a moment or a quiet lick or scratch, about twice a minute;
+// move held a moment, a quiet lick or scratch, or a stroll along its
+// window's top and back, about twice a minute;
 // ten seconds with no keys, gentle plays in place every few seconds, at
 // random; a minute, as often a move: hops, a dash, a string to chase, a
 // wander and back, on the same walk. Each wait is one
-// timer, never a poll, a key ends any play at once, and it keeps still in
+// timer, never a poll, a key ends any play at once but a wander, which
+// walks on there and back whether he types or stops, and it keeps still in
 // Do Not Disturb, on a call, locked, and where no screen draws it; while
 // the launcher's card is up, a walk under way holds where it got to, too,
 // but for what Joel's hand sets off, a drop, fetch or chase, which runs on
@@ -110,6 +112,8 @@ Scope {
     property string posed: ""
     // The play under way or last played, so none comes twice running.
     property string played: ""
+    // The scene under way, by its name, or "" while it rests between two.
+    property string under: ""
     // When each play that rests may next be drawn, by its name, on the
     // wall clock, so the yarn and the puppy come rarely (Plays.restsFor);
     // read only as a scene is drawn, so no timer.
@@ -190,17 +194,26 @@ Scope {
     }
 
     // What a scene is drawn with besides its level and last play: the play
-    // `asked` for, and how long each play that rests rests yet, the
-    // puppy's visit for as long as the puppy is on duty beside the cat.
+    // `asked` for, whether it strolls while he types, by its settings, and
+    // how long each play that rests rests yet, the puppy's visit for as
+    // long as the puppy is on duty beside the cat.
     function drawsWith(asked: string): var {
-        return { asked, restsIn: Plays.restsLeft(restsUntil, Date.now(), MarginSays.waited) };
+        return { asked, strolls: settings.strolls ?? true,
+            restsIn: Plays.restsLeft(restsUntil, Date.now(), MarginSays.waited) };
     }
 
-    // Each level a fresh rest, so a key ends whatever scene was under way,
-    // a stroll included, and the cat sits at once.
-    onLivelyChanged: begin()
+    // Each level a fresh rest, so a key ends whatever scene was under way
+    // and the cat sits at once; but a wander, which runs on through his
+    // typing, pausing and leaving the keys (Plays.runsOn; Joel, 2026-12-14:
+    // "she should feel free to move around even while i am typing"), and
+    // rests afresh at the level it ends in.
+    onLivelyChanged: {
+        if (!Plays.runsOn(under, lively))
+            begin();
+    }
 
     function begin(): void {
+        under = "";
         beating.stop();
         beats = [];
         posed = "";
@@ -289,6 +302,7 @@ Scope {
                 return;
             root.answers = root.coming.name === root.asked;
             root.played = root.coming.name;
+            root.under = root.coming.name;
             root.beats = root.coming.beats;
             root.coming = null;
             root.beat();

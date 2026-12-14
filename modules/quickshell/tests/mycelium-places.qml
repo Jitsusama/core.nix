@@ -11,7 +11,10 @@ pragma ComponentBehavior: Bound
 // door, which lands under that thing's part of the top; the shell says he
 // went; a search is the daemon's, a cell no watch serves among what it
 // found; and the shut launcher watches Home's one record, paced. It exits 0
-// once every case holds, and otherwise 1, saying which didn't.
+// once every case holds, and otherwise 1, saying which didn't. Long because
+// it is one walk through the places over one stand-in daemon, each case
+// starting from the step the one before left held: split, each part would
+// stand the daemon, the launcher and the provider in again.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -30,7 +33,17 @@ ShellRoot {
         path: `${Quickshell.shellDir}/places.json`
         blockLoading: true
     }
-    readonly property var records: JSON.parse(seam.text())
+    // Starts stopped, which the seam's records never are: the row that lifts the stop, as
+    // the daemon serves it under Health's Starts only while they are (starts_stopped.rs).
+    readonly property var stopped: ({ key: "row:health:starts:stopped", kind: "row", row: {
+            key: "row:health:starts:stopped", place: "health", kind: "starts-stopped",
+            name: "Starts Stopped", glyph: "pause", hue: "warning",
+            parent: "row:health:starts", depth: 1, order: 5121,
+            side: [{ said: "new sessions won't start", keep: 3 }],
+            drawer: "drawer:health:starts-stopped",
+            acts: [{ key: "verb:details", step: "drawer" },
+                { key: "verb:agents:starts:let", ask: { ask: "let-them-start" } }] } })
+    readonly property var records: JSON.parse(seam.text()).concat([stopped])
     function record(key) {
         return records.find(one => one.key === key);
     }
@@ -162,6 +175,15 @@ ShellRoot {
         property var selected: null
         // Where a key was pressed, as the launcher keeps a place left.
         property var left: "where it was pressed"
+        // His own Return, until a case walks it from outside (Sprouting.fromJoel).
+        property bool cataloguing: false
+        property bool walking: false
+        // What he is told as he next opens it, of an act that wasn't sent.
+        property var told: []
+
+        function toldNot(name, act, why) {
+            told = told.concat([[name, act]]);
+        }
 
         function enter(row) {
             held = held.concat([{ row: row }]);
@@ -170,9 +192,6 @@ ShellRoot {
         // No frame is drawn here, so what waits on one runs at once.
         function afterFrame(then) {
             then();
-        }
-
-        function intoDrawer(row) {
         }
 
         function oneJump(walk) {
@@ -309,6 +328,8 @@ ShellRoot {
             health();
         else if (waiting === "the machine's page")
             machine();
+        else if (waiting === "Networks, opened again")
+            openedAgain();
         else if (waiting === "the shut watch")
             shut();
     }
@@ -354,8 +375,8 @@ ShellRoot {
             lends.join(" "));
         const spend = named(rows, "AI Spend");
         Expect.same("one the launcher holds no row for stands as served and steps nowhere",
-            [spend.side, spend.watches === undefined, spend.verbs().map(row => row.wordsId)],
-            ["$612 today \u00b7 as usual \u00b7 Week 84%", true, ["verb:details"]]);
+            [spend.side, spend.watches === undefined, !spend.verbs],
+            ["$612 today \u00b7 as usual \u00b7 Week 84%", true, true]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
             ["1 answer \u00b7 3 of 12 moving \u00b7 $612 today", true, 3]);
@@ -418,7 +439,7 @@ ShellRoot {
             [tide.watches, tide.lands === true], ["cell/TIDE01", false]);
         Expect.same("a cell's acts, in reach of its row in the order served",
             tide.operands().map(row => row.wordsId ?? row.key),
-            ["verb:agent:switch", "verb:agent:talk", "verb:details", "verb:more",
+            ["verb:agent:switch", "verb:agent:talk", "verb:more",
                 "verb:agent:favourite", "verb:agent:map", "verb:agent:pause", "verb:agent:carry",
                 "verb:agent:stop", "verb:copy"]);
         const said = keys => keys.map((key, at) => ({
@@ -492,6 +513,11 @@ ShellRoot {
         });
         Expect.same("read as it's asked for, so that row made again is the one stepped into",
             names(repository.verbs()), ["Fetch"]);
+        // Pause on its page, and a Return more while the page still offers it: counted at
+        // the end, once every ask sent has been heard.
+        const pause = named(rows, "Pause");
+        pause.run();
+        pause.run();
         root.network = network;
         root.waiting = "the door's rows";
         network.run();
@@ -608,7 +634,7 @@ ShellRoot {
                 "verb:agents:to-reopen:forget", "verb:agents:to-reopen:notNow"]]);
         Expect.same("an ended cell's Return reopens it, though it steps to its page",
             [rows[2].returns?.key, rows[2].watches, acts(rows[2])], [root.reopens, "cell/OLDC01",
-                [root.reopens, "verb:details", "verb:more", "verb:copy"]]);
+                [root.reopens, "verb:more", "verb:copy"]]);
         Expect.expect("Agents makes Reopen of the row that holds it",
             made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`)
                 && made.includes(`${root.reopensAll} `), made.join(", "));
@@ -696,6 +722,23 @@ ShellRoot {
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);
+        const lifts = named(rows, "Starts").verbs();
+        // Let Them Start stood on a row at the old top, a place nothing watches since the
+        // places took it over, so a stop could be lifted from no row (D6X6P1, 2026-12-14).
+        // Its look is left out, as by the launcher, which steps into no drawer.
+        Expect.same("starts stopped, the row that lifts the stop stands under Health's Starts,"
+            + " and Return on it lets them start",
+            [names(lifts), names(lifts[0]?.verbs() ?? []), lifts[0]?.verb],
+            [["Starts Stopped"], ["Let Them Start"], "start"]);
+        // Agents makes the act and refuses a walk itself (Agents.qml's letThemStart). Here
+        // it is made as served, as it would be were that road ever missed, so what holds
+        // is the places' own refusal at the send (StartsStopped.sent).
+        theLauncher.walking = true;
+        lifts[0].run();
+        theLauncher.walking = false;
+        Expect.same("a walk from outside sends no lift of his stop, and he is told so",
+            theLauncher.told, [["Starts Stopped", "start"]]);
+        lifts[0].run();
         root.waiting = "the machine's page";
         theLauncher.held = [{ row: { key: "collection:agents" } },
             { row: places.stepping("machine/heron") }];
@@ -705,8 +748,12 @@ ShellRoot {
     // Agents' to do, and copying its name is done as served.
     function machine() {
         const rows = places.rowsOf("machine/heron");
-        if (!rows.some(row => row.name === "Copy the Name"))
+        if (!rows.some(row => row.name === "Copy the Name")
+            || !said.some(one => one.ask === "let-them-start"))
             return;
+        Expect.same("his own Return on Starts Stopped sends it, once",
+            [said.filter(one => one.ask === "let-them-start").length, theLauncher.told.length],
+            [1, 1]);
         Expect.same("a machine's acts end its page, the first two made by Agents",
             rows.slice(-3).map(row => [row.name, row.returns?.key]),
             [["Start a Session Here", "verb:machines:start"], ["Update It", "verb:machines:update"],
@@ -742,6 +789,27 @@ ShellRoot {
     function shut() {
         if (watching().join() !== "summary of mycelium, every 10000")
             return;
+        root.waiting = "Networks, opened again";
+        theLauncher.open = true;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Networks") }];
+    }
+
+    // Shutting let the search go and the pages a link offered: opened again and stepped
+    // into Networks, whose watch is asked after any the opening itself asks, Cells is not
+    // watched for the cells typed for before, and Networks offers no page nobody reached.
+    function openedAgain() {
+        if (!watching().includes("row+head of networks")
+                || places.rowsOf("networks").length === 0)
+            return;
+        Expect.same("opened again, only the top, Home's record and the place held are watched",
+            watching(), ["row+head of mycelium", "row+head of networks", "summary of mycelium"]);
+        Expect.same("and a page a link offered before it shut is offered no more",
+            names(places.rowsOf("networks")).includes("repo.kept-behind-a-fold"), false);
+        // Pause was asked from the cell's row in Cells and from its page, and the Return
+        // more on the page, its row served as it was, sent no third.
+        Expect.same("an act asked is asked once while its row stands as it was served",
+            said.filter(one => one.ask === "pause" && one.address === "TIDE01").length, 2);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

@@ -2,9 +2,12 @@
 // letters, the puppy and the corner's things: "i actually like that quite
 // a bit more than what i have now"): a letter for each thing that's for
 // him, lying in a row on her ground line beside her seat, whole and never
-// overlapped, so they count at a glance; the puppy on duty, up on its hind
-// legs with its forepaws on the letter nearest her, while somebody waits
-// on his answer to one; and the corner the made things stand in, which her
+// overlapped, so they count at a glance; the puppy on duty, sitting at
+// ease beside the letter nearest her while somebody waits on his answer
+// to one, never on it (Joel, 2026-12-14, of the puppy up on its hind
+// legs with its forepaws on that letter: "it looks weird. i want
+// something cuter and less awkward looking"); and the corner the made
+// things stand in, which her
 // room ends before. The margin says how many letters and whether one is
 // waited on (modules/quickshell/MarginSays.qml), already held back while he
 // types; this works out where each lies, when it's laid and how it comes
@@ -15,27 +18,34 @@
 .import "MarginCat.js" as MarginCat
 
 // A drawing's side, in its own pixels, the cat's and every made thing's.
-const SQUARE = 24;
+const SQUARE = 32;
+// What's clear in that square around a made thing and the puppy, each
+// drawn 24 square and stood in it on the ground line: the columns each
+// side of it, and the rows over it.
+const BESIDE = 4;
+const OVER = 8;
 // Where a letter's ink lies in its drawing (modules/theme/things.nix):
 // from its `left` column to its `right`, and `tall` on the ground line.
-const INK = { left: 3, right: 20, tall: 11 };
+const INK = { left: 7, right: 24, tall: 11 };
 // The row, in drawing pixels along the ledge from her middle: the first
 // letter's drawing begins FIRST past it, and each next NEXT past the last,
-// its ink and a pixel of air. Leaning, the puppy's drawing begins LEANS
-// past the first letter's, so its forepaws rest on that letter's top
-// edge, and the letter after the puppy PAST the first's, a pixel of air
-// between the puppy's tail and its outline, as the letters have between
-// them. On all fours, as it comes, bows and goes, its drawing begins
-// STANDS past the first letter's, its nose at that letter's edge and the
-// letter whole before it: over the letter its head hid the flap and the
-// seal, and what was left read as a blank card. No more than MOST lie
-// there: past four a row is counted, not seen.
+// its ink and a pixel of air. The puppy's drawing begins STANDS past the
+// first letter's in every pose, as it comes, bows, waits and goes: the
+// letter whole before it, its nose at that letter's edge on all fours
+// and a pixel of air between them as it sits. Over the letter its head
+// hid the flap and the seal, and what was left read as a blank card. The
+// letter after the puppy begins PAST the first's, two pixels clear of
+// its tail as it sits, so nothing of it touches a letter and it never
+// reads as sat on the mail. No more than MOST lie there: past four a
+// row is counted, not seen.
 const FIRST = 14;
 const NEXT = 19;
-const LEANS = 10;
 const STANDS = 20;
-const PAST = 32;
+const PAST = 42;
 const MOST = 4;
+// How far the puppy reaches from her middle on all fours, to the end of
+// what's drawn of it: its room, which the row needs to have it at all.
+const PUPPY = FIRST + STANDS + SQUARE - BESIDE;
 // How far short of the corner's things her room ends, in drawing pixels:
 // what they stand apart by themselves (modules/quickshell/Marks.js).
 const CLEAR = 4;
@@ -44,10 +54,10 @@ const SHY = 2;
 
 // The puppy on duty, by the theme's names for its drawings: a letter in
 // its mouth as it comes, bowing as it sets the letter down and as it takes
-// its leave, and up on its hind legs between, its forepaws on the letter.
+// its leave, and sitting at ease between, waiting as he's waited on.
 const CARRYING = "puppyCarrying";
 const BOWING = "puppyBowing";
-const LEANING = "puppyPawsUp";
+const WAITING = "puppyWaiting";
 // How long it stands with the letter in its mouth once it's up, how long
 // it bows setting it down, and how long it bows before it goes, in ms at
 // the theme's pace: each long enough to be read as what it is, and all of
@@ -90,8 +100,7 @@ function reach(count, duty) {
     if (row.length === 0) {
         return 0;
     }
-    return Math.max(row[row.length - 1] + INK.right + 1,
-        duty ? FIRST + STANDS + SQUARE : 0);
+    return Math.max(row[row.length - 1] + INK.right + 1, duty ? PUPPY : 0);
 }
 
 // The most letters that lie whole within `room` drawing pixels of her
@@ -119,8 +128,8 @@ function most(room, duty) {
 // It gives the `side`, how many `fit`, where each of those `letters`'
 // drawings begins, and where each of the `places` a letter may lie in
 // begins as the row is laid now, so one taken away goes down where it
-// lay; the `puppy`'s place, where it `leans`, where it `stands` and the
-// way it faces, or null with no room for it; the `y` they share with
+// lay; the `puppy`'s place, where its drawing begins (`x`) and the way
+// it faces, or null with no room for it; the `y` they share with
 // her, how far a `letter` and the `puppy` each `sinks` to be wholly
 // behind the windows' `edge`, and the stretch the row `spans` across the
 // screen, SHY short of its ink, which nothing she plays with crosses;
@@ -149,11 +158,11 @@ function laid(at) {
         fit,
         y: at.seat.y,
         edge: at.seat.y + at.tall + at.air,
-        sinks: { letter: INK.tall * at.pixel + at.air, puppy: SQUARE * at.pixel + at.air },
+        sinks: { letter: INK.tall * at.pixel + at.air,
+            puppy: (SQUARE - OVER) * at.pixel + at.air },
         letters: places(fit, at.past).map(from),
         places: places(most(room[side], at.past), at.past).map(from),
-        puppy: room[side] >= FIRST + STANDS + SQUARE ? { leans: from(FIRST + LEANS),
-            stands: from(FIRST + STANDS), facing: -side } : null,
+        puppy: room[side] >= PUPPY ? { x: from(FIRST + STANDS), facing: -side } : null,
         spans: fit === 0 ? null : side > 0
             ? { from: middle + near * at.pixel, to: middle + far * at.pixel }
             : { from: middle - far * at.pixel, to: middle - near * at.pixel }
@@ -272,11 +281,11 @@ function lying(count) {
 // A letter rises where it lies and sinks where it lay, the last first.
 // The puppy comes for an ask that's waiting on him: any letters lying go
 // down, it comes up carrying one, stands a moment, bows to set it down
-// nearest her, and is up with its forepaws on it as the rest come up past
-// it. It stays until he answers or sends it off: then the letters past it
+// nearest her, and sits beside it as the rest come up past it. It
+// stays until he answers or sends it off: then the letters past it
 // go down, it bows, goes down itself, and they come up closed to the
 // first. Where the row was down, as she walked to another window, it
-// comes up as it stood, the puppy leaning already, since it brings a
+// comes up as it stood, the puppy sitting already, since it brings a
 // letter once. Not laid, everything goes down at once, with no bow. The
 // row takes the side wanted only as it comes up from nothing.
 function shows(from, wanted, at) {
@@ -320,7 +329,7 @@ function shows(from, wanted, at) {
     } else if (!duty) {
         stage("lies", moves(lying(count)), { past: false, met: false }, { up: lying(count) });
     } else if (now.puppy === null && now.met) {
-        stage("returns", at.rises, Object.assign({ past: true }, posed(LEANING)),
+        stage("returns", at.rises, Object.assign({ past: true }, posed(WAITING)),
             { up: lying(count), puppy: 1 });
     } else {
         if (now.puppy === null) {
@@ -333,7 +342,7 @@ function shows(from, wanted, at) {
             stage("sets", SETS * slow, Object.assign({ up: [1, 0, 0, 0] }, posed(BOWING)));
         }
         const up = now.puppy.up < 1 ? at.rises : moves(lying(count));
-        stage("leans", up, Object.assign({ met: true }, posed(LEANING)),
+        stage("waits", up, Object.assign({ met: true }, posed(WAITING)),
             { up: lying(count), puppy: 1 });
     }
     if (down(now)) {
@@ -382,12 +391,6 @@ function frame(showing, t) {
     return Object.assign(stands, { beat: stage.name, done: false });
 }
 
-// Where the puppy's drawing begins in a `pose`, from laid()'s `puppy`:
-// where it leans, up on its hind legs, and where it stands in any other.
-function stood(puppy, pose) {
-    return pose === LEANING ? puppy.leans : puppy.stands;
-}
-
 // What her report says of the ledge as it `stands` (frame()), `lies`
 // (laid()) and was `asked` (the margin's count): how many letters the
 // margin says, how many lie whole and how many are drawn at all, the side
@@ -403,8 +406,7 @@ function said(stands, lies, asked) {
         side: lies?.side ?? 0,
         at: lies === null ? [] : lies.places.slice(0, drawn),
         puppy: stands.puppy === null || !lies?.puppy ? null
-            : { pose: stands.puppy.pose, x: stood(lies.puppy, stands.puppy.pose),
-                up: stands.puppy.up },
+            : { pose: stands.puppy.pose, x: lies.puppy.x, up: stands.puppy.up },
         beat: stands.beat ?? ""
     };
 }

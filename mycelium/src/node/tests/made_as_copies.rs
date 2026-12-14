@@ -524,8 +524,8 @@ fn a_make_under_that_name_that_cant_be_taken_out_of_the_machines_is_said_to_stay
     let book = book_in(dir.path());
     book.made(&made_by(LENDER, "wren", a_day_out()))
         .expect("the make is kept");
-    fs::write(dir.path().join("rooms-kept"), "wren\n").expect("the rooms are written");
-    std::os::unix::fs::symlink(dir.path().join("rooms-kept"), dir.path().join(made::AGENTS))
+    fs::write(dir.path().join("elsewhere"), "wren\n").expect("the rooms are written");
+    std::os::unix::fs::symlink(dir.path().join("elsewhere"), dir.path().join(made::AGENTS))
         .expect("the rooms file is a link");
     let store = told_wren_keeps_copies();
     let (to_dial, _dials) = mpsc::unbounded_channel();

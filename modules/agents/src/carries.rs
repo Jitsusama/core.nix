@@ -1,28 +1,27 @@
-//! Agents' Carried row, after the networks: each session an orchestrator
-//! carried to another machine in the last day, newest first, so Joel sees
+//! What a carry's row says, wherever one is listed: each session an
+//! orchestrator carried to another machine in the last day, so Joel sees
 //! every carry made in his name's stead and how it stands (ISXEG8's fourth
 //! condition, 26dbc61f). Each is made from the node's `carry` record,
 //! which judges its state from what the node sees itself, never from what
-//! a session or its orchestrator says (mycelium's PROTOCOL.md).
+//! a session or its orchestrator says (mycelium's PROTOCOL.md). The place
+//! Carried lists them (`carried_place.rs`), and a cell stuck on its carry
+//! notes the same words (`cell_row.rs`).
 //!
-//! A carry's row is its session's title, else its quest's, how it stands
-//! and when it was ordered at its right, and where it went and who carried
-//! it, and why, as its note. The node keeps the day; the row holds no
-//! clock of its own, only the time it was ordered, which the shell words.
-//! A carry asks nothing of Joel, so it stands here alone, never in For
-//! You (Joel, 2026-11-23 21:52, of five rows reading "A Session on Its
-//! Way" there: "how does it provide me with anything useful?").
+//! A carry's row is what it goes by, how it stands and when it was
+//! ordered at its right, and where it went and who carried it, and why,
+//! as its note. The node keeps the day; the row holds no clock of its
+//! own, only the time it was ordered, which the shell words. A carry asks
+//! nothing of Joel, so it stands here alone, never in For You (Joel,
+//! 2026-11-23 21:52, of five rows reading "A Session on Its Way" there:
+//! "how does it provide me with anything useful?").
 
-use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 use serde_json::{Value, json};
 
 use crate::clock;
-use crate::networks;
 use crate::row::Words;
-use crate::top::PLACE;
 
 /// The states a carry's record says, in the order its row's group counts
 /// them: the word its record says, the words its row says it in, the words
@@ -36,10 +35,6 @@ const STATES: [(&str, &str, &str, u8, &str); 6] = [
     ("arrived", "arrived", "arrivedCount", 3, ""),
     ("back", "back", "backCount", 2, ""),
 ];
-
-fn key_of(id: &str) -> String {
-    format!("row:{PLACE}:{id}")
-}
 
 fn text<'a>(record: &'a Value, field: &str) -> &'a str {
     record[field].as_str().unwrap_or("")
@@ -100,26 +95,6 @@ pub fn group_side(carries: &[&Value], words: &Words) -> Vec<Value> {
             )
         })
         .collect()
-}
-
-/// The name a session's row goes by in `rows`, by its address.
-fn named(rows: &HashMap<String, &Value>, address: &str) -> Option<String> {
-    let row = rows.get(&address.to_lowercase())?;
-    row["name"].as_str().map(str::to_owned)
-}
-
-/// What a carry's row goes by: its session's title while the tree serves
-/// a row for it, else its quest's title, as the node's quest records give
-/// it, since a session between machines has no row anywhere and one
-/// carried away runs under another id; only a quest the records don't
-/// hold is said in words, on its way or ended.
-fn name_of<S: BuildHasher>(
-    record: &Value,
-    rows: &HashMap<String, &Value>,
-    titles: &HashMap<&str, &str, S>,
-    words: &Words,
-) -> String {
-    named(rows, text(record, "address")).unwrap_or_else(|| unnamed(record, titles, words))
 }
 
 /// What a carry goes by where no row names its session: its quest's
@@ -183,26 +158,6 @@ pub fn noted(record: &Value, by: Option<String>, words: &Words) -> String {
     }
 }
 
-/// A carry's row under `parent`: its session's or quest's title, how it
-/// stands and when it was ordered, and where it went, by whom and why, or
-/// why it was refused or is stuck.
-fn carry<S: BuildHasher>(
-    record: &Value,
-    parent: &str,
-    rows: &HashMap<String, &Value>,
-    titles: &HashMap<&str, &str, S>,
-    words: &Words,
-) -> Value {
-    let id = text(record, "key").trim_start_matches("carry:");
-    let name = name_of(record, rows, titles, words);
-    let by = named(rows, text(record, "by"));
-    let mut row = listed(record, PLACE, &name, by, words);
-    row["key"] = json!(key_of(&format!("carried:{id}")));
-    row["parent"] = json!(parent);
-    row["depth"] = json!(1);
-    row
-}
-
 /// A carry's row in `place`, under nothing, keyed by its session and
 /// when it was ordered: `name` what it goes by, how it stands and when
 /// it was ordered at its right, and where it went, by whom (`by`, as a
@@ -244,37 +199,6 @@ fn back(record: &Value) -> Value {
     json!([{"key": "verb:carry:back", "ask": {"ask": "carry", "quest": quest, "to": from}}])
 }
 
-/// Every row of the Carried row, it first, from the node's `carry`
-/// records, newest first, each session named as the tree served it in
-/// `top`, else by its quest's title in `titles`, by quest id; none while
-/// the node keeps no carry.
-pub fn rows<S: BuildHasher>(
-    records: &[&Value],
-    top: &[Value],
-    titles: &HashMap<&str, &str, S>,
-    words: &Words,
-) -> Vec<Value> {
-    if records.is_empty() {
-        return Vec::new();
-    }
-    let mut newest: Vec<&Value> = records.to_vec();
-    newest.sort_by_key(|record| Reverse(text(record, "at")));
-    let parent = key_of("carried");
-    let sessions = networks::sessions(top);
-    let mut all = vec![json!({
-        "key": parent, "place": PLACE, "kind": "carried",
-        "name": words.names.word("carried"), "glyph": "elsewhere", "hue": "program",
-        "depth": 0, "side": group_side(&newest, words), "note": "",
-        "acts": [{"key": "verb:more", "step": "rows"}],
-    })];
-    all.extend(
-        newest
-            .iter()
-            .map(|record| carry(record, &parent, &sessions, titles, words)),
-    );
-    all
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,31 +219,20 @@ mod tests {
         })
     }
 
-    /// A session's row as the tree serves it at the top level.
-    fn session(address: &str, name: &str, kind: &str) -> Value {
-        json!({
-            "key": key_of(address), "thing": format!("agent:{address}"), "place": PLACE,
-            "kind": kind, "name": name, "glyph": "agent", "hue": "program", "depth": 0,
-            "side": [], "note": "", "acts": [], "held": {"address": address},
-        })
+    /// The row of `record` in the place Carried, going by `name`, its
+    /// carrier named `by` where a row names them.
+    fn row(record: &Value, name: &str, by: Option<&str>) -> Value {
+        listed(record, "carried", name, by.map(str::to_owned), &words())
     }
 
-    fn top() -> Vec<Value> {
-        vec![
-            session("KELP01", "Kelp Beds", "orchestration"),
-            session("HARBOR", "Chart the Harbour", "session"),
-        ]
+    /// What `record` goes by where no row names its session and the
+    /// node's quest records hold no title for it.
+    fn untitled(record: &Value) -> String {
+        unnamed(record, &HashMap::<&str, &str>::new(), &words())
     }
 
-    /// The rows `records` make beside `top()`, the node's quest records
-    /// holding no title for any.
-    fn listed(records: &[&Value]) -> Vec<Value> {
-        rows(records, &top(), &HashMap::new(), &words())
-    }
-
-    fn said(row: &Value) -> Vec<&str> {
-        row["side"]
-            .as_array()
+    fn said(side: &Value) -> Vec<&str> {
+        side.as_array()
             .map(|items| {
                 items
                     .iter()
@@ -330,38 +243,23 @@ mod tests {
     }
 
     #[test]
-    fn no_carry_makes_no_row() {
-        assert_eq!(listed(&[]), Vec::<Value>::new());
-    }
-
-    #[test]
-    fn a_carry_is_its_sessions_title_where_it_went_by_whom_and_why() {
+    fn a_carry_is_what_it_goes_by_where_it_went_by_whom_and_why() {
         let arrived = record("HARBOR", "2026-11-16T01:00:00Z", "arrived");
-        let made = listed(&[&arrived]);
-        let keys: Vec<&str> = made.iter().filter_map(|row| row["key"].as_str()).collect();
+        let carry = row(&arrived, "Chart the Harbour", Some("Kelp Beds"));
         assert_eq!(
-            keys,
-            [
-                "row:agents-top:carried",
-                "row:agents-top:carried:s-harbor:2026-11-16T01:00:00Z"
-            ],
-            "the group, then the carry under it"
-        );
-        assert_eq!(made[0]["name"], "Carried");
-        assert_eq!(made[0]["depth"], 0);
-        assert_eq!(said(&made[0]), ["1 arrived"]);
-        let carry = &made[1];
-        assert_eq!(carry["parent"], "row:agents-top:carried");
-        assert_eq!(
-            (&carry["depth"], &carry["place"]),
-            (&json!(1), &json!("agents-top")),
-            "a step under the group, in the old place still"
+            (&carry["key"], &carry["place"], &carry["depth"]),
+            (
+                &json!("row:carried:s-harbor:2026-11-16T01:00:00Z"),
+                &json!("carried"),
+                &json!(0)
+            ),
+            "keyed by its session and when it was ordered, under nothing"
         );
         assert_eq!(
             carry["name"], "Chart the Harbour",
-            "its session's title, never its id"
+            "named as its place names it"
         );
-        assert_eq!(said(carry), ["arrived"]);
+        assert_eq!(said(&carry["side"]), ["arrived"]);
         assert_eq!(
             carry["note"], "carried to tern by Kelp Beds \u{b7} it needs the camera",
             "where it went, by its orchestrator's name, and why"
@@ -369,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn carries_come_newest_first_and_the_group_counts_each_way_refused_first() {
+    fn a_group_counts_each_way_the_refused_first() {
         let records = [
             record("HARBOR", "2026-11-16T01:00:00Z", "arrived"),
             record("TIDES1", "2026-11-16T03:00:00Z", "carrying"),
@@ -381,53 +279,39 @@ mod tests {
                 refused
             },
         ];
-        let made = listed(&records.iter().collect::<Vec<_>>());
-        let addresses: Vec<&str> = made[1..]
-            .iter()
-            .filter_map(|row| row["held"]["address"].as_str())
-            .collect();
+        let side = json!(group_side(&records.iter().collect::<Vec<_>>(), &words()));
         assert_eq!(
-            addresses,
-            ["TIDES1", "REEFS1", "HARBOR", "SHOAL1", "KELPIE"],
-            "newest first"
-        );
-        assert_eq!(
-            said(&made[0]),
+            said(&side),
             ["1 refused", "2 on their way", "2 arrived"],
             "the refused first, ordered and carrying as one"
         );
-        assert_eq!(
-            made[0]["side"][0]["hue"], "alert",
-            "a refusal is said in alert"
-        );
+        assert_eq!(side[0]["hue"], "alert", "a refusal is said in alert");
     }
 
     #[test]
-    fn a_refusal_says_why_and_a_session_gone_from_the_tree_is_named_in_words() {
+    fn a_refusal_says_why_and_a_session_no_row_names_is_named_in_words() {
         let mut refused = record("GONE01", "2026-11-16T01:00:00Z", "refused");
         refused["refused"] = json!("it holds a lease");
-        refused["by"] = json!("NOBODY");
-        let made = listed(&[&refused]);
-        let carry = &made[1];
         assert_eq!(
-            carry["name"], "A Session That Ended",
-            "no id where its row is gone"
+            untitled(&refused),
+            "A Session That Ended",
+            "no id where no row names it"
         );
-        assert_eq!(said(carry), ["refused"]);
+        let carry = row(&refused, "A Session That Ended", None);
+        assert_eq!(said(&carry["side"]), ["refused"]);
         assert_eq!(carry["side"][0]["hue"], "alert");
         assert_eq!(
             carry["note"],
             "refused to go to tern \u{b7} it holds a lease"
         );
         let mut ordered = record("GONE01", "2026-11-16T01:00:00Z", "ordered");
-        ordered["by"] = json!("NOBODY");
         ordered["why"] = json!("");
-        let made = listed(&[&ordered]);
+        let carry = row(&ordered, "A Session on Its Way", None);
         assert_eq!(
-            made[1]["note"], "carried to tern by an orchestrator",
-            "and no why, none said"
+            carry["note"], "carried to tern by an orchestrator",
+            "a carrier its place could not name is an orchestrator, and no why, none said"
         );
-        assert_eq!(said(&made[1]), ["about to go"]);
+        assert_eq!(said(&carry["side"]), ["about to go"]);
     }
 
     #[test]
@@ -435,61 +319,52 @@ mod tests {
         let mut his = record("HARBOR", "2026-11-16T01:00:00Z", "ordered");
         his["by"] = json!("person");
         his["why"] = json!(null);
-        let made = listed(&[&his]);
+        let carry = row(&his, "Chart the Harbour", None);
         assert_eq!(
-            made[1]["note"], "carried to tern by you",
+            carry["note"], "carried to tern by you",
             "by him, as the node judged who asked, and with no why"
         );
         assert_eq!(
-            made[1]["held"]["by"], "person",
+            carry["held"]["by"], "person",
             "kept on the row as the node judged it, though no shell reads it now"
         );
     }
 
     #[test]
-    fn a_state_the_launcher_does_not_know_yet_still_shows_the_carry() {
+    fn a_state_the_launcher_does_not_know_yet_is_said_in_no_words() {
         let later = record("HARBOR", "2026-11-16T01:00:00Z", "paused");
-        let made = listed(&[&later]);
-        assert_eq!(made.len(), 2, "the carry is listed");
+        let carry = row(&later, "Chart the Harbour", None);
         assert_eq!(
-            said(&made[1]),
-            Vec::<&str>::new(),
-            "saying no state it can't word"
+            (said(&carry["side"]), worded(&later)),
+            (Vec::<&str>::new(), false),
+            "its row says no state it can't word, and it counts in no group"
         );
     }
 
     #[test]
     fn an_arrived_carry_is_carried_back_in_one_ask_of_the_node_and_no_other_is() {
         let arrived = record("HARBOR", "2026-11-16T01:00:00Z", "arrived");
-        let made = listed(&[&arrived]);
+        let carry = row(&arrived, "Chart the Harbour", None);
         assert_eq!(
-            made[1]["acts"],
+            carry["acts"],
             json!([{"key": "verb:carry:back",
                 "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}}]),
             "back to where it came from, asked of the node as it stands"
         );
-        assert_eq!(made[1]["held"]["quest"], "QEST-20261115-HARBOR");
+        assert_eq!(carry["held"]["quest"], "QEST-20261115-HARBOR");
         assert_eq!(
-            made[1]["held"]["at"], "2026-11-16T01:00:00Z",
+            carry["held"]["at"], "2026-11-16T01:00:00Z",
             "when it was made, as the node said it"
         );
         for state in ["ordered", "carrying", "refused", "back", "paused"] {
             let other = record("HARBOR", "2026-11-16T01:00:00Z", state);
-            let made = listed(&[&other]);
-            assert_eq!(made[1]["acts"], json!([]), "{state} offers nothing");
+            let carry = row(&other, "Chart the Harbour", None);
+            assert_eq!(carry["acts"], json!([]), "{state} offers nothing");
         }
         let mut questless = arrived.clone();
         questless["quest"] = json!("");
-        let made = listed(&[&questless]);
-        assert_eq!(made[1]["acts"], json!([]), "nor one naming no quest");
-    }
-
-    #[test]
-    fn a_carried_session_is_named_as_its_network_cell_is() {
-        // The same address map the networks' cells are named from.
-        let tree = top();
-        let rows = networks::sessions(&tree);
-        assert_eq!(named(&rows, "harbor").as_deref(), Some("Chart the Harbour"));
+        let carry = row(&questless, "Chart the Harbour", None);
+        assert_eq!(carry["acts"], json!([]), "nor one naming no quest");
     }
 
     #[test]
@@ -498,20 +373,17 @@ mod tests {
         // session has no row anywhere, yet it hasn't ended.
         for state in ["ordered", "carrying"] {
             let under_way = record("AFLOAT", "2026-11-16T01:00:00Z", state);
-            let made = listed(&[&under_way]);
-            assert_eq!(made[1]["name"], "A Session on Its Way", "{state}");
+            assert_eq!(untitled(&under_way), "A Session on Its Way", "{state}");
         }
         for state in ["arrived", "refused", "back"] {
             let settled = record("AFLOAT", "2026-11-16T01:00:00Z", state);
-            let made = listed(&[&settled]);
-            assert_eq!(made[1]["name"], "A Session That Ended", "{state}");
+            assert_eq!(untitled(&settled), "A Session That Ended", "{state}");
         }
     }
 
     /// One of the carries the node kept on 2026-11-23, as it served it but
     /// for its machines, named as `record`'s are: 48UZ44's session went to
-    /// tern and runs there under another id, so no row the tree serves is
-    /// its.
+    /// tern and runs there under another id, so no row is its.
     fn tonights() -> Value {
         json!({
             "key": "carry:01a1f76d-2cf5-76c4-8c06-586103bb54df:2026-11-23T22:23:55.92938461Z",
@@ -528,26 +400,19 @@ mod tests {
         // 2026-11-23, naming nothing he could tell apart.
         let carried = tonights();
         let titles = HashMap::from([("QEST-20261120-48UZ44", "Spikes 6 and 7")]);
-        let made = rows(&[&carried], &top(), &titles, &words());
-        assert_eq!(made[1]["name"], "Spikes 6 and 7", "its quest's title");
+        let name = unnamed(&carried, &titles, &words());
+        assert_eq!(name, "Spikes 6 and 7", "its quest's title");
         assert_eq!(
-            made[1]["note"], "carried to tern by an orchestrator \u{b7} spreading load off skiff",
+            row(&carried, &name, None)["note"],
+            "carried to tern by an orchestrator \u{b7} spreading load off skiff",
             "where it went, and why"
-        );
-        let live = record("HARBOR", "2026-11-16T01:00:00Z", "arrived");
-        let titles = HashMap::from([("QEST-20261115-HARBOR", "The Harbour Quest")]);
-        let made = rows(&[&live], &top(), &titles, &words());
-        assert_eq!(
-            made[1]["name"], "Chart the Harbour",
-            "a session the tree serves still goes by its own title"
         );
     }
 
     #[test]
     fn a_carry_says_when_it_was_ordered_beside_how_it_stands() {
-        let made = listed(&[&tonights()]);
         assert_eq!(
-            made[1]["side"],
+            row(&tonights(), "Spikes 6 and 7", None)["side"],
             json!([{"said": "on its way", "keep": 4},
                 {"at": 1_795_472_635_929_i64, "as": "came", "keep": 1}]),
             "its state, then the time it was ordered, for the shell to word"
@@ -556,7 +421,7 @@ mod tests {
             let mut timeless = tonights();
             timeless["at"] = json!(at);
             assert_eq!(
-                listed(&[&timeless])[1]["side"],
+                row(&timeless, "Spikes 6 and 7", None)["side"],
                 json!([{"said": "on its way", "keep": 4}]),
                 "and no time where the node gave none it can read: {at:?}"
             );
@@ -566,17 +431,17 @@ mod tests {
     #[test]
     fn a_quest_whose_title_is_empty_goes_by_words_and_a_settled_one_by_its_title() {
         let titles = HashMap::from([("QEST-20261120-48UZ44", "")]);
-        let made = rows(&[&tonights()], &[], &titles, &words());
         assert_eq!(
-            made[1]["name"], "A Session on Its Way",
+            unnamed(&tonights(), &titles, &words()),
+            "A Session on Its Way",
             "an empty title names nothing"
         );
         let mut arrived = tonights();
         arrived["state"] = json!("arrived");
         let titles = HashMap::from([("QEST-20261120-48UZ44", "Spikes 6 and 7")]);
-        let made = rows(&[&arrived], &[], &titles, &words());
         assert_eq!(
-            made[1]["name"], "Spikes 6 and 7",
+            unnamed(&arrived, &titles, &words()),
+            "Spikes 6 and 7",
             "an arrived carry runs elsewhere under another id too"
         );
     }
@@ -585,15 +450,14 @@ mod tests {
     fn a_stuck_carry_with_no_reason_says_where_it_went_and_the_refused_count_first() {
         let mut stuck = tonights();
         stuck["state"] = json!("stuck");
-        let made = listed(&[&stuck]);
         assert_eq!(
-            made[1]["note"], "carried to tern by an orchestrator",
+            row(&stuck, "Spikes 6 and 7", None)["note"],
+            "carried to tern by an orchestrator",
             "the orchestrator's why is not the node's reason"
         );
         let refused = record("HARBOR", "2026-11-16T01:00:00Z", "refused");
-        let made = listed(&[&stuck, &refused]);
         assert_eq!(
-            said(&made[0]),
+            said(&json!(group_side(&[&stuck, &refused], &words()))),
             ["1 refused", "1 stuck"],
             "refused first, though the stuck one is newer"
         );
@@ -604,18 +468,20 @@ mod tests {
         let mut stuck = tonights();
         stuck["state"] = json!("stuck");
         stuck["stuck"] = json!("not seen running on tern 30 minutes after it was ordered");
-        let made = listed(&[&stuck]);
-        assert_eq!(said(&made[1]), ["stuck"]);
-        assert_eq!(made[1]["side"][0]["hue"], "alert");
+        let carry = row(&stuck, "Spikes 6 and 7", None);
+        assert_eq!(said(&carry["side"]), ["stuck"]);
+        assert_eq!(carry["side"][0]["hue"], "alert");
         assert_eq!(
-            made[1]["note"],
+            carry["note"],
             "carried to tern by an orchestrator \u{b7} not seen running on tern 30 minutes \
              after it was ordered"
         );
-        assert_eq!(said(&made[0]), ["1 stuck"], "the group counts it apart");
-        assert_eq!(made[0]["side"][0]["hue"], "alert");
+        let side = json!(group_side(&[&stuck], &words()));
+        assert_eq!(said(&side), ["1 stuck"], "a group counts it apart");
+        assert_eq!(side[0]["hue"], "alert");
         assert_eq!(
-            made[1]["name"], "A Session on Its Way",
+            untitled(&stuck),
+            "A Session on Its Way",
             "not one that ended"
         );
     }

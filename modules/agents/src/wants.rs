@@ -2269,7 +2269,7 @@ mod tests {
     }
 
     /// A making asks of every session that needs him whether its want
-    /// is put off, for its row and for Home's summary, and the sum of
+    /// is put off, for its row and for how it counts, and the sum of
     /// an ask reads all of it, a look's carried text too: summed before
     /// its name was looked up, each of those summed every ask for an
     /// answer thrown away, with nothing put off (a council,
