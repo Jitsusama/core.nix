@@ -1,10 +1,13 @@
 //! A name as a line says it beside words of its own: one rule for a
-//! machine's and a realm's, on a give's line that names words to
-//! type and on one that names none, in the list of stops and in a
-//! typed resume, and for a stop's where words to type are named.
-//! Outside it still: a machine of no name, said in words where a
-//! line names none to type; a stop's name on such a line; and each
-//! line that says a name by [`one_line`] alone.
+//! machine's and a realm's on a give's lines, on the line of a
+//! machine left out, on the lines of one a press is unsure of and
+//! of one let go, in the list of stops and in a typed resume. A
+//! stop's own name is under it on the left-out line and on a
+//! give's line that names words to type, and said by [`one_line`]
+//! on the others. A machine of no name stands as empty quotes
+//! under its mark on those two, and is said in words ([`machine`])
+//! on the others. Each line not named here still says a name by
+//! [`one_line`] alone.
 
 use super::{SAID_MOST, closed, cut, one_line, typed};
 
@@ -28,13 +31,13 @@ const NOT: &str = "(not to the letter)";
 
 /// What marks a name the line shows as it is, and can't tell whether
 /// a terminal draws, each shell reads or an eye takes as it is: one
-/// holding a single quote, which only an eye misreads ([`whole`]),
-/// is marked so too.
+/// holding a single quote or a backtick, which only an eye
+/// misreads ([`whole`]), is marked so too.
 const PERHAPS: &str = "(perhaps not to the letter)";
 
 /// What a name of ASCII can't hold and be typed from a line: a
-/// backslash and a single quote ([`whole`]).
-const UNTYPED: &str = "\\'";
+/// backslash, a single quote and a backtick ([`whole`]).
+const UNTYPED: &str = "\\'`";
 
 /// `word` as a line shows a name: plain and on one line, each run of
 /// blanks and of what is never drawn closed ([`closed`]) before it
@@ -48,10 +51,11 @@ fn shown(word: &str) -> String {
 
 /// Whether a line can tell `word` to the letter, as a word to type:
 /// it holds something, only the letters, digits and marks of ASCII
-/// that are drawn, but for a backslash and a single quote
-/// ([`UNTYPED`]), with single blanks between, and the line shows it
-/// [`unchanged`]. So one cut short, one holding a character
-/// no terminal draws, two blanks together or a blank at either end,
+/// that are drawn, but for a backslash, a single quote and a
+/// backtick ([`UNTYPED`]), with single blanks between, and the
+/// line shows it [`unchanged`]. So one cut short, one holding a
+/// character no terminal draws, two blanks together or a blank at
+/// either end,
 /// which no eye counts in a journal, isn't whole; nor is one holding
 /// a letter from outside ASCII, which may be drawn as another's is,
 /// or not at all, for all this can tell; nor one of nothing, which a
@@ -61,9 +65,13 @@ fn shown(word: &str) -> String {
 /// what follows; nor one holding a single quote, which each shell
 /// reads rightly, closed and opened again, and an eye reads as the
 /// name's end, so that what follows it would pass for words of the
-/// line's own, a realm in its brackets among them. Such a name is
-/// marked where a line says it, and loses the drop spelled out for
-/// it.
+/// line's own, a realm in its brackets among them; nor one holding
+/// a backtick, which each shell reads rightly inside quotes and
+/// some faces draw much as a single quote. Such a name is marked
+/// where a line says it, and loses the drop spelled out for it. A
+/// whole name wider than a terminal is drawn there with the kit's
+/// own mark of a cut, which is outside ASCII, so no whole name
+/// holds it.
 pub(in crate::pause) fn whole(word: &str) -> bool {
     let drawn = |one: char| one == ' ' || (one.is_ascii_graphic() && !UNTYPED.contains(one));
     !word.is_empty() && word.chars().all(drawn) && unchanged(word)
@@ -79,14 +87,15 @@ fn unchanged(word: &str) -> bool {
 /// [`whole`], bare where it is one word of letters, digits, dots,
 /// dashes and underscores, whatever word it is, and in quotes where
 /// it is anything more, so a name of more than a word can't pass
-/// for the line's own words. Any other is said cut where it is long, with a blank
-/// where what isn't drawn stood and its blanks closed ([`shown`]),
+/// for the line's own words. Any other is said cut where it is
+/// long, with a blank where what isn't drawn stood and its blanks
+/// closed ([`shown`]),
 /// always in quotes ([`worded`]), so what it holds is typed as a
 /// word and never as a command and one of nothing drawn stands as
 /// empty quotes. Its mark stands ahead of it, so nothing the name
 /// holds, a quote from outside ASCII and words like the line's own
-/// among them, is read before the mark, and it reads as no other
-/// machine's, realm's or stop's: one shown other than as it is
+/// among them, is read before the mark, and it reads as no whole
+/// name's: one shown other than as it is
 /// isn't to the letter, and one shown as it is may not be drawn or
 /// read so, by a terminal, a shell or an eye. Two names that aren't
 /// whole and are shown alike are said alike.

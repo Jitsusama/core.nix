@@ -148,15 +148,17 @@ impl Note {
 
     /// Lets go each machine noted as [`lacking`] the stop, to which
     /// no resume or end of it is owed, and answers each by name,
-    /// with the realm it was found in where it was found in one: the
-    /// stop was asked of it there, or never asked of it at all.
+    /// with the realm it was found in where it was found in one, as
+    /// a give's line that names no words to type says the two
+    /// (`Reached::said`): the stop was asked of it there, or never
+    /// asked of it at all.
     fn let_go_lacking(&mut self) -> Vec<String> {
         let lacks = lacking();
         let noted = std::mem::take(&mut self.machines);
         let (gone, kept) = noted.into_iter().partition(|(_, holds)| *holds == lacks);
         self.machines = kept;
         let gone: Vec<(Reached, Value)> = gone;
-        gone.into_iter().map(|(one, _)| one.named()).collect()
+        gone.into_iter().map(|(one, _)| one.said()).collect()
     }
 
     /// Reads each machine noted as [`lacking`] the stop that isn't
@@ -600,6 +602,41 @@ mod tests {
              neither the one still asked nor the one holding the record"
         );
         let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn a_machine_let_go_is_named_as_a_gives_line_names_one_and_the_rest_are_kept() {
+        let machine = |name: &str, realm: Option<&str>| Reached {
+            machine: name.to_owned(),
+            realm: realm.map(str::to_owned),
+            asked: false,
+        };
+        let mut note = Note {
+            machines: vec![
+                (machine("my room", Some("work")), lacking()),
+                (machine("room\n(in work)", None), lacking()),
+                (machine("holds", None), json!({ "id": "n-1.5" })),
+            ],
+            sent: 1,
+        };
+
+        let gone = note.let_go_lacking();
+
+        let kept: Vec<&str> = note.machines.iter().map(|(one, _)| &*one.machine).collect();
+        assert_eq!(
+            (gone, kept),
+            (
+                vec![
+                    "'my room' (in work)".to_owned(),
+                    "(not to the letter) 'room (in work)'".to_owned()
+                ],
+                vec!["holds"]
+            ),
+            "each machine lacking the stop is let go and named in quotes where its \
+             name is more than a word, and marked where it isn't shown to the \
+             letter, so one calling itself by a realm's brackets reads as no \
+             machine found in that realm; one holding the stop is kept"
+        );
     }
 
     #[test]

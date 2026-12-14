@@ -44,7 +44,7 @@ impl Reached {
     /// As [`Reached::named`], its machine said as a line says a
     /// name beside words of its own (`words::machine`), and its
     /// realm too (`words::near`): each closed and kept short, in
-    /// quotes where it is more than a word, marked ahead of them
+    /// quotes where it is more than one bare word, marked ahead of them
     /// where it isn't shown as it is or an eye may misread it, and
     /// the machine as nameless where nothing of it is drawn, so
     /// neither a name nor a realm of more than a word passes for
