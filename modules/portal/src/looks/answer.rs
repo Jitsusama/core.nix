@@ -194,6 +194,17 @@ pub enum Unsent {
     Long,
 }
 
+/// What he read of `look`: all it says but how long it has stood
+/// and what its session is called, which ask him nothing. Two
+/// that read the same are the one look.
+pub fn read(look: &Look) -> Look {
+    Look {
+        ago: String::new(),
+        by: String::new(),
+        ..look.clone()
+    }
+}
+
 /// What answers a look with the `nth` choice of it as it was
 /// `drawn` when he went in to its choices, where `stands` is the
 /// look listed under its key now. A pick is of the one look he
@@ -208,13 +219,6 @@ pub enum Unsent {
 /// Why nothing is sent, where nothing is.
 pub fn picked(drawn: &Look, stands: Option<&Look>, nth: usize) -> Result<Answer, Unsent> {
     let stands = stands.ok_or(Unsent::Gone)?;
-    // What he read is all the look says but how long it has stood
-    // and what its session is called, which ask him nothing.
-    let read = |look: &Look| Look {
-        ago: String::new(),
-        by: String::new(),
-        ..look.clone()
-    };
     let same = read(stands) == read(drawn);
     let choice = drawn.offers.choices.get(nth).filter(|_| same);
     let choice = choice.ok_or(Unsent::Another)?;

@@ -57,6 +57,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::{Told, Window};
+use super::asking::Settled;
 use super::taken::{self, Followed};
 use crate::cells::{self, Cell};
 use crate::finder::Found;
@@ -102,6 +103,9 @@ pub(in crate::window) struct Beheld {
     /// What the sessions of the last looks he saw were told, so a
     /// look the node still lists as he comes again is told once.
     told: Vec<answer::Answer>,
+    /// The questions he answered whose sessions were told
+    /// (asking.rs).
+    pub(super) settled: Settled,
     /// Where the line that tells a session his press opened nothing
     /// of its look's file is sent, on a thread that waits on the
     /// node in the window's place.
@@ -351,9 +355,10 @@ impl<Out: Write> Window<Out> {
     /// of looks. It's told only while the look the node lists now
     /// is the one he read (looks/answer.rs): of one that has gone
     /// or is another nothing is sent, and the line says which. A
-    /// session's own question is answered the same (asking.rs),
-    /// and its list, floated over its cell from no other, is put
-    /// away: he stands on the cell he told.
+    /// session's own question is answered the same (asking.rs)
+    /// and is his no more once it is told; its list, where it
+    /// was floated over its cell from no other list, is put away,
+    /// and he stands in the cell he told.
     pub(super) fn answers_with(&mut self, drawn: &Look, nth: usize) {
         let stands = self.stands_now(drawn);
         let stands = stands.as_ref();
@@ -366,7 +371,12 @@ impl<Out: Write> Window<Out> {
         });
         // A thread that has gone tells nobody: the look stays.
         let said = match tell.map(|tell| self.lowers.send(tell)) {
-            Ok(Ok(())) => format!("telling {by} you picked \"{label}\""),
+            Ok(Ok(())) => {
+                if drawn.kind == Kind::Asked {
+                    self.beheld.settled.settles(drawn);
+                }
+                format!("telling {by} you picked \"{label}\"")
+            }
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
             Err(Unsent::Gone) if drawn.kind == Kind::Asked => {
                 "that question is gone: nothing was sent".to_owned()
@@ -471,8 +481,10 @@ impl<Out: Write> Window<Out> {
                 let told = went.is_ok();
                 if !told {
                     // A look whose session wasn't told stays listed,
-                    // and his next coming to its cell tells it.
+                    // and his next coming to its cell tells it; a
+                    // question is his to answer again.
                     self.beheld.told.clear();
+                    self.beheld.settled.forgets();
                 }
                 // The node handed it on, which is not yet its
                 // session taking it (taken.rs).
