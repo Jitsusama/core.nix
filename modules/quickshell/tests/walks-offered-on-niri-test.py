@@ -3,8 +3,9 @@
 modules/quickshell/checks/terminal.nix runs this through pytest inside tests/lib/nested-niri.sh,
 the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/stand-in-eero.py),
 which says each act it is asked in its log. A catalogue run, as pi-ask's tool asks one, offers
-such an act and never does it, and offers nothing over a launcher he is in, and a terminal's
-`launcher do` asks before it. The rule is held
+such an act and never does it, and offers nothing over a launcher he is in save while his
+own Ask answers (tests/desktop/stand-ins/stand-in-ask.py), and a terminal's `launcher do`
+asks before it. The rule is held
 case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
 named by the words its daemon's key has.
 """
@@ -42,6 +43,11 @@ STEP = " \u203a "
 RETURNS = 4
 # How a run refused over a launcher in use ends: the call that works.
 SHUT_FIRST = "the same run offers it once the launcher is shut"
+# A question Ask's stand-in leaves unanswered until it's stopped, by its "never", and that
+# nothing else the launcher finds answers.
+HELD_QUESTION = "would zzyx never end?"
+# What Ask's row is named while its question is asked and nothing is said yet (Ask.qml).
+ASKING = "\u2026"
 
 
 # The shell, started once for the file's cases.
@@ -150,6 +156,30 @@ def test_a_run_over_a_launcher_he_is_in_offers_nothing(shell: Shell) -> None:
     assert now["open"], f"the launcher he was in was shut: {now['open']}"
     selected = (now["selected"] or {}).get("name")
     assert selected == stood, f"the run moved him from {stood} to {selected}"
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    shell.close_launcher()
+
+
+def test_a_run_while_his_own_ask_answers_is_offered_where_he_waits(shell: Shell) -> None:
+    """A run from outside, while Ask answers what he asked, is offered over the launcher.
+
+    Ask's own tool makes such a run from the launcher he asked in and waits in: refused as in
+    use, Ask could offer him nothing he asked it for (a read of the head, 2026-12-14).
+    """
+    entry = speed_test(shell)
+    shell.launcher_until(lambda shown: not shown["open"])
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in(HELD_QUESTION, "Ask")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKING)
+    before = acted(shell)
+    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert did.get("offered") is True, f"the run, made while Ask answered, wasn't offered: {did}"
+    assert did.get("done") is False, f"the run said it done: {did}"
+    shell.launcher_until(
+        lambda shown: shown["open"] and (shown["selected"] or {}).get("name") == SPEED_TEST
+    )
     assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
     shell.close_launcher()
 

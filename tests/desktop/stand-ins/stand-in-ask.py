@@ -5,7 +5,9 @@ prompt is answered in two pieces a moment apart, then settled; an abort settles 
 being answered as stopped. It starts with the harmless extension error the work machine's
 pi prints, which the row has to pass over. A question holding "fail" is answered with the
 error a model's provider gives instead, and one holding "open" is done through a tool,
-the model saying it will before the call and what it did after. As the work machine's pi
+the model saying it will before the call and what it did after. One holding "never" is
+left unanswered until it's stopped, so its row is found asking whenever it's read. As the
+work machine's pi
 does, a prompt after a new session is started and then never answered, since its proxy
 extension keeps the session it began with; and a second question to one pi is answered as
 carrying the first, so the row is seen giving each question a pi of its own.
@@ -62,6 +64,9 @@ class Pi:
         pieces: list[str | None] = [*ANSWER] if self.asked == 1 else [CARRIED]
         if "open" in question:
             pieces = [BEFORE_THE_CALL, None, DONE]
+        if "never" in question:
+            self.stopped.wait()
+            pieces = []
         for piece in pieces:
             if piece is None:
                 self.say({"type": "tool_execution_start", "toolName": "launcher"})

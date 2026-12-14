@@ -260,6 +260,13 @@ QtObject {
         expect("and ends, after a middle dot, by the call that works",
             inUse.split(" \u00b7 ").slice(1),
             ["the same run offers it once the launcher is shut"]);
+        // While his own Ask answers, an offer comes over the launcher he
+        // asked in and waits in, Ask's tool making the walk for him; at
+        // any other stage of Ask's it waits for a shut launcher.
+        expect("an offer comes over a launcher in use only while Ask answers",
+            ["", "asking", "answering", "answered", "stopped", "failed"]
+                .map(stage => Reached.awaited(stage)),
+            [false, true, true, false, false, false]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
