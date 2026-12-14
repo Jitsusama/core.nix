@@ -1029,7 +1029,8 @@ the one Return goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
 puppy, are settled with what reaches him and how much it needs of him, not
 here. Where no card is drawn as a notice comes, the puppy comes up for
-a meeting he made or answered too, from its start until its call opens
+a meeting he's in with others too (one he said he'd come to, or might, or
+holds with somebody else asked), from its start until its call opens
 or five minutes on:
 the people in it are waiting on him, and nothing else then says it has
 begun (2026-12-14: "maybe even introducing the puppy more for certain
