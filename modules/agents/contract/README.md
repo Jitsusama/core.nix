@@ -130,7 +130,9 @@ first, from `held.reopen`: the record `reopen:agents:<session>` holds
 today, its `way` and its `session`. An ended cell the node still holds
 says `held.folder` and `held.quest` for the same. What the daemon does is
 served: Forget It (`verb:agents:to-reopen:forget`, asking `forget` of the
-session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
+session) on each, with `"costly": false` on one whose folder is gone,
+which can't be reopened anyway and so is forgotten without asking
+first; and Not Now (`verb:agents:to-reopen:notNow`, asking
 `put-off`) on those from the last boot, which it puts off together. The
 first ended cell after them has `gap`. While any wait, the lens leads
 with one row of kind `act`, `row:lens/standing/ended:act:reopen-all`,
@@ -239,7 +241,10 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
   `at` where it says one: when its machine last wrote of it, which is
-  near when it closed for one closed cleanly. A live cell holding an
+  near when it closed for one closed cleanly. One whose job waits in
+  the machine's queue says its place in line ("2nd in line") where
+  another says "moving", as today's row of it does; `held.standing`
+  is `moving` all the same. A live cell holding an
   answer he hasn't read says "answered" first, wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",

@@ -89,7 +89,8 @@
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
   lead with the sessions to reopen, each holding what it's reopened from, Reopen
-  Them All saying how many it can and why not the rest where a folder is gone, an
+  Them All saying how many it can and why not the rest where a folder is gone, and
+  forgetting that one asking nothing first, an
   ended cell saying when it closed and where it ran, and the
   costliest come first with what each spent, as the heaviest do with what each holds of
   its machine, which a cell's page says too where its hold was read, those two alone
@@ -133,6 +134,7 @@
   how far it has come first on its cell's row and in its drawer, an ended cell that
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
-  count out at none, and the bounds at a thousand and five thousand cells are held
+  count out at none, a cell in line says its place where another says it is
+  moving, and the bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''
