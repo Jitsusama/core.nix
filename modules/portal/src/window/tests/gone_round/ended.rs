@@ -231,6 +231,26 @@ fn a_buffer_he_was_on_as_its_session_ended_is_not_counted() {
     assert_eq!(counted(&mut opened), "", "an end he watched is counted");
 }
 
+/// The list shows which ended and says of none what it was: his
+/// coming to it is no look at any. Return on a row asks for that
+/// buffer as its number does.
+#[test]
+fn the_list_alone_is_no_look_and_return_on_an_ended_buffers_row_is_one() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-listed");
+    opened.window.theme = marked();
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    runs(&mut opened, "ls");
+    assert_eq!(counted(&mut opened), "# 2", "the list alone was a look");
+    runs(&mut opened, "ls");
+    opened.type_in("jj");
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    assert_eq!(said[..1], ["no cell: Rooms Link"], "Return on its row");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(counted(&mut opened), "# 1", "Return on its row is no look");
+}
+
 /// The sessions a machine's restart ends and its node then won't
 /// bring back are the ones he most needs told of, and the line
 /// says of each why the node holds none: asking for one is his
@@ -332,4 +352,7 @@ fn a_look_at_an_ended_buffer_is_kept_for_the_realms_next_window() {
     let mut next = on_the_gate();
     node_says(&mut next, &[]);
     assert_eq!(counted(&mut next), "# 1", "a look the next window lost");
+    // What the node first answers it forgets no look that stands.
+    says_ended(&mut next, &["NEARBY", "ROOMS1"]);
+    assert_eq!(counted(&mut next), "# 1", "a look its first answer lost");
 }
