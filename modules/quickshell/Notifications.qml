@@ -87,9 +87,19 @@ Scope {
         }
         Notices.rest(notification.id);
         Report.say(`rests ${notification.summary}`);
-        // Counting this one, which the daemon has yet to say rests.
+        root.spare(notification);
+    }
+
+    // Closes the oldest resting past `rests` of them, counting this one,
+    // which the daemon has yet to say rests, so no program is asked to hold
+    // its notices for ever: as one's time is up, and as one held from the
+    // screen comes, which rests from the start and on a machine that draws
+    // no card is every one. A critical one is never closed for another:
+    // with a card it stayed up, and it waits on him either way.
+    function spare(notification) {
         const resting = tracked
             .filter(one => one.id in Notices.resting || one.id === notification.id)
+            .filter(one => one.urgency !== NotificationUrgency.Critical)
             .sort((a, b) => root.arrivedAt(a.id) - root.arrivedAt(b.id));
         for (const oldest of resting.slice(0, Math.max(0, resting.length - root.rests)))
             oldest.expire();
@@ -195,6 +205,8 @@ Scope {
 
         function onCame(notification, notice) {
             Report.say(`${notice.held ? "held" : "shows card"} ${notification.summary}`);
+            if (notice.held)
+                root.spare(notification);
             root.launcher?.ledCame();
         }
     }

@@ -1108,8 +1108,9 @@ in
       sender's has (`notices.senders.<name>.level`). At a count, nothing is
       drawn over Joel's windows as a notice comes (2026-12-14: "i really
       don't like large popups with notices taking up my screen so much"):
-      it waits as a letter beside the margin's cat, and its words are where
-      Super+N opens them. It sounds as it would were its card shown, by
+      it waits as a letter beside the margin's cat, one for all that aren't
+      critical, and its words are where Super+N opens them. A critical one
+      doesn't wait for his pause. It sounds as it would were its card shown, by
       its sender's level and the rest as before, so no bell goes with the
       card. At a card or urgent, the arrival line shows cards as far as
       that, and what's playing for its moment.
@@ -1981,13 +1982,18 @@ in
       };
       # What's on only now and then, each also a glyph in the margin while
       # it's true (Margin.qml), in the order the pieces give them.
-      # The notices missed wear no mark of their own: what of them waits on
-      # Joel is For You's, whose tray says it (Joel's pick, 2026-11-09).
+      # The notices missed wore no mark of their own while each had its
+      # card: what of them waits on Joel is For You's (Joel's pick,
+      # 2026-11-09). Where the machine draws no card, the mark is how one
+      # that isn't critical is told at all: it wants him and has no
+      # picture, so it lies as one letter however many came
+      # (pieces/Waiting.qml's letters), and with cards it lies as none.
       notices = {
         order = 54;
         source = "notices";
         label = "notices";
         tier = "when";
+        mark = "waiting";
       };
       # The one mark for what needs Joel now, while anything does: a
       # session wanting him, a to-do, a critical notice, sessions to

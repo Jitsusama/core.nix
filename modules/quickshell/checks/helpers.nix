@@ -86,8 +86,9 @@ let
   # Options.qml, which the account's configuration writes, is a stand-in
   # holding only whether reports are on, and they're off, as on a machine
   # that hasn't chosen, for a check whose files say a line by it
-  # (Presented.rowShown), and a name for the program that copies a look's
-  # whole file out, which no check here runs (Now.qml's wholeCopier; the
+  # (Presented.rowShown), that no card is drawn as a notice comes, as on
+  # such a machine too (pieces/Waiting.qml reads it), and a name for the
+  # program that copies a look's whole file out, which no check here runs (Now.qml's wholeCopier; the
   # real one is run through its doors by a check of its own, which also
   # holds the account's Options to it). The table is given, so a check can
   # give it another
@@ -102,6 +103,7 @@ let
       options = singleton "Options.qml" ''
         readonly property bool reports: false
         readonly property string lookWhole: "/stood/bin/look-whole"
+        readonly property var notices: ({ cards: false })
       '';
       source =
         file:

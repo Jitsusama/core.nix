@@ -56,7 +56,7 @@ function ours(notice, lone) {
         return true;
     }
     return notice.app === "pi" && notice.urgency === "critical" && notice.held === true
-        && typeof lone === "function" && lone(notice);
+        && notice.read !== true && typeof lone === "function" && lone(notice);
 }
 
 // How a Slack message or a piece of mail was done with, as its daemon says

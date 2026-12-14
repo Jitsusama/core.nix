@@ -1,13 +1,16 @@
 // Notices that came and went while Joel wasn't looking (Notices.qml): how
 // many, and from whom. It's true while any wait to be seen, and then it
 // wants him, unless notices are being held on purpose, when the margin says
-// so instead (DoNotDisturb.qml). One still on screen isn't waiting yet. It
-// wears no mark: a critical one is For You's, whose tray says it
-// (ForYou.qml), but for pi's of a session gone that had its card, which
-// has no row and so no count, and whose card says it once it's up
-// (Holding.js); the rest are what came lately. Where the machine draws no
-// card every notice waits from the start, so this is how one that isn't
-// critical is told at all: one letter, however many came.
+// so instead (DoNotDisturb.qml). One still on screen isn't waiting yet. A
+// critical one is For You's, whose letter says it (ForYou.qml), but for
+// pi's of a session gone that had its card, which has no row and so no
+// count, and whose card says it once it's up (Holding.js); the rest are
+// what came lately. Where the machine draws no card every notice waits
+// from the start, and this is how one that isn't critical is told at
+// all: one letter beside the cat, however many came (`letters`). Where
+// it draws cards each had its card, and where only critical ones wait
+// For You's letter says them, so it lays none then and the margin
+// leaves it out, Now alone listing it (`collected`), as before.
 import qs
 import QtQuick
 import "Drawers.js" as Drawers
@@ -23,6 +26,8 @@ Piece {
 
     active: missed.length > 0 && !Quiet.on
     wants: active
+    letters: !Options.notices.cards && missed.some(notice => notice.urgency !== "critical") ? 1 : 0
+    collected: letters === 0
     hue: "voice"
     // Who sent what's waiting, each with how many, under Now's row
     // (Drawers.js).

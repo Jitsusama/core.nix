@@ -54,9 +54,9 @@ function held(sources) {
         given: each("given"),
         reopen: each("toReopen").length > 0 ? [each("toReopen")] : [],
         notices: each("notices").filter(one => one?.urgency === "critical"
-            && (one.app !== "pi" || one.held === true && lone(one))
             && one.read !== true && !one.waits
-            && !shown.includes(String(one.id))),
+            && !shown.includes(String(one.id))
+            && (one.app !== "pi" || one.held === true && lone(one))),
         joined: each("joined")
     };
 }
