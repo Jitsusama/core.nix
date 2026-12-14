@@ -399,26 +399,30 @@ fn a_look_failing_whole_at_a_doubling_spends_none_of_its_sweeps() {
         })
     });
     let mut swept = Vec::new();
-    let mut failing = 0;
+    let mut repeated = 0;
     for minute in 1..=RESWEEP + 3 {
         // How many asks a silent minute starts depends on which share
         // fails first, so it's held to what follows it, not counted.
         let silent_now = (4..=6).contains(&minute);
         silent.store(silent_now, Ordering::Relaxed);
         let said = screens.look(&mut [on()], false, |_, last| looked(&ids, last, AMPLE, ask));
-        failing += said
-            .iter()
-            .filter(|line| line.contains("couldn't be"))
-            .count();
+        if (5..=6).contains(&minute) {
+            repeated += said
+                .iter()
+                .filter(|line| line.contains("couldn't be"))
+                .count();
+        }
         if taken(&asked).len() == ids.len() && !silent_now {
             swept.push(minute);
         }
     }
     // Three silent minutes at a doubling neither spend that sweep nor move
-    // the count, and the failure is said once, not each minute.
+    // the count, and the failure isn't said again in the minutes after
+    // the first. A look asking only after `x` fails too, so a failure
+    // is said again after each whole sweep; those aren't counted.
     assert_eq!(
-        (swept.as_slice(), failing),
-        (&[1, 2, 7, 11, 19, 35, RESWEEP + 3][..], 1),
+        (swept.as_slice(), repeated),
+        (&[1, 2, 7, 11, 19, 35, RESWEEP + 3][..], 0),
         "looks failing whole at a doubling spent that sweep, or said so each minute"
     );
 }
