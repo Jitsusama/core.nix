@@ -37,7 +37,8 @@ touch -d '2001-01-01' "$before"
 # The node stood in: a line for how it was asked and one for the mark as
 # it ran, then the door's line on stderr and its exit, each as the case
 # set them, and as it set them for a door told a mark's time where it
-# set those apart, as a door from before it took one answers.
+# set those apart, as a door from before it took one answers. A case
+# that sets a line for stdout has it said there first.
 runs=$(command -v bash)
 printf '#!%s\n' "$runs" > "$work/bin/node"
 cat >> "$work/bin/node" << 'EOF'
@@ -53,6 +54,9 @@ cat >> "$work/bin/node" << 'EOF'
     echo "mark: none"
   fi
 } >> "$LOG"
+if [ -n "${TELLS:-}" ]; then
+  echo "$TELLS"
+fi
 case " $* " in
 *" --marked "*)
   echo "pi-here: ${SAYS_MARKED:-$SAYS}" >&2
@@ -66,8 +70,8 @@ EOF
 chmod +x "$work/bin/node"
 
 failed=0
-# What a run left: its exit, then what the node logged, then its stderr.
-# Each exit is kept as it is seen, for the help's rows to be held to.
+# What a run left: its exit, then what the node logged, then its stdout
+# and its stderr. Each exit is kept as it is seen, for the help's rows to be held to.
 left() {
   local status=0
   : > "$log"
@@ -76,6 +80,7 @@ left() {
   echo "$status" >> "$work/seen"
   echo "exit $status"
   cat "$log"
+  cat "$work/out"
   cat "$work/err"
 }
 # A case: its name, what its run should have left, and the run's words.
@@ -141,6 +146,17 @@ holds "his keys' ask tells the door the time of the mark they were read over" \
   "exit 0
 $over
 mark: fresh
+pi-here: marked here" "$door" --marked 1797139536000
+
+# The launcher reads both of the door's streams, and stderr alone is
+# held back for the exit: stdout was no part of any case, so a say-back
+# that dropped it under a mark's time passed them all.
+TELLS="the mark is off" \
+  holds "what a door told a mark's time says on stdout is passed on beside its line" \
+  "exit 0
+$over
+mark: fresh
+the mark is off
 pi-here: marked here" "$door" --marked 1797139536000
 
 SAYS="a mark said since stands" EXITS=22 \

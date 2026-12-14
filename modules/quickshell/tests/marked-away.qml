@@ -744,6 +744,10 @@ ShellRoot {
         const unheard = key();
         marked(true, root.saidAway, answers);
         const first = key();
+        // The door ends half a minute after it was asked. The minute it
+        // is left runs from the ask: run from its end, a tick's ask was
+        // asked again two ticks on, and nothing here told the two apart.
+        piece.keyedAt = () => fault + 10 * root.minute + 30000;
         root.after("his keys' door to fail", () => !piece.asking, () => {
             const same = key();
             keysAt("here", fault, fault + 11 * root.minute - 1);
@@ -760,7 +764,7 @@ ShellRoot {
                     keysAt("here", fault, fault + 15 * root.minute);
                     Expect.same("his keys ask nothing while the node is unheard; a door "
                         + "whose program failed leaves the row as it was and is asked "
-                        + "again by the same coming back a minute on, not sooner, then "
+                        + "again by the same coming back a minute from its ask, not sooner, then "
                         + "two minutes after it failed again, not one, and no more once "
                         + "it refused",
                         [unheard, first, same, short, again, soon, third, key()],
