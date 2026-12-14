@@ -5068,7 +5068,7 @@ or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
 address, and one start saying both, and `--made-by person` names a cell
 of that name. `mycelium fork` gives a start none yet, and `mycelium
 sprout` none but where a worker's session sprouts onto a sibling machine
-(`--on ROOM --in ZONE`): the node gives that start the asking session's
+(`--on MACHINE --in ZONE`): the node gives that start its asker's
 address itself, as it found it. A line does not say which of the two
 gave its `made_by`, so a reader trusts neither further than a word. A
 start joined to an earlier one of its name, as `--once` joins it, keeps
@@ -8167,7 +8167,7 @@ A build a worker machine proved stays with that machine unless its take
 asked otherwise. **A build goes onward only where its take asked for
 that, and only to the machines the take names**, which `mycelium take
 --onward MACHINE,MACHINE` says: a `"Take"` request and a link's `Take`
-frame carry `"to": [ROOM, ...]`, the machines' names, and each end that
+frame carry `"to": [MACHINE, ...]`, the machines' names; each end that
 hands a take on hands on the names as it heard them. A worker machine
 that proves such a build asks those of the machines named that stand
 beside it, in its reach, each asked a take that names the same machines,
@@ -8469,12 +8469,12 @@ whose far end something proved, by the key it came in by or by this
 node's dial of a line of its SSH file, as that machine hears one only of
 an end something proved. To any other the link writes nothing, so an end
 that only says a machine's name learns no path and holds no turn, and it
-answers its node `HERE passes no build on to ROOM: nothing proved it is
-ROOM, neither the key this link came in by nor this node's dial of a
-line of its SSH file`, which ends that machine's turn as a refusal does.
-A take a client asked is held by none of that: the machine that made a
-worker machine may dial it by a program, which proves no name, and that
-machine judges that take itself.
+answers its node `HERE passes no build on to MACHINE: nothing proved it
+is MACHINE, neither the key this link came in by nor this node's dial of
+a line of its SSH file`, which ends that machine's turn as a refusal
+does. A take a client asked is held by none of that: the machine that
+made a worker machine may dial it by a program, which proves no name,
+and that machine judges that take itself.
 
 **A build goes to one machine at a time.** The machines are asked in the
 order of their names, each only once the one before it answered, and a
@@ -8509,9 +8509,9 @@ dropped again between the look that found it and the ask, heard nothing,
 so it is asked again once the machines' facts have moved and its turn
 comes, three times at most for a proof; an ask that reached its link is
 never asked again, however it ended. The node's log says each ask and
-how it ended, `take passed on to ROOM: mycelium at PATH, which this node
-proved`, `take passed on to ROOM ended: mycelium at PATH: ENDING` and,
-of an ask that never left, `take passed on to ROOM never left: mycelium
+its end, `take passed on to MACHINE: mycelium at PATH, which this node
+proved`, `take passed on to MACHINE ended: mycelium at PATH: ENDING` and
+of one that never left, `take passed on to MACHINE never left: mycelium
 at PATH: WHY`; and once why a build is passed no further, `take passed
 on no further: mycelium at PATH, which this node proved: WHY`, which as
 the five minutes end says `it asked N machines in them`, or `it asked N of
