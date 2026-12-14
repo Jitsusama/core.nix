@@ -49831,7 +49831,7 @@ mod tests {
                      tern that the end that made skiff told of is passed over: it was ordered \
                      at ";
         let untold = "each by its own machine's clock (mycelium unshare --from); past it, \
-                      nothing read here says the end that made skiff told of a carry of \
+                      nothing skiff read says the end that made it told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
         assert!(
             why.starts_with(spent)
@@ -49956,7 +49956,7 @@ mod tests {
         let back = took(Took::Back, SessionOwn::UNSAID);
         let (answers, handed, marked) =
             arrivals_asked_own(made(), true, &told, keyed, (asked(), back)).await;
-        let untold = "nothing read here says the end that made skiff told of a carry";
+        let untold = "nothing skiff read says the end that made it told of a carry";
         assert!(
             matches!(answers.as_slice(), [Err(why)] if why.contains(untold)),
             "a told carry of no time is no word, so it lets nothing: {answers:?}"
@@ -50027,8 +50027,8 @@ mod tests {
         // No carry was told: the line proves the room and lets nothing.
         let (answers, handed, marked) =
             arrivals_asked_proven(made, true, &[], (Proof::Line, false), asked()).await;
-        let untold = "skiff starts no arrival for tern: nothing read here says the end that \
-                      made skiff told of a carry of QEST-20261124-SKIFF1 from tern to it";
+        let untold = "skiff starts no arrival for tern: nothing skiff read says the end that \
+                      made it told of a carry of QEST-20261124-SKIFF1 from tern to it";
         assert_eq!(answers, vec![Err(untold.to_owned())]);
         assert!(handed.is_empty() && !marked, "nothing starts: {handed:?}");
         // An end that answers gates answers a sibling's other starts
@@ -50189,7 +50189,7 @@ mod tests {
             ),
             (
                 another,
-                "nothing read here says the end that made skiff told of a carry of \
+                "nothing skiff read says the end that made it told of a carry of \
                  QEST-20261124-OTHER1 from tern to it",
             ),
             (unquested, unmarked.as_str()),
@@ -50219,7 +50219,7 @@ mod tests {
     #[tokio::test]
     async fn a_sibling_machines_arrival_no_maker_told_of_in_the_hour_is_refused_saying_so() {
         let mins = jiff::SignedDuration::from_mins;
-        let untold = "nothing read here says the end that made skiff told of a carry of \
+        let untold = "nothing skiff read says the end that made it told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
         let late = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                     ordered more than an hour before now";
@@ -50284,7 +50284,7 @@ mod tests {
 
     /// What skiff says where nothing its maker told lets an arrival
     /// of [`CARRIED`] from tern.
-    const UNTOLD: &str = "nothing read here says the end that made skiff told of a carry of \
+    const UNTOLD: &str = "nothing skiff read says the end that made it told of a carry of \
                           QEST-20261124-SKIFF1 from tern to it";
 
     /// Skiff's refusal of an arrival tern asked, for `why`, as it
@@ -51259,7 +51259,7 @@ mod tests {
     #[tokio::test]
     async fn a_sibling_machines_arrival_is_let_only_on_what_the_end_kept_as_its_maker_told() {
         let mins = jiff::SignedDuration::from_mins;
-        let untold = "nothing read here says the end that made skiff told of a carry of \
+        let untold = "nothing skiff read says the end that made it told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
         let late = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                     ordered more than an hour before now";

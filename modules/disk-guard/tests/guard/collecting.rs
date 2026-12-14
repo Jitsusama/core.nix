@@ -1568,7 +1568,7 @@ fn a_store_s_garbage_that_gave_way_before_its_first_batch_rests_none() {
 // garbage as reclaimed and went on to its own dearer files.
 #[test]
 fn a_collect_that_gave_way_before_its_first_batch_is_answered_as_waiting() {
-    let reply = answer_to_a_collect_that_gave_way("0%");
+    let (reply, _) = answer_to_a_collect_that_gave_way("0%");
     assert!(
         reply.contains(disk_guard::pass::WAITING),
         "a collect that gave way and took no garbage was answered as having taken it: {reply}"
@@ -1582,7 +1582,12 @@ fn a_collect_that_gave_way_before_its_first_batch_is_answered_as_waiting() {
 // journalled the garbage as taken.
 #[test]
 fn a_collect_that_gave_way_is_answered_by_the_band_it_was_asked_in() {
-    let reply = answer_to_a_collect_that_gave_way("100%");
+    let (reply, measured) = answer_to_a_collect_that_gave_way("100%");
+    assert_eq!(
+        measured, "nearly-full",
+        "the store never measured past the band the collect was asked in, so the case is \
+         the one before it"
+    );
     assert!(
         reply.contains(disk_guard::pass::WAITING),
         "a collect asked while filling was answered by the band its store measures: {reply}"
@@ -1591,8 +1596,9 @@ fn a_collect_that_gave_way_is_answered_by_the_band_it_was_asked_in() {
 
 /// What a collect asked while filling is answered where a writers'
 /// hold begins between its expiry and its first batch, on a store
-/// nearly full from `nearly_full` free: it gave way, having taken none.
-fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> String {
+/// nearly full from `nearly_full` free, and the band its pass's row
+/// says the store came to: it gave way, having taken none.
+fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> (String, String) {
     let store = Store::new();
     store.profile("system", &[(1, 40.0), (2, 30.0), (3, 20.0)], 3);
     let old = store.dead("aaa-old", 10.0 * DAY, 4096);
@@ -1620,7 +1626,7 @@ fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> String {
         (1, true, Some("stopped")),
         "the collect didn't give way between its expiry and its first batch: {row}"
     );
-    reply
+    (reply, row["band"].as_str().unwrap_or_default().to_owned())
 }
 
 #[test]

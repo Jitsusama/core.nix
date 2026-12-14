@@ -376,7 +376,7 @@ pub(super) struct Watched {
     unwatched: usize,
     /// Lines that reached nobody whose sender had no seat among
     /// [`SENDERS_MOST`].
-    unseated: usize,
+    unpaced: usize,
     /// Lines passed over as gone past the worker they were said on
     /// ([`past_its_worker`]).
     past: usize,
@@ -756,10 +756,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                  told of to nobody"
             );
         }
-        let unseated = std::mem::take(&mut watched.unseated);
-        if unseated > 0 {
+        let unpaced = std::mem::take(&mut watched.unpaced);
+        if unpaced > 0 {
             said!(
-                "mycelium: {unseated} lines that reached nobody are told of to nobody, as \
+                "mycelium: {unpaced} lines that reached nobody are told of to nobody, as \
                  {SENDERS_MOST} senders were told within ten minutes"
             );
         }
@@ -969,9 +969,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let since = |paced: &Paced| now.saturating_duration_since(paced.told);
             (watched.paced).retain(|_, paced| since(paced) < PACED_FOR || !paced.held.is_empty());
-            let seated = watched.paced.contains_key(from);
-            if !seated && watched.paced.len() >= SENDERS_MOST {
-                watched.unseated += lines.len();
+            let known = watched.paced.contains_key(from);
+            if !known && watched.paced.len() >= SENDERS_MOST {
+                watched.unpaced += lines.len();
                 return;
             }
             let paced = watched.paced.entry(from.to_owned()).or_insert(Paced {
@@ -979,7 +979,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 held: Vec::new(),
                 more: 0,
             });
-            if seated && since(paced) < ONCE_EVERY {
+            if known && since(paced) < ONCE_EVERY {
                 paced.hold(lines.into_iter().map(|reached| reached.line));
                 return;
             }

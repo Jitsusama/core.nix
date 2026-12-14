@@ -78,6 +78,14 @@ fn a_head_that_meets_main_at_two_commits_and_lands_no_pin_goes_on() {
     let twice = under::base(&repo, "main", &head);
     let crossed = under::crossed(&repo, "main", &head);
     let goes = taken(&repo, (&head, "main", &["notes.txt"]), &unmerged());
+    let told = format!(
+        "{}; {} meets main at more than one commit and lands nothing that pins or judges \
+         (GitHub has refused such a head as a conflict where git merges it with none: if \
+         it refuses this one, take origin's main in by a merge, push, and ask ready of \
+         that head); it merges on its green gate all the same",
+        seen::unread(short(&head)),
+        short(&head)
+    );
     let read = taken_past(&repo, &head, &[round(&head, None)], &[], false);
     // A pin in a file git names in quotes can't be looked for.
     fs::write(repo.join("q\"x.nix"), "{ url = \"https://x\"; }\n").unwrap();
@@ -97,14 +105,16 @@ fn a_head_that_meets_main_at_two_commits_and_lands_no_pin_goes_on() {
          or at two, landing no pin, after"
     );
     assert!(
-        matches!(&goes, Ok(Some(said)) if said.contains(
-            "meets main at more than one commit and lands nothing that pins or judges; it \
-             merges on its green gate all the same"
-        )),
+        matches!(&goes, Ok(Some(said)) if said.starts_with(&told)),
         "a head of ours that meets main at two commits and lands no pin didn't merge on \
-         its gate with its round beside it, told why: {goes:?}"
+         its gate with its round beside it, told first why no round counts, then which \
+         head crosses and, aside, what GitHub may do: {goes:?}"
     );
-    assert_eq!(read, Ok(None), "a round that read such a head didn't count");
+    assert_eq!(
+        read,
+        Ok(None),
+        "a round that read such a head didn't count, or the head was told a line"
+    );
     assert!(
         sent_to_take_main_in(&unsure, "what it lands can't be read ("),
         "a head that meets main at two commits, landing a pin git names in quotes, \

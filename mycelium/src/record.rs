@@ -12,8 +12,10 @@ use crate::declared::Kind;
 use crate::group::Group;
 
 mod landing;
+mod want;
 
 pub use landing::Landing;
+pub use want::{Ask, CHOICES_MOST, Choice, DESCRIPTION_MOST, NAME_MOST, RAISED_MOST, Want};
 
 /// Something said to one or more groups. Written once and never changed:
 /// a correction is a new message that names the one it supersedes.
@@ -466,23 +468,6 @@ fn is_null(presence: &Arc<Value>) -> bool {
     presence.is_null()
 }
 
-/// What a session waits on its person for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Want {
-    /// What kind of wait, in the mesh's words: a question, an approval,
-    /// blocked or an action.
-    pub kind: String,
-    /// Since when, as an RFC 3339 instant.
-    pub since: String,
-    /// What it asked or said, in one short line.
-    pub said: String,
-    /// The whole text it asked in, where it says more than `said`: its
-    /// paragraphs and lines as written, for a reader that shows the
-    /// question whole. A harness too old to say it leaves it out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked: Option<String>,
-}
-
 /// What a session's plan does next, and what it chose last.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Doing {
@@ -627,6 +612,8 @@ mod tests {
     use serde_json::json;
 
     use super::Session;
+
+    mod want;
 
     // A record is read as a socket's client reads it, from its text: a
     // word read out of a value already held proves less, as a value keeps

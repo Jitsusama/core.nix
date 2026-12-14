@@ -159,7 +159,7 @@ fn froze(frozen: &Frozen, status: &Status) -> Notice {
         .iter()
         .find(|filesystem| filesystem.path == frozen.path)
         .map_or_else(|| "little".to_owned(), |filesystem| shown(filesystem.free));
-    let writer = unlinked(&frozen.name);
+    let writer = named_by_itself(&frozen.name);
     said(
         &format!("Froze {writer}, which was filling {}", lower(&disk)),
         &format!(
@@ -222,8 +222,62 @@ fn begins_entity(rest: &str) -> bool {
 /// stop. A tool's last words keep their address, which says where its
 /// failure was, and is the word of a command the guard's own settings
 /// name.
-fn unlinked(name: &str) -> String {
+fn with_no_address(name: &str) -> String {
     name.replace("://", "?//")
+}
+
+/// A writer's `name` as a notice says it: between quotation marks,
+/// since a name is fifteen bytes of any words, and said bare «x. All
+/// is well» read on as the guard's own. A run of marks in it that
+/// would close the quotation to the eye is said as one apostrophe:
+/// those `closes_a_quotation` lists, the apostrophe and its like
+/// among them, since two of those side by side draw as the mark. A
+/// font may draw some other character alike, which this doesn't
+/// stop. Nothing is escaped, as a journal's line escapes it, since a
+/// person reads this and a name's own apostrophe or backslash told
+/// with a backslash before it reads as a fault of the guard's; what
+/// a name holds that isn't to be drawn, `plain` says as a space.
+fn named_by_itself(name: &str) -> String {
+    let mut within = String::with_capacity(name.len());
+    for c in name.chars() {
+        if !closes_a_quotation(c) {
+            within.push(c);
+        } else if !within.ends_with('\'') {
+            within.push('\'');
+        }
+    }
+    with_no_address(&format!("\"{within}\""))
+}
+
+/// Whether `c` reads as the mark that ends a quotation begun `"`, or
+/// as half of it: that mark, the apostrophe, the grave and the acute,
+/// the diaeresis, the modifier primes and apostrophes, the double
+/// acute accents, geresh and gershayim, the quotation marks single
+/// and double, the primes, the quotation ornaments, the ditto marks
+/// and the full-width forms.
+fn closes_a_quotation(c: char) -> bool {
+    matches!(
+        c,
+        '"' | '\''
+            | '`'
+            | '\u{a8}'
+            | '\u{b4}'
+            | '\u{2b9}'..='\u{2bc}'
+            | '\u{2c8}'
+            | '\u{2dd}'
+            | '\u{2ee}'
+            | '\u{2f6}'
+            | '\u{5f3}'..='\u{5f4}'
+            | '\u{2018}'..='\u{201f}'
+            | '\u{2032}'..='\u{2037}'
+            | '\u{2057}'
+            | '\u{275b}'..='\u{275e}'
+            | '\u{2e42}'
+            | '\u{3003}'
+            | '\u{301d}'..='\u{301f}'
+            | '\u{ff02}'
+            | '\u{ff07}'
+    )
 }
 
 /// The notice of a disk nearly or critically full, before its pass ends.
@@ -255,12 +309,13 @@ fn full(filesystem: &FilesystemStatus) -> Notice {
 /// cleared, and what's left to do, if anything.
 fn passed(last: &LastPass, after: &Status) -> Notice {
     let disk = disk(&last.path);
-    let free = after
+    let here = after
         .filesystems
         .iter()
-        .find(|filesystem| filesystem.path == last.path)
-        .map_or_else(|| "little".to_owned(), |filesystem| shown(filesystem.free));
-    let urgency = if last.band == Band::CriticallyFull {
+        .find(|filesystem| filesystem.path == last.path);
+    let free = here.map_or_else(|| "little".to_owned(), |here| shown(here.free));
+    let band = told_in(last, here);
+    let urgency = if band == Band::CriticallyFull {
         Urgency::Critical
     } else {
         Urgency::Normal
@@ -316,7 +371,7 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         ),
         // A critically full disk can't wait on a listing for its owner's
         // help, which it was asked for after each such pass before.
-        crate::pass::RELISTING if last.band == Band::CriticallyFull => format!(
+        crate::pass::RELISTING if band == Band::CriticallyFull => format!(
             "{cleared}. Nix's garbage is to be listed again, which may name more for the \
              guard to take. Delete something you don't need meanwhile; disk-guard plan \
              lists what's left."
@@ -329,20 +384,24 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
             "{cleared}. The guard ran as long as one pass may and takes up the rest at its \
              next look; nothing is needed from you yet."
         ),
-        "stopped" if last.gave_way.is_some() => gave_way(&cleared, last),
-        failed => format!("{cleared}. The guard {failed}. disk-guard journal says more."),
+        "stopped" if last.gave_way.is_some() => gave_way(&cleared, last, band),
+        // An error's own words, which may hold a path another process named.
+        failed => format!(
+            "{cleared}. The guard {}. disk-guard journal says more.",
+            with_no_address(failed)
+        ),
     };
     // Left short, whoever is filling it is worth knowing.
     let body = match &after.writer {
         Some(writer) => format!(
             "{what} {} (pid {}) is writing most, at {} a second.",
-            unlinked(&writer.name),
+            named_by_itself(&writer.name),
             writer.pid,
             shown(whole(writer.rate))
         ),
         None => what,
     };
-    let still = match last.band {
+    let still = match band {
         Band::CriticallyFull => "still critically full",
         Band::NearlyFull => "still nearly full",
         _ if last.end == "exhausted" => "filling, with nothing left to clear",
@@ -351,22 +410,40 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
     said(&format!("{disk} is {still}"), &body, urgency)
 }
 
+/// The band the disk of `last` is told in, `here` being the status's
+/// account of it: the worse of the status's band and the worst a
+/// measure of the pass's own found. The status's is the step's, taken
+/// before the pass ran, and a disk can fill under a pass that runs for
+/// hours; the band the pass says it saw holds its aim too, and a
+/// forecast aims a reach at nearly full on a disk that measures
+/// filling. Only where neither measured is it that band: a disk the
+/// step couldn't measure, whose pass ended before its first measure.
+fn told_in(last: &LastPass, here: Option<&FilesystemStatus>) -> Band {
+    here.map(|here| here.band)
+        .max(last.measured)
+        .unwrap_or(last.band)
+}
+
 /// What is told of `last`, a pass that gave way, after what it
-/// `cleared`. It stopped as it is meant to, and is due again. Short of
-/// nearly full that is once what it gave way to is over, since a hold
-/// keeps its next pass off for as long as it stands. From nearly full
-/// no hold keeps a reach off, so the guard is said to take the disk up
-/// at its next pass, which is true of every way, and a critically full
-/// disk isn't said to need nothing meanwhile. What it gave way to is
-/// worded to end a line, so it ends a sentence here.
-fn gave_way(cleared: &str, last: &LastPass) -> String {
-    let to = unlinked(last.gave_way.as_deref().unwrap_or_default());
-    let back = if last.band < Band::NearlyFull {
+/// `cleared`, on a disk that measures `measured` now. It stopped as it
+/// is meant to, and is due again. Short of nearly full that is once
+/// what it gave way to is over, since a hold keeps its next pass off
+/// for as long as it stands. From nearly full no hold keeps a reach
+/// off, so the guard is said to take the disk up at its next pass,
+/// which is true of every way, and a critically full disk isn't said
+/// to need nothing meanwhile. By the disk as measured, as a step
+/// judges a hold, and not the band the pass was aimed in: a forecast
+/// aims a reach at nearly full on a disk still filling, which a hold
+/// keeps the next one off. What it gave way to is worded to end a
+/// line, so it ends a sentence here.
+fn gave_way(cleared: &str, last: &LastPass, measured: Band) -> String {
+    let to = with_no_address(last.gave_way.as_deref().unwrap_or_default());
+    let back = if measured < Band::NearlyFull {
         format!("The guard comes back to this disk after what its pass gave way to: {to}.")
     } else {
         format!("Its pass gave way to {to}. The guard takes this disk up again at its next pass.")
     };
-    let asks = if last.band == Band::CriticallyFull {
+    let asks = if measured == Band::CriticallyFull {
         "Delete something you don't need meanwhile; disk-guard plan lists what's left."
     } else {
         "Nothing is needed from you yet."

@@ -549,12 +549,15 @@ mod tests {
             "moving",
             "a waiting job that says no place gives no place in line to say"
         );
-        let page = contract::made_of(&unplaced, "cell/LAMP02", &[]);
-        let nought: Vec<&String> = (page.iter())
-            .filter(|(_, record)| record.to_string().contains("0th"))
-            .map(|(key, _)| key)
-            .collect();
-        assert_eq!(nought, Vec::<&String>::new(), "nor does its page say one");
+        let queue = |inputs: &crate::inputs::Inputs| {
+            let page = contract::made_of(inputs, "cell/LAMP02", &[]);
+            page["row:cell/LAMP02:queue"]["row"]["side"][0]["said"].clone()
+        };
+        assert_eq!(
+            (queue(&contract::inputs()), queue(&unplaced)),
+            (json!("2nd in line"), json!("none")),
+            "its page says the place its job says, and none where it says none"
+        );
     }
 
     #[test]

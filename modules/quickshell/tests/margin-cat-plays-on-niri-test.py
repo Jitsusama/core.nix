@@ -10,7 +10,7 @@ and draws a frame each way (a quiet play may come between, in poses no glance is
 place once they stop, and once they've been gone a while
 a hop that rises and lands where it sat, a wander a few cells along the margin, a key
 ending it at once, the cat walking back, and a ball of yarn batted off and a pounce on
-nothing, each shown whole and each walking it back after, and the puppy's visit, the cat
+nothing, each gone through whole and each walking it back after, and the puppy's visit, the cat
 hopping where it sits, and riding its window as a column moved past it after the keys' going
 ended the visit. How a hop, the yarn, a
 pounce and the puppy move is held in Qt's engine too (modules/margin-cat/tests/margin-cat-games.qml
@@ -76,9 +76,12 @@ HOME = timedelta(seconds=15)
 # play's beats in order (modules/margin-cat/MarginCatGames.js), each of which every run
 # must go through, the drawings of a hop, and how long a play may take: about 6 s, and some
 # for a loaded builder. Which it went through is read from the walk's own word, the tell's
-# `passed` (MarginCatShown.js's entered), never from the beats its frames caught: a loaded
-# nested screen can draw nothing for half a second, longer than a hop and its landing, and
-# the beats between two frames were then said never to have come (2026-12-14).
+# `passed` (MarginCatShown.js's entered): the names of the plan that ran, to where its clock
+# got, which a play cut short or another play's plan doesn't match, and no word on what the
+# screen drew. That is the frames' to say (SEEN), and a loaded nested screen can draw
+# nothing for half a second, longer than a hop and its landing: the beats between two frames
+# were then said never to have come (2026-12-14), so a play drawn too little is asked for
+# again (drawn_out) rather than failed.
 PLAYED = "played cat "
 # A play a case asked for, turned down by a cat, with why (MarginCatScreen.qml's turnedDown).
 TURNED = "turned cat "
@@ -108,11 +111,19 @@ VISITS = timedelta(seconds=45)
 # How long the shell may take to hear a key, through niri's word that he's no longer idle.
 HEARS = timedelta(seconds=10)
 HOPPING = {"pouncing", "leaping", "tucked", "falling"}
-# Each play that leaves the ground: its beats, the one it's in the air in, and in how many
-# frames its case asks to see it there. And how many times such a play is asked for where
-# the screen drew too little of that beat to say (aloft_out).
-ALOFT = {"hop": (HOP, "hops", 2), "pounce": (POUNCE, "leaps", 1), "puppy": (PUPPY, "hops", 2)}
-ALOFT_TRIED = 3
+# Each play as its case asks to see it: its beats, and those of them every run must draw,
+# which only a screen stalled draws no frame of. Of each play that leaves the ground, the
+# beat it's in the air in, and in how many frames its case asks to see it there. And how
+# many times a play is asked for where the screen drew too little of it to judge it by
+# (drawn_out).
+SEEN: dict[str, tuple[list[str], set[str]]] = {
+    "hop": (HOP, set()),
+    "yarn": (YARN, {"waits", "watches", "sends"}),
+    "pounce": (POUNCE, {"eyes", "leaps", "looks"}),
+    "puppy": (PUPPY, {"waits", "eyes", "hops", "watches"}),
+}
+ALOFT = {"hop": ("hops", 2), "pounce": ("leaps", 1), "puppy": ("hops", 2)}
+TRIED = 3
 PLAYS = timedelta(seconds=20)
 POLL = 0.05
 # How the cat's report dates the motion that carries its window: when on the shell's clock it
@@ -326,15 +337,6 @@ def home(at: Json | None, sat: Json, seat: Json) -> bool:
     )
 
 
-def plays_out(shell: Shell, kind: str, lasts: timedelta = PLAYS) -> tuple[list[Json], Json, Json]:
-    """Sit over a column, leave the keys, ask for a play, and give it once it's done.
-
-    It gives each place said while it played, how niri showed it, and where it sat before.
-    """
-    over = sitting_over(shell, f"a column played beside, {kind}")
-    return (*played_over(shell, kind, over, lasts), over[1])
-
-
 def played_over(
     shell: Shell, kind: str, over: tuple[Json, Json], lasts: timedelta
 ) -> tuple[list[Json], Json]:
@@ -353,12 +355,20 @@ def played_over(
         return (playing(placed(said)) or {}).get("play") == kind
 
     reported_since_ask(shell, asked, since, STROLLS)
-    began = shell.mark()
-    shell.reported(PLAYED, lambda said: said.split(" ", 1)[1].startswith("{"), began, lasts)
-    said, _ = shell.said_since(since)
-    steps = [line[len(SITS) :] if line.startswith(SITS) else None for line in said]
-    start = next(at for at, step in enumerate(steps) if step is not None and asked(step))
-    done = next(at for at in range(start, len(said)) if said[at].startswith(PLAYED))
+    # Its tell is looked for in the log from the asked play's first step, not from a mark
+    # taken once that step was read: a hop is over in half a second, and a test process held
+    # that long would then wait `lasts` out for a tell already made.
+    deadline = time.monotonic() + lasts.total_seconds()
+    while True:
+        said, read = shell.said_since(since)
+        steps = [line[len(SITS) :] if line.startswith(SITS) else None for line in said]
+        start = next(at for at, step in enumerate(steps) if step is not None and asked(step))
+        told_at = [at for at in range(start, len(said)) if said[at].startswith(PLAYED)]
+        if told_at:
+            break
+        assert time.monotonic() < deadline, f"the {kind} never told how it played:\n{shell.tail()}"
+        time.sleep(POLL)
+    done = told_at[0]
     told = json.loads(said[done][len(PLAYED) :].split(" ", 1)[1])
     during = [placed(step) for step in steps[start:done] if step is not None]
     frames = [at for at in during if at is not None and (playing(at) or {}).get("play") == kind]
@@ -370,8 +380,10 @@ def played_over(
         if at >= start and step is not None and asked(step)
     )
     after = [placed(line[len(SITS) :]) for line in said[ended + 1 :] if line.startswith(SITS)]
+    # Waited for from where that read ended, not from a mark taken after it, behind which it
+    # could have sat already, and sitting it says no more.
     if not any(home(at, sat, seat) for at in after):
-        shell.reported(SITS, lambda said: home(placed(said), sat, seat), shell.mark(), HOME)
+        shell.reported(SITS, lambda said: home(placed(said), sat, seat), read, HOME)
     return frames, told
 
 
@@ -381,37 +393,153 @@ def beats_of(frames: list[Json]) -> list[str]:
     return [beat for at, beat in enumerate(beats) if at == 0 or beat != beats[at - 1]]
 
 
-def aloft_out(shell: Shell, kind: str, lasts: timedelta = PLAYS) -> tuple[list[Json], Json, Json]:
-    """Play out a play that leaves the ground, again while the screen drew too little to say.
+def thin(kind: str, frames: list[Json], seat: Json) -> str:
+    """Say what the screen drew too little of to judge a play by, or "" where it drew enough.
 
-    Each play must go through its every beat, by the walk's own word. That it's in the air
-    in a frame or two is a claim about what the screen drew, which a play it drew too little
-    of can't answer: the visit of 2026-12-14 drew none of its hop, half a second between two
-    frames on a loaded builder. A hop's arc keeps a whole cell's height wherever it's off
-    the ground at all (MarginCatWays.js's onCells), which is everywhere but its first
-    instant, so a play drawn in more frames of that beat than its case asks for in the air
-    is given to be judged, in the air in them or not, as is one in the air in enough. Only
-    one neither is said in the run's warnings and asked for again over the same column, and
-    a screen that drew too little of every one fails as that, not as a hop drawn flat.
+    That a beat was drawn, and that the cat is in the air in a frame or two, are claims about
+    what the screen drew, which a play it drew too little of can't answer: the visit of
+    2026-12-14 drew none of its hop, half a second between two frames on a loaded builder. A
+    hop's arc keeps a whole cell's height wherever it's off the ground at all
+    (MarginCatWays.js's onCells), which is everywhere but its first instant, so a play drawn
+    in more frames of that beat than its case asks for in the air is drawn enough, in the air
+    in them or not, as is one in the air in enough: its case judges it, and fails a hop drawn
+    flat.
     """
-    whole, beat, needs = ALOFT[kind]
-    over = sitting_over(shell, f"a column played beside, {kind}")
-    drew: list[int] = []
-    for _ in range(ALOFT_TRIED):
-        frames, shown = played_over(shell, kind, over, lasts)
+    whole, seen = SEEN[kind]
+    drawn = [at["walk"]["beat"] for at in frames]
+    missed = [beat for beat in whole if beat in seen and beat not in drawn]
+    if missed:
+        return f"no frame of it as it {' or '.join(missed)}"
+    if kind not in ALOFT:
+        return ""
+    beat, needs = ALOFT[kind]
+    held = drawn.count(beat)
+    if held > needs or sum(at["y"] < seat["y"] for at in frames) >= needs:
+        return ""
+    return f"{held} frames of it as it {beat}, too few to say whether it left the ground"
+
+
+def asked_until_drawn(
+    kind: str, seat: Json, play: Callable[[], tuple[list[Json], Json]], tail: Callable[[], str]
+) -> list[tuple[list[Json], Json]]:
+    """Ask for a play, again while the screen drew too little of it, and give each asked for.
+
+    `play` plays it once and gives the places said while it played and how niri showed it;
+    the last given is the one drawn enough to judge by. Each must go through its every beat,
+    by the walk's own word. One drawn too little (thin) is said in the run's warnings and
+    asked for again, and given too, so its case holds it to all a stall doesn't hide; a
+    screen that drew too little of every one fails as that, with the log's `tail`, not as a
+    beat that never came.
+    """
+    whole = SEEN[kind][0]
+    plays: list[tuple[list[Json], Json]] = []
+    short: list[str] = []
+    for left in reversed(range(TRIED)):
+        frames, shown = play()
         assert shown["passed"] == whole, f"the {kind} went through {shown['passed']}"
-        drew.append(sum(at["walk"]["beat"] == beat for at in frames))
-        if drew[-1] > needs or sum(at["y"] < over[1]["y"] for at in frames) >= needs:
-            return frames, shown, over[1]
-        warnings.warn(
-            f"the screen drew {drew[-1]} frames of the {kind} as it {beat}, too few to say"
-            f" whether it left the ground, so it's asked for again: {shown}",
-            stacklevel=1,
-        )
+        plays.append((frames, shown))
+        short.append(thin(kind, frames, seat))
+        if not short[-1]:
+            return plays
+        if left:
+            warnings.warn(
+                f"the screen drew {short[-1]}, so the {kind} is asked for again: {shown}",
+                stacklevel=1,
+            )
     pytest.fail(
-        f"the screen drew {drew} frames of the {kind} as it {beat} in {ALOFT_TRIED} plays,"
-        f" each too few to say whether it left the ground:\n{shell.tail()}"
+        f"the screen drew too little of the {kind} in each of {TRIED} plays to judge it by,"
+        f" {short}:\n{tail()}"
     )
+
+
+def drawn_out(
+    shell: Shell, kind: str, lasts: timedelta = PLAYS
+) -> tuple[list[tuple[list[Json], Json]], Json]:
+    """Sit over a column and play a play out till it's drawn enough, each over that column.
+
+    It gives each play asked for (asked_until_drawn) and where the cat sat before.
+    """
+    over = sitting_over(shell, f"a column played beside, {kind}")
+    plays = asked_until_drawn(
+        kind, over[1], lambda: played_over(shell, kind, over, lasts), shell.tail
+    )
+    return plays, over[1]
+
+
+def left_the_ground(kind: str, frames: list[Json], seat: Json) -> None:
+    """Fail where a play drawn enough to say was in the air in fewer frames than its case asks.
+
+    A hop is a cell high, and a nested cell is a pixel, so its arc's shape is the Qt case's;
+    here, only that niri draws it in the air, a hop over more than a frame.
+    """
+    _, needs = ALOFT[kind]
+    aloft = sum(at["y"] < seat["y"] for at in frames)
+    assert aloft >= needs, f"the {kind} was in the air for {aloft} frames: {frames}"
+
+
+def drew(*beats: tuple[str, float]) -> list[Json]:
+    """Make up a play's frames, each a beat and how high the cat is drawn, for the cases below."""
+    return [{"y": y, "walk": {"beat": beat}} for beat, y in beats]
+
+
+def test_a_play_the_screen_drew_too_little_of_is_thin() -> None:
+    """A play missing a beat its case must see, or drawn too little to say it flew, is thin.
+
+    Every ordinary run draws each play enough, so what's asked for again is held here, on
+    frames made up: a stall is no case's to bring about.
+    """
+    seat: Json = {"y": 10.0}
+    flat = thin("hop", drew(("crouches", 10), ("lands", 10)), seat)
+    assert flat, "a hop with no frame of its hop was given to be judged"
+    once = thin("hop", drew(("crouches", 10), ("hops", 9), ("lands", 10)), seat)
+    assert once, "a hop in the air in one frame, and drawn in no more, was given to be judged"
+    twice = thin("hop", drew(("hops", 9), ("hops", 9)), seat)
+    assert not twice, f"a hop in the air in two frames was asked for again: {twice}"
+    grounded = thin("hop", drew(("hops", 10), ("hops", 10), ("hops", 10)), seat)
+    assert not grounded, f"a hop drawn flat in three frames was asked for again: {grounded}"
+    # Given to be judged, its case then fails it: it was drawn enough to say it never flew.
+    with pytest.raises(AssertionError, match="in the air for 0 frames"):
+        left_the_ground("hop", drew(("hops", 10), ("hops", 10), ("hops", 10)), seat)
+    leapt = thin("pounce", drew(("eyes", 10), ("leaps", 9), ("looks", 10)), seat)
+    assert not leapt, f"a pounce in the air in a frame was asked for again: {leapt}"
+    crept = thin("pounce", drew(("eyes", 10), ("leaps", 10), ("looks", 10)), seat)
+    assert crept, "a pounce drawn in one frame of its leap, on the ground, was given to be judged"
+    rolled = thin("yarn", drew(*((beat, 10) for beat in YARN if beat != "sends")), seat)
+    assert "sends" in rolled, f"a yarn never drawn going was given to be judged: {rolled!r}"
+    whole = thin("yarn", drew(("waits", 10), ("watches", 10), ("sends", 10)), seat)
+    assert not whole, f"a yarn drawn in each beat its case must see was asked for again: {whole}"
+    unhopped = thin("puppy", drew(*((beat, 10) for beat in PUPPY if beat != "hops")), seat)
+    assert "hops" in unhopped, f"a visit with no frame of its hop was judged: {unhopped!r}"
+
+
+def test_a_thin_play_is_asked_for_again_and_three_thin_fail_as_that() -> None:
+    """A play drawn too little is asked for again and given with the next; three fail in words.
+
+    Held on plays made up, as what's thin is: only a forced trial has asked a real one twice.
+    """
+    seat: Json = {"y": 10.0}
+    flat = (drew(("crouches", 10), ("lands", 10)), {"passed": HOP})
+    flown = (drew(("hops", 9), ("hops", 9)), {"passed": HOP})
+    turns = iter([flat, flown])
+    with pytest.warns(UserWarning, match="the hop is asked for again"):
+        asked = asked_until_drawn("hop", seat, lambda: next(turns), lambda: "")
+    assert asked == [flat, flown], f"a thin hop and the next were given as {asked}"
+    asks: list[Json] = []
+
+    def flat_again() -> tuple[list[Json], Json]:
+        asks.append(flat[1])
+        return flat
+
+    with (
+        pytest.warns(UserWarning, match="the hop is asked for again") as told,
+        pytest.raises(pytest.fail.Exception, match=f"in each of {TRIED} plays"),
+    ):
+        asked_until_drawn("hop", seat, flat_again, lambda: "")
+    # One warning for each play asked again: the last thin one fails, and is asked no more.
+    assert (len(asks), len(told)) == (3, 2), f"{len(asks)} thin hops, {len(told)} warnings"
+    cut = (flown[0], {"passed": HOP[:2]})
+    with pytest.raises(AssertionError, match="the hop went through"):
+        asked_until_drawn("hop", seat, lambda: cut, lambda: "")
 
 
 def quiet(shell: Shell) -> int:
@@ -486,17 +614,15 @@ def test_paused_it_plays_a_little_in_place(shell: Shell) -> None:
 
 def test_away_it_hops_and_lands_where_it_sat(shell: Shell) -> None:
     """Gone from the keys, it hops: rising from a crouch and landing, never moving along."""
-    frames, shown, seat = aloft_out(shell, "hop")
-    beats = beats_of(frames)
-    assert in_order(beats, HOP), f"the hop's beats came as {beats}"
-    poses = {at["walk"]["pose"] for at in frames}
-    assert poses <= HOPPING, f"it hopped as {poses}"
-    assert all(abs(at["x"] - seat["x"]) <= 1 for at in frames), f"a hop moved along: {frames}"
-    # A hop is a cell high, and a nested cell is a pixel, so its arc's shape is the Qt case's;
-    # here, only that niri draws it in the air over more than a frame.
-    aloft = [at for at in frames if at["y"] < seat["y"]]
-    assert len(aloft) > 1, f"a hop was in the air for {len(aloft)} frames: {frames}"
-    assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    plays, seat = drawn_out(shell, "hop")
+    for frames, shown in plays:
+        beats = beats_of(frames)
+        assert in_order(beats, HOP), f"the hop's beats came as {beats}"
+        poses = {at["walk"]["pose"] for at in frames}
+        assert poses <= HOPPING, f"it hopped as {poses}"
+        assert all(abs(at["x"] - seat["x"]) <= 1 for at in frames), f"a hop moved along: {frames}"
+        assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    left_the_ground("hop", plays[-1][0], seat)
 
 
 def test_away_it_wanders_and_a_key_brings_it_back(shell: Shell) -> None:
@@ -615,27 +741,29 @@ def test_away_it_bats_a_ball_of_yarn_off_and_walks_back(shell: Shell) -> None:
     Its beats come in order, the yarn rolling out from behind its room's edge and going back
     behind it, never appearing or going in open space, and niri shows every frame of it.
     """
-    frames, shown, _ = plays_out(shell, "yarn")
-    beats = beats_of(frames)
-    assert in_order(beats, YARN), f"the yarn's beats came as {beats}"
-    assert shown["passed"] == YARN, f"the yarn went through {shown['passed']}"
+    plays, _ = drawn_out(shell, "yarn")
+    for frames, shown in plays:
+        beats = beats_of(frames)
+        assert in_order(beats, YARN), f"the yarn's beats came as {beats}"
+        assert any(at["walk"]["yarn"] for at in frames), f"the yarn was never shown: {frames}"
+        assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    frames, _ = plays[-1]
     seen = [at["walk"]["yarn"] for at in frames if at["walk"]["yarn"]]
-    assert seen, f"the yarn was never shown: {frames}"
     size = frames[0]["size"]
     came = came_behind(frames, size)
     assert came is None, f"the yarn came from nowhere: {came}"
     assert behind_its_edge(seen[-1], size), f"the yarn went in open space: {seen[-1]}"
-    assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
 
 
 def test_away_it_pounces_on_nothing_and_walks_back(shell: Shell) -> None:
     """Away, it eyes, wiggles and leaps on nothing, lands, and walks back."""
-    frames, shown, seat = aloft_out(shell, "pounce")
-    beats = beats_of(frames)
-    assert in_order(beats, POUNCE), f"the pounce's beats came as {beats}"
-    assert min(at["y"] for at in frames) < seat["y"], f"it never left the ground: {frames}"
-    assert not any(at["walk"]["yarn"] for at in frames), f"a pounce brought yarn: {frames}"
-    assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    plays, seat = drawn_out(shell, "pounce")
+    for frames, shown in plays:
+        beats = beats_of(frames)
+        assert in_order(beats, POUNCE), f"the pounce's beats came as {beats}"
+        assert not any(at["walk"]["yarn"] for at in frames), f"a pounce brought yarn: {frames}"
+        assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    left_the_ground("pounce", plays[-1][0], seat)
 
 
 def test_away_a_puppy_visits_and_the_cat_hops_where_it_sits(shell: Shell) -> None:
@@ -644,11 +772,15 @@ def test_away_a_puppy_visits_and_the_cat_hops_where_it_sits(shell: Shell) -> Non
     Its beats come in order, the puppy never appearing or going in open space, the cat never
     leaving its seat but to hop a cell up and land, and niri shows every frame of it.
     """
-    frames, shown, seat = aloft_out(shell, "puppy", VISITS)
-    beats = beats_of(frames)
-    assert in_order(beats, PUPPY), f"the visit's beats came as {beats}"
-    seen = [at["walk"]["puppy"] for at in frames if at["walk"]["puppy"]]
-    assert seen, f"the puppy was never shown: {frames}"
+    plays, seat = drawn_out(shell, "puppy", VISITS)
+    for frames, shown in plays:
+        beats = beats_of(frames)
+        assert in_order(beats, PUPPY), f"the visit's beats came as {beats}"
+        assert all(abs(at["x"] - seat["x"]) <= 1 for at in frames), f"the cat moved off: {frames}"
+        assert not any(at["walk"]["yarn"] for at in frames), f"a visit brought yarn: {frames}"
+        assert any(at["walk"]["puppy"] for at in frames), f"the puppy was never shown: {frames}"
+        assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    frames, _ = plays[-1]
     lit = max(at.get("puppyLit", 0) for at in frames)
     assert lit > 0, f"the puppy was placed but drawn in no cell: {frames}"
     size = frames[0]["size"]
@@ -656,11 +788,7 @@ def test_away_a_puppy_visits_and_the_cat_hops_where_it_sits(shell: Shell) -> Non
     assert came is None, f"the puppy came from nowhere: {came}"
     went = went_behind(frames, size)
     assert went is None, f"the puppy went in open space: {went}"
-    assert all(abs(at["x"] - seat["x"]) <= 1 for at in frames), f"the cat moved off: {frames}"
-    aloft = [at for at in frames if at["y"] < seat["y"]]
-    assert len(aloft) > 1, f"its hop was in the air for {len(aloft)} frames: {frames}"
-    assert not any(at["walk"]["yarn"] for at in frames), f"a visit brought yarn: {frames}"
-    assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    left_the_ground("puppy", frames, seat)
 
 
 def test_a_key_ends_the_puppys_visit(shell: Shell) -> None:
@@ -670,7 +798,7 @@ def test_a_key_ends_the_puppys_visit(shell: Shell) -> None:
     asking niri for every tile (#6573's council, 2026-11-25).
     """
     sat, seat = sitting_over(shell, "a column a visit is cut short over")
-    since = leaves_then_asks(shell, "puppy")
+    asked = since = leaves_then_asks(shell, "puppy")
 
     def visiting(said: str) -> bool:
         return (playing(placed(said)) or {}).get("play") == "puppy"
@@ -695,14 +823,24 @@ def test_a_key_ends_the_puppys_visit(shell: Shell) -> None:
         since,
         HOME,
     )
-    # Cut short, it tells the beats it had gone through by then: the visit's first ones,
-    # the puppy having come, and never one past where the key ended it.
+    # Cut short, it tells the beats it had gone through by then: the visit's first ones, and
+    # no fewer than its frames showed. How far past its last frame its clock had got is the
+    # Qt case's to hold (margin-cat-shown.qml), since a key can be heard late and a stall
+    # draw nothing of the beats before it.
     shell.reported(PLAYED, lambda said: said.split(" ", 1)[1].startswith("{"), since, HOME)
-    said, _ = shell.said_since(since)
-    told = next(line[len(PLAYED) :] for line in said if line.startswith(PLAYED))
-    passed = json.loads(told.split(" ", 1)[1])["passed"]
-    assert passed, f"a visit cut short told no beat it went through: {told}"
+    said, _ = shell.said_since(asked)
+    # Read from the visit's first step, since the play the ask's key ended can tell after it.
+    came = next(
+        at for at, line in enumerate(said) if line.startswith(SITS) and visiting(line[len(SITS) :])
+    )
+    cut = next(at for at in range(came, len(said)) if said[at].startswith(PLAYED))
+    passed = json.loads(said[cut][len(PLAYED) :].split(" ", 1)[1])["passed"]
+    steps = [placed(line[len(SITS) :]) for line in said[came:cut] if line.startswith(SITS)]
+    drawn = beats_of(
+        [at for at in steps if at is not None and (playing(at) or {}).get("play") == "puppy"]
+    )
     assert passed == PUPPY[: len(passed)], f"a visit cut short went through {passed}"
+    assert set(drawn) <= set(passed), f"a visit cut short drew {drawn} and told only {passed}"
 
 
 def moved_from(shell: Shell, window: Json, left: float) -> Json:
