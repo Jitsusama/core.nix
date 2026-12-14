@@ -294,10 +294,14 @@ How this repository keeps Joel's repository standard:
   a merge of the head as it stands; git merges the head with the
   newer main with no conflict and each file's id over that merge is
   its id at the head; in each file both moved since the run, no line
-  main changed lies ten lines or fewer from one the head changed; no
-  name and no quoted string the head takes out or rewords is in a
-  line main added since; and `cargo check --all-targets` from this
-  folder ends 0 on the newer merge's tree.
+  main changed lies ten lines or fewer from one the head changed,
+  but for two changes in `PROTOCOL.md`, `RETRIES.md` or a page
+  under `protocol/` that are each rows of a table or that a blank
+  line parts, which are passed over and counted; no name and no
+  quoted string the head takes out or rewords under this folder is
+  in a line main added under it since; and
+  `cargo check --all-targets` from this folder ends 0 on the newer
+  merge's tree.
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or
