@@ -987,10 +987,8 @@ pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> Stri
     )
 }
 
-/// What a guard says, and ends with, where a session started elsewhere
-/// would begin in that machine's home, as a start does when the folder it
-/// asked for isn't there and a node too old to refuse it, or a link end
-/// between, drops its strictness.
+/// What an older build's guard says where it ends a session beginning in
+/// home: a command behind it is known a sprout's still ([`guards::known`]).
 const IN_HOME: &str = "mycelium sprout: that machine has no such folder, so this session would begin in its home; nothing was started";
 
 /// How long, in seconds, a guard that ends a session keeps it up, so the
@@ -2969,6 +2967,7 @@ pub(crate) mod tests {
             .expect("sh runs")
     }
 
+    // Home named through a link or with a slash after it is home still: the guard ends it.
     #[test]
     fn the_guard_ends_a_session_beginning_in_home_however_home_is_spelled() {
         let home = tempfile::tempdir().expect("a home");
@@ -2979,7 +2978,8 @@ pub(crate) mod tests {
         for spelled in [&real, &linked, &slashed] {
             let ran = guarded(&real, spelled);
             assert_eq!(ran.status.code(), Some(1), "home as {}", spelled.display());
-            assert!(String::from_utf8_lossy(&ran.stderr).contains(IN_HOME));
+            let said = String::from_utf8_lossy(&ran.stderr);
+            assert!(said.contains("machine's home"), "wanted why: {said}");
             assert!(ran.stdout.is_empty(), "pi never ran");
         }
         std::fs::remove_file(&linked).expect("the link goes");
