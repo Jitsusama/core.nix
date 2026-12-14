@@ -84,10 +84,9 @@ is asked, and git merges the two with no conflict. A head that moves a file
 under `harness/`, a main that moved merge-net's own files, and
 a main that doesn't come after the one weighed are never read so. A head
 that moves a file under `mycelium/` is read so only where main moved no file
-of `mycelium/` or `modules/mycelium/`, and no gate of its weighing went
-unjudged over a main that had moved: the crate's folder then lands as it was
-weighed, and the yes says which main its gates were read on and the checks of
-the whole tree built on. What that gives up is whether a VM test's pass
+of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
+nothing of the head: the crate's folder then lands as it was
+weighed, and the yes says which main its gates were read on. What that gives up is whether a VM test's pass
 carries to the merge, asked at the main weighed and not of what main moved
 since. Such a yes
 is said with both mains and kept as a line of `through.jsonl`, and what the
@@ -297,7 +296,8 @@ seconds, and a run that stands then lands on it. It isn't run again on a
 tree whose `mycelium/`, `flake.nix` and `flake.lock` are those of a tree it
 passed on, kept a line each in `fourth/passed`, and is then said as passed
 on that tree; what that leans on is that nothing else reaches the crate's
-shell or its build. One that ran and
+shell or its build. A kept pass that is doubted is forgotten by taking its
+line, or the file, away: the tree is then checked again. One that ran and
 failed, cargo ending 101 as a target that doesn't compile or a manifest
 cargo can't read does, withholds the yes: a merge that doesn't compile
 is a red at main the minute it lands. Cargo ends 101 for a machine's

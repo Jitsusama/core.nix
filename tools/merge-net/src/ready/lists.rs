@@ -410,6 +410,10 @@ pub fn over(
     if kept.get() || !unjudged {
         return told;
     }
+    // Nothing was judged of the head's counts, whether or not it is
+    // let by: no yes of this weighing stands past a move of main,
+    // which has them asked again (`weighed/apart.rs`).
+    super::weighed::apart::leant();
     let Some(newer) = moved() else {
         return told;
     };
@@ -564,9 +568,7 @@ pub fn here(
             };
             asked(repo, &whole, sha, &judged)
         },
-        // The counts went unjudged over a main that moved, so no yes of
-        // this weighing stands past that move (`weighed/apart.rs`).
-        &|| moved(repo, &whole).inspect(|_| super::weighed::apart::leant()),
+        &|| moved(repo, &whole),
         super::merged::builds_here(),
     )
     .map_err(|no| {

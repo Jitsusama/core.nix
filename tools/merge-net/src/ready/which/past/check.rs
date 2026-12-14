@@ -179,15 +179,16 @@ pub(super) fn once(root: &Path, merge: &Merge, runs: &dyn Fn(&Merge) -> Checked)
         }
         String::new()
     });
+    // A line that names no tree as git names one is a damaged one,
+    // and is passed over for the next.
+    let names = |on: &&str| on.len() >= 40 && on.bytes().all(|b| b.is_ascii_hexdigit());
     let on = alike.as_deref().and_then(|alike| {
-        let found = |line: &str| {
-            line.strip_prefix(alike)?
-                .strip_prefix(' ')
-                .map(str::to_owned)
-        };
-        kept.lines().find_map(found)
+        let trees = kept
+            .lines()
+            .filter_map(|line| line.strip_prefix(alike)?.strip_prefix(' '));
+        trees.filter(names).map(str::to_owned).next()
     });
-    if let Some(on) = on.filter(|on| !on.is_empty()) {
+    if let Some(on) = on {
         return Checked::Kept(on);
     }
     let checked = runs(merge);
@@ -196,7 +197,12 @@ pub(super) fn once(root: &Path, merge: &Merge, runs: &dyn Fn(&Merge) -> Checked)
         lines.push(format!("{alike} {}", merge.tree));
         let newest = &lines[lines.len().saturating_sub(KEPT)..];
         let all = newest.join("\n") + "\n";
-        if let Err(error) = fs::create_dir_all(root).and_then(|()| fs::write(&file, all)) {
+        // Written beside and moved over, so no ask reads half of it.
+        let beside = file.with_extension("new");
+        let wrote = fs::create_dir_all(root)
+            .and_then(|()| fs::write(&beside, all))
+            .and_then(|()| fs::rename(&beside, &file));
+        if let Err(error) = wrote {
             eprintln!(
                 "merge-net: the pass wasn't kept in {}, so a tree alike this one is \
                  checked again: {error}",

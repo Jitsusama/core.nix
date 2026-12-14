@@ -13,7 +13,7 @@
 //! leaves its yes standing. Left alone is what a kept weighing is
 //! asked of a later main (`weighed.rs`), with nothing let by: main
 //! moved no file that reaches the change, and git merges the two with
-//! no conflict. Four moves have the head weighed again whatever they
+//! no conflict. Five moves have the head weighed again whatever they
 //! reach:
 //!
 //! - Under a head that moves a file of `harness/`, whose gate reads
@@ -23,12 +23,12 @@
 //!   folders and compile what the two make, so a move of either is
 //!   one they haven't met. Past any other move the crate's folder
 //!   lands as it was weighed, and its yes stands as any head's does.
-//!   Until 14 December every move had a crate's head weighed again:
-//!   in one hour four asks ended with every term passed and no
-//!   answer, main having moved under each of three weighings.
-//! - Under a weighing one of whose gates judged nothing, main having
-//!   moved before it was asked, and left its question to the weighing
-//!   made again (`lists.rs`).
+//!   Weighed again at every move, a crate's head met asks that
+//!   ended with every term passed and no answer, main having moved
+//!   under each weighing.
+//! - Under a weighing one of whose gates judged nothing of the head
+//!   and let it by, its question left to a weighing made again
+//!   (`lists.rs`).
 //! - Of this program's own files. The ask is then handed to the
 //!   program main builds (`handed.rs`), which the weighing made
 //!   again does.
@@ -63,15 +63,20 @@ const CRATE: [&str; 2] = ["mycelium/", "modules/mycelium/"];
 
 thread_local! {
     /// Whether a gate of the weighing in hand on this thread judged
-    /// nothing, main having moved before it was asked, and left its
-    /// question to a weighing made again.
+    /// nothing of the head and let it by, its question left to a
+    /// weighing made again.
     static LEANT: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Says a gate of the weighing in hand judged nothing over a main
-/// that had moved, so no yes of that weighing stands past the move.
+/// Says a gate of the weighing in hand judged nothing of the head,
+/// so no yes of that weighing stands past a move of main.
 pub fn leant() {
     LEANT.set(true);
+}
+
+/// Whether a gate of the weighing in hand said so.
+pub fn leaning() -> bool {
+    LEANT.get()
 }
 
 /// Says a weighing begins: no gate of it has leant on another yet.
@@ -106,8 +111,8 @@ fn line((files, of_crate): (usize, bool), at: &str, is: &str) -> String {
         (
             format!(", nor any file of {} or {}", CRATE[0], CRATE[1]),
             format!(
-                ": its gates were read and the checks of the whole tree built on {}, the \
-                 crate's folder lands as it was weighed there",
+                ": its gates were read on {}, the crate's folder lands as it was weighed \
+                 there",
                 short(at)
             ),
         )
@@ -137,7 +142,7 @@ fn left_alone(repo: &Path, commit: &str, at: &str, is: &str) -> Result<Option<Al
     let main = crate::touched_in(repo, at, is)?;
     // The names cost nothing, and git writes the merge's tree to
     // answer the last.
-    let alone = !LEANT.get()
+    let alone = !leaning()
         && may_stand(&head, &main)
         && reached_since(repo, commit, is, at)?.files.is_empty()
         && crate::earlier::merged_tree(repo, is, commit).is_some();
@@ -364,7 +369,7 @@ mod tests {
         }
     }
 
-    // As on 14 December: main moved beside a crate's head, not under it.
+    // Main moved beside a crate's head, not under it.
     #[test]
     fn a_crates_head_stands_past_a_main_that_moved_neither_its_folder_nor_its_modules() {
         assert_eq!(
@@ -374,16 +379,15 @@ mod tests {
                     "origin's main moved from AT to IS while this was weighed, and with it \
                      nothing that reaches the one file the head moves, nor any file of \
                      mycelium/ or modules/mycelium/; git merges the two with no conflict, \
-                     so the head isn't weighed again: its gates were read and the checks \
-                     of the whole tree built on AT, the crate's folder lands as it was \
-                     weighed there, and what the two make together is the net's to judge \
-                     after the merge"
+                     so the head isn't weighed again: its gates were read on AT, the \
+                     crate's folder lands as it was weighed there, and what the two make \
+                     together is the net's to judge after the merge"
                         .to_owned()
                 ),
                 vec![]
             ),
             "a crate's head was weighed again though main moved a page alone, or the line \
-             doesn't say which main its gates and the whole tree's checks were of"
+             doesn't say which main its gates were read on"
         );
     }
 

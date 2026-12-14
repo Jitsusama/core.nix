@@ -166,6 +166,13 @@ fn a_check_that_passed_isnt_run_again_on_a_tree_that_compiles_alike() {
         )
     };
     let alike = of(&beside, &apart);
+    // Main moves the flake, or its lock: another shell may build it.
+    let moved = |file: &str| {
+        git_in(&laid.repo, &["checkout", "-q", &laid.main]);
+        let main = super::super::super::tests::laid(&laid.repo, &[(file, "{ moved = 1; }\n")]);
+        of(&main, &merged(&main))
+    };
+    let shells = [moved("flake.nix"), moved("flake.lock")];
     // Main moves a file of the crate: it compiles otherwise.
     let within =
         super::super::super::tests::laid(&laid.repo, &[("mycelium/src/m.rs", "// moved\n")]);
@@ -187,10 +194,33 @@ fn a_check_that_passed_isnt_run_again_on_a_tree_that_compiles_alike() {
         apart, laid.tree,
         "the case's main moved nothing beside the crate"
     );
+    let unrun = || Checked::Unrun("it was run".to_owned());
     assert_eq!(
-        (other, ran),
-        (Checked::Unrun("it was run".to_owned()), 3),
-        "a tree whose crate main moved wasn't checked, or a kept pass ran the check"
+        (other, shells, ran),
+        (unrun(), [unrun(), unrun()], 5),
+        "a tree whose crate, flake or lock main moved wasn't checked, or a kept pass ran \
+         the check"
+    );
+}
+
+#[test]
+fn a_damaged_line_of_the_kept_passes_hides_no_good_one_after_it() {
+    let laid = lay_out("fourth-damaged");
+    let first = once(&laid.root, &laid.merge(), &|_| Checked::Passed(3));
+    let file = laid.root.join(PASSED);
+    let good = fs::read_to_string(&file).unwrap_or_default();
+    let key = good.trim_end().rsplit_once(' ').map_or("", |(key, _)| key);
+    let damaged = format!("{key} \n{key} no tree\n{good}");
+    let wrote = fs::write(&file, damaged);
+    let again = once(&laid.root, &laid.merge(), &|_| {
+        Checked::Unrun("it was run".to_owned())
+    });
+    laid.remove();
+    assert!(wrote.is_ok(), "the case's file wasn't written: {wrote:?}");
+    assert_eq!(
+        (first, again),
+        (Checked::Passed(3), Checked::Kept(laid.tree.clone())),
+        "a line that names no tree hid the pass kept under it, or was read as one"
     );
 }
 

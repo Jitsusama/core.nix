@@ -34,10 +34,9 @@ use std::process::ExitCode;
 use crate::git;
 use crate::state::short;
 
-/// How many times a head is weighed in one ask. It was three while
-/// main moved three times in seven minutes; on 14 December it moved
-/// every minute and a half, and an ask begun afresh waits its turn on
-/// a machine again, where one that goes on weighs with warm builds.
+/// How many times a head is weighed in one ask: an ask begun afresh
+/// waits its turn on a machine again, where one that goes on weighs
+/// with warm builds.
 pub const ROUNDS: usize = 5;
 
 thread_local! {
@@ -767,8 +766,24 @@ mod tests {
     // A case that says a yes itself begins no ask, and an ask that
     // ended leaves none behind it on its thread.
     #[test]
+    fn each_weighing_of_an_ask_begins_with_no_gate_leant() {
+        use super::super::weighed::apart::{leaning, leant};
+        let seen = RefCell::new(Vec::new());
+        let weigh = |main: &str| {
+            seen.borrow_mut().push(leaning());
+            leant();
+            let moved = (main == "aaaa").then(|| "bbbb".to_owned());
+            WEIGHED.with_borrow_mut(|at| at.as_mut().expect("an ask in hand").1 = moved);
+            Ok(ExitCode::SUCCESS)
+        };
+        let _ = asked_with(&weigh, &|| Ok("aaaa".to_owned()), &|_| {}, &|_| {});
+        let began = seen.borrow()[1..].to_vec();
+        assert_eq!(began, [false], "a weighing began with a gate leant");
+    }
+
+    #[test]
     fn a_yes_said_outside_an_ask_reads_nothing() {
-        let _ = ask(&["aaaa", "bbbb", "cccc", "dddd"], &|_| true);
+        let _ = ask(&["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff"], &|_| true);
         assert_eq!(
             yes_with(
                 &|| Err("read".to_owned()),
