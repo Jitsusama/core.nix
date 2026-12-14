@@ -767,9 +767,11 @@ The margin says both as soon as they're true, whether he's typing or not,
 which is the margin's design (docs/design.md) and held by the margin's
 own cases (modules/quickshell/tests/marks.qml); the ledge waits on her
 seat, as the cases below hold, and its puppy on the visit at play
-ending, never on his typing: `the-margins-things-stand-level` reads the
-ledge and its script for a name that hears his keys. Super+O is not the
-cat's.
+ending, which is owed a case below, never on his typing.
+`the-margins-things-stand-level` reads the ledge and its script, and
+those alone, for a name that hears his keys: what `MarginCatScreen.qml`
+hands the ledge (her seat, what she's doing, the visit) is not read,
+since that file hears his keys for her play. Super+O is not the cat's.
 
 - Held by `margin-cat-letters.qml`: "a letter for each thing that's for him, up to four"
 - Held by `margin-cat-letters.qml`: "the first begins 14 pixels past her middle, each next 19
@@ -811,8 +813,9 @@ cat's.
   puppy's pose"
 - Owed since 2026-12-14: a case of the view's own wiring (`MarginCatLedge.qml`), which needs
   Quickshell: that what the margin says reaches `settle()` as one want, that the row is
-  drawn above the windows' edge only, and that under the launcher's card it stands at once
-  with no frame drawn. The Qt cases hold only what the scripts choose.
+  drawn above the windows' edge only, that under the launcher's card it stands at once
+  with no frame drawn, that the puppy on duty waits for its visit at play to end, and that
+  the row is laid while keys come. The Qt cases hold only what the scripts choose.
 - Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
   a seated cat, gone as she walks to another window and laid beside her new seat, and gone
   with her in fullscreen and the overview.

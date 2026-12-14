@@ -8,9 +8,12 @@
 // he's typing or not, and this waits on her seat, and its puppy on the
 // visit at play ending, never on his typing (Joel, 2026-12-14: "I
 // really don't want my typing stopping anything"): neither this nor its
-// script names what hears his keys, which the margin's check reads for
-// (the-margins-things-stand-level). MarginCatLetters.js works out where
-// each lies and how it comes and goes; this draws it: in the cat's own pixels, the
+// script names what hears his keys, which the margin's check reads them
+// for (the-margins-things-stand-level). What her screen hands this, her
+// seat, what she's doing and the visit, that check doesn't read, since
+// MarginCatScreen.qml hears his keys for her play. MarginCatLetters.js
+// works out where each lies and how it comes and goes; this draws it: in
+// the cat's own pixels, the
 // letters in a made thing's shades and the puppy in an animal's, each up
 // from behind the windows' edge and back down behind it, a frame each
 // time the screen draws while one moves and none at rest. They lie where

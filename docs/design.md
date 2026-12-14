@@ -1043,11 +1043,13 @@ puppy moves are the cat's, below.
 What comes, comes at once, whether he's typing or not (Joel, 2026-12-14:
 "I really don't want my typing stopping anything"). A letter, the puppy
 and a thing in the corner each come as soon as they're true, none waits
-for his keys to go, and neither the margin nor the ledge that lays the
-letters hears them. What still waits there waits on something else: a
-thing lingers once it's gone, one is held back for its card, a letter
-lies where the cat sits, once she sits, and the puppy comes once its
-visit at play ends. The cat herself still hears his keys, for her play.
+for his keys to go, and the margin hears none of them. What still waits
+there waits on something other than his typing: a thing lingers once
+it's gone, a thing or a letter is held back while its program's card is
+up, a letter lies where the cat sits, once she sits, the puppy comes
+once its visit at play ends, and where she's on no screen the corner's
+letter stands once she's been gone two seconds. The cat herself still
+hears his keys, for her play.
 
 The corner's things are pixel art, drawn 24 pixels square by the theme
 (`modules/theme/things.nix`) and stood in the animals' square of 32, as
