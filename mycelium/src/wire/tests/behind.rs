@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::wire::Start;
+use crate::wire::{Sprout, Start};
 
 /// The words a seed is hashed to, as a start's `asked` says them.
 fn words() -> String {
@@ -25,6 +25,68 @@ fn written_of(asked: &str) -> Value {
 fn a_cells(more: &str) -> String {
     let words = words();
     format!(r#"{{"by":{{"cell":"OSPREY"}},"at":1,"words":"{words}","joined":1{more}}}"#)
+}
+
+// A session the person is behind may start another to publish what
+// he asked for, and that one is held from it unless its start says
+// he is behind its asker. A start says that session's word beside
+// how its hold stood, and leaves the key out where the session said
+// nothing or no.
+#[test]
+fn a_start_says_its_asker_said_the_person_is_behind_it_beside_how_its_hold_stood() {
+    let written = written_of(&a_cells(r#","behind":true"#));
+    assert_eq!(
+        written.get("behind"),
+        Some(&json!(true)),
+        "the asking session's word is read and written back: {written}"
+    );
+    assert_eq!(
+        written.get("joined"),
+        Some(&json!(1)),
+        "beside the node's count of that hold: {written}"
+    );
+
+    for (how, more) in [("no", r#","behind":false"#), ("nothing", "")] {
+        let written = written_of(&a_cells(more));
+        assert_eq!(
+            written.get("behind"),
+            None,
+            "a session that said {how} has the key left out: {written}"
+        );
+        assert_eq!(
+            written.get("joined"),
+            Some(&json!(1)),
+            "said {how}, the hold's count stands: {written}"
+        );
+    }
+}
+
+// A sprout carries the word as its asker said it, for the node to
+// keep or drop, and one that says nothing writes no such key, so a
+// node from before the word reads every sprout that doesn't say it.
+#[test]
+fn a_sprout_says_the_person_is_behind_its_asker_and_leaves_the_key_out_where_it_says_nothing() {
+    for (said, kept) in [
+        (
+            json!({"words": ["make", "tea"], "behind": true}),
+            Some(json!(true)),
+        ),
+        (json!({"words": ["make", "tea"], "behind": false}), None),
+        (json!({"words": ["make", "tea"]}), None),
+    ] {
+        let sprout: Sprout = serde_json::from_value(said.clone()).expect("a sprout reads");
+        assert_eq!(
+            sprout.behind,
+            kept.is_some(),
+            "read as its asker said it: {said}"
+        );
+        let written = serde_json::to_value(&sprout).expect("a sprout writes");
+        assert_eq!(
+            written.get("behind"),
+            kept.as_ref(),
+            "written only where it was said so: {said}"
+        );
+    }
 }
 
 // A word a later build writes in another shape, or a line that says
