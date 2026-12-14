@@ -428,8 +428,8 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     let approval = approval::of(one);
     let asks = approval.is_none() && tries(&person);
     // Where Return goes: the page of the change it approved, which the
-    // node's record of a landing keeps and its drawer names, else the
-    // landing's own page.
+    // node's record of a landing keeps, ahead of a page its landing
+    // names itself, else that page. No drawer draws either yet.
     let url = approval
         .as_ref()
         .and_then(approval::page)

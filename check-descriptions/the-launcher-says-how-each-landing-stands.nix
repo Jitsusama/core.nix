@@ -6,8 +6,9 @@
   other than approved, in the vocabulary's own words, each of which it names, a why's place
   in it too: taken back as its session says, or not taken back with the host's words or
   none; the ask that takes it back is its record's own, whole, or none, and goes only at
-  his own Return, one asked from outside refused in the words given for it; a Withdraw the
-  daemon refused is told not sent and why, one the node fell silent on in the daemon's
-  words alone, and one no answer came to is told as nothing; and the landing he's on is the
-  one whose drawer is out or else the one whose step he stands in
+  his own Return, one asked from outside refused in the words given for it; only a
+  Withdraw the daemon itself refused is told not sent, with why, any other error in its own
+  words or its code, none as sent, and one no answer came to as nothing; an ask is written
+  only to a daemon that holds a wire; and the landing he's on is the one whose drawer is
+  out or else the one whose step he stands in
 ''
