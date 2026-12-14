@@ -9,6 +9,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::hyphae::whole::{self, Pace};
+
 /// The quest whose plan is read.
 const QUEST: &str = "QEST-20261116-KESTRL";
 
@@ -34,23 +36,23 @@ struct Turned {
     spent: Rc<Cell<Duration>>,
 }
 
-/// The read of the plan through `ask`, by the clock `turned`. This
-/// build reads no document in pieces, so nothing is asked and nothing
-/// is read.
+impl Pace for Turned {
+    fn waits(&mut self, least: Duration) {
+        self.waited.push(least);
+        self.spent.set(self.spent.get() + least);
+    }
+
+    fn spent(&self) -> Duration {
+        self.spent.get()
+    }
+}
+
+/// The read of the plan through `ask`, by the clock `turned`.
 fn read(
     ask: impl FnMut(u64, Option<&str>) -> io::Result<Value>,
     turned: &mut Turned,
 ) -> io::Result<Value> {
-    let _ = (ask, &turned.waited);
-    Err(io::Error::other("this build reads no document in pieces"))
-}
-
-/// How long the process numbered `process` waits where it is to wait
-/// `least` at the least, `nanos` into its read. This build draws no
-/// wait, so each is the least.
-fn drawn(least: Duration, process: u32, nanos: u128) -> Duration {
-    let _ = (process, nanos);
-    least
+    whole::read((QUEST, PLAN), ask, turned)
 }
 
 /// What a node answers for the piece of `text` from `begins` that is
@@ -177,7 +179,7 @@ fn an_ask_told_to_ask_again_waits_twice_as_long_each_time_and_not_for_good() {
 fn a_wait_is_drawn_from_its_least_to_twice_it_and_processes_draw_apart() {
     let least = Duration::from_secs(2);
     let waits: std::collections::BTreeSet<Duration> = (1..=64)
-        .map(|process| drawn(least, process, 1_234_567))
+        .map(|process| whole::drawn(least, process, 1_234_567))
         .collect();
 
     let (soonest, longest) = (waits.first().copied(), waits.last().copied());
@@ -192,8 +194,8 @@ fn a_wait_is_drawn_from_its_least_to_twice_it_and_processes_draw_apart() {
         waits.len()
     );
     assert_ne!(
-        drawn(least, 1, 7_654_321),
-        drawn(least, 1, 1_234_567),
+        whole::drawn(least, 1, 7_654_321),
+        whole::drawn(least, 1, 1_234_567),
         "and one process draws another wait later in its read"
     );
 }
