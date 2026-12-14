@@ -47,7 +47,9 @@
 //! nothing of why (a trial on a real node, 2026-12-14: three
 //! minutes of no word), so it is said as a node's refusal is,
 //! in the page's place on a terminal until the node says any, and
-//! into a pipe as the line the program ends on.
+//! into a pipe as the line the program ends on. A node that
+//! stops answering under those words is why from then, in its
+//! own, until it answers again.
 //!
 //! Once a page stands, a node that stops answering never ends it:
 //! what was read stays, and the node is asked on. Where it goes
@@ -163,8 +165,9 @@ fn help() -> Help {
     )
     .exit(
         Exit::NotFound,
-        "the session has no log on this machine, and no node gave its record: on a terminal \
-         a node's reason stays as the page instead, and the node is asked again",
+        "the session has no log on this machine, and no node gave its record, or the node \
+         said none of its talk, as of a session only just begun: on a terminal the reason \
+         stays as the page instead, and the node is asked again",
     )
     .exit(
         Exit::Failed,
@@ -304,6 +307,9 @@ struct Read {
     /// How many times running the node gave none of the talk
     /// before.
     failed: u32,
+    /// Why the node stopped saying what the talk gains, as a line
+    /// of a page is written, until it says so again.
+    stopped: Option<String>,
 }
 
 impl Read {
@@ -329,6 +335,7 @@ impl Read {
             owed: false,
             changed: false,
             failed: 0,
+            stopped: None,
         }
     }
 
@@ -344,8 +351,16 @@ impl Read {
     /// A log here can't be read on, which is said as why.
     fn takes(&mut self, said: Said, says: &mut Recorded) -> Result<(), Why> {
         let before = match &said {
-            Said::Newest(stretch) | Said::Earlier(stretch) => Some(stretch.before),
-            Said::Gained(_) | Said::Resumed => None,
+            Said::Newest(stretch) => {
+                self.stopped = None;
+                Some(stretch.before)
+            }
+            Said::Earlier(stretch) => Some(stretch.before),
+            Said::Gained(_) => None,
+            Said::Resumed => {
+                self.stopped = None;
+                None
+            }
             Said::Followed(follows) => {
                 says.follows(*follows);
                 None
@@ -360,6 +375,7 @@ impl Read {
             }
             Said::Stopped(Why::Unread(why)) if self.afar => {
                 says.refused(why);
+                self.stopped = Some(one_line(why).into_owned());
                 return Ok(());
             }
             Said::Lacked(why) | Said::Stopped(why) => return Err(why.clone()),
@@ -650,7 +666,8 @@ fn shows(context: &Context) -> Result<(), Failure> {
                 eprintln!("{NOTHING}");
                 return Err(Failure::new(Exit::NotFound, NOTHING).said_already());
             }
-            if !screen.unread(NOTHING) {
+            // A node that has stopped since is why now, in its words.
+            if !screen.unread(read.stopped.as_deref().unwrap_or(NOTHING)) {
                 return Ok(());
             }
         } else {
