@@ -21,7 +21,10 @@
 //! of a session the node kept a carry of and is the arrival of none
 //! it kept, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
-//! why it was refused (`"refused"`). The person's stop is the file
+//! why it was refused (`"refused"`), and since, `"session"` with each
+//! session that named its hold, newest first. A line `{"names"}`
+//! between starts says one such naming until the file is next
+//! written whole ([`lives`]). The person's stop is the file
 //! `starts.stopped` beside it, there for as long as starts are stopped.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -404,6 +407,15 @@ pub struct Kept {
     /// again, reads as a session somebody attends.
     #[serde(default, skip_serializing_if = "crate::wire::Unattended::unsaid")]
     pub unattended: crate::wire::Unattended,
+    /// The sessions that named the hold it landed as, by their
+    /// ids, newest first and eight at the most, as the node's
+    /// judgements told the book ([`lives`]). A start's ask names
+    /// no session it begins, and by these a session carried on to
+    /// a hold this book never started is found by the start that
+    /// began it. Each is its presence's own word, which proves
+    /// nothing. Written only where there is one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub session: Vec<String>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -811,6 +823,8 @@ impl Starts {
                 let Ok(line) = line else { break };
                 if let Ok(start) = serde_json::from_slice::<Kept>(&line) {
                     book.hold(start);
+                } else if let Ok(named) = serde_json::from_slice(&line) {
+                    book.named_back(named);
                 }
             }
         }
@@ -1884,6 +1898,7 @@ mod tests {
             made_by: None,
             asked: None,
             unattended: crate::wire::Unattended::Unsaid,
+            session: Vec::new(),
         }
     }
 

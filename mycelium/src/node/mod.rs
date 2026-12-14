@@ -11224,18 +11224,7 @@ impl<S: Store> Shared<S> {
         let claims = || first.iter().filter_map(First::claim);
         // Before the book names them, so a line it kept past its bound
         // for a hold that has since gone names nothing.
-        let here = held
-            .iter()
-            .map(|one| (self.machine.as_str(), one.id.as_str()));
-        let now = jiff::Timestamp::now().as_millisecond();
-        let let_go = self.starts.lives(claims().chain(here), now);
-        if let_go > 0 {
-            said!(
-                "the book of starts held more starts past its bound than it may, so it let \
-                 go of {let_go}, those of the holds started or named longest ago: a cell \
-                 whose start was among them is told as started and asked for by nobody"
-            );
-        }
+        self.tell_book(&first, &held);
         // A hold two sessions claim is named by neither, since the book
         // can't say which of them it started.
         let book = (

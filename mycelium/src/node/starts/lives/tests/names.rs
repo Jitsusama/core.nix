@@ -16,7 +16,7 @@ const FAR: (&str, &str) = ("wren", "h-far");
 /// one place these tests say it, so they stand on the code from
 /// before the book kept a session, which is told nothing here.
 fn present(starts: &Starts, sessions: &[(&str, Option<(&str, &str)>)], now: i64) {
-    let _ = (starts, sessions, now);
+    _ = starts.names(sessions.iter().copied(), now);
 }
 
 /// A file holding the person's start of [`LIVE`] and a line for each
