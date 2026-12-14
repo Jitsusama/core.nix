@@ -162,6 +162,31 @@ fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<T
     Ok(stream)
 }
 
+/// Why the accessory `name` wasn't asked to pair, said for Joel from
+/// what its advert `said` of taking a pairing. The advert is unproven
+/// mDNS, so it's said as the advert's word. Its sf is 0 while something
+/// holds the accessory, a HomeKit home or this machine's own pairing
+/// left behind, which only its own screen clears. An advert with no sf
+/// came without its TXT, as one split from its SRV does, so it said
+/// nothing of pairing and the next ask may.
+fn closed(name: &str, said: Option<bool>) -> Failure {
+    match said {
+        None => Failure::new(
+            Exit::TryAgain,
+            format!("{name}'s advert didn't say whether it takes a pairing now"),
+        )
+        .because("it came without its TXT, which the next ask may carry"),
+        Some(_) => Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert says it takes no pairing now"),
+        )
+        .because(
+            "if it's paired already, with a HomeKit home or with this machine before, \
+             disconnect it from HomeKit on its own screen first",
+        ),
+    }
+}
+
 /// Why pair-setup with the accessory `name` didn't end, said for Joel:
 /// HAP's error 2 there is the code refused, since the code is all
 /// setup proves. An accessory refusing this machine's signature at M6
@@ -352,15 +377,8 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
     })?;
     let address = address(device)?;
     let advertised = advertised(&device.name, address)?;
-    // The advert's sf is 1 only while the accessory takes a new
-    // pairing; 0 or none (a TXT lost or split from its SRV) says no more
-    // than that it isn't taking one now.
-    if !advertised.pairable {
-        return Err(Failure::new(
-            Exit::Refused,
-            format!("{} isn't open to pairing now", device.name),
-        )
-        .because("one paired with a HomeKit home takes another only once disconnected from it"));
+    if advertised.pairable != Some(true) {
+        return Err(closed(&device.name, advertised.pairable));
     }
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;

@@ -400,13 +400,16 @@ says to disconnect it on the accessory's screen. An error said before
 M2's proof counts for nothing, since anything at the address can say
 it. M4 is in the clear, as HAP lays it out, so one on the path that
 passes M1 and M2 through could still forge it: that costs pairing anew
-with the code on the accessory's screen, and reaches nothing. Every
+with the code on the accessory's screen, and reaches nothing, which is
+why `Forgotten` alone of M4's refusals is said as the accessory's word
+and acted on, where the others, steering Joel to its screen, are
+hedged. Every
 other miss keeps the pairing and fails by what kept it, offering what
 could change the outcome. `forget`, asked again, is offered where the
 accessory broke off, put the ask off (HAP's busy or back-off, or HTTP
 429 or a 5xx, at verify or at remove-pairing; a three-digit status of
-600 or more is a refusal), or its answer to forgetting was lost, which the next
-ask settles; why then says in words that adding the word "here"
+600 or more is a refusal), or its answer to forgetting was lost or
+can't be read, which the next ask settles; why then says in words that adding the word "here"
 forgets it here alone, for an accessory that keeps on, and names no
 command, since only the try line is drawn whole to copy. The failure
 reads the same at every ask, so a machine that follows the try line
@@ -421,15 +424,23 @@ the key net keeps won't open, which pairing anew mends. Nothing is
 offered where verify's answer is HTTP but unlike HAP, at any step, or
 a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-An answer that isn't HTTP, or whose status isn't three digits, reads
-as a broken connection. HAP's too many tries, another home's pairing
-and a full list of pairings, each steering Joel to clear the accessory
-on its own screen, are said as what answered at its address says at
-pair-setup and verify, since nothing may have proved itself before
-M2, and M4, which comes after the accessory's proof, travels in the
-clear; at remove-pairing, inside the session, each is the accessory's
-own word. An advert that doesn't offer pairing is said as that alone,
-since it says nothing of why. An HTTP status other than 200 is read for HAP's error in its
+An answer in the clear that isn't HTTP, or whose status isn't three
+digits from 100, reads as a broken connection; one inside the session
+that isn't HTTP came from the proven accessory, which may have
+forgotten before answering, so it's said as unreadable and asked
+again. HAP's too many tries, another home's pairing and a full list
+of pairings, each steering Joel to clear the accessory on its own
+screen, are said as what answered at its address says at pair-setup
+and verify, since nothing may have proved itself before M2, and M4,
+which comes after the accessory's proof, travels in the clear; at
+remove-pairing, inside the session, each is said as the error it is,
+since pair's reading of it can't be true of an accessory that has
+just taken this machine's pairing. An advert is unproven mDNS, so
+what it says of pairing is said as the advert's word: one with `sf=0`
+says it takes none now and that one paired already, with a home or
+with this machine before, is disconnected on its own screen first,
+while one that came without its TXT said nothing of it, and is asked
+again. An HTTP status other than 200 is read for HAP's error in its
 body first, and said with the path it answered. A refusal at
 remove-pairing comes after the accessory proved itself, and is said
 so. A pairing that merely can't be opened now, systemd-creds not
@@ -454,8 +465,9 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   nonce (`session.rs`). An accessory that can't prove the code, or signs
   with another key than the one kept, is refused as `Forged`.
 - An accessory outside an Apple home takes one pairing at a time, so one
-  still in a home refuses (`sf=0`, or HAP's error 6) and the refusal says
-  to disconnect it on its own screen. Its maker's app, which goes through
+  still in a home, or holding this machine's pairing from before, refuses
+  (`sf=0`, or HAP's error 6) and the refusal says to disconnect it on its
+  own screen. Its maker's app, which goes through
   the maker's servers, is untouched by either.
 - The pairing, this machine's controller key and the accessory's key, is
   sealed as a TV's token is (`television/kept.rs` `keep_text`), under

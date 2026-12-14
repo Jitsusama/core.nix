@@ -20,7 +20,7 @@ const SERVICE: &str = "_hap._tcp.local";
 pub struct Advertised {
     pub port: u16,
     pub id: Option<String>,
-    pub pairable: bool,
+    pub pairable: Option<bool>,
     pub model: Option<String>,
 }
 
@@ -104,7 +104,7 @@ pub fn read(packet: &[u8]) -> Option<Advertised> {
     Some(Advertised {
         port: port?,
         id: said("id"),
-        pairable: said("sf").as_deref() == Some("1"),
+        pairable: said("sf").map(|sf| sf == "1"),
         model: said("md"),
     })
 }
@@ -243,7 +243,7 @@ mod tests {
             Some(Advertised {
                 port: 37995,
                 id: Some("02:00:00:00:A0:01".to_owned()),
-                pairable: true,
+                pairable: Some(true),
                 model: Some("ECB501".to_owned()),
             }),
             "the SRV's port and the TXT's id, sf and md"
@@ -256,10 +256,10 @@ mod tests {
             |txt: Option<&[&str]>| read(&answered(txt)).map(|advertised| advertised.pairable);
         assert_eq!(
             pairable(Some(&["id=02:00:00:00:A0:01", "sf=0"])),
-            Some(false),
+            Some(Some(false)),
             "sf=0 is paired already"
         );
-        assert_eq!(pairable(None), Some(false), "no TXT says nothing of it");
+        assert_eq!(pairable(None), Some(None), "no TXT says nothing of it");
         assert_eq!(
             read(&answered(None)).map(|advertised| advertised.port),
             Some(37995),
