@@ -47,6 +47,19 @@ ShellRoot {
         return { key: row.key, kind: "row", row: row };
     }
 
+    // Whether the node doesn't answer, so each headline watched from then is served with
+    // the side the daemon gives one: the realm gone silent, and since when. Away as the
+    // top is first watched, so Agents' own headline has one.
+    property bool away: true
+    readonly property int awayFor: 720000
+    function headed(one) {
+        if (!away || one.kind !== "head")
+            return one;
+        const side = [{ said: "tide not answering", hue: "warning", keep: 2 },
+            { as: "lasted", at: Date.now() - awayFor }];
+        return Object.assign({}, one, { head: Object.assign({}, one.head, { side: side }) });
+    }
+
     // What the shell watches now, each as its kinds and place, and each
     // other thing it asked.
     property var watches: []
@@ -92,7 +105,8 @@ ShellRoot {
                         answer = { id: ask.id, records: root.records.filter(one => ask.kind
                                 .includes(one.kind) && (one.kind === "row"
                                     ? one.row.place === ask.place
-                                    : one.key === `${one.kind}:${ask.place}`)) };
+                                    : one.key === `${one.kind}:${ask.place}`))
+                                .map(root.headed) };
                     } else if (ask.ask === "unwatch" && ask.id === "all") {
                         line.unwatched();
                     } else if (ask.ask === "search") {
@@ -296,7 +310,7 @@ ShellRoot {
         Expect.same("their names are read from the daemon's records, as Home lists them",
             places.names(), names(rows));
         Expect.same("only the top and Home's record are watched, unpaced while it's open",
-            watching(), ["row of mycelium", "summary of mycelium"]);
+            watching(), ["row+head of mycelium", "summary of mycelium"]);
         const cells = rows[0];
         Expect.same("a part says what the daemon serves of it", [cells.side, cells.graph?.shape],
             ["2 need you \u00b7 3 moving \u00b7 12", "strip"]);
@@ -328,6 +342,11 @@ ShellRoot {
             [drawer.title, drawer.facts.length, drawer.eyebrow ?? ""], ["Agents", 8, ""]);
         Expect.same("it holds the act the daemon serves it, the map",
             lays.operands().map(row => row.wordsId ?? row.key), ["verb:agent:map"]);
+        theLauncher.held = [{ row: { key: "collection:agents", from: theAgents,
+            opens: "agents" } }];
+        Expect.same("Agents itself says its own headline's side while the node is away",
+            places.headSaid, "tide not answering \u00b7 12 min");
+        root.away = false;
         root.cellsRow = cells;
         root.waiting = "Cells' rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }];
@@ -343,7 +362,8 @@ ShellRoot {
         if (rows.length < 14)
             return;
         Expect.same("Cells is watched once its step is held", watching(),
-            ["row of cells", "row of mycelium", "summary of mycelium"]);
+            ["row+head of cells", "row+head of mycelium", "summary of mycelium"]);
+        Expect.same("a headline with no side leaves the field its ask", places.headSaid, "");
         Expect.same("its cells, then the counts, in the daemon's order", names(rows),
             ["Chart the Reef", "Keep the Lamp Lit", "The Void", "Tide Tables", "Skiff Repairs",
                 "Reef Survey", "Kelp Count", "Stuck", "Paused", "Moving", "Quiet", "Dormant",
@@ -384,8 +404,9 @@ ShellRoot {
             return;
         Expect.expect("an act Agents doesn't make is sent as served, and he went is said",
             asked("pause", "TIDE01") && asked("went", "TIDE01"), JSON.stringify(said));
-        Expect.same("the page is watched while it's held", watching(), ["row of cell/TIDE01",
-            "row of cells", "row of mycelium", "summary of mycelium"]);
+        Expect.same("the page is watched while it's held", watching(), [
+            "row+head of cell/TIDE01", "row+head of cells", "row+head of mycelium",
+            "summary of mycelium"]);
         Expect.same("its parts, its names and its acts, in the daemon's order", names(rows),
             ["Standing", "Work", "Cells", "Networks", "Machine", "AI Spend", "Footprint",
                 "Landed", "Address", "Quest", "Session", "Folder", "Go To", "Talk", "Favourite",
@@ -432,7 +453,8 @@ ShellRoot {
         Expect.same("a door lands under its thing's part of the top", theLauncher.walked?.trail,
             ["collection:agents", "row:mycelium:networks"]);
         Expect.same("its page is watched, and the place left is not", watching(),
-            ["row of mycelium", "row of network/ties.reef02", "summary of mycelium"]);
+            ["row+head of mycelium", "row+head of network/ties.reef02",
+            "summary of mycelium"]);
         Expect.expect("the part offers the page while it's held, so its step is made again",
             places.rowsOf("networks").some(row => row.key === page.key),
             names(places.rowsOf("networks")));
@@ -503,6 +525,7 @@ ShellRoot {
         walked();
         root.healthRow = named(places.rows(), "Health");
         root.waiting = "Health's rows";
+        root.away = true;
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         theLauncher.enter(root.healthRow);
     }
@@ -533,6 +556,8 @@ ShellRoot {
         const rows = root.healthRow.verbs();
         if (rows.length < 11)
             return;
+        Expect.same("a place watched while the node is away says so in the field's ask",
+            places.headSaid, "tide not answering \u00b7 12 min");
         Expect.same("Health's checks in the daemon's order, then its act", names(rows), ["Cells",
             "Machines", "Links", "Queue", "Receptors", "Starts", "Carried", "Budgets", "Spec",
             "Asked For", "Pause All Agents"]);

@@ -49,6 +49,7 @@ Scope {
 
         socket: places.socket
         place: "mycelium"
+        beside: ["head"]
         live: places.open
         paced: places.maker.launcher
         make: (row, key) => places.made(top, row, key)
@@ -133,6 +134,7 @@ Scope {
             id: one
 
             socket: places.socket
+            beside: ["head"]
             live: places.open && places.wanted.includes(one.place)
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
@@ -243,6 +245,33 @@ Scope {
         ? (maker.launcher?.held ?? []).map(step => step.row) : [])
     readonly property string wantedSaid: wanted.join("\n")
     onWantedSaidChanged: follow()
+
+    // What the field says in its ask's place while he stands in a place whose headline has
+    // a side, which it has only while the node doesn't answer: that side as words, so the
+    // figures under it are said to be old where he reads them (B3QV1X, 7e8187a6). The top's
+    // is said in Agents itself, and "" for a headline with none leaves the ask. Its instant
+    // is worded as of now, so it's read again as each minute turns.
+    property int minute: 0
+    readonly property string headSaid: {
+        void moved;
+        void minute;
+        const stood = (maker.launcher?.held ?? []).slice(-1)[0]?.row;
+        const place = String(stood?.watches ?? "")
+            || (stood?.from === maker && stood?.opens ? "mycelium" : "");
+        const ready = place === "mycelium" ? top : watched[place] ?? null;
+        void ready?.placings;
+        return ready === null ? "" : ready.sideOf(ready.held[`head:${place}`]?.head);
+    }
+    Timer {
+        running: places.open && places.headSaid !== ""
+        repeat: true
+        interval: places.minuteLong - Date.now() % places.minuteLong
+        onTriggered: {
+            places.minute += 1;
+            interval = places.minuteLong - Date.now() % places.minuteLong;
+        }
+    }
+    readonly property int minuteLong: 60000
 
     // Watches each place newly held, and lets go the doors and the places left longest.
     function follow() {

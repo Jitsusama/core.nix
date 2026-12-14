@@ -77,6 +77,8 @@ Provider {
     // Named, and found, as the vocabulary says (Words.qml): its tasks,
     // helpers and spend are its parts there.
     collection: Words.collection("agents")
+    // A node not answering is said where he stands, in the ask's place (MyceliumPlaces).
+    heading: places.headSaid
 
     // The top the daemon served before the places (KP0L6A's place
     // "agents-top"), read now for one row alone: Carried, with each carry

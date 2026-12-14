@@ -427,14 +427,18 @@ TOP = [
 
 
 def opened(shell: Shell) -> None:
-    """Open Agents, once it lists its top as the daemon serves it, Cells saying how they stand."""
+    """Open Agents, once it lists its top as the daemon serves it, Cells saying how they stand.
+
+    The orchestrator is busy through every case, so Cells says one moving whatever a case
+    laid beside it.
+    """
     shell.as_account(shell.ipc("collection", "agents"))
     shell.launcher_ready()
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents"]
             and shown["rows"] == TOP
-            and shown["selected"]["side"] == "1 moving · 3"
+            and "1 moving" in shown["selected"]["side"]
         )
     )
 
