@@ -4,13 +4,25 @@
 //! session that runs on in a hold the book never started reads a
 //! quest here by the start that began it.
 
+use super::comes_back::{holds, keeping, stands_in};
 use super::names_here::carried;
-use super::reads_as_here::{NO_START, TERN, began, no, reads, the_persons, yes};
+use super::reads_as_here::{NO_START, TERN, asked_now, began, no, reads, the_persons, yes};
 use super::*;
 
 /// The hold on tern the book started, and one it never did.
 const STARTED: &str = "7e4a0b12";
 const ANOTHER: &str = "0f0f0f0f";
+
+/// A hold an agent in the strict fence started.
+const STRICTLY: &str = "5c1e77aa";
+
+/// A start a strict agent asked now, as the book keeps one.
+fn a_strict_agents() -> Value {
+    asked_now(
+        &json!({"Agent": "strict"}),
+        &json!({"started_by": "KESTRL"}),
+    )
+}
 
 /// Skiff's node and its store, its book holding the person's start
 /// of [`STARTED`] on tern.
@@ -188,5 +200,34 @@ async fn a_naming_the_file_cant_be_told_is_said_once_with_what_follows_and_kept_
     assert!(
         line.ends_with(ends),
         "wanted the line to end on what follows, {ends:?}: {line}"
+    );
+}
+
+// A parked session's process has gone and its holder keeps its
+// window: its presence names the hold by the wake file that holder
+// gave it, and the book keeps it on that hold's start as it would
+// one that runs.
+#[tokio::test]
+async fn a_parked_sessions_presence_names_its_hold_to_the_book() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    began(&skiff, a_strict_agents(), ("skiff", STRICTLY));
+    holds(dir.path(), STRICTLY, &json!({}));
+    let parked = json!({"state": "parked"});
+    stands_in(
+        &store,
+        dir.path(),
+        ("s-parked", "PARK01"),
+        STRICTLY,
+        &parked,
+    );
+
+    skiff.read_sessions();
+
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-parked")).await,
+        no("that hold was started strict"),
+        "the strict start of the hold it is parked in keeps it"
     );
 }

@@ -390,3 +390,47 @@ fn a_ninth_session_takes_the_place_of_the_one_named_longest_ago_that_is_present_
         "wanted a naming of a session its start keeps already to take nobody's place"
     );
 }
+
+// A carry is the book's own word that a start brought a session to
+// its hold, written as the start was taken, so that start keeps the
+// session whichever hold the session named before.
+#[test]
+fn a_start_that_says_it_carried_a_session_keeps_it_from_another_hold() {
+    let (dir, starts) = book();
+    started(&starts, ospreys(NOW), LIVE.0, LIVE.1);
+    present(&starts, &[("s-1", Some(LIVE))], NOW);
+    let carries = Kept {
+        carried: Some("s-1".to_owned()),
+        ..asked(By::Person, NOW + 1)
+    };
+    started(&starts, carries, FAR.0, FAR.1);
+
+    present(&starts, &[("s-1", Some(FAR))], NOW + 2);
+
+    let file = std::fs::read_to_string(dir.path().join("starts.jsonl")).expect("the book");
+    let named = file.lines().filter(|line| line.contains("\"names\""));
+    assert_eq!(
+        named.count(),
+        2,
+        "each of the two holds keeps it, by a line of the file each: {file}"
+    );
+}
+
+// A hold started a second time under its id is the same hold, so
+// its newer start keeps a session its older one kept.
+#[test]
+fn a_hold_started_again_keeps_on_its_newest_start_a_session_its_older_one_kept() {
+    let (_dir, starts) = book();
+    started(&starts, asked(By::Person, NOW), LIVE.0, LIVE.1);
+    present(&starts, &[("s-1", Some(LIVE))], NOW);
+    let strict = asked(By::Agent(Kind::Strict), NOW + 1);
+    started(&starts, strict, LIVE.0, LIVE.1);
+
+    present(&starts, &[("s-1", Some(LIVE))], NOW + 2);
+
+    assert_eq!(
+        starts.strictest(FAR.0, FAR.1, Some("s-1")),
+        Some(Kind::Strict),
+        "the newer start of the hold it names keeps it too, and began strict"
+    );
+}
