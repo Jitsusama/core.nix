@@ -196,7 +196,7 @@ const WAITING: &str = "waiting 60 s for it to begin again";
 
 /// Ends the join shown and hears the window wait for its session,
 /// which a window this narrow says the first part of.
-fn its_join_ends(opened: &mut Opened) {
+pub(super) fn its_join_ends(opened: &mut Opened) {
     opened.window.joined.write(b"\n".to_vec());
     let (_, ended) = opened.until("Rooms Link to Rooms ended");
     assert_eq!(ended, None, "a session's end ended the window");
