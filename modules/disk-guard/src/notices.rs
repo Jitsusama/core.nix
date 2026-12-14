@@ -301,14 +301,22 @@ fn parts_no_marks(c: char) -> bool {
 
 /// Whether `c` is an accent drawn upon the character before it: one of
 /// Unicode's combining diacritical marks, less the joiner among them
-/// that draws nothing.
+/// that draws nothing, of the Cyrillic or the Hebrew accents, or of
+/// the kana's voiced sound marks. Upon a space a Cyrillic breathing
+/// draws as the Greek ones `closes_a_quotation` lists, the Hebrew
+/// geresh and gershayim as the punctuation of their names, and the
+/// voiced sound mark as two strokes. Which accent it is isn't read:
+/// any of them upon a space is a mark.
 fn sits_upon(c: char) -> bool {
     let accents = matches!(
         c,
         '\u{300}'..='\u{36f}'
+            | '\u{483}'..='\u{487}'
+            | '\u{591}'..='\u{5af}'
             | '\u{1ab0}'..='\u{1aff}'
             | '\u{1dc0}'..='\u{1dff}'
             | '\u{20d0}'..='\u{20ff}'
+            | '\u{3099}'..='\u{309a}'
             | '\u{fe20}'..='\u{fe2f}'
     );
     accents && c != '\u{34f}'
@@ -330,7 +338,8 @@ fn takes_no_room(c: char) -> bool {
 /// Armenian apostrophe, geresh and gershayim, the Greek breathings
 /// and accents that stand alone, by themselves and in pairs, the
 /// quotation marks single and double, the primes, the quotation
-/// ornaments light and heavy, the ditto marks, the saltillo and the
+/// ornaments light and heavy, the ditto marks, the voiced sound mark
+/// that stands alone, whole and half-width, the saltillo and the
 /// full-width forms.
 /// Those Unicode says are the same as one of these, or as one with a
 /// mark upon it, are among them: a server that makes its text of one
@@ -371,10 +380,12 @@ fn closes_a_quotation(c: char) -> bool {
             | '\u{2e42}'
             | '\u{3003}'
             | '\u{301d}'..='\u{301f}'
+            | '\u{309b}'
             | '\u{a78c}'
             | '\u{ff02}'
             | '\u{ff07}'
             | '\u{ff40}'
+            | '\u{ff9e}'
     )
 }
 

@@ -3163,12 +3163,20 @@ or launchd, and [`home.nix`][2] the account's.
   accent that sits upon a space, or that opens the name and so sits
   upon the quotation mark, is drawn as a mark by itself, which
   is how Unicode spells the acute and the double acute, and one upon
-  a mark is drawn with it, so each is of the run it stands in.
+  a mark is drawn with it, so each is of the run it stands in. The
+  accents are Unicode's combining diacritical marks, the Cyrillic and
+  the Hebrew accents and the kana's voiced sound marks, and which of
+  them it is isn't read: a tilde upon a space is a mark as an acute
+  is, though the small tilde, one character, is said as written.
   The list holds each character Unicode says is the same as one
   listed, or as one with a mark upon it, since a server that makes
   its text of one form turns it into the mark after the guard let it
   by, and the one letter it spells as an apostrophe and an n is said
-  as those two; what only a font draws alike is known and left.
+  as those two; what only a font draws alike is known and left, as
+  is a sign of another script upon a space, an Arabic or an Indic
+  one. The lists are kept by hand: nothing derives them from
+  Unicode's own tables, so a character left out of both a list and
+  its case is found only by reading.
   The bar's disk piece says a frozen writer's name the same way, by
   a copy of the three lists that the check
   `the-disk-piece-says-a-writer-as-the-guard-does` reads out of
