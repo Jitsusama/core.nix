@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-mod room;
+mod worker;
 
 /// A socket at `path` that answers each line asked of it as a node
 /// answers how sessions stand, keeping every line it was asked.
@@ -141,7 +141,7 @@ fn each_session_named_is_said_as_it_stands_in_the_order_asked() {
 fn a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line() {
     let (home, socket) = home();
     let asked = stand_in(&socket);
-    let ran = room::roomed(home.path(), &socket, "work", &["stands", "0e52"], "");
+    let ran = worker::on_worker(home.path(), &socket, "work", &["stands", "0e52"], "");
     let failed = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "{failed}");
     assert_eq!(

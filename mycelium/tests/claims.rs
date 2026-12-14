@@ -16,7 +16,7 @@ use std::process::{Command, Output, Stdio};
 use serde_json::{Value, json};
 
 mod claims_node;
-mod room;
+mod worker;
 
 use claims_node::{LONG_AGO, stand_in};
 
@@ -954,7 +954,7 @@ fn it_asks_no_socket_it_isnt_named() {
     claimed(&claims, "a-ended", &["0c54"]);
     let folder = claims.to_str().expect("a path of text");
 
-    let ran = room::roomed(home.path(), &socket, "work", &["claims", folder], "");
+    let ran = worker::on_worker(home.path(), &socket, "work", &["claims", folder], "");
     assert!(!ran.status.success(), "it fails");
     assert!(ran.stdout.is_empty(), "nothing is printed");
     let failed = String::from_utf8_lossy(&ran.stderr);

@@ -29,9 +29,9 @@ use std::time::Duration;
 use mycelium::share::exchange::SessionShared;
 use serde_json::{Value, json};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// A quest a session made on its worker machine.
 const QUEST: &str = "QEST-20261212-READ01";
@@ -71,7 +71,7 @@ fn answering(dir: &Path, answer: &Value) -> (PathBuf, Asked) {
 fn shared_by(answer: &Value) -> Output {
     let dir = tempfile::tempdir().expect("a folder");
     let (socket, asked) = answering(dir.path(), answer);
-    let ran = roomed(dir.path(), &socket, "work", &["share", QUEST], "");
+    let ran = on_worker(dir.path(), &socket, "work", &["share", QUEST], "");
     let asked = asked.lock().expect("what was asked").clone();
     let share = json!({"ShareOwn": {"quest": QUEST}}).to_string();
     assert_eq!(asked, [share], "the share, asked once and alone: {ran:?}");

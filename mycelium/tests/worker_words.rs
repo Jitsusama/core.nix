@@ -10,9 +10,9 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// A question the stand-in's node holds, as it is sent and as it waits.
 const SENT: &str = r#"{"id":"1796700000000-KESTRL-1-00000001","at":"2026-12-08T05:00:00Z","from":"KESTRL","groups":["peer.other1"],"intent":"question","text":"which build is yours?"}"#;
@@ -114,7 +114,7 @@ fn worker(dir: &Path, whole: bool) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
 /// What `mycelium` and `words` did and printed, and said beside it,
 /// held in `work` and told the worker socket `socket`.
 fn read(dir: &Path, socket: &Path, words: &[&str]) -> (std::process::Output, String, String) {
-    let ran = roomed(dir, socket, "work", words, "");
+    let ran = on_worker(dir, socket, "work", words, "");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     let said = String::from_utf8_lossy(&ran.stderr).into_owned();
     (ran, printed, said)

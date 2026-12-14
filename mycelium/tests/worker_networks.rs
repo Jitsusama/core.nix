@@ -8,9 +8,9 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// The session of skiff's a stand-in holds, and tern's, which only a
 /// read of the realm lists.
@@ -87,7 +87,7 @@ fn worker(dir: &Path, whole: bool) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
 /// What `mycelium networks` and `words` did and printed, held in `work`
 /// and told the worker socket `socket`.
 fn networks(dir: &Path, socket: &Path, words: &[&str]) -> (std::process::Output, String) {
-    let ran = roomed(dir, socket, "work", &[&["networks"], words].concat(), "");
+    let ran = on_worker(dir, socket, "work", &[&["networks"], words].concat(), "");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
 }

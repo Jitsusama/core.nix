@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 mod process;
-mod room;
+mod worker;
 
 /// How long a node has to start, and then to have looked at its store.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -218,7 +218,7 @@ fn on_a_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) 
 fn on_a_worker_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
     let mut args = vec!["hyphae"];
     args.extend(words);
-    let ran = room::roomed(home, socket, "work", &args, "");
+    let ran = worker::on_worker(home, socket, "work", &args, "");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
 }
@@ -668,7 +668,7 @@ fn a_machine_lists_from_after_a_quests_id_as_a_worker_machine_does() {
 fn a_session_held_in_another_realm_is_told_its_worker_socket_wasnt_asked() {
     let (home, socket) = home();
     let asked = stand_in(&socket, worker);
-    let ran = room::roomed(home.path(), &socket, "home", &["hyphae", "list"], "");
+    let ran = worker::on_worker(home.path(), &socket, "home", &["hyphae", "list"], "");
     let told = told(&ran);
     let unasked = format!("the worker socket at {} wasn't asked", socket.display());
     assert!(
@@ -683,7 +683,7 @@ fn a_session_held_in_another_realm_is_told_its_worker_socket_wasnt_asked() {
     let named = stand_in(&own, node);
     let at = own.to_string_lossy();
     let words = ["--socket", &*at, "hyphae", "show", KESTRL, "--json"];
-    let ran = room::roomed(home.path(), &socket, "work", &words, "");
+    let ran = worker::on_worker(home.path(), &socket, "work", &words, "");
     assert!(ran.status.success(), "the socket named answers: {ran:?}");
     assert_eq!(
         (taken(&named), taken(&asked)),
