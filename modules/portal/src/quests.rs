@@ -22,15 +22,18 @@ pub struct Quest {
 }
 
 /// How bad a standing is for a quest to stand as: what needs Joel
-/// worst, then what's stuck, and a dormant cell least.
+/// worst, then what's stuck, and a dormant cell least. One out of
+/// reach says less than any cell that is reached, and more than
+/// one that says nothing.
 fn rank(standing: Standing) -> u8 {
     match standing {
         Standing::NeedsYou => 0,
         Standing::Stuck => 1,
         Standing::Moving => 2,
         Standing::Quiet => 3,
-        Standing::Unsaid => 4,
-        Standing::Dormant => 5,
+        Standing::Unreachable => 4,
+        Standing::Unsaid => 5,
+        Standing::Dormant => 6,
     }
 }
 
@@ -157,6 +160,28 @@ mod tests {
             cells: Vec::new(),
         };
         assert_eq!(none.worst(), Standing::Unsaid, "a quest of no cell");
+    }
+
+    #[test]
+    fn a_quest_with_a_cell_out_of_reach_stands_so_over_one_that_says_nothing_or_sleeps() {
+        let unreachable = Standing::of(Some("unreachable"));
+        let stands = |others: &[Standing]| {
+            let mut cells = vec![working("KELP01", "Kelp Is Cut", unreachable, "QEST-K")];
+            for (nth, standing) in others.iter().enumerate() {
+                let address = format!("REEF{nth:02}");
+                cells.insert(0, working(&address, "Kelp Is Cut", *standing, "QEST-K"));
+            }
+            among(&cells)[0].worst().word()
+        };
+        // It says more of a quest than a cell that says nothing
+        // or one that sleeps.
+        assert_eq!(stands(&[]), "out of reach", "alone");
+        let lesser = [Standing::Unsaid, Standing::Dormant];
+        assert_eq!(stands(&lesser), "out of reach", "over the lesser");
+        // And any cell that is reached says more of its quest.
+        for reached in [Standing::Quiet, Standing::Moving, Standing::Stuck] {
+            assert_eq!(stands(&[reached]), reached.word(), "under {reached:?}");
+        }
     }
 
     #[test]

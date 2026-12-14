@@ -27687,6 +27687,7 @@ mod tests {
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
+    mod dated_before;
     // And an agent's carry of a session its carries closed too often.
     mod came_back_paced;
     // And the build a node says it runs.
@@ -53460,12 +53461,12 @@ esac
         let refused = ask(socket.clone(), start())
             .await
             .expect_err("one past the limit");
-        // Charged to WCJQSG, the nearest claim, rather than to agents of no
-        // known cell, whose refusal ends the same way.
+        // Charged to WCJQSG, the nearest claim, not to agents of no known
+        // cell; the minutes it names are the clock's, so none is held.
         assert!(
             refused.starts_with(&format!(
                 "WCJQSG started {0} sessions in the last hour, and a cell starts at most {0} an \
-                 hour; there is room again in 60 minutes",
+                 hour; there is room again in ",
                 starts::CELL_AN_HOUR
             )) && refused.ends_with("tell your orchestrator, as a finding"),
             "a failed start counts toward the nearest claim, so one past it is refused: {refused}"
@@ -73625,8 +73626,7 @@ esac
     // nothing. A start asked once the start the machine linked for was
     // answered, or was dropped, waits beside none, though the machine
     // lacks the same; and a reopening, which goes nowhere but the
-    // machine it names, is refused at once. All three held; these pin
-    // them.
+    // machine it names, is refused at once. All three held; these pin them.
     #[tokio::test]
     async fn a_start_asked_once_the_start_a_machine_linked_for_was_answered_waits_beside_none() {
         let dir = tempfile::tempdir().expect("a temporary folder");

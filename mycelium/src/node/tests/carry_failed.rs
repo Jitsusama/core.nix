@@ -832,7 +832,7 @@ async fn word_seen(skiff: &Shared<Memory>, failing: &mut (impl Future<Output = (
 
 /// What skiff's node told WCJQSG, who ordered the carry, once: the
 /// words after how the carry ended.
-fn told_orderer(skiff: &Shared<Memory>) -> String {
+pub(super) fn told_orderer(skiff: &Shared<Memory>) -> String {
     let said = said_to(skiff, "WCJQSG");
     let [told] = said.as_slice() else {
         panic!("its orderer is told once: {said:?}");

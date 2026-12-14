@@ -156,8 +156,8 @@ BACK_MS = 15000
 KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # What a first visit to Code may cost, drawn from the stand-in's repositories at rest, one active
 # repository's row and the fold of the one at rest, measured with the kit's list of keys, a sheet, a
-# script and an attribute of 4,090 bytes: 40 files, 472.8 KB (484,182 bytes) and 165 elements, which
-# leaves 1,194 bytes of room under its line, so a kit module grown by more raises them. Its files
+# script and its groups stood in columns: 40 files, 474.2 KB (485,553 bytes) and 144 elements, which
+# leaves 847 bytes of room under its line, so a kit module grown by more raises them. Its files
 # sit at what the page asks for now, on purpose, since each module is one more file a first visit
 # waits on: the page, three faces, the theme's two sheets, the kit's two and the sprig its head
 # masks with (a file since a site carried off as a folder may hold no data: address), the page's
@@ -168,7 +168,7 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # for one module. The kilobytes are those files' bodies, 332 of them the three faces. The elements
 # are 80 in the list of keys and its switch, 24 in the document's head, 19 in the page's head, 28 in
 # the outline's two rows and their drawings and 14 round them, with two of room.
-BUDGET = Budget(files=40, kilobytes=474, elements=167)
+BUDGET = Budget(files=40, kilobytes=475, elements=167)
 CELLS_SITE = "cells/"
 
 

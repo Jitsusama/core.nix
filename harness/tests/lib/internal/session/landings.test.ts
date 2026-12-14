@@ -257,6 +257,47 @@ describe("an approval said as a landing", () => {
 		]);
 	});
 
+	it("stands by when it was answered, past five landings since", () => {
+		const answered: Landing = {
+			...landing("world#3101 review 77", LANDINGS_FOR_MS / 60_000 + 30),
+			approval: {
+				...approval,
+				withdrawn: {
+					at: new Date(noon - 60_000).toISOString(),
+					how: "dismissed",
+				},
+			},
+		};
+		const since = [30, 20, 10, 5, 3].map((ago, at) =>
+			landing(`a#${at + 1}`, ago),
+		);
+
+		expect(withLanding(since, answered, noon).map((one) => one.ref)).toEqual([
+			"world#3101 review 77",
+			"a#5",
+			"a#4",
+			"a#3",
+			"a#2",
+		]);
+	});
+
+	it("stands no longer a day after it was answered", () => {
+		const answered: Landing = {
+			...landing("world#3101 review 77", 3 * (LANDINGS_FOR_MS / 60_000)),
+			approval: {
+				...approval,
+				withdrawn: {
+					at: new Date(noon - LANDINGS_FOR_MS - 60_000).toISOString(),
+					how: "the host refused",
+				},
+			},
+		};
+
+		expect(withLanding([landing("a#1", 5)], answered, noon)).toEqual([
+			landing("a#1", 5),
+		]);
+	});
+
 	it.each([
 		["no record", "yes"],
 		["one that names no change", { author: "morgan" }],

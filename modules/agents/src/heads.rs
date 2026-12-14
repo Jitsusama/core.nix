@@ -14,9 +14,13 @@
 //!
 //! A headline bears no time, so one cadence-spec served and then said
 //! nothing more of, its socket still open, is read as it stands for as
-//! long as the watch is held. Why a watch isn't held is said in the
-//! journal once as it goes and once as it answers again, since both
+//! long as the watch is held. Why the headlines aren't read, a watch
+//! not held or one held and never answered, is said in the journal
+//! once for each cause and once as cadence answers again, since both
 //! checks say the same "…" whatever the cause.
+//!
+//! Long because its cases are two thirds of it: each way a watch ends
+//! is replayed, some against a stand-in cadence on a socket of its own.
 
 use std::io::{self, BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::UnixStream;
@@ -26,6 +30,7 @@ use std::time::{Duration, Instant};
 use daemon_serve::watch::{Held, spoken};
 use serde_json::{Value, json};
 
+use crate::drawer;
 use crate::holds::{self, Wanted};
 
 /// The places of cadence whose headlines are watched.
@@ -37,6 +42,12 @@ const WATCH: u64 = 2;
 /// The most a line of the watch may hold: far past an answer of two
 /// headlines, so a peer that never ends its line has this keep no more.
 const LINE: usize = 1 << 20;
+
+/// How many paces a watch may go unanswered before the journal is told:
+/// cadence-spec answers a watch at once with what it holds, so one that
+/// took the watch and says nothing is stuck, as one systemd holds the
+/// socket for and can't start.
+const UNANSWERED: u32 = 2;
 
 /// What the follower tells its hearer.
 #[derive(Debug, PartialEq)]
@@ -126,12 +137,22 @@ fn next(lines: &mut BufReader<UnixStream>, partial: &mut Vec<u8>) -> Next {
     match spoken(&String::from_utf8_lossy(&line)) {
         Ok(Some(answer)) if answer["id"] != WATCH => Next::Nothing,
         Ok(Some(answer)) => match answer.get("error") {
-            Some(refused) => Next::End(format!("cadence refused the watch: {refused}")),
+            Some(refused) => Next::End(format!("cadence refused the watch: {}", reason(refused))),
             None => Next::Answer(answer),
         },
         Ok(None) => Next::Nothing,
         Err(outside) => Next::End(outside.to_string()),
     }
+}
+
+/// Why cadence refused, in its own words held to one line: its message
+/// where that is words, else its code, else the error itself where that
+/// is words alone, and never the whole of what it sent.
+fn reason(refused: &Value) -> String {
+    let said = [&refused["message"], &refused["code"], refused];
+    let mut said = said.into_iter().filter_map(Value::as_str);
+    let said = said.find(|said| !said.trim().is_empty());
+    drawer::one_line(said.unwrap_or("it gave no reason"))
 }
 
 /// The place a record's key names the headline of, where it is one of
@@ -143,12 +164,13 @@ fn place_of(key: &str) -> Option<&'static str> {
 
 /// One follower of cadence's headlines: where they are watched, what
 /// says a place shows Health, how long a wait for a line is, and whom
-/// it tells.
-struct Follower<'a, T> {
+/// it tells, the loop and the journal.
+struct Follower<'a, T, J> {
     socket: &'a Path,
     shows: &'a Wanted,
     pace: Duration,
     tell: T,
+    journal: J,
     /// Whether a headline was told of the watch in hand, so there is
     /// one to take back as it ends.
     told: bool,
@@ -156,18 +178,27 @@ struct Follower<'a, T> {
     away: Option<String>,
 }
 
-impl<T: Fn(Said) -> bool> Follower<'_, T> {
+impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
     /// Holds the watch `lines` is of while a place shows Health,
     /// telling each headline as it moves and, each pace, that the watch
     /// still stands.
     fn watched(&mut self, mut lines: BufReader<UnixStream>) -> Ended {
         let (mut held, mut partial) = (Held::default(), Vec::new());
-        let mut paced = Instant::now();
+        let opened = Instant::now();
+        let (mut paced, mut answered) = (opened, false);
         loop {
             match next(&mut lines, &mut partial) {
                 Next::Answer(answer) => {
-                    self.answers();
                     let moved = held.took(&answer);
+                    // Judged before the journal is told cadence answers:
+                    // one that answers this way each try would have it
+                    // told so, and then why not, at every pace.
+                    if held.records().count() > PLACES.len() {
+                        let more = "it served more than the two headlines asked of it";
+                        return Ended::Broke(more.to_owned());
+                    }
+                    self.answers();
+                    answered = true;
                     let keys = moved.changed.iter().chain(&moved.gone);
                     for (place, key) in keys.filter_map(|key| Some((place_of(key)?, key))) {
                         let served = held.get(key).map(|record| record["head"].clone());
@@ -189,19 +220,23 @@ impl<T: Fn(Said) -> bool> Follower<'_, T> {
                     return Ended::Gone;
                 }
                 paced = now;
+                if !answered && now.saturating_duration_since(opened) >= self.pace * UNANSWERED {
+                    self.went("it took the watch and hasn't answered it".to_owned());
+                }
             }
         }
     }
 
-    /// The watch isn't held, for `why`: said in the journal once for
-    /// each cause, however often it is tried again.
+    /// The headlines aren't read, for `why`, the watch not held or held
+    /// and unanswered: said in the journal once for each cause, however
+    /// often it is tried again.
     fn went(&mut self, why: String) {
         if self.away.as_ref() != Some(&why) {
             let socket = self.socket.display();
-            eprintln!(
-                "agents: cadence's headlines at {socket} aren't watched, so Health's Spec and \
+            (self.journal)(&format!(
+                "agents: cadence's headlines at {socket} aren't read, so Health's Spec and \
                  what cadence counts in Asked For are unread: {why}"
-            );
+            ));
             self.away = Some(why);
         }
     }
@@ -210,7 +245,9 @@ impl<T: Fn(Said) -> bool> Follower<'_, T> {
     fn answers(&mut self) {
         if self.away.take().is_some() {
             let socket = self.socket.display();
-            eprintln!("agents: cadence's headlines at {socket} are watched again");
+            (self.journal)(&format!(
+                "agents: cadence's headlines at {socket} are read again"
+            ));
         }
     }
 
@@ -251,16 +288,24 @@ impl<T: Fn(Said) -> bool> Follower<'_, T> {
 /// shows Health, handing what they say to `tell`, until `tell` says its
 /// hearer has gone. Its own thread's.
 pub fn follow(socket: &Path, shows: &Wanted, tell: impl Fn(Said) -> bool) {
-    follow_paced(socket, shows, holds::PACE, tell);
+    follow_paced(socket, shows, holds::PACE, tell, |line| eprintln!("{line}"));
 }
 
-/// The same, a wait for a line and a wait to try again each `pace` long.
-fn follow_paced(socket: &Path, shows: &Wanted, pace: Duration, tell: impl Fn(Said) -> bool) {
+/// The same, a wait for a line and a wait to try again each `pace`
+/// long, and what the journal is told handed to `journal`.
+fn follow_paced(
+    socket: &Path,
+    shows: &Wanted,
+    pace: Duration,
+    tell: impl Fn(Said) -> bool,
+    journal: impl FnMut(&str),
+) {
     let mut follower = Follower {
         socket,
         shows,
         pace,
         tell,
+        journal,
         told: false,
         away: None,
     };
@@ -285,6 +330,12 @@ mod tests {
 
     /// A wait for a line short enough that a case runs many of them.
     const PACE: Duration = Duration::from_millis(20);
+
+    /// Says a place shows Health for as long as a case may wait, so the
+    /// watch's own lapse never cuts short one that runs under load.
+    fn shown(shows: &Wanted) {
+        shows.want(Instant::now() + IN_TIME);
+    }
 
     /// A folder of this case's own for a socket, emptied first.
     fn scratch(case: &str) -> PathBuf {
@@ -312,24 +363,56 @@ mod tests {
         }
     }
 
-    /// A stand-in cadence at a socket of `case`'s own and a follower of
-    /// it at `pace`: the listener, what says a place shows Health, and
-    /// what the follower tells.
-    fn followed(case: &str, pace: Duration) -> (UnixListener, Arc<Wanted>, Receiver<Said>) {
-        let socket = scratch(case).join("cadence-spec.sock");
-        let cadence = UnixListener::bind(&socket).expect("the stand-in cadence listens");
+    /// The socket a stand-in cadence listens at.
+    const SOCKET: &str = "cadence-spec.sock";
+
+    /// A stand-in cadence listening in a folder of a case's own, and a
+    /// follower: what says a place shows Health, what the follower
+    /// tells the loop, and what it tells the journal. The folder goes
+    /// with it.
+    struct Followed {
+        cadence: UnixListener,
+        shows: Arc<Wanted>,
+        heard: Receiver<Said>,
+        journal: Receiver<String>,
+        folder: PathBuf,
+    }
+
+    impl Drop for Followed {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
+    }
+
+    /// A stand-in cadence for `case` and a follower, at `pace`, of the
+    /// socket `at` in its folder.
+    fn followed(case: &str, pace: Duration, at: &str) -> Followed {
+        let folder = scratch(case);
+        let cadence = UnixListener::bind(folder.join(SOCKET)).expect("the stand-in listens");
         let shows = Arc::new(Wanted::default());
         let (told, heard) = mpsc::channel();
-        let wanted = Arc::clone(&shows);
+        let (noted, journal) = mpsc::channel();
+        let (socket, wanted) = (folder.join(at), Arc::clone(&shows));
         thread::spawn(move || {
-            follow_paced(&socket, &wanted, pace, |said| told.send(said).is_ok());
+            let tell = |said| told.send(said).is_ok();
+            follow_paced(&socket, &wanted, pace, tell, |line| {
+                // A case that has ended hears no more of its journal.
+                let _ = noted.send(line.to_owned());
+            });
         });
-        (cadence, shows, heard)
+        Followed {
+            cadence,
+            shows,
+            heard,
+            journal,
+            folder,
+        }
     }
 
     /// The watch the follower opens at `cadence`, as the stand-in holds
     /// it: its end to answer on, and the lines asked on it.
-    fn accepted(cadence: UnixListener) -> (UnixStream, BufReader<UnixStream>) {
+    fn accepted(cadence: &UnixListener) -> (UnixStream, BufReader<UnixStream>) {
+        let cadence = cadence.try_clone().expect("the listener, to wait on");
         let (accepting, watches) = mpsc::channel();
         thread::spawn(move || accepting.send(cadence.accept()));
         let (stream, _) = watches
@@ -345,7 +428,8 @@ mod tests {
 
     #[test]
     fn the_watch_opens_once_a_maker_shows_health_and_its_end_takes_the_headline_back() {
-        let (cadence, shows, heard) = followed("opens", holds::PACE);
+        let stood = followed("opens", holds::PACE, SOCKET);
+        let (cadence, shows, heard) = (&stood.cadence, &stood.shows, &stood.heard);
         cadence
             .set_nonblocking(true)
             .expect("the stand-in looks without waiting");
@@ -359,7 +443,7 @@ mod tests {
         cadence
             .set_nonblocking(false)
             .expect("the stand-in waits again");
-        shows.want(Instant::now());
+        shown(shows);
         let (mut answering, asks) = accepted(cadence);
         let mut asks = asks.lines();
         let _ = asks.next().expect("a hello");
@@ -373,13 +457,13 @@ mod tests {
         let records = json!({"id": 2, "records": [head("spec", 2)]});
         writeln!(answering, "{records}").expect("the watch answered");
         assert_eq!(
-            told_next(&heard),
+            told_next(heard),
             Some(Said::Head("spec", Some(head("spec", 2)["head"].clone()))),
             "Spec's headline is told as cadence serves it, and Asked For's, not served, isn't"
         );
         drop((answering, asks));
         assert_eq!(
-            [told_next(&heard), told_next(&heard)],
+            [told_next(heard), told_next(heard)],
             [
                 Some(Said::Head("spec", None)),
                 Some(Said::Head("asked", None))
@@ -390,13 +474,14 @@ mod tests {
 
     #[test]
     fn a_watch_is_let_go_once_no_place_shows_health_and_cadence_sees_it_go() {
-        let (cadence, shows, heard) = followed("lapses", PACE);
-        shows.want(Instant::now());
+        let stood = followed("lapses", PACE, SOCKET);
+        let (cadence, shows, heard) = (&stood.cadence, &stood.shows, &stood.heard);
+        shown(shows);
         let (mut answering, mut asks) = accepted(cadence);
         let records = json!({"id": 2, "records": [head("asked", 0)]});
         writeln!(answering, "{records}").expect("the watch answered");
         assert_eq!(
-            told_next(&heard),
+            told_next(heard),
             Some(Said::Head("asked", Some(head("asked", 0)["head"].clone()))),
             "the headline told while a place shows Health"
         );
@@ -412,7 +497,7 @@ mod tests {
              neither place as watched: {read:?}"
         );
         assert_eq!(
-            [told_next(&heard), told_next(&heard)],
+            [told_next(heard), told_next(heard)],
             [
                 Some(Said::Head("spec", None)),
                 Some(Said::Head("asked", None))
@@ -423,23 +508,75 @@ mod tests {
 
     #[test]
     fn a_cadence_that_isnt_there_is_tried_again_with_the_places_made_again() {
-        let socket = scratch("absent").join("cadence-spec.sock");
-        let shows = Arc::new(Wanted::default());
-        shows.want(Instant::now());
-        let (told, heard) = mpsc::channel();
-        let wanted = Arc::clone(&shows);
-        thread::spawn(move || {
-            follow_paced(&socket, &wanted, PACE, |said| told.send(said).is_ok());
-        });
+        let stood = followed("absent", PACE, "no-such.sock");
+        let began = Instant::now();
+        shown(&stood.shows);
+        let still = || stood.heard.recv_timeout(IN_TIME).ok();
         assert_eq!(
-            [
-                heard.recv_timeout(IN_TIME).ok(),
-                heard.recv_timeout(IN_TIME).ok()
-            ],
-            [Some(Said::Still), Some(Said::Still)],
+            [still(), still(), still()],
+            [Some(Said::Still), Some(Said::Still), Some(Said::Still)],
             "each try that fails has the places made again a pace on, so one on screen keeps \
              cadence tried, and no headline is told or taken back"
         );
+        assert!(
+            began.elapsed() >= PACE * 3,
+            "a pace lies before each try, so an absent cadence spins nothing: {:?}",
+            began.elapsed()
+        );
+        let noted: Vec<String> = stood.journal.try_iter().collect();
+        let [line] = noted.as_slice() else {
+            panic!("three tries that failed alike are one line in the journal: {noted:?}");
+        };
+        assert!(
+            line.contains("no-such.sock aren't read") && line.contains("it can't be asked: "),
+            "which says the socket and why: {line}"
+        );
+    }
+
+    #[test]
+    fn a_cadence_that_takes_the_watch_and_says_nothing_is_said_in_the_journal() {
+        let stood = followed("unanswered", PACE, SOCKET);
+        shown(&stood.shows);
+        let (mut answering, _asks) = accepted(&stood.cadence);
+        let noted = stood.journal.recv_timeout(IN_TIME).ok();
+        let noted = noted.expect("a watch left unanswered is said in the journal");
+        assert!(
+            noted.ends_with("it took the watch and hasn't answered it"),
+            "as a cadence-spec systemd holds the socket for and can't start: {noted}"
+        );
+        let records = json!({"id": 2, "records": [head("spec", 0)]});
+        writeln!(answering, "{records}").expect("the watch answered at last");
+        let again = stood.journal.recv_timeout(IN_TIME).ok();
+        assert!(
+            again
+                .as_deref()
+                .is_some_and(|line| line.ends_with("are read again")),
+            "and so is its answering again, once: {again:?}"
+        );
+    }
+
+    /// A follower at [`PACE`] that has held no watch yet.
+    fn follower<T: Fn(Said) -> bool, J: FnMut(&str)>(
+        shows: &Wanted,
+        tell: T,
+        journal: J,
+    ) -> Follower<'_, T, J> {
+        Follower {
+            socket: Path::new(SOCKET),
+            shows,
+            pace: PACE,
+            tell,
+            journal,
+            told: false,
+            away: None,
+        }
+    }
+
+    /// What the journal's lines say after the socket they name.
+    fn ends(noted: &[String]) -> Vec<&str> {
+        let ends = noted.iter();
+        let ends = ends.filter_map(|line| line.split("cadence-spec.sock ").nth(1));
+        ends.collect()
     }
 
     /// A watch's two ends: what cadence would write to, and its lines
@@ -458,21 +595,59 @@ mod tests {
         shows: &Wanted,
         ends: impl Fn(&Said) -> bool,
     ) -> (Ended, Vec<Said>) {
+        let (ended, said, _) = watched_noting(lines, shows, ends);
+        (ended, said)
+    }
+
+    /// The same, and what the journal was told of it.
+    fn watched_noting(
+        lines: BufReader<UnixStream>,
+        shows: &Wanted,
+        ends: impl Fn(&Said) -> bool,
+    ) -> (Ended, Vec<Said>, Vec<String>) {
         let said = std::cell::RefCell::new(Vec::new());
-        let mut follower = Follower {
-            socket: Path::new("cadence-spec.sock"),
-            shows,
-            pace: PACE,
-            tell: |one| {
-                let gone = ends(&one);
-                said.borrow_mut().push(one);
-                !gone
-            },
-            told: false,
-            away: None,
+        let noted = std::cell::RefCell::new(Vec::new());
+        let tell = |one| {
+            let gone = ends(&one);
+            said.borrow_mut().push(one);
+            !gone
         };
-        let ended = follower.watched(lines);
-        (ended, said.into_inner())
+        let note = |line: &str| noted.borrow_mut().push(line.to_owned());
+        let ended = follower(shows, tell, note).watched(lines);
+        (ended, said.into_inner(), noted.into_inner())
+    }
+
+    #[test]
+    fn only_a_watch_never_answered_is_said_unanswered_however_quiet_one_goes_after() {
+        // The hearer goes at the fourth pace, past the two a watch may
+        // go unanswered.
+        let paces = std::cell::Cell::new(0);
+        let fourth = |one: &Said| {
+            paces.set(paces.get() + usize::from(*one == Said::Still));
+            paces.get() == 4
+        };
+        let wanted = Wanted::default();
+        shown(&wanted);
+        let (mut cadence, lines) = pair();
+        let records = json!({"id": 2, "records": []});
+        writeln!(cadence, "{records}").expect("cadence answers with nothing held");
+        let (ended, _, noted) = watched_noting(lines, &wanted, fourth);
+        assert_eq!(
+            (ended, noted),
+            (Ended::Gone, Vec::new()),
+            "a cadence that answered and has no more to say is as it should be"
+        );
+        paces.set(0);
+        let (mut cadence, lines) = pair();
+        writeln!(cadence, r#"{{"id": 1, "version": 1}}"#).expect("only the hello answered");
+        let (ended, _, noted) = watched_noting(lines, &wanted, fourth);
+        let [line] = noted.as_slice() else {
+            panic!("four paces unanswered are one line in the journal: {noted:?}");
+        };
+        assert!(
+            ended == Ended::Gone && line.ends_with("it took the watch and hasn't answered it"),
+            "the hello's answer is none of the watch's, and the watch is held on: {line}"
+        );
     }
 
     #[test]
@@ -506,8 +681,28 @@ mod tests {
     fn a_watch_refused_or_answered_outside_the_interface_ends_saying_why() {
         for (line, why) in [
             (
-                r#"{"id": 2, "error": {"code": "refused"}}"#,
-                r#"cadence refused the watch: {"code":"refused"}"#,
+                r#"{"id": 2, "error": {"code": "refused", "at": [1, 2, 3]}}"#,
+                "cadence refused the watch: refused",
+            ),
+            (
+                r#"{"id": 2, "error": {"code": "refused", "message": "no kind of that name"}}"#,
+                "cadence refused the watch: no kind of that name",
+            ),
+            (
+                r#"{"id": 2, "error": {"code": "refused", "message": 7}}"#,
+                "cadence refused the watch: refused",
+            ),
+            (
+                r#"{"id": 2, "error": {"code": "refused", "message": " "}}"#,
+                "cadence refused the watch: refused",
+            ),
+            (
+                r#"{"id": 2, "error": "no kind\n  of that name"}"#,
+                "cadence refused the watch: no kind of that name",
+            ),
+            (
+                r#"{"id": 2, "error": ["refused"]}"#,
+                "cadence refused the watch: it gave no reason",
             ),
             (
                 "not the interface",
@@ -570,5 +765,111 @@ mod tests {
         );
         drop(lines);
         endless.join().expect("the writer ends once nothing reads");
+    }
+
+    #[test]
+    fn a_peer_that_keeps_sending_with_no_lines_end_holds_no_watch_nobody_wants() {
+        let (mut cadence, lines) = pair();
+        let trickling = thread::spawn(move || {
+            while cadence.write_all(b"x").is_ok() {
+                // Well inside a pace, so no wait for a line ends with
+                // nothing sent, as one that only a line's end would end.
+                thread::sleep(PACE / 10);
+            }
+        });
+        // On a thread of its own, so a watch such a peer holds for good
+        // fails this case rather than holding the build.
+        let (ending, ended) = mpsc::channel();
+        thread::spawn(move || ending.send(watched(lines, &Wanted::default(), |_| false)));
+        assert_eq!(
+            ended.recv_timeout(IN_TIME).ok(),
+            Some((Ended::Lapsed, Vec::new())),
+            "the watch is let go at its pace though the peer never stops and never ends a line"
+        );
+        trickling
+            .join()
+            .expect("the peer's writes fail once the watch is let go");
+    }
+
+    #[test]
+    fn the_journal_is_told_once_for_each_cause_and_once_as_the_watch_answers_again() {
+        let noted = std::cell::RefCell::new(Vec::new());
+        let shows = Wanted::default();
+        let note = |line: &str| noted.borrow_mut().push(line.to_owned());
+        let mut follower = follower(&shows, |_| true, note);
+        follower.answers();
+        for why in ["cadence hung up", "cadence hung up", "it can't be asked"] {
+            follower.went(why.to_owned());
+        }
+        follower.answers();
+        follower.answers();
+        drop(follower);
+        let noted = noted.into_inner();
+        assert_eq!(
+            ends(&noted),
+            [
+                "aren't read, so Health's Spec and what cadence counts in Asked For are \
+                 unread: cadence hung up",
+                "aren't read, so Health's Spec and what cadence counts in Asked For are \
+                 unread: it can't be asked",
+                "are read again"
+            ],
+            "a cause that repeats is said once, another is said, and answering again is said \
+             only after a watch that went: {noted:?}"
+        );
+    }
+
+    #[test]
+    fn a_cadence_that_serves_more_than_was_asked_each_try_is_said_once_in_the_journal() {
+        let both = [head("spec", 1), head("asked", 0)];
+        let (said, noted) = Default::default();
+        let (said, noted): (
+            &std::cell::RefCell<Vec<Said>>,
+            &std::cell::RefCell<Vec<String>>,
+        ) = (&said, &noted);
+        // No place shows Health, so a watch is let go at its first pace,
+        // each line it was sent read by then.
+        let shows = Wanted::default();
+        let tell = |one| {
+            said.borrow_mut().push(one);
+            true
+        };
+        let note = |line: &str| noted.borrow_mut().push(line.to_owned());
+        let mut follower = follower(&shows, tell, note);
+        for served in ["records", "changed"] {
+            let (mut cadence, lines) = pair();
+            let more = [&both[..], &[head("calendar", 0)]].concat();
+            writeln!(cadence, "{}", json!({"id": 2, served: more})).expect("more served");
+            let Ended::Broke(why) = follower.watched(lines) else {
+                panic!("a watch that serves a third record is ended, {served}");
+            };
+            // As the follower does of a watch that broke.
+            follower.went(why);
+        }
+        let (mut cadence, lines) = pair();
+        writeln!(cadence, "{}", json!({"id": 2, "records": both})).expect("both served");
+        assert_eq!(
+            follower.watched(lines),
+            Ended::Lapsed,
+            "both headlines at once are what was asked, so that watch is held"
+        );
+        drop(follower);
+        assert_eq!(
+            *said.borrow(),
+            [
+                Said::Head("spec", Some(both[0]["head"].clone())),
+                Said::Head("asked", Some(both[1]["head"].clone()))
+            ],
+            "and told, where nothing of a watch that served a third was"
+        );
+        assert_eq!(
+            ends(&noted.borrow()),
+            [
+                "aren't read, so Health's Spec and what cadence counts in Asked For are \
+                 unread: it served more than the two headlines asked of it",
+                "are read again"
+            ],
+            "two tries that served more are one line, and none says such a cadence answers"
+        );
     }
 }

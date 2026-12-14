@@ -293,11 +293,26 @@ export function onLanded(
 	});
 }
 
-/** The landings still standing at `now`: within the day, newest first, at most five. */
+/**
+ * When `landing` last moved: when its approval was answered, where it
+ * was, else when it landed. An approval taken back is said again at
+ * the time it was first said, which may be days before its answer, and
+ * a session on another machine tells the person's list of that answer
+ * through its presence alone.
+ */
+function movedAt(landing: Landing): number {
+	const answered = Date.parse(landing.approval?.withdrawn?.at ?? "");
+	return Number.isNaN(answered) ? Date.parse(landing.at) : answered;
+}
+
+/**
+ * The landings still standing at `now`: those that moved within the
+ * day, the newest to move first, at most five.
+ */
 export function standing(landings: readonly Landing[], now: number): Landing[] {
 	return landings
-		.filter((one) => now - Date.parse(one.at) < LANDINGS_FOR_MS)
-		.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+		.filter((one) => now - movedAt(one) < LANDINGS_FOR_MS)
+		.sort((a, b) => movedAt(b) - movedAt(a))
 		.slice(0, MOST_LANDINGS);
 }
 

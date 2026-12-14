@@ -69,19 +69,26 @@ QtObject {
     }
 
     // Where it may play from its seat: within its window's column and the
-    // screen, and off the margin's marks, half a gap clear of them.
+    // screen, and no further than what it keeps off, the corner's things
+    // and the letters beside it (MarginCatLetters.js's kept).
     function rooms(expect) {
         expect("its room runs to its column's ends", Games.room(Seated.sat()),
             { left: 100, right: 892 });
         expect("and no further than its window",
             Games.room(Seated.sat({ column: { left: 50, top: 30, width: 200 } })),
             { left: 50, right: 142 });
-        // Three marks of 12 centred on 500 span 482 to 518; half a gap
-        // either side, 476 to 524.
-        expect("and stops half a gap short of the marks on their side",
-            [Games.room(Seated.sat({ marks: 3 })),
-                Games.room(Seated.sat({ marks: 3, seat: { x: 600, y: 20 } }))],
-            [{ left: 100, right: 368 }, { left: 76, right: 392 }]);
+        // Letters lying from 113 to 160 on its right, and the corner's
+        // things standing from 900 across.
+        const letters = { from: 113, to: 160 };
+        const corner = { from: 900, to: 1000 };
+        expect("and stops short of what it keeps off, on the side each is",
+            [Games.room(Seated.sat({ keeps: [corner] })),
+                Games.room(Seated.sat({ keeps: [letters, corner] })),
+                Games.room(Seated.sat({ keeps: [{ from: 40, to: 87 }, corner] }))],
+            [{ left: 100, right: 792 }, { left: 100, right: 5 }, { left: 13, right: 792 }]);
+        expect("so nothing it plays with lands on a letter: its yarn comes from the other side",
+            [Games.play("yarn", Seated.sat({ keeps: [letters] })).way,
+                Games.play("yarn", Seated.sat()).way], [-1, 1]);
         expect("nowhere without a seat", Games.room(Seated.sat({ seat: null })), null);
     }
 
