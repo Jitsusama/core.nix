@@ -3292,6 +3292,7 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod behind;
     mod folders;
     mod senses;
     mod watch;
