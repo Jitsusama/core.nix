@@ -647,25 +647,23 @@ pub fn carry(
     said.line(
         Step::Find,
         Stood::Doing,
-        format!("finding {quest}'s sessions here"),
+        format!("finding {quest}'s sessions on {here}"),
     );
     let Found { sessions, skipped } =
         said.or_failed(Step::Find, find(hands, quest, here, to, asked))?;
     let names: Vec<&str> = sessions.iter().map(|one| one.address.as_str()).collect();
     let mut found = if names.is_empty() {
-        format!("no session runs {quest} here; what it left goes as it is")
+        format!("no session runs {quest} on {here}; what it left goes as it is")
     } else {
         format!("{} for {quest}, going to {to}", names.join(", "))
     };
     match (asked, skipped.as_slice()) {
         (_, []) => {}
-        (Asked::Itself { .. }, [one]) => {
-            found = format!("{found}; {one} stays here, as a session carries only itself");
-        }
-        (Asked::Itself { .. }, many) => {
+        (Asked::Itself { .. }, others) => {
+            let verb = if others.len() == 1 { "stays" } else { "stay" };
             found = format!(
-                "{found}; {} stay here, as a session carries only itself",
-                many.join(", ")
+                "{found}; {} {verb} on {here}, as a session carries only itself",
+                others.join(", ")
             );
         }
         (Asked::Person | Asked::Ordered(_), _) => {
@@ -1200,20 +1198,20 @@ fn rest<F: FnMut(&Value)>(
     said.line(
         Step::Close,
         Stood::Doing,
-        "waiting for the sessions here to end".to_owned(),
+        format!("waiting for the sessions on {here} to end"),
     );
     said.or_failed(Step::Close, closed(hands, here, sessions))?;
     if sessions.is_empty() {
         said.line(
             Step::Close,
             Stood::Skipped,
-            "no session ran here".to_owned(),
+            format!("no session ran on {here}"),
         );
     } else {
         said.line(
             Step::Close,
             Stood::Done,
-            "the sessions here have ended".to_owned(),
+            format!("the sessions on {here} have ended"),
         );
     }
 
@@ -2186,7 +2184,7 @@ fn find(
                 .partition(|one| session_id(one) == Some(session));
             if own.is_empty() {
                 return Err(format!(
-                    "session {session} doesn't run {quest} here, so it can't carry itself"
+                    "session {session} doesn't run {quest} on {here}, so it can't carry itself"
                 ));
             }
             (own, others)
@@ -2206,7 +2204,7 @@ fn find(
     let skipped: Vec<String> = skipped.into_iter().map(|one| one.address).collect();
     if ordered && sessions.is_empty() {
         let mut why = format!(
-            "no session runs {quest} here, so the node can't prove who orchestrates it: \
+            "no session runs {quest} on {here}, so the node can't prove who orchestrates it: \
              only the person carries what it left"
         );
         if !skipped.is_empty() {
@@ -2392,7 +2390,7 @@ fn gathered(
     none_lost(hands, (quest, whole), sessions)?;
     if done.is_empty() {
         return Err(format!(
-            "nothing of {quest} was here to carry that hadn't started already"
+            "nothing of {quest} was on {here} to carry that hadn't started already"
         ));
     }
     Ok(done)
@@ -2589,7 +2587,7 @@ fn closed(hands: &mut impl Hands, here: &str, sessions: &[Session]) -> Result<()
         }
         if !hands.wait() {
             return Err(format!(
-                "{} carried but still runs here; close it from its window",
+                "{} carried but still runs on {here}; close it from its window",
                 running.join(", ")
             ));
         }
