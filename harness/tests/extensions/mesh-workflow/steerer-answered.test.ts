@@ -11,22 +11,14 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
-import { raiseLook } from "../../../extensions/mesh-workflow/look-want.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
-import { withSession } from "../../../lib/core/session/index.ts";
 import {
 	PERSON_ANSWERED,
 	talkedAt,
 } from "../../../lib/internal/priority/typed.ts";
-import {
-	forgetWants,
-	type GivenAnswer,
-	SEEN,
-	sessionWants,
-} from "../../../lib/internal/session/wants.ts";
+import { type GivenAnswer, SEEN } from "../../../lib/internal/session/wants.ts";
 import {
 	type Look,
 	type Pointing,
@@ -42,7 +34,6 @@ const PICKED = "2026-12-14T16:01:47.000Z";
 
 let roots: string[] = [];
 afterEach(() => {
-	withSession(SESSION, () => forgetWants());
 	for (const root of roots) rmSync(root, { recursive: true, force: true });
 	roots = [];
 });
@@ -80,15 +71,6 @@ function sessionHolding(looks: string) {
 			setLooks: () => undefined,
 		},
 		paths: { looks },
-		pausing: {
-			act: () => undefined,
-			talked: () => undefined,
-			ahead: () => undefined,
-			paused: false,
-		},
-		ordering: { order: () => undefined },
-		moving: { cancel: () => undefined },
-		talks: { opened: () => undefined, turned: () => undefined },
 		ctx: { isIdle: () => true, hasUI: false },
 		pi: {
 			sendUserMessage: () => undefined,
@@ -100,21 +82,11 @@ function sessionHolding(looks: string) {
 				on: () => () => undefined,
 			},
 		},
-		steering: undefined,
-		steerRoot: undefined,
 	};
 	// The steerer is wired against the whole peer state; these are the
 	// parts an answer from away reaches.
 	const m = state as unknown as MeshState;
 	return { m, emitted };
-}
-
-/** Raise `look` as the session's want too, as a machine with a launcher does. */
-function raisedAsWant(look: Look): void {
-	withSession(SESSION, () => {
-		sessionWants().bind(createEventBus());
-		raiseLook(look, () => undefined);
-	});
 }
 
 /** Hand the session his answer to `look` from away, as its inbox does. */
@@ -150,7 +122,6 @@ describe("an answer of the person's own from away", () => {
 	it("is said on the bus as their word, with when they gave it, for a pick on a look", () => {
 		const looks = folder();
 		const look = pointAt(looks, asking, { session: SESSION });
-		raisedAsWant(look);
 		const one = sessionHolding(looks);
 
 		answered(one, look, { value: "Go Ahead" });
@@ -176,7 +147,6 @@ describe("an answer of the person's own from away", () => {
 			},
 			{ session: SESSION },
 		);
-		raisedAsWant(look);
 		const one = sessionHolding(looks);
 
 		answered(one, look, { other: "go, but leave the title" });
@@ -188,7 +158,6 @@ describe("an answer of the person's own from away", () => {
 	it("is not said for a look they only opened", () => {
 		const looks = folder();
 		const look = pointAt(looks, reading, { session: SESSION });
-		raisedAsWant(look);
 		const one = sessionHolding(looks);
 
 		answered(one, look, { value: SEEN });
