@@ -172,6 +172,18 @@ fn an_answer_that_isnt_http_is_a_broken_connection_not_a_refusal() {
         b"HTTP/1.1 1000\r\n\r\n".to_vec(),
         b"HTTP/1.1 65535\r\n\r\n".to_vec(),
         b"HTTP/1.1 99999\r\n\r\n".to_vec(),
+        b"ICY 200 OK\r\n\r\n".to_vec(),
+        b"EVENT/1.0 200 OK\r\n\r\n".to_vec(),
+        // A version without its number, a line opening blank, HTTP in
+        // lower case, and a status after a lone CR or LF, which ends a
+        // line to some readers, are no status line either.
+        b"HTTP/ 200\r\n\r\n".to_vec(),
+        b"HTTP/x 200\r\n\r\n".to_vec(),
+        b" HTTP/1.1 200 OK\r\n\r\n".to_vec(),
+        b"http/1.1 200 OK\r\n\r\n".to_vec(),
+        b"HTTP/1.1\n200\r\n\r\n".to_vec(),
+        b"HTTP/1.1\r200\r\n\r\n".to_vec(),
+        b"HTTP/1.1\x0c200\r\n\r\n".to_vec(),
     ] {
         let shown = String::from_utf8_lossy(&answer).into_owned();
         let mut stream = Scripted {
@@ -191,8 +203,8 @@ fn an_answer_that_isnt_http_is_a_broken_connection_not_a_refusal() {
 }
 
 #[test]
-fn a_three_digit_status_past_http_s_own_is_still_a_refusal() {
-    for status in [600, 999] {
+fn any_three_digit_status_from_100_is_an_answer_even_past_http_s_own() {
+    for status in [100, 600, 999] {
         let mut stream = Scripted {
             answers: Cursor::new(http(&format!("{status} Odd"), "")),
             sent: Vec::new(),
@@ -204,23 +216,9 @@ fn a_three_digit_status_past_http_s_own_is_still_a_refusal() {
                 &refused,
                 Err(why @ Missed::Answered { status: got, .. }) if *got == status && !why.passing()
             ),
-            "HTTP {status} isn't read as a refusal: {refused:?}"
+            "HTTP {status} isn't read as an answer refusing: {refused:?}"
         );
     }
-}
-
-#[test]
-fn a_sealed_answer_that_isnt_http_reads_as_unreadable() {
-    let mut session = scripted(&[b"HTTP/1.1 1000\r\n\r\n".to_vec()]);
-    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
-    let missed = pairing::remove(&mut session, &controller);
-    assert!(
-        matches!(
-            &missed,
-            Err(Missed::Unreached(error)) if error.kind() == io::ErrorKind::InvalidData
-        ),
-        "a proven accessory's unreadable answer reads as {missed:?}"
-    );
 }
 
 #[test]
@@ -300,8 +298,12 @@ fn pair_says_a_refused_code_as_one_and_other_misses_as_what_answered_said() {
 }
 
 #[test]
-fn pair_says_an_advert_closed_to_pairing_as_the_advert_s_word() {
-    let closed_now = closed("hall", Some(false));
+fn pair_goes_on_only_where_the_advert_says_it_takes_a_pairing_and_says_why_not_as_its_word() {
+    assert!(
+        open("hall", Pairable::Open).is_ok(),
+        "an advert open to pairing was turned away"
+    );
+    let closed_now = open("hall", Pairable::Closed).expect_err("refused");
     assert_eq!(
         (closed_now.exit, closed_now.what.as_str()),
         (Exit::Refused, "hall's advert says it takes no pairing now"),
@@ -312,22 +314,67 @@ fn pair_says_an_advert_closed_to_pairing_as_the_advert_s_word() {
         why.contains("with this machine before") && why.ends_with("on its own screen first"),
         "an advert closed to pairing doesn't say where it's opened again: {why:?}"
     );
-    let unsaid = closed("hall", None);
-    assert_eq!(
-        (unsaid.exit, unsaid.what.as_str()),
-        (
-            Exit::TryAgain,
-            "hall's advert didn't say whether it takes a pairing now"
-        ),
-        "an advert saying nothing of pairing is said as refusing it"
+    assert!(
+        !why.contains("another HomeKit home"),
+        "an advert closed to pairing names a home as all that could hold it: {why:?}"
     );
-    for said in [&closed_now, &unsaid] {
-        assert!(
-            !said.to_string().contains("what answered")
-                && !said.to_string().contains("another HomeKit home"),
-            "an advert is said as another home's pairing: {said}"
+    // Flags that aren't there, or aren't a byte in digits, say so at
+    // every ask, so asking again won't help; a TXT that never came may
+    // come at the next.
+    for (said, because) in [
+        (
+            Pairable::Unsaid,
+            "its TXT carries no status flags, which a HomeKit accessory's does",
+        ),
+        (
+            Pairable::Unread,
+            "its status flags aren't a number from 0 to 255 written in digits",
+        ),
+    ] {
+        let refused = open("hall", said).expect_err("refused");
+        assert_eq!(
+            (
+                refused.exit,
+                refused.what.as_str(),
+                refused.why.as_deref().unwrap_or_default()
+            ),
+            (
+                Exit::Refused,
+                "hall's advert doesn't say whether it takes a pairing",
+                because
+            ),
+            "an advert read as {said:?} is said otherwise"
         );
     }
+    // Each is the advert's word, never hedged as what answered, which
+    // HAP's errors are.
+    for said in [
+        Pairable::Closed,
+        Pairable::Unsaid,
+        Pairable::Unread,
+        Pairable::Untold,
+    ] {
+        let why = open("hall", said).expect_err("not open").to_string();
+        assert!(
+            !why.contains("what answered"),
+            "an advert {said:?} is said as what answered: {why:?}"
+        );
+    }
+    let untold = open("hall", Pairable::Untold).expect_err("put off");
+    assert_eq!(
+        (
+            untold.exit,
+            untold.what.as_str(),
+            untold.why.as_deref().unwrap_or_default()
+        ),
+        (
+            Exit::TryAgain,
+            "hall's advert didn't say whether it takes a pairing now",
+            "its TXT didn't come though net asked for it; if it keeps on, \
+             restarting the accessory has it advertise afresh"
+        ),
+        "an advert whose TXT never came is said otherwise, or without a way out"
+    );
 }
 
 #[test]
@@ -498,7 +545,7 @@ fn http(status: &str, body: &str) -> Vec<u8> {
 }
 
 /// A connection that answers what's scripted, and keeps what net sends.
-struct Scripted {
+pub(super) struct Scripted {
     answers: Cursor<Vec<u8>>,
     sent: Vec<u8>,
 }
@@ -521,13 +568,24 @@ impl Write for Scripted {
 }
 
 /// A session whose accessory answers `responses` in turn.
-fn scripted(responses: &[Vec<u8>]) -> Session<Scripted> {
+pub(super) fn scripted(responses: &[Vec<u8>]) -> Session<Scripted> {
+    over(sealed(responses))
+}
+
+/// The bytes on the wire of an accessory answering `responses` in turn,
+/// sealed in the session's frames.
+pub(super) fn sealed(responses: &[Vec<u8>]) -> Cursor<Vec<u8>> {
     let mut accessory = Session::new(Cursor::new(Vec::new()), mirrored());
     for response in responses {
         accessory.send(response).expect("sealed");
     }
     let mut answers = accessory.into_stream();
     answers.set_position(0);
+    answers
+}
+
+/// A session over the wire `answers`.
+pub(super) fn over(answers: Cursor<Vec<u8>>) -> Session<Scripted> {
     Session::new(
         Scripted {
             answers,

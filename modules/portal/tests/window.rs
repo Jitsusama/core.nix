@@ -1514,15 +1514,15 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
     cells[1]["asks"] = json!("Hold the mirror up?");
     let running = asked(&[], cells, sessions, None);
-    // What it asks is under the line once it shows, the keys the
-    // window's, so he needn't look up its screen for it, and the
-    // line counts the two that need him all the while.
+    // What it asks is under the line once it shows, with the key
+    // that types to it, so he needn't look up its screen for it,
+    // and the line counts the two that need him all the while.
     let counted = "  \u{25cf} 2";
     running.until("the mirror and what it asks", |rows| {
         rows[0] == "the mirror"
             && names_normal(&rows[23])
             && rows[23].ends_with(counted)
-            && rows[24] == "Hold the mirror up?"
+            && rows[24] == "Hold the mirror up? \u{b7} i types to the cell"
     });
     assert!(!running.read(), "the portal ended");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);

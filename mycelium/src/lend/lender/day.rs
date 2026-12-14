@@ -3,7 +3,6 @@
 //! itself and for a room beside it.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -12,7 +11,7 @@ use crate::plain_file;
 
 use super::refusal::{Refusal, faulted, refused};
 use super::spend::dollars;
-use super::{BESIDE_PART, Lender, Spending, lock_file, write_whole};
+use super::{BESIDE_PART, Lender, Locked, Spending, lock_file, write_whole};
 
 /// Counts one more request in `machine`'s `tally` of the day, and what
 /// it reserves, or refuses it where that would pass its `limits`.
@@ -268,8 +267,8 @@ impl Lender {
     /// The folder's `counts.lock`, held for as long as what it answers
     /// lives, waiting at most [`COUNTS_WITHIN`] for another node holding
     /// it, since this runs on the node's only thread.
-    fn locked(&self) -> io::Result<fs::File> {
-        let lock = lock_file(&self.folder, "counts.lock")?;
+    fn locked(&self) -> io::Result<Locked> {
+        let lock = Locked(lock_file(&self.folder, "counts.lock")?);
         let began = Instant::now();
         loop {
             match rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
@@ -283,5 +282,78 @@ impl Lender {
                 Err(error) => return Err(error.into()),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::fd::AsFd as _;
+
+    use super::*;
+
+    /// A lender that keeps its counts under `dir`, of a lend that
+    /// names nothing.
+    fn lender_under(dir: &Path) -> Lender {
+        Lender::new(dir.join("lend.json"), Vec::new(), dir.join("lend"), None)
+    }
+
+    // A lock on a file is the open file's, so a process the node starts
+    // while a count is kept holds a copy of that lock until it runs its
+    // own program, which under load is longer than a lend waits. A
+    // count kept is let go through every copy, so the next lend is
+    // counted and not refused as if another node held the day's counts.
+    #[test]
+    fn a_lend_is_counted_while_a_copy_of_the_lock_a_count_before_it_held_is_open() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = lender_under(dir.path());
+        let held = lender.locked().expect("the day's counts are locked");
+        let copy = held
+            .as_fd()
+            .try_clone_to_owned()
+            .expect("a copy of the open lock, as a process started meanwhile holds");
+        drop(held);
+
+        let counted = lender.counted("wren", "2026-12-14", |tally| {
+            tally.requests += 1;
+            Ok(())
+        });
+
+        assert_eq!(
+            counted.map_err(|refusal| refusal.why),
+            Ok(()),
+            "a lend is counted while a copy of the lock before it is open"
+        );
+        let kept = kept(&dir.path().join("lend").join("counts-2026-12-14.json"));
+        assert_eq!(
+            kept.map_err(|refusal| refusal.why),
+            Ok(BTreeMap::from([("wren".to_owned(), 1)])),
+            "wren's one request is kept"
+        );
+        drop(copy);
+    }
+
+    // Two nodes that count at once both keep their counts only where
+    // the second is kept out while the first counts, so a second lock
+    // is refused for as long as the first stands, and taken once it is
+    // let go.
+    #[test]
+    fn a_second_lock_on_the_days_counts_is_refused_until_the_first_is_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = lender_under(dir.path());
+        let held = lender.locked().expect("the day's counts are locked");
+
+        let second = lender.locked().map(drop);
+
+        assert_eq!(
+            second.map_err(|error| error.to_string()),
+            Err("another node holds them".to_owned()),
+            "wanted a second lock refused while the first stands"
+        );
+        drop(held);
+        assert_eq!(
+            lender.locked().map(drop).map_err(|error| error.to_string()),
+            Ok(()),
+            "wanted the counts locked anew once the first is let go"
+        );
     }
 }

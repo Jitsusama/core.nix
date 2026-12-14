@@ -2,8 +2,7 @@ use crate::odd;
 use disk_guard::band::Band;
 use disk_guard::journal::{Journal, Journaled, Line, Passed};
 use disk_guard::pace::Paced;
-use disk_guard::pass::SessionKept;
-use disk_guard::pass::{Outcome, Reclaimer};
+use disk_guard::pass::{Outcome, Reclaimer, SessionKept};
 use disk_guard::plan::{Candidate, Class};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,6 +61,7 @@ fn passed(left_for_sessions: Option<SessionKept>) -> Line {
         whole_read: Some(3 << 30),
         left_for_sessions,
         gave_way: None,
+        measured: Some(Band::Filling),
     })
 }
 

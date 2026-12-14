@@ -7,6 +7,8 @@
 
 mod asking;
 mod its_own;
+mod steers;
+mod surface;
 mod unattended;
 
 use std::fs;
@@ -19,7 +21,7 @@ use super::super::super::Shared;
 use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
-use super::reads::{client_with, room_below, started, worker_machine};
+use super::reads::{client_with, started, worker_below, worker_machine};
 use crate::node::ended::sessions_held;
 use crate::node::starts::Kept;
 use crate::store::memory::Memory;
@@ -87,7 +89,7 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
 #[tokio::test]
 async fn a_process_in_no_hold_marks_none_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), None, None);
+    let machine = worker_below(dir.path(), None, None);
     let held = dir.path().join("held");
     let (_, refused) = asked(
         client_with(&machine, &Holdings::default()),
@@ -707,7 +709,7 @@ async fn a_node_whose_sessions_cant_be_read_tells_no_session_who_asked() {
 #[tokio::test]
 async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let nowhere = room_below(dir.path(), None, None);
+    let nowhere = worker_below(dir.path(), None, None);
     let refused = told(&nowhere).await;
     assert!(
         refuses(&refused, "this process runs in no hold here"),
@@ -769,7 +771,7 @@ async fn a_machines_session_reads_the_record_of_its_own_hold_and_no_others() {
 #[tokio::test]
 async fn a_process_in_no_hold_or_another_by_then_reads_no_record() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let nowhere = room_below(dir.path(), None, None);
+    let nowhere = worker_below(dir.path(), None, None);
     let client = client_with(&nowhere, &Holdings::default());
     let (_, refused) = asked(client, json!({"HeldOwn": {}})).await;
     assert!(

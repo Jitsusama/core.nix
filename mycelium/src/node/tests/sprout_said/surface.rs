@@ -3,7 +3,10 @@
 //! surfaces, in the unit declared for it, and dropped of any other,
 //! saying why. The kernel's folder of processes, the program and
 //! what the machine declares are stand-ins under a temporary folder,
-//! and each sprout names a machine no link reaches, so none starts.
+//! and each sprout whose line is read names a machine no link
+//! reaches, so none starts. And what the book of starts keeps of a
+//! surface: the word beside who asked, of a sprout begun here whose
+//! surface was proved, and of no other.
 
 use std::os::unix::fs::symlink;
 
@@ -30,12 +33,15 @@ fn grouped(dir: &Path, group: &str) {
 }
 
 /// Has the stand-in kernel under `dir` tell that [`ASKER`] runs the
-/// program `runs`, laid there as an empty file.
+/// program `runs`, laid there as an empty file, in place of any it
+/// told of before.
 fn running(dir: &Path, runs: &str) -> PathBuf {
     let program = dir.join(runs);
     fs::write(&program, "").expect("the program is laid");
     let exe = asker(dir).join("exe");
-    let _ = fs::remove_file(&exe);
+    if exe.is_symlink() {
+        fs::remove_file(&exe).expect("the program told of before is named no more");
+    }
     symlink(&program, exe).expect("its program is named");
     program
 }
@@ -214,7 +220,8 @@ async fn a_surface_said_by_another_program_in_the_unit_is_dropped_naming_the_pro
 
 // A switch moves the link before the program it starts again, and
 // a link may be laid that leads nowhere: the word is dropped and
-// the log says the declared path leads nowhere.
+// the log says the declared path leads nowhere, then why in the
+// kernel's own words.
 #[tokio::test]
 async fn a_surface_is_dropped_where_the_declared_program_leads_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -223,38 +230,54 @@ async fn a_surface_is_dropped_where_the_declared_program_leads_nowhere() {
     let link = dir.join("agents-in-the-profile");
     fs::remove_file(&link).expect("the link is taken away");
     let said = said_of(&skiff, &dir, Some("launcher")).await;
-    let why = dropped_for(&said);
-    let opens = format!(
-        "{}, the program this machine declares as proving its surfaces, leads nowhere: ",
-        link.display()
-    );
-    assert!(
-        why.starts_with(&opens),
-        "wanted the declared path said to lead nowhere, then why: {why}"
+    let kernels = fs::canonicalize(&link).expect_err("the link leads nowhere");
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "{}, the program this machine declares as proving its surfaces, leads nowhere: \
+             {kernels}",
+            link.display()
+        ),
+        "wanted the declared path said to lead nowhere, then why in the kernel's words"
     );
 }
 
 // A process that ended as it asked leaves nothing of itself to
-// read: the word is dropped, the log saying which reading failed,
-// its unit's first and then its program's.
+// read: the word is dropped, the log saying its program couldn't be
+// read, then why in the kernel's own words.
 #[tokio::test]
-async fn a_surface_is_dropped_where_the_askers_unit_or_program_cant_be_read() {
+async fn a_surface_is_dropped_where_the_askers_program_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
     let skiff = skiff_proving(&dir, By::Person);
-    fs::remove_file(asker(&dir).join("exe")).expect("its program is named no more");
+    let exe = asker(&dir).join("exe");
+    fs::remove_file(&exe).expect("its program is named no more");
     let said = said_of(&skiff, &dir, Some("launcher")).await;
-    let why = dropped_for(&said);
-    assert!(
-        why.starts_with("the program its asker runs couldn't be read: "),
-        "wanted the program said unread, then why: {why}"
+    let kernels = fs::read_link(&exe).expect_err("its program is named no more");
+    assert_eq!(
+        dropped_for(&said),
+        format!("the program its asker runs couldn't be read: {kernels}"),
+        "wanted the program said unread, then why in the kernel's words"
     );
-    fs::remove_file(asker(&dir).join("cgroup")).expect("its group is told no more");
+}
+
+// The unit is read ahead of the program, so of a process that left
+// neither to read the log says its unit couldn't be read, then why
+// in the kernel's own words, and nothing of its program.
+#[tokio::test]
+async fn a_surface_is_dropped_saying_the_unit_unread_where_neither_it_nor_the_program_is_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let cgroup = asker(&dir).join("cgroup");
+    fs::remove_file(asker(&dir).join("exe")).expect("its program is named no more");
+    fs::remove_file(&cgroup).expect("its group is told no more");
     let said = said_of(&skiff, &dir, Some("launcher")).await;
-    let why = dropped_for(said.get(1..).unwrap_or_default());
-    assert!(
-        why.starts_with("the unit its asker runs in couldn't be read: "),
-        "wanted the unit said unread ahead of the program, then why: {why}"
+    let kernels = fs::read_to_string(&cgroup).expect_err("its group is told no more");
+    assert_eq!(
+        dropped_for(&said),
+        format!("the unit its asker runs in couldn't be read: {kernels}"),
+        "wanted the unit said unread ahead of the program, then why in the kernel's words"
     );
 }
 
@@ -369,4 +392,158 @@ async fn a_surface_named_in_no_lowercase_word_is_dropped_and_never_said_back() {
             "wanted one line that says none of {misnamed:?}"
         );
     }
+}
+
+/// What skiff's book of starts under `dir` keeps of who asked, of
+/// each line that keeps it, once skiff has begun there, by a holder
+/// that runs for real, a sprout that says `surface` asks it, and has
+/// waited a moment for a session of it, which is never present.
+async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
+    let asked = Sprout {
+        surface: surface.map(str::to_owned),
+        ..sprout_on_skiff(dir)
+    };
+    let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir, &mut sprouting).await;
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), given_after(&given, "--id"));
+    let_go.0.extend([holder, program]);
+    let _never_present = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book of starts");
+    book.lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("the book's line"))
+        .filter_map(|line| line.get("asked").filter(|asked| !asked.is_null()).cloned())
+        .collect()
+}
+
+// Who asked alone is on the line already, so the book keeps nothing
+// more of the person's sprout that names no surface, nor of one
+// whose word was dropped: a dropped word goes on as none.
+#[tokio::test]
+async fn a_sprout_that_names_no_surface_or_has_it_dropped_keeps_nothing_more_of_who_asked() {
+    for (surface, unit) in [
+        (None, UNIT),
+        (Some("launcher"), "app.slice/app-kitty-2830.scope"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its whole path");
+        let skiff = skiff_proving(&dir, By::Person);
+        grouped(
+            &dir,
+            &format!("/user.slice/user-1000.slice/user@1000.service/{unit}"),
+        );
+        assert_eq!(
+            kept_of(&skiff, &dir, surface).await,
+            Vec::<Value>::new(),
+            "wanted no line keeping who asked of {surface:?} said from {unit}"
+        );
+    }
+}
+
+// A process in the declared unit names the path its program runs
+// from, and a path may hold a line break. Said as it is, what
+// follows the break would be a line of that process's own in the
+// node's log, one reading as a surface proved, so the break is said
+// as its escape and the line, held here whole, stays one.
+#[tokio::test]
+async fn a_program_found_at_a_path_holding_a_line_break_is_said_on_one_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let found = running(&dir, "another\na sprout is asked by the surface launcher");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs the program {}, not {}, where {} leads, which this machine declares \
+             as proving its surfaces",
+            found.display().to_string().replace('\n', "\\n"),
+            dir.join("agents-in-the-store").display(),
+            dir.join("agents-in-the-profile").display()
+        ),
+        "wanted the program found said on one line, its line break as an escape"
+    );
+}
+
+// The same of where the declared link leads, which the line says
+// beside the program found.
+#[tokio::test]
+async fn where_the_declared_link_leads_is_said_on_one_line_though_its_path_holds_a_break() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let led = dir.join("agents\nin-the-store");
+    fs::write(&led, "").expect("the program is laid");
+    let link = dir.join("another-link");
+    symlink(&led, &link).expect("a link to it is laid");
+    declaring(&dir, Some(json!({"unit": UNIT, "program": link})));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs the program {}, not {}, where {} leads, which this machine declares \
+             as proving its surfaces",
+            dir.join("agents-in-the-store").display(),
+            led.display().to_string().replace('\n', "\\n"),
+            link.display()
+        ),
+        "wanted where the link leads said on one line, its line break as an escape"
+    );
+}
+
+// A unit's name is its maker's to choose too, and may hold a letter
+// that draws nothing, as one that clears a terminal's line does. The
+// log says the unit found with that letter as its escape.
+#[tokio::test]
+async fn a_unit_found_whose_name_holds_a_letter_that_draws_nothing_is_said_with_it_escaped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    grouped(
+        &dir,
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/shell\u{1b}[2K.scope",
+    );
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs in the unit app.slice/shell\\u{{1b}}[2K.scope, not in {UNIT}, \
+             which this machine declares as proving its surfaces"
+        ),
+        "wanted the letter that draws nothing said as its escape"
+    );
+}
+
+// The session a launcher's sprout begins asks its node who asked its
+// start, and is answered from the book. So the node that proved the
+// launcher asked keeps the word on the start's line, beside who
+// asked and the hash of the seed the session is handed.
+#[tokio::test]
+async fn a_sprout_whose_surface_is_proved_keeps_the_word_on_its_starts_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let kept = kept_of(&skiff, &dir, Some("launcher")).await;
+    let [asked] = &kept[..] else {
+        panic!("wanted one line keeping who asked: {kept:?}");
+    };
+    assert_eq!(
+        asked.get("surface"),
+        Some(&json!("launcher")),
+        "wanted the surface proved kept on the line: {asked}"
+    );
+    assert_eq!(
+        asked.get("by"),
+        Some(&json!("person")),
+        "wanted who asked beside it: {asked}"
+    );
+    let hashed = asked.get("words").and_then(Value::as_str).map(str::len);
+    assert_eq!(
+        hashed,
+        Some(64),
+        "wanted the hash of its seed beside it: {asked}"
+    );
 }

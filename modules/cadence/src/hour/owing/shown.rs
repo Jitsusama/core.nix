@@ -11,7 +11,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, uncarried,
+    Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, to_see,
+    uncarried,
 };
 use crate::findings::shown::{Ended, How, Live, Said, Shown, Word};
 use crate::mesh::{Message, stamped_at};
@@ -34,8 +35,9 @@ const SAID_AT_MOST: usize = 300;
 /// named. A merge's fruitless rounds are events that age out of their
 /// measure, with no fix to show. The open-work counts gone unread are
 /// back the hour their sweep writes again, which is the fix itself, and
-/// each stop after is asked of anew.
-const OWN_RULE: [&str; 8] = [
+/// each stop after is asked of anew; so is the named work's file gone
+/// unread, back the hour it reads.
+const OWN_RULE: [&str; 9] = [
     QUEUE,
     causes::KEY,
     "miss:",
@@ -44,6 +46,7 @@ const OWN_RULE: [&str; 8] = [
     UNTESTED,
     rounds::FRUITLESS,
     uncarried::UNREAD,
+    to_see::named::FILE_UNREAD,
 ];
 
 /// Whether the hour's line filed as `key` on `axis` closes only on a fix

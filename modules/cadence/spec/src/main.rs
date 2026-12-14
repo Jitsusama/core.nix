@@ -9,11 +9,14 @@
 //! prints Spec's rows and headline (../src/axes/spec.rs), so what an axis
 //! reads lives in one place. That takes seconds and about half a second of
 //! processor, so this asks for it only while something watches Spec, and
-//! at most once in five minutes, the pace cadence's own tick keeps; a
-//! watch begun between reads is answered from the rows last made. A read
-//! that fails, or finds nothing, leaves the last rows served rather than
-//! an empty Spec (80ECO2, 2026-11-14, 2768bcbb), and cadence says why in
-//! the journal, where its processor time goes too.
+//! at most once in five minutes, the pace cadence's own tick keeps, but
+//! for the one try after a read that stopped; a watch begun between
+//! reads is answered from the rows last made. A read that fails, or
+//! finds nothing, heads its place unread, as said below, and cadence
+//! says why in the journal, where its processor time goes too. Spec's
+//! last rows were once left served by such a read (80ECO2, 2026-11-14,
+//! 2768bcbb), before its headline could say it was unread; now they go
+//! with it, and only Asked For's stay.
 //!
 //! Asked For's rows are made the same way, by `cadence axes --asked WORDS
 //! [--rank RANK]...` (../src/axes/asked.rs), on their own: watched apart,
@@ -22,20 +25,22 @@
 //! or closed at any time. They come in Joel's order of importance, which
 //! this is given as the day is, a RANK each, and hands on to that read
 //! alone. Each place's read has a deadline of its own, past which
-//! cadence is stopped with all it started and the place keeps its last
-//! rows, so a Spec read that hangs, on a git lock or a niri that doesn't
+//! cadence is stopped with all it started and the place is headed
+//! unread, so a Spec read that hangs, on a git lock or a niri that doesn't
 //! answer, holds Asked For back for no longer than Spec's deadline. A
 //! place whose words say an unread headline, as both places' do, serves
-//! it in the last headline's place, so the launcher, which draws a
-//! headline's words and mark and reads no `unread`, doesn't go on
-//! drawing the last one as read. Asked For's page draws its headline
+//! it in the last headline's place, so what draws a headline's words
+//! and mark and reads no `unread` doesn't go on drawing the last one
+//! as read. Asked For's page draws its headline
 //! over its rows, so they stay beside it; Spec's rows are a step away
 //! from its headline, so they go, where they'd say what was in spec at
 //! the last read with nothing over them, and the next read brings them
-//! back. A read that stopped is tried again half a minute on, once, so
-//! something passing, as a lock held, doesn't leave a place saying it
-//! can't be read for as long as its rows stand; one that stops again
-//! waits that out. A place whose words name no unread headline, or
+//! back. A read that stopped is tried again half a minute after it
+//! stopped, once, so something passing, as a lock held, doesn't leave
+//! a place saying it can't be read for as long as its rows stand; one
+//! that stops again waits that out, and a stop from before a place
+//! went unwatched and stale isn't counted with one a later watch
+//! brings. A place whose words name no unread headline, or
 //! can't be read, keeps its own headline with all its rows and says
 //! on it, as data alone, that it is unread (`unread`) and why (`why`:
 //! `failed`), and keeps on it only who it is, its words and its mark:
@@ -53,6 +58,12 @@
 //! headline from before one is looked at within that of waking, to be
 //! made again where watched, which takes its read's seconds more, or
 //! said unread, and until then is answered as it was.
+//! Beside each headline read it serves a record of kind `read`, the
+//! second its reading was taken (`made`) and the second it stands until
+//! (`until`), so what judges by a headline, as the agents' Health does,
+//! can tell one this daemon stopped renewing, hung or asleep, from a
+//! reading of now by its own clock. It goes with every headline said
+//! unread and is told only to a watch that names its kind.
 //! The places are read one after the other, Asked For first, so both watched
 //! at once see Asked For's rows before Spec's read begins; Asked For
 //! watched while a Spec read is already going waits out that read, its
@@ -72,12 +83,20 @@ use ready_rows::kept::Kept;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
-/// The daemon as the launcher knows it: each place's rows and headline.
+use reading::stamped;
+
+mod reading;
+
+/// The daemon as the launcher knows it: each place's rows and headline,
+/// and when each headline was read (reading.rs), which moves at every
+/// read and so is told only to a watch that names it: the launcher's
+/// places name rows and headlines, and one that names no kind isn't
+/// woken a minute apart by Asked For's.
 const DOMAIN: Domain = Domain {
     name: "cadence-spec",
-    kinds: &["row", "head"],
+    kinds: &["row", "head", "read"],
     sole: &[],
-    named_only: &[],
+    named_only: &["read"],
 };
 
 /// A place it serves: its name, how cadence is asked for its rows, how
@@ -195,13 +214,14 @@ fn serving(socket: &Path, asking: &Asking) -> Result<(), Failure> {
     loop {
         for (at, place) in PLACES.iter().enumerate() {
             let now = (watched(place), SystemTime::now());
-            let (_, moved) = looked(&mut stood[at], now, place.fresh, |kept| {
-                let took = read(kept, asking, place);
+            let asked = |kept: &mut Kept| {
+                let took = read(kept, asking, place, now.1);
                 if let Some(line) = newly_unread(place.name, took) {
                     eprintln!("{line}");
                 }
                 took
-            });
+            };
+            let (_, moved) = looked(&mut stood[at], now, place.fresh, asked, SystemTime::now);
             // Handed as soon as this place moves, before the next
             // place's read, so Asked For isn't held back by Spec's;
             // every place's rows are handed at once, since a record
@@ -241,7 +261,9 @@ fn serving(socket: &Path, asking: &Asking) -> Result<(), Failure> {
 /// headline from before a night's sleep would read as minutes old; and
 /// whether the last look at it said its headline unread (`settled`),
 /// after which nothing of it is waited for until a watch comes; and how
-/// many reads in a row made nothing of it (`stops`).
+/// many reads in a row made nothing of it (`stops`). A read that
+/// stopped is stamped when it stopped, since the try after it is timed
+/// from then, where rows made are stamped when their read began.
 #[derive(Default)]
 struct Stood {
     kept: Kept,
@@ -295,24 +317,36 @@ enum Look {
 
 /// One look at a place, watched or not, at a moment: its rows made
 /// again by `read`, its headline said unread, or nothing, as [`look`]
-/// says, answering what was done and whether what's served moved.
+/// says, answering what was done and whether what's served moved. A
+/// read that stopped is stamped by `ended`, the moment after it: a read
+/// may take longer to stop than the try after it waits, so one timed
+/// from the read's start came as the stop did, two hung reads back to
+/// back (round 000345, F1). A stop is counted with those before it,
+/// but not with one from before the place was left unwatched until its
+/// rows went stale and stayed so for all of `fresh`: a stop hours old
+/// would leave the first one a new watch meets untried.
 fn looked(
     stood: &mut Stood,
     (watched, now): (bool, SystemTime),
     fresh: Duration,
     read: impl FnOnce(&mut Kept) -> Took,
+    ended: impl FnOnce() -> SystemTime,
 ) -> (Look, bool) {
-    let did = look(watched, age(stood.made, now), stood.stands(fresh));
+    let since = age(stood.made, now);
+    let did = look(watched, since, stood.stands(fresh));
+    let apart = stood.settled && since.is_none_or(|since| since >= fresh);
     stood.settled = did == Look::Unread;
     let moved = match did {
         Look::Read => {
             stood.made = Some(now);
             let took = read(&mut stood.kept);
-            stood.stops = if took.stopped {
-                stood.stops.saturating_add(1)
+            if took.stopped {
+                let before = if apart { 0 } else { stood.stops };
+                stood.stops = before.saturating_add(1);
+                stood.made = Some(ended());
             } else {
-                0
-            };
+                stood.stops = 0;
+            }
             took.moved
         }
         Look::Unread => unread_kept(&mut stood.kept, "stale"),
@@ -429,12 +463,14 @@ struct Took {
 /// own words where cadence made nothing of it, saying what the read
 /// came to. A place headed in another's words would serve over that
 /// place's own headline, as a failed Spec read heading Asked For unread
-/// would (review of #6875, 151).
-fn read(kept: &mut Kept, asking: &Asking, place: &Place) -> Took {
+/// would (review of #6875, 151). A headline read is served beside its
+/// reading, taken at `at`, when the read began ([`stamped`]).
+fn read(kept: &mut Kept, asking: &Asking, place: &Place, at: SystemTime) -> Took {
     let made = made(asking, place);
     let stopped = made.is_none();
     let unread = || unread_head(&asking.words, place.name);
-    let moved = took(kept, made, unread, place.heads_rows);
+    let headed = took(kept, made, unread, place.heads_rows);
+    let moved = stamped(kept, place, at) || headed;
     Took { moved, stopped }
 }
 
@@ -541,9 +577,10 @@ fn last_rows(kept: &Kept) -> Vec<Value> {
 }
 
 /// A place's rows and headline as cadence makes them now, or none where
-/// it failed, read nothing or ran past the place's deadline, so the last
-/// rows stay. cadence's own words on why go to the journal, since its
-/// stderr is this daemon's.
+/// it failed, read nothing or ran past the place's deadline, so the
+/// place is headed unread. cadence's own words on why go to the
+/// journal, since its stderr is this daemon's, and this says beside
+/// them what becomes of the place's rows ([`rows_after`]).
 fn made(asking: &Asking, place: &Place) -> Option<Made> {
     let mut command = asked_of(asking, place);
     command
@@ -553,18 +590,28 @@ fn made(asking: &Asking, place: &Place) -> Option<Made> {
     let printed = match within(&mut command, place.deadline) {
         Ok(printed) => printed,
         Err(why) => {
-            eprintln!("cadence-spec: {why}; {} keeps its last rows", place.name);
+            eprintln!("cadence-spec: {why}; {}", rows_after(place));
             return None;
         }
     };
     let rows = parsed(&printed, place.name);
     if rows.is_none() {
-        eprintln!(
-            "cadence-spec: cadence's rows didn't read as rows; {} keeps its last",
-            place.name
-        );
+        let after = rows_after(place);
+        eprintln!("cadence-spec: cadence's rows didn't read as rows; {after}");
     }
     rows
+}
+
+/// What the journal says becomes of `place`'s rows when a read made
+/// nothing of it: they stay where the launcher draws the headline over
+/// them, and go where it doesn't, as [`took`] serves them.
+fn rows_after(place: &Place) -> String {
+    let name = place.name;
+    if place.heads_rows {
+        format!("{name} keeps its last rows")
+    } else {
+        format!("{name} serves no rows until a read makes them")
+    }
 }
 
 /// cadence as it's asked for `place`'s rows: by the place's flag and the
@@ -704,6 +751,10 @@ fn parsed(printed: &[u8], place: &str) -> Option<Made> {
     })
 }
 
+#[cfg(test)]
+mod read_tests;
+#[cfg(test)]
+mod stopped_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

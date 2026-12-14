@@ -28,11 +28,11 @@ let
   # hold a builder without a word. `longest` seconds ends the run, and
   # pytest is interrupted rather than killed and names each case as it
   # starts, so the log says which case never ended and what had failed
-  # before it; one that hasn't left `grace` seconds on is killed. Five
-  # minutes is five times what the slowest of these, the pixels probe's,
-  # took on a busy machine outside a build on 6 December 2026: 55 s, most
-  # of it its pages' own timers, which a busy builder doesn't stretch.
-  longest = 300;
+  # before it; one that hasn't left `grace` seconds on is killed. Ten
+  # minutes is five times what the slowest of these, the first probe's
+  # Escape test, took in a build on 14 December 2026: 120 s, most of it
+  # the probe's own two-second waits, which a busy builder doesn't stretch.
+  longest = 600;
   grace = 30;
   bounded = "timeout -s INT -k ${toString grace} ${toString longest}";
   # What a run ended 124 or 137 says, since a log's reader has no comment
@@ -86,11 +86,11 @@ onLinux {
   # page, or to a control apart by one field (tag, id, link, form name,
   # input type, value, label or words), is asked for, and the answer names
   # where focus went and that field. A list left to the browser, a popover
-  # or a dialog, alone, one within another or with another shown after it,
-  # is first sent a real Escape,
-  # and the probe must say it stays just where that key left it up, with
-  # what keeps it, by the rule the keys probe shares (seen.js). Its form
-  # fields need the fontconfig.
+  # or a dialog, alone, one within another, slotted into one or with
+  # another up beside it, at rest or shown after it, is first sent a real
+  # Escape, and the probe must say it stays just where that key left it up,
+  # with what keeps it, by the rule the keys probe shares (seen.js). Its
+  # form fields need the fontconfig.
   gate-probe-finds-focus-come-back = probed "gate-probe-finds-focus-come-back" ./gate-escape-test.py {
     FONTCONFIG_FILE = noFonts;
   };

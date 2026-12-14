@@ -116,7 +116,6 @@ beforeEach(() => {
 		"pi:review-typed-words",
 		"pi:review-shown-and-typed",
 		"pi:held-for-the-persons-word",
-		"pi:review-asked:2",
 		"agentic-harness.pi/first-prompt",
 	]) {
 		delete (globalThis as Record<symbol, unknown>)[Symbol.for(kept)];
@@ -182,54 +181,6 @@ describe("publishing across a stack", () => {
 		expect(posted, answer.content[0]?.text).toEqual(["3"]);
 	});
 
-	it("sends another's too where it was shown and the person then typed to post, said back under its change", async () => {
-		const posted: string[] = [];
-		const stub = activate();
-		stacked(posted, ["5", "6"]);
-		const draft = toolNamed(stub, "review_draft");
-		const window = { ...HEADLESS, hasUI: true, ui: { notify: () => {} } };
-		const call = async (params: object) =>
-			(
-				(await draft.execute("x", params, undefined, undefined, window)) as {
-					content: { text: string }[];
-				}
-			).content[0]?.text;
-		for (const change of ["stk#5", "stk#6"]) {
-			await call({
-				action: "verdict",
-				change,
-				verdict: "comment",
-				body: "Looks fine overall.",
-			});
-		}
-		const says = () =>
-			stub.lifecycle.get("input")?.(
-				{ type: "input", text: "post them", source: "interactive" },
-				window,
-			);
-		says();
-		const unshown = await call({ action: "publish-stack", change: "stk#5" });
-		await call({ action: "render", change: "stk#6" });
-		says();
-
-		const sent = await call({ action: "publish-stack", change: "stk#5" });
-		await call({
-			action: "verdict",
-			change: "stk#6",
-			verdict: "comment",
-			body: "One more thing.",
-		});
-		const again = await call({ action: "publish-stack", change: "stk#5" });
-
-		expect(unshown).toMatch(/^⊘ topic-6: morgan wrote this change/);
-		expect(posted, sent).toEqual(["5", "6"]);
-		expect(sent).toContain(
-			"Posted a review on stk#6, as shown, because the person typed",
-		);
-		expect(sent).not.toContain("on stk#5, as shown");
-		expect(again).toMatch(/^⊘ topic-6: morgan wrote this change/);
-	});
-
 	it("says each approval of another's change by a time of its own", async () => {
 		const posted: string[] = [];
 		const stub = activate();
@@ -269,8 +220,25 @@ describe("publishing across a stack", () => {
 
 		const said = stub.emitted
 			.filter((one) => one.event === "session:landed:v1")
-			.map((one) => (one.data as { at: string }).at);
+			.map((one) => one.data as { at: string; approval?: unknown })
+			.filter((one) => one.approval !== undefined)
+			.map((one) => one.at);
+		const posts = stub.emitted
+			.filter((one) => one.event === "session:landed:v1")
+			.map(
+				(one) =>
+					one.data as {
+						ref: string;
+						posted?: { verdict?: string; posts: number };
+					},
+			)
+			.filter((one) => one.posted !== undefined)
+			.map((one) => [one.ref, one.posted?.verdict, one.posted?.posts]);
 		expect(posted).toEqual(["12", "14"]);
+		expect(posts, "each change's post is said, one a change").toEqual([
+			["stk#12 posts", "approve", 1],
+			["stk#14 posts", "approve", 1],
+		]);
 		expect(said).toHaveLength(2);
 		expect(new Set(said).size, "no two share a time").toBe(2);
 	});

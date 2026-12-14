@@ -656,7 +656,10 @@ areas sharing one would hide one from a reader:
   reads for itself as its maker's, whoever works there, and of no
   other; one it can't read costs the start that word alone. One
   that says no hash of a seed is kept of a cell's start whose
-  asker said the person is behind it.
+  asker said the person is behind it. The surface its maker's node
+  says asked is kept beside who asked, of the person's ask and as
+  one word of a surface, and costs the line that word alone said
+  any other way.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps
@@ -762,8 +765,8 @@ areas sharing one would hide one from a reader:
   set back, nothing held where the wait would end past the last
   time a timestamp holds.
 - `carry_failed.rs`: what a node does of a carry it carried on that
-  failed. `carry_failed/both.rs` holds a carry of two sessions, each
-  started again and its orderer told of both at once, and
+  failed. `carry_failed/both.rs` holds a carry of two sessions three
+  ways (both brought back, neither gone, neither brought back), and
   `carry_failed/begun.rs` lays the node its cases begin on.
   It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
@@ -983,7 +986,8 @@ areas sharing one would hide one from a reader:
   given no answer: an agent's refused in words that name the
   machine, the person's begun where he asked and said by its id
   as moved by no rule the machine declares, and neither said of
-  one judged where that is known.
+  one judged where that is known. What it says of the surface a
+  sprout says asks it is kept apart, in `sprout_said/`.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -1205,7 +1209,11 @@ areas sharing one would hide one from a reader:
   which the tests' reader of starts passes over as the node writes
   it; a hold keeps eight sessions, the ninth said once in the log;
   and a naming the file can't be told is said once with what
-  follows, the session found by its start meanwhile.
+  follows, the session found by its start meanwhile. A presence
+  written under a session's id, naming a hold started strict,
+  strictens nothing and is said once in the log; and a dead
+  presence whose process number a later hold was given names no
+  hold to the book.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
@@ -1668,8 +1676,10 @@ areas sharing one would hide one from a reader:
 - `left_asleep.rs`: a park dated before now steered to a session
   parked this boot, its holder running. It is answered as put and
   left in the inbox, and does not wake the session; a park dated
-  ahead, a pause, a stop, a resume and words steered to the same
-  session each wake it. Run where the session's presence names its
+  ahead steered to the same session wakes it, and so do a pause, a
+  stop, a resume and words, each steered once saying no time and
+  once dated as the first park is, and each is left in the inbox
+  once, as it was steered. Run where the session's presence names its
   holder's wake file, and where only its park marker does.
 - `no_task.rs`: a look of a node started again that can start no
   task to bring a session back on, as one inside no runtime. It

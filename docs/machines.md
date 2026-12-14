@@ -253,7 +253,9 @@ screens has a mark in its runtime folder saying `says`, written at least
 `seconds` ago, and no swayidle mark beside it. The shell's
 `quickshell-away` says `away` ten minutes after the last key or pointer,
 a screen kept awake or not, so `seconds = 600` goes twenty minutes after
-it; a call or a video holds it at `here`. A mark missing, a link, saying
+it; a call or a video standing by then holds it at `here`, and one that
+comes once it says `away` doesn't turn it back, which only a key does. A
+mark missing, a link, saying
 another word or newer waits. `waitsAtMost` raises the 45 minutes, and
 past the hour the whole wait runs as long, since such a switch no longer
 needs the cap to go overnight.

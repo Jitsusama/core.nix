@@ -36,6 +36,10 @@
 // and hear of him, nor does what his own keys turned on, which he's
 // waiting to see; and anything going goes at once.
 //
+// What needs him now doesn't wait: its letter lies at once, and where no
+// letter can lie, as over a fullscreen window, one stands in the corner
+// with the things instead (Marks.settled).
+//
 // What each is, in words, and what can be done about it, is the launcher's
 // Now (launcher/Now.qml): Super+O opens it, and clicking a thing opens it
 // on that thing's row. A piece whose program has a card on screen saying
@@ -80,14 +84,18 @@ Scope {
     // What has just come true and waits a moment for its card
     // (Marks.awaited), long enough for a notice to be sent and shown on a
     // busy machine; with no card coming, the picture is that much late,
-    // which nobody waits on.
+    // which nobody waits on. Nothing waits where the machine draws no
+    // card (`notices.reach`), since none is coming.
     property var waits: []
     readonly property int wait: 2000
     readonly property var waiting: waits.map(one => one.mark)
     // The programs with a card on screen, whose pieces wait for it to go,
     // as a card or a picture, never both; none while the launcher has
-    // gathered them. One resting off the screen has no card up.
-    readonly property var carded: Notices.gathered ? []
+    // gathered them. One resting off the screen has no card up, and where
+    // the machine draws no card none ever is: a held notice is open a
+    // moment before it's said to rest, and its piece would drop and come
+    // again for that moment.
+    readonly property var carded: Notices.gathered || !Options.notices.cards ? []
         : Object.keys(Notices.live).filter(id => !(id in Notices.resting))
             .map(id => Notices.live[id].appName.toLowerCase())
     // What's true and has no card up, with what lingers, left to right
@@ -99,17 +107,7 @@ Scope {
         .filter(thing => thing.piece.app === ""
             || !root.carded.includes(thing.piece.app.toLowerCase()))
         .concat(kept.map(one => one.thing)))
-        .map(thing => {
-            const rows = Theme.pixels[thing.drawn] ?? null;
-            return Object.assign({}, thing, {
-                rows,
-                as: Marks.stands(thing, rows !== null, MarginSays.ledge),
-                arrives: thing.piece.arrives === true,
-                letters: thing.piece.letters,
-                noticed: thing.piece.noticed,
-                waited: thing.piece.waited === true
-            });
-        })
+        .map(thing => Marks.heldAs(thing, Theme.pixels[thing.drawn] ?? null, MarginSays.ledge))
 
     // Whether the keys have rested long enough for something to come.
     readonly property bool rested: resting.isIdle
@@ -122,7 +120,52 @@ Scope {
     // has just come rises.
     property var stood: []
     property int letters: 0
+    // How many of them lay without waiting for the keys, each for what
+    // needs him now (Marks.pressing), and how many calm ones are asked
+    // for, lying or held back.
+    property int pressed: 0
+    property int calm: 0
     property bool waited: false
+    // Whether letters are laid on this machine and can lie nowhere now:
+    // the cat is drawn on no screen, as over a fullscreen window, in the
+    // overview or while the screen is shared (MarginSays.laid). Said only
+    // once she has been gone as long as the keys' rest, since she's
+    // nowhere for a moment as he changes workspace, and a letter that
+    // stood in the corner for that moment would blink.
+    property bool nowhere: false
+    readonly property bool unlaid: MarginSays.ledge && !MarginSays.laid
+    onUnlaidChanged: {
+        if (unlaid) {
+            unlaying.restart();
+        } else {
+            unlaying.stop();
+            nowhere = false;
+        }
+    }
+    Timer {
+        id: unlaying
+        interval: Options.margin.rest * 1000
+        onTriggered: root.nowhere = true
+    }
+    // What stands in the corner for the letters that can't wait where
+    // none can lie (Marks.settled): the letter itself, once, however many
+    // press, shaped as the things held are so it's laid and told as one.
+    readonly property var post: nowhere ? {
+        entry: { mark: "post" },
+        piece: { value: "" },
+        mark: "post",
+        drawn: "letter",
+        app: "",
+        kind: "wants",
+        hushed: false,
+        order: 0,
+        tone: "strong",
+        rows: Theme.pixels.letter,
+        as: "thing",
+        arrives: true,
+        now: true
+    } : null
+    onPostChanged: settled()
 
     // Read from what's held itself: a property bound to it would still say
     // what it last was as this runs, on the same change, and a camera let
@@ -132,17 +175,29 @@ Scope {
             things: root.things,
             stood: root.stood,
             letters: root.letters,
+            pressed: root.pressed,
+            calm: root.calm,
             waited: root.waited
-        }, root.held, root.rested);
+        }, root.held, root.rested, root.post);
         if (next.things !== root.things) {
             root.stood = next.stood;
             root.things = next.things;
         }
         root.letters = next.letters;
+        root.pressed = next.pressed;
+        root.calm = next.calm;
         root.waited = next.waited;
+        root.settledOf = root.held;
     }
+    // What was held as it last settled, for what must know the things
+    // drawn are of what's held now and not of a turn before.
+    property var settledOf: []
 
-    onHeldChanged: settled()
+    // Once what's held has caught up, not at each step of it: For You's
+    // count and the notices it counts reach here as two changes, one after
+    // the other, and settled between them a critical notice just read
+    // would read as one that stopped pressing and stays.
+    onHeldChanged: Qt.callLater(root.settled)
     onRestedChanged: settled()
 
     IdleMonitor {
@@ -159,10 +214,9 @@ Scope {
             at,
             linger: root.linger
         });
-        root.waits = Marks.awaited(root.waits, root.before, root.lit, {
-            at,
-            wait: root.wait
-        });
+        const moment = { at, wait: root.wait };
+        root.waits = !Options.notices.cards ? []
+            : Marks.awaited(root.waits, root.before, root.lit, moment);
         root.before = root.lit;
         const times = root.kept.concat(root.waits).map(one => one.until);
         if (times.length === 0) {
@@ -206,6 +260,8 @@ Scope {
     // screen, 19 and 34 of it making Now again (2026-11-17, 10:07 and
     // 10:21).
     function show(thing) {
+        // The corner's letter is For You's row or a piece's, whichever
+        // presses, so it opens Now where it opens by itself.
         const key = `on:${thing.entry.mark}`;
         root.launcher.intoOn("on", row => row.key === key);
     }
@@ -300,9 +356,11 @@ Scope {
             // A recording waits for its screen to be drawn, so its first
             // frame holds it (Recorder.qml). A frame begun before it came
             // may still be shown after, without it, so only a frame begun
-            // since tells it.
+            // since tells it; and what's held settles a turn after it
+            // changes, so it's asked of what last settled, or a frame of
+            // the things from before would let the recording go.
             readonly property bool marking: Recorder.held !== null
-                && root.held.some(thing => thing.mark === "recording" && thing.as === "thing")
+                && root.settledOf.some(thing => thing.mark === "recording" && thing.as === "thing")
                 && root.things.length > 0
             property bool markBegun: false
 

@@ -373,7 +373,7 @@ fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
         "agents:machines/what",
         &[("first", &first), ("second", &second)],
     );
-    let mut held = json!({"name": name, "here": stood.here()});
+    let mut held = json!({"name": name, "here": stood.here(), "cells": stood.holds()});
     let hue = if reached {
         page::MACHINE
     } else {
@@ -449,6 +449,11 @@ mod tests {
         };
         let idle = idle(&survey);
         assert_eq!(names(&idle), ["lighthouse"], "ready and holding no cell");
+        assert_eq!(
+            idle.rows[0]["held"],
+            json!({"name": "lighthouse", "here": false, "cells": 0}),
+            "it says it holds none as a number, which no reader need word"
+        );
         assert_eq!(idle.rows[0]["place"], json!("machines/idle"));
         assert_eq!(
             idle.rows[0]["key"],
@@ -544,11 +549,9 @@ mod tests {
         let cells: Vec<Cell> = names
             .iter()
             .map(|machine| Cell {
-                address: "CELL01",
-                name: "A Cell",
-                session: "s-cell01",
                 machine,
                 standing: Standing::Moving,
+                ..survey::fixture::CELLS[0]
             })
             .collect();
         let survey = Survey {

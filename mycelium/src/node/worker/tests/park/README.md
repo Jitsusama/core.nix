@@ -17,6 +17,21 @@ The tests of a hold that named its next program, past those in
   the seat the node took first there, alone at its look and no
   conversation a host runs. A naming of any other marks the hold,
   which is told that nobody attends it still, where the book says so.
+- `surface.rs`: which of the person's surfaces asked a hold's
+  start, told beside who started it as the book's line keeps it. A
+  start its own node counted tells of no asker without a surface
+  that node proved: not for who asked alone, for a surface in no
+  word of one or for one said of a cell's ask. One whose line keeps
+  a surface is told who asked with it, naming no machine where its
+  own node proved it and its maker's machine where that node did.
+- `steers.rs`: which steers wake a session parked on a worker
+  machine, as its node tells them to the hold's holder when it
+  marks the hold parked, read as a holder reads them: the inbox of
+  each address its presence is judged by and none past them, a
+  resume, words and the other steers its harness names waking it,
+  a pause, a stop and a park waking none, a line that says who
+  asked it waking as any and left whole in its inbox, and a hold
+  no session presents in told of none.
 - `unattended.rs`: whether nobody attends a hold's session, told
   beside who started it as the book's line of the newest start of
   that hold keeps it, an agent's or the person's, and left out where

@@ -1095,6 +1095,35 @@ in
     '';
   };
 
+  options.jitsusama.quickshell.notices.reach = lib.mkOption {
+    type = lib.types.enum [
+      "history"
+      "count"
+      "card"
+      "urgent"
+    ];
+    default = "urgent";
+    description = ''
+      The furthest any notice reaches, whoever sent it, in the levels a
+      sender's has (`notices.senders.<name>.level`). A home with the
+      margin's cat is set to a count (modules/margin-cat/home.nix), since
+      her ledge is what stands in a card's place; one without her keeps
+      its cards, or a notice would reach nobody. At a count, nothing is
+      drawn over Joel's windows as a notice comes (2026-12-14: "i really
+      don't like large popups with notices taking up my screen so much"):
+      it waits as a letter beside the margin's cat, one for all that aren't
+      critical, and its words are where Super+N opens them. A critical one
+      doesn't wait for his pause. It sounds as it would were its card shown, by
+      its sender's level and the rest as before, so no bell goes with the
+      card. At a card or urgent, the arrival line shows cards as far as
+      that, and what's playing for its moment. At the history no notice
+      is told of at all, a critical one included: none lays a letter or
+      is counted. Where no card is drawn, a notice its sender asked not
+      to be kept is kept all the same where it's critical or sounds,
+      since nothing else would say it.
+    '';
+  };
+
   options.jitsusama.quickshell.notices.senders = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {
@@ -1114,7 +1143,10 @@ in
             counted as waiting in the margin but never shown, shown as a card,
             or, when the notice is critical, shown as one that stays until
             it's answered. A notice reaches less far when it asks for less,
-            never further than this.
+            never further than this. Where no card is drawn
+            (`notices.reach`), one counted lies with the rest as the one
+            letter, so a sender whose notices should lay none is kept to
+            the history.
           '';
         };
         options.addressed = lib.mkOption {
@@ -1469,6 +1501,19 @@ in
   };
 
   config = {
+    # A count draws no card and lays its letters on the cat's ledge, so a
+    # home set to one without her would be told of nothing until the
+    # launcher opened; said as it's built, since nothing else would say it.
+    warnings =
+      lib.optional
+        (
+          config.jitsusama.quickshell.notices.reach == "count"
+          && !(config.jitsusama.quickshell.surfaces ? MarginCat)
+        )
+        (
+          "jitsusama.quickshell.notices.reach is a count on a home without the margin's cat:"
+          + " no card is drawn and no letter can lie, so a notice is seen only in the launcher."
+        );
     # What was taken lately (Taken.qml): the folders screenshots and
     # recordings land in, which the programs daemon reads itself as Taken
     # watches them, under listed:shared:taken, so the shell runs no find.
@@ -1960,13 +2005,18 @@ in
       };
       # What's on only now and then, each also a glyph in the margin while
       # it's true (Margin.qml), in the order the pieces give them.
-      # The notices missed wear no mark of their own: what of them waits on
-      # Joel is For You's, whose tray says it (Joel's pick, 2026-11-09).
+      # The notices missed wore no mark of their own while each had its
+      # card: what of them waits on Joel is For You's (Joel's pick,
+      # 2026-11-09). Where the machine draws no card, the mark is how one
+      # that isn't critical is told at all: it wants him and has no
+      # picture, so it lies as one letter however many came
+      # (pieces/Waiting.qml's letters), and with cards it lies as none.
       notices = {
         order = 54;
         source = "notices";
         label = "notices";
         tier = "when";
+        mark = "waiting";
       };
       # The one mark for what needs Joel now, while anything does: a
       # session wanting him, a to-do, a critical notice, sessions to
@@ -2304,6 +2354,12 @@ in
               readonly property var notices: ${
                 object {
                   inherit (config.jitsusama.quickshell.notices) away;
+                  # Whether the arrival line shows anything: the notices
+                  # daemon holds each notice back by the reach itself.
+                  cards = lib.elem config.jitsusama.quickshell.notices.reach [
+                    "card"
+                    "urgent"
+                  ];
                   # The senders the daemon judges by who Joel is in them, in
                   # lower case, whose pieces are muted until one is to him.
                   addressed =

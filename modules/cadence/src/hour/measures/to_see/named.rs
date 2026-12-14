@@ -13,8 +13,14 @@
 //! and the orchestrator's words for its work) and hands the hour's unit
 //! a file of them. A line is taken out when its work ends, and its
 //! session is counted with the others from that hour. An hour run by
-//! hand is handed no file: it names none and says so, and one that
-//! sends leaves his rule's line unjudged, as `told` says.
+//! hand is handed no file, and a file may not read: such an hour names
+//! none and says so, and one that sends leaves his rule's line
+//! unjudged, as `measures` says. An unjudged line asks nobody, so an
+//! hour told of a file says on a judged line of its own whether it
+//! read, and cadence's keeper is asked when it didn't
+//! (`landings-named-work-unread`). A line of the file that names no
+//! session's address, or whose words no card's line can hold, names
+//! nothing, which the journal says.
 //!
 //! A landing is a named session's by whom its note names, as every
 //! landing is (`landings`): the session a merger's own words say it
@@ -27,6 +33,7 @@ use std::collections::BTreeMap;
 
 use super::{ITS_CHANGES, Landing, Run, runs};
 use crate::hour::measures::{Class, Measure, count};
+use crate::hour::owing::address;
 
 /// The key of the longest run of landings by a session on named work.
 pub const KEY: &str = "landings-named-work";
@@ -38,6 +45,57 @@ pub(super) const FILE: &str = "CADENCE_NAMED_WORK";
 /// Why an hour handed no file says nothing of named work.
 pub(super) const UNTOLD: &str = "this hour was handed no named work";
 
+/// Why an hour whose file is no path, or doesn't read, says nothing of
+/// named work; the journal says the path and what went wrong.
+pub(super) const UNREAD: &str = "this hour's file of named work couldn't be read";
+
+/// The key of the line saying whether the hour read the file of named
+/// work it was told of.
+pub const FILE_UNREAD: &str = "landings-named-work-unread";
+
+/// What that line says.
+const FILE_SAYS: &str = "files of named work the hour was told of and couldn't read";
+
+/// Where that line sends its reader for why, since the path and the
+/// system's words stay off the card.
+const IN_THE_JOURNAL: &str = "the hour's journal says the path and what went wrong";
+
+/// Whether a line that `says` so is one of an hour that read no named
+/// work, handed none or one unread.
+pub(super) fn unread(says: &str) -> bool {
+    ends_unread(says, UNTOLD) || ends_unread(says, UNREAD)
+}
+
+/// Whether `says` ends in `why` as the reason its line went unread, as
+/// the hour writes it: a mesh's own reason may hold the same words in
+/// a file's name, and is no word of the named work.
+pub(super) fn ends_unread(says: &str, why: &str) -> bool {
+    says.strip_suffix(')')
+        .and_then(|said| said.strip_suffix(why))
+        .is_some_and(|said| said.ends_with(" (unread: "))
+}
+
+/// The line saying whether the hour read the file of named work it was
+/// told of: judged, at one against a target of nought while the file
+/// is `unread`, and at nought once it reads. His rule is left unjudged
+/// by such an hour and an unjudged line asks nobody, so with these two
+/// lines alone a file unread every hour left the rule off for every
+/// session with no one woken (its round, F1). This one asks cadence's
+/// keeper the hour the file stops reading. An hour told of no file
+/// makes none.
+pub(crate) fn file_read(unread: bool) -> Measure {
+    let behind = unread.then(|| IN_THE_JOURNAL.to_owned());
+    Measure {
+        key: FILE_UNREAD.to_owned(),
+        class: Class::Functional,
+        says: FILE_SAYS.to_owned(),
+        now: count(usize::from(unread)),
+        target: Some(0.0),
+        owner: crate::KEEPER.to_owned(),
+        behind: behind.into_iter().collect(),
+    }
+}
+
 /// Each session with work named for it, by its address, and the words
 /// that name the work.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -45,37 +103,54 @@ pub struct Named(BTreeMap<String, String>);
 
 impl Named {
     /// The work named in the file at `path`: a JSON object of each
-    /// session's address and the words for its work. An hour told of no
-    /// file names none. Nor does a file that can't be read, or holds
-    /// anything else, which the journal says: every session is then
-    /// counted, where a torn file would otherwise count none of them.
-    #[must_use]
-    pub fn read(path: Option<&str>) -> Self {
-        let Some(path) = path.filter(|path| !path.is_empty()) else {
-            return Self::default();
-        };
-        let read = std::fs::read_to_string(path)
+    /// session's address and the words for its work.
+    ///
+    /// # Errors
+    ///
+    /// Why none was read, for the journal: `path` is empty or was no
+    /// Unicode, or its file can't be read or holds anything else. A
+    /// file that names nothing reads, as the timer's hour's does where
+    /// the account names none. A path that was no Unicode comes turned,
+    /// the mark of what couldn't be turned in it, and is opened
+    /// nowhere: it names another file than the hour was told of, which
+    /// read as the named work if one stood there, and went to the
+    /// journal as a path nobody gave (its round, F3).
+    pub fn read(path: &str) -> Result<Self, String> {
+        if path.is_empty() {
+            return Err(format!("{FILE} is set and names no file"));
+        }
+        if path.contains(char::REPLACEMENT_CHARACTER) {
+            return Err(format!(
+                "{FILE} names a path that is no Unicode, so no file is opened"
+            ));
+        }
+        std::fs::read_to_string(path)
             .map_err(|error| error.to_string())
-            .and_then(|text| Self::said(&text));
-        read.unwrap_or_else(|why| {
-            eprintln!("cadence: the named work at {path} is unread, so none is named: {why}");
-            Self::default()
-        })
+            .and_then(|text| Self::said(&text))
+            .map_err(|why| format!("the named work at {path} is unread: {why}"))
     }
 
     /// The work `text` names, each piece's words without the blanks
-    /// round them. Words that are blank, or hold a line's end or another
-    /// mark no card's line can hold, name nothing.
+    /// round them. A line names nothing whose name is no session's
+    /// address, since the card says every name, or whose words are
+    /// blank or hold a line's end or another mark no card's line can
+    /// hold; the journal says each such line by its name.
     fn said(text: &str) -> Result<Self, String> {
         let named: BTreeMap<String, String> =
             serde_json::from_str(text).map_err(|error| error.to_string())?;
-        Ok(Self(
-            named
-                .into_iter()
-                .map(|(session, work)| (session, work.trim().to_owned()))
-                .filter(|(_, work)| !work.is_empty() && !work.chars().any(char::is_control))
-                .collect(),
-        ))
+        let kept = named.into_iter().filter_map(|(session, work)| {
+            let work = work.trim();
+            let why = if !address(&session) {
+                "its name is no session's address"
+            } else if work.is_empty() || work.chars().any(char::is_control) {
+                "its words are blank or hold a mark no line can"
+            } else {
+                return Some((session, work.to_owned()));
+            };
+            eprintln!("cadence: the named work's line {session:?} names nothing: {why}");
+            None
+        });
+        Ok(Self(kept.collect()))
     }
 
     /// `landings` by a session with work named, and the rest, each in

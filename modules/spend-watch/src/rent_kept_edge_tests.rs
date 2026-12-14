@@ -1,9 +1,10 @@
 //! What the rent reading says and writes at its edges: a clock that
 //! moves between passes, a kept sample that doesn't read, a pass let
-//! take nothing, a file cut to where its reading stopped, and hours
-//! that can't be summed.
+//! take nothing, a file cut to where its reading stopped, hours that
+//! can't be summed, and the count of lines unread with the keys a
+//! history before this one holds.
 
-use super::odd_tests::{a_line, lines, month};
+use super::odd_tests::{a_line, lines, lines_unread, month};
 use super::tests::{NOW, add, line, renting_at, round};
 use super::*;
 use crate::rent::tests::{machine, sample};
@@ -308,9 +309,50 @@ fn rent_unread_says_too_that_the_samples_were_not_taken_in() {
     );
 }
 
+// Samples that weren't taken in this pass leave the hours kept before
+// saying their rent: read, so not marked, and whole as the pass before
+// said it, every figure, hour, machine and note of it, with why the
+// samples weren't taken in as its one note more. Marked unread there,
+// a month of kept hours went unsaid the moment the samples' path
+// couldn't be read. Held by the hours' count and two figures alone,
+// twenty zeros or a sample no longer seen passed for the rent kept.
+#[test]
+fn samples_not_taken_in_leave_the_kept_hours_saying_their_rent_unmarked() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    for minutes in [40.0, 25.0, 10.0] {
+        add(&renting.samples, line(minutes, "RUNNING").as_bytes());
+    }
+    let opens = "The samples weren't taken in this pass, so nothing new is counted: ";
+    let said = |renting: &Renting| pass(&history, Some(renting), &zone, NOW).expect("rent is said");
+    let (taken, mut untaken) = (said(&renting), said(&renting_at(dir.path())));
+    let why = untaken.notes.pop().unwrap_or_default();
+    assert_eq!(
+        (
+            (taken.unread, taken.hours.len(), taken.seen.is_empty()),
+            (round(taken.month), taken.rate.map(round)),
+            (
+                why.starts_with(opens),
+                why.ends_with(" isn't a plain file.")
+            ),
+        ),
+        ((false, 20, false), (1.75, Some(3.5)), (true, true)),
+        "rent read wasn't said with its hours and figures, or rent over samples not \
+         taken in didn't say why as its last note: {why}"
+    );
+    assert_eq!(
+        untaken, taken,
+        "rent over samples not taken in wasn't, but for why, the rent the pass before \
+         said: marked unread, or a figure, an hour, a machine or a note of it lost"
+    );
+}
+
 // The end of why is cut by letters, never bytes, and marked as cut,
 // and why that fits is said whole: a path may hold letters of more
-// than one byte, which a cut by bytes would count short or split.
+// than one byte, which a cut by bytes would count short or split. Why
+// of just the most letters said is whole and unmarked, and one letter
+// more is cut by that one and marked.
 #[test]
 fn the_end_of_why_is_cut_by_letters_and_marked_only_when_cut() {
     let long = "é".repeat(WHY) + "fin";
@@ -324,6 +366,17 @@ fn the_end_of_why_is_cut_by_letters_and_marked_only_when_cut() {
         ),
         (WHY + 1, true, true, "short"),
         "why wasn't cut to its last letters and marked, or why that fits was cut: {cut}"
+    );
+    let (fits, over) = ("é".repeat(WHY), "é".repeat(WHY + 1));
+    let cut = ending(&over);
+    assert_eq!(
+        (
+            ending(&fits) == fits,
+            cut.chars().count(),
+            cut.starts_with('…')
+        ),
+        (true, WHY + 1, true),
+        "why of just the most letters was cut or marked, or one letter more wasn't: {cut}"
     );
 }
 
@@ -407,5 +460,111 @@ fn a_file_cut_to_where_its_reading_stopped_is_written_of_once() {
         (said, cut - begun, after - cut, history.meta(ANEW)),
         (vec![Ok(0), Ok(0), Ok(0)], 1, 0, Some(a_line().to_string())),
         "a file cut to where its reading stopped wasn't written of once, to its length"
+    );
+}
+
+// The count of lines that didn't read is of the file as it stands, so
+// it goes with a file emptied and with one taken away, where it stood
+// on from a file no longer there.
+#[test]
+fn the_count_of_lines_unread_goes_with_a_file_emptied_or_gone() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    let said = || {
+        let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+        rent.notes.contains(&lines_unread(1))
+    };
+    add(&renting.samples, b"not a sample\n");
+    let first = said();
+    std::fs::write(&renting.samples, "").expect("the samples are emptied");
+    let emptied = said();
+    add(&renting.samples, b"not a sample\n");
+    let again = said();
+    std::fs::remove_file(&renting.samples).expect("the samples are taken away");
+    assert_eq!(
+        (first, emptied, again, said()),
+        (true, false, true, false),
+        "the count of lines that didn't read outlived a file emptied or gone"
+    );
+}
+
+// What a history kept by a watch before this one holds is read by this
+// one under the same letters, so no key is to move: one moved begins
+// the file again and counts its spans twice, or forgets what was
+// counted. The seven are named here by their letters and never by the
+// constants. This build keeps a history over a sample and a line that
+// doesn't read, then under a clock gone back an hour, which meets the
+// last sample ahead; each key is then there by its letters. A second
+// history is seeded with them by those letters, its count of lines
+// unread made three as an earlier watch may have left it, and passes
+// over the same file grown by a sample and a line that doesn't read.
+// The count goes on to four and the one span the file gained is
+// counted once: a count seeded over no file is forgotten by the pass
+// before it is said, so only a pass over a file read so far carries it.
+#[test]
+fn a_history_kept_before_this_one_is_read_by_the_letters_of_its_keys() {
+    const KEYS: [&str; 7] = [
+        "rent_last",
+        "rent_read",
+        "rent_read_line",
+        "rent_read_line_at",
+        "rent_read_anew",
+        "rent_unread",
+        "rent_ahead_met",
+    ];
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (earlier, later, zone) = (History::memory(), History::memory(), Zone::utc());
+    add(&renting.samples, line(25.0, "RUNNING").as_bytes());
+    add(&renting.samples, b"not a sample\n");
+    for now in [NOW, NOW - 3600.0] {
+        pass(&earlier, Some(&renting), &zone, now).expect("rent is said");
+    }
+    let kept: Vec<Option<String>> = KEYS.iter().map(|key| earlier.meta(key)).collect();
+    assert!(
+        kept.iter().all(Option::is_some),
+        "a history kept over a sample, a line unread and a clock gone back doesn't hold \
+         each key by the letters a history before this one holds it by: {kept:?}"
+    );
+    for (key, value) in KEYS.iter().zip(kept.iter().flatten()) {
+        later.set_meta(key, value).expect("the key is seeded");
+    }
+    later
+        .set_meta("rent_unread", "3")
+        .expect("the count is seeded");
+    add(&renting.samples, line(10.0, "RUNNING").as_bytes());
+    add(&renting.samples, b"not a sample\n");
+    let rent = pass(&later, Some(&renting), &zone, NOW).expect("rent is said");
+    assert_eq!(
+        (rent.notes.contains(&lines_unread(4)), round(rent.month)),
+        (true, 0.875),
+        "a history seeded by its keys' letters didn't carry its count of lines unread \
+         on, or didn't count the one span the file gained once: {:?}",
+        rent.notes
+    );
+}
+
+// A count of lines unread already at the most a count holds stays
+// there at one more line that doesn't read, where adding to it
+// overflowed: a count kept is whatever a history holds, and a pass
+// that fails on it takes in no sample again.
+#[test]
+fn a_count_of_lines_unread_at_its_most_stays_there() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, lines(&[70.0]).as_bytes());
+    let first = take(&history, &renting, NOW, MOST);
+    let most = u64::MAX.to_string();
+    history
+        .set_meta(LINES_UNREAD, &most)
+        .expect("the count is kept");
+    add(&renting.samples, b"not a sample\n");
+    let second = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (first, second, history.meta(LINES_UNREAD)),
+        (Ok(0), Ok(0), Some(most)),
+        "a count of lines unread at its most didn't stay there at one more line unread"
     );
 }

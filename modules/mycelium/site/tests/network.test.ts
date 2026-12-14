@@ -145,7 +145,7 @@ for (const [size, frame] of [
   });
 }
 
-it("lands a network by its name, escaped, once the node has said its networks", () => {
+it("lands a network by its name, escaped, whether or not the node tells of it", () => {
   const address = addressed(null, TREE_NETWORK);
   assert.equal(
     address,
@@ -158,11 +158,18 @@ it("lands a network by its name, escaped, once the node has said its networks", 
   assert.equal(addressed(null, null), "", "and the bare page with neither");
   const at = landing("#network=ties.none");
   assert.ok(at);
-  const marks = new Set<string>();
-  const unsaid = { marks, now: { machines: [], builders: [], networks: null } };
-  assert.equal(told(at, unsaid), false, "it waits for the node to say its networks");
-  const said = { marks, now: { machines: [], builders: [], networks: [] } };
-  assert.equal(told(at, said), true, "and then lands, to be said to name none");
+  const unsaid = { marks: new Set<string>(), now: { machines: [], builders: [] } };
+  assert.equal(told(at, unsaid), true, "it lands at once, and the page waits on it");
+});
+
+it("says a name the node tells no network by is none, once it has said its networks", () => {
+  const { untoldWords } = network();
+  const said = [{ name: "repo.harbour", title: "harbour", cells: [], lead: null }];
+  assert.equal(untoldWords(said, "repo.wren"), "No network is named repo.wren.");
+  assert.equal(untoldWords(said, "repo.harbour"), undefined, "one it tells of stands");
+  assert.equal(untoldWords(said, null), undefined, "and none is said with none held");
+  assert.equal(untoldWords(null, "repo.wren"), undefined, "one may yet be told before then");
+  assert.equal(untoldWords(undefined, "repo.wren"), undefined, "as where a reading has none");
 });
 
 it("leads each list of the outline with the network's cells, the rest standing back", () => {

@@ -80,6 +80,9 @@ struct Watched {
     /// The band the pass last due for it reached for, when it reached: a
     /// forecast's is past the band the disk is in (`short::calm`).
     reach: Option<Band>,
+    /// Whether a pass on it ended since a step last measured it: until
+    /// the next does, what that pass's own measures found is the newer.
+    passed_since: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -394,9 +397,9 @@ pub struct Guard {
     /// walks; without one given, nothing stops a survey.
     stop: Box<dyn Fn() -> bool>,
     writers: Writers,
-    /// When the writers a freeze left behind were last looked at for one
-    /// their unit says is frozen, a minute apart, as each look asks systemd.
-    unfrozen_looked: Option<f64>,
+    /// The look at the writers a freeze left behind for one their unit
+    /// says is frozen.
+    left_behind: runaways::LeftBehind,
     /// When the guard's own scopes are next looked at for one frozen that
     /// nothing remembers, on the monotonic clock, and the wait that led
     /// there: at once, then after a failed look alone.

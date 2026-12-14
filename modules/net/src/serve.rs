@@ -17,7 +17,9 @@
 //!
 //! The record's `collected_at` isn't served: each record carries its own
 //! time where it has one, a device's and a source's `read_at` and the
-//! internet's `measured_at`.
+//! internet's `measured_at`. Nor is its `offline`, the game consoles off
+//! the network, which the file and the command line alone say: a watch
+//! sees a console put away leave as its device record goes.
 //!
 //! The uplink, who fills this machine's own upload (src/uplink), is one
 //! record more, read every few seconds and only while it's watched, since
@@ -399,6 +401,7 @@ mod tests {
             links: read_back(&house, "link"),
             internet: read_back(&house, "internet").into_iter().next(),
             concerns: Vec::new(),
+            offline: Vec::new(),
         };
         crate::room::work_out(&mut network);
         for device in &network.devices {

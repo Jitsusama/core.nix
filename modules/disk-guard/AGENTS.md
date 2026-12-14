@@ -600,7 +600,11 @@ or launchd, and [`home.nix`][2] the account's.
   beside them which kind of thing it was in a word (`way`: `short`,
   `thaw`, `mark` or `call`), which the bar says in a few words of its
   own, since the phrase is as long as a sentence and for a thaw holds
-  a name its writer chose; so
+  a name its writer chose. The two are one thing kept once, so
+  neither is ever there without the other; a thaw keeps its writer's
+  name as it is, and each that tells it quotes it its own way, the
+  journal's line escaped and a notice as it names any writer. Only a
+  pass that ended `stopped` holds one. So
   `disk-guard status` says them after how it ended, and the notice
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
@@ -609,9 +613,21 @@ or launchd, and [`home.nix`][2] the account's.
   the band a forecast aimed the pass in. That is the worse of the
   step's measure, which the status holds and a hold is judged by,
   and the worst the pass's own measures found, which the status
-  keeps with its last pass (`measured`), since the step's is from
-  before the pass and a disk can fill under one. The notice's
-  summary and urgency go by the same band. It
+  keeps with its last pass (`measured`) and the journal with the
+  pass's row, since the step's is from before the pass and a disk
+  can fill under one. A pass counts among its measures the one it
+  begins by and the one after its last batch, so a pass that takes
+  nothing still says what it found; a pass that is stopped, as one
+  that gives way is, makes no measure after its last batch, since a
+  stop waits for nothing, and says the worst of those before it. The
+  pass's stands only until a
+  step measures that disk again (`remeasured` in the status), since
+  from then it is the older and a disk that eased under a hold was
+  told for hours as the pass had found it. The notice's
+  summary and urgency go by the same band, and so does whether the
+  desktop is told of the pass at all: a reach a forecast aimed at
+  nearly full on a disk that measures filling is the launcher's to
+  show and is sent to no desktop. It
   asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
@@ -1209,12 +1225,30 @@ or launchd, and [`home.nix`][2] the account's.
   UTF-8 is read with one U+FFFD for each character cut short, as a
   name the kernel cut inside one ends, and for each byte that begins
   none, where reading it as text left its process unseen, never named
-  and never frozen. One
-  whose control group isn't text is counted and named with its group
-  unknown, and so is never frozen. A step that can't read a stat that
-  is there takes nobody for gone, since its process may write still:
-  who was seen stands, none is frozen at that step, and the guard
-  says so once until a sample reads. A freeze
+  and never frozen. Its
+  control group is read the same way, since the guard only asks a
+  group whether it starts, ends or holds plain words, so a writer in a
+  group that isn't text is frozen as any other. A step that can't list
+  who runs, or can't read a file that is there of one that does (its
+  stat or what it wrote), takes nobody for gone, since its
+  process may write still: who was seen stands, none is frozen at that
+  step, and the guard says so once, as a warning, until a sample
+  reads; the look for what a freeze left behind says its own failure
+  once, as a warning, until who runs reads again at a look or at a
+  step's sample, whatever file fails meanwhile, since with descriptors
+  short that is another at each look. A group that won't read fails no
+  sample: a process can nest its own group until the kernel refuses
+  to tell a path that long, and would so end every freeze while it
+  lived, so it is counted with no group known, which nothing
+  freezes. A process whose stat or writes are refused is another
+  account's, or one `/proc` is mounted to hide, and is left out as none
+  of this guard's to sample. Known and left: a process of the account's
+  own that makes itself undumpable refuses its files as another
+  account's does, which is routine, so failing a sample for it would
+  end every freeze: it is never named or frozen, one the guard
+  remembered is forgotten as one gone, and what it writes is
+  outside the whole another writer is judged against, so a lesser
+  writer can be judged to have written more than half. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
@@ -1786,8 +1820,9 @@ or launchd, and [`home.nix`][2] the account's.
   run once, and of every class and every thing counted apart that names
   the run, so the classes' figures can come to more than the disk's. It
   is inside what a class holds and never beside it: writing the file
-  anew gives it back, and deleting the file gives back the whole run
-  where nothing else names it. A count kept by a guard from before it
+  anew gives it back once no snapshot or copy reads the run either, and
+  deleting the file gives back the whole run where nothing else names
+  it. A count kept by a guard from before it
   read them says nothing of it, and no key, rather than none kept, and
   so does a class of swap files the account adds from the kernel's
   list where the count kept none, since no count read it. A file of
@@ -1795,7 +1830,13 @@ or launchd, and [`home.nix`][2] the account's.
   than all of it, and the tally takes them from the file only for a
   run no place reads whole, joining those that meet as it gathers
   them: a run a thousand snapshots read alike in ten thousand
-  stretches takes the megabyte or two one reader's would. The
+  stretches takes the megabyte or two one reader's would. The tally
+  asks whether to stop by what it reads, each file's name for a run
+  and each stretch read of one alike, gathered or read past, so a run
+  read in very many stretches or named by very many files keeps a
+  stop waiting no longer than one run takes. A run an item says longer
+  than a file of runs has a number for is kept as the longest there
+  is, so one damaged item costs no count. The
   figure moves no bar and no band, and nothing in the guard acts on it.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
@@ -2115,7 +2156,11 @@ or launchd, and [`home.nix`][2] the account's.
   one's, takes it as damage and reads that subvolume again. So the first
   count after a switch to a guard that reads the parts, or back from
   one, reads every subvolume once, as the count after a balance of the
-  metadata does.
+  metadata does. The line says the layout by number too, and the note
+  of what was read of a subvolume says the same number: a file of
+  another number is damage whatever its note says, and one that says
+  none is of the first, which is how the files of the guard before the
+  number are read as they stand.
   A machine holds the account to budgets, said apart from the classes
   as `account.budgets` so a class another module declares is held to
   one without being declared again: `classes` and `each` by a class's
@@ -2939,22 +2984,48 @@ or launchd, and [`home.nix`][2] the account's.
   a call holds for (`calls::LONGEST`), and past that holds nothing: a
   holder that died before taking its mark down left it for good, the one
   hold with no end. So a holder at work for longer touches its mark. Its
-  file's time is read against the clock once, as the guard finds the mark
-  or finds it touched, and its age runs on the guard's own time from
-  there, as a call's does: no setting of the clock moves it, and a mark
-  holds through a night asleep. A mark that is a link is as old as the
+  file's time is read once, as the guard finds the mark or finds it
+  touched, and it is as old as the machine was awake for since, by the
+  record of that the guard keeps in its memory (`clock::Awake`): a mark
+  laid as the lid closed is no older for the night, to the guard that
+  finds it on waking or to one started since. Time before the
+  machine's boot counts whole, off or not, since no holder lives
+  through a boot and that record counts a machine off as one asleep:
+  a mark its dead holder left a minute before two days off held four
+  hours of the boot that found it. Its age runs on the
+  guard's own time from there, as a call's does, so no setting of the
+  clock moves it. A mark that is a link is as old as the
   link and never as what it names, which something else may keep fresh,
   so a holder that links lays its link again. The log says once, by the
   mark's file and its age, that one holds nothing more, and again only
-  after it was touched to a time that holds, or gone and back. A mark
+  after it was touched to a time that holds, was gone and back, or
+  another file was put in its place. A mark that won't read holds
+  nothing while it doesn't, which the log says once as a warning with
+  why, since its holder believes it holds, and is as old as it was
+  once it reads again: only one that isn't there is forgotten. A mark
   whose time is ahead of the clock holds four hours from when the guard
-  first saw it. Four things are known and left: a guard started again
-  reads a mark's age off the clock afresh, sleep and all, and says a
-  mark too old again; a mark dated ahead of the clock holds four hours
-  again after each such start; a file moved or linked into place with an
-  old time holds nothing from its first second; and whoever can write a
+  first saw it, and its line says its age is counted from there; one
+  touched between a step's reading of the clock and its look is found
+  so too. Eight things are known and left: a guard started again
+  says a mark too old again; a mark dated ahead of the clock holds four
+  hours again after each such start; a file moved, copied or linked
+  into place with an old time holds nothing from its first second, and
+  one copied over a mark already said too old, keeping its time, isn't
+  said; a clock stepped forward between a touch and the look that finds
+  it adds the step to the mark's age, as does time before the guard's
+  record begins; a clock set back takes its step off the age of a
+  mark a guard started since is the first to find; time the machine
+  was awake with no guard running, before a sleep, is counted after
+  the sleep, so a mark touched between the two reads to a guard
+  started on waking as old as that time; another file is told from
+  the same by its inode number alone, so a mark taken down and laid
+  anew with an old time, the filesystem handing the number back, is
+  not said again; and whoever can write a
   mark's file can hold the guard's tidying short of nearly full for as
-  long as it keeps touching it, which is what a mark is for. While any
+  long as it keeps touching it, which is what a mark is for. A mark's
+  age goes by its modification time and not its change time, which
+  only the kernel sets: no case could date a file by it, and a change
+  of mode or owner would renew a mark. While any
   of them holds, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
@@ -3080,7 +3151,18 @@ or launchd, and [`home.nix`][2] the account's.
   marks in it that would close the quotation to the eye (the plain
   one, the apostrophe, and the look-alikes `closes_a_quotation`
   lists) as one apostrophe, since two apostrophes draw as the mark;
-  nothing in it is escaped, since a person reads it. In a name a bare
+  a run is one across what is drawn in no room between its marks (a
+  joiner, a variation selector, a soft hyphen) and across a space
+  narrower than a letter, since those leave them side by side. An
+  accent that sits upon a space is drawn as a mark by itself, which
+  is how Unicode spells the acute and the double acute, and one upon
+  a mark is drawn with it, so each is of the run it stands in.
+  The list holds each character Unicode says is the same as one
+  listed, or as one with a mark upon it, since a server that makes
+  its text of one form turns it into the mark after the guard let it
+  by, and the one letter it spells as an apostrophe and an n is said
+  as those two; what only a font draws alike is known and left.
+  Nothing in it is escaped, since a person reads it. In a name a bare
   address is broken, so
   the desktop's own server, which links an address begun `http://`
   or `https://`, links none; a server that links a bare host is not
@@ -3176,6 +3258,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
+| `src/daemon/holds/tests.rs` | its cases of a mark's age and of what a pass finds     |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |

@@ -219,11 +219,7 @@ describe("who is behind a session", () => {
 		const cells = await personBehind(session(), {
 			branch: [],
 			env: NODE,
-			ask: async () => ({
-				...ASKED,
-				from: "this machine",
-				typed: { cell: "CELL42", line: "b".repeat(64), at: 1, changes: [] },
-			}),
+			ask: async () => ({ cell: "CELL42", at: 1, from: "this machine" }),
 		});
 
 		expect(own).toEqual({ by: "start", from: "home" });
@@ -232,6 +228,18 @@ describe("who is behind a session", () => {
 			from: "this machine",
 			cell: "CELL42",
 		});
+	});
+
+	it("says the surface a node proved they asked from, beside whose word it is", async () => {
+		const surfaced = { ...ASKED, from: "this machine", surface: "launcher" };
+
+		expect(
+			await personBehind(session(), {
+				branch: [],
+				env: NODE,
+				ask: async () => surfaced,
+			}),
+		).toEqual({ by: "start", from: "this machine", surface: "launcher" });
 	});
 
 	it("keeps a node's yes for the process, and asks again after anything else", async () => {

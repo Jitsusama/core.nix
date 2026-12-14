@@ -9,6 +9,7 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	handsOn,
 	personBehind,
@@ -24,10 +25,6 @@ import {
 	shapedAsName,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
-import {
-	type TypedClaim,
-	typedClaimFor,
-} from "../../../lib/mesh/typed-claim.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { type Answer, answer } from "./local.ts";
 
@@ -47,37 +44,31 @@ export interface Seat {
 	/** A name for one start, when the call brings none. */
 	readonly name?: () => string;
 	/**
-	 * What the session says of the line its person typed, where the run
-	 * this call is made in follows one (lib/mesh/typed-claim.ts).
-	 */
-	readonly typed?: TypedClaim;
-	/**
 	 * The person is behind the session as it calls, by a line of
 	 * theirs or a start they asked themselves
 	 * (lib/internal/session/person-behind.ts), so each start it makes
-	 * says so. One they are behind by its starter's word says nothing.
+	 * says so. One they are behind by its starter's word says nothing,
+	 * and neither does a strict session, the kind that reads a
+	 * stranger's text, as a spawn's start says nothing for one
+	 * (extensions/quest-workflow/verbs/spawn-behind.ts).
 	 */
 	readonly behind?: true;
 }
 
 /**
  * Where `session` sits as it calls: whether it reaches its node
- * through the worker socket, what it says of its person's typed
- * line (lib/mesh/typed-claim.ts), and whether the person is behind
- * it, each read as the call is made.
+ * through the worker socket, and whether the person is behind it,
+ * each read as the call is made.
  */
 export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
 ): Promise<Seat> {
-	const typed = typedClaimFor(session);
+	const worker = workerSocket() !== undefined;
+	if (sandboxName() === STRICT) return { worker };
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	return {
-		worker: workerSocket() !== undefined,
-		...(typed === undefined ? {} : { typed }),
-		...(handsOn(behind) ? { behind: true } : {}),
-	};
+	return { worker, ...(handsOn(behind) ? { behind: true } : {}) };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */
@@ -115,7 +106,6 @@ export async function sproutFrom(
 		...(address ? { from: address } : {}),
 		...(name ? { once: name } : {}),
 		...(seat.worker ? { worker: true } : {}),
-		...(seat.typed !== undefined ? { typed: seat.typed } : {}),
 		...(seat.behind ? { behind: true } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
@@ -143,10 +133,8 @@ export async function sproutFrom(
 	}
 	// Said where a word of the person never left, or nobody knows what
 	// holds the session it started.
-	const whole = (said: Answer): Answer => {
-		const claimed = answered.unclaimed ? saying(said, UNCLAIMED) : said;
-		return answered.behindUnsaid ? saying(claimed, BEHIND_UNSAID) : claimed;
-	};
+	const whole = (said: Answer): Answer =>
+		answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
 	if ("sprouted" in answered) return whole(began(answered.sprouted, name));
 	// A worker's ask names no cell to tie to, and its seat has no launcher.
 	const said = started(
@@ -160,10 +148,6 @@ export async function sproutFrom(
 			: saying(said, fell.landed(answered.started.machine)),
 	);
 }
-
-/** What a start says whose claim of a typed line this machine's mycelium took none of. */
-const UNCLAIMED =
-	"This machine's mycelium is from before a start could say which review its person typed for, so that went unsaid: a review seat this starts waits for a line typed in its own window.";
 
 /** What a start says whose word that the person is behind its asker went nowhere. */
 const BEHIND_UNSAID =

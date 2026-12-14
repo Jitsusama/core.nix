@@ -600,11 +600,10 @@ def test_the_queue_the_processors_and_the_memory_say_what_holds_them(desktop: De
     )
     # The queue is Agents' now, found by its name, saying how many run and
     # wait, and the room the machine has below.
-    # In Agents it says how many run and wait, after Quests.
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("agents", selecting="Agents")
-    desktop.step_in("ret")
+    # Agents lists the eight parts its daemon serves and no more, so the
+    # queue is found there by typing, where it says how many run and wait.
+    desktop.in_agents()
+    desktop.type_in("queue", selecting="Queue")
     desktop.launcher_until(
         lambda shown: (
             shown["held"] == ["agents"]

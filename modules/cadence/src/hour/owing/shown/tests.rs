@@ -8,6 +8,7 @@ use crate::findings::shown::{LIVE_WITHIN, Shown};
 
 mod falls;
 mod hearing;
+mod named;
 mod sweep;
 mod switch;
 

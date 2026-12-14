@@ -595,6 +595,21 @@ run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+As it marks the hold the node writes that hold's `<id>.steers` too
+(see A Held Session), which the session can't write either, so its
+holder wakes it as a steer lands, one a link carried as one asked of
+this node. It names the steer inbox of each address the presence
+the node named that hold's wake to is judged by, of those it lists,
+each of letters and digits and sixty-four at most, and the steers
+the harness names where it writes the file itself: an `act` of
+`close`, `carry`, `ordered-carry`, `move`, `fill`, `answer` or
+`resume`, words with no act, and a resume with words. Where no
+session presents in that hold, or it lists no such address, a file
+left there is taken away. One that can't be written or taken
+away is said in the node's log and refuses nothing. A node from
+before this word (14 December 2026) writes none: a steer a link
+carries to a session parked on its machine wakes nothing and is
+read at the session's next start.
 `{"StoodOwn": {}}` marks the hold its asker runs in as one whose run
 began with no tree, found as `EndOwn` finds it and naming none: the
 node writes `<id>.stood` (see A Held Session), empty, over nothing,
@@ -636,11 +651,19 @@ know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
 kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
-<milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
-and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. It is there
-to tell a seed by, so it is left out of a start whose line keeps
-no hash of one. Where that
+<milliseconds>, "words": "<hash>", "surface": "<word>", "from":
+"<machine>"}`: `by`, `at` and `words` as that node said them, `at`
+by its own clock, `surface` only where that node proved which of
+the person's surfaces asked (a start's `asked`, The Socket), and
+`from` the machine that said so, the one that made this one. It is
+there to tell a seed by, so it is left out of a start whose line
+keeps no hash of one. Of the person's sprout this node counted
+itself and proved the surface of, the answer says `asked` too, with
+that `surface` and no `from`, since no other machine said so. Of
+every other start this node counted it says none: who asked alone
+is the book's word for the person, above, and too little to tell a
+session by; such a session reads `asked_of` where its line keeps
+how the asking hold stood, below. Where that
 line keeps how the hold its start was asked from stood (a start's
 `asked`, The Socket), the answer says that apart, as
 `"asked_of": {"address": "<address>", "at": <milliseconds>,
@@ -662,9 +685,10 @@ person. `typed` is never answered without `asked_of`. Beside them
 it says `"behind": true`, a key of its own, where the asking session
 said the person is behind it, as the line keeps it: that session's
 word alone too, which proves nothing of a person, left out where it
-said nothing, and never answered without `asked_of`. Of a sprout
-this node counted itself the answer says `asked_of` and no `asked`,
-which stays its maker's word alone. Each is the
+said nothing, and never answered without `asked_of`. Of a cell's
+sprout this node counted itself the answer says `asked_of` and no
+`asked`, which it says of a start it counted only with a surface
+it proved, above. Each is the
 hold's first start's, and the node says it only until the hold may
 have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
@@ -959,7 +983,10 @@ either, nor does one for a quest whose folder its last look left out.
 Only what that machine could answer is asked for: a quest by an id
 shaped as one (`QEST-`, a date and six letters or digits), and a
 document as `README.md`, `JOURNEY.md` or a plainly named `.md` file in a
-folder of documents; any other name is refused here. It is the index
+folder of documents, or a quest's attachments as `attachments` or a
+name their list could give
+([A Quest's Attachments](hyphae.md#a-quests-attachments)); any other
+name is refused here. It is the index
 that is looked in, so a quest the store holds and the index doesn't yet
 is asked of that machine too, and the store's own answer for a document
 of one, above, is a worker machine's only for a folder named as no

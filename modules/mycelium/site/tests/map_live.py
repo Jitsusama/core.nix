@@ -366,6 +366,22 @@ def tieless_served(tmp_path: Path) -> Iterator[Served]:
     yield from serve_realm(tmp_path, kinds)
 
 
+@pytest.fixture
+def networkless(tmp_path: Path) -> Iterator[StandIn]:
+    """Stand in for a node that tells no networks: node.json's realm without them."""
+    kinds: Kinds = json.loads((HERE / "node.json").read_text())["kinds"]
+    del kinds["network"]
+    stand_in = StandIn(tmp_path / "node.sock", "node", kinds).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def networkless_served(tmp_path: Path, networkless: StandIn) -> Iterator[Served]:
+    """Serve the map beside the node that tells no networks."""
+    yield from serve(tmp_path, networkless)
+
+
 def home(served: Served, at: str = "") -> str:
     """Give the map's address on the server `served`, with what `at` adds to it."""
     root, _ = served
@@ -492,6 +508,27 @@ def closer(page: Page, times: str | None) -> None:
     # The map says its view as a turn is heard and draws it in the next frame (gestures.ts):
     # what a case reads after this is that frame's, never the one before.
     page.evaluate("() => new Promise(requestAnimationFrame)")
+
+
+# Every line the page's feeds send it, kept from before its own script runs, so a case can
+# wait on what the page was told where the page itself says nothing of it.
+FED = """globalThis.fed = [];
+globalThis.WebSocket = class extends WebSocket {
+  constructor(...asked) {
+    super(...asked);
+    this.addEventListener("message", (event) => globalThis.fed.push(String(event.data)));
+  }
+};"""
+
+
+def is_told(page: Page, words: str) -> None:
+    """Wait until one of the page's feeds has sent it a line holding `words`, and it read it."""
+    page.wait_for_function(
+        "(words) => globalThis.fed.some((line) => line.includes(words))",
+        arg=words,
+        timeout=SOON_MS,
+    )
+    page.evaluate("() => new Promise((done) => setTimeout(done, 0))")
 
 
 def stands(page: Page, state: str, timeout: int = SOON_MS) -> None:

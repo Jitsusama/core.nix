@@ -1,6 +1,7 @@
 //! The Home Network's rows in the launcher, made ready here so the shell
 //! only draws them: the internet first, then each node with the devices
-//! on it under it, then the profiles. Each is worded from the launcher's
+//! on it under it and the game consoles last on it that are away, then
+//! the profiles. Each is worded from the launcher's
 //! vocabulary (words.rs reads it) as the shell hands it over, so eero
 //! says no word of its own, and each is the ready-row form every daemon
 //! serves (QEST-20261023-Y2YBTS attachments/speed/ready-rows.md), sent
@@ -17,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::called;
 use crate::drawers;
-use crate::model::{BackhaulKind, CloudState, Device, HomeNetwork, Node, Profile};
+use crate::model::{BackhaulKind, CloudState, Device, DeviceOff, HomeNetwork, Node, Profile};
 use crate::net;
 use crate::net::told;
 use crate::time::to_unix;
@@ -70,8 +71,24 @@ const MARKS: &[(&str, &str)] = &[
     ("desktop_computer", "computer"),
     ("audio", "speaker"),
     ("speaker", "speaker"),
-    ("game_console", "gamepad"),
+    (GAME_CONSOLE, "gamepad"),
 ];
+
+/// eero's word for a game console's kind.
+const GAME_CONSOLE: &str = "game_console";
+
+/// The name a Steam Deck gives itself, before any suffix it's given,
+/// which marks it a game console where an eero not knowing the Deck
+/// calls it generic.
+const STEAM_DECK: &str = "steamdeck";
+
+/// Whether a device is a game console, by eero's kind or its own name.
+fn a_game_console(kind: Option<&str>, hostname: Option<&str>) -> bool {
+    kind == Some(GAME_CONSOLE)
+        || hostname
+            .and_then(|name| name.get(..STEAM_DECK.len()))
+            .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_DECK))
+}
 
 /// The bands eero names a backhaul's radio by, each said as the node's
 /// own radios name it: 5.8 GHz is the upper 5 GHz radio, 5.2 GHz the
@@ -124,7 +141,11 @@ pub fn rows(
             ));
             rows.extend(page.map(|page| on_the_map(device, page, words)));
         }
+        if let Some(node) = node {
+            rows.extend(away(model, Some(node), words));
+        }
     }
+    rows.extend(away(model, None, words));
     for profile in &model.profiles {
         rows.push(profile_row(model, profile, words));
     }
@@ -550,9 +571,14 @@ fn device_row(
         .and_then(|profile| profile.name.clone())
         .unwrap_or_default();
     let kind = device.kind.as_deref().unwrap_or("");
+    let marked = if a_game_console(device.kind.as_deref(), device.hostname.as_deref()) {
+        GAME_CONSOLE
+    } else {
+        kind
+    };
     let glyph = told.map_or_else(
         || {
-            MARKS.iter().find(|(named, _)| *named == kind).map_or(
+            MARKS.iter().find(|(named, _)| *named == marked).map_or(
                 if device.ethernet { "wired" } else { "wireless" },
                 |(_, mark)| mark,
             )
@@ -602,6 +628,66 @@ fn device_row(
         "drawer": drawers::device_key(&device.mac),
         "side": side,
         "note": note,
+        "keywords": keywords,
+        "held": {"mac": device.mac, "node": device.node},
+    })
+}
+
+/// The game consoles away that were last on `node`, or on no node eero
+/// lists where it's none, the last on first, as eero lists them. A
+/// device listed both on and off between two of eero's reads is on.
+fn away(model: &HomeNetwork, node: Option<&Node>, words: &Words) -> Vec<Value> {
+    let on = |device: &DeviceOff, one: &Node| device.node.as_deref() == Some(one.id.as_str());
+    model
+        .devices_off
+        .iter()
+        .filter(|device| a_game_console(device.kind.as_deref(), device.hostname.as_deref()))
+        .filter(|device| !model.devices.iter().any(|now| now.mac == device.mac))
+        .filter(|device| match node {
+            Some(node) => on(device, node),
+            None => !model.nodes.iter().any(|listed| on(device, listed)),
+        })
+        .map(|device| away_row(device, words))
+        .collect()
+}
+
+/// A game console's row while it's off the network: away at its side,
+/// and after its name when it was last on and its model, so one put away
+/// reads as away rather than gone. It opens no drawer and no map, since
+/// eero says no more of it than this. No other device gone out is a row,
+/// since a phone's coming and going is no news.
+fn away_row(device: &DeviceOff, words: &Words) -> Value {
+    let last_on = device
+        .last_active
+        .as_deref()
+        .and_then(to_unix)
+        .map(|seconds| {
+            time::said(
+                seconds * 1000,
+                Form::Came,
+                words.say("eero:device", "lastOn"),
+            )
+        });
+    let keywords: Vec<&str> = [
+        Some(device.mac.as_str()),
+        device.hostname.as_deref(),
+        Some("game console"),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|word| !word.is_empty())
+    .collect();
+    json!({
+        "key": key(&format!("device:{}", device.mac)),
+        "thing": format!("eero:device:{}", device.mac), "place": PLACE, "kind": "device",
+        "name": called::off(device, words.say("eero:device", "made")), "glyph": "gamepad",
+        "hue": "machine", "depth": 1,
+        "side": items([item(words.say("eero:device", "away"))]),
+        "note": items(
+            last_on
+                .into_iter()
+                .chain([item(device.model.clone().unwrap_or_default())]),
+        ),
         "keywords": keywords,
         "held": {"mac": device.mac, "node": device.node},
     })

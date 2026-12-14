@@ -132,6 +132,35 @@ QtObject {
         check("marked ten minutes off", Calendar.marked(standup, at(26, 15, 20)), true);
         check("marked once on", Calendar.marked(standup, at(26, 15, 32)), true);
         check("nothing is marked", Calendar.marked(null, now), false);
+        // Its letter, where no card says its reminders: from one come
+        // within the hour, never for a day.
+        const half = meeting("half", at(26, 15, 30), at(26, 15, 45), { reminders: [30] });
+        check("its letter lies from a reminder within the hour, as its mark, and not a day ahead",
+            [[half, at(26, 14, 59)], [half, at(26, 15, 0)], [standup, at(26, 15, 19)],
+                [standup, at(26, 15, 20)], [early, at(26, 9, 0)], [early, at(27, 8, 1)],
+                [early, at(27, 8, 50)], [null, now]]
+                .map(([one, time]) => Calendar.lettered(one, time)),
+            [false, true, false, true, false, false, true, false]);
+        // The hour is counted from the reminder, to the minute, and with
+        // cards drawn only its mark lays it.
+        const hour = meeting("hour", at(26, 15, 30), at(26, 15, 45), { reminders: [60] });
+        const over = meeting("over", at(26, 15, 30), at(26, 15, 45), { reminders: [61] });
+        check("the hour is from its reminder, and a card's machine lays it only as its mark",
+            [Calendar.lettered(hour, at(26, 14, 30)), Calendar.lettered(over, at(26, 14, 31)),
+                Calendar.lies(half, at(26, 15, 0), false), Calendar.lies(half, at(26, 15, 0), true),
+                Calendar.lies(half, at(26, 15, 20), true)],
+            [true, false, true, false, true]);
+        // The puppy comes from its start where no card says it, for one
+        // he made or answered, never for an invitation left unanswered.
+        const invited = meeting("invited", at(26, 15, 30), at(26, 15, 45),
+            { answer: "waiting" });
+        const own = meeting("own", at(26, 15, 30), at(26, 15, 45), { answer: null });
+        check("the people in it wait on him from its start, where he said he'd come",
+            [[standup, at(26, 15, 29), false], [standup, at(26, 15, 30), false],
+                [standup, at(26, 15, 30), true], [invited, at(26, 15, 30), false],
+                [own, at(26, 15, 31), false], [null, now, false]]
+                .map(([one, time, cards]) => Calendar.awaited(one, time, cards)),
+            [false, true, false, false, true, false]);
 
         // What its notice tells: [at, told]
         const tells = [

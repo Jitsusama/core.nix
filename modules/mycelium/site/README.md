@@ -29,6 +29,7 @@ that day, in the look he took for Code (the web-design skill's
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
 | `follow.ts`    | the view that follows the keys, and what a glide owes them  |
+| `seeing.ts`    | the view the map is seen in: hands, glide, follow, as drawn |
 | `held.ts`      | what holds a cell: the keys once they take one, the pointer |
 | `network.ts`   | the one network the map is opened on: its record, its cells |
 | `keymap.ts`    | which key does what, on the map and in the outline          |
@@ -306,10 +307,21 @@ that network's (`network.ts`):
   and each group, and every other cell stands back, its words in the
   quiet role and its mark at 45%, as what isn't on the way to an opened
   row does; Escape there, with nothing open, lets it go.
-- **A name no network bears is said so**, in the foot, "No network is
-  named repo.wren.", over the whole web. The networks are watched apart
-  from the cells, so an address followed as the page loads waits for
-  them, and a node that refuses them tells of none.
+- **A name no network bears is waited on**, the web whole and the
+  address kept, whether the node hasn't said its networks yet, tells
+  none by the name, or told of one and stopped. Once it has said its
+  networks the foot says "No network is named repo.wren." for as long
+  as the wait stands. A network told then is held: fitted, the keys on
+  its lead, the first time, and as it stood where it was held before,
+  the view and the keys where he left them. His first act, a key, a
+  press or a turn of the wheel, ends the wait and the address goes
+  bare, since word that came later would aim again a view his hands
+  have moved; a key held with Ctrl, Alt or the command key is the
+  browser's, and so is a function key, so loading the page again
+  either way keeps the name. The networks are
+  watched apart from the cells, and the wait stands through a watch
+  that breaks before its first answer too, since the page can't tell a
+  node that refuses its networks from one slow to say them.
 
 The node's feed passes four fields of a network's record, its `name`,
 `title`, `cells` and `lead`, which are all `network.ts` reads of one
@@ -321,9 +333,10 @@ The map goes closer as every map does. The wheel goes closer about the
 pointer, and a trackpad's pinch, which a browser tells as a wheel with
 Control held; two fingers on a touch screen pinch about their middle; a
 drag moves the web; a double press on open ground goes a step closer
-there. Plus, and the same key unshifted, goes a step of one and a half
-times closer about the mark the keys are on, or the ground's middle where
-that mark is out of sight; 0 shows the whole web; and minus, once nothing
+there, where neither press let go of a network. Plus, and the
+same key unshifted, goes a step of one and a half times closer about the
+mark the keys are on, or the ground's middle where that mark is out of
+sight; 0 shows the whole web; and minus, once nothing
 is open and no name is being found, steps back out a step at a press,
 going up to the sites' home only by a press of its own from the whole web.
 A step by key is to the next of the view's stops (`scale.ts`): one and a

@@ -15,10 +15,13 @@ import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
 import "launcher/ForYouAsks.js" as ForYouAsks
+import "launcher/ForYouCells.js" as ForYouCells
 import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
 
 Singleton {
+    id: forYou
+
     // What the agents left Joel to look at that waits, and what the
     // launcher's other sources give him to do, as Now last took them.
     property var looks: []
@@ -120,6 +123,38 @@ Singleton {
             .map(one => Object.assign({}, one, { seconds: Sessions.besideNotReached(session,
                 through.find(each => each.known === one.known) ?? one) }));
     }
+    // Whether a notice names no session here nor one to reopen
+    // (ForYouCells.js's lone), which Holding.js and Lately.js ask only of
+    // a critical notice of pi's, unread, that never had a card: the
+    // sessions are read only then, so what reads this moves with them
+    // only while one such is kept. One naming a cell isn't lone until the
+    // node's sessions were heard once (Sessions.heard), since a session
+    // not yet heard would read as one gone, and its notice would lie as a
+    // letter and be listed in Desktop only until they came. A node that
+    // hasn't answered a minute on isn't waited for longer: its sessions'
+    // notices are then nobody's to list, and one that's critical would
+    // reach him nowhere for as long as it stayed down.
+    function lone(notice) {
+        return forYou.alone(notice);
+    }
+    // Whether that minute has passed with the node unheard, said once in
+    // the journal, since its sessions' critical notices are listed as of
+    // sessions gone from then until it answers.
+    property bool lapsed: false
+    Timer {
+        interval: 60000
+        running: !Sessions.heard
+        onTriggered: {
+            forYou.lapsed = true;
+            console.warn("for you: the node's sessions weren't heard a minute on, so a critical"
+                + " notice of pi's is listed as of a session gone until they are");
+        }
+    }
+    // Made as the sessions change and asked of each notice, so the
+    // sessions are indexed once for them all (ForYouCells.js's raisedBy).
+    readonly property var alone: ForYouCells.lone(
+        [].concat(Sessions.running ?? [], Sessions.parked ?? []), Sessions.toReopen,
+        Sessions.heard || forYou.lapsed)
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).
@@ -133,6 +168,7 @@ Singleton {
             toReopen: Sessions.toReopen,
             notices: Notices.history,
             joined: joined,
+            lone: lone,
             // The notices with a card up, those still open and not resting.
             onScreen: Object.keys(Notices.live).filter(id => !(id in Notices.resting))
         });

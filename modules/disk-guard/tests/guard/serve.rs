@@ -6,6 +6,7 @@
 //! `Fake` desk and the guards built to step against it.
 
 use crate::procs::{link, stat, text};
+use disk_guard::band::Space;
 use disk_guard::config::Config;
 use disk_guard::daemon::{Guard, Places, Senses};
 use disk_guard::moments::{Power, Pressure};
@@ -14,6 +15,8 @@ use disk_guard::serve::{Desk, Unheard, answering, held_up, hold, senses, steps, 
 use disk_guard::socket::{Reply, Request, ask};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 #[test]
@@ -640,6 +643,62 @@ fn a_step_that_fails_is_told_of_and_the_loop_goes_on() {
     // Each failed step, then the stop.
     assert_eq!(said.lines().count(), 3, "{said}");
     assert!(said.ends_with(STOPPING), "{said}");
+}
+
+// A step measures its disks before anything of it that can fail, so
+// one that fails has moved the guard all the same. Told by the status
+// as each step began, a disk a failed step measured with room again
+// kept its notice of being full: the step after found nothing moved.
+#[test]
+fn a_notice_goes_though_the_step_that_measured_room_again_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut guard = guard_at(dir.path(), "50%");
+    let free = Arc::new(AtomicU64::new(10));
+    let read = Arc::clone(&free);
+    guard.measure_with(Arc::new(move |_| {
+        Ok(Space {
+            total: 100 << 20,
+            free: read.load(Ordering::Relaxed) << 20,
+            btrfs: None,
+        })
+    }));
+    let status = dir.path().join("status.json");
+    let mut desk = Fake::default();
+    let (mut waits, mut err) = (0, Vec::new());
+    steps(
+        &mut guard,
+        Duration::from_secs(5),
+        |_| {
+            waits += 1;
+            match waits {
+                // The second step measures room, and its status file's
+                // place is a directory by then.
+                1 => {
+                    free.store(90, Ordering::Relaxed);
+                    fs::remove_file(&status).unwrap();
+                    fs::create_dir_all(status.join("x")).unwrap();
+                }
+                2 => fs::remove_dir_all(&status).unwrap(),
+                _ => {}
+            }
+            waits == 3
+        },
+        &mut desk,
+        &mut err,
+    );
+    let said = String::from_utf8(err).unwrap();
+    assert_eq!(
+        said.lines().count(),
+        2,
+        "other than one failed step and the stop: {said}"
+    );
+    assert!(
+        matches!(desk.told.as_slice(), [Change::Show(full), Change::Withdraw]
+            if full.summary.ends_with("critically full")),
+        "a disk told as critically full wasn't taken back once a step that failed had \
+         measured it with room: {:?}",
+        desk.told
+    );
 }
 
 #[test]

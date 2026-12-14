@@ -9,15 +9,21 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; a review a session approved for him
+  together as the launcher's vocabulary says them; a post a session made in his name is
+  listed as one for all it posted on a change, as it was said last, never waits in To Try
+  and opens the change where that names a page; a review a session approved for him
   is listed with the one ask that takes it back, never waits in To Try, is taken back by
   an answer steered to the session that approved and found by its landing alone, says why
   where that can't be sent, reads taken back once any saying of it says so, serves no
   word of its session's or of why no ask can be sent, opens the change it approved where
   that names a page, draws only facts the vocabulary names; new work asked of the node says
-  the surface the shell is, a node that couldn't read that line asked once more without the
-  word, inside the one wait, and told of in the journal once where it then reads it, and a
-  silence or any other answer asked once; what a session is for, the purpose of
+  the surface proved of what asked, the shell or a portal in a terminal window of the
+  person's own, and nothing the ask says of one, a node that couldn't read that line asked
+  once more without the word, inside the one wait, and told of in the journal once where
+  it then reads it, and a silence or any other answer asked once; the node's refusal is
+  passed whole beside its words, and an ask that reached no node says by its code whether
+  what asked was neither surface, the machine runs no node or the ask named another
+  realm; what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -80,8 +86,8 @@
   starts isn't, and a search asked on the socket is answered from the loop's realm with
   each found cell's row, by its name before what names it before what it works on, its
   late answer dropped once its asker gave up, waking the loop as nobody's doing and
-  answered as the loop weighs what it heard, ahead of the making it owes, at five
-  thousand cells in under half of one making of the rows; and the top
+  answered as the loop weighs what it heard, ahead of the making it owes, and at five
+  thousand cells costing under half of one making of the rows; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
   nothing reads yet, which say so and keep their rows, a part's drawer served only
@@ -95,7 +101,8 @@
   those it started listed likewise under a heading of their own, the most urgent first,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
-  which its row says first until he has; only a cell that listens in reach is
+  which its row says first until he has, what it last chose peeked at from its
+  plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
@@ -120,7 +127,10 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, this machine first with the idle and those out of reach folded, nine checks
+  them, a repository's network naming its repository by the key its cells' trees
+  say where they name one the mesh spells as the network is named and none where
+  two are spelled alike, this machine first with the idle and those out of reach
+  folded and each machine saying how many cells it holds as a number, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own

@@ -235,7 +235,7 @@ fn a_count_under_way_stands_down_for_a_writers_hold_and_begins_again_after() {
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     assert_eq!(walks(&home, "account"), [0u8; 0], "it reads on");
     heard_only(&heard, &[]);
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let walk = &walks(&home, "account")[0];
     assert_eq!(walk["cut_short"], true, "journalled as cut short: {walk}");
@@ -402,7 +402,7 @@ fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk(
     config.account.classes.clear();
     assert!(!begun(&again, config, &CALM), "no class is declared");
     let mark = again.root.join("hold");
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     let mut config = declaring(&again);
     config.writer_holds = vec![mark.clone()];
     assert!(!begun(&again, config, &CALM), "a writers' hold stands");

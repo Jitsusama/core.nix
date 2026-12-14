@@ -228,7 +228,9 @@ feed speaks.
   lines that didn't read: one that's no sample, one stamped over five
   minutes ahead of the clock, and one longer than the eight megabytes
   a pass takes, each passed over and counted as the file stands, so
-  the count goes with a file emptied or gone. Only a plain file is
+  the count goes with a file emptied or gone. The history keeps that
+  count under the key `rent_unread`: a count of lines, and no mark of
+  rent unread. Only a plain file is
   read: the path is opened without waiting and what was opened is
   asked what it is, since a pipe there would wait for its writer and
   stop the watch; a terminal there isn't made the watch's own. The five
@@ -272,14 +274,45 @@ feed speaks.
   left out where rent is read: with it every figure is nothing known,
   `hours` is empty, no sample is seen and `notes` says why, where
   rent before a first sample has the same empty `seen` and null `rate`
-  over zeros that are counted. No `rent` at all is an account that
-  rents nothing, with three exceptions a reader holds itself: a watch
-  built before this mark writes none on hold, so the held row is rent
-  unread too; a pass that fails before it sums leaves the last `rent`
-  standing; and `show collection` says none. Rent
-  joins no budget, cap, forecast or
-  finding. The agents daemon reads `rent` from the collection for a
-  machine's page. `src/rent.rs` prices a span,
+  over zeros that are counted. A reader must take empty `hours` as
+  rent unread too, whatever the mark says: rent that is read always
+  says twenty hours, and a watch built after unread rent was first
+  written and before the mark writes unread rent without the mark.
+  The one reader in this repository, the agents daemon's, reads the
+  machines alone and so holds neither; the rent places' reader, in no
+  tree here yet, is the one that must. No `rent` at all is an account
+  that rents nothing, with four exceptions a reader holds itself: a
+  watch built before unread rent was written at all writes none on
+  hold, so the held row is rent unread too; that build writes none
+  either on a pass whose hours can't be summed, which no row tells
+  and only its journal says; until a pass or a hold's
+  turn of this run has written, the last run's `rent` or lack of it
+  stands, as it does after a pass that fails before it sums; and
+  `show collection` says none. A reader's first handle on rent gone
+  stale is the status's heartbeat, which goes on for eleven minutes
+  past the last pass that worked. Those are minutes awake, counted by
+  a clock that stands still while the machine sleeps, where the
+  heartbeat is stamped by the wall clock; and a reader adds its own
+  allowance of silence, the shell's being two minutes. So rent may
+  stand longer than eleven minutes unrenewed under a heartbeat that
+  reads current. The second handle is `rent.seen`, the stamp of the
+  last sample taken in, read against the reader's own clock: it stops
+  moving when the watch stops passing and when the samples stop
+  coming. A stamp up to five minutes ahead of the reader's clock is
+  current, that being the watch's own allowance for a clock, and one
+  over an hour old is stale. Past that hour a watch still passing says
+  no `rate` for the account, yet goes on saying each machine's own
+  `rate` as that last sample had it, so for a machine's rate the stamp
+  is the only handle. An empty `seen` is no handle at all: rent that
+  can't be dated, never rent that is fresh. It is empty in three
+  states, which the notes tell apart: before a first sample; under
+  rent unread; and while the last sample kept is ahead of the clock,
+  where `today`, `month` and the twenty `hours` still say the hours
+  kept, under a heartbeat that reads current, and `rate` is null.
+  Rent joins no budget, cap, forecast or finding. The agents
+  daemon reads `rent` from the collection for a machine's page, and
+  reads neither handle, so that page goes on saying the last rate.
+  `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is

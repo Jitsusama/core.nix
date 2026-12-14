@@ -21,7 +21,6 @@ import pytest
 from desktop_session import (
     LAUNCHER_OPEN,
     STARTING,
-    lighthouse_listed,
     margin_spares,
     repeating,
     retry,
@@ -836,27 +835,22 @@ def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_
     ), sizes
     assert not (keys := [e for e in entries if "keyboard:key:" in e["id"]]), keys
     # A collection's own rows are listed, as a step into it shows them:
-    # Agents' tree, a closed orchestrator inside the Closed row at its end,
-    # as the agents daemon serves the top level. Waited for by its place,
-    # since a program's name holds the word too.
-    lighthouse_listed(desktop)
-    closed_in = "Agents \u203a Closed"
+    # Agents' parts, as the agents daemon serves its top, each a place. A
+    # session is no row of that top, so none is listed: it's found by
+    # typing in Agents. Waited for, since they come once its daemon answers.
+    parts = ["Cells", "Networks", "Machines", "Footprint", "Health"]
     retry(
-        lambda _: any(e["words"] == "Lighthouse" and e["in"] == closed_in for e in listed()),
+        lambda _: all(
+            any(e["words"] == part and e["in"] == "Agents" for e in listed()) for part in parts
+        ),
         timeout=dt.timedelta(seconds=10),
     )
-    # Run, it does what its Return does, going to its window or opening it
-    # again where it's closed (#1069), so the launcher doesn't open on it.
-    lighthouse = one(listed(), "Lighthouse", closed_in)
-    assert lighthouse["kind"] == "action", lighthouse
-    # How the reopening came out is told at the next opening until a key, so it settles here,
-    # where this subtest's own openings and their keys spend it. Left to land late, it was told
-    # as Home opened and stood over the foot it reads before any key (twice on 2026-11-18).
-    # Either way will do: the reopening itself is the sessions test's. It's held 30 s for the
-    # session to start (Sessions.startsWithin), so the wait is longer.
-    with settled(desktop, "orchestrator:TESTQA", dt.timedelta(seconds=60)):
-        assert (outcome := ran(lighthouse))["done"], outcome
-        machine.fail(closed)
+    # Run, one opens there, as any place does, on what the daemon serves of it.
+    cells = one(listed(), "Cells", "Agents")
+    assert cells["kind"] == "place", cells
+    assert ran(cells) == {"done": True, "said": "opened Agents \u203a Cells"}
+    desktop.launcher_until(lambda shown: shown["open"] and shown["held"] == ["agents", "Cells"])
+    desktop.close_launcher()
     # A place opens there.
     assert ran(one(entries, "Power", "Machine")) == {
         "done": True,

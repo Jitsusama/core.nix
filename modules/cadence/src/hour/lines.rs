@@ -464,6 +464,32 @@ mod tests {
         );
     }
 
+    /// His rule's line in an hour that sends and read no named work is
+    /// left unjudged over a count that was read, of sessions named and
+    /// not alike: a figure beside it read as a session to steer. It says
+    /// why in words alone, and names no run, as no line within its
+    /// target does.
+    #[test]
+    fn his_rule_left_unjudged_for_no_named_work_shows_words_and_no_figure() {
+        let run = "3 in a row by WRITER1: a#3, a#2, a#1";
+        for why in [
+            "this hour was handed no named work",
+            "this hour's file of named work couldn't be read",
+        ] {
+            let mut ruled = measure(Class::Ship, 3.0, &[run]);
+            ruled.key = to_see::KEY.to_owned();
+            ruled.says = "landings in a row that gave him nothing".to_owned();
+            let ruled = crate::hour::measures::unread(ruled, why);
+            assert_eq!(
+                shown_lines(Class::Ship, &[&ruled]),
+                [format!(
+                    "· landings in a row that gave him nothing (unread: {why})"
+                )],
+                "his rule, left unjudged for no named work, showed its count as one judged"
+            );
+        }
+    }
+
     #[test]
     fn the_heavy_runs_left_out_or_unjudged_are_named_though_none_is_counted() {
         let excused = "AAAAAA had 1 left out as sent elsewhere";

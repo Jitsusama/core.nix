@@ -60,7 +60,7 @@ fn devices() -> Help {
         .exit(Exit::NotFound, "no device goes by that name or address")
         .exit(
             Exit::Unavailable,
-            "there's no record of the home network yet",
+            "there's no record of the home network yet, or the device is off it",
         )
         .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
         .subcommand(press())
@@ -97,13 +97,16 @@ fn pair() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,
-        "the code isn't its own, it's paired elsewhere, or it takes no more tries",
+        "the code isn't its own, it's paired or out of tries, or its advert won't say",
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer as a HomeKit accessory, or there's no record yet",
+        "it didn't answer as a HomeKit accessory, it's off the network, or there's no record yet",
     )
-    .exit(Exit::TryAgain, "it broke off, or put the ask off")
+    .exit(
+        Exit::TryAgain,
+        "it broke off, put the ask off, or its advert came short",
+    )
     .exit(Exit::Failed, "the pairing couldn't be kept")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
@@ -134,7 +137,7 @@ fn forget() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it can't be reached, so its pairing is kept, or there's no record yet",
+        "it can't be reached (its pairing is kept), it's off the network, or there's no record yet",
     )
     .exit(
         Exit::TryAgain,
@@ -185,7 +188,7 @@ fn thermostat() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer, or there's no record yet",
+        "it didn't answer, it's off the network, or there's no record yet",
     )
     .exit(Exit::TryAgain, "it broke off, or put the ask off")
     .exit(Exit::Failed, "the pairing couldn't be opened")

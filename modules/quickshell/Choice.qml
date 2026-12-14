@@ -23,8 +23,12 @@
 // hue is kept, and a figure marked wears its mark, so a row says how it
 // stands by its mark as a budget's do. A row with a
 // graph draws it between its words and what it is, in one column down the
-// list, its name giving way to it first.
+// list, a side of items giving way to it first and its name after.
 // Not Row, which is QtQuick's own and would silently win.
+//
+// Long because a row is one line laid whole: its name, its words, its graph
+// and what it says at its right each give way to the others, so each one's
+// room is a binding that reads the rest's, and apart they'd be handed them.
 pragma ComponentBehavior: Bound
 import QtQuick
 import "Measures.js" as Measures
@@ -208,9 +212,15 @@ Rectangle {
     // name is cut holds still as what it says there changes.
     property int sides: 0
     readonly property bool graphed: graph !== null && graph !== undefined
+    // Whether its graph is drawn. Beside a side of items it gives way
+    // once the side has, by keep, down to its last, and the name still
+    // has no room whole: a name loses no letter to a graph (B3QV1X,
+    // 2026-12-14, of a machine named in 34 letters whose row drew a
+    // graph, "3 cells" and no name).
+    readonly property bool graphShown: graphed && (!atRight.fitted || atRight.graphStays)
     // Where the name and its detail have to stop: the graph, or else what
     // the row is.
-    readonly property real ends: graphed ? drawing.x : atRight.x
+    readonly property real ends: graphShown ? drawing.x : atRight.x
 
     signal clicked
 
@@ -427,7 +437,7 @@ Rectangle {
         : nameBox.x + nameBox.width + Theme.space.rung.apart
     readonly property string noteApart: countText.visible ? " \u00b7 " : ""
     readonly property real noteEnd: sayText.visible ? sayText.x - Theme.space.rung.groups
-        : graphed ? drawing.x - Theme.space.rung.groups
+        : graphShown ? drawing.x - Theme.space.rung.groups
         : atRight.inked === 0 ? atRight.x + atRight.width
         : atRight.x + atRight.width - atRight.inked - Theme.space.rung.groups
     // None where the name, or what the row holds, gave way: those are cut
@@ -475,6 +485,7 @@ Rectangle {
         x: atRight.x - width - (atRight.width > 0 ? Theme.space.rung.groups : 0)
         anchors.verticalCenter: parent.verticalCenter
         reading: row.warns && row.graphed ? Object.assign({}, row.graph, { warn: true }) : row.graph
+        visible: row.graphShown
         selected: row.selected
     }
 
@@ -527,7 +538,27 @@ Rectangle {
         readonly property var kept: !itemised ? []
             : parted ? Reading.partsKept(Reading.partsOf(row.side),
                 room >= 0 || nameRoom >= 0 ? room : partsShare, row.sideMeasured)
+            : graphStays ? keptBeside
             : Reading.keptItems(row.sideItems, room, row.sideMeasured)
+        // A side of items beside a graph: fitted to what the whole name
+        // leaves past the graph, and never past the list's column, so the
+        // graphs of a list stand in one column wherever its names leave
+        // it. A name too long for the column keeps its graph beside the
+        // items that still fit, out of the column; where not even the
+        // last fits, the graph gives way and the side is fitted as any
+        // other's, to what the name leaves. Its column is at most three
+        // tenths of the row, not the 45% a side alone may take: with the
+        // graph that leaves a name half the row, and a side of more reads
+        // whole in the drawer.
+        readonly property bool fitted: row.graphed && itemised && !parted
+        readonly property real graphsColumn: Math.min(row.figures * noteFace.advanceWidth,
+            row.width * (fitted ? 0.3 : 0.45))
+        readonly property real beside: room - drawing.width - Theme.space.rung.groups
+        readonly property bool inColumn: beside >= graphsColumn
+        readonly property var keptBeside: !fitted ? []
+            : Reading.keptItems(row.sideItems, Math.min(graphsColumn, beside), row.sideMeasured)
+        readonly property bool graphStays: fitted && (inColumn
+            || row.sideMeasured(keptBeside.join(" \u00b7 ")) <= beside)
         // A side of parts' share beside a name cut whatever it says, as a
         // plain side's, reckoned without what it says so it can't loop.
         readonly property real partsShare: Math.min(row.width * 0.45,
@@ -539,11 +570,17 @@ Rectangle {
             const item = row.sideItems.find(one => one.said === words);
             return item?.hue ? String(Theme[item.hue]) : "";
         })
-        // Whether its dots are drawn apart from its words: where the words
-        // aren't muted already, so its dots are, as the status line's are,
-        // or where an item wears a colour of its own.
-        readonly property bool dotted: itemised && kept.length > 1 && !row.flashed
-            && (row.selected || row.warns || inks.some(ink => ink !== ""))
+        // Whether its items are drawn each in its own colour, apart from
+        // the side's one. Several kept are, where the words aren't muted
+        // already, so its dots are, as the status line's are, or where an
+        // item wears a colour of its own. One kept alone is too where its
+        // colour says how it stands, since a count of what needs him is
+        // often said alone and must read as an alert as he comes in
+        // (B3QV1X, 2026-12-14); one that's only muted stays the side's,
+        // which is muted at rest and reads whole on the selection.
+        readonly property bool styled: itemised && !row.flashed
+            && (kept.length > 1 ? row.selected || row.warns || inks.some(ink => ink !== "")
+                : inks.some(ink => ink !== "" && ink !== String(Theme.muted)))
         readonly property bool sided: !chorded && said !== ""
         readonly property bool itemised: row.landed === "" && row.kind === ""
             && (row.sideItems.length > 0 || parted)
@@ -588,11 +625,11 @@ Rectangle {
             - (!row.detailed ? 0
                 : Math.min(row.detailWide, row.width * 0.3) + Theme.space.rung.apart)))
         // As wide as the widest beside a graph in the list, so the graphs
-        // line up, and never more than what's said may take; for a row
-        // without one, as wide as the widest said here in this step, within
-        // its share.
-        readonly property real column: row.graphed
-            ? Math.min(row.figures * noteFace.advanceWidth, row.width * 0.45)
+        // line up, and never more than what's said may take, or as its
+        // own side where its name leaves no room for that column; for a
+        // row without a graph, as wide as the widest said here in this
+        // step, within its share.
+        readonly property real column: row.graphShown ? (fitted && !inColumn ? 0 : graphsColumn)
             : atRight.sided && row.sideWhole ? row.sides * noteFace.advanceWidth
             : atRight.sided && (!atRight.itemised || atRight.squeezed)
                 ? Math.min(row.sides * noteFace.advanceWidth, atRight.share) : 0
@@ -699,12 +736,14 @@ Rectangle {
             id: sideText
             anchors.right: parent.right
             visible: atRight.sided
-            width: atRight.itemised || row.sideWhole
+            width: atRight.graphStays
+                ? Math.min(implicitWidth, atRight.inColumn ? atRight.graphsColumn : atRight.beside)
+                : atRight.itemised || row.sideWhole
                 ? Math.min(implicitWidth, Math.max(atRight.room, row.width * 0.45))
                 : Math.min(implicitWidth, atRight.share)
-            text: atRight.dotted ? Reading.styledItems(atRight.kept, Theme.muted, atRight.inks)
+            text: atRight.styled ? Reading.styledItems(atRight.kept, Theme.muted, atRight.inks)
                 : atRight.said
-            format: atRight.dotted ? Text.StyledText : Text.PlainText
+            format: atRight.styled ? Text.StyledText : Text.PlainText
             plain: atRight.said
             wholeWords: true
             endsRight: true
@@ -728,7 +767,7 @@ Rectangle {
     // Where the say ends: a mark, the dot and a mark short of the ink
     // said at the right, as the status line joins its facts, or the inset
     // where nothing's said there, or clear of a graph.
-    readonly property real sayEnd: graphed ? drawing.x - Theme.space.rung.groups
+    readonly property real sayEnd: graphShown ? drawing.x - Theme.space.rung.groups
         : atRight.inked === 0 ? atRight.x + atRight.width
         : atRight.x + atRight.width - atRight.inked - 2 * Theme.space.rung.mark - sayDot.width
     // Where it may start: past the name, and its words where there are any.
@@ -777,7 +816,7 @@ Rectangle {
         baselineOffset: sayDotText.baselineOffset
         width: dotInk.tightBoundingRect.width / row.fine
         height: sayDotText.height
-        visible: sayText.visible && !row.graphed && atRight.inked > 0
+        visible: sayText.visible && !row.graphShown && atRight.inked > 0
 
         Text {
             id: sayDotText

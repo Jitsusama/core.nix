@@ -988,6 +988,10 @@ with no `act` when `talk`; it looks once as the watch begins, and the
 look a second watches for an inbox made later. The steer stays for the
 program to take, and the file is taken away once it has woken the
 program; a holder that finds none, or can't read it, wakes it as before.
+Where a program may write nothing beside its hold, as a session of a
+machine whose sessions run as an account of their own, its node
+writes the file for it as it marks the hold parked (`ParkOwn`, see
+The Worker Socket).
 A program a node started
 runs through the login shell at every start, not only its first, since
 its holder has only the node's environment, where a bare `pi` isn't

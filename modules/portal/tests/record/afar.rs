@@ -9,7 +9,7 @@ use std::os::unix::net::UnixListener;
 use std::process::Command;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 use test_pace::Timed;
@@ -210,15 +210,24 @@ fn a_talk_before_that_a_node_goes_on_giving_none_of_is_said_so_first_until_it_is
     let folder = Folder::of("stalled");
     // The newest entry with two before it, which the node hangs
     // up on three asks for and then says, one an ask. It hangs up
-    // on every ask to follow the record or for what it gained.
+    // on every ask to follow the record, and says the record
+    // gained nothing as often as it is asked, so that the talk
+    // before is all it gives none of.
     let mut answers = Answers::of(&[REPLIED, NEWEST], &[], &[]);
     let (hung_up, given) = (Vec::new, saying(&[ASKED, MIDDLE]));
     let first = saying(&[OPENED, OPENING]);
     answers.before = vec![hung_up(), hung_up(), hung_up(), given, first];
+    answers.asked.extend(vec![saying(&[]); 8]);
     let heard = journal(&folder);
+    let began = Instant::now();
     let mut running = Running::on_a_terminal(afar(&folder, answers), 139);
     running.until("It passed.");
     running.until("couldn't be read, and is asked for again");
+    // Said at the third miss and no sooner: the talk's read asks
+    // again after a second, and then after two.
+    let took = began.elapsed();
+    let third = Duration::from_secs(3);
+    assert!(took >= third, "said before a third miss: {took:?}");
     let written = running.written.join("\n");
     let (owed, unread) = (written.find("still being read"), written.find("couldn't"));
     assert!(
@@ -234,8 +243,9 @@ fn a_talk_before_that_a_node_goes_on_giving_none_of_is_said_so_first_until_it_is
     let whole = running.written.join("\n");
     let owed = whole.contains("couldn't be read") || whole.contains("still being read");
     assert!(!owed, "a whole page says more is owed: {whole:?}");
-    // Why the node gave none is said to the journal the once, as
-    // it says the same each time, and ends no page.
+    // Why the node gave none of the talk before is said to the
+    // journal the once, as it says the same each time, and ends
+    // no page.
     let (entries, words) = recorded(&heard, 5);
     let said = ["asked", "page", "newest", "refused", "whole"];
     assert_eq!(words, said, "what came of it: {entries:?}");
@@ -370,6 +380,51 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
 }
 
+/// What is said of a talk the node answered for and said none of.
+const NOTHING: &str = "the node says none of its talk: the machine that ran it holds no log \
+    of it, or one with nothing to show yet";
+
+#[test]
+fn a_talk_the_node_says_none_of_is_said_so_until_the_node_says_any() {
+    let folder = Folder::of("nothing-shown");
+    let heard = journal(&folder);
+    // The machine that ran it finds no log of it and ends its
+    // answer well, and has one by the time it is asked again.
+    let answers = vec![saying(&[]), saying(&[TYPED])];
+    let mut running = Running::on_a_terminal(afar(&folder, Answers::to(answers)), 139);
+    running.until("this session's record can't be read from here");
+    running.until("the node says none of its talk");
+    running.until("The node is asked again");
+    let (entries, words) = recorded(&heard, 2);
+    assert_eq!(words, ["asked", "refused"], "no page is told: {entries:?}");
+    assert!(entries[1].contains(NOTHING), "why: {entries:?}");
+    running.until("Run the gate");
+    // Into a pipe it is the one line the program ends on.
+    let folder = Folder::of("nothing-piped");
+    let ran = afar(&folder, Answers::to(vec![saying(&[])])).output();
+    let ran = ran.expect("the program runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(66), "how it ended: {said}");
+    assert_eq!(said, format!("{NOTHING}\n"), "what it said");
+    assert_eq!(ran.stdout, b"", "it wrote a page of no talk");
+}
+
+/// What the model thought after e1, e2 as the node says it: an
+/// entry a record's page has no line of.
+const THOUGHT: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTIiLCJwYXJlbnRJ\
+    ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRo\
+    aW5raW5nIiwidGhpbmtpbmciOiJXaGljaCBnYXRlPyJ9XX19fQo=";
+
+#[test]
+fn a_newest_stretch_with_no_line_isn_t_said_as_none_while_the_talk_before_is_read() {
+    let folder = Folder::of("nothing-newest");
+    // Into a pipe, which a talk said as none would end.
+    let answers = Answers::of(&[THOUGHT, NEWEST], &[&[TYPED, FIRST]], &[]);
+    let mut running = Running::start(afar(&folder, answers));
+    running.until("Run the gate");
+}
+
 #[test]
 fn a_record_with_the_talk_before_it_owed_isn_t_told_the_journal_as_read_whole() {
     let folder = Folder::of("journalled-owed");
@@ -405,13 +460,18 @@ fn a_record_a_node_refuses_and_then_gives_is_told_the_journal_so() {
     let folder = Folder::of("journalled-refused");
     let heard = journal(&folder);
     // The link is down twice over, and then the node says a short
-    // log whole, with nothing before it.
+    // log whole, with nothing before it, and hangs up on every
+    // ask after for what the record gained.
     let answers = vec![refusing(NO_LINK), refusing(NO_LINK), saying(&[TYPED])];
     let mut running = Running::on_a_terminal(afar(&folder, Answers::to(answers)), 139);
     running.until("Run the gate");
-    let (entries, words) = recorded(&heard, 4);
-    let said = ["asked", "refused", "page", "whole"];
+    let (entries, words) = recorded(&heard, 5);
+    let said = ["asked", "refused", "page", "whole", "refused"];
     assert_eq!(words, said, "a refusal the once: {entries:?}");
     let why = format!(": {NO_LINK}\nPRIORITY=4\n");
     assert!(entries[1].contains(&why), "why, as odd: {entries:?}");
+    // A node that stops under its page is said too, in what it
+    // said then, by a program that goes on.
+    let stopped = !entries[4].contains(NO_LINK);
+    assert!(stopped, "why it stopped, in its own words: {entries:?}");
 }

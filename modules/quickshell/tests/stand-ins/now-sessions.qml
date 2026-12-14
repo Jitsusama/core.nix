@@ -57,6 +57,9 @@ Singleton {
         return served.includes(one) ? Number(besideRides[String(one?.known ?? "")] ?? 0) : 0;
     }
     property var toReopen: []
+    // The node's sessions were heard, as the real one says once it has sorted them, so a
+    // notice naming none of the case's sessions is one of a session gone (ForYouHolds.lone).
+    property bool heard: true
     property var lastBoot: []
     property var apart: []
     property var restoring: ({ boot: "the-last" })

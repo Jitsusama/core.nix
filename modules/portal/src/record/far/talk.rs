@@ -31,10 +31,13 @@
 //! record's newest says a whole log from its first entry, tens of
 //! megabytes of it, which the node cuts at a bound of its own.
 //! One of his sessions is still behind such a reader, so a log
-//! said whole is the talk all the same, however long: it is asked
-//! on after each cut until an answer ends, and is given as one
-//! stretch with nothing before it. He waits on all of it for the
-//! first word, where the newest come in a moment, and reads it.
+//! said whole is the talk all the same: it is asked on after each
+//! cut until an answer ends, and is given as one stretch with
+//! nothing before it. He waits on all of it for the first word,
+//! where the newest come in a moment, and reads it. Of a log
+//! longer than there is room for (`whole`) the newest that fit
+//! are the stretch, and the talk before them is said to be
+//! lacking.
 
 use std::borrow::Cow;
 use std::io;
@@ -43,6 +46,7 @@ use std::time::{Duration, Instant};
 
 use super::follows::Follows;
 use super::newest::{NEWEST, Wants};
+use super::whole::{ROOM, Whole};
 use super::wire::{FIRST, QUIET, Wire};
 use crate::record::talk::{Before, Branch, Entry, Gained, Stretch};
 use crate::wrote;
@@ -70,6 +74,9 @@ pub struct Afar {
     /// Whether the log says it rolled over from one, which the
     /// node's reader doesn't say.
     later: bool,
+    /// Whether the node said more of the log than there was room
+    /// for, so the oldest of it was let go.
+    short: bool,
     /// The newest entry read, on which the next carries on.
     last: Option<String>,
     /// Whether an entry came that doesn't carry on from the last:
@@ -104,6 +111,18 @@ impl Afar {
         waits: (Duration, Duration),
         every: Duration,
     ) -> io::Result<(Self, Stretch)> {
+        Self::roomed(socket, session, waits, every, ROOM)
+    }
+
+    /// As `within`, keeping no more of what the node says of the
+    /// record's newest than `room` bytes.
+    fn roomed(
+        socket: &Path,
+        session: &str,
+        waits: (Duration, Duration),
+        every: Duration,
+        room: usize,
+    ) -> io::Result<(Self, Stretch)> {
         let mut wire = Wire {
             socket: socket.to_owned(),
             session: session.to_owned(),
@@ -112,11 +131,11 @@ impl Afar {
             lean: false,
         };
         let mut answer = wire.asks(Wants::Newest)?;
-        let mut lines = Vec::new();
+        let mut lines = Whole::within(room);
         let asked = loop {
-            let had = lines.len();
+            let had = lines.came;
             while let Some(entry) = wire.hears(&mut answer)? {
-                lines.push(entry);
+                lines.takes(entry);
             }
             let asked = answer.asked;
             if let Some(failed) = asked.failed {
@@ -126,7 +145,7 @@ impl Afar {
             // reader that knows no word for less: one cut short is
             // asked on after the last entry read whole, for as long
             // as each answer brings any.
-            let on = !asked.whole && lines.len() > NEWEST.max(had);
+            let on = !asked.whole && lines.came > NEWEST.max(had);
             if !on {
                 break asked;
             }
@@ -146,6 +165,7 @@ impl Afar {
             walked: first.iter().cloned().collect(),
             first,
             later: false,
+            short: lines.short,
             last: None,
             stale: false,
             follows: Follows::default(),
@@ -153,7 +173,7 @@ impl Afar {
             next: Instant::now() + every,
             fails: 0,
         };
-        let (last, entries) = afar.walk(&lines);
+        let (last, entries) = afar.walk(&lines.kept());
         afar.last = last;
         let before = afar.before();
         Ok((afar, Stretch { entries, before }))
@@ -297,10 +317,13 @@ impl Afar {
 
     /// What there is of the talk before the oldest entry given.
     fn before(&self) -> Before {
-        match self.branch.before(self.first.is_some()) {
+        match self.branch.before(self.first.is_some() || self.short) {
             // The talk before a log that rolled over is in a log
             // the node's reader doesn't say.
             Before::Nothing if self.later => Before::Missing,
+            // What was let go is asked of no node again: a reader
+            // that says a whole log knows no word for a part.
+            Before::More if self.short => Before::Missing,
             before => before,
         }
     }
@@ -578,6 +601,23 @@ mod tests {
     }
 
     #[test]
+    fn a_log_said_whole_that_is_longer_than_the_room_is_its_newest_and_lacks_the_rest() {
+        let answers = vec![vec![entering(), said(0..NEWEST + 5), ENDED.to_owned()]];
+        let node = Node::of("talk-afar-room", answers);
+        // Room for three of the lines whose ids are three digits.
+        let room = 3 * typed("e300", "Typed").to_string().len();
+        let read = Afar::roomed(&node.socket(), "s1", WAITS, Duration::ZERO, room);
+        let (mut afar, newest) = read.expect("a log said whole");
+        let last = NEWEST + 4;
+        let kept = format!("e{} e{} e{last}", last - 2, last - 1);
+        assert_eq!(ids(&newest.entries), kept, "the newest that fit");
+        assert_eq!(newest.before, Before::Missing, "the rest was let go");
+        let earlier = afar.earlier().expect("nothing is asked for");
+        assert_eq!(held(&earlier), (String::new(), Before::Missing), "none");
+        assert_eq!(node.asked().len(), 1, "the node is asked the once");
+    }
+
+    #[test]
     fn a_far_talk_is_asked_as_often_as_it_is_paced_and_less_often_while_it_fails() {
         let dropped = || {
             let failed = json!({"Failed": "the link dropped"});
@@ -665,7 +705,7 @@ mod tests {
         // No node is no session without a log: its words say so.
         let (_talk, said) = read(node.socket().with_file_name("no-node"));
         let absent = said.recv_timeout(WAITS.0).expect("the talk says a thing");
-        let Said::Failed(Why::Unread(why)) = absent else {
+        let Said::Stopped(Why::Unread(why)) = absent else {
             panic!("a node that isn't there is said in words, not {absent:?}");
         };
         assert!(why.contains("couldn't be asked"), "why: {why}");

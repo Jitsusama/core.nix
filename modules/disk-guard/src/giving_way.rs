@@ -11,7 +11,8 @@
 
 use crate::band::{Band, Space, Thresholds};
 use crate::writers::Frozen;
-use serde::Serialize;
+use serde::ser::SerializeMap;
+use serde::{Serialize, Serializer};
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -25,18 +26,24 @@ pub struct Elsewhere {
     pub path: PathBuf,
     pub thresholds: Thresholds,
     pub band: Band,
-    /// The writer the guard froze for it that stands frozen, by its
-    /// name and unit, which only a step thaws, before its passes. The
-    /// name is the writer's own to choose, so it is quoted.
-    pub frozen: Option<String>,
+    /// The writer the guard froze for it that stands frozen, which
+    /// only a step thaws, before its passes.
+    pub frozen: Option<Writer>,
+}
+
+/// A frozen writer as a pass that gives way to its thaw names it: by
+/// the name its process chose and the unit it runs in. The name is
+/// kept as chosen, since a journal's line and a notice each say a
+/// name another process chose their own way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Writer {
+    pub name: String,
+    pub unit: String,
 }
 
 /// The filesystems of `watched`, each by where it's mounted, its bands
 /// and the band it last measured in, as a pass beside them gives way to
-/// them: with the first of `frozen` that stands frozen for it, its
-/// name quoted as a line says any name another process chose. A process
-/// names itself, and a name holding a line break wrote, in the line of
-/// a pass that gave way to its thaw, one that read as the guard's own.
+/// them: with the first of `frozen` that stands frozen for it.
 pub fn beside(
     watched: impl IntoIterator<Item = (PathBuf, Thresholds, Band)>,
     frozen: &[Frozen],
@@ -47,9 +54,9 @@ pub fn beside(
             frozen: frozen
                 .iter()
                 .find(|frozen| frozen.path == path)
-                .map(|frozen| {
-                    let name = crate::quoted(Path::new(&frozen.name));
-                    format!("{name} ({})", frozen.unit)
+                .map(|frozen| Writer {
+                    name: frozen.name.clone(),
+                    unit: frozen.unit.clone(),
                 }),
             path,
             thresholds,
@@ -66,7 +73,7 @@ pub enum Way {
     Short(PathBuf),
     /// A filesystem nearly full as the pass began and no longer, whose
     /// frozen `writer` the next step thaws before its passes.
-    Thaw { path: PathBuf, writer: String },
+    Thaw { path: PathBuf, writer: Writer },
     /// A writers' hold begun since the pass did, by the mark that
     /// stands and keeps it.
     Mark(PathBuf),
@@ -88,15 +95,38 @@ pub enum Kind {
     Call,
 }
 
+/// A way as the status says it, under two keys: `gave_way`, its
+/// words, and `way`, its kind.
+impl Serialize for Way {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut said = serializer.serialize_map(Some(2))?;
+        said.serialize_entry("gave_way", &self.to())?;
+        said.serialize_entry("way", &self.kind())?;
+        said.end()
+    }
+}
+
 impl Way {
     /// What it is, as the pass's line and its row in the journal name
-    /// it: which disk, which writer or which file.
+    /// it: which disk, which writer or which file. A writer's name is
+    /// quoted as a line says any name another process chose: a process
+    /// names itself, and a name holding a line break wrote, in the
+    /// line of a pass that gave way to its thaw, one that read as the
+    /// guard's own.
     #[must_use]
     pub fn to(&self) -> String {
+        self.to_with(|name| crate::quoted(Path::new(name)))
+    }
+
+    /// What it is, a writer's name said as `named` says it: a notice
+    /// says a name another process chose its own way.
+    pub fn to_with(&self, named: impl Fn(&str) -> String) -> String {
         match self {
             Way::Short(path) => format!("{} grown short of room", path.display()),
             Way::Thaw { path, writer } => format!(
-                "the thaw of {writer}, frozen for {}, which has room again",
+                "the thaw of {} ({}), frozen for {}, which has room again",
+                named(&writer.name),
+                writer.unit,
                 path.display()
             ),
             Way::Mark(file) | Way::Call(file) => {

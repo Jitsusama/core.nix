@@ -43,9 +43,20 @@ function sourceOf(notice) {
 
 // Whether a notice is one of Lately's: not the shell's own for something
 // For You lists. One forgotten is gone from the history, so it isn't here
-// either.
-function ours(notice) {
-    return notice !== null && typeof notice === "object" && !LISTED.includes(notice.app);
+// either. A critical one of pi's that never had a card (`held`, as every
+// notice is where the machine draws none) and whose session is neither
+// here nor to reopen (`lone`, ForYouCells.js's) is Lately's too: nothing
+// else lists it, and what waits on Joel always has a row (Y2YBTS,
+// 2026-12-14). With a card, the card is where it's read, as before.
+function ours(notice, lone) {
+    if (notice === null || typeof notice !== "object") {
+        return false;
+    }
+    if (!LISTED.includes(notice.app)) {
+        return true;
+    }
+    return notice.app === "pi" && notice.urgency === "critical" && notice.held === true
+        && notice.read !== true && typeof lone === "function" && lone(notice);
 }
 
 // How a Slack message or a piece of mail was done with, as its daemon says
@@ -63,12 +74,13 @@ function doneOf(thing) {
 // there, never because it has nothing unread, since what Joel read in
 // Slack mustn't come back as notices (Y2YBTS, 2026-11-08).
 // Read in one pass, each notice's source asked once: it runs at every
-// line the notices daemon sends, over all it keeps.
-function held(notices, answering) {
+// line the notices daemon sends, over all it keeps. `lone` says whether a
+// notice of pi's has no session to stand under (ours).
+function held(notices, answering, lone) {
     const answered = answering ?? [];
     const holding = { slack: [], desktop: [] };
     for (const notice of notices ?? []) {
-        if (ours(notice) && notice.read !== true) {
+        if (ours(notice, lone) && notice.read !== true) {
             const source = sourceOf(notice);
             if (!answered.includes(source)) {
                 holding[source].push(notice);
@@ -76,6 +88,21 @@ function held(notices, answering) {
         }
     }
     return holding;
+}
+
+// Whether any notice missed (Notices.qml's waiting) lays the calm letter
+// that says one came where no card is drawn (pieces/Waiting.qml): one
+// Desktop lists that isn't critical, since a critical one is For You's
+// letter. The shell's own for what For You lists and Slack's while its
+// daemon answers (`answering`) lay none, as Desktop lists none of them:
+// a to-do's notice is that to-do's letter already, and a post he asked
+// to be only counted isn't post for him, so every letter leads to a row.
+// None lies under Do Not Disturb (`quiet`), where the moon stands for
+// what's held.
+function calm(missed, answering, quiet) {
+    const answered = answering ?? [];
+    return quiet !== true && (missed ?? []).some(notice => notice.urgency !== "critical"
+        && !LISTED.includes(notice.app) && !answered.includes(sourceOf(notice)));
 }
 
 // What Now's rows say of the notices each source holds (`held`): each

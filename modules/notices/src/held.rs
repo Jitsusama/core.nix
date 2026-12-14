@@ -71,6 +71,17 @@ impl Holding {
         }
     }
 
+    /// Judges again, by `how`, each one still open, as the daemon does as
+    /// it starts with the levels it's given now: one whose level then
+    /// shows no card rests, so a card from before the machine was set to
+    /// draw none is on no screen after.
+    pub fn kept_to(&mut self, how: impl Fn(&mut Notice)) {
+        for notice in self.notices.iter_mut().filter(|notice| notice.live) {
+            how(notice);
+            notice.resting = notice.resting || cardless(notice);
+        }
+    }
+
     /// Every notice held, newest first.
     pub fn notices(&self) -> &[Notice] {
         &self.notices
@@ -104,7 +115,8 @@ impl Holding {
     /// Takes a notice as it arrives, already judged. One whose id is open
     /// already is said again in place: its words, actions and hints are
     /// the new ones, and its place, its judging and whether it's read stay,
-    /// as the specification's `replaces_id` means. One held back and
+    /// as the specification's `replaces_id` means; one held and kept isn't
+    /// made to pass by it. One held back and
     /// transient is closed at once and never kept, as its sender asked it
     /// pass, and that's answered so its sender is told. Every other is kept
     /// open, the newest, resting from the start where it's held back; the
@@ -123,7 +135,11 @@ impl Holding {
             open.category = notice.category;
             open.hints = notice.hints;
             open.expire = notice.expire;
-            open.transient = notice.transient;
+            // One held from the screen and kept stays kept: said again to
+            // pass, it would drop from every list while still open, and a
+            // critical one kept after all (judged.rs) would lose its row
+            // at its sender's first update.
+            open.transient = notice.transient && (open.transient || !open.held);
             open.resident = notice.resident;
             open.picture = notice.picture;
             return None;
@@ -200,13 +216,19 @@ impl Holding {
         )
     }
 
-    /// One resting comes back to the screen.
+    /// One resting comes back to the screen, unless its level shows no
+    /// card: that one rests as long as it's open.
     pub fn wake(&mut self, id: u32) -> bool {
-        self.change(id, |notice| notice.resting, |notice| notice.resting = false)
+        self.change(
+            id,
+            |notice| notice.resting && !cardless(notice),
+            |notice| notice.resting = false,
+        )
     }
 
     /// One said again in place that tells something new comes back to the
-    /// screen unread, the same card rather than another.
+    /// screen unread, the same card rather than another; one whose level
+    /// shows no card is unread again where it rests.
     pub fn raise(&mut self, id: u32, now: i64) -> bool {
         self.change(
             id,
@@ -214,7 +236,7 @@ impl Holding {
             |notice| {
                 notice.read = false;
                 notice.read_how = None;
-                notice.resting = false;
+                notice.resting = cardless(notice);
                 notice.raised_at = Some(now);
             },
         )
@@ -230,7 +252,7 @@ impl Holding {
             |notice| notice.live && !notice.read,
             |notice| {
                 how(notice);
-                notice.resting = false;
+                notice.resting = cardless(notice);
                 notice.raised_at = Some(now);
             },
         )
@@ -344,6 +366,13 @@ impl Holding {
     }
 }
 
+/// Whether a notice's level shows no card (judged.rs's levels under a
+/// card), as every notice's does on a machine that draws none: it rests
+/// from the start and nothing brings it to the screen.
+fn cardless(notice: &Notice) -> bool {
+    matches!(notice.level.as_str(), "history" | "count")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,6 +424,27 @@ mod tests {
             holding.notices().len(),
             0,
             "a held passing notice isn't kept"
+        );
+    }
+
+    #[test]
+    fn one_held_and_kept_stays_kept_when_said_again_to_pass() {
+        let mut holding = Holding::default();
+        holding.arrive(Notice {
+            held: true,
+            ..notice(1, "disk failing")
+        });
+        holding.arrive(notice(2, "shown"));
+        for id in [1, 2] {
+            holding.arrive(Notice {
+                transient: true,
+                ..notice(id, "said again")
+            });
+        }
+        assert_eq!(
+            [1, 2].map(|id| holding.get(id).expect("held").transient),
+            [false, true],
+            "only the one held from the screen stays kept"
         );
     }
 
@@ -542,6 +592,50 @@ mod tests {
         assert_eq!((raised.read, raised.resting), (false, false));
         assert_eq!(raised.read_how, None);
         assert_eq!(raised.raised_at, Some(9));
+    }
+
+    #[test]
+    fn one_whose_level_shows_no_card_rests_through_a_wake_and_a_raise() {
+        let mut holding = Holding::default();
+        holding.arrive(Notice {
+            held: true,
+            level: "count".into(),
+            ..notice(1, "counted")
+        });
+        assert!(!holding.wake(1), "one that shows no card woke");
+        holding.mark(&[1], true, None, 5);
+        assert!(holding.raise(1, 9), "one open is raised");
+        let raised = holding.get(1).expect("held");
+        assert_eq!((raised.read, raised.resting), (false, true));
+        assert!(
+            holding.judged_again(1, 11, |_| ()),
+            "one unread is judged again"
+        );
+        let same = holding.get(1).expect("held");
+        assert!(same.resting, "one judged to no card came to the screen");
+        let again = |notice: &mut Notice| notice.level = "card".into();
+        assert!(
+            holding.judged_again(1, 12, again),
+            "one unread is judged again"
+        );
+        let judged = holding.get(1).expect("held");
+        assert!(!judged.resting, "one judged to a card stayed resting");
+    }
+
+    #[test]
+    fn one_open_as_the_daemon_starts_rests_where_its_level_now_shows_no_card() {
+        let mut holding = Holding::default();
+        for (id, level) in [(1, "urgent"), (2, "card")] {
+            holding.arrive(Notice {
+                level: level.into(),
+                ..notice(id, "shown")
+            });
+        }
+        holding.close(2, Closed::Dismissed, 3);
+        holding.kept_to(|notice| notice.level = "count".into());
+        let (open, gone) = (holding.get(1).expect("held"), holding.get(2).expect("held"));
+        assert!(open.resting, "one open stayed on the screen");
+        assert_eq!(gone.level, "card", "one gone was judged again");
     }
 
     #[test]

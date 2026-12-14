@@ -29,7 +29,6 @@ import {
 	unreadAnswer,
 } from "./node.ts";
 import { NOTHING_SHOWN, replyIn, shownLines } from "./shown-line.ts";
-import type { TypedClaim } from "./typed-claim.ts";
 
 /** New work to sprout, as the person or the session says it. */
 export interface Sprouting {
@@ -65,15 +64,6 @@ export interface Sprouting {
 	 */
 	readonly worker?: boolean;
 	/**
-	 * What the session says of the newest line its person typed that
-	 * asks a review of changes it names, for a day, in a run others'
-	 * words did not begin (typed-claim.ts): it goes with each start the
-	 * session makes then, whatever the start is for. A node keeps it
-	 * beside its own word of who asked, and the seat started takes the
-	 * two together.
-	 */
-	readonly typed?: TypedClaim;
-	/**
 	 * The session's word that the person is behind it
 	 * (lib/internal/session/person-behind.ts), said with each start it
 	 * makes while that holds by a line of theirs or a start they asked
@@ -93,12 +83,6 @@ export interface Lane {
 
 /** What a start that began says was left out of its ask. */
 interface LeftOut {
-	/**
-	 * Its claim of a typed line, since this machine's mycelium takes
-	 * none: a review seat it starts waits for a line typed in its own
-	 * window.
-	 */
-	readonly unclaimed?: true;
 	/**
 	 * Its word that the person is behind its asker, since this
 	 * machine's mycelium or its node takes none: the session it starts
@@ -272,9 +256,8 @@ function patienceFor(sprouting: Sprouting): number {
  * own, and the words after `--`, so no value a model writes that opens
  * with a dash starts an option. A
  * worker's session names no cell it comes from, and it alone names the
- * start, where it names a machine. The session's claim of a typed
- * line goes as JSON under a flag of its own, and its word that the
- * person is behind it as a flag alone.
+ * start, where it names a machine. The session's word that the
+ * person is behind it goes as a flag alone.
  */
 export function sproutArguments(sprouting: Sprouting): string[] {
 	const named = (flag: string, value: string | undefined): string[] =>
@@ -291,12 +274,6 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...(sprouting.worker ? [] : named("--from", sprouting.from)),
 		...named("--once", nameOf(sprouting)),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
-		...named(
-			"--typed",
-			sprouting.typed === undefined
-				? undefined
-				: JSON.stringify(sprouting.typed),
-		),
 		...(sprouting.behind ? ["--behind"] : []),
 		"--",
 		sprouting.words.trim(),
@@ -339,7 +316,6 @@ export async function sprout(
  * mycelium takes it under and how an answer says it was left out.
  */
 const OF_THE_PERSON = [
-	{ key: "typed", flag: "--typed", left: "unclaimed" },
 	{ key: "behind", flag: "--behind", left: "behindUnsaid" },
 ] as const;
 
@@ -384,22 +360,36 @@ async function askedAsTaken(
 		: { ran, left };
 }
 
+/** The codes a parser's refusal ends with: clap's own, and mycelium's. */
+const PARSER_REFUSED: readonly number[] = [2, 64];
+
 /**
  * Whether `ran` is this machine's mycelium saying it knows no `flag`:
- * its parser's own refusal, which ends with code 2 before anything is
- * asked of a node. A mycelium from before a flag would otherwise
- * refuse every start a session made with it, where the same start
- * without began.
+ * its parser's own refusal, which ends before anything is asked of a
+ * node. A mycelium from before a flag would otherwise refuse every
+ * start a session made with it, where the same start without began.
+ *
+ * Mycelium draws that refusal itself: it ends with 64 and opens the
+ * line with a mark of its own, where clap's bare one ends with 2 and
+ * opens `error:`. Only clap's was read until 14 December, a shape no
+ * mycelium wrote, so the word was never taken out and a session
+ * whose mycelium was from before `--behind` began nothing. The mark
+ * is read as any one word, since a build draws it as it can.
  */
 function knowsNo(flag: string, ran: Ran): boolean {
+	const refusal = `unexpected argument '${flag}'`;
 	return (
-		ran.code === 2 &&
+		ran.code !== null &&
+		PARSER_REFUSED.includes(ran.code) &&
 		ran.timedOut !== true &&
 		ran.stopped !== true &&
 		// The parser's own line, not the same words quoted further in.
-		ran.stderr
-			.split("\n")
-			.some((line) => line.startsWith(`error: unexpected argument '${flag}`))
+		ran.stderr.split("\n").some((line) => {
+			const shown = shownLines(line, MOST_SAID);
+			return [shown, shown.replace(/^\S+ /u, "")].some((said) =>
+				said.startsWith(refusal),
+			);
+		})
 	);
 }
 

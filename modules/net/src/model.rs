@@ -11,7 +11,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod offline;
 mod thermostat;
+pub use offline::Offline;
 pub use thermostat::{RoomSensor, Thermostat};
 
 /// The schema the record names, so a reader can tell it can read it.
@@ -37,6 +39,11 @@ pub struct Network {
     /// internet being the narrowest hop.
     #[serde(default)]
     pub concerns: Vec<Concern>,
+    /// The game consoles off the network now, each with when it was last
+    /// on; an empty list while there are none, as `net devices` says it,
+    /// and none read from a record written before net kept them.
+    #[serde(default)]
+    pub offline: Vec<Offline>,
 }
 
 /// The internet the provider carries to the modem, as its source last
@@ -331,6 +338,10 @@ pub enum Role {
     /// A device that keeps a home's heat and cooling, paired with this
     /// machine.
     Thermostat,
+    /// A device made for playing games, as a Nintendo Switch or a Steam
+    /// Deck is; not `console`, which the glossary keeps for the text
+    /// screen the machine starts on.
+    GameConsole,
     /// A thing that only joins the network, as a laptop or a phone does;
     /// not `host`, which the glossary keeps for pi's host.
     Client,

@@ -2889,7 +2889,7 @@
         }
       ],
       "depth": 0,
-      "glyph": "",
+      "glyph": "document",
       "hue": "program",
       "key": "row:cell/TIDE01:work",
       "kind": "part",
@@ -2963,11 +2963,16 @@
     "row": {
       "acts": [
         {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
           "copy": "PLAN-20261203-TIDE01",
           "key": "verb:copy"
         }
       ],
       "depth": 1,
+      "drawer": "drawer:cell:TIDE01:plan",
       "key": "row:cell/TIDE01:plan",
       "kind": "figure",
       "name": "Plan",
@@ -3613,6 +3618,7 @@
       },
       "held": {
         "name": "repo.kelp",
+        "repository": "github:joel/kelp",
         "shape": "repository"
       },
       "hue": "program",
@@ -3779,14 +3785,14 @@
       "key": "row:cell/TIDE01:machine",
       "kind": "machine",
       "name": "Machine",
-      "note": [
+      "order": 35840,
+      "place": "cell/TIDE01",
+      "side": [
         {
+          "keep": 1,
           "said": "heron"
         }
       ],
-      "order": 35840,
-      "place": "cell/TIDE01",
-      "side": [],
       "thing": "machine:heron"
     }
   },
@@ -4837,6 +4843,20 @@
   },
   {
     "drawer": {
+      "facts": [
+        {
+          "name": "Journey",
+          "said": "Take the tide gauge's readings over the almanac's",
+          "words": true
+        }
+      ],
+      "title": "Plan"
+    },
+    "key": "drawer:cell:TIDE01:plan",
+    "kind": "drawer"
+  },
+  {
+    "drawer": {
       "body": "counts the kelp beds each tide",
       "eyebrow": "KELP01 · tern",
       "facts": [
@@ -4846,12 +4866,10 @@
           "words": true
         },
         {
-          "at": {
-            "as": "clock",
-            "at": 1797249120000
-          },
+          "as": "moment",
+          "at": 1797249120000,
           "name": "Its Answer",
-          "said": "Yes, to the north mark.",
+          "said": "Yes, to the north mark. · {time}",
           "words": true
         },
         {
@@ -5052,7 +5070,8 @@
       ],
       "held": {
         "name": "repo.kelp",
-        "shape": "repository"
+        "shape": "repository",
+        "repository": "github:joel/kelp"
       }
     }
   },
@@ -5356,6 +5375,61 @@
           "to": "networks/rest/outside"
         }
       ]
+    }
+  },
+  {
+    "key": "row:networks/rest/repository:network:repo.charts",
+    "kind": "row",
+    "row": {
+      "key": "row:networks/rest/repository:network:repo.charts",
+      "place": "networks/rest/repository",
+      "kind": "network",
+      "name": "charts",
+      "order": 1024,
+      "depth": 0,
+      "thing": "network:repo.charts",
+      "note": [
+        {
+          "said": "3 cells"
+        },
+        {
+          "said": "1 machine"
+        }
+      ],
+      "side": [
+        {
+          "as": "came",
+          "at": 1797247200000
+        }
+      ],
+      "graph": {
+        "shape": "strip",
+        "values": [0.3, 0.2, 0.05],
+        "warn": false
+      },
+      "glyph": "networks",
+      "hue": "muted",
+      "drawer": "drawer:network:repo.charts",
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "network/repo.charts"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#network=repo.charts"
+        }
+      ],
+      "held": {
+        "name": "repo.charts",
+        "shape": "repository",
+        "repository": "github:joel/charts"
+      }
     }
   },
   {
@@ -5915,7 +5989,8 @@
       ],
       "held": {
         "name": "harbour",
-        "here": true
+        "here": true,
+        "cells": 5
       }
     }
   },
@@ -5971,7 +6046,8 @@
       ],
       "held": {
         "name": "osprey",
-        "here": false
+        "here": false,
+        "cells": 2
       }
     }
   },
@@ -5994,6 +6070,7 @@
       "drawer": "drawer:machine:dory",
       "glyph": "computer",
       "held": {
+        "cells": 1,
         "here": false,
         "name": "dory",
         "state": "out of reach"
@@ -6075,7 +6152,8 @@
       ],
       "held": {
         "name": "heron",
-        "here": false
+        "here": false,
+        "cells": 3
       }
     }
   },
@@ -6126,7 +6204,8 @@
       ],
       "held": {
         "name": "tern",
-        "here": false
+        "here": false,
+        "cells": 1
       }
     }
   },

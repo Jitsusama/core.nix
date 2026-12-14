@@ -7,8 +7,12 @@
 // rows (Choice.qml) at a panel's width: their graphs stand in one column
 // clear of the words either side, and a figure wears no glyph unless it's
 // marked, while a row holding more wears its glyph muted, but for a
-// warning's or an alert's hue, which it keeps. It exits 0 once every case
-// holds, and otherwise 1, saying which didn't.
+// warning's or an alert's hue, which it keeps. A side of items beside a
+// graph gives way by keep, and then the graph, before the name loses a
+// letter, and a name too long for the row alone is cut, never dropped. An
+// item of a side that names an ink of its own is drawn in it, alone or
+// beside another, on a row of another hue, under the cursor and not. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import QtQuick
 
@@ -75,6 +79,72 @@ ShellRoot {
                 hue: Theme.muted; sort: "figure"; marked: true }
             Choice { id: markedWarning; name: "5 Hours"; side: "85%"; glyph: "$"
                 hue: Theme.warning; sort: "figure"; marked: true }
+            // Rows as the agents daemon serves them, a side of items beside
+            // a graph: a machine named in 34 letters, two parts whose sides
+            // run past the list's column, and a name no row could hold.
+            Choice {
+                id: machine
+                name: "harbour-light-keeper-north-1796442"
+                side: "3 cells \u00b7 11% of 96 cores"
+                sideItems: [{ said: "3 cells", keep: 2 }, { said: "11% of 96 cores", keep: 1 }]
+                glyph: "$"
+                sort: "holds"
+                graph: ({ shape: "bar", values: [0.11] })
+                figures: 47
+            }
+            Choice {
+                id: crowded
+                name: "Footprint"
+                side: "11% of 96 cores \u00b7 30.2 GB of 406 GB \u00b7 disk 1%"
+                sideItems: [{ said: "11% of 96 cores", keep: 3 },
+                    { said: "30.2 GB of 406 GB", keep: 2 }, { said: "disk 1%", keep: 1 }]
+                glyph: "$"
+                sort: "holds"
+                graph: ({ shape: "bar", values: [0.11] })
+                figures: 47
+            }
+            Choice {
+                id: brief
+                name: "Cells"
+                side: "3 cells \u00b7 1 moving"
+                sideItems: [{ said: "3 cells", keep: 2 }, { said: "1 moving", keep: 1 }]
+                glyph: "$"
+                sort: "holds"
+                graph: ({ shape: "strip", values: [1, 0.5, 0] })
+                figures: 47
+            }
+            Choice {
+                id: endless
+                name: "harbour-light-keeper-north-1796442-".repeat(4)
+                side: "3 cells \u00b7 11% of 96 cores"
+                sideItems: [{ said: "3 cells", keep: 2 }, { said: "11% of 96 cores", keep: 1 }]
+                glyph: "$"
+                sort: "holds"
+                graph: ({ shape: "bar", values: [0.11] })
+                figures: 47
+            }
+            // Rows of a program's hue whose sides say what needs him, as
+            // the agents daemon serves Cells and a machine: one item in the
+            // alert's ink alone, and one beside an item in the warning's.
+            Choice {
+                id: needing
+                name: "Machines"
+                side: "1 needs you"
+                sideItems: [{ said: "1 needs you", keep: 3, hue: "alert" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
+            }
+            Choice {
+                id: pressed
+                name: "Listening Quest"
+                side: "1 needs you \u00b7 84% full"
+                sideItems: [{ said: "1 needs you", keep: 3, hue: "alert" },
+                    { said: "84% full", keep: 2, hue: "warning" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
+            }
         }
     }
 
@@ -99,7 +169,7 @@ ShellRoot {
     // graph inside a row as one piece.
     function drawn(item, into, whole = false) {
         for (const child of item.children) {
-            if (whole && child.reading !== undefined) {
+            if (whole && child.drawn !== undefined) {
                 if (child.visible) {
                     const at = child.mapToItem(null, 0, 0);
                     into.push({ text: child.drawn, color: child.ink, from: at.x,
@@ -111,11 +181,34 @@ ShellRoot {
                 && child.contentWidth !== undefined) {
                 const at = child.mapToItem(null, 0, 0);
                 into.push({ text: child.text, color: child.color, from: at.x,
-                    to: at.x + child.contentWidth });
+                    to: at.x + child.contentWidth, cut: child.truncated });
             }
             drawn(child, into, whole);
         }
         return into;
+    }
+
+    // A row's name as it's drawn, and what it says at its right.
+    function nameOf(row) {
+        return drawn(row, [], true).find(t => t.text === row.name);
+    }
+
+    function sideOf(row) {
+        return drawn(row, [], true).filter(t => t.cut !== undefined && t.text !== row.name
+            && t.text !== row.glyph).map(t => t.text).join("");
+    }
+
+    function graphOf(row) {
+        return row.children.find(child => child.drawn !== undefined);
+    }
+
+    // Whether every word and graph of a row stands clear of the next and
+    // inside the row.
+    function apart(row) {
+        const texts = drawn(row, [], true).sort((a, b) => a.from - b.from);
+        expect(`${row.name}'s words clear of each other, inside its row`,
+            texts.every((t, i) => (i === 0 || texts[i - 1].to <= t.from + 0.5)
+                && t.to <= row.width), said(texts));
     }
 
     function said(texts) {
@@ -147,7 +240,9 @@ ShellRoot {
 
             // Rows' graphs in one column, between their words and what they
             // say at the right, each clear of the other.
-            const at = choice => choice.children.find(child => child.reading !== undefined)
+            // A graph by what it draws: a name reads on too (ReadsOn.qml),
+            // and stands before it among a row's children.
+            const at = choice => choice.children.find(child => child.drawn !== undefined)
                 .mapToItem(null, 0, 0).x;
             expect("graphs stand in one column", Math.abs(at(short) - at(long)) < 0.5,
                 `${at(short)} and ${at(long)}`);
@@ -156,6 +251,55 @@ ShellRoot {
                 const clear = texts.every((t, i) => i === 0 || texts[i - 1].to <= t.from + 0.5);
                 const inside = texts.every(t => t.to <= row.width);
                 expect(`${row.name}'s words clear of its graph`, clear && inside, said(texts));
+            }
+
+            // A side of items beside a graph gives way by keep, to the
+            // column its list's graphs share, so the name stays whole.
+            for (const row of [crowded, brief]) {
+                expect(`${row.name} is named whole`, nameOf(row)?.cut === false,
+                    said(drawn(row, [], true)));
+                expect(`${row.name} keeps its graph`, graphOf(row).visible, sideOf(row));
+                apart(row);
+            }
+            expect("a side past its column keeps its most kept item",
+                sideOf(crowded) === "11% of 96 cores", sideOf(crowded));
+            expect("a side within its column is whole", sideOf(brief) === brief.side,
+                sideOf(brief));
+            expect("their graphs stand in one column", Math.abs(at(crowded) - at(brief)) < 0.5,
+                `${at(crowded)} and ${at(brief)}`);
+            // A machine named in 34 letters is named whole, whatever its
+            // side and its graph give up for it, and still says its cells.
+            expect("a long name is whole", nameOf(machine)?.cut === false,
+                said(drawn(machine, [], true)));
+            expect("a long name's row says its most kept item",
+                sideOf(machine).startsWith("3 cells"), sideOf(machine));
+            apart(machine);
+            // A name no row could hold is cut at its end, never dropped: the
+            // graph has given way, and the side says what it kept.
+            const cut = nameOf(endless);
+            expect("a name too long is cut, not dropped",
+                cut?.cut === true && cut.to - cut.from > endless.width / 2,
+                said(drawn(endless, [], true)));
+            expect("its graph gives way first", !graphOf(endless).visible, sideOf(endless));
+            expect("its side still says its most kept item", sideOf(endless) === "3 cells",
+                sideOf(endless));
+            apart(endless);
+
+            // An item that names an ink of its own is drawn in it whatever
+            // hue its row wears: alone, where no dot stands beside it, and
+            // beside another in its own, under the cursor and not, so a
+            // count of what needs him reads as an alert as he comes in.
+            const inked = (words, ink) => `<font color="${String(ink)}">${words}</font>`;
+            const dot = ` ${inked("\u00b7", Theme.muted)} `;
+            for (const selected of [false, true]) {
+                needing.selected = selected;
+                pressed.selected = selected;
+                const where = selected ? "under the cursor" : "at rest";
+                expect(`an alert said alone is drawn in the alert's ink ${where}`,
+                    sideOf(needing) === inked("1 needs you", Theme.alert), sideOf(needing));
+                expect(`an alert and a warning are each drawn in their ink ${where}`,
+                    sideOf(pressed) === inked("1 needs you", Theme.alert) + dot
+                        + inked("84% full", Theme.warning), sideOf(pressed));
             }
 
             // A figure wears no glyph, a row holding more its glyph muted,

@@ -396,6 +396,14 @@ fn turn_at() -> (Instant, i64) {
     (Instant::now(), ms)
 }
 
+/// Settles what came due before a loop began, with a floor let go, as
+/// a daemon's first making settles it. Inputs never made owe a making
+/// whatever is heard; settled, a turn owes one only for what it heard,
+/// so a case reads that of its turn and times no making it didn't ask.
+fn settled(inputs: &mut Inputs, still: &mut Still, paths: &Paths) {
+    let _ = inputs.weighed(Vec::new(), (still, &mut Floor::default()), paths, turn_at());
+}
+
 /// A daemon on a socket in a folder of `case`'s own, its loop on a
 /// thread of its own taking each thing heard as main.rs's loop does:
 /// weighed by the places, which answer the searches, then the rows
@@ -416,15 +424,7 @@ pub(crate) fn daemon(
     thread::spawn(move || {
         let mut inputs = held();
         let (mut still, mut floor) = (Still::default(), Floor::default());
-        // What came due before the loop began is settled with a floor
-        // let go, as a daemon's first making settles it, so the first
-        // thing heard owes no making for it.
-        let _ = inputs.weighed(
-            Vec::new(),
-            (&mut still, &mut Floor::default()),
-            &paths,
-            turn_at(),
-        );
+        settled(&mut inputs, &mut still, &paths);
         for one in heard {
             let turn = (&mut still, &mut floor);
             let made = places.weighed(&mut inputs, vec![one], turn, &paths, turn_at());
@@ -467,6 +467,16 @@ fn a_search_is_answered_as_the_loop_weighs_what_it_heard_ahead_of_the_making_it_
     let mut inputs = crate::contract::inputs();
     let paths = crate::sources::tests::paths_in(&folder);
     let (mut still, mut floor) = (Still::default(), Floor::default());
+    settled(&mut inputs, &mut still, &paths);
+    // A turn that hears nothing owes no making, so the one below is
+    // owed for what that turn hears.
+    let quiet = places.weighed(
+        &mut inputs,
+        Vec::new(),
+        (&mut still, &mut floor),
+        &paths,
+        turn_at(),
+    );
 
     let finding = search("reef03");
     let woke = woken();
@@ -483,8 +493,8 @@ fn a_search_is_answered_as_the_loop_weighs_what_it_heard_ahead_of_the_making_it_
     let made = places.weighed(&mut inputs, said, turn, &paths, turn_at());
     let found = finding.join().expect("the asker ends");
     assert_eq!(
-        (made.is_some(), &found["keys"][0]),
-        (true, &json!("row:cells:cell:REEF03")),
+        (quiet, made.is_some(), &found["keys"][0]),
+        (None, true, &json!("row:cells:cell:REEF03")),
         "answered as the turn is weighed, of the cell heard of in it, with the making it \
          owes still unmade: {found}"
     );

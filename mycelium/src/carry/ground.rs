@@ -119,13 +119,13 @@ pub(crate) const STAYS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_ho
 
 /// Whether `machine` is cloud ground a carry takes as one of the person's
 /// own at `now`, as the realm last knew it: a room its node names for
-/// agents ([`a_room`]), or a machine a provider's link didn't lend that
-/// says it is paid for or leaves, and is one of the person's own in the
-/// cloud ([`in_the_cloud`]). Easing carries to these and to none of the
-/// person's other machines, since it is there to keep those light.
+/// agents ([`for_agents`]), or a machine a provider's link didn't lend
+/// that says it is paid for or leaves, and is one of the person's own in
+/// the cloud ([`in_the_cloud`]). Easing carries to these and to none of
+/// the person's other machines, since it is there to keep those light.
 pub(crate) fn in_cloud(machine: &Machine, now: jiff::Timestamp, guarded: &Guarded) -> bool {
     machine.declared.as_ref().is_some_and(|said| {
-        a_room(machine, said, guarded)
+        for_agents(machine, said, guarded)
             || ((said.costs_money || said.leaves_at.is_some())
                 && in_the_cloud(machine, said, now, guarded))
     })
@@ -160,7 +160,7 @@ fn in_the_cloud(
 /// held to the same realm, reach and fences as any of the person's, and
 /// a carry ordered there goes though the room leaves sooner than a month,
 /// as its maker chose; an ease or a placement still weighs its leaving.
-fn a_room(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
+fn for_agents(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
     machine.held_for == HeldFor::Agents && !reaches_guarded(machine, said, guarded)
 }
 
@@ -225,10 +225,11 @@ pub fn takes_none(to: &str) -> String {
 /// never of a strict session from a node, since a worker's strict fence
 /// is its own word, which no node holds it to. One of the person's own
 /// machines takes any, as far as this says, and so does a room its node
-/// names ([`a_room`]), strict sessions too, though its fence is as much
-/// its own word: the person ruled on 26 November that the cloud machines
-/// made for sessions take them with no opt-in, and strict starts already
-/// land there by name, so a carry there is no looser than a start.
+/// names ([`for_agents`]), strict sessions too, though its fence is as
+/// much its own word: the person ruled on 26 November that the cloud
+/// machines made for sessions take them with no opt-in, and strict starts
+/// already land there by name, so a carry there is no looser than a
+/// start.
 ///
 /// # Errors
 ///

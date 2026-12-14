@@ -91,6 +91,49 @@ async fn a_machine_keeps_who_its_makers_node_says_asked_a_start() {
     }
 }
 
+// A start the launcher asked reaches a worker machine by its maker's
+// relay, and the session it begins reads who asked from this
+// machine's book. The maker's node says which surface it proved
+// asked, and the book keeps the word beside who asked; a word no
+// surface is named by, or one said of a cell's ask, costs the line
+// that word alone.
+#[tokio::test]
+async fn a_machine_keeps_the_surface_its_makers_node_says_asked_a_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let none = declaring_none(&fenced);
+    let persons = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let cells = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": "0a".repeat(32)});
+    let saying = |asked: &Value, surface: Value| {
+        let mut said = asked.clone();
+        let keys = said.as_object_mut().expect("who asked is said in keys");
+        keys.insert("surface".to_owned(), surface);
+        said
+    };
+    for (said, kept) in [
+        (
+            saying(&persons, json!("launcher")),
+            saying(&persons, json!("launcher")),
+        ),
+        (saying(&persons, json!("Launcher")), persons.clone()),
+        (saying(&persons, json!("a".repeat(33))), persons.clone()),
+        (saying(&persons, json!(true)), persons.clone()),
+        (saying(&cells, json!("launcher")), cells.clone()),
+    ] {
+        let start = saying_asked(&none, &said);
+        assert_eq!(
+            relayed_as(&link, dir.path(), (MAKER, true, true), start).await,
+            Ok("FENCED=fence"),
+            "wanted its maker's relay begun as the person's, saying {said}"
+        );
+        assert_eq!(
+            asked_last(dir.path()),
+            kept,
+            "wanted the book to keep {kept} of a relay saying {said}"
+        );
+    }
+}
+
 // The same ask: what a room can't read of who asked costs the start
 // that word alone, as a later build may say it otherwise, and a word
 // that could be no node's is kept as none: a cell that could be no

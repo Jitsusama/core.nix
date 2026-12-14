@@ -99,6 +99,16 @@ Singleton {
         call => call.meeting !== null && call.meeting.id === meeting.id)), now)
     // Whether its mark is in the margin, from ten minutes before it starts.
     readonly property bool marked: Said.marked(wanting, now)
+    // Whether its letter lies, given whether cards are drawn: as its mark
+    // where they are, or from a reminder come within the hour before.
+    function lies(cards) {
+        return Said.lies(wanting, now, cards);
+    }
+    // Whether the people in it are waiting on him: from its start, where
+    // no card says it, for one he made or answered.
+    function awaited(cards) {
+        return Said.awaited(wanting, now, cards);
+    }
     // What its notice tells by now: its last reminder come, or its start.
     readonly property string telling: Said.telling(wanting, now)
 

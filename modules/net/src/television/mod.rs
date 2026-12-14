@@ -24,7 +24,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 use terminal_kit::{Context, Exit, Failure};
 
-use crate::model::{Device, Network, Role, SourceState};
+use crate::model::{Device, Network, Role, Source, SourceState};
 use crate::sources::{modem, samsung, switch};
 
 /// Each key Joel can press, by the word he types for it, and what Samsung
@@ -143,11 +143,16 @@ const UNHEARD: u64 = 60;
 /// says nothing, so nothing is said of being away. A TV that didn't answer
 /// while none was heard may be fine, and isn't blamed.
 pub fn off_home(network: &Network, now: u64) -> bool {
-    if now.saturating_sub(network.collected_at) > FRESH {
-        return false;
-    }
-    let mut home = network
-        .sources
+    now.saturating_sub(network.collected_at) <= FRESH
+        && unheard(&network.sources, network.collected_at)
+}
+
+/// Whether `sources`, as a minute collected at `at` said them, name the
+/// modem or the switch and have neither heard for `UNHEARD`; how fresh
+/// that minute must be is the caller's to say.
+#[must_use]
+pub fn unheard(sources: &[Source], at: u64) -> bool {
+    let mut home = sources
         .iter()
         .filter(|source| source.name == modem::ID || source.name == switch::NAME)
         .peekable();
@@ -158,7 +163,7 @@ pub fn off_home(network: &Network, now: u64) -> bool {
                 SourceState::Unreachable | SourceState::SignedOut
             ) && source
                 .since
-                .is_some_and(|since| network.collected_at.saturating_sub(since) >= UNHEARD)
+                .is_some_and(|since| at.saturating_sub(since) >= UNHEARD)
         })
 }
 
@@ -637,7 +642,7 @@ fn spoken(word: &str) -> String {
     key_word(word).replace('-', " ")
 }
 
-/// The device as a try line names it: by its id, which `views::find`
+/// The device as a try line names it: by its id, which `views::find_at`
 /// takes first, so the line reaches this device even where another
 /// shares its name.
 fn word_for(device: &Device) -> String {

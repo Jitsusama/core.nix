@@ -2589,9 +2589,13 @@ Provider {
         const choices = lookChoices(one, now);
         const opens = lookOpens(one);
         const reads = LookStands.readsWhole(one);
+        // answerLook refuses an answer from outside in its own words and
+        // opens nothing, so a walk is left to run it and be told
+        // (Reached.js's hisAlone), rather than have it offered.
         const answering = choice => ({
             verb: Words.verb("verb:on:look:answer"),
             stays: true,
+            refusesWalks: true,
             run: () => provider.answerLook(one, choice)
         });
         // One raised as a want may answer it as it opens (openLook), so it runs while a walk
@@ -3753,6 +3757,10 @@ Provider {
             // as a change does (VKCF3Z, 2026-11-12: "Return on a choice
             // answers at once").
             sure: true,
+            // Its answer refuses a walk in its own words and opens nothing
+            // (Agents.qml's answerKept), so a walk is left to run it and
+            // be told, never offered it (Reached.js's hisAlone).
+            refusesWalks: true,
             drawer: () => ({
                 title: one.label,
                 body: one.description || whole() || asked,
@@ -3776,6 +3784,8 @@ Provider {
             key: `verb:on:waiting:own:${key}`,
             ask: Words.of("verb:on:waiting:own").ask ?? "",
             chip: madeFrom.title,
+            // Refused to a walk as a choice is, by the same answer.
+            refusesWalks: true,
             given: words => {
                 const text = words.trim();
                 if (text !== "")
@@ -4721,11 +4731,12 @@ Provider {
         const onScreen = Object.keys(Notices.live).filter(id => !(id in Notices.resting));
         // Only the critical are weighed (Holding.js's held), a few of
         // the hundreds kept, so the rest are passed over first.
+        const lone = notice => ForYouHolds.lone(notice);
         const of = Lately.held(Notices.history.filter(
-            notice => notice?.urgency === "critical"), []);
+            notice => notice?.urgency === "critical"), [], lone);
         const up = {};
         for (const source of Lately.SOURCES)
-            up[source] = Holding.held({ notices: of[source] ?? [], onScreen: onScreen })
+            up[source] = Holding.held({ notices: of[source] ?? [], onScreen: onScreen, lone })
                 .notices;
         return up;
     })
@@ -4809,7 +4820,7 @@ Provider {
     // The unread notices of each source (Lately.js's held): the desktop's,
     // and Slack's, which stand for Slack's row only while its daemon can't.
     readonly property var heldNotices: Hearing.reader("Now's held after",
-        () => Lately.held(latelyNotices, answering))
+        () => Lately.held(latelyNotices, answering, notice => ForYouHolds.lone(notice)))
     readonly property var unreadNotices: heldNotices.desktop
     // What the rows say of them (Lately.js's heldSaid), and the lists by
     // what they say, written into and never reassigned, so they notify
@@ -5513,9 +5524,11 @@ Provider {
     function above(fact) {
         // What came for Joel is Lately's, whose rows stand after the
         // moment's or in For You (latelyInForYou), and the notices missed
-        // are among its Desktop row's (latelyRows). The margin's tray is
-        // For You's own.
-        if (fact.entry.mark === "forYou" || Lately.SOURCES.includes(fact.piece.lately))
+        // are among its Desktop row's (latelyRows), whose piece wears a
+        // mark only to lie as a letter where no card is drawn
+        // (pieces/Waiting.qml). The margin's tray is For You's own.
+        if (fact.entry.mark === "forYou" || fact.entry.mark === "waiting"
+            || Lately.SOURCES.includes(fact.piece.lately))
             return waiting.key;
         if (fact.entry.mark === "meeting" && meeting !== null
             && meeting.key === `calendar:meeting:${fact.piece.meeting?.id ?? ""}`)

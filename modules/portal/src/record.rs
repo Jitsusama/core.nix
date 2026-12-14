@@ -137,7 +137,10 @@ fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
         Part::Heard(words) => heard(words),
         Part::Model(wrote) => said(Kind::Model, wrote),
         Part::Call { tool, given, .. } => vec![(Kind::Tool, called(tool, given))],
-        Part::Result { failed: false, .. } => Vec::new(),
+        // A page is the talk at a glance, as it was before what
+        // the model thought and a picture were parts: a session's
+        // own buffer draws those.
+        Part::Result { failed: false, .. } | Part::Thought(_) | Part::Pictured { .. } => Vec::new(),
         // A call that failed as one line: its tool's name and the
         // start of what it printed, which is a gate's refusal or a
         // command's first output.
@@ -388,6 +391,10 @@ mod tests {
         let pictured = json!({"type": "message", "id": "e5", "message": {"role": "user",
             "content": [{"type": "text", "text": "And look at this"},
                 {"type": "image", "data": "cGljdHVyZWQ=", "mimeType": "image/png"}]}});
+        // A picture he gave with no words is no line, nor is when.
+        let alone = json!({"type": "message", "id": "e6",
+            "timestamp": "2026-12-10T21:40:26.737Z", "message": {"role": "user",
+            "content": [{"type": "image", "data": "cGljdHVyZWQ=", "mimeType": "image/png"}]}});
         let entries = [
             typed("e1", "[Automated message, no human input: carry on]"),
             typed(
@@ -397,6 +404,7 @@ mod tests {
             typed("e3", "[Joel is asking from outside this window] which key?"),
             typed("e4", page_of_skill),
             pictured,
+            alone,
         ];
         let read = [
             "Heard e1: [Automated message, no human input: carry on]",

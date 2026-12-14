@@ -1,6 +1,9 @@
 //! That the person is behind the session that asks a start, that
 //! session's word alone, as a start and a sprout say it and the
-//! socket reads it and writes it back.
+//! socket reads it and writes it back. And which of the person's
+//! surfaces asked a start, as its `asked` says it. And the shapes of
+//! either word, in a start's or a sprout's own keys, that make it
+//! no start or sprout at all.
 
 use serde_json::{Value, json};
 
@@ -246,5 +249,127 @@ fn who_asked_a_start_that_hands_no_seed_is_said_with_no_hash_where_its_asker_sai
         written.get("words"),
         None,
         "and no hash of a seed it never had: {written}"
+    );
+}
+
+/// Who asked a start, the person, saying `more` after the hash of
+/// its seed, each key as written.
+fn the_persons(more: &str) -> String {
+    let words = words();
+    format!(r#"{{"by":"person","at":1,"words":"{words}"{more}}}"#)
+}
+
+// A surface is said of the person's ask alone and as the one word a
+// surface is named by. Said of a cell's, in another shape, twice or
+// under a key no build knows, it is unsaid and who asked stands
+// without it, so no reader keeps a word that node could not have
+// proved.
+#[test]
+fn a_surface_said_of_a_cells_ask_in_no_word_twice_or_misnamed_is_unsaid_and_the_rest_stands() {
+    let long = format!(r#","surface":"{}""#, "a".repeat(33));
+    for said in [
+        a_cells(r#","surface":"launcher""#),
+        the_persons(r#","surface":"Launcher""#),
+        the_persons(r#","surface":"""#),
+        the_persons(r#","surface":true"#),
+        the_persons(&long),
+        the_persons(r#","surface":"launcher","surface":"portal""#),
+        the_persons(r#","surfaced":"launcher""#),
+    ] {
+        let written = written_of(&said);
+        assert_eq!(
+            written.get("surface"),
+            None,
+            "wanted no surface kept of {said}"
+        );
+        assert_eq!(
+            written.get("words"),
+            Some(&json!(words())),
+            "wanted the rest to stand of {said}"
+        );
+    }
+}
+
+// The launcher's start is the person's own, and a session it begins
+// may act on that only where a node proved the launcher asked. The
+// node that counted the start says the surface it proved beside who
+// asked, and the socket reads it and writes it back.
+#[test]
+fn a_start_says_which_surface_its_counting_node_proved_asked_it() {
+    let written = written_of(&the_persons(r#","surface":"launcher""#));
+    assert_eq!(
+        written.get("surface"),
+        Some(&json!("launcher")),
+        "wanted the surface written as it was read: {written}"
+    );
+    assert_eq!(
+        written.get("by"),
+        Some(&json!("person")),
+        "wanted who asked beside it: {written}"
+    );
+}
+
+/// The ways a word that is a yes or a no is said as neither, or
+/// twice, each as a line's own keys.
+const NO_YES_OR_NO: [(&str, &str); 4] = [
+    ("twice", r#""behind":true,"behind":true"#),
+    ("as text", r#""behind":"yes""#),
+    ("as a number", r#""behind":1"#),
+    ("as nothing", r#""behind":null"#),
+];
+
+// A start's own word of who is behind its asker is a yes or a no and
+// nothing else. In a later build's other shape, or said twice, it is
+// no start at all, so no node begins one whose word it couldn't
+// read.
+#[test]
+fn a_start_that_says_who_is_behind_its_asker_twice_or_as_no_yes_or_no_is_no_start() {
+    for (how, behind) in NO_YES_OR_NO {
+        let said = format!(r#"{{"work":{{}},"command":["pi"],{behind}}}"#);
+        let read = serde_json::from_str::<Start>(&said);
+        assert!(
+            read.is_err(),
+            "wanted no start read where the word is said {how}: {read:?}"
+        );
+    }
+}
+
+// The same of a sprout, whose asker says the word in the same key.
+#[test]
+fn a_sprout_that_says_who_is_behind_its_asker_twice_or_as_no_yes_or_no_is_no_sprout() {
+    for (how, behind) in NO_YES_OR_NO {
+        let said = format!(r#"{{"words":["make","tea"],{behind}}}"#);
+        let read = serde_json::from_str::<Sprout>(&said);
+        assert!(
+            read.is_err(),
+            "wanted no sprout read where the word is said {how}: {read:?}"
+        );
+    }
+}
+
+// A sprout names the surface that asks it as text. Said twice, or
+// as a number, a yes or a list, it is no sprout at all, and the node
+// answers its asker so; said as nothing it is a sprout that names
+// none.
+#[test]
+fn a_sprout_that_names_its_surface_twice_or_as_no_text_is_no_sprout() {
+    for (how, surface) in [
+        ("twice", r#""surface":"launcher","surface":"launcher""#),
+        ("as a number", r#""surface":1"#),
+        ("as a yes", r#""surface":true"#),
+        ("as a list", r#""surface":["launcher"]"#),
+    ] {
+        let said = format!(r#"{{"words":["make","tea"],{surface}}}"#);
+        let read = serde_json::from_str::<Sprout>(&said);
+        assert!(
+            read.is_err(),
+            "wanted no sprout read where its surface is said {how}: {read:?}"
+        );
+    }
+    let said = r#"{"words":["make","tea"],"surface":null}"#;
+    let read = serde_json::from_str::<Sprout>(said).expect("a surface said as nothing reads");
+    assert_eq!(
+        read.surface, None,
+        "wanted a surface said as nothing read as none named"
     );
 }

@@ -5,6 +5,36 @@
 
 use super::*;
 
+/// Past the longest a wake is put off by its draw, by one turn of the
+/// gathering.
+const PAST_A_DRAW: Duration = rousing::DRAWN_WITHIN.saturating_add(GATHERED_EVERY);
+
+/// With [`PAST_A_DRAW`] before it, past the least time between two
+/// wakes of a cell, by one turn of the gathering.
+const PAST_WOKEN_APART: Duration = rousing::WOKEN_APART.saturating_sub(rousing::DRAWN_WITHIN);
+
+/// Past the least time between two wakes and the longest draw, by one
+/// turn of the gathering.
+const PAST_A_SECOND_WAKE: Duration = rousing::WOKEN_APART.saturating_add(PAST_A_DRAW);
+
+/// A case's gathering, let go however the case ends.
+struct Gathering(tokio::task::JoinHandle<()>);
+
+impl Drop for Gathering {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// The presence of CCCCCC running in `host`, the pi host keyed
+/// `work-background`, with no fence of its own said, sensing `said`.
+fn running_under_the_host(host: (i32, u64), said: &[&str]) -> Value {
+    let mut running = presence("CCCCCC", Some(host), said);
+    running["owner"]["host"] = json!("work-background");
+    running["fence"] = json!("none");
+    running
+}
+
 /// The presence of the cell `address` parked by the pi host keyed
 /// `key`, as the harness rewrites one at its park: its process,
 /// `owner`, gone, its senses `said` kept, and its wake file the
@@ -45,9 +75,7 @@ async fn an_unfenced_cell(dir: &Path) -> (Shared<Memory>, Open, [String; 2]) {
     let host = (70, 700);
     hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
     fs::remove_dir_all(dir.join("proc").join("71")).expect("no fence runs below it");
-    let mut running = presence("CCCCCC", Some(host), &both.each_ref().map(String::as_str));
-    running["owner"]["host"] = json!("work-background");
-    running["fence"] = json!("none");
+    let running = running_under_the_host(host, &both.each_ref().map(String::as_str));
     shared.store.start_here("cccccc", running, true);
     shared.gather_senses_once(&open).await;
     assert_eq!(
@@ -72,9 +100,7 @@ async fn a_parked_cell_keeps_its_senses_at_its_fence_while_its_host_runs() {
     let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
     let host = (70, 700);
     hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
-    let mut running = presence("CCCCCC", Some(host), &both);
-    running["owner"]["host"] = json!("work-background");
-    running["fence"] = json!("none");
+    let running = running_under_the_host(host, &both);
     shared.store.start_here("cccccc", running, true);
     shared.gather_senses_once(&open).await;
     let fenced = [format!("wanted:{TERN}/12")];
@@ -194,16 +220,14 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
     let mine = format!("{TERN}/12");
     let host = (70, 700);
     hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
-    let mut running = presence("CCCCCC", Some(host), &[&mine]);
-    running["owner"]["host"] = json!("work-background");
-    running["fence"] = json!("none");
+    let running = running_under_the_host(host, &[&mine]);
     shared.store.start_here("cccccc", running, true);
     shared.gather_senses_once(&open).await;
     let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", &[&mine]);
     shared.store.start_here("cccccc", parked, false);
     shared.gather_senses_once(&open).await;
-    let gathering = tokio::spawn(shared.clone().gather_senses());
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    let _gathering = Gathering(tokio::spawn(shared.clone().gather_senses()));
+    tokio::time::sleep(GATHERED_EVERY).await;
     let asked = |shared: &Shared<Memory>| -> Vec<(String, Value)> {
         let store = &shared.store;
         let ids = store.message_ids(0).into_iter();
@@ -216,7 +240,7 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
     let moved = |draft: &str| json!({"unit": mine, "fields": {"draft": draft}});
     let found = shared.sensing.tray.found("changes", &[moved("no")], 2_000);
     assert_eq!(found.map(|found| found.moved), Ok(1));
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     let first = asked(&shared);
     assert_eq!(first.len(), 1, "a record of its own moving asks it once");
     let (id, first) = &first[0];
@@ -238,19 +262,18 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
         .tray
         .found("changes", &[moved("yes")], 40_000);
     assert_eq!(found.map(|found| found.moved), Ok(1));
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         asked(&shared).len(),
         1,
         "no cell is woken twice in two minutes"
     );
-    tokio::time::sleep(Duration::from_secs(90)).await;
+    tokio::time::sleep(PAST_WOKEN_APART).await;
     assert_eq!(
         asked(&shared).len(),
         2,
         "what moved since is asked once the two minutes are out"
     );
-    gathering.abort();
 }
 
 /// The node under `dir` gathering the senses of the cell `CCCCCC`,
@@ -262,7 +285,7 @@ async fn gathering_for_a_parked_cell(
     dir: &Path,
     shared: &Shared<Memory>,
     addresses: &[&str],
-) -> (tokio::task::JoinHandle<()>, PathBuf) {
+) -> (Gathering, PathBuf) {
     let mine = format!("{TERN}/12");
     gathering_for_a_cell_parked_sensing(dir, shared, addresses, &[&mine]).await
 }
@@ -274,14 +297,12 @@ async fn gathering_for_a_cell_parked_sensing(
     shared: &Shared<Memory>,
     addresses: &[&str],
     senses: &[&str],
-) -> (tokio::task::JoinHandle<()>, PathBuf) {
+) -> (Gathering, PathBuf) {
     let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
     assert_eq!(why, None, "the node's table is taken");
     let host = (70, 700);
     hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
-    let mut running = presence("CCCCCC", Some(host), senses);
-    running["owner"]["host"] = json!("work-background");
-    running["fence"] = json!("none");
+    let running = running_under_the_host(host, senses);
     shared.store.start_here("cccccc", running, true);
     shared.gather_senses_once(&open).await;
     let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", senses);
@@ -290,8 +311,8 @@ async fn gathering_for_a_cell_parked_sensing(
         .expect("its marker is written");
     shared.store.start_here("cccccc", parked, false);
     shared.gather_senses_once(&open).await;
-    let gathering = tokio::spawn(shared.clone().gather_senses());
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    let gathering = Gathering(tokio::spawn(shared.clone().gather_senses()));
+    tokio::time::sleep(GATHERED_EVERY).await;
     (gathering, wake)
 }
 
@@ -314,7 +335,7 @@ async fn a_parked_cell_is_woken_by_no_move_a_lane_said() {
     let dir = fs::canonicalize(dir.path()).expect("its real path");
     let dir = dir.as_path();
     let shared = sensing_node(dir);
-    let (gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["CCCCCC"]).await;
+    let (_gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["CCCCCC"]).await;
     let moved = |draft: &str| json!({"unit": format!("{TERN}/12"), "fields": {"draft": draft}});
 
     let said = shared
@@ -324,7 +345,7 @@ async fn a_parked_cell_is_woken_by_no_move_a_lane_said() {
         matches!(said, Ok(Response::Found { moved: 1, .. })),
         "the lane's word moves the record: {said:?}"
     );
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),
         0,
@@ -338,14 +359,13 @@ async fn a_parked_cell_is_woken_by_no_move_a_lane_said() {
         Ok(1),
         "the node's own word moves it again"
     );
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),
         1,
         "a move the node's own reader said asks it once"
     );
     assert!(wake.exists(), "and wakes it");
-    gathering.abort();
 }
 
 // The node asked the address the cell's presence said, while it woke
@@ -357,12 +377,12 @@ async fn a_parked_cell_is_asked_only_at_an_address_its_park_answers_to() {
     let dir = fs::canonicalize(dir.path()).expect("its real path");
     let dir = dir.as_path();
     let shared = sensing_node(dir);
-    let (gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["EEEEEE"]).await;
+    let (_gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["EEEEEE"]).await;
     let moved = json!({"unit": format!("{TERN}/12"), "fields": {"draft": "no"}});
 
     let found = shared.sensing.tray.found("changes", &[moved], 2_000);
     assert_eq!(found.map(|found| found.moved), Ok(1), "its record moves");
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),
         0,
@@ -374,7 +394,6 @@ async fn a_parked_cell_is_asked_only_at_an_address_its_park_answers_to() {
     let said: Value =
         serde_json::from_slice(&fs::read(&wake).expect("it is woken")).expect("a wake");
     assert_eq!(said["messageId"], json!(asked[0].0), "for that question");
-    gathering.abort();
 }
 
 // Where a room's lane said a move first, the node's own reader
@@ -386,14 +405,14 @@ async fn a_parked_cell_is_woken_once_its_own_reader_says_what_a_lane_said() {
     let dir = fs::canonicalize(dir.path()).expect("its real path");
     let dir = dir.as_path();
     let shared = sensing_node(dir);
-    let (gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["CCCCCC"]).await;
+    let (_gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["CCCCCC"]).await;
     let moved = json!({"unit": format!("{TERN}/12"), "fields": {"draft": "no"}});
 
     let said = shared
         .lanes_found("changes".to_owned(), vec![moved.clone()])
         .await;
     assert!(said.is_ok(), "the lane's word is taken: {said:?}");
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     let unasked = questions_to(&shared, "@CCCCCC");
     assert!(
         unasked.is_empty(),
@@ -406,7 +425,7 @@ async fn a_parked_cell_is_woken_once_its_own_reader_says_what_a_lane_said() {
         Ok(1),
         "the node's own reader finds what the lane said"
     );
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     let asked = questions_to(&shared, "@CCCCCC");
     assert_eq!(
         asked.len(),
@@ -415,7 +434,6 @@ async fn a_parked_cell_is_woken_once_its_own_reader_says_what_a_lane_said() {
         asked.len()
     );
     assert!(wake.exists(), "the node's own word of it woke nothing");
-    gathering.abort();
 }
 
 // The node's own word finding a unit as it stood roused a record
@@ -429,7 +447,7 @@ async fn a_unit_the_node_finds_unmoved_wakes_nothing_a_lane_moved() {
     let shared = sensing_node(dir);
     let mine = format!("{TERN}/12");
     let senses = [TERN, mine.as_str()];
-    let (gathering, _) =
+    let (_gathering, _) =
         gathering_for_a_cell_parked_sensing(dir, &shared, &["CCCCCC"], &senses).await;
     let said = |pull: u32| json!({"unit": format!("{TERN}/{pull}"), "fields": {"draft": "no"}});
     let tray = &shared.sensing.tray;
@@ -443,8 +461,7 @@ async fn a_unit_the_node_finds_unmoved_wakes_nothing_a_lane_moved() {
         Ok(1),
         "its own word moves it"
     );
-    // Past the most a wake is drawn off by.
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),
         1,
@@ -457,16 +474,13 @@ async fn a_unit_the_node_finds_unmoved_wakes_nothing_a_lane_moved() {
     assert!(lane.is_ok(), "a lane moves another unit: {lane:?}");
     let found = tray.found("changes", &[said(12)], now());
     assert_eq!(found.map(|found| found.same), Ok(1), "the first stands");
-    // Past the least between two wakes, and the most one is drawn
-    // off by.
-    tokio::time::sleep(Duration::from_secs(151)).await;
+    tokio::time::sleep(PAST_A_SECOND_WAKE).await;
     let asked = questions_to(&shared, "@CCCCCC");
     assert_eq!(
         asked.len(),
         1,
         "a lane's move alone asked it again: {asked:?}"
     );
-    gathering.abort();
 }
 
 // A cell its host is waking hears what it senses by its own wait, so
@@ -483,9 +497,7 @@ async fn a_cell_already_waking_is_woken_by_no_move() {
     let mine = format!("{TERN}/12");
     let host = (70, 700);
     hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
-    let mut running = presence("CCCCCC", Some(host), &[&mine]);
-    running["owner"]["host"] = json!("work-background");
-    running["fence"] = json!("none");
+    let running = running_under_the_host(host, &[&mine]);
     shared.store.start_here("cccccc", running, true);
     shared.gather_senses_once(&open).await;
     let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", &[&mine]);
@@ -501,9 +513,9 @@ async fn a_cell_already_waking_is_woken_by_no_move() {
         [format!("wanted:{mine}")],
         "waking with its marker standing, it is held"
     );
-    let gathering = tokio::spawn(shared.clone().gather_senses());
+    let _gathering = Gathering(tokio::spawn(shared.clone().gather_senses()));
     // The gathering takes its first turn, so what moves next comes after it.
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    tokio::time::sleep(GATHERED_EVERY).await;
 
     let moved = json!({"unit": mine, "fields": {"draft": "no"}});
     let found = shared.sensing.tray.found("changes", &[moved], 2_000);
@@ -512,13 +524,11 @@ async fn a_cell_already_waking_is_woken_by_no_move() {
         Ok(1),
         "what it senses moves"
     );
-    // Past the most a wake is drawn off by.
-    tokio::time::sleep(Duration::from_secs(31)).await;
+    tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),
         0,
         "one already waking is woken by none"
     );
     assert!(!wake.exists(), "nor is its wake file written");
-    gathering.abort();
 }

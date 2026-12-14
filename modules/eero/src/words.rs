@@ -194,6 +194,9 @@ const SAID: &[(&str, &[&str])] = &[
             "standby",
             "notAnswering",
             "read",
+            // A game console off the network (rows.rs).
+            "away",
+            "lastOn",
         ],
     ),
     (

@@ -17,6 +17,7 @@ use std::cmp::Reverse;
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
+use crate::network_repository;
 use crate::page::{self, Glance, MOST_FOLDED, Row, kept, said};
 use crate::ready::{self, Made};
 use crate::said::Said;
@@ -438,6 +439,14 @@ pub fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
         let acts_of = (survey.acts_of)(lead).into_iter();
         acts.extend(acts_of.filter(|act| act["key"] != "verb:agent:map"));
     }
+    // A repository's network says which repository, by the key its
+    // cells' trees say, so Code's row of it can find how its cells stand
+    // here. The name's `repo.` is the whole gate: the node gives that
+    // start to a repository's network alone (`Shape::of_group`).
+    let mut held = json!({"name": name, "shape": stood.shape()});
+    if let Some(key) = network_repository::key(name, &cells) {
+        held["repository"] = json!(key);
+    }
     Row::new(
         place,
         &format!("network:{name}"),
@@ -457,7 +466,7 @@ pub fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
     .marked(spoken.glyph(THING).unwrap_or_default(), hue)
     .acts(acts)
     .with("drawer", format!("drawer:network:{name}"))
-    .with("held", json!({"name": name, "shape": stood.shape()}))
+    .with("held", held)
 }
 
 #[cfg(test)]
@@ -466,6 +475,36 @@ mod tests {
 
     use super::*;
     use crate::survey::fixture::{Read, names};
+
+    #[test]
+    fn a_repositorys_network_says_which_repository_it_is_of() {
+        let read = Read::new();
+        let trees = json!([{"repo": "github:joel/kelp", "branch": "tide-tables"}]);
+        let cells: Vec<Cell> = (read.survey().cells.iter())
+            .map(|cell| Cell {
+                trees: &trees,
+                ..*cell
+            })
+            .collect();
+        let survey = Survey {
+            cells: &cells,
+            ..read.survey()
+        };
+        let held = |made: &Made, name: &str| {
+            let row = made.rows.iter().find(|row| row["name"] == name);
+            row.expect("the network is listed")["held"].clone()
+        };
+        assert_eq!(
+            held(&place(&survey), "kelp"),
+            json!({"name": "repo.kelp", "shape": "repository", "repository": "github:joel/kelp"}),
+            "the key its cells' trees name, which is Code's for GitHub as commonly cloned"
+        );
+        assert_eq!(
+            held(&rest(&survey, "repository"), "charts"),
+            json!({"name": "repo.charts", "shape": "repository"}),
+            "none of its cells works in a tree of charts, so it names none"
+        );
+    }
 
     #[test]
     fn a_headings_fold_is_a_place_of_its_own_listing_what_rests() {
@@ -524,6 +563,7 @@ mod tests {
                 } else {
                     Standing::Quiet
                 },
+                trees: survey::NO_TREES,
             })
             .collect();
         let networks: Vec<Value> = (0..1000)

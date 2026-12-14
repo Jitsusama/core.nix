@@ -30,6 +30,23 @@ function stands(thing, pictured, ledged) {
     return ledged && thing.kind === "wants" && !thing.hushed ? "letter" : "";
 }
 
+// A thing the margin holds, as settled() reads one: with its drawing's
+// `rows` (null where the theme draws none), how it stands (`as`), and
+// what its piece says of how it comes and what it asks: whether it comes
+// true by itself, whether it needs him now, how many letters it lays, the
+// critical notices it counts and whether somebody waits on it.
+function heldAs(thing, rows, ledged) {
+    return Object.assign({}, thing, {
+        rows,
+        as: stands(thing, rows !== null, ledged),
+        arrives: thing.piece.arrives === true,
+        now: thing.piece.now === true,
+        letters: thing.piece.letters,
+        noticed: thing.piece.noticed,
+        waited: thing.piece.waited === true
+    });
+}
+
 // Of `things` as { kind, hushed, drawn }, those that stand as nothing at
 // the top of the screen, `pictured` saying whether the theme draws a mark
 // as a made thing and `ledged` whether letters are laid: the launcher's
@@ -53,6 +70,21 @@ function letters(things, shows) {
     }, 0);
 }
 
+// How many of those letters can't wait for the keys to rest, since what
+// each is for needs Joel now: every letter of a thing that does (`now`:
+// a disk about to fill, a timer rung, tokens run out), and one for each
+// critical notice a thing counts (`noticed`), less those given up as
+// letters() gives them up. A session's ask is never among them: it and
+// its puppy wait for his pause, as every other letter does.
+function pressing(things, shows) {
+    return things.reduce((sum, thing) => {
+        const counted = thing.noticed ?? [];
+        const twice = counted.filter(app => (shows ?? []).includes(app)).length;
+        const own = thing.now ? thing.letters ?? 1 : counted.length;
+        return sum + Math.max(0, own - twice);
+    }, 0);
+}
+
 // What's said of something held back while Joel types: `asked` for at
 // once where it's no more than what's `held`, since what goes goes at
 // once, and where the keys are `still`; what was held until then, since
@@ -64,11 +96,12 @@ function rested(held, asked, still) {
 // The things to draw of those that stand as one, given the marks of those
 // that `stood` before: every one once the keys are `still`, and until
 // then what already stood, what's on air, which never waits since others
-// see and hear it, and what Joel's own keys turned on; one that comes true
-// by itself (`arrives`) waits for the rest.
+// see and hear it, what needs him now (`now`), as a battery about to go
+// does, and what Joel's own keys turned on; any other that comes true by
+// itself (`arrives`) waits for the rest.
 function arrived(stood, things, still) {
-    return things.filter(thing => still || thing.kind === "onAir" || !thing.arrives
-        || stood.includes(thing.mark));
+    return things.filter(thing => still || thing.kind === "onAir" || thing.now === true
+        || !thing.arrives || stood.includes(thing.mark));
 }
 
 // Things as { kind, order }, left to right: the rightmost last, since it's
@@ -110,28 +143,48 @@ function relit(wears, kind) {
 }
 
 // What the top of the screen shows next, from what it showed (`was`, as
-// { things, stood, letters, waited }), what the margin holds now (`held`,
-// each with how it stands, `as`) and whether the keys are `still`: the
-// corner's `things`, each picture once; the marks of those that `stood`
-// before these, so only one that has just come rises; how many `letters`
-// lie; and whether somebody is `waited` on, which holds only while a
-// letter lies. What comes waits for the keys to rest and what goes goes
-// at once (arrived, rested). The same things in the same shades are the
-// things they were, so nothing is drawn again for the keys resting.
-function settled(was, held, still) {
-    const stood = was.things.map(thing => thing.mark);
-    const next = cornered(arrived(stood, held.filter(thing => thing.as === "thing"), still));
-    const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
-    const same = worn(next) === worn(was.things);
+// { things, stood, letters, pressed, calm, waited }), what the margin
+// holds now (`held`, each with how it stands, `as`) and whether the keys
+// are `still`: the corner's `things`, each picture once; the marks of
+// those that `stood` before these, so only one that has just come rises;
+// how many `letters` lie, how many of them `pressed`, lying without a
+// wait, and how many `calm` ones are asked for, lying or not, so the
+// next change knows which lay for which; and whether somebody is
+// `waited` on, which holds only while a letter lies. What comes waits
+// for the keys to rest and what goes goes at once (arrived, rested), but
+// for the letters that can't wait (pressing), which lie at once. One
+// that pressed and is read as he types is gone at once, and hands its
+// place to no calm one held back behind it; one that stops pressing and
+// is a letter still stays where it lies, which a count tells only as
+// the pressing falling while the calm rise. Where no letter can lie
+// (`post`, the thing that stands for them then, or null), what presses
+// stands in the corner as that one thing, so what needs him now is seen
+// over a fullscreen window too; calm letters wait for the ledge. The
+// same things in the same shades are the things they were, so nothing
+// is drawn again for the keys resting.
+function settled(was, held, still, post) {
     const asked = held.filter(thing => thing.as === "letter");
     const shows = held.filter(thing => thing.as !== "" && thing.app)
         .map(thing => thing.app.toLowerCase());
-    const lie = rested(was.letters, letters(asked, shows), still);
+    const all = letters(asked, shows);
+    const pressed = Math.min(all, pressing(asked, shows));
+    const calm = all - pressed;
+    const lay = Math.max(0, was.letters - (was.pressed ?? 0));
+    const turned = Math.max(0, Math.min((was.pressed ?? 0) - pressed, calm - (was.calm ?? lay)));
+    const lie = rested(lay + turned, calm, still) + pressed;
     const waits = rested(was.waited ? 1 : 0, asked.some(thing => thing.waited) ? 1 : 0, still);
+    const stood = was.things.map(thing => thing.mark);
+    const standing = held.filter(thing => thing.as === "thing")
+        .concat(post && pressed > 0 ? [post] : []);
+    const next = cornered(arrived(stood, standing, still));
+    const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
+    const same = worn(next) === worn(was.things);
     return {
         things: same ? was.things : next,
         stood: same ? was.stood : stood,
         letters: lie,
+        pressed,
+        calm,
         waited: lie > 0 && waits > 0
     };
 }

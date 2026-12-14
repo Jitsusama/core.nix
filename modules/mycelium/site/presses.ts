@@ -6,7 +6,7 @@
 // where the web has nowhere to go is still a press, a pointer that moves
 // with nothing held drags nothing, one whose lift was never heard begins
 // its next press afresh, and a double press counts only where both its
-// presses fell on open ground.
+// presses fell on open ground and neither was spent on work of its own.
 
 import type { Place } from "./layout.ts";
 import type { View } from "./view.ts";
@@ -43,6 +43,14 @@ class Presses {
   /** Whether the last two presses both began on open ground, as a double press there does. */
   get twice(): boolean {
     return this.#open.every(Boolean);
+  }
+
+  /**
+   * The last press was spent on something else than the ground it fell on, as on letting
+   * go of a network held: it is half of no double press.
+   */
+  spent(): void {
+    this.#open = [false, false];
   }
 
   /**

@@ -382,9 +382,9 @@ fn node_took(answer: &Value) -> bool {
         .is_none_or(|error| error["code"] == "unanswered")
 }
 
-/// Start New Work, where it can begin, whether the cloud can take it, and
-/// Let Them Start, asked of
-/// `node` only for the shell, told apart by the connection each came on,
+/// Start New Work, asked of `node` for the shell or a portal, and where
+/// it can begin, whether the cloud can take it and Let Them Start, asked
+/// only for the shell, each told apart by the connection it came on,
 /// so no agent lifts the stop Joel put on their starts or reads his
 /// places; what the node says of the starts once they're let start is
 /// `stood` at once, rather than at the next poll. Feedback, a sprout,
@@ -461,7 +461,7 @@ fn sprouts_for_the_shell(
                 let at = clock::now_ms();
                 let _ = keep(&|kept: &mut Starts| kept.begun(token, at));
             }
-            let answer = sprout::answer(said, asker, node.as_deref());
+            let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
             if let Some(token) = &token {
                 let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
             }

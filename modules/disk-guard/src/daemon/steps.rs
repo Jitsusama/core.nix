@@ -124,7 +124,7 @@ impl Guard {
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
-            unfrozen_looked: None,
+            left_behind: super::runaways::LeftBehind::default(),
             scopes_due: Some((f64::NEG_INFINITY, 0.0)),
             scopes_refused: None,
             unread: (0, None),
@@ -256,7 +256,7 @@ impl Guard {
             disks.observe(tick);
         }
         // Before the marks, which a hold keeps from walking.
-        self.heed_holds(tick.monotonic);
+        self.heed_holds(tick);
         self.mark(tick);
         self.read_min_free(tick.wall);
         self.heartbeat();
@@ -282,7 +282,7 @@ impl Guard {
             watched.band = thresholds.band(&space, watched.band);
             self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
-            watched.space = Some(space);
+            (watched.space, watched.passed_since) = (Some(space), false);
             forgot |= healthy_ends_rest(watched, &mut self.memory);
             let decision = decide(&Situation {
                 band: watched.band,

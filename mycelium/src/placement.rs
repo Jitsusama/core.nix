@@ -6799,7 +6799,7 @@ pub(crate) mod tests {
     }
 
     /// A machine to fill with `free` room carrying the kit at `path`.
-    fn room_carrying(name: &str, free: u64, path: &str) -> Machine {
+    fn made_carrying(name: &str, free: u64, path: &str) -> Machine {
         let mut one = carrying(name, free, path);
         one.held_for = HeldFor::Agents;
         one
@@ -6828,11 +6828,11 @@ pub(crate) mod tests {
     fn a_worker_machine_made_again_on_an_older_kit_is_no_newer_for_it() {
         let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
         let before = [
-            room_carrying("osprey", 30, older),
-            room_carrying("tern", 20, newer),
+            made_carrying("osprey", 30, older),
+            made_carrying("tern", 20, newer),
         ];
         let mut kits = heard_in_turn(&before[..1], &before);
-        let realm = [room_carrying("wren", 40, older), before[1].clone()];
+        let realm = [made_carrying("wren", 40, older), before[1].clone()];
         let kept = kits.hear(&realm, "2026-12-05T00:00:00Z".parse().expect("a time"));
         assert!(kept.is_none(), "a kit heard before is not heard anew");
         assert_eq!(
@@ -6847,10 +6847,10 @@ pub(crate) mod tests {
         );
     }
 
-    /// As [`room_carrying`], its kit saying it was made `made` seconds
+    /// As [`made_carrying`], its kit saying it was made `made` seconds
     /// into 1970's count, as a record heard from its node says it.
-    fn room_made(name: &str, free: u64, path: &str, made: i64) -> Machine {
-        let mut one = room_carrying(name, free, path);
+    fn machine_made(name: &str, free: u64, path: &str, made: i64) -> Machine {
+        let mut one = made_carrying(name, free, path);
         let mut said = serde_json::to_value(one.kit.as_ref().expect("a kit")).expect("said");
         said["made"] = serde_json::json!(made);
         one.kit = Some(serde_json::from_value(said).expect("a kit is heard"));
@@ -6869,8 +6869,8 @@ pub(crate) mod tests {
     #[test]
     fn a_kit_made_later_is_the_newer_though_it_was_heard_first() {
         let realm = [
-            room_made("osprey", 30, "/nix/store/aaaa-kit-1", LATER),
-            room_made("tern", 40, "/nix/store/bbbb-kit-2", EARLIER),
+            machine_made("osprey", 30, "/nix/store/aaaa-kit-1", LATER),
+            machine_made("tern", 40, "/nix/store/bbbb-kit-2", EARLIER),
         ];
         let kits = heard_in_turn(&realm[..1], &realm);
         for work in [needing(vec![Need::Cloud]), needing(Vec::new())] {
@@ -6898,8 +6898,8 @@ pub(crate) mod tests {
     #[test]
     fn a_kit_that_says_when_it_was_made_is_newer_than_one_that_says_nothing() {
         let realm = [
-            room_made("osprey", 30, "/nix/store/aaaa-kit-1", EARLIER),
-            room_carrying("tern", 40, "/nix/store/bbbb-kit-2"),
+            machine_made("osprey", 30, "/nix/store/aaaa-kit-1", EARLIER),
+            made_carrying("tern", 40, "/nix/store/bbbb-kit-2"),
         ];
         let kits = heard_in_turn(&realm[..1], &realm);
         assert_eq!(
@@ -6923,8 +6923,8 @@ pub(crate) mod tests {
     #[test]
     fn kits_made_alike_are_told_apart_by_when_each_was_first_heard() {
         let realm = [
-            room_made("osprey", 30, "/nix/store/aaaa-kit-1", EARLIER),
-            room_made("tern", 40, "/nix/store/bbbb-kit-2", EARLIER),
+            machine_made("osprey", 30, "/nix/store/aaaa-kit-1", EARLIER),
+            machine_made("tern", 40, "/nix/store/bbbb-kit-2", EARLIER),
         ];
         let kits = heard_in_turn(&realm[..1], &realm);
         assert_eq!(
@@ -6938,8 +6938,8 @@ pub(crate) mod tests {
             "the room whose kit was heard later, though osprey is the tighter"
         );
         let later = [
-            room_made("osprey", 40, "/nix/store/aaaa-kit-1", EARLIER),
-            room_made("tern", 30, "/nix/store/bbbb-kit-2", EARLIER - 1),
+            machine_made("osprey", 40, "/nix/store/aaaa-kit-1", EARLIER),
+            machine_made("tern", 30, "/nix/store/bbbb-kit-2", EARLIER - 1),
         ];
         assert_eq!(
             drawn(
@@ -6960,8 +6960,8 @@ pub(crate) mod tests {
     fn a_kit_dated_past_tomorrow_is_read_as_one_that_says_nothing() {
         let today = now().as_second();
         let realm = [
-            room_made("osprey", 30, "/nix/store/aaaa-kit-1", today - 3_600),
-            room_made("tern", 40, "/nix/store/bbbb-kit-2", today + 86_400 + 60),
+            machine_made("osprey", 30, "/nix/store/aaaa-kit-1", today - 3_600),
+            machine_made("tern", 40, "/nix/store/bbbb-kit-2", today + 86_400 + 60),
         ];
         let kits = heard_in_turn(&realm[..1], &realm);
         assert_eq!(
@@ -6982,8 +6982,8 @@ pub(crate) mod tests {
     #[test]
     fn a_run_that_needs_no_cloud_machine_weighs_no_kit() {
         let realm = [
-            room_carrying("osprey", 48, "/nix/store/aaaa-kit-1"),
-            room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+            made_carrying("osprey", 48, "/nix/store/aaaa-kit-1"),
+            made_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
         ];
         let kits = heard_in_turn(&realm[..1], &realm);
         assert_eq!(
@@ -7000,9 +7000,9 @@ pub(crate) mod tests {
     #[test]
     fn a_start_that_needs_nothing_fills_the_newest_kits_worker_machines_alone() {
         let realm = [
-            room_carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
-            room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
-            room_carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
+            made_carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
+            made_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+            made_carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
         ];
         let plain = needing(Vec::new());
         assert_eq!(
@@ -7054,9 +7054,9 @@ pub(crate) mod tests {
         let plain = needing(Vec::new());
         let starting = KEEPS_ONE;
         let realm = [
-            saying_none(room_carrying("osprey", 20, newer), word),
-            room_carrying("tern", 30, newer),
-            room_carrying("kestrel", 40, newer),
+            saying_none(made_carrying("osprey", 20, newer), word),
+            made_carrying("tern", 30, newer),
+            made_carrying("kestrel", 40, newer),
         ];
         assert_eq!(
             drawn(&plain, &realm, &Kits::default(), &starting),
@@ -7074,8 +7074,8 @@ pub(crate) mod tests {
              where the most room is, and waits for nothing"
         );
         let kits_apart = [
-            room_carrying("osprey", 40, older),
-            saying_none(room_carrying("tern", 30, newer), word),
+            made_carrying("osprey", 40, older),
+            saying_none(made_carrying("tern", 30, newer), word),
         ];
         let kits = heard_in_turn(&kits_apart[..1], &kits_apart);
         assert_eq!(
@@ -7154,8 +7154,8 @@ pub(crate) mod tests {
     #[test]
     fn an_older_kits_worker_machine_moves_nothing_among_the_rest() {
         let own = machine("skiff", "linux", 30, &[]);
-        let newest = room_carrying("tern", 28, "/nix/store/bbbb-kit-2");
-        let older = room_carrying("osprey", 48, "/nix/store/aaaa-kit-1");
+        let newest = made_carrying("tern", 28, "/nix/store/bbbb-kit-2");
+        let older = made_carrying("osprey", 48, "/nix/store/aaaa-kit-1");
         let kits = heard_in_turn(
             std::slice::from_ref(&older),
             &[older.clone(), newest.clone()],
@@ -7185,8 +7185,8 @@ pub(crate) mod tests {
     #[test]
     fn a_newer_kits_worker_machine_that_takes_no_such_work_lifts_no_machine() {
         let own = machine("skiff", "linux", 30, &[]);
-        let older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
-        let mut newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
+        let older = made_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
+        let mut newest = made_carrying("tern", 29, "/nix/store/bbbb-kit-2");
         newest.system = Some("darwin".to_owned());
         let kits = heard_in_turn(
             std::slice::from_ref(&older),
@@ -7210,9 +7210,9 @@ pub(crate) mod tests {
     #[test]
     fn a_newer_kits_worker_machine_less_preferred_lifts_no_machine() {
         let own = machine("skiff", "linux", 30, &["home"]);
-        let mut older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
+        let mut older = made_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
         older.declared.as_mut().expect("declared").reach = vec!["home".to_owned()];
-        let newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
+        let newest = made_carrying("tern", 29, "/nix/store/bbbb-kit-2");
         let kits = heard_in_turn(
             std::slice::from_ref(&older),
             &[older.clone(), newest.clone()],
@@ -8832,7 +8832,7 @@ pub(crate) mod tests {
         let cutting = |shape: &str, hourly: &str| {
             let mut one = offer(shape, hourly, None, &["work"]);
             one.facts.declared.as_mut().expect("declared").trees = Some(
-                crate::declared::Trees::cut_by("/nix/store/cut/bin/room-world-tree"),
+                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-world-tree"),
             );
             one
         };

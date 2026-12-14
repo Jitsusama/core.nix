@@ -6,7 +6,7 @@ use terminal_kit::layout::{blanked, spaced};
 
 mod names;
 
-pub(super) use names::{machine, near, whole};
+pub(super) use names::{machine, nameless, near, whole};
 
 pub(super) fn and(names: &[&str]) -> String {
     let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
@@ -67,6 +67,12 @@ pub fn typed(word: &str) -> String {
         quoted(word)
     }
 }
+
+/// What this machine is called where its name can't be read or
+/// is blank: words of pineapple's own, which the line of a
+/// stop on everything says as they are of this machine, and not in
+/// quotes as a name some machine chose.
+pub const THIS_MACHINE: &str = "this machine";
 
 /// `text` as one word for sh, in single quotes.
 pub(super) fn quoted(text: &str) -> String {

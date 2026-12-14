@@ -113,9 +113,13 @@
         "notWithdrawn": "session says not withdrawn: {why}",
         "notWithdrawnUnsaid": "session says not withdrawn, and not why",
         "sessionEnded": "its session ended: dismiss the review on the change, which Return opens",
-        "postedLine": "a line in its log read as yours",
-        "postedStart": "its start, which its node says you were behind",
-        "postedList": "your list of authors a session may post on"
+        "postedOwn": "the change being your own",
+        "postedList": "the change being yours or its author on your posting list, or with no reason kept",
+        "postedLine": "a line taken as yours in its log, or in the log it came from",
+        "postedStart": "its start, which its node says you asked for or a cell said you were behind",
+        "postedWord": "a word it heard you type, or was started on",
+        "postedUnknown": "one this launcher has no words for: \"{word}\"",
+        "postedUnshown": "one this launcher has no words for, and couldn't show"
       },
       "tells": {
         "holding": "What sessions landed in the past 30 days, newest first."
@@ -311,7 +315,8 @@
     {
       "id": "agents:start",
       "in": "agents",
-      "name": "Start a Session",
+      "name": "On a Quest",
+      "words": ["start a session"],
       "verb": "more",
       "glyph": "agent",
       "tells": {
@@ -513,7 +518,9 @@
         "shape:file": "file",
         "shape:group": "group",
         "shape:orchestration": "orchestration",
-        "shape:outside": "outside"
+        "shape:outside": "outside",
+        "unlisted": "the link named a network Networks doesn't list",
+        "unlistedWhy": "no node of yours says a network by that name"
       }
     },
     { "id": "agents:working-together", "in": "agents", "name": "Working Together" },
@@ -674,16 +681,36 @@
     },
     { "id": "agents:standing:stuck", "in": "agents:standing", "name": "Stuck", "term": "Agents/stuck" },
     { "id": "agents:standing:paused", "in": "agents:standing", "name": "Paused" },
-    { "id": "agents:standing:moving", "in": "agents:standing", "name": "Moving" },
-    { "id": "agents:standing:quiet", "in": "agents:standing", "name": "Quiet" },
-    { "id": "agents:standing:dormant", "in": "agents:standing", "name": "Dormant" },
+    {
+      "id": "agents:standing:moving",
+      "in": "agents:standing",
+      "name": "Moving",
+      "words": ["working"]
+    },
+    {
+      "id": "agents:standing:quiet",
+      "in": "agents:standing",
+      "name": "Quiet",
+      "words": ["listening"]
+    },
+    {
+      "id": "agents:standing:dormant",
+      "in": "agents:standing",
+      "name": "Dormant",
+      "words": ["parked"]
+    },
     {
       "id": "agents:standing:unreachable",
       "in": "agents:standing",
       "name": "Out of Reach",
       "term": "Agents/out of reach"
     },
-    { "id": "agents:standing:ended", "in": "agents:standing", "name": "Ended" },
+    {
+      "id": "agents:standing:ended",
+      "in": "agents:standing",
+      "name": "Ended",
+      "words": ["recent"]
+    },
     {
       "id": "agents:cells",
       "in": "agents",
@@ -701,7 +728,7 @@
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },
     { "id": "agents:cells:lately", "in": "agents:cells", "name": "Lately", "term": "Agents/lately" },
-    { "id": "agents:work", "in": "agents", "name": "Work" },
+    { "id": "agents:work", "in": "agents", "name": "Work", "glyph": "document" },
     {
       "id": "agents:spend",
       "in": "agents",
@@ -726,6 +753,12 @@
     { "id": "agents:spend:month", "in": "agents:spend", "name": "Month" },
     { "id": "agents:spend:runs", "in": "agents:spend", "name": "Its Runs" },
     { "id": "agents:spend:turn", "in": "agents:spend", "name": "A Turn" },
+    { "id": "agents:spend:rent", "in": "agents:spend", "name": "Rent" },
+    { "id": "agents:spend:rent-today", "in": "agents:spend", "name": "Rent Today" },
+    { "id": "agents:spend:rent-month", "in": "agents:spend", "name": "Rent This Month" },
+    { "id": "agents:spend:rented-since", "in": "agents:spend", "name": "Rented Since" },
+    { "id": "agents:spend:made-for", "in": "agents:spend", "name": "Made For" },
+    { "id": "agents:spend:rent-note", "in": "agents:spend", "name": "Note" },
     {
       "id": "agents:footprint",
       "in": "agents",
@@ -750,7 +783,8 @@
         "atPeak": "{size} at its peak",
         "busyToday": "{time} today",
         "slice": "{cores} cores \u00b7 {memory}",
-        "two": "{first} \u00b7 {second}"
+        "two": "{first} \u00b7 {second}",
+        "loose": "loose disks {rate}"
       }
     },
     { "id": "agents:footprint:processors", "in": "agents:footprint", "name": "Processors", "term": "Machine/processor", "glyph": "processor" },
@@ -853,6 +887,7 @@
     { "id": "agents:tree", "in": "agents", "name": "Tree" },
     { "id": "agents:runs", "in": "agents", "name": "Runs", "term": "Agents/run" },
     { "id": "agents:queue", "in": "agents", "name": "Queue", "term": "Machine/queue" },
+    { "id": "agents:journey", "in": "agents", "name": "Journey", "term": "Agents/Journey" },
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
@@ -971,14 +1006,9 @@
       "name": "Session Says Not Withdrawn"
     },
     {
-      "id": "agents:posted-author",
-      "in": "agents",
-      "name": "Change's Author"
-    },
-    {
       "id": "agents:posted-on",
       "in": "agents",
-      "name": "Allowed By"
+      "name": "Recorded Reason"
     },
     {
       "id": "agents:posted-count",
@@ -1077,8 +1107,6 @@
         "unasked": "its row named no carry to send",
         "already": "its quest is already being carried home",
         "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself",
-        "unlisted": "the link named a session whose Carry Home no step reaches",
-        "unlistedWhy": "its acts are listed on no row a step reaches, as where it has sessions under it",
         "unoffered": "the link named a session with no Carry Home to open",
         "unofferedWhy": "one is listed only while it runs on another machine in reach, on a quest, and a session runs on this machine"
       }
@@ -1100,6 +1128,15 @@
       "term": "Agents/resume",
       "verb": "resume",
       "glyph": "resume"
+    },
+    {
+      "id": "verb:agent:park",
+      "command": "park",
+      "in": "agents",
+      "name": "Park",
+      "term": "Agents/park",
+      "verb": "park",
+      "glyph": "suspend"
     },
     {
       "id": "verb:agent:wake",

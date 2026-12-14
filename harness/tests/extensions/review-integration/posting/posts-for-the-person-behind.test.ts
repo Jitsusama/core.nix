@@ -65,6 +65,7 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(written()).toEqual([
 			{
 				change: "Harbour/world#3101",
+				url: link(3101),
 				what: "review",
 				landed: 1,
 				on: { by: "line" },
@@ -85,6 +86,7 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(written()).toEqual([
 			{
 				change: "Harbour/world#3102",
+				url: link(3102),
 				what: "remark",
 				landed: 1,
 				on: { by: "line" },
@@ -120,6 +122,17 @@ describe("a session its node says the person asked the start of", () => {
 		expect(heard.connections.length).toBeGreaterThan(0);
 		expect(written().map((post) => post.on)).toEqual([
 			{ by: "start", from: "home" },
+		]);
+	});
+
+	it("posts where its own node proved they asked from their launcher, and keeps which surface", async () => {
+		await personAsked("home", "launcher");
+		const { reviews, posts } = over(3112, windowHolding());
+
+		expect(await reviews("approve")).not.toMatch(REFUSED);
+		expect(posts()).toBe(1);
+		expect(written().map((post) => post.on)).toEqual([
+			{ by: "start", from: "this machine", surface: "launcher" },
 		]);
 	});
 });

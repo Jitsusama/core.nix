@@ -8,7 +8,10 @@
  * most, and the person may read the row later than that, in a session
  * started again since. So the session writes each approval into its
  * own log, and each try at taking one back, and the log is what says
- * which approvals it posted and which still stand.
+ * which approvals it posted and which still stand. A roll keeps both
+ * entries in its fresh log and leaves the person's lines from before
+ * its kept part behind, so it carries which tries they have spoken
+ * since ({@link FREED_CARRY}).
  *
  * The act reaches the session as an answer whose want names the
  * approval by when it was said, `approval:AT`. The mesh hears that
@@ -23,6 +26,7 @@ import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
 import { type Approval, isLanding, type Landing } from "./landings.ts";
 import { personSpokeAfter } from "./person-behind.ts";
+import { rolledFrom } from "./rollover.ts";
 
 /** How an answer's want opens where it takes an approval back. */
 export const APPROVAL_WANT = "approval:";
@@ -41,6 +45,13 @@ export const APPROVED_ENTRY = "review-approved";
  * the time the approval was said at, then when and how the try went.
  */
 export const WITHDRAWN_ENTRY = "review-withdrawn";
+
+/**
+ * What a roll carries under its name: each try that dismissed a review
+ * and that the person wrote a line of their own after, by the approval
+ * it took back and when.
+ */
+export const FREED_CARRY = "approvals-freed";
 
 /** How a try that dismissed the review says it went. */
 export const DISMISSED = "dismissed";
@@ -97,6 +108,35 @@ function dismissedIn(
 	);
 }
 
+/** A try that dismissed a review, as {@link dismissedIn} reads one. */
+type Dismissed = ReturnType<typeof dismissedIn>[number];
+
+/** How a roll names `one`: by the approval it took back and when. */
+const named = (one: Dismissed): string => `${one.approval} ${one.at}`;
+
+/**
+ * Whether the person wrote a line of their own after the try `one`:
+ * in the log `entries`, or in one it rolled from, by that roll's word.
+ */
+function spokeSince(entries: readonly unknown[], one: Dismissed): boolean {
+	const carried = rolledFrom(entries)?.carried[FREED_CARRY];
+	return (
+		(Array.isArray(carried) && carried.includes(named(one))) ||
+		personSpokeAfter(entries, one.place + 1)
+	);
+}
+
+/**
+ * What a roll of the log `entries` carries under {@link FREED_CARRY};
+ * nothing where the person has spoken since no try.
+ */
+export function freedIn(entries: readonly unknown[]): string[] | undefined {
+	const freed = dismissedIn(entries)
+		.filter((one) => spokeSince(entries, one))
+		.map(named);
+	return freed.length > 0 ? freed : undefined;
+}
+
 /**
  * The approval the want `want` names, by when it was said, where the
  * log `entries` says its session posted it and no try dismissed it.
@@ -129,9 +169,7 @@ export function takenBackOf(
 	const last = dismissedIn(entries)
 		.filter((one) => said.has(one.approval))
 		.at(-1);
-	if (last === undefined || personSpokeAfter(entries, last.place + 1)) {
-		return undefined;
-	}
+	if (last === undefined || spokeSince(entries, last)) return undefined;
 	return last.at;
 }
 

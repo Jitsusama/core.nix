@@ -88,6 +88,12 @@ QtObject {
         const seen = Shown.noted({}, key, "d1", 1200);
         Expect.same("a yes while the launcher is walked from outside isn't sent at all",
             Shown.stamped(yes("d1"), seen, key, at(9000, true)), null);
+        // Its row says so to the launcher, so a walk runs it and is told
+        // rather than having it offered (ReadyRows.qml's walkWithheld).
+        Expect.same("a yes is what a walk is never sent, and nothing else is",
+            [yes("d1"), { ask: "refuse" }, { ask: "revoke" }, {}, undefined]
+                .map(ask => Shown.walkWithheld(ask)),
+            [true, false, false, false, false]);
     }
 
     // What the keys Joel presses do to the selected ask's line: one that

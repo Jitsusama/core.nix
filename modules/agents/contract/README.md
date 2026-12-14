@@ -301,9 +301,12 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   answers are the shell's to do and carry neither. Close says what stays as
   `leaves`, whom it names as `askedAs`, and whether it is `costly`.
 
-Go To is one act wherever the cell runs. The shell does it: the cell's own
-window where it has one on this desk; else the ostiole last focused shows
-it (`ostiole show ADDRESS --to PID`); else a new ostiole opens on it.
+Go To is one act wherever the cell runs, and the shell does it. It ends in
+the cell's own window where one is open on this desk, raised; else in the
+ostiole he used last, where one is open and answers (`ostiole --to PID
+ADDRESS`); else, where this desk holds the cell (its hold here, or a pi
+host's viewer), in its own window, opened as before; and only a cell that
+runs on another machine opens a new ostiole, in place of its bare join.
 
 ### The Standings
 
@@ -546,12 +549,19 @@ On a cell's page as the daemon makes it today:
   the number ("none" where the item has none). No record the daemon
   hears says how many items a plan has, how many are done or its stage:
   that is read through the Quest door (`quest/<id>`), where the
-  launcher's Quests place says it.
+  launcher's Quests place says it. Where its record says what it last
+  chose, the newest line of its quest's Journey, Plan has a drawer,
+  `drawer:cell:<ADDRESS>:plan`, titled Plan, its one fact Journey with
+  that line whole, and Peek is Plan's first act; a record that says
+  none has no such drawer and no Peek.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
-  `started_by` names, the book of its machine's node; else "you" where the record's
-  `asked_by`, that node's own reading of who asked, is `"person"`;
-  else the cell its presence says orchestrates it. An address counts
+  `started_by` names, the book of its machine's node; else who the record's
+  `asked_by` says, that node's own reading of who asked: "you" where
+  it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
+  else the cell its presence says orchestrates it. The node says
+  `asked_by` of a hold's booked start only, so a cell brought back
+  or carried says none from then on and falls to its orchestrator. An address counts
   only where it has an address's shape and is not the cell's own, and
   one no cell goes by is said in capitals. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
@@ -572,8 +582,9 @@ On a cell's page as the daemon makes it today:
   of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
   "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
   every one as each list is bound and has no headline.
-- Machine names its machine and steps in to it; what the machine says
-  beside it comes with the place Machines.
+- Machine names its machine at its right, as every part says its value,
+  and steps in to it; it has no note, which is drawn on the chosen row
+  alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
@@ -680,6 +691,33 @@ muted, saying what today's Closed says of it, with no act of the
 daemon's and its record as `held.closed`, which the shell reopens it
 from.
 
+A network's `held` is the `name` the node calls it by and its `shape`,
+and for a repository's network `repository` too: the key its cells'
+trees say (`github:owner/name`), which for GitHub as it is commonly
+cloned is the key Code keys that repository's row by, so a row of Code
+finds how its cells stand without a rule of its own. It is read from the
+trees the network's cells work in, the one key they name whose name the
+mesh spells as the network is named. Where no cell of it holds a tree
+of the repository, or two repositories spelled alike both have trees
+there, the row says none, in Networks and in its heading's fold alike.
+None is not known, never no cells. The key says what the trees in view
+agree on: where a fork and its upstream share a name and only one has a
+tree in view, the row says that one's key though cells of both stand in
+the network, and it comes and goes with the cells that hold trees. It
+is a cell's own word, to be matched against Code's keys and never built
+from. The harness and Code key by two rules. They give one key where
+the repository's `origin` names a host written in lower case with no
+`www.` and no port that is not `gitlab.com`: `github.com` as it is
+commonly cloned, or a plain host of one's own. They part where the
+host is `gitlab.com`, which Code says `gitlab`; where it is written
+with capitals, `www.` or a port, which Code drops and the harness
+keeps; where there is no `origin`, since Code then keys by the first
+remote and the harness by none; and where there is no remote, or it is
+a path on the machine, which Code says `local:` and the folder from
+home and the harness otherwise, `local:` and the folder's name where
+there is none. A key the rules part on is served all the same and
+matches no row of Code's.
+
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape
 and then by urgency, without the headings.
@@ -718,6 +756,16 @@ many it holds. A machine's note says what it is and how many cells it
 holds; its side says what it is short of first, then how busy its
 processors are, with a bar that warns from 95%. One out of reach is
 muted and says since when, as a time.
+
+The `held` of a machine's row here, and in a fold of this place, is the
+`name` the node calls it by, whether it is `here`, `cells`, how many
+living cells it holds as a number, and for one out of reach its
+`state`. The count is there so a door to this machine's cells elsewhere
+in the launcher is drawn only where it is above none, with no row's
+words read. A row of kind `machine` in another place (a cell's page)
+says no `cells`, and so does a daemon from before the count: none said
+is not known, never no cells, and a realm whose rows hold no machine
+that is `here` has not said which this one is.
 
 `head:machines` says how many machines hold cells and the busy share of
 the reached machines' processors, which is "…" with no bar while one of
@@ -925,10 +973,19 @@ finds itself doing one of those asks for the row instead.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.
-- **Go To** tries three things in order and does the first that holds: the
-  cell's own window on this desk is raised; the ostiole last focused shows
-  the cell (`ostiole show ADDRESS --to PID`: 0 shown, 77 refused, 69
-  none); a new ostiole opens on it.
+- **Go To** ends in the first of four windows that holds. (1) The cell's
+  own window, where one is open on this desk, is raised. (2) Else the
+  ostiole he used last shows the cell and is raised: the open ones are the
+  files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
+  ADDRESS» with `-` for none; the one whose window the desk says was used
+  last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
+  answered, 64 asked wrongly), and one already on the cell is raised
+  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  host's viewer), its own window opens as before, which the next Go To
+  raises by (1). (4) Only a cell that runs on another machine opens a new
+  ostiole, or its bare join where no Ostiole is installed. A press the
+  ostiole is asked for went; what (3) or (4) then can't open is told as it
+  comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.
@@ -941,6 +998,24 @@ finds itself doing one of those asks for the row instead.
 - **Clocks.** A time served as an instant is worded by the shell as the
   launcher words every clock, and re-worded as it ages; nothing else on a
   row changes without the daemon saying so.
+- **A node away is said where he stands.** A place's headline is watched
+  beside its rows, and while it has a `side` the launcher's field says it
+  in its ask's place, words only: "tide not answering · 12 min". Agents'
+  own top says `head:mycelium`'s the same way. A headline with no `side`
+  leaves the field as it was, and nothing else of a headline is drawn.
+  Shut, the launcher watches `summary:mycelium` alone, so the daemon is
+  never kept at its on-screen pace by a launcher nobody sees.
+- **Two older places are still read**, beside these and not in their
+  stead, so neither is retired blind:
+  - `agents`, a record for each session: its standing, what it wants of
+    him, its talks, its landings and the starts that stopped. Now's and
+    For You's rows are made of it, an ask is answered through it, and
+    Talk, Go To and a carry read their session from it. It stays.
+  - `agents-top`, for two things only: its Carried row, which Health's
+    Carried steps to, and whether a name a `mycelium:` link gives is a
+    network's, read before Networks is watched. Both go once the daemon
+    serves Carried as a place of its own and the shell asks
+    `network/<name>` instead.
 
 ## Where Today's Acts Go
 

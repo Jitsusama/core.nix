@@ -89,6 +89,15 @@ its start. While anyone watches it ahead, as the Home Network and
 a view under `--watch` do while shown, the network is read at the fast pace, and
 an ask `read` asks for it now, at most once every 5 seconds.
 
+A game console eero lists as off the network, by its kind or by the
+name a Steam Deck gives itself, `steamdeck`, which an eero not knowing
+the Deck calls generic, is a row of its own under the node it was last
+on, after the devices on now: away at its side, then when it was last
+on and its model ([`src/rows.rs`][rows]). It opens no drawer and no
+map, since eero says no more of it. No other device gone out is a row,
+since a phone's coming and going is no news; the node's drawer lists
+them all under Not on Now.
+
 The Home Network's rows and drawers it serves beside the model
 ([`src/served.rs`][served]) read net's record too, written again each
 time it changes: its worst concern for the map's row, and the devices
@@ -102,18 +111,33 @@ read, so old figures never pass for now; so does every device while
 net's record has stood unwritten over three minutes, since net has
 stopped asking, and the map then says net has gone quiet rather than
 its all-clear, its mark warning and its foot saying so too. So does a
-record that was there and is gone, and one there that can't be read or
-isn't JSON, since what net finds is then unknown
-([`src/net/heard.rs`][heard]). The journal says once when it went quiet, when it's gone and
-when it's written again after either, and once a write why one can't
-be read. That age is counted while the machine is awake, as net counts
-eero's own record's (`src/served.rs`): net asks nothing in a
-suspend, so after a night's sleep its record is hours old by the wall
-clock yet written again within the minute, and a live net never reads
-as stopped. Only a record found at the daemon's start is aged by the
-wall clock, which may call it quiet until net's next write, and the
-journal says that age as found at the start; one that appears or is
-written since ages from that moment.
+record that was there and is gone, as when its folder is cleared under
+a live net, which writes it again within the minute; and one there that
+can't be read, isn't JSON, doesn't name net's schema, `net.network/1`,
+or holds concerns that aren't a list of kinds and what each says, since
+what net finds is then unknown ([`src/net/heard.rs`][heard]). net's own
+golden record is heard in a check of its own, `eero-hears-nets-own-record`:
+its schema, its concerns, its worst and each thermostat and TV it reads,
+so net can't reshape what eero reads of it unseen; eero's package holds
+no copy, so net blessing its record makes no new eero. An update that
+moves net's schema reads quiet, its journal naming the schema found and
+to restart eero, until eero is restarted onto the same update and net
+has written again. The journal says once when it went quiet, when it's
+gone (one gone between a look's glance and its read too), and when it's
+written again after any of these; why one can't be read it says once
+while that kind of reason holds, so a net writing another schema each
+minute, or a record torn at a column that moves, says it once. As that
+write goes old it says only that it stood unwritten, which says net may
+have stopped or can't write it, its own journal saying which, and why
+it can't be read again at the first write after. That age is counted
+while the machine is awake, as net counts eero's own record's
+(`src/served.rs`): net asks nothing in a suspend, so after a night's
+sleep its record is hours old by the wall clock yet written again
+within the minute, and a live net never reads as stopped. Only a
+record found at the daemon's start is aged by the wall clock, which may
+call it quiet until net's next write, and the journal says that age as
+found at the start; one that appears or is written since ages from that
+moment.
 
 After each read the daemon records what moves in
 `$XDG_STATE_HOME/eero/history.sqlite`, beside the sealed session, and
@@ -395,6 +419,7 @@ a view and then a collection's names, and no further.
 [schedule]: src/schedule.rs
 [listeners]: src/listeners.rs
 [served]: src/served.rs
+[rows]: src/rows.rs
 [net]: src/net/mod.rs
 [told]: src/net/told.rs
 [heard]: src/net/heard.rs

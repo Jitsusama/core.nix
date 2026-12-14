@@ -37,6 +37,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use crate::model::Device;
 use crate::television::kept::Unopened;
+use discover::Pairable;
 use forget::Unverified;
 pub use forget::{forget, here};
 use kept::Pairing;
@@ -120,15 +121,14 @@ fn mac(device: &Device) -> Result<&str, Failure> {
     })
 }
 
-/// Where the accessory listens now, refused where it says nothing.
-fn advertised(name: &str, address: IpAddr) -> Result<discover::Advertised, Failure> {
-    discover::ask(address).map_err(|error| {
-        Failure::new(
-            Exit::Unavailable,
-            format!("{name} didn't answer as a HomeKit accessory"),
-        )
-        .because(error.to_string())
-    })
+/// The refusal of an act on the accessory `name`, which didn't say over
+/// mDNS where it listens, for the reason `error`.
+fn unadvertised(name: &str, error: &io::Error) -> Failure {
+    Failure::new(
+        Exit::Unavailable,
+        format!("{name} didn't answer as a HomeKit accessory"),
+    )
+    .because(error.to_string())
 }
 
 /// Why an exchange failed, said for Joel: a read's deadline passing as
@@ -143,7 +143,7 @@ fn because(error: &io::Error) -> String {
     }
 }
 
-/// The device as a try line names it: by its id, which `views::find`
+/// The device as a try line names it: by its id, which `views::find_at`
 /// takes first, made a single word for the shell.
 fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
@@ -162,28 +162,43 @@ fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<T
     Ok(stream)
 }
 
-/// Why the accessory `name` wasn't asked to pair, said for Joel from
-/// what its advert `said` of taking a pairing. The advert is unproven
-/// mDNS, so it's said as the advert's word. Its sf is 0 while something
-/// holds the accessory, an Apple home or this machine's own pairing
-/// left behind, which only its own screen clears. An advert with no sf
-/// came without its TXT, as one split from its SRV does, so it said
-/// nothing of pairing and the next ask may.
-fn closed(name: &str, said: Option<bool>) -> Failure {
+/// Whether the accessory `name` is asked to pair, by what its advert
+/// `said` of taking a pairing, and why not, said for Joel. The advert is
+/// unproven mDNS, so it's said as the advert's word. Its flags say it's
+/// held while something holds the accessory, an Apple home or this
+/// machine's own pairing left behind, which only its own screen clears.
+/// One whose TXT never came though net asked for it may send it at the
+/// next ask; one whose TXT carries no flags, or flags that aren't a
+/// byte in digits, says so at every ask, so asking again won't help.
+fn open(name: &str, said: Pairable) -> Result<(), Failure> {
     match said {
-        None => Failure::new(
-            Exit::TryAgain,
-            format!("{name}'s advert didn't say whether it takes a pairing now"),
-        )
-        .because("it came without its TXT, which the next ask may carry"),
-        Some(_) => Failure::new(
+        Pairable::Open => Ok(()),
+        Pairable::Closed => Err(Failure::new(
             Exit::Refused,
             format!("{name}'s advert says it takes no pairing now"),
         )
         .because(
             "if it's paired already, with a HomeKit home or with this machine before, \
              disconnect it from HomeKit on its own screen first",
-        ),
+        )),
+        Pairable::Unsaid => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert doesn't say whether it takes a pairing"),
+        )
+        .because("its TXT carries no status flags, which a HomeKit accessory's does")),
+        Pairable::Unread => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert doesn't say whether it takes a pairing"),
+        )
+        .because("its status flags aren't a number from 0 to 255 written in digits")),
+        Pairable::Untold => Err(Failure::new(
+            Exit::TryAgain,
+            format!("{name}'s advert didn't say whether it takes a pairing now"),
+        )
+        .because(
+            "its TXT didn't come though net asked for it; if it keeps on, \
+             restarting the accessory has it advertise afresh",
+        )),
     }
 }
 
@@ -376,10 +391,9 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
         .because(error.to_string())
     })?;
     let address = address(device)?;
-    let advertised = advertised(&device.name, address)?;
-    if advertised.pairable != Some(true) {
-        return Err(closed(&device.name, advertised.pairable));
-    }
+    let advertised =
+        discover::advert(address).map_err(|error| unadvertised(&device.name, &error))?;
+    open(&device.name, advertised.pairable)?;
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
     let mut stream = connected(&device.name, address, advertised.port, ANSWERED)?;
@@ -457,9 +471,9 @@ fn verifying(
     address: IpAddr,
     wait: Duration,
 ) -> Result<Session<TcpStream>, Unverified> {
-    let advertised = advertised(name, address).map_err(Unverified::Unreached)?;
-    let mut stream =
-        connected(name, address, advertised.port, wait).map_err(Unverified::Unreached)?;
+    let port = discover::listening(address)
+        .map_err(|error| Unverified::Unreached(unadvertised(name, &error)))?;
+    let mut stream = connected(name, address, port, wait).map_err(Unverified::Unreached)?;
     let keys = pairing::verify(
         &mut Plain(&mut stream, whole(wait)),
         &pairing.controller,

@@ -11,6 +11,7 @@
 
 use crate::band::Band;
 use crate::daemon::{FilesystemStatus, LastPass, Status};
+use crate::giving_way::Way;
 use crate::units::{shown, whole};
 use crate::words::{lower, named};
 use crate::writers::Frozen;
@@ -39,11 +40,11 @@ pub enum Change {
 }
 
 /// What to tell, given the status before a step and after it: a writer
-/// frozen, else a finished pass on a nearly full disk, else a pass on a
-/// filling one that failed where the last didn't, else the worse band
-/// a nearly full disk entered, else the notice withdrawn once no disk
-/// is nearly full, or once a pass on the disk that failed frees some or
-/// finds it no longer filling.
+/// frozen, else a finished pass on a disk its notice words as nearly
+/// full or worse, else a pass on a filling one that failed where the
+/// last didn't, else the worse band a nearly full disk entered, else
+/// the notice withdrawn once no disk is nearly full, or once a pass on
+/// the disk that failed frees some or finds it no longer filling.
 pub fn change(before: &Status, after: &Status) -> Option<Change> {
     // A writer frozen stops somebody's work, so it's told before anything.
     if let Some(frozen) = after
@@ -53,9 +54,13 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
     {
         return Some(Change::Show(froze(frozen, after)));
     }
+    // By the band its notice is worded in, not the one the pass was
+    // aimed in: a forecast aims a reach at nearly full on a disk still
+    // filling, and a notice of it said «still filling» of a disk that
+    // is the launcher's to show.
     if let Some(last) = &after.last
         && after.last != before.last
-        && last.band >= Band::NearlyFull
+        && told_in(last, after) >= Band::NearlyFull
     {
         return Some(Change::Show(passed(last, after)));
     }
@@ -104,11 +109,20 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
     if let Some(filesystem) = entered {
         return Some(Change::Show(full(filesystem)));
     }
+    // A pass's own measure can find nearly full a disk no step did, and
+    // its notice goes once a step measures the disk again as less,
+    // whether or not the status held the disk as the pass ended: a
+    // step that can't measure a disk takes back nothing of it. A pass
+    // that failed is none of these, since what it told stands until a
+    // pass on its disk ends the failing, above.
     let pressed = |status: &Status| {
-        status
-            .filesystems
-            .iter()
-            .any(|filesystem| filesystem.band >= Band::NearlyFull)
+        let passed = status.last.as_ref();
+        passed
+            .is_some_and(|last| last.failing.is_none() && told_in(last, status) >= Band::NearlyFull)
+            || status
+                .filesystems
+                .iter()
+                .any(|filesystem| filesystem.band >= Band::NearlyFull)
     };
     (pressed(before) && !pressed(after)).then_some(Change::Withdraw)
 }
@@ -231,30 +245,82 @@ fn with_no_address(name: &str) -> String {
 /// is well» read on as the guard's own. A run of marks in it that
 /// would close the quotation to the eye is said as one apostrophe:
 /// those `closes_a_quotation` lists, the apostrophe and its like
-/// among them, since two of those side by side draw as the mark. A
-/// font may draw some other character alike, which this doesn't
+/// among them, since two of those side by side draw as the mark, and
+/// they draw side by side with only what takes no room between them,
+/// or a space narrower than a letter. An accent that sits upon a space
+/// is drawn as a mark by itself, as Unicode spells the acute and the
+/// double acute, and one upon a mark is drawn with it, so each is of
+/// the run. A letter Unicode spells as an apostrophe and an n is said
+/// as those two.
+/// A font may draw some other character alike, which this doesn't
 /// stop. Nothing is escaped, as a journal's line escapes it, since a
 /// person reads this and a name's own apostrophe or backslash told
 /// with a backslash before it reads as a fault of the guard's; what
 /// a name holds that isn't to be drawn, `plain` says as a space.
 fn named_by_itself(name: &str) -> String {
     let mut within = String::with_capacity(name.len());
+    // Whether a mark is the last thing in it that takes room, and
+    // whether a space is.
+    let (mut marked, mut spaced) = (false, false);
     for c in name.chars() {
-        if !closes_a_quotation(c) {
-            within.push(c);
-        } else if !within.ends_with('\'') {
+        let mark = closes_a_quotation(c) || (marked || spaced) && sits_upon(c);
+        let (mark, letter) = match c {
+            '\u{149}' => (true, Some('n')),
+            c => (mark, (!mark).then_some(c)),
+        };
+        if mark && !marked {
             within.push('\'');
         }
+        marked = (marked || mark) && letter.is_none_or(parts_no_marks);
+        spaced = letter.is_some_and(|c| c.is_whitespace() || spaced && takes_no_room(c));
+        within.extend(letter);
     }
     with_no_address(&format!("\"{within}\""))
 }
 
+/// Whether two marks either side of `c` still draw as one: it takes no
+/// room, or is a space narrower than a letter, the six-per-em, the
+/// punctuation, the thin, the hair and the narrow no-break.
+fn parts_no_marks(c: char) -> bool {
+    takes_no_room(c) || matches!(c, '\u{2006}' | '\u{2008}'..='\u{200a}' | '\u{202f}')
+}
+
+/// Whether `c` is an accent drawn upon the character before it: one of
+/// Unicode's combining diacritical marks, less the joiner among them
+/// that draws nothing.
+fn sits_upon(c: char) -> bool {
+    let accents = matches!(
+        c,
+        '\u{300}'..='\u{36f}'
+            | '\u{1ab0}'..='\u{1aff}'
+            | '\u{1dc0}'..='\u{1dff}'
+            | '\u{20d0}'..='\u{20ff}'
+            | '\u{fe20}'..='\u{fe2f}'
+    );
+    accents && c != '\u{34f}'
+}
+
+/// Whether `c` is drawn in no room of its own, so the characters either
+/// side of it draw side by side: a joiner, a variation selector, a
+/// mark that sits on the letter before it, and the soft hyphen, which
+/// is drawn only where a line breaks at it. The kit's layout gives
+/// each of them no width.
+fn takes_no_room(c: char) -> bool {
+    terminal_kit::layout::width(c.encode_utf8(&mut [0; 4])) == 0
+}
+
 /// Whether `c` reads as the mark that ends a quotation begun `"`, or
 /// as half of it: that mark, the apostrophe, the grave and the acute,
-/// the diaeresis, the modifier primes and apostrophes, the double
-/// acute accents, geresh and gershayim, the quotation marks single
-/// and double, the primes, the quotation ornaments, the ditto marks
-/// and the full-width forms.
+/// the diaeresis, the modifier primes, apostrophes and accents, the
+/// double acute accents, the Greek numeral sign and tonos, the
+/// Armenian apostrophe, geresh and gershayim, the Greek breathings
+/// and accents that stand alone, by themselves and in pairs, the
+/// quotation marks single and double, the primes, the quotation
+/// ornaments light and heavy, the ditto marks, the saltillo and the
+/// full-width forms.
+/// Those Unicode says are the same as one of these, or as one with a
+/// mark upon it, are among them: a server that makes its text of one
+/// form turns each into the mark after the guard let it by.
 fn closes_a_quotation(c: char) -> bool {
     matches!(
         c,
@@ -262,21 +328,35 @@ fn closes_a_quotation(c: char) -> bool {
             | '`'
             | '\u{a8}'
             | '\u{b4}'
-            | '\u{2b9}'..='\u{2bc}'
+            | '\u{2b9}'..='\u{2bd}'
             | '\u{2c8}'
+            | '\u{2ca}'..='\u{2cb}'
             | '\u{2dd}'
             | '\u{2ee}'
             | '\u{2f6}'
+            | '\u{374}'
+            | '\u{384}'..='\u{385}'
+            | '\u{55a}'
             | '\u{5f3}'..='\u{5f4}'
+            | '\u{1fbd}'
+            | '\u{1fbf}'
+            | '\u{1fc1}'
+            | '\u{1fcd}'..='\u{1fcf}'
+            | '\u{1fdd}'..='\u{1fdf}'
+            | '\u{1fed}'..='\u{1fef}'
+            | '\u{1ffd}'..='\u{1ffe}'
             | '\u{2018}'..='\u{201f}'
             | '\u{2032}'..='\u{2037}'
             | '\u{2057}'
             | '\u{275b}'..='\u{275e}'
+            | '\u{1f676}'..='\u{1f678}'
             | '\u{2e42}'
             | '\u{3003}'
             | '\u{301d}'..='\u{301f}'
+            | '\u{a78c}'
             | '\u{ff02}'
             | '\u{ff07}'
+            | '\u{ff40}'
     )
 }
 
@@ -309,12 +389,8 @@ fn full(filesystem: &FilesystemStatus) -> Notice {
 /// cleared, and what's left to do, if anything.
 fn passed(last: &LastPass, after: &Status) -> Notice {
     let disk = disk(&last.path);
-    let here = after
-        .filesystems
-        .iter()
-        .find(|filesystem| filesystem.path == last.path);
-    let free = here.map_or_else(|| "little".to_owned(), |here| shown(here.free));
-    let band = told_in(last, here);
+    let free = here(last, after).map_or_else(|| "little".to_owned(), |here| shown(here.free));
+    let band = told_in(last, after);
     let urgency = if band == Band::CriticallyFull {
         Urgency::Critical
     } else {
@@ -384,7 +460,7 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
             "{cleared}. The guard ran as long as one pass may and takes up the rest at its \
              next look; nothing is needed from you yet."
         ),
-        "stopped" if last.gave_way.is_some() => gave_way(&cleared, last, band),
+        "stopped" if last.gave_way.is_some() => gave_way(&cleared, last.gave_way.as_ref(), band),
         // An error's own words, which may hold a path another process named.
         failed => format!(
             "{cleared}. The guard {}. disk-guard journal says more.",
@@ -410,17 +486,31 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
     said(&format!("{disk} is {still}"), &body, urgency)
 }
 
-/// The band the disk of `last` is told in, `here` being the status's
-/// account of it: the worse of the status's band and the worst a
-/// measure of the pass's own found. The status's is the step's, taken
-/// before the pass ran, and a disk can fill under a pass that runs for
-/// hours; the band the pass says it saw holds its aim too, and a
-/// forecast aims a reach at nearly full on a disk that measures
-/// filling. Only where neither measured is it that band: a disk the
-/// step couldn't measure, whose pass ended before its first measure.
-fn told_in(last: &LastPass, here: Option<&FilesystemStatus>) -> Band {
-    here.map(|here| here.band)
-        .max(last.measured)
+/// The account `status` gives of the disk `last` ran on, if it gives
+/// one.
+fn here<'a>(last: &LastPass, status: &'a Status) -> Option<&'a FilesystemStatus> {
+    status
+        .filesystems
+        .iter()
+        .find(|filesystem| filesystem.path == last.path)
+}
+
+/// The band the disk of `last` is told in by `status`: the worse of
+/// the status's band and the worst a measure of the pass's own found,
+/// until a step measures the disk after the pass, and the status's
+/// alone from then. The status's is the step's, taken before the pass
+/// ran, and a disk can fill under a pass that runs for hours; once a
+/// step has measured since, the pass's is the older, and a disk that
+/// eased under a hold was told for hours as the pass had found it.
+/// The band the pass says it saw holds its aim too, and a forecast
+/// aims a reach at nearly full on a disk that measures filling. Only
+/// where neither measured is it that band: a disk the step couldn't
+/// measure, whose pass ended before its first measure.
+fn told_in(last: &LastPass, status: &Status) -> Band {
+    let passed = last.measured.filter(|_| !status.remeasured);
+    here(last, status)
+        .map(|here| here.band)
+        .max(passed)
         .unwrap_or(last.band)
 }
 
@@ -435,9 +525,13 @@ fn told_in(last: &LastPass, here: Option<&FilesystemStatus>) -> Band {
 /// judges a hold, and not the band the pass was aimed in: a forecast
 /// aims a reach at nearly full on a disk still filling, which a hold
 /// keeps the next one off. What it gave way to is worded to end a
-/// line, so it ends a sentence here.
-fn gave_way(cleared: &str, last: &LastPass, measured: Band) -> String {
-    let to = with_no_address(last.gave_way.as_deref().unwrap_or_default());
+/// line, so it ends a sentence here, and a writer whose thaw it was is
+/// named as a notice names any, where a journal's line escapes it: a
+/// name's own apostrophe read «it\'s», and a mark that closes a
+/// quotation to the eye went by.
+fn gave_way(cleared: &str, to: Option<&Way>, measured: Band) -> String {
+    let to = to.map(|to| to.to_with(named_by_itself)).unwrap_or_default();
+    let to = with_no_address(&to);
     let back = if measured < Band::NearlyFull {
         format!("The guard comes back to this disk after what its pass gave way to: {to}.")
     } else {

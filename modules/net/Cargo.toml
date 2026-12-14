@@ -40,3 +40,7 @@ terminal-kit = { path = "../terminal-kit" }
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 # The modem's status pages, over plain HTTP on the home network, so no TLS.
 ureq = { version = "3", default-features = false }
+
+[dev-dependencies]
+# How long a timed step may take on a machine as busy as the one testing.
+test-pace = { path = "../test-pace" }

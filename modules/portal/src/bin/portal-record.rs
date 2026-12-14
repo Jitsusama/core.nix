@@ -41,6 +41,14 @@
 //! is written as it said it, on a line by itself, and the program
 //! ends as not found.
 //!
+//! A node may answer and say none of a talk: the machine that ran
+//! the session looks for its log and, finding none, says so by
+//! saying nothing. That is no page, and an empty screen said
+//! nothing of why (a trial on a real node, 2026-12-14: three
+//! minutes of no word), so it is said as a node's refusal is,
+//! in the page's place on a terminal until the node says any, and
+//! into a pipe as the line the program ends on.
+//!
 //! Once a page stands, a node that stops answering never ends it:
 //! what was read stays, and the node is asked on. Where it goes
 //! on giving none of the talk before the page's first entry, the
@@ -75,7 +83,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use crossterm::{execute, queue};
@@ -105,15 +113,17 @@ const UNREAD: &str = "this session's record can't be read from here";
 const AGAIN: &str = "The node is asked again by and by, and the record is written here \
     once it says it.";
 
-/// How many asks running a node may give none of the talk before
+/// Why there is no page of a talk the node answered for and said
+/// none of.
+const NOTHING: &str = "the node says none of its talk: the machine that ran it holds no log \
+    of it, or one with nothing to show yet";
+
+/// How many times running a node may give none of the talk before
 /// a page's first entry until the page says so and is written as
-/// it is, and how long the node is left between them: a page that
-/// waited on all of its talk would be none while a link is down.
-/// From there on it is left twice as long each time, up to about
-/// a minute, since each ask of another machine's session holds a
-/// link while the node waits on it.
+/// it is: a page that waited on all of its talk would be none
+/// while a link is down. The talk's read asks for it again by
+/// itself, so the page counts and keeps no clock.
 const STALLED: u32 = 3;
-const ASKED_AGAIN: Duration = Duration::from_secs(2);
 
 /// What the terminal reads while the node is asked for a record and
 /// has said none of it: a session on another machine may be half a
@@ -291,10 +301,9 @@ struct Read {
     owed: bool,
     /// Whether the page's lines changed since it last said so.
     changed: bool,
-    /// How many asks running the node gave none of the talk
-    /// before, and when it is asked for again.
+    /// How many times running the node gave none of the talk
+    /// before.
     failed: u32,
-    again: Option<Instant>,
 }
 
 impl Read {
@@ -320,7 +329,6 @@ impl Read {
             owed: false,
             changed: false,
             failed: 0,
-            again: None,
         }
     }
 
@@ -328,7 +336,8 @@ impl Read {
     /// stretch before one that has more before it. A node that
     /// gives none of a talk already begun ends no page: why is
     /// said to the journal by `says`, as is whether it follows
-    /// the talk, and the talk before is asked for again.
+    /// the talk, and after enough tries at the talk before, the
+    /// page says that couldn't be read.
     ///
     /// # Errors
     ///
@@ -336,21 +345,28 @@ impl Read {
     fn takes(&mut self, said: Said, says: &mut Recorded) -> Result<(), Why> {
         let before = match &said {
             Said::Newest(stretch) | Said::Earlier(stretch) => Some(stretch.before),
-            Said::Gained(_) => None,
+            Said::Gained(_) | Said::Resumed => None,
             Said::Followed(follows) => {
                 says.follows(*follows);
                 None
             }
-            Said::Failed(Why::Unread(why)) if self.afar => {
+            Said::Lacked(Why::Unread(why)) if self.afar => {
                 says.refused(why);
-                self.lacks();
+                self.failed += 1;
+                if self.stalled() {
+                    self.changed |= self.page.stalled(true);
+                }
                 return Ok(());
             }
-            Said::Failed(why) => return Err(why.clone()),
+            Said::Stopped(Why::Unread(why)) if self.afar => {
+                says.refused(why);
+                return Ok(());
+            }
+            Said::Lacked(why) | Said::Stopped(why) => return Err(why.clone()),
         };
         self.changed |= self.page.says(said);
         if let Some(before) = before {
-            (self.failed, self.again) = (0, None);
+            self.failed = 0;
             self.owed = before == Before::More;
             if self.owed {
                 self.talk.earlier();
@@ -359,22 +375,18 @@ impl Read {
         Ok(())
     }
 
-    /// Counts an ask the node gave none of the talk before to,
-    /// while that is owed: it is asked for again in a while, and
-    /// after enough of them the page says it couldn't be read.
-    /// What the node gave none of while that waits to be asked
-    /// again is what the talk gained, which is no ask of the
-    /// page's.
-    fn lacks(&mut self) {
-        if !self.owed || self.again.is_some() {
-            return;
-        }
-        self.failed += 1;
-        let twice = 1 << self.failed.saturating_sub(STALLED - 1).min(5);
-        self.again = Some(Instant::now() + ASKED_AGAIN * twice);
-        if self.failed >= STALLED {
-            self.changed |= self.page.stalled(true);
-        }
+    /// Whether the node answered and the page holds no line of
+    /// what it said. One with talk before it read still, or
+    /// missing, holds the line that says so.
+    fn nothing(&self) -> bool {
+        self.afar && self.page.lines().is_empty()
+    }
+
+    /// Whether the node has given none of the talk before often
+    /// enough running that the page says so and is written as it
+    /// is.
+    fn stalled(&self) -> bool {
+        self.failed >= STALLED
     }
 
     /// Whether the page is to be written now: once it changed, and
@@ -383,7 +395,7 @@ impl Read {
     /// would take whoever reads it from his lines at each, and
     /// into a pipe nothing written is taken back.
     fn settled(&mut self) -> bool {
-        let written = !self.owed || self.failed >= STALLED;
+        let written = !self.owed || self.stalled();
         written && std::mem::take(&mut self.changed)
     }
 
@@ -396,10 +408,6 @@ impl Read {
     fn more(&mut self, says: &mut Recorded) -> Result<bool, Why> {
         if let Ok(said) = self.heard.recv_timeout(EVERY) {
             self.takes(said, says)?;
-        }
-        let due = |at: &mut Instant| Instant::now() >= *at;
-        if self.again.take_if(due).is_some() {
-            self.talk.earlier();
         }
         Ok(self.settled())
     }
@@ -446,13 +454,13 @@ fn begun(
     let mut refused: Option<String> = None;
     loop {
         match (read.heard.recv_timeout(EVERY), socket) {
-            (Ok(Said::Failed(Why::Absent)), Some(socket)) if !read.afar => {
+            (Ok(Said::Stopped(Why::Absent)), Some(socket)) if !read.afar => {
                 read = Read::of(Some(socket), folder, session);
                 if screen.asking().is_err() {
                     return Ok(None);
                 }
             }
-            (Ok(Said::Failed(Why::Unread(why))), _) if read.afar => {
+            (Ok(Said::Stopped(Why::Unread(why))), _) if read.afar => {
                 says.refused(&why);
                 if !terminal {
                     let why = cut(&why, REFUSED);
@@ -464,7 +472,9 @@ fn begun(
                 // is, printable and of one line.
                 refused = Some(one_line(&why).into_owned());
             }
-            (Ok(Said::Failed(why)), _) => return Err(unread_here(folder, session, &why)),
+            (Ok(Said::Stopped(why) | Said::Lacked(why)), _) => {
+                return Err(unread_here(folder, session, &why));
+            }
             (Ok(said), _) => {
                 let took = read.takes(said, says);
                 took.map_err(|why| unread_here(folder, session, &why))?;
@@ -626,13 +636,30 @@ fn shows(context: &Context) -> Result<(), Failure> {
     // A terminal is written the newest stretch before the talk
     // before it is read, and he reads where the talk is meanwhile.
     let mut gained = read.settled() || screen.wide().is_some();
+    let mut none = false;
     loop {
         gained |= screen.turned();
-        if gained && screen.write(&read.page).is_err() {
-            return Ok(());
-        }
-        if gained || !read.owed {
-            read.said(&mut says);
+        if read.nothing() {
+            // No page is written of it, so none is told the journal,
+            // and that there is none is told it the once: a node that
+            // stops between says why each time, in its own words.
+            if !std::mem::replace(&mut none, true) {
+                says.refused(NOTHING);
+            }
+            if screen.wide().is_none() {
+                eprintln!("{NOTHING}");
+                return Err(Failure::new(Exit::NotFound, NOTHING).said_already());
+            }
+            if !screen.unread(NOTHING) {
+                return Ok(());
+            }
+        } else {
+            if gained && screen.write(&read.page).is_err() {
+                return Ok(());
+            }
+            if gained || !read.owed {
+                read.said(&mut says);
+            }
         }
         // A log cut short under it is said anew by its read; one
         // that is gone, or can't be read, ends the page.

@@ -170,8 +170,13 @@ fn read(file: &Path) -> Result<String, String> {
 /// Each sender's level and the senders' own words, or why they can't be
 /// read.
 fn judge(args: &Args) -> Result<Judge, String> {
-    let judge =
-        Judge::read(&read(&args.levels)?, &read(&args.senders)?).map_err(|why| why.to_string())?;
+    let levels = read(&args.levels)?;
+    let judge = Judge::read(&levels, &read(&args.senders)?).map_err(|why| why.to_string())?;
+    // Said, since a mistyped word there otherwise reads in the journal as
+    // a machine that set none.
+    if judge.most.is_none() && levels.contains("\"*\"") {
+        eprintln!("notices: the level under `*` is none it knows, so it holds no notice back");
+    }
     match &args.addressed {
         Some(file) => judge
             .addressing(&read(file)?)
@@ -361,6 +366,7 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     let holding = holding(args, &kept).map_err(|why| {
         Failure::new(Exit::Failed, "notices couldn't read its history").because(why)
     })?;
+    let most = judge.most.clone().filter(|most| most != "urgent");
     // Written at once, so the shell's history, where it was taken, is
     // read only the once.
     if let Err(why) = store::write(&kept, &holding) {
@@ -438,6 +444,13 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
         changed,
     })
     .map_err(|why| Failure::new(Exit::Failed, "notices couldn't take the bus").because(why))?;
+    // Said once, so whoever asks where the cards went finds why in the
+    // journal: a machine set so reads as healthy while none ever comes.
+    // Only with the bus taken, since a daemon another holds the name from
+    // starts again each second and would say it each time.
+    if let Some(most) = most {
+        eprintln!("notices: every notice reaches {most} at the most, as the machine's levels say");
+    }
     // Everything changed meanwhile is taken at once, so a burst is told
     // and written once; each burst is written as it's told, so a notice
     // that's arrived is never lost to a stop. It's written first, so a

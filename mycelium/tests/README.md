@@ -208,8 +208,10 @@ reader.
   refusal, or a document its node keeps, said and failing
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
-  and of a node's own, and printing it whole; and the call a read cut
-  short ends on, run as it is lettered
+  and of a node's own, and printing it whole; the call a read cut
+  short ends on, run as it is lettered; and a quest's attachments
+  refused as a name no hypha holds, said in the command's words, with
+  the call those words end on run as it is lettered
 - `joined.rs`: `mycelium attach CELL`, a cell named by its address or
   by words of its title: the one session named joined on whichever
   machine holds it, and a name that joins nothing saying why, one
@@ -340,12 +342,12 @@ reader.
   join there ends, once the node says the session has, or on Ctrl+C,
   and the window that stays on a join that failed, joined again at
   Return and closed at Ctrl+C or Ctrl+D
-- `room/`: the `mycelium` command run as a room's process, with no
+- `worker/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
-  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_cells.rs`,
-  `roomed_health.rs`, `roomed_networks.rs`, `roomed_sensed.rs`,
-  `roomed_words.rs`, `seat_hold.rs` and `share_read.rs` share
-- `roomed.rs`: a session with no node socket, as on a room, reading
+  that `tray_on_worker.rs`, `tray_on_worker_ends.rs`, `worker_cells.rs`,
+  `worker_health.rs`, `worker_networks.rs`, `worker_sensed.rs`,
+  `worker_words.rs`, `session_hold.rs` and `share_read.rs` share
+- `on_worker.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
   where that socket refuses it the realm's; another realm than the
@@ -354,20 +356,20 @@ reader.
   and nothing else, ending 255 with why where it never ran; and a
   share of a quest it asks of that socket where its node was started
   before it took one, failing with who to tell and no backtick
-- `roomed_cells.rs`: `mycelium cells` asked by a session with no node
+- `worker_cells.rs`: `mycelium cells` asked by a session with no node
   socket, as on a room, of the worker socket its node named to it:
   each of thirty-one cells listed by its address where `--all` is
   asked, and folded without it, saying the call that lists them all
-- `roomed_health.rs`: `mycelium health` asked by a session with no
+- `worker_health.rs`: `mycelium health` asked by a session with no
   node socket, as on a room, of the worker socket its node named to
   it, saying only what that node answered and making no store of its
   own; never asked of that socket for another realm than the one it
   was told; and saying who to tell of a node from before it answered
-- `roomed_networks.rs`: `mycelium networks` asked by a session with
+- `worker_networks.rs`: `mycelium networks` asked by a session with
   no node socket, as on a room, read through the worker socket its
   node named to it as its cells are: the realm's where its hold may
   read the realm, and this machine's alone, said so, where it may not
-- `roomed_sensed.rs`: `mycelium sensed --cell` asked by a hold: with
+- `worker_sensed.rs`: `mycelium sensed --cell` asked by a hold: with
   no realm named and none told, refused before it asks anything;
   naming its realm, read through the worker socket where the hold is
   told that realm, through the node's own socket where one stands and
@@ -381,7 +383,7 @@ reader.
   printed with it, a word this build doesn't know among them; and
   the two failures said of a node or a program from before a
   session's share, each ending other than 0
-- `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
+- `worker_words.rs`: `mycelium messages`, `unanswered` and `forage`
   asked by a session with no node socket, as on a room, of the worker
   socket its node named to it, each as a node's own socket is asked
   it; a hold refused them told why in its node's words, a list
@@ -406,7 +408,7 @@ reader.
   fold taking, as with the node's lock held, a pointer to each of the
   50,000 messages the node keeps and a copy of none, then reading
   them with the state let go, the time each took said and not held
-- `seat_hold.rs`: `mycelium holds` and `holds ID` asked by a session
+- `session_hold.rs`: `mycelium holds` and `holds ID` asked by a session
   on a room, which may not read the folder of holds: the record of the
   hold it runs in asked of its node's worker socket and listed, ahead
   of an older hold of its account's, another hold of the room's
@@ -660,7 +662,7 @@ reader.
   them and ending 1 where any was refused, and `mycelium sensed`
   printing a cell's records a line each, ending 77 where its asker
   isn't the cell and 69 where no node, or an older one, answers
-- `tray_roomed.rs`: `mycelium receptors wants`, `mycelium receptors
+- `tray_on_worker.rs`: `mycelium receptors wants`, `mycelium receptors
   found` and `mycelium sensed` run with no node's socket and told a
   worker socket, as a room's reader and lanes are: each asking that
   socket only where it is told it is held in the realm it asks of, no
@@ -671,7 +673,7 @@ reader.
   is from before it could failing `wants` and `found` (1) and ending
   `sensed` 69, and one that hangs up or says nothing failing `wants`
   saying which
-- `tray_roomed_ends.rs`: the same three run as a room's process whose
+- `tray_on_worker_ends.rs`: the same three run as a room's process whose
   node goes, says nothing or says too much: a refusal left behind a
   saying that broke off told as the node's, a saying never read whole
   as not taken, an answer cut off or a taking that failed part way as
