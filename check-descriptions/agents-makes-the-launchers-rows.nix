@@ -148,7 +148,9 @@
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, the row
+  headlines say, watched only while Health or Agents' top is on screen, Spec saying
+  how many readings nothing counts yet under no tick with cadence's phrase in its
+  drawer where all it counted are in spec, the row
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and at no other time, a look its first act, Starts stepping in to it then
   and holding no act otherwise, with open

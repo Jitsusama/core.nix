@@ -822,6 +822,33 @@ mod tests {
     }
 
     #[test]
+    fn healths_spec_says_what_cadence_counted_none_of_with_its_phrase_in_a_drawer() {
+        let whole = "all counted in spec, 3 not counted yet";
+        let inputs = contract::inputs_but(|realm| {
+            realm["cadence"]["spec"]["uncounted"] = json!(3);
+            realm["cadence"]["spec"]["said"] = json!(whole);
+        });
+        let records = made(&inputs, &["health"]);
+        let spec = &keyed(&records, "row:health:spec")["row"];
+        assert_eq!(
+            [
+                &spec["side"],
+                &spec["glyph"],
+                &spec["hue"],
+                &spec["drawer"]["facts"]
+            ],
+            [
+                &json!([{"said": "3 not counted yet"}]),
+                &json!("pending"),
+                &json!("muted"),
+                &json!([{"name": "Spec", "said": whole}])
+            ],
+            "read from cadence's headline as the daemon holds it, where the fixture's own \
+             says all in spec under the tick"
+        );
+    }
+
+    #[test]
     fn healths_starts_steps_in_exactly_while_the_row_that_lifts_a_stop_is_under_it() {
         let mut inputs = contract::inputs();
         let mut both = |stopped: Option<bool>| {

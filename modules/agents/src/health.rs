@@ -90,6 +90,11 @@ pub struct Reading {
     pub health: Health,
     pub said: String,
     pub to: Option<String>,
+    /// Set where it is well only of what its source counted: the
+    /// source's own phrase of the whole, empty where it gave none. Such
+    /// a one is no worry and no tick either, since a tick vouches for
+    /// what nothing counted.
+    pub short: Option<String>,
 }
 
 impl Reading {
@@ -100,6 +105,7 @@ impl Reading {
             health,
             said: said.into(),
             to: None,
+            short: None,
         }
     }
 }
@@ -178,7 +184,17 @@ impl Check {
     fn ill(&self) -> bool {
         matches!(self.health(), Health::Watch | Health::Bad)
     }
+
+    /// Its source's phrase of the whole, where it is well only of what
+    /// was counted ([`Reading::short`]).
+    fn short(&self) -> Option<&str> {
+        self.reading.as_ref()?.short.as_deref()
+    }
 }
+
+/// The mark of a check well only of what its source counted: cadence's
+/// own for a headline so, which the shell draws on cadence's rows.
+const PENDING: &str = "pending";
 
 /// The nine checks, in their order.
 fn checks(survey: &Survey) -> Vec<Check> {
@@ -321,12 +337,14 @@ fn name(spoken: &Spoken, id: &str) -> String {
 }
 
 /// The mark a check wears: caution while it is worth a look or bad,
-/// Health's own tick while it is well, and unread the mark of the place
-/// it judges, which says only what it is a check of.
+/// Health's own tick while it is well, pending while it is well only
+/// of what was counted, and unread the mark of the place it judges,
+/// which says only what it is a check of.
 fn mark<'a>(spoken: &'a Spoken, check: &Check) -> &'a str {
     let judged = CHECKS.iter().find(|(id, ..)| *id == check.id);
     let thing = match (check.health(), judged) {
         (Health::Watch | Health::Bad, _) => return page::CAUTION,
+        (Health::Good, _) if check.short().is_some() => return PENDING,
         (Health::Unread, Some((.., place))) => place,
         _ => THING,
     };
@@ -337,6 +355,8 @@ fn mark<'a>(spoken: &'a Spoken, check: &Check) -> &'a str {
 fn row(spoken: &Spoken, check: &Check) -> Row {
     let health = check.health();
     let (hue, side_hue) = match health {
+        // No tick and no colour: nothing is wrong, and not all is known.
+        Health::Good if check.short().is_some() => ("muted", None),
         Health::Good => (page::PROGRAM, None),
         Health::Watch => ("warning", Some("warning")),
         Health::Bad => ("alert", Some("alert")),
@@ -355,15 +375,24 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
     };
     // One with no act serves none, as every part with nothing under it
     // does, and not the lack of any: one shape for the shell to read.
-    let acts = match &check.steps {
+    let mut acts = match &check.steps {
         Steps::To(place) => vec![page::step_to(place)],
         Steps::Under => vec![page::step()],
         Steps::Nowhere => Vec::new(),
     };
-    Row::new(PLACE, check.id, "check", &name(spoken, check.id))
+    let name = name(spoken, check.id);
+    // Its source's phrase of the whole says more than the row does, so
+    // it is the one check with a drawer, and only while it is so.
+    let whole = check.short().filter(|whole| !whole.is_empty());
+    let drawer = whole.map(|whole| {
+        acts.push(page::peek());
+        json!({"title": name, "facts": [{"name": name, "said": whole}]})
+    });
+    Row::new(PLACE, check.id, "check", &name)
         .marked(mark, hue)
         .side(vec![side])
         .acts(acts)
+        .with_some("drawer", drawer)
         .with("held", json!({"health": held}))
 }
 
@@ -631,6 +660,71 @@ mod tests {
             made.beside[0]["head"]["said"],
             json!("Machines 1 out of reach \u{b7} Cells 1 stuck"),
             "a check not read is not among the ill"
+        );
+    }
+
+    #[test]
+    fn a_check_well_only_of_what_was_counted_wears_no_tick_and_is_no_worry() {
+        let read = Read::new();
+        let whole = "all counted in spec, 3 not counted yet";
+        let made = |short: Option<&str>| {
+            let spec = Reading {
+                short: short.map(str::to_owned),
+                ..Reading::new(Health::Good, "3 not counted yet")
+            };
+            let signs = Signs {
+                spec: Some(spec),
+                ..signs()
+            };
+            let survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            let glance = glance(&survey);
+            let spec = check(&place(&survey), "spec").clone();
+            (spec, glance.head(), glance.hue)
+        };
+        let (spec, head, hue) = made(Some(whole));
+        let step = json!({"key": "verb:more", "step": "rows", "to": "spec"});
+        assert_eq!(
+            [&spec["side"], &spec["glyph"], &spec["hue"], &spec["held"]],
+            [
+                &json!([{"said": "3 not counted yet"}]),
+                &json!("pending"),
+                &json!("muted"),
+                &json!({"health": "good"})
+            ],
+            "how many, uncoloured, under cadence's own mark for it and never the tick"
+        );
+        assert_eq!(
+            [&spec["acts"], &spec["drawer"]],
+            [
+                &json!([step, {"key": "verb:details", "step": "drawer"}]),
+                &json!({"title": "Spec", "facts": [{"name": "Spec", "said": whole}]})
+            ],
+            "its drawer says cadence's phrase whole, which is more than the row"
+        );
+        let (well, well_head, well_hue) = made(None);
+        assert_eq!(
+            [&well["glyph"], &well["hue"], &well["acts"], &well["drawer"]],
+            [
+                &json!("fine"),
+                &json!("program"),
+                &json!([step]),
+                &Value::Null
+            ],
+            "one well of the whole keeps the tick and has no drawer"
+        );
+        assert_eq!(
+            (head, hue),
+            (well_head, well_hue),
+            "and Health's headline is as it is with Spec well: it is no worry"
+        );
+        let (wordless, ..) = made(Some(""));
+        assert_eq!(
+            [&wordless["glyph"], &wordless["acts"], &wordless["drawer"]],
+            [&json!("pending"), &json!([step]), &Value::Null],
+            "with no phrase of cadence's there is no drawer to open"
         );
     }
 

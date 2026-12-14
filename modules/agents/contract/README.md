@@ -1079,7 +1079,17 @@ read, one it kept over a read that failed, and one nobody watched as
 its rows went stale. Spec says all in spec only where cadence read
 each of his readings that has a source (`read` equal to `of`, where it
 says them): one whose source failed has no figure and would drop out
-of `out` unsaid.
+of `out` unsaid. Where each was read, none is out and cadence says
+some readings are counted by nothing yet (`uncounted` above 0; it
+writes 0 too), Spec says "3 not counted yet" and no more: uncoloured,
+under cadence's own mark `pending` in `muted` and never the tick,
+which would vouch for what nothing counted, and still `good` in
+`held.health`, so it is no worry on the top. It is then the one check
+with a drawer, served in its row, its one fact Spec saying the
+headline's own phrase whole ("all counted in spec, 3 not counted
+yet"), and Peek its second act. What is out is said first, and one
+that couldn't be read leaves Spec unread, as cadence's headline has
+them.
 
 The two headlines are watched on cadence-spec's socket, on one watch
 of both, only while Health or Agents' top is on screen, since a watch
