@@ -1,0 +1,64 @@
+//! What a carry is kept as, and what its session is told, once its
+//! session is seen back on the machine it was carried from.
+
+use super::*;
+
+/// HARBOR's carry to tern, ordered `hours` ago, as carried from `from`.
+fn carried_from(from: &str, hours: i64) -> Kept {
+    let mut carry = carried(hours);
+    carry.line["from"] = json!(from);
+    carry
+}
+
+// A carry whose trees pi-carry held is kept for good once its session
+// is seen back, by a why that names the machine it came back to: the
+// one the carry itself says it was carried from.
+#[test]
+fn a_held_carry_seen_back_is_kept_saying_the_machine_its_session_came_back_to() {
+    for from in ["osprey", "skiff"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let settler = settler(dir.path(), dir.path().join("pi-carry"), PATIENCE);
+        let carry = carried_from(from, 25);
+        assert_eq!(
+            settler.stands(&carry, State::Back, None),
+            State::Back,
+            "its session is seen back on {from}"
+        );
+        settler
+            .keep(&carry.id, &Outcome::Held("a tree holds work".into()))
+            .expect("its held line is kept");
+        let lines = settler.settled().expect("it reads");
+        assert_eq!(
+            settler.stands(&carry, State::Carrying, lines.get(&carry.id)),
+            State::Carrying,
+            "its session ended on {from} since"
+        );
+        let lines = settler.settled().expect("it reads");
+        let said = lines.get(&carry.id).expect("its carry keeps a line");
+        assert_eq!(
+            (&said["did"], &said["why"], &said["again"]),
+            (
+                &json!("kept"),
+                &json!(format!("its session came back to {from}")),
+                &Value::Null
+            ),
+            "kept for good, saying where its session came back to: {said}"
+        );
+    }
+}
+
+// Trees whose session came back to them are its own again, so it is
+// told nothing of them, on whichever machine that is.
+#[test]
+fn a_session_that_came_back_to_its_trees_is_told_nothing_of_them() {
+    for from in ["osprey", "skiff"] {
+        let carry = carried_from(from, 30);
+        let held = Outcome::Held("a tree holds work".to_owned());
+        let back = Outcome::Kept(format!("its session came back to {from}"));
+        assert_eq!(
+            telling(&carry, Some(&held.said()), &back),
+            None,
+            "the trees left on {from} are its session's again"
+        );
+    }
+}

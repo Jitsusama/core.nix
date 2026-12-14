@@ -908,10 +908,12 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ANSWERS_WITHIN, FADES_AFTER, Fading, LOOKED_FOR, Outcome, Settler, Settles, came_back, due,
-        fade, fading, judged, newest_each, said_beside, stands_at, telling, to_look_at,
+        ANSWERS_WITHIN, FADES_AFTER, Fading, LOOKED_FOR, Outcome, Settler, Settles, due, fade,
+        fading, judged, newest_each, said_beside, stands_at, telling, to_look_at,
     };
     use crate::carry::kept::{Kept, State};
+
+    mod back;
 
     /// How long a test waits on a settling before it fails.
     const PATIENCE: Duration = Duration::from_secs(30);
@@ -1134,11 +1136,6 @@ mod tests {
         let since = telling(&carry, Some(&held.said()), &Outcome::Settled { let_go: 2 })
             .expect("trees told as kept and let go since are told");
         assert!(since.contains("let go since: 2"), "{since}");
-        assert_eq!(
-            telling(&carry, Some(&held.said()), &came_back()),
-            None,
-            "nor ones its session came back to"
-        );
     }
 
     #[test]
@@ -2136,7 +2133,7 @@ mod tests {
             (&said["did"], &said["why"], &said["again"]),
             (
                 &json!("kept"),
-                &json!("its session came back here"),
+                &json!("its session came back to skiff"),
                 &Value::Null
             ),
             "its trees are its session's again, so never asked for: {said}"

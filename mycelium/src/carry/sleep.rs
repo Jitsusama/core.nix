@@ -496,9 +496,9 @@ mod tests {
                         .to_owned()
                 ),
                 Err("S5 isn't running, so it isn't put to sleep".to_owned()),
-                Err("s6 no longer runs here, so it isn't put to sleep".to_owned()),
+                Err("s6 no longer runs on skiff, so it isn't put to sleep".to_owned()),
                 Err("S7's id \"../x\" can't name a file, so it isn't put to sleep".to_owned()),
-                Err("s8 no longer runs here, so it isn't put to sleep".to_owned()),
+                Err("s8 no longer runs on skiff, so it isn't put to sleep".to_owned()),
                 Err("S9's presence names no id of its own, so it isn't put to sleep".to_owned()),
                 Err(
                     "S10's id \"s1-own\" is named by 2 sessions, so it isn't put to sleep"
@@ -756,6 +756,20 @@ mod tests {
                 "choice": "sleep", "would": false, "sessions": ["s1", "s2"],
                 "asked": {"s1": "s1-own"}, "refused": ["S2 is in a turn"],
             })
+        );
+    }
+
+    // The line names the machine the session no longer runs on, by the
+    // name of whichever machine looks.
+    #[test]
+    fn a_session_that_runs_on_another_machine_is_refused_by_the_name_of_the_one_that_looks() {
+        let on_skiff = [session("s1", "idle", &json!({"held": "h1"}))];
+        assert_eq!(
+            asks("osprey", &on_skiff, &["s1".to_owned()]),
+            [Err(
+                "s1 no longer runs on osprey, so it isn't put to sleep".to_owned()
+            )],
+            "a session on skiff is none osprey puts to sleep, said by osprey's name"
         );
     }
 }
