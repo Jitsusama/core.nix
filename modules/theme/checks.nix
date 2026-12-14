@@ -580,6 +580,44 @@ in
       && refused { } == [ ]
     );
 
+  # A number the theme gives is one JSON reads, which is how every number
+  # of it is read: a whole part with no zero leading it, then at most one
+  # point with digits after.
+  a-number-is-one-json-reads =
+    let
+      inherit
+        (import ./shared.nix {
+          inherit lib;
+          cfg.file = ./osaka-jade.toml;
+        })
+        number
+        ;
+      read = [
+        "0"
+        "0.92"
+        "1"
+        "12"
+        "10.5"
+        "1.05"
+      ];
+      unread = [
+        "00"
+        "00.92"
+        "012"
+        "01.5"
+        ".5"
+        "1."
+        "1.5.2"
+        "-1"
+        ""
+      ];
+    in
+    holds "a-number-is-one-json-reads" "A number JSON can't read was taken, or one it reads refused." (
+      lib.all number.check read
+      && lib.all (one: (builtins.tryEval (builtins.fromJSON one)).success) read
+      && !lib.any number.check unread
+    );
+
   # Claude Code's theme is drawn from the machine's, every colour a hex one
   # its format reads, and a diff's tint sits between the background and the
   # colour it's a tint of.
