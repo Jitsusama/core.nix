@@ -6,7 +6,7 @@
 use crate::pass::{FakeDisk, temps};
 use crate::pass_settles::passed;
 use disk_guard::band::Band;
-use disk_guard::journal::{Beside, Journal, Line, Passed};
+use disk_guard::journal::{Beside, Journal, Line, Passed, Ran};
 use disk_guard::pace::Paced;
 use disk_guard::pass::{Acted, End, Goal, Outcome, Report, Spent};
 use std::collections::BTreeMap;
@@ -169,7 +169,11 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         paced,
     };
     let beside = Beside {
-        at: 1_760_000_000.0,
+        ran: Ran {
+            at: 1_760_000_000.0,
+            began: 1_760_000_700.0,
+            disk: PathBuf::from("/srv/data"),
+        },
         end: "stopped".to_owned(),
         why: "upkeep",
         offered: 7,
@@ -221,5 +225,18 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         row["gave_way"].as_str(),
         Some("/other grown short of room"),
         "a pass's row didn't say what the pass gave way to: {row}"
+    );
+    assert_eq!(
+        (
+            row["at"].as_f64(),
+            row["began"].as_f64(),
+            row["disk"].as_str()
+        ),
+        (
+            Some(1_760_000_000.0),
+            Some(1_760_000_700.0),
+            Some("/srv/data")
+        ),
+        "a pass's row didn't say its step's time, when it began and its disk: {row}"
     );
 }

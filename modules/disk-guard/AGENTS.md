@@ -774,7 +774,12 @@ or launchd, and [`home.nix`][2] the account's.
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
-  disk's room went. A pass's line says what set it going (`reach`,
+  disk's room went. A pass's line says the watched disk it ran on
+  (`disk`), by the mount the settings name, and when it began
+  (`began`), which `disk-guard journal` and the log tell it from: its
+  `at` is its step's time, the same for every pass of the step, and a
+  step's second disk begins only once the first one's pass is over. A
+  row from before either says neither. It says what set it going (`reach`,
   `upkeep`, `garbage`, `producers`, `clear` or `collect`), how many things
   it was handed, how many of those its windows made due and it judged,
   each once, taken, kept or failed, and how long the survey that offered

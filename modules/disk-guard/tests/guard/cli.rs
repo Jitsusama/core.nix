@@ -1363,6 +1363,26 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
     );
 }
 
+// A pass's row is stamped with its step too, and says when it began:
+// told from then, as its start is, where a row from before says its
+// step's time.
+#[test]
+fn the_journal_says_when_a_pass_began_where_its_row_says() {
+    let machine = Machine::new();
+    let pass = serde_json::json!({
+        "event": "pass", "at": wall() - 10_800.0, "began": wall() - 7200.0, "disk": "/home",
+        "band": "filling", "end": "reached", "freed": 0, "seconds": 60.0, "why": "reach"
+    });
+    fs::write(machine.env.state.join("journal.jsonl"), format!("{pass}\n")).unwrap();
+    let (code, out, _) = machine.run("journal");
+    assert_eq!(code, 0, "{out}");
+    let row = (out.lines()).find(|row| row.split_whitespace().any(|word| word == "pass"));
+    assert!(
+        row.is_some_and(|row| row.starts_with("2 h")),
+        "a pass that says when it began should be told from then: {out}"
+    );
+}
+
 #[test]
 fn the_journal_says_how_long_an_emptied_disk_rests_and_for_what() {
     // As the guard writes them: one waiting for what ripens, one resting

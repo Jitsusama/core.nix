@@ -6,7 +6,7 @@ pub use super::passes::LastPass;
 use super::{Guard, WRITING_WINDOW, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
-use crate::journal::Line;
+use crate::journal::{Line, Ran};
 use crate::pass::{Disk, Goal, Learned, Outcome, Reclaimer, pass};
 use crate::plan::Candidate;
 use crate::state;
@@ -748,8 +748,9 @@ impl Guard {
     /// whatever the write did: a disk too full for the status file is the
     /// one most in need of its pass, and saying so is only a courtesy. A
     /// pass is journalled as started at its first telling, and a journal
-    /// that can't be written is told of as the pass goes on.
-    pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) {
+    /// that can't be written is told of as the pass goes on. Answers
+    /// when and where the pass runs, for its row.
+    pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) -> Ran {
         let since = self
             .passing
             .as_ref()
@@ -781,6 +782,11 @@ impl Guard {
         if let Err(error) = self.write_status(tick.wall) {
             say!("disk-guard: telling the pass at work: {error}");
             self.end_passing();
+        }
+        Ran {
+            at: tick.wall,
+            began: since,
+            disk: path.to_owned(),
         }
     }
 }
