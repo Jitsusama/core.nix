@@ -71,14 +71,15 @@ async fn refused_as(
     refused_twice(skiff, dir, asked, keeps).await
 }
 
-/// A holder's second keeping of its end, where a case has one.
-type Again = Box<dyn FnOnce()>;
+/// A holder's later keeping of its end, where a case has one: whether
+/// it kept it, or the node has yet to do what the keeping waits on.
+type Again = Box<dyn FnMut() -> bool>;
 
 /// What `skiff` answers as [`refused_as`] says, where `keeps` may hand
-/// back a second keeping of the end. The first file is then one the
-/// node can't take as whole, and the second is kept by this case
-/// itself, between two waits on the one answer, so no thread and no
-/// clock sets which comes first.
+/// back a later keeping of the end. What `keeps` leaves is then no end
+/// the node can take as whole, and the later one is kept by this case
+/// itself, between waits on the one answer, so no thread and no clock
+/// sets which comes first.
 async fn refused_twice(
     skiff: &Shared<Memory>,
     dir: &Path,
@@ -93,16 +94,23 @@ async fn refused_twice(
     fs::create_dir_all(&folder).expect("the held folder");
     let again = keeps(&folder, &held);
     fs::write(folder.join(format!("{held}.sock")), "").expect("its holder lets go");
-    if let Some(again) = again {
-        // The node reads a file not whole again for two seconds, each
-        // read a quarter second after the last, so it can't answer
-        // inside this wait however long the machine holds this thread.
-        let early = tokio::time::timeout(Duration::from_millis(600), &mut sprouting).await;
-        assert!(
-            early.is_err(),
-            "no answer comes while the kept end is not whole: {early:?}"
-        );
-        again();
+    if let Some(mut again) = again {
+        // The node runs on this case's polls of the answer. It looks
+        // for a file a quarter second after the last look and reads
+        // one not whole again for two seconds, so it can't answer
+        // inside one wait however long the machine holds this thread;
+        // and an end never kept is answered once its patience is
+        // spent, which fails the case here.
+        loop {
+            let early = tokio::time::timeout(Duration::from_millis(600), &mut sprouting).await;
+            assert!(
+                early.is_err(),
+                "no answer comes while no whole end is kept: {early:?}"
+            );
+            if again() {
+                break;
+            }
+        }
     }
     let sprouted = tokio::time::timeout(Duration::from_secs(20), sprouting)
         .await
@@ -152,6 +160,7 @@ async fn refused_kept_twice(dir: &Path, first: impl FnOnce(&Path, &Outcome)) -> 
         Some(Box::new(move || {
             outcome::write(&folder, &last).expect("how it ended is kept again");
             written_at(&folder, &last.id, SystemTime::now() - MINUTE);
+            true
         }))
     };
     refused_twice(&skiff, dir, (sprout_on_skiff(dir), PATIENCE), keeps).await
@@ -160,14 +169,31 @@ async fn refused_kept_twice(dir: &Path, first: impl FnOnce(&Path, &Outcome)) -> 
 /// Longer than any wait a node or a holder takes over a kept end.
 const MINUTE: Duration = Duration::from_secs(60);
 
-/// When `skiff` counted the start it holds as `held`, `by` milliseconds
-/// on, as a kept end says the instant its hold began.
-fn counted(skiff: &Shared<Memory>, held: &str, by: i64) -> String {
-    let start = (skiff.starts.started(held, &skiff.machine))
-        .expect("the node counted the start before its holder was begun");
-    jiff::Timestamp::from_millisecond(start.at + by)
-        .expect("an instant")
-        .to_string()
+/// What the person's sprout on skiff in `dir` is refused with, where
+/// its holder keeps an end that says its hold began `by` milliseconds
+/// after the node counted the start. The node counts a start on this
+/// case's polls of the answer, after its holder is begun, so the end
+/// is kept only once it has: no clock of the case says the instant.
+/// The hold, and the refusal.
+async fn refused_begun(dir: &Path, by: i64) -> (String, String) {
+    let skiff = forking_skiff(dir, &[], By::Person);
+    let counts = skiff.clone();
+    let keeps = move |folder: &Path, held: &str| -> Option<Again> {
+        let (folder, held) = (folder.to_owned(), held.to_owned());
+        Some(Box::new(move || {
+            let Some(start) = counts.starts.started(&held, &counts.machine) else {
+                return false;
+            };
+            let since = jiff::Timestamp::from_millisecond(start.at + by).expect("an instant");
+            let kept = Outcome {
+                since: since.to_string(),
+                ..ended(&held, &["pi: not found"])
+            };
+            outcome::write(&folder, &kept).expect("how it ended is kept");
+            true
+        }))
+    };
+    refused_twice(&skiff, dir, (sprout_on_skiff(dir), PATIENCE), keeps).await
 }
 
 /// How the node says a hold on skiff ended that exited 127, before
@@ -281,13 +307,7 @@ async fn a_program_ended_as_asked_is_told_no_line() {
 #[tokio::test]
 async fn a_file_of_a_hold_begun_before_the_start_was_asked_is_told_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let skiff = forking_skiff(dir.path(), &[], By::Person);
-    let asked = (sprout_on_skiff(dir.path()), PATIENCE);
-    let kept = |held: &str| Outcome {
-        since: counted(&skiff, held, -1),
-        ..ended(held, &["pi: not found"])
-    };
-    let (held, why) = refused_by(&skiff, dir.path(), asked, kept).await;
+    let (held, why) = refused_begun(dir.path(), -1).await;
     assert_eq!(
         why,
         format!("{}{ELSEWHERE}", exited(&held)),
@@ -300,13 +320,7 @@ async fn a_file_of_a_hold_begun_before_the_start_was_asked_is_told_no_line() {
 #[tokio::test]
 async fn a_file_of_a_hold_begun_as_the_start_was_counted_is_told_its_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let skiff = forking_skiff(dir.path(), &[], By::Person);
-    let asked = (sprout_on_skiff(dir.path()), PATIENCE);
-    let kept = |held: &str| Outcome {
-        since: counted(&skiff, held, 0),
-        ..ended(held, &["pi: not found"])
-    };
-    let (held, why) = refused_by(&skiff, dir.path(), asked, kept).await;
+    let (held, why) = refused_begun(dir.path(), 0).await;
     assert_eq!(
         why,
         format!(

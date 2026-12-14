@@ -1024,9 +1024,10 @@ areas sharing one would hide one from a reader:
   saying how and when it ended and no word the program drew; and an
   end kept unread, or saying nothing and not yet old enough, read
   again until it is whole, its later line told, and told as no line
-  where it stays unread. No case's thread sleeps: a second keeping is
-  the case's own act between two waits on the answer, and a file's
-  age is set by its time, not waited for.
+  where it stays unread. No case's thread sleeps: a later keeping is
+  the case's own act between waits on the answer, a file's age is
+  set by its time, not waited for, and the instant a hold began is
+  the node's own count of the start.
 - `sprout_named.rs`: a sprout that names its start at the node's own
   socket. One asked again under its name answered the session that
   began, and no second begun; one asked again while the first lands
