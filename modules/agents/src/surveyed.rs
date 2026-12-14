@@ -1018,12 +1018,23 @@ mod tests {
                 .as_object_mut()
                 .map(|spend| spend.remove("rent"));
         });
+        // A watch on hold over a config that rents nothing: no rent at all.
+        let held_bare = contract::inputs_but(|realm| {
+            realm["spend"]["findings"] = json!([{"key": "held", "name": "Watch on hold"}]);
+            realm["spend"]
+                .as_object_mut()
+                .map(|spend| spend.remove("rent"));
+        });
         let mut shared = contract::inputs();
         shared.sharing = true;
         // Stale, Machines' drawer is made, and is where a figure would hide.
         let whole = [&places[..], &["drawer:mycelium:machines"]].concat();
         let fresh = said(&contract::inputs(), &whole);
         let lapsed = said(&stale, &whole);
+        assert!(
+            said(&contract::inputs_but(on_hold), &whole).contains("on hold"),
+            "unshared, a hold's own note is said, which the shared cases below must not"
+        );
         let figures = [
             "about $",
             "an hour",
@@ -1055,23 +1066,26 @@ mod tests {
         }
         // Shared, rent that is no reading of now is no word either: its
         // unread fact and spend-watch's notes would say what is rented.
+        // Unshared with no rent, AI Spend's own amounts still stand.
         let cases = [
-            ("absent", absent, "an hour"),
-            ("shared", shared, "$"),
-            ("shared and stale", shared_stale, "$"),
-            ("shared and on hold", shared_on_hold, "$"),
+            ("absent", &absent, 1),
+            ("on hold and renting nothing", &held_bare, 1),
+            ("shared", &shared, 0),
+            ("shared and stale", &shared_stale, 0),
+            ("shared and on hold", &shared_on_hold, 0),
         ];
-        for (why, inputs, amount) in cases {
-            let said = said(&inputs, &places);
-            for word in [
-                amount,
+        for (why, inputs, amounts) in cases {
+            let said = said(inputs, &whole);
+            let words = [
+                "$",
                 "an hour",
                 "Rent",
                 "on hold",
                 "loose disks",
                 "Made For",
                 "drawer:mycelium:machines",
-            ] {
+            ];
+            for word in &words[amounts..] {
                 assert!(!said.contains(word), "{why}, nothing says {word}: {said}");
             }
         }
