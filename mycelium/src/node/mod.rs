@@ -63,6 +63,7 @@ use crate::wire::{
 };
 use crate::within;
 use crate::{unanswered, words};
+use held_here::{hold_of, session_held};
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
@@ -87,6 +88,7 @@ mod cell;
 mod comes_back;
 mod first_look;
 mod held_before;
+mod held_here;
 mod kept_told;
 mod line_kept;
 pub use kept_told::AfterBoot;
@@ -3099,32 +3101,6 @@ fn lost_told_beside(runs: &Path, realm: &str) -> ended::lost::Telling {
     let asked = runs.with_file_name(format!("lost-asked-{realm}.jsonl"));
     let relayed = ended::lost::relayed_in(&asked, jiff::Timestamp::now());
     ended::lost::Telling::keeping(told, relayed)
-}
-
-/// A presence as a session, with what holds it here and the window it is
-/// in. A hosted session is held too when a holder here joins it, as
-/// Joel's own window does once its pi handed it to a host.
-fn session_held(presence: &store::Presence, machine: &str, held: &[hold::Held]) -> Option<Session> {
-    let mut session = mesh::session(presence, machine)?;
-    if let Some(one) = hold_of(presence, held) {
-        session.held = Some(one.id.clone());
-        // A held session is in whichever window joined it last and is
-        // still joined, or in none.
-        session.window = one.windows.last().cloned();
-        // And as many terminals are joined to it as its holder counts,
-        // said which window each is or not.
-        session.joined = one.joined;
-        session.unjoined_since = one.unjoined_since.clone().filter(|_| one.joined == Some(0));
-    }
-    Some(session)
-}
-
-/// What of `held` holds `presence`'s session here, or joins it.
-fn hold_of<'held>(
-    presence: &store::Presence,
-    held: &'held [hold::Held],
-) -> Option<&'held hold::Held> {
-    mesh::held_by(presence, held).or_else(|| mesh::joined_by(presence, held))
 }
 
 /// Tells each machine within this one, as its configuration declares
@@ -15481,7 +15457,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
-            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
+            Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
@@ -26131,6 +26107,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             document,
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
+        Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Steer {
             address,
             steer,
@@ -27681,11 +27658,11 @@ mod tests {
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
-    mod rooms_stopped;
+    mod machines_stopped;
     // And which rooms the answer to that stop names.
-    mod rooms_named;
+    mod stop_reached;
     // And what that stop keeps of a room whose machine is gone.
-    mod rooms_gone;
+    mod machines_gone;
     mod stood_asked;
     mod stop_names;
     // And a carry's start asked under a name left unanswered before.
@@ -27821,6 +27798,8 @@ mod tests {
     mod guards;
     // And whether it says a hold on another machine reads as here.
     mod reads_as_here;
+    // And a document past one answer, asked of it a piece an ask.
+    mod long_document;
     // And which of those links it says it would let rest.
     mod rests;
     mod rests_asked;

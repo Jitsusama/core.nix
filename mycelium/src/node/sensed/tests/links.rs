@@ -9,7 +9,7 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt as _, BufReader, DuplexStream, Lines};
 use tokio::task::JoinHandle;
 
-use super::rooms::{asked_by_its_link, asks_as, opening, told_to};
+use super::machines::{asked_by_its_link, asks_as, opening, told_to};
 use super::*;
 use crate::link::carried::{Carries, to_link};
 use crate::node::Processes;

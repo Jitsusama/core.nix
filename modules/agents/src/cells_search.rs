@@ -190,11 +190,16 @@ fn closed_found<'a>(
         .collect();
     let rested = kept(&scored, cells, usize::MAX).len();
     let kept = kept(&scored, cells, most);
-    let last_live = |quest: &str| {
-        (inputs.quests.records())
-            .find(|(_, one)| one["id"].as_str() == Some(quest))
-            .map_or(0, |(_, one)| Resume::of(one).at)
-    };
+    // None kept at this cut means none rested at any: a wider cut
+    // only drops more, each beside its own cell listed.
+    if kept.is_empty() {
+        return (Vec::new(), rested);
+    }
+    // When each quest was last live, read once for all that are kept.
+    let lived: HashMap<&str, i64> = (inputs.quests.records())
+        .filter_map(|(_, one)| Some((one["id"].as_str()?, Resume::of(one).at)))
+        .collect();
+    let last_live = |quest: &str| lived.get(quest).copied().unwrap_or(0);
     let near = nearest(listed, &kept, last_live, most);
     let wanted = |one: &Value| {
         let address = one["address"].as_str().map(capitals);
@@ -514,7 +519,7 @@ mod tests {
             (
                 &wide["keys"],
                 &narrow["keys"],
-                wide["found"] == narrow["found"]
+                (&wide["found"], &narrow["found"])
             ),
             (
                 &json!([
@@ -528,10 +533,45 @@ mod tests {
                     "row:cells:closed:OLDC01",
                     "row:cells:closed:CHARTR"
                 ]),
-                true
+                (&json!(8), &json!(8))
             ),
             "the two found better come ahead of its cell, which a cut of four still lists; \
              a cut of three puts it past, so it is listed closed, and as many are found"
+        );
+    }
+
+    #[test]
+    fn of_closed_ones_found_alike_the_last_live_are_made_and_listed_first() {
+        let mut inputs = contract::inputs();
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-EBB1", "address": "EBB001", "title": "Ebb Tide One"},
+            {"quest": "QEST-EBB2", "address": "EBB002", "title": "Ebb Tide Two"},
+            {"quest": "QEST-EBB3", "address": "EBB003", "title": "Ebb Tide Three"},
+        ]}));
+        inputs.quests.took(&json!({"records": [
+            {"key": "quest:QEST-EBB2", "id": "QEST-EBB2",
+                "resume": {"at": "2026-12-13T09:00:00.000Z"}},
+            {"key": "quest:QEST-EBB3", "id": "QEST-EBB3",
+                "resume": {"at": "2026-12-14T09:00:00.000Z"}},
+        ]}));
+        let found = asked(&inputs, "ebb", 2);
+        assert_eq!(
+            (&found["keys"], &found["found"]),
+            (
+                &json!(["row:cells:closed:EBB003", "row:cells:closed:EBB002"]),
+                &json!(3)
+            ),
+            "the last live first, as Networks rests them; one never live comes last"
+        );
+        let made = inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms());
+            let (made, rested) = closed_found(&realm, &Typed::of("ebb"), &[], 2);
+            (made.len(), rested)
+        });
+        assert_eq!(
+            made,
+            (2, 3),
+            "of the three found, only the two the answer lists are made in to records"
         );
     }
 

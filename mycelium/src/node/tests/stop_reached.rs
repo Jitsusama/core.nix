@@ -1,17 +1,17 @@
 //! The tests of which rooms the answer to the person's stop of
 //! agents' starts names, and of what the log says where it can't
 //! name one, beside the tests of the stop itself in
-//! `rooms_stopped.rs`, whose node and links these lean on.
+//! `machines_stopped.rs`, whose node and links these lean on.
 //!
 //! The answer is how the person reads which rooms their stop
 //! reached. These hold what the cases beside left unheld: a room
 //! that said its starts are allowed still, the order of the names,
 //! which of the book's makes are named, and the book read only
 //! while a stop stands. A room released while kept is held beside,
-//! in `rooms_gone.rs`.
+//! in `machines_gone.rs`.
 
 use super::carried::carried;
-use super::rooms_stopped::{
+use super::machines_stopped::{
     answered, asked_and_answers, carries, lists, made_here, persons, stand, starts, works_here,
     wren_ended,
 };

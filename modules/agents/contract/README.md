@@ -486,7 +486,9 @@ The asks Cells answers, each on the daemon's socket:
   It is answered on a thread of its own, so the next letter's search is
   not held behind it, and one the loop has not answered in two seconds
   is answered `{"error": {"code": "unanswered"}}`, its late answer
-  dropped.
+  dropped. Typing changes no row, so a search wakes the loop as
+  nobody's doing and is answered before anything is made: it waits
+  for no making of the rows but one already under way.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
   and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
   address on this desk, through a restart. A desk file that cannot be
@@ -539,12 +541,15 @@ On a cell's page as the daemon makes it today:
   that is read through the Quest door (`quest/<id>`), where the
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
-  hold it, twelve at the most; Started By is the record's `started_by`,
-  else the cell its presence says orchestrates it, as the node reads
-  who started a session: each only where it has an address's shape
-  and is not the cell's own address. Only the record's word can say
-  "you"; a presence that names him names nobody. "…" where neither
-  is said. After it, under the heading Started, come
+  hold it, twelve at the most; Started By is the cell the record's
+  `started_by` names, the book of its machine's node; else "you" where the record's
+  `asked_by`, that node's own reading of who asked, is `"person"`;
+  else the cell its presence says orchestrates it. An address counts
+  only where it has an address's shape and is not the cell's own, and
+  one no cell goes by is said in capitals. He is read from the node's
+  word alone: `started_by` reads as him in no spelling, and `made_by`
+  and a presence that name him name nobody. "…" where none is said.
+  After it, under the heading Started, come
   the live cells it orchestrates, which the part counts: each a cell's
   row and a door to that cell's page, in the one order of cells so the
   most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`

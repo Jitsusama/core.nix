@@ -9,7 +9,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `asked.rs`: who asked a start, as the node that counted it says
   it, and how those words are read.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
-  it, and who asked for it over a link.
+  it, one document of it as that answer says it, whole, kept or a
+  piece, the ask for a piece, and who asked over a link.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.

@@ -9,15 +9,14 @@
 //! stretches: a page of it is those stretches' lines, one after
 //! another.
 //!
-//! A page is given its record one way or the other: what a talk
-//! said by `says`, as a log on this machine is read, or a node's
-//! lines of it by `take`, until a far talk is read so too. What
-//! is before the oldest stretch said is the page's first line, as
-//! it is of a page made of lines: that it is still being read, or
-//! that it is in a log nobody can give.
+//! What is before the oldest stretch said is the page's first
+//! line: that it is still being read, or that it is in a log
+//! nobody can give. A node may go on giving none of the talk
+//! before, which whoever asked for it says (`stalled`): the line
+//! then says that it couldn't be read, until a stretch comes.
 
 use super::talk::{Before, Entry, Said, Stretch};
-use super::{COMING, Kind, Line, MISSING, Page, held};
+use super::{COMING, Kind, Line, MISSING, Page, UNREAD, held};
 
 impl Page {
     /// Takes one thing a talk's read said, and says whether the
@@ -28,7 +27,7 @@ impl Page {
     /// was written anew, which changes nothing where it holds what
     /// the page did. That the talk can't be read changes no line:
     /// the page holds what was read, and what shows it says the
-    /// rest.
+    /// rest. Nor does whether a node follows it.
     pub fn says(&mut self, said: Said) -> bool {
         match said {
             Said::Newest(stretch) => {
@@ -42,8 +41,26 @@ impl Page {
                 self.lines.extend(entries.iter().flat_map(lines));
                 self.lines.len() > held
             }
-            Said::Failed(_) => false,
+            Said::Failed(_) | Said::Followed(_) => false,
         }
+    }
+
+    /// Says of the talk before the page's first entry, while it is
+    /// owed, that it couldn't be read where `stalled`, or that it
+    /// is being read still, and says whether the first line
+    /// changed. A page that owes none says neither.
+    pub fn stalled(&mut self, stalled: bool) -> bool {
+        let (was, now) = if stalled {
+            (COMING, UNREAD)
+        } else {
+            (UNREAD, COMING)
+        };
+        let owed = |line: &&mut Line| line.kind == Kind::Missing && line.text == was;
+        let Some(first) = self.lines.first_mut().filter(owed) else {
+            return false;
+        };
+        now.clone_into(&mut first.text);
+        true
     }
 
     /// Puts `stretch` before the lines held, under what is said of
@@ -87,14 +104,8 @@ mod tests {
 
     use super::*;
     use crate::record::talk::Why;
-    use crate::record::tests::said;
+    use crate::record::tests::{entries, said};
     use crate::wrote::{replied, typed};
-
-    /// The `entries` of a log as a talk says them.
-    fn entries(entries: &[Value]) -> Vec<Entry> {
-        let entry = |entry: &Value| Entry::of(&entry.to_string(), None);
-        entries.iter().filter_map(entry).collect()
-    }
 
     /// A stretch of `entries` with `before` it.
     fn stretch(held: &[Value], before: Before) -> Stretch {
@@ -180,6 +191,35 @@ mod tests {
             !page.says(unread),
             "that the talk can't be read changes no line"
         );
+        let follows = !page.says(Said::Followed(true));
+        assert!(follows, "that a node follows it changes no line");
+    }
+
+    #[test]
+    fn a_talk_before_that_cannot_be_read_is_said_so_first_until_a_stretch_comes() {
+        let mut page = Page::default();
+        let newest = || stretch(&[typed("e5", "Run the gate.")], Before::More);
+        page.says(Said::Newest(newest()));
+        let first = |page: &Page| said(page).first().cloned().unwrap_or_default();
+        assert!(!page.stalled(false), "one being read is said so already");
+        assert!(page.stalled(true), "one that couldn't be changes the line");
+        assert_eq!(first(&page), format!("Missing : {UNREAD}"), "it says so");
+        assert!(!page.stalled(true), "said twice, it changes none");
+        assert!(page.stalled(false), "read again, it says so");
+        assert_eq!(first(&page), format!("Missing : {COMING}"), "as it was");
+        page.stalled(true);
+        let earlier = stretch(&[replied("e4", "Ready.")], Before::More);
+        page.says(Said::Earlier(earlier));
+        assert_eq!(first(&page), format!("Missing : {COMING}"), "a stretch");
+        // A page that owes none of the talk before says neither.
+        page.says(Said::Earlier(stretch(&[], Before::Missing)));
+        assert!(!page.stalled(true), "a log nobody can give isn't owed");
+        page.says(Said::Newest(stretch(
+            &[typed("e9", "Go.")],
+            Before::Nothing,
+        )));
+        assert!(!page.stalled(true), "nor a talk read to its first");
+        assert_eq!(said(&page), ["Person e9: Go."], "no line of it");
     }
 
     #[test]
