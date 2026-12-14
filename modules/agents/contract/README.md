@@ -507,6 +507,22 @@ The asks Cells answers, each on the daemon's socket:
   dropped. Typing changes no row, so a search wakes the loop as
   nobody's doing and is answered before anything is made: it waits
   for no making of the rows but one already under way.
+  A found cell is in none of Cells' rows unless it needs him, is
+  starred or was lately with him, so nothing the watch says would tell
+  that such a cell reads otherwise now. Cells' headline therefore says
+  `moved`: a whole number, the daemon's clock in milliseconds when
+  something it heard last changed what the realm is made from. It is
+  no word and is never drawn. The shell reads it only for whether it
+  differs from the one it held, and asks a search that stands again
+  when it does: never as more or less, since a daemon begun again may
+  say an earlier one. It moves for all a found row says (a standing,
+  how full, an answer unread, a talk's stage, a name), and for a thing
+  heard that no found row says too, which costs one ask answered as
+  before. A minute passing or the day turning with nothing heard does
+  not move it. It is said as often as the rows are made, once a second
+  at the most but for what he asks, and only while Cells is watched.
+  Absent before anything was heard, which reads as not moved. No other
+  headline says it.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
   and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
   address on this desk, through a restart. A desk file that cannot be
