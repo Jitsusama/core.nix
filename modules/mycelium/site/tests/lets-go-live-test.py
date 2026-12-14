@@ -19,6 +19,9 @@ sentence on the closed row, a line a machine with a bar of its load on one scale
 figures in columns, the one that is over marked by its bar's ink and one word, each flag a
 quiet sentence under its machine, when it was read said once, a phone's name on a line of
 its own, every line said in words to a screen reader, and a stranger's words as text.
+
+Of a receptor: that it keeps a faint line to each cell that listens to it, which a feeding
+brightens and nothing lights.
 """
 
 import re
@@ -29,8 +32,10 @@ from map_live import (
     FLEET_MARKS,
     MARKS,
     PHONE_SIZE,
+    RECEPTOR,
     SOON_MS,
     at_rest,
+    feeding,
     fleet,
     foot,
     here,
@@ -714,3 +719,82 @@ def test_a_fleets_balance_is_twelve_lines_and_the_rest_counted(
             each["name"]["words"] for each in read["loads"] if each["line"]["right"] > read["wide"]
         ]
         assert past == [], f"these machines' lines run off the page at {size}: {past}"
+
+
+# How solid the strongest pixel of a listener's line is at the most, of 255: a feeding's
+# is painted at four fifths.
+FAINT = 150
+# How solid the strongest pixel a line added to the canvas is, from 0 to 255, along the
+# middle of the straight line between two marks: what is painted there now, less what was
+# when this was first asked, so a dotted line is read apart from any it crosses.
+ADDED = """([one, other]) => {
+  const canvas = document.querySelector("#lines");
+  const ground = canvas.getBoundingClientRect();
+  const scale = canvas.width / ground.width;
+  const pen = new OffscreenCanvas(canvas.width, canvas.height)
+    .getContext("2d", { willReadFrequently: true });
+  pen.drawImage(canvas, 0, 0);
+  const now = pen.getImageData(0, 0, canvas.width, canvas.height).data;
+  globalThis.first ??= now;
+  const middle = (cell) => {
+    const at = document.querySelector(`#cells [data-key="c:${cell}"] .cell`);
+    const box = at.getBoundingClientRect();
+    return [box.left + box.width / 2 - ground.left, box.top + box.height / 2 - ground.top];
+  };
+  const [[ax, ay], [bx, by]] = [middle(one), middle(other)];
+  let added = 0;
+  for (let along = 0.3; along <= 0.7; along += 0.001) {
+    const x = Math.round((ax + (bx - ax) * along) * scale);
+    const y = Math.round((ay + (by - ay) * along) * scale);
+    for (const [left, down] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const at = ((y + down) * canvas.width + x + left) * 4 + 3;
+      added = Math.max(added, now[at] - globalThis.first[at]);
+    }
+  }
+  return added;
+}"""
+
+
+def listens(node: StandIn, cell: str) -> None:
+    """Tell the node that `cell` joined the network node.json's receptor speaks on."""
+    node.tell("cell", changed=[{"key": f"cell:{cell}", "networks": ["outside.calls"]}])
+
+
+def test_a_receptor_keeps_a_faint_line_to_each_cell_that_listens_which_a_feeding_brightens(
+    page: Page, node: StandIn
+) -> None:
+    lines = page.locator("#lines")
+    pair = [RECEPTOR, BUSIEST]
+    expect(lines, "a receptor no cell listens to has a line").to_have_attribute(
+        "data-strokes", str(LINES)
+    )
+    assert page.evaluate(ADDED, pair) == 0, "the canvas as first read differs from itself"
+    listens(node, BUSIEST)
+    expect(lines, "a cell that listens drew no line").to_have_attribute(
+        "data-strokes", str(LINES + 1), timeout=SOON_MS
+    )
+    expect(mark(page, RECEPTOR), "the receptor didn't count who listens").to_have_attribute(
+        "aria-label", "Calls, a receptor, talks with 1 cell"
+    )
+    faint = page.evaluate(ADDED, pair)
+    assert 0 < faint < FAINT, f"a listener's line is painted as solid as {faint}, not faint"
+    node.tell("fed", changed=[feeding(BUSIEST)])
+    page.wait_for_function(f"(pair) => ({ADDED})(pair) > {faint}", arg=pair, timeout=SOON_MS)
+    expect(lines, "a cell fed and listening has two lines").to_have_attribute(
+        "data-strokes", str(LINES + 1)
+    )
+    node.tell("fed", gone=[f"fed:{RECEPTOR}~{BUSIEST}"])
+    page.wait_for_function(f"(pair) => ({ADDED})(pair) === {faint}", arg=pair, timeout=SOON_MS)
+    expect(lines, "the line went with the feeding").to_have_attribute(
+        "data-strokes", str(LINES + 1)
+    )
+
+
+def test_a_receptors_lines_are_never_lit_as_talk_is(page: Page, node: StandIn) -> None:
+    listens(node, BUSIEST)
+    expect(page.locator("#lines"), "a cell that listens drew no line").to_have_attribute(
+        "data-strokes", str(LINES + 1), timeout=SOON_MS
+    )
+    mark(page, RECEPTOR).hover()
+    holds(page, RECEPTOR, "with the pointer on the receptor")
+    assert page.evaluate(LIT) == 0, "a receptor's line is lit in the page's tint"
