@@ -160,6 +160,7 @@ fn watching(
         branch,
         moving: std::sync::Mutex::new(()),
         dropped: std::sync::Mutex::default(),
+        lasted: std::sync::Mutex::default(),
         follow,
     };
     // With nothing passed yet, the first round starts where it's told, or

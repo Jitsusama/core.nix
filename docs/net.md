@@ -918,6 +918,14 @@ to nothing runs twelve. The log and status say which and why. A switch
 leaves a running net be, so a changed count takes a restart of the unit,
 which loses the runs under way; the round starts again.
 
+A check whose passes took under a minute is asked for with
+`NIX_OFFLOAD_CORES=2` in its run's environment. nix-offload doesn't read
+the word. A machine that puts a door before it, counting the cores its
+callers ask the store for, reads it there, and so lets more of a round's
+quick checks by at once: on 2026-12-14 a round built 318 checks, 164 of
+them in under a minute, each asking for eight. A longer check, and one no
+pass says the length of, says nothing and gets the door's own count.
+
 A branch built before its rebase, or that built only some of
 what it named, merges a red check main never ran; on 2026-11-08 four were
 red on main by 11:00, and none was caught.

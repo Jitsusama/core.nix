@@ -5,7 +5,7 @@
 //! is signed as theirs are, and they're found on the path rather than
 //! pinned.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as _};
 use std::os::unix::process::CommandExt as _;
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::elsewhere::Sent;
 use crate::holds;
 use crate::running;
-use crate::state::{now, short};
+use crate::state::{State, now, short};
 use crate::subtests;
 use crate::watch::{
     Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
@@ -336,6 +336,10 @@ pub struct Real {
     pub moving: Mutex<()>,
     /// The runs nothing needs now, by commit and check, which are stopped.
     pub dropped: Mutex<BTreeSet<(String, String)>>,
+    /// How long each check's passes took, and the commit they were read
+    /// for: a round builds hundreds of checks at one commit, and the
+    /// results are megabytes to read.
+    pub lasted: Mutex<(String, HashMap<String, u64>)>,
     /// Where the merge-net installed is, which the watch follows: once
     /// that's another build, this one is superseded.
     pub follow: Option<PathBuf>,
@@ -904,6 +908,28 @@ pub fn there_args(flake: &str, attribute: &str, takes: &str) -> Vec<String> {
     args
 }
 
+/// The word a door put before nix-offload reads for the cores a run asks
+/// it for, where a machine counts them before it lets a run reach the
+/// store. nix-offload itself doesn't read it, so where no such door
+/// stands it changes nothing.
+const CORES: &str = "NIX_OFFLOAD_CORES";
+
+/// Under how many seconds a check's passes say it needs few cores.
+const QUICK: u64 = 60;
+
+/// The cores to ask a door for with a check whose passes took `took`
+/// seconds: two for one under a minute, and none said, so the door's own
+/// count, for a longer one or one no pass says the length of.
+///
+/// On 14 December a round built 318 checks, 164 of them in under a
+/// minute, and each asked for eight cores: 2544 in all, through a door
+/// that lets 96 cores of asks by in three minutes, so the round's length
+/// was the door's and its quick checks stood in line as long as its VM
+/// tests. With two for the quick ones the same round asks for 1560.
+pub fn cores_asked(took: Option<u64>) -> Option<&'static str> {
+    took.filter(|seconds| *seconds < QUICK).map(|_| "2")
+}
+
 /// The longest an evaluation runs on a builder: one takes about 16
 /// seconds, and one past ten minutes is one that hangs.
 const EVALUATES_AT_MOST: &str = "600";
@@ -939,6 +965,16 @@ fn append_line(log: &Path, line: &str) {
 }
 
 impl Real {
+    /// How many seconds `check`'s passes took, as the state keeps them,
+    /// read once for the round at `commit`; none where it never passed.
+    fn took(&self, commit: &str, check: &str) -> Option<u64> {
+        let mut lasted = self.lasted.lock().unwrap_or_else(PoisonError::into_inner);
+        if lasted.0 != commit {
+            *lasted = (commit.to_owned(), State::at(self.state.clone()).lasted());
+        }
+        lasted.1.get(check).copied()
+    }
+
     /// Build `check` at `commit` into `log`, or only the subtests `picked`
     /// names, as `run-subtests --there` builds them; none when it couldn't
     /// be started or ran past its time.
@@ -954,7 +990,11 @@ impl Real {
         let mut clock = Clock::new(log, Instant::now());
         let takes = run(Command::new("nix-offload").args(["there", "--takes"])).unwrap_or_default();
         let args = build_args(&self.flake(commit), &self.system, check, picked, &takes);
-        let child = Command::new("nix-offload")
+        let mut asked = Command::new("nix-offload");
+        if let Some(cores) = cores_asked(self.took(commit, check)) {
+            asked.env(CORES, cores);
+        }
+        let child = asked
             .args(args)
             .process_group(0)
             .stdin(Stdio::null())
@@ -2373,7 +2413,14 @@ mod tests {
         let log = state.log("aaaa", "vm-a", 1);
         let passed = |seconds| {
             state
-                .record("aaaa", "vm-a", crate::state::Ran::Passed, Some(0), &log, seconds)
+                .record(
+                    "aaaa",
+                    "vm-a",
+                    crate::state::Ran::Passed,
+                    Some(0),
+                    &log,
+                    seconds,
+                )
                 .unwrap();
         };
         passed(40);
@@ -2683,6 +2730,7 @@ mod tests {
             branch: "main".to_owned(),
             moving: Mutex::new(()),
             dropped: Mutex::default(),
+            lasted: Mutex::default(),
             follow: None,
         };
         fs::create_dir_all(&net.state).unwrap();
