@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 // cases of Go To (modules/quickshell/checks/sessions.nix's goToCase, which
 // copies it beside them as GoToNode.qml): it holds the sessions a case
 // gives it, each with no window here, and answers as ../go-to-cases.js says
-// a node does.
+// a node does; a case tells the shell's watch of them a change by `tell`.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -14,6 +14,12 @@ SocketServer {
 
     // The sessions' records, as the node tells of them.
     property var sessions: []
+    // The shell's watch of them, as it was asked: { id, socket }.
+    property var watch: null
+    function tell(change) {
+        watch.socket.write(`${JSON.stringify(Object.assign({ id: watch.id }, change))}\n`);
+        watch.socket.flush();
+    }
 
     active: true
     path: `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/harbour.sock`
@@ -21,7 +27,10 @@ SocketServer {
         id: asked
         parser: SplitParser {
             onRead: line => {
-                const answer = GoToCases.answered(JSON.parse(line), node.sessions);
+                const ask = JSON.parse(line);
+                if (ask.ask === "watch" && ask.kind === "session")
+                    node.watch = { id: ask.id, socket: asked };
+                const answer = GoToCases.answered(ask, node.sessions);
                 asked.write(`${JSON.stringify(answer)}\n`);
                 asked.flush();
             }
