@@ -105,8 +105,7 @@ function grabbed(place, cols, at) {
                 const off = Math.hypot(x - place.x, y - place.y);
                 const reaches = Math.abs(x - place.x) <= GRABS_ACROSS * at.wide
                     && y >= place.y && y - place.y <= GRABS_DOWN * at.tall;
-                const free = within({ x, y }, cols, at) === null && Routes.onScreen(x, at)
-                    && !Routes.inMarks(x, y, at);
+                const free = within({ x, y }, cols, at) === null && Routes.onScreen(x, at);
                 if (reaches && free && off < far) {
                     far = off;
                     found = { kind: "side", c, side, x, y, row: r, how: "grabs" };
@@ -139,23 +138,15 @@ function under(place, cols, at, scrambles) {
     return found;
 }
 
-// Whether at `place` it's on the margin's marks, or on its way across
-// them, which hold still whatever the windows do.
-function onMarks(place, at) {
-    const lit = at.marks;
-    return !!lit && place.x < lit.to - lit.each / 4 && place.x + at.wide > lit.from + lit.each / 4
-        && place.y < (lit.each * 3) / 4;
-}
-
 // Carried as niri moves the top or side it held before the windows
 // changed (`at.before`, columns() of the tiles as they were, each row
 // its window's `id`), a window grown or shrunk against it: on niri's own
 // spring, so it goes exactly as the window's edge does, never through a
 // window's face (the GPU rig, 2026-11-13). Its top gone, or no longer
-// under it, it's left where it is, in the air; on the marks, which
-// hold still, it stays. Only before it sets off: the change came first.
+// under it, it's left where it is, in the air. Only before it sets off:
+// the change came first.
 function rides(way, cols, at) {
-    const held = at.before?.length && at.spring && way.legs.length === 0 && !onMarks(way, at)
+    const held = at.before?.length && at.spring && way.legs.length === 0
         ? holding(way, at.before, at) : null;
     if (held === null || held.c < 0) {
         return;
@@ -191,9 +182,7 @@ function rides(way, cols, at) {
         }
     }
     if (to === null || Math.hypot(to.x - way.x, to.y - way.y) < 0.01
-        || within(to, cols, at) !== null || !Routes.onScreen(to.x, at)
-        || Routes.inMarks(Math.min(to.x, way.x), Math.min(to.y, way.y), Object.assign({}, at,
-            { wide: Math.abs(to.x - way.x) + at.wide, tall: Math.abs(to.y - way.y) + at.tall }))) {
+        || within(to, cols, at) !== null || !Routes.onScreen(to.x, at)) {
         return;
     }
     // Told of the resize `ahead` ms after niri set its edge going, it
@@ -298,12 +287,6 @@ function settle(way, cols, at) {
             Ways.leg(way, "holds", out, { name: "shoved", pose: "pouncing", ms, ease: null,
                 pushed: true });
         }
-    }
-    if (onMarks(way, at) && cols.length > 0) {
-        const lit = at.marks;
-        // On the marks, or on its way across them: it goes on across.
-        const mark = Math.floor((way.x + at.wide / 2 - lit.from) / lit.each);
-        return { kind: "perched", mark: Math.min(Math.max(mark, 0), lit.count - 1) };
     }
     if (at.height !== undefined && cols.length > 0 && way.y > Routes.floor(at) + 1e-6) {
         // Under the screen, as on its way up from the workspace below:

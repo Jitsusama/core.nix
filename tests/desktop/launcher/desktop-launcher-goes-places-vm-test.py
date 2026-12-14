@@ -22,6 +22,7 @@ from desktop_session import (
     LAUNCHER_OPEN,
     STARTING,
     lighthouse_listed,
+    margin_spares,
     repeating,
     retry,
 )
@@ -1338,7 +1339,7 @@ def walk_passwords(desktop: Desktop) -> None:
     machine.send_key("h")
     desktop.launcher_until(lambda shown: not shown["drawer"]["keys"])
     # Its Copy the Password copies it and the launcher goes, as every copy does, so it pastes
-    # at once, the margin wearing the clipboard's mark till it clears. It's chosen by name,
+    # at once, the margin holding it for the launcher to say till it clears. It's chosen by name,
     # since Return types it instead while a window is under the launcher.
     desktop.follow()
     desktop.launcher_until(lambda shown: "Copy the Password" in shown["rows"])
@@ -1346,8 +1347,7 @@ def walk_passwords(desktop: Desktop) -> None:
     since = desktop.mark()
     machine.send_key("ret")
     desktop.launcher_until(lambda shown: not shown["open"])
-    desktop.reported("holds margin ", lambda marks: "clipboard" in marks.split(), since)
-    desktop.shoot("margin-password-copied")
+    desktop.reported("sets margin ", margin_spares("clipboard"), since)
     machine.wait_until_succeeds(
         desktop.in_session("wl-paste --no-newline | grep -qx stand-in-password"),
         timeout=dt.timedelta(seconds=30),

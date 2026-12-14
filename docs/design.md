@@ -688,10 +688,10 @@ surface names a meaning, never a colour value:
 Nothing else gets the accent, so it always means "here". The wallpaper is
 never dimmed or faded to make room for text: text set straight on a picture
 is lifted off it by the theme's text shadows (`wallpaper.shadows`), a crisp
-one set off down and right and a soft one around it. The margin's marks,
-twelve pixels tall, take a shade of their own (`wallpaper.marks`): one pixel,
-centred, so it's even on every side and stays in the mark's cell rather
-than spilling onto the window below. Text that may lie over a
+one set off down and right and a soft one around it. The things in the
+margin's corner take none: each is drawn inside a dark outline of its own,
+as the margin's animals are, which holds it off whatever the picture is
+there. Text that may lie over a
 window as well gets no box either: the theme's halo
 (`wallpaper.halo`) holds it off whatever is behind, shadows of the letters
 in the shadow colour, centred, stacked from tight to wide so the shade is all
@@ -980,73 +980,117 @@ frame, so it lies on one window and never over the wallpaper or across the
 border between two columns, and never nearer the screen's edge than the
 screen rung; with no window there, or one too narrow, it sits the screen
 rung from the corner. Notices in a stack sit the frames rung apart. The
-margin's marks sit at the top centre instead, on the line the launcher is
-centred on.
+margin's things stand in the top right corner instead, a step inside the
+windows' edge.
 
-**The margin** is how the desktop shows what's on that Joel would otherwise
-forget, without covering a window or taking a pixel from one. It isn't a
-surface at all: each thing that's true is its mark alone, set straight on
-the picture in the gap the windows already leave above them, lifted off it
-by a tight shade of its own that never reaches a window. Nothing true,
-nothing drawn, so an empty strip says all is well.
+**The margin** is how the desktop shows the state Joel is in and what's for
+him, without covering a window or taking a pixel from one, and with no word
+or sign to learn (Joel, 2026-12-14: "i want a simple screen", "i don't like
+squinting to make thiyngs out", "i need to have some indication that
+something needs me and the importance of that something"). It isn't a
+surface at all: it's pictures set straight on the wallpaper in the gap the
+windows already leave above them. Nothing true, nothing drawn, so an empty
+strip says all is well.
 
-Each mark stands in a square cell the gap's height, drawn half that, so it
-has the same room above, below and on either side, and the cells touch. The
-row is centred on the screen, as far from either side, on the launcher's
-line, and about half as far from where Joel looks as a corner; with two
-windows side by side it sits where the gap between them meets the gap
-above. One coming or going slides the rest along to stay centred. A mark is
-drawn by the theme (its `drawn`, a path on a twelve by twelve
-grid), made simple enough to read at half the gap, since a font's glyph
-is drawn for text and goes to mush that small; half the gap is twelve
-pixels, a pixel to each of the grid's, and whole pixels at both of Joel's
-screens' scales. Every drawing touches its grid's top and
-bottom and is centred across it, so a row of them is level and nothing
-jumps when one comes. They read from the right by how much each asks:
-what's on air rightmost (a camera, a share, a recording, a call),
-then what wants Joel, then what was left on (Keep Awake, do not disturb, the
-mic muted, caps lock), and within each in the overview's order. Colour says
-only how much: strong for what's on air or wants him, muted for what was
-left on, and the alert for what needs him now, the battery about to die or
-a call ringing. Nothing else in the margin has a hue, no mark carries a
-badge, and no line underlines one, since a mark that pictures its thing
-needs nothing told twice. Something on air that goes stays fifteen
-seconds in its place, muted (`margin.linger`), so a camera that was on
-for a moment is still seen to have been on; nothing else lingers. A card
-or a mark, never both: while a program's notice is on screen saying the
-same thing, as pi's want or a call ringing does, its mark waits for the
-card to go. What comes true by itself, a camera a program opened or the
-battery running low, arrives as one notice of its own, signed with its
-mark and name and carrying what can be done about it, and again, urgent,
-when it comes to need Joel now; what his own keys turned on, and what was
-already true as the desktop started, says nothing, since he knows. Every
-battery runs low at 20% and needs him now at 10%, the laptop's and each
-Bluetooth device's alike: each device is a notice, a mark and a row of
-its own, signed with its name and drawn with its kind's mark, so a
-headset running low never reads as the laptop. Its row in Now is its own
-row in Bluetooth, saying "12% · running low" at its side, never a second
-way of drawing it. Once low, a battery only
-goes deeper until it charges or rises five points past the mark, so a
-charge wavering about a mark is never said twice. The
-desktop or its apps kept waiting on the same thing, memory, the disk, the
-processor or niri, for a minute shows quietly, as something left on, from
-lag-watch's windows; a moment's wait never does, since Joel feels it
+What's true shows one of three ways, by one rule (`Marks.stands`). **A
+thing stands in the top right corner as itself** where its picture is the
+whole message: a camera on its tripod while a program reads one, a
+microphone while he's in a call, a small screen while his screen is shared
+or recorded, a moon while notices are held or he's marked away, a battery
+while it runs low. **A letter lies on the focused window's top edge, beside
+the cat,** for what wants him and needs words: one for each thing in For
+You that needs him, and one each for mail that wants him, Slack to him, a
+meeting coming, a sign-in, a disk full or a writer frozen, a Bluetooth
+device running low, AI spend's finding, tokens running out and a timer
+rung. One thing is one letter: a thing that shows at the top itself, as
+tokens running out do, lays no second for its notice put away unread,
+though For You holds that too. **The rest is the launcher's to say**
+(Joel, 2026-12-14: "perhaps more needs to just be in the launcher and i
+just need better indication when somethiyng needs my attention"): Keep
+Awake, caps lock, the microphone muted, a locked keyboard layer, music
+playing, a power profile, a password on the clipboard, a timer running, a
+network ailing, the desktop kept waiting and Slack's posts to the many.
+Each of those is its mark at the end of the launcher's foot whenever the
+launcher is open, and its row in Now. On a machine without the margin's
+cat nothing lays letters, so there what wants him is worn in the foot
+with them rather than counted and drawn nowhere.
+
+**The puppy says somebody is waiting on his answer.** While an ask in For
+You is waiting on him, what an agent asks, a thing to do that blocks a
+session or sessions to reopen, the puppy comes up from behind the window's edge with a letter in
+its mouth, sets it down and stands with its forepaws on the first letter,
+the one Return goes to, until he answers or sends it off. What sending one
+off means, and whether some asks go ahead without him and so bring no
+puppy, are settled with what reaches him and how much it needs of him, not
+here. A letter with no puppy is something for him that nobody waits on,
+and it lies there until he has read it. How the letters lie and how the
+puppy moves are the cat's, below.
+
+Nothing comes while he types. A letter more, the puppy, and a thing that
+came true by itself, as a battery running low, wait until his keys have
+rested two seconds (`margin.rest`). Anything going goes at once, what's on
+air never waits, and what his own keys turned on stands at once, since
+he's looking for it.
+
+The corner's things are pixel art, 24 pixels square as the animals are,
+drawn by the theme (`modules/theme/things.nix`) and standing 22 rows tall
+on the cat's ground line, two of their pixels above the windows' top edge,
+so the corner is level with her. Each of their pixels is a whole device
+pixel at both of Joel's screens' scales, so a thing is as sharp at 1.5 as
+at 2. The last stands with its ink the mark rung inside the right window's
+right edge, a step in so it lines up with nothing by chance, and each
+before it four of its pixels to its left, ink to ink. They read from the
+edge inward by how much each asks: what's on air nearest the corner (a
+camera, a share or a recording, a call), then what wants Joel (the
+battery), then what was left on (the moon), and within each in the
+overview's order. Two facts drawn as one thing stand once: a share and a
+recording are one screen, do not disturb and marked away one moon. A
+thing is drawn in shades of the text inside a dark outline, as the animals
+are in shades of the voice, so it holds on any picture and takes no shade
+from it. What's lit on a thing says how it stands, and nothing is told by
+colour alone: a thing on air has its lamp lit, in the alert; a call that
+only rings is the microphone with its lamp out, since nobody hears him
+yet; one that has
+just gone stays fifteen seconds in its place with its lamp out
+(`margin.linger`), so a camera that was on for a moment is still seen to
+have been on, and nothing else lingers; a battery's charge is the warning
+while it runs low and the alert once it needs him now. No thing carries a
+badge or a count, and one coming or going moves the others without a
+slide: a thing that came true by itself rises from behind the windows'
+edge, one his keys turned on stands at once, and either is gone at once
+as it goes. A card or a picture, never both: while a program's
+notice is on screen saying the same thing, as pi's want or a call ringing
+does, its picture waits for the card to go. What comes true by itself, a
+camera a program opened or the battery running low, arrives as one notice
+of its own, signed with its mark and name and carrying what can be done
+about it, and again, urgent, when it comes to need Joel now; what his own
+keys turned on, and what was already true as the desktop started, says
+nothing, since he knows. Every battery runs low at 20% and needs him now
+at 10%, the laptop's and each Bluetooth device's alike: each device is a
+notice and a row of its own, signed with its name and drawn with its
+kind's mark, so a headset running low never reads as the laptop. Its row
+in Now is its own row in Bluetooth, saying "12% · running low" at its
+side, never a second way of drawing it. Once low, a battery only goes
+deeper until it charges or rises five points past the mark, so a charge
+wavering about a mark is never said twice. The desktop or its apps kept
+waiting on the same thing, memory, the disk, the processor or niri, for a
+minute is held for the launcher to say, as something left on, from
+lag-watch's windows; a moment's wait never is, since Joel feels it
 himself, and the launcher's "lag" says what waited.
 
 What each is, in words, is the launcher's Now, opened by Super+O on its
-first row, For You, or by clicking a mark, on that mark's row: a
-row each, its mark, its name, how it stands at the right, and what more
-there is to know in the footer, grouped by how much it asks with what
-wants Joel first. Return does there what it
-does on that thing's row anywhere, and Ctrl+] goes to it in its own place. While it's open, the mark
-on its screen of the row the keys are on wears the accent, as where the
-keys are always does, straight up the line the list and the marks share,
-so the eye joins the two. Nothing grows: anything past the gap would lie
-over a window. It
-stays while the overview is open, which draws nothing of the desktop's own,
-and it shows in a screenshot or a share: niri can only black out a layer
-it's asked to keep from a capture, which would put a black patch at the
-top of every one.
+first row, For You, or by clicking a thing, on that thing's row: a row
+each, its mark, its name, how it stands at the right, and what more there
+is to know in the footer, grouped by how much it asks with what wants Joel
+first. Return does there what it does on that thing's row anywhere, and
+Ctrl+] goes to it in its own place. Nothing grows: anything past the gap
+would lie over a window. The corner stays while the overview is open,
+which draws nothing of the desktop's own, and it shows in a screenshot or
+a share: niri can only black out a layer it's asked to keep from a
+capture, which would put a black patch at the top of every one. The
+letters and the puppy stand on a window's edge, so they are gone where
+there's none, in fullscreen and the overview, and while his screen is
+shared.
 
 **The margin's cat** (`modules/margin-cat`, a machine's by importing it)
 is the one thing in the gap that says nothing. It is the empty places'
@@ -1062,13 +1106,18 @@ so a look that changes the voice changes all of it. Each of its pixels is
 a whole device pixel, one at 1.5 and at 2 in the gap of 24, where it
 stands 24 of the gap's 36 device pixels and of its 48, so it's as sharp
 at 1.5 as at 2; it still steps by cells of two, so it walks no faster
-for being finer. It keeps beside the marks rather than on
-them, since they say what's true. It takes no keys, and the pointer only
+for being finer. Its room ends before the made things standing in the
+gap's corner, since they say what's true: a seat that would reach them
+is just short of them instead, and nothing it plays with goes among them.
+It hopped across the row of marks at the top centre until that row went
+(Joel, 2026-12-14: "I am not a fan of the icons on the top of my
+screen"). It takes no keys, and the pointer only
 over its own cells: moved onto it as it sits and resting there 300 ms, it
 leans into it, eyes shut, toward the pointer's side, until 600 ms after it
 goes, and a click on it does nothing. It's gone wherever the gap can't
 hold it (fullscreen, the overview) and while a call shares the screen; a
-screenshot shows it, as it shows the marks. At rest it draws no frame.
+screenshot shows it, as it shows the corner's things. At rest it draws no
+frame.
 Once the keys rest a third of a second on another column it goes there,
 never for keys passing through, so h and l tapped along the columns leave
 it sitting. A walk is animated, moved a
@@ -1111,15 +1160,17 @@ stuff"; 2026-12-14: "licking herself, scratching, hopping around,
 chasing string, dashing around"). The dash rests one to three minutes
 before it comes again and the string three to six, so the fastest things
 it does stay rare at the edge of his eye. A move leaps and lands as its walks do, in whole cells, each
-drawing held two frames at 60 Hz, and keeps to its window's column and
-off the marks; a pounce or the yarn thinks a moment first and walks back
-after. It bats with the paw on the side it faces, and lands with its
+drawing held two frames at 60 Hz, and keeps to its window's column, off
+the corner's things and off the letters beside it; a pounce or the yarn
+thinks a moment first and walks back after. It bats with the paw on the
+side it faces, and lands with its
 front paws on the ball, drawn over it. The yarn is drawn in the cat's
 pixels and shades, a ball with wound
 lines across it and its loose end lying flat behind, never a strand
 standing up, which beside the bar's music reads as a note. It rolls out
-from behind its window's column's edge (or the marks', where they're
-nearer) and is sent back behind it, drawn only within that room, so it
+from behind its window's column's edge (or from short of what it keeps
+off, where that's nearer) and is sent back behind it, drawn only within
+that room, so it
 never appears or goes in open space; faster from further off, slowing as
 a rolling ball does, and turning a drawing for each two cells it rolls,
 or more where two would show a drawing under two frames. A key cutting
@@ -1132,6 +1183,36 @@ away, it curls up asleep
 in a pose of its own, a z above it, one frame and then none; a key wakes
 it at once, with no animation in the way. As the lock lets the screens go
 it stretches, one pose held half a second, then sits.
+
+**The letters and the puppy on duty** lie on the cat's ledge (Joel,
+2026-12-14: "I love the idea of integrating the kitty into this, maybe
+even introducing the puppy more for certain things"). Each thing that's
+for Joel and has no picture of its own is a letter, an envelope seen
+flat in shades of the text with its seal in the voice, lying on her
+ground line beside her seat in her own pixels: up to four, each whole
+with a pixel of air before the next, so the row counts at a glance, on
+her right, or on her left where only that side has the room. While
+somebody waits on his answer to one, the puppy stands for it: it comes up
+with a letter in its mouth, bows to set it down nearest her, and is up on
+its hind legs with its forepaws on that letter, the rest whole past it,
+until he answers or sends it off, when it bows and goes. The ledge has
+one motion: a thing comes up from behind the windows' edge where it lies
+and goes back down behind it, as the corner's things do, in the same
+time. Nothing slides along, fades or blinks, and the puppy never walks in
+or out (Joel, 2026-12-14: "the puppy while walking looks like shit"), so
+where the row must lie differently, as the puppy comes or goes, what
+moves goes down and comes up in its new place. They lie where she sits:
+as she leaves for another window they go down, and they come up beside
+her new seat once she has sat, the puppy leaning already, since it brings
+a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
+want to disable the animals playing"): nothing she plays with lands on a
+letter, and the puppy's visit at play waits while the puppy is on duty,
+since there is one puppy. The margin holds both back while he types, so
+nothing comes up beside his keys. On an empty workspace, where she sits on
+the screen's floor, they lie beside her there, up from below the screen's
+own edge, since what needs him needs him with nothing open. Where she's
+gone, in fullscreen, the overview or a shared screen, they're gone with
+her.
 
 What takes the keys appears on the next frame, a notice slides in from its
 corner, and a prompt's scrim fades in.
@@ -1284,29 +1365,31 @@ it. Owners go by layer:
 | Fact                                                                   | At a glance                                        | In detail, in the launcher   |
 | ---------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------- |
 | Time, date                                                             | the launcher's foot; the lock screen and greeter, when they're up | "time", a place's time |
-| Battery, power                                                         | the margin mark, only when low; the launcher's foot | "battery", "charger"; Now |
+| Battery, power                                                         | a battery in the corner, only when low; the launcher's foot | "battery", "charger"; Now |
 | Network, Bluetooth, audio devices                                      | the network in the launcher's foot, in the warning colour when something's wrong | Wi-Fi, Bluetooth and Sound |
 | Volume, brightness                                                     | an overlay while it changes; the volume in the launcher's foot | Sound                |
-| Do Not Disturb, Keep Awake, recording, sharing, mic muted, caps lock   | the margin mark, while true                        | Now; the session's rows |
-| Keyboard layer                                                         | the margin mark, while locked; nothing while a key holds it | Keyboard            |
-| Music playing                                                          | the margin mark while it plays; a notice for a moment when the track changes or a media key is pressed | Now |
-| What needs Joel now: an agent's want, a to-do he can do now, a source's to-do, a critical notice unread, sessions to reopen; a look or a landing to try only once its deadline is within the day or it blocks a session | For You's tray, the margin's one mark for it, while any needs him, saying how many do; a look or a landing to try that only waits counts in For You's row and lights nothing; an agent's want a notice once | For You (Super+O); Agents ("pi" finds them) |
-| A camera open, and by what                                            | the margin mark, while a program reads one         | "camera"; Now               |
-| In a call                                                              | the margin mark, while in one                      | Programs › Tuple; Now        |
-| Notifications waiting                                                  | nothing in the margin: they're what came lately, and a critical one is For You's | Notifications (Super+N); Now |
-| A password or one-time code copied                                     | the margin mark, until the clipboard clears it, since the launcher goes as it copies | Passwords' foot; Now |
+| Do Not Disturb, marked away, recording, sharing                        | its thing in the corner, while true: a moon, a small screen | Now; the session's rows |
+| Keep Awake, mic muted, caps lock, a power profile                      | nothing at the top of the screen; its mark in the launcher's foot, while true | Now |
+| Keyboard layer                                                         | its mark in the launcher's foot, while locked; nothing while a key holds it | Keyboard            |
+| Music playing                                                          | its mark in the launcher's foot while it plays; a notice for a moment when the track changes or a media key is pressed | Now |
+| What needs Joel now: an agent's want, a to-do he can do now, a source's to-do, a critical notice unread, sessions to reopen; a look or a landing to try only once its deadline is within the day or it blocks a session | a letter on the focused window's top edge, beside the cat, for each that needs him, up to four, and the puppy with its paws on the first while an ask is waiting on him; a look or a landing to try that only waits counts in For You's row and lights nothing; an agent's want a notice once | For You (Super+O); Agents ("pi" finds them) |
+| A camera open, and by what                                            | a camera in the corner, while a program reads one, and fifteen seconds after with its lamp out | "camera"; Now               |
+| In a call                                                              | a microphone in the corner, while in one           | Programs › Tuple; Now        |
+| Notifications waiting                                                  | nothing at the top of the screen: they're what came lately, and a critical one is For You's | Notifications (Super+N); Now |
+| A password or one-time code copied                                     | its mark in the launcher's foot, until the clipboard clears it | Passwords' foot; Now |
 | A password reused or breached                                          | nothing, and nothing guessed, until Joel presses Check Every Password, which reads every password, so never on its own | Passwords › Needing Attention, counted, shown again after the vaults in its manager's program; each entry's Health in the warning's colour, "reused in 3 other entries", "seen in 1,204 breaches" |
-| Disk space                                                             | the margin mark, only while a disk is short of room, a writer is frozen or nothing watches it; a notice once a disk is nearly full, again when the guard has made room or can't, and when it freezes a writer, each saying what to do or that nothing is needed | Now |
+| Disk space                                                             | a letter beside the cat while a disk is full or a writer is frozen; its mark in the launcher's foot while a disk is short of room or nothing watches it; a notice once a disk is nearly full, again when the guard has made room or can't, and when it freezes a writer, each saying what to do or that nothing is needed | Now |
 | Another machine gone down while it holds work                          | a critical notice from Machines once it has read unreachable for ten minutes, waiting in For You until read, replaced by one saying it's back; nothing for a machine asleep with no work, one with a battery or power unread, or when none still reads ready and this one may be cut off | Machines, where one out of reach dims and says since when |
 | RAM type, speed, maker and part                                        | nothing, since it never changes                    | Memory's Type                |
-| AI spend and its caps                                                  | the margin mark, only while a finding wants a look or nothing watches it; a notice once when one starts to; a line each morning; the launcher's foot | AI spend, a part of Agents (Super+U); Now |
-| AI tokens running out                                                  | the margin mark, only while they run out within four hours at the last hour's rate, or are out; one notice, its words following the minutes in place, rising again only as the time left steps down | Now; AI Spend, a part of Agents |
+| AI spend and its caps                                                  | a letter beside the cat, only while a finding wants a look; a notice once when one starts to; a line each morning; the launcher's foot | AI spend, a part of Agents (Super+U); Now |
+| AI tokens running out                                                  | a letter beside the cat, only while they run out within four hours at the last hour's rate, or are out; one notice, its words following the minutes in place, rising again only as the time left steps down | Now; AI Spend, a part of Agents |
 | Directory, repository, branch, git state                               | the program running the window                     | nobody                       |
 | Window titles                                                          | a terminal's unseen tabs; the launcher's windows   | the launcher's windows       |
 
-The margin mark is the one always-visible desktop element: a mark at the
-top centre for each thing that's true (Shape and Kinds), nothing at all when nothing is
-true, so the screen is calm by default. The launcher's foot is the other
+The margin is the one always-visible desktop element: a thing in the
+top right corner or a letter beside the cat for what's true (Shape and
+Kinds), nothing at all when nothing is true, so the screen is calm by
+default. The launcher's foot is the other
 glance: one line, its keys on the right, and on the left how things
 stand, always, whatever's typed, held or asked, since Joel looks there
 for the battery and the network; what the selection has to say goes at
@@ -1319,6 +1402,10 @@ while it drains; the network and the volume are their mark alone while
 all is well; the agents are what's moving. It's the time, the date, the
 battery, the network, the volume, the day's AI spend and the agents, the
 last two both AI's and so under the agents' mark, drawn once for both.
+After them, as its mark alone, comes each thing lit that the top of the
+screen leaves to the launcher, Keep Awake, caps lock, the microphone muted
+or music playing, so a mode Joel could forget is seen each time the
+launcher opens, and one the foot already says is never said twice.
 Short of room, each says its least first, the battery its charge
 alone; then each shrinks to its mark alone by collapse rank, the
 volume first, so every fact still shows it's there, and a mark never
@@ -1330,7 +1417,7 @@ keeps the room it has needed since the launcher opened, so one that
 reads shorter, the battery going from 100% to 99%, moves nothing after
 it. The volume and the date shrink first since they're not what Joel looks there for, and
 each fact's detail is a word away ("battery", Wi-Fi, Sound, Agents). Both draw from the same pieces,
-so a piece with a mark is in each. The overview draws nothing of the
+and a piece with a mark is in one or the other, never both. The overview draws nothing of the
 desktop's own: it's for finding windows (2026-10-21, at Joel's word: "having
 any widgets on Super A can be abolished, it is fucking annoying relying on
 it for anything i care about outside of cool window navigation shit.").
@@ -1989,7 +2076,7 @@ works the same way everywhere.
   window at once, and the card stays a moment with "copied" where
   Return's key was, its done mark in the success colour, then leaves. A
   password's copy closes too, so it pastes at once, and while the
-  clipboard holds it the margin wears a mark until it clears. What the
+  clipboard holds it the launcher's foot wears its mark until it clears. What the
   foot says is lowercase, as a said value is ("copied", "told reef").
   A refusal names the thing, what wasn't done, then why: "GitHub's
   password not copied · 1Password is locked", "HP Z27 not unplugged ·
@@ -2141,8 +2228,8 @@ works the same way everywhere.
   the launcher showing anything else they take the screen with the launcher
   in it, and it stays as it was, the keys on the same row. Ctrl+Print
   records the screen as it stands, the launcher included, and stops on the
-  same chord; the margin's recording mark shows the moment it's pressed,
-  and the recording begins once the mark is drawn, so every frame holds
+  same chord; the corner's small screen stands the moment it's pressed,
+  and the recording begins once it's drawn, so every frame holds
   it. A call's share shows the launcher too, since Joel shows people his
   desktop through it, though a copy in Super+V then says only its kind
   and age. Polkit's password, askpass's PIN, 1Password, the notices,
@@ -2561,7 +2648,7 @@ works the same way everywhere.
   sleeping so work left running goes on, and it keeps running with the lid
   shut, on battery as on the charger. Away from a desk, a shut lid locks the
   screen, as the sleep it holds back would have. While it holds, Keep Awake shows in Now,
-  saying it's on, and the margin's mark says so.
+  saying it's on, and the launcher's foot wears its mark.
 - **What's shown is the door to its detail.** The battery opens the power
   menu, the network opens its list, a notification count opens the history.
   Nothing keeps its detail somewhere else.
@@ -2672,7 +2759,7 @@ top beside a layer named as it is, the program stands for both, so one
 Neovim is listed.
 
 Nothing the desktop shows is reached only by pointing. Super+O opens Now,
-the margin's marks in words, and Super+N opens the notices in the
+the margin's things and letters in words, and Super+N opens the notices in the
 launcher, and closes it pressed again. While any wait on screen, it
 lists those alone, On Screen, in the order the arrival line takes them,
 the cursor on the one it shows, so j and k go through them and Return
@@ -3306,7 +3393,7 @@ anything.
 - **Options, not edits.** What a surface shows, the order, each piece's tier,
   its collapse rank, its threshold, its mark and its colour are
   `jitsusama.*` options with documented defaults. The prompt's pieces, the
-  launcher's foot, the margin mark, the editors' status lines, the boot
+  launcher's foot, the margin's pieces, the editors' status lines, the boot
   splash's lines and every chord are lists that can be reordered, extended or
   cut. A new piece is a small function in the same shape as the built-in ones.
 - **One shape for every surface's pieces.** `modules/theme/pieces.nix` gives
@@ -3488,7 +3575,7 @@ by them isn't done.
 | The compositor                            | niri                     | none           |        |        |           |         |          |
 | The wallpaper                             | Quickshell, niri         | none           |        |        |           |         |          |
 | Dictation                                 | dictation, Quickshell    | monospace      | nothing | while it listens, at the bottom centre in a meter's frame: a person speaking in the voice colour, listening, a wave of what the microphone hears, and the time, counting down the last five of Whisper's thirty seconds with the mark in the warning colour; typing, once it lasts long enough to see; then for a moment heard nothing, still writing, or, with the muted microphone, the microphone is muted | nothing | Super+D starts and stops it | nothing; it's never in the margin, and never a notice while the shell watches |
-| The launcher's glance and the margin mark | Quickshell               | both           | the status line after its mark: the time, the date, the battery with its time and watts, the network, the volume, the day's AI spend, pi, each after its mark | the battery running low, offline, a network wanting a sign-in, muted | step 2's doors | step 2 | volume, network, battery, date; the time stays |
+| The launcher's glance and the margin      | Quickshell               | both           | the status line after its mark: the time, the date, the battery with its time and watts, the network, the volume, the day's AI spend, pi, each after its mark | the battery running low, offline, a network wanting a sign-in, muted | step 2's doors | step 2 | volume, network, battery, date; the time stays |
 | The launcher and palette                  | Quickshell               | monospace      | what's typed; the selected row: its mark, its name, its kind or its chord; Return's verb at the foot's right | the foot's note: "sl is enough", the chord that opens a thing next time, where an answer came from | a thing's verbs, a collection's members and an answer's parts, a step in by Return | the accent frame, a command line over a list split by a hairline, centred on the screen | past eight rows the list scrolls, keeping the height it opened at; a note takes the glance's place in the foot |
 | Notifications                             | Quickshell               | both           |        |        |           |         |          |
 | Menus and overlays                        | Quickshell               | both           |        |        |           |         |          |
@@ -3497,11 +3584,11 @@ by them isn't done.
 | The browser                               | chrome                   | proportional   |        |        |           |         |          |
 | Images and drawings                       | swayimg, gimp, inkscape, Quickshell | proportional | nothing | nothing | nothing | the launcher's rows, in Capture after what it captures: edit the newest screenshot in GIMP; look through the screenshots in swayimg's gallery; Programs › swayimg leading with that gallery while there are screenshots, else its Recent's newest folder's, then a gallery of each folder its Recent's pictures are in, newest first, each saying how many pictures and where and opening on Recent's newest there, each found from the top by its name, and its drawer saying when the newest screenshot was taken and how many there are; in swayimg, e edits, y copies, Delete trashes, ZZ closes; in Programs › Inkscape, New Drawing, New Drawing From the Copied Picture while an SVG or a picture is copied, and Recent, its drawings lately, each saying when and its drawer its size | swayimg's name and place go two seconds after each picture opens |
 | Documents                                 | zathura                  | proportional   | nothing | nothing | nothing | zathura's own keys | its bar and command line show only while they're asked for |
-| Music                                     | spotify, Quickshell      | both           | nothing | a note in the margin while any player plays; for a moment, the track as a notice | What's on: the track, artist, album and player; pause, next, previous, the player's window, and pausing a second player | Play or pause the music, Play the next track, Play the previous track, on the media keys | the mark carries no words; a title wraps to two lines, then gives way |
-| Pairing                                   | tuple, Quickshell, niri  | both           | nothing | a phone in the margin while in a call, and wanting Joel while one rings; for a moment, who joined or left, and that he's the only one left; a ring, and a missed call kept; a camera stop Tuple refused, kept, or a picker that didn't open | What's on: how long, and who with or who's sharing; leave, share the screen, mute him in Tuple, show or stop his camera, copy the room's link; while ringing, show the call | the launcher's rows: show a ringing call, first at home; open the room and copy its link; join a copied call's link, first at home once copied; leave, share, mute, show or stop his camera; Tuple's Recent in Programs › Tuple, the last nine calls ended or missed, newest first, each by who, how long or missed, and when, a missed one's mark in the alert, its drawer saying each thing once (who rang whom where tuple-call saw it, with for two or more, then their addresses), Return going in and Call Them Again first inside; a tuple: link from the browser joins its room | the mark carries no words; What's on says how long and who with |
-| AI spend                                  | spend-watch, Quickshell  | both           | the launcher's foot: today's spend against usual ("$214 today · usual") | the margin's mark while a finding wants a look: a cap near, over or refused, an override ending, a cap lowered or lapsed, a credential nobody knew spending, a source signed out, or the watch stopped or on hold; a notice once for each, at most three a week beside a cap's, and one line each morning | What's on: how it stands, the day's likely end, the week, and how the figures were got; go to the session, ask for more, sign in, it's expected, read the week's report, show where it went | the launcher's rows: "spend", "cap" and a report by its words ("spend last week by quest"), Return copying it as markdown and Ctrl+] going into its rows; Super+U opens the collection: what wants a look first, then today, each cap longer than a day and earlier, a day's cap behind today and the next seven days behind the week's cap, each a figure of a few words with the rest in the footer and its parts a step in (a period's cuts and their rows, a cap's changes and its sign-in), then what was found | the row gives way before the network; the mark carries no words; while sharing, every amount gives way and the words stay; a source that can't be read says nothing for its first fifteen minutes, as a machine waking finds its network, and no more than a note unless only a sign-in fixes it; a history a newer watch keeps, as when an older system boots again, is left as it is, the watch on hold and saying so until that one runs; a cap's allowance that changes for one reading and comes back says nothing, a change being told once it has stood ten minutes unless the cap warns or refuses at it, and a fall stops asking once the cap is back |
-| The home network                          | eero, Quickshell         | both           | nothing | a notice once for each change while the daemon watches: the internet out and back, a node offline and back online, critical while out; a device new to the home network; a firmware update waiting and the nodes updated; an event eero lists that nothing else says; the access point in the margin, warning, and a line in Now while something ails (the internet down since when, a node offline) | Network › Home Network, its row's drawer saying how the home network stands ("via eero · network", a lead such as "Connected to the internet, last tested at 370 Mb/s down, with 3 nodes online and 15 devices on now.", then the internet's state, provider, speeds, test day, outages and nodes); inside, the internet as its head (how it stands, its internet provider, the last speed test and when, its side "connected · tested 370 Mb/s down", conferencing and gaming, outages, the nodes by state, the devices eero counts), its drawer served ready by the eero daemon ("via eero · internet"; the last speed test, its round trip, the nodes, outages, the public address and the newest thing that happened), its step in listing the rest (firmware and the day's traffic, this machine's looks at it sparked over the hour, each outage of 30 days, every speed test, its addressing, its settings and what happened to it), each node after the one its backhaul hangs from, its drawer served ready by the eero daemon (when it was last heard from, its backhaul, radios and ports, how busy each radio was over the hour, the devices on it and off it now, who joined and left it), heading a group of its own a beat from the one above, with its devices a step in under it, strongest first, each called by its name, nickname or hostname, this machine by its own hostname where eero knows none, else by its maker ("Intel device"), never by the maker eero shows as a name, each drawer served ready by the eero daemon (how well it's heard and its rates, sparked over the hour, what it is, what had to be sent again, its addresses, where it moved over the day and what happened to it), then the profiles, each drawer served ready by the eero daemon (what it blocks and allows, its schedules, its day's traffic sparked by the hour, each device in it and the node it's on); each a thing whose plate holds a glance, at most six of the figures eero's contract places there, and whose step in lists every one as rows Return copies, sparked where a history is kept | Run a Speed Test (:speedtest, Return twice) and Optimize for Conferencing and Gaming (:set sqm), rows inside the internet the eero daemon serves and does itself, saying eero's refusal in the foot where it refuses; the speed test's row says "testing" from Return until eero has its figures, at most 5 minutes; every node, device and profile found by its name, a device by its hardware address, hostname or address too | a row's note gives way at a whole word from its end; a plate lays its facts beside their names while all fit, else each under its name; a figure eero didn't give is left out, never guessed |
-| The work network                          | warp, Quickshell         | both           | nothing | the tunnel in the margin, warning, and a line in Now while it ails (down since when, degraded, connecting for over 30 s, WARP's service not answering, slow once 50 ms or more waits through it for a minute, until under 30 ms for half of one: "slow · 120 ms waiting"), gone within seconds of healing; a disconnect Joel chose says nothing | Network › Work Network, after the Home Network, its row saying "slow · 120 ms waiting" while slow, its drawer saying how work stands ("via WARP · tunnel", a lead such as "Connected to work for 3 h; a round trip takes 38 ms." or "Connected to work, slow for 4 min, with 120 ms waiting.", its figures, and warp-cli's own tunnel mode, organisation and reason in its nerdy bits, 2026-11-12); inside, how WARP's link stands, its health and round trips, Through: WARP last | Disconnect WARP and Connect WARP (:disconnect, :connect); found by work, warp, vpn and tunnel | a switch the organisation holds is left as it is, saying who holds it |
+| Music                                     | spotify, Quickshell      | both           | nothing | a note in the launcher's foot while any player plays; for a moment, the track as a notice | What's on: the track, artist, album and player; pause, next, previous, the player's window, and pausing a second player | Play or pause the music, Play the next track, Play the previous track, on the media keys | the mark carries no words; a title wraps to two lines, then gives way |
+| Pairing                                   | tuple, Quickshell, niri  | both           | nothing | a microphone in the corner while in a call, and wanting Joel while one rings; for a moment, who joined or left, and that he's the only one left; a ring, and a missed call kept; a camera stop Tuple refused, kept, or a picker that didn't open | What's on: how long, and who with or who's sharing; leave, share the screen, mute him in Tuple, show or stop his camera, copy the room's link; while ringing, show the call | the launcher's rows: show a ringing call, first at home; open the room and copy its link; join a copied call's link, first at home once copied; leave, share, mute, show or stop his camera; Tuple's Recent in Programs › Tuple, the last nine calls ended or missed, newest first, each by who, how long or missed, and when, a missed one's mark in the alert, its drawer saying each thing once (who rang whom where tuple-call saw it, with for two or more, then their addresses), Return going in and Call Them Again first inside; a tuple: link from the browser joins its room | the mark carries no words; What's on says how long and who with |
+| AI spend                                  | spend-watch, Quickshell  | both           | the launcher's foot: today's spend against usual ("$214 today · usual") | a letter beside the cat while a finding wants a look: a cap near, over or refused, an override ending, a cap lowered or lapsed, a credential nobody knew spending, a source signed out, or the watch stopped or on hold; a notice once for each, at most three a week beside a cap's, and one line each morning | What's on: how it stands, the day's likely end, the week, and how the figures were got; go to the session, ask for more, sign in, it's expected, read the week's report, show where it went | the launcher's rows: "spend", "cap" and a report by its words ("spend last week by quest"), Return copying it as markdown and Ctrl+] going into its rows; Super+U opens the collection: what wants a look first, then today, each cap longer than a day and earlier, a day's cap behind today and the next seven days behind the week's cap, each a figure of a few words with the rest in the footer and its parts a step in (a period's cuts and their rows, a cap's changes and its sign-in), then what was found | the row gives way before the network; the mark carries no words; while sharing, every amount gives way and the words stay; a source that can't be read says nothing for its first fifteen minutes, as a machine waking finds its network, and no more than a note unless only a sign-in fixes it; a history a newer watch keeps, as when an older system boots again, is left as it is, the watch on hold and saying so until that one runs; a cap's allowance that changes for one reading and comes back says nothing, a change being told once it has stood ten minutes unless the cap warns or refuses at it, and a fall stops asking once the cap is back |
+| The home network                          | eero, Quickshell         | both           | nothing | a notice once for each change while the daemon watches: the internet out and back, a node offline and back online, critical while out; a device new to the home network; a firmware update waiting and the nodes updated; an event eero lists that nothing else says; the access point in the launcher's foot and a line in Now while something ails (the internet down since when, a node offline) | Network › Home Network, its row's drawer saying how the home network stands ("via eero · network", a lead such as "Connected to the internet, last tested at 370 Mb/s down, with 3 nodes online and 15 devices on now.", then the internet's state, provider, speeds, test day, outages and nodes); inside, the internet as its head (how it stands, its internet provider, the last speed test and when, its side "connected · tested 370 Mb/s down", conferencing and gaming, outages, the nodes by state, the devices eero counts), its drawer served ready by the eero daemon ("via eero · internet"; the last speed test, its round trip, the nodes, outages, the public address and the newest thing that happened), its step in listing the rest (firmware and the day's traffic, this machine's looks at it sparked over the hour, each outage of 30 days, every speed test, its addressing, its settings and what happened to it), each node after the one its backhaul hangs from, its drawer served ready by the eero daemon (when it was last heard from, its backhaul, radios and ports, how busy each radio was over the hour, the devices on it and off it now, who joined and left it), heading a group of its own a beat from the one above, with its devices a step in under it, strongest first, each called by its name, nickname or hostname, this machine by its own hostname where eero knows none, else by its maker ("Intel device"), never by the maker eero shows as a name, each drawer served ready by the eero daemon (how well it's heard and its rates, sparked over the hour, what it is, what had to be sent again, its addresses, where it moved over the day and what happened to it), then the profiles, each drawer served ready by the eero daemon (what it blocks and allows, its schedules, its day's traffic sparked by the hour, each device in it and the node it's on); each a thing whose plate holds a glance, at most six of the figures eero's contract places there, and whose step in lists every one as rows Return copies, sparked where a history is kept | Run a Speed Test (:speedtest, Return twice) and Optimize for Conferencing and Gaming (:set sqm), rows inside the internet the eero daemon serves and does itself, saying eero's refusal in the foot where it refuses; the speed test's row says "testing" from Return until eero has its figures, at most 5 minutes; every node, device and profile found by its name, a device by its hardware address, hostname or address too | a row's note gives way at a whole word from its end; a plate lays its facts beside their names while all fit, else each under its name; a figure eero didn't give is left out, never guessed |
+| The work network                          | warp, Quickshell         | both           | nothing | the tunnel in the launcher's foot and a line in Now while it ails (down since when, degraded, connecting for over 30 s, WARP's service not answering, slow once 50 ms or more waits through it for a minute, until under 30 ms for half of one: "slow · 120 ms waiting"), gone within seconds of healing; a disconnect Joel chose says nothing | Network › Work Network, after the Home Network, its row saying "slow · 120 ms waiting" while slow, its drawer saying how work stands ("via WARP · tunnel", a lead such as "Connected to work for 3 h; a round trip takes 38 ms." or "Connected to work, slow for 4 min, with 120 ms waiting.", its figures, and warp-cli's own tunnel mode, organisation and reason in its nerdy bits, 2026-11-12); inside, how WARP's link stands, its health and round trips, Through: WARP last | Disconnect WARP and Connect WARP (:disconnect, :connect); found by work, warp, vpn and tunnel | a switch the organisation holds is left as it is, saying who holds it |
 | VMs                                       | libvirt, Quickshell      | both           | nothing | nothing | Programs › VMs, listed only while a VM exists on the session's connection or the system's: each machine by name, "system" after one on the system's, its state at the right in the launcher's words, never libvirt's (running, waiting, paused, powering off, off, crashed, asleep, unknown), the program's row counting them by state; its mark a cube's outline, never a screen's monitor; its plate, its eyebrow where then what, "on this machine · VM" or "on the system · VM", every figure dominfo gives (processor time and memory in use while it runs, processors, most memory, whether it starts with the machine, is kept when off, a saved state only where it has one, its security model and label only where it has one, never its DOI, messages, then ID and UUID), each size in decimal units from its bytes ("4.29 GB"), each a row a step in that Return copies, and in its words each figure dominfo left out, named with why ("Known only while it runs: Processor Time, Memory in Use and ID.") | by its state, Open the Console (:open, in virt-manager), Start It (:boot), Resume It (:resume, u pausing it again), Power It Off (:off, Return twice) and Force It Off (:forceoff, d, asking once); one on the system's says it asks for his password and is done only by his own Return | a figure dominfo leaves out is named as left out, never guessed; a state reads … until the launcher's opening has read it |
 | Chat, passwords, calls                    | their own settings       | proportional   |        |        |           |         |          |
 | The terminal                              | kitty                    | monospace      |        |        |           |         |          |
@@ -3535,6 +3622,49 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **The row of marks goes: things stand in the corner, post lies beside
+  the cat, and the rest is the launcher's** (2026-12-14, at Joel's word:
+  "I am not a fan of the icons on the top of my screen"; "i want a simple
+  screen"; "i like minimalism, i don't like squinting to make thiyngs
+  out. i need to have some indication that something needs me and the
+  importance of that something"; "perhaps more needs to just be in the
+  launcher and i just need better indication when somethiyng needs my
+  attention"; "i really don't like large popups with notices taking up my
+  screen so much, they are really distracting, especially ones that
+  linger for a long time, or others that blink and go away"). The row at
+  the top centre could hold a mark for each of some two dozen facts,
+  each twelve pixels of line drawing, and every one asked him to recall
+  what it stood for. Of the pages put to him that night, words in the
+  gap went first ("i
+  don't like the words they feel off, it does not spark joy at all"; "i
+  prefer iconography way more, and having it not feel cheap and shitty";
+  "It HAS to at least look more refined than what I have"), and so did
+  anything that walked the puppy in ("the puppy while walking looks like
+  shit") or stilled the animals ("i don't want to disable the animals
+  playing"). What he took, "i actually like that quite a bit more than
+  what i have now", is his own idea of the animals carrying it ("I love
+  the idea of integrating the kitty into this, maybe even introducing the
+  puppy more for certain things"): the state he's in stands in the corner
+  as the thing itself, a camera, a microphone, a screen, a moon, a
+  battery; what's for him lies as a letter beside the cat, one for each;
+  and the puppy stands with its paws on the first while an ask is waiting
+  on him, until he answers or sends it off. One rule sorts every fact
+  (`Marks.stands`): a thing where its picture is the whole message, a
+  letter where it wants him and needs words, and otherwise the
+  launcher's, whose foot wears its mark. So Keep Awake, caps lock, the
+  microphone muted, a locked layer, music, a power profile, a password
+  copied, a timer running and lag leave the top of the screen, and the
+  accent that pointed at a mark from Now goes with the row. Nothing comes
+  while he types. The things are the animals' size, 24 device pixels at
+  both scales, so the laptop's are about the old marks' height: if they
+  are still a squint, everything on the ledge grows together, the cat
+  included. Not settled here, and so not drawn: the cards are still
+  shown, and go in a change of their own; what each kind of thing sounds
+  like, whether some asks go ahead without him, what sending one off
+  means and where he answers are settled with what reaches him; and Now
+  as Super+O opens it is as it was ("I'm not yet convinced about
+  super+o… I think super+o needs a lot more thinking and refinement").
+
 - **The margin's cat runs after the keys, and plays more and further**
   (2026-12-14, at Joel's word: "i want her to also be more active.
   generally at list licking herself, scratching, hopping around, chasing
@@ -3554,6 +3684,30 @@ What each studio round settled, newest first, with the reason.
   every window's resizing, so "not so confined" is met by the length of
   its own top, a dash of twenty lengths and a wander of 96 cells where
   it had 40.
+
+- **Letters lie whole beside the cat, and the puppy comes up where it
+  stands** (2026-12-14, at Joel's word on the page he picked from: "i
+  actually like that quite a bit more than what i have now", and before
+  it: "the puppy while walking looks like shit", "i don't want to disable
+  the animals playing"). The letters were first drawn overlapped, which
+  two readers of the page took for one envelope and slivers, so each lies
+  whole, 19 of her pixels from the last, the first 14 past her middle. The
+  page stood the letter after the puppy 30 pixels past the first, where
+  the puppy's tail touches its outline; it lies 32 past, with the pixel of
+  air the letters keep between themselves. Bowing with its forepaws where
+  they lean hid the letter's flap and seal under its head, so the letter
+  read as a blank card: on all fours it stands ten pixels further back,
+  its nose at the letter's edge, and steps up onto it to lean. Everything
+  on the ledge comes up from behind the windows' edge and goes back down
+  behind it, the one motion the corner's things have, rather than sliding
+  along to make room or fading: a row that slid would be motion at the
+  edge of his eye each time something came, and the puppy would walk. The
+  carrying is played once for each time somebody waits, not each time the
+  row comes up beside a new seat, since he changes windows all day. The
+  row lies at her seat, not where she's drawn, so her plays leave it
+  lying, and her room for play ends short of it. Up to four letters are
+  drawn whatever the count: past four a row isn't counted at a glance, and
+  more is the launcher's to say.
 
 - **The margin's animals are pixel art 24 pixels square, in shades of the
   voice** (2026-12-14, at Joel's word: "i want to have my kitty cat in
