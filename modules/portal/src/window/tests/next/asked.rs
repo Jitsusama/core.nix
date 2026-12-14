@@ -107,6 +107,56 @@ fn an_ask_cut_to_fill_the_row_to_its_last_square_still_names_the_key() {
     assert_eq!(said, row, "a row filled to its last square");
 }
 
+/// The note outlives the row: `:messages` keeps its first 240
+/// squares and the journal its first 512 letters, each cutting
+/// what is past that, so an ask longer than either lost the key
+/// that types from both, and the journal could no longer tell
+/// whether the key had been named to him. An ask is kept short
+/// enough that the key follows it in each, whatever its length
+/// in squares or in letters.
+#[test]
+fn an_ask_longer_than_a_note_is_kept_still_names_the_key_where_it_is_kept() {
+    let key = " \u{b7} i types to the cell";
+    let sentences = "Shall I land it or hold it for your read? ".repeat(16);
+    let marked = format!("Shall I land it? e{}", "\u{301}".repeat(600));
+    let word = "a-branch-whose-name-goes-on-".repeat(24);
+    for (which, asks) in [sentences, marked, word].into_iter().enumerate() {
+        let test = format!("asked-long-{which}");
+        let (heard, journal, folder) = journal::tests::listening(&test);
+        let mut opened = opened_in(ONCE, (74, 15));
+        opened.window.journal = journal;
+        comes_to_ask(&mut opened, &asks);
+        opened.window.draw().expect("it draws");
+        let kept: Vec<String> = opened.window.recorded.told.words(None).collect();
+        let listed = kept.iter().any(|said| said.ends_with(key));
+        assert!(listed, "`:messages` lost the key: {kept:?}");
+        let entries = std::iter::from_fn(|| journal::tests::next(&heard));
+        let said: Vec<String> = entries
+            .flat_map(|entry| entry.lines().map(str::to_owned).collect::<Vec<_>>())
+            .filter(|line| line.starts_with("PORTAL_SAID="))
+            .collect();
+        let journalled = said.iter().any(|said| said.ends_with(key));
+        assert!(journalled, "the journal lost the key: {said:?}");
+        journal::tests::gone(&folder);
+    }
+}
+
+/// A window with no room for the key beside an ask cut the ask as
+/// a name is cut, so one that opened on a word longer than the
+/// row said that word's start as though it were the whole ask. It
+/// is cut there as it is in a wider window: the word shortened,
+/// and marked as going on.
+#[test]
+fn a_window_too_narrow_for_the_key_cuts_an_ask_as_a_wider_one_does() {
+    let word = "a-branch-whose-name-goes-on-for-far-longer-than-any-row-has-room-for";
+    let asks = format!("{word} is ready, shall I land it?");
+    let row = "a-branch-whose\u{2026}w-has-room-for\u{2026}";
+    let said = under(&come_to_one_that_asks(30, &asks));
+    assert_eq!(said, row, "an ask that opens on a long word, in 30 columns");
+    let said = under(&come_to_one_that_asks(30, &format!(" {asks}")));
+    assert_eq!(said, row, "the same after a blank");
+}
+
 /// What the row under the line says once the terminal is made
 /// `columns` wide.
 fn at_width(opened: &mut Opened, columns: u16) -> String {
@@ -124,15 +174,20 @@ fn asked_at_length(columns: u16) -> String {
 /// A window of `columns` that has just come to a cell that `asks`.
 fn come_to_one_that_asks(columns: u16, asks: &str) -> Opened {
     let mut opened = opened_in(ONCE, (columns, 15));
+    comes_to_ask(&mut opened, asks);
+    opened
+}
+
+/// Brings a window just opened to a cell that `asks`.
+fn comes_to_ask(opened: &mut Opened, asks: &str) {
     opened.until("ready");
     opened.gives();
     let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
     lanes["asks"] = json!(asks);
-    node_says(&mut opened, &[lanes]);
+    node_says(opened, &[lanes]);
     opened.waits(&[]);
     let at = Instant::now() + Duration::from_secs(60);
     opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
     opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
     opened.until("at NEARBY");
-    opened
 }
