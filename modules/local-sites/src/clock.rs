@@ -7,7 +7,8 @@
 //! it here, in words, before it serves anything; after that the clock
 //! makes nothing that could fail, and setting or stopping a timer is a
 //! lock taken and let go, so nothing here can end the thread that follows
-//! a daemon.
+//! a daemon. A timer stopped while it rings stays stopped, and one set
+//! anew while it rings stands, whatever that ring then asks.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -25,8 +26,15 @@ struct Timer {
     rings: Rings,
 }
 
-/// Every timer set, by the number of whoever set it.
-type Timers = BTreeMap<u64, Timer>;
+/// Every timer set, by the number of whoever set it, and which one rings.
+#[derive(Default)]
+struct Timers {
+    set: BTreeMap<u64, Timer>,
+    /// The number of the timer that rings now, which is out of those set
+    /// and rung with this lock let go: none once it is stopped or set
+    /// anew meanwhile, so that what its ring asks is dropped.
+    ringing: Option<u64>,
+}
 
 /// The clock: its timers, and the word that one was set.
 #[derive(Default)]
@@ -57,7 +65,8 @@ impl Clock {
     }
 
     /// Sets the timer `number` to ring `rings` once `wait` has passed, in
-    /// place of whatever it was set to.
+    /// place of whatever it was set to. Set while it rings, it stands as
+    /// set here, whatever that ring asks.
     pub fn set(
         &self,
         number: u64,
@@ -68,15 +77,22 @@ impl Clock {
             due: after(wait),
             rings: Box::new(rings),
         };
-        self.timers().insert(number, timer);
+        let mut timers = self.timers();
+        timers.set.insert(number, timer);
+        timers.ringing.take_if(|ringing| *ringing == number);
+        drop(timers);
         self.set.notify_one();
     }
 
-    /// Stops the timer `number`, which then rings nothing. The clock isn't
-    /// woken for it: where it was waiting on this timer it wakes once at
-    /// the time it was due, finds nothing to ring and waits for the next.
+    /// Stops the timer `number`, which then rings nothing: a ring it is
+    /// in the middle of ends, and is not rung again whatever it asks. The
+    /// clock isn't woken for it: where it was waiting on this timer it
+    /// wakes once at the time it was due, finds nothing to ring and waits
+    /// for the next.
     pub fn stop(&self, number: u64) {
-        self.timers().remove(&number);
+        let mut timers = self.timers();
+        timers.set.remove(&number);
+        timers.ringing.take_if(|ringing| *ringing == number);
     }
 
     fn timers(&self) -> MutexGuard<'_, Timers> {
@@ -90,6 +106,7 @@ impl Clock {
         loop {
             let now = Instant::now();
             let soonest = timers
+                .set
                 .iter()
                 .min_by_key(|(_, timer)| timer.due)
                 .map(|(number, timer)| (*number, timer.due));
@@ -106,7 +123,8 @@ impl Clock {
                     timers
                 }
                 Some((number, _)) => {
-                    let rung = timers.remove(&number);
+                    let rung = timers.set.remove(&number);
+                    timers.ringing = Some(number);
                     // Rung with the timers let go: what it rings takes its
                     // watch's lock, which a follower may hold as it sets one.
                     drop(timers);
@@ -116,10 +134,13 @@ impl Clock {
                         Some(timer)
                     });
                     let mut timers = self.timers();
-                    // One set under this number while it rang stands, since
-                    // its follower has moved on from what this one timed.
-                    if let Some(timer) = again {
-                        timers.entry(number).or_insert(timer);
+                    // A stop or a set under this number while it rang took
+                    // the mark, and stands: its follower has moved on from
+                    // what this one timed, so what the ring asks is dropped.
+                    if timers.ringing.take() == Some(number)
+                        && let Some(timer) = again
+                    {
+                        timers.set.insert(number, timer);
                     }
                     timers
                 }
