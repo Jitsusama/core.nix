@@ -9,12 +9,14 @@
 //! line. The count is of holdings: a session the node forgot that is
 //! back is held anew and counted again. A line held back is said
 //! once it may be where its session's presence stands and fails that
-//! way still, the one held back longest first, whatever ids sort
-//! before its session's; of a session that left first the count is
-//! all the log holds.
+//! way still, the one held back longest first and of two held back
+//! at once the one whose session's id sorts first, whatever ids sort
+//! before its session's and whatever order a store reads them in; of
+//! a session that left first the count is all the log holds.
+
+use std::ops::Range;
 
 use super::*;
-use std::ops::Range;
 
 /// A second, which the pace's ten minutes are held to.
 const SECOND: Duration = Duration::from_secs(1);
@@ -67,6 +69,55 @@ async fn held_and_left(dir: &Path, store: &Memory, mission: &Value) -> Shared<Me
     leaves(store, "wren");
     assert_eq!(judged(&skiff), [""; 0], "it leaves, which says nothing");
     skiff
+}
+
+/// Readings laid by hand and what a node's log is told over them:
+/// presences in the order they were laid, where the cases' store
+/// reads them by their sessions' ids. The store a node runs on reads
+/// presence files in the order of their names, `gull-2.json` before
+/// `gull.json`, so no order of ids is one the telling may lean on.
+#[derive(Default)]
+struct Laid {
+    /// Each presence, in the order it was laid.
+    presences: Vec<store::Presence>,
+    /// How many of them the last judgement read: each laid since is
+    /// made anew by the next, and none here is written again.
+    read: usize,
+    /// What the log was told, kept as a node keeps it.
+    told: missions::Told,
+}
+
+impl Laid {
+    /// Lays the presence of skiff's living session `id`, saying
+    /// `mission`, after each laid before it.
+    fn stands(&mut self, id: &str, mission: &Value) {
+        self.presences.push(store::Presence {
+            session: id.to_owned(),
+            body: Arc::new(says(id, mission)),
+            elsewhere: None,
+            lives: true,
+            unreachable_since: None,
+        });
+    }
+
+    /// Has the telling look at a whole reading of them as a node's
+    /// judgement hands it one, with what that judgement makes of each
+    /// presence, and answers each line of a mission that is not kept
+    /// that the log was told by it.
+    fn judged(&mut self) -> Vec<String> {
+        let before = crate::lines::said_holding(UNKEPT).len();
+        let reading = store::Reading::new(self.presences.clone());
+        let made: Vec<_> = (reading.presences.iter().enumerate())
+            .map(|(at, presence)| {
+                let session = mesh::session(presence, "skiff");
+                let kept = KeptSession::of(presence, None, (None, None), session);
+                (Arc::new(kept), at >= self.read)
+            })
+            .collect();
+        self.read = made.len();
+        self.told.looks(&reading, &made);
+        told_since(before)
+    }
 }
 
 // Two floods of 1,024 sessions take turns standing, two minutes
@@ -350,4 +401,34 @@ async fn one_held_back_that_was_forgotten_and_is_back_is_held_anew_and_counted_a
          it is held anew, and counted in a second line"
     );
     assert_eq!(judged(&skiff), [""; 0], "and nothing more");
+}
+
+// Of two whys held back at one instant the one whose session's id
+// sorts first is said first, in whatever order their presences were
+// read. Two sessions are laid as the store a node runs on reads
+// their files, `gull-2.json` before `gull.json`, and held back at
+// one judgement: ten minutes on gull's why is said before gull-2's.
+#[tokio::test]
+async fn of_two_whys_held_back_at_once_the_one_whose_sessions_id_sorts_first_is_said_first() {
+    tokio::time::pause();
+    let mut laid = Laid::default();
+    for n in 0..512 {
+        laid.stands(&flood(n), &two_keys());
+    }
+    laid.stands("gull-2", &two_keys());
+    laid.stands("gull", &by_a_person());
+    let mut told = whys(0..512);
+    told.push(held_back(2));
+    assert_eq!(
+        laid.judged(),
+        told,
+        "512 are told of, and the two read last are held back at once"
+    );
+    assert_eq!(laid.judged(), [""; 0], "and nothing more as they stand");
+    tokio::time::advance(TEN_MINUTES).await;
+    assert_eq!(
+        laid.judged(),
+        [line_of("gull", BY), line_of("gull-2", ENDS)],
+        "ten minutes on the one whose id sorts first is said first, though it was read last"
+    );
 }

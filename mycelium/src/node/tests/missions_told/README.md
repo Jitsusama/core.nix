@@ -17,7 +17,9 @@ a module of it, with its helpers.
   the count said once in ten minutes and at times after a why it
   counts; a session the node forgot that is back is held anew and
   counted again. A line held back is said once it may be where its
-  session stands still, the one held back longest first.
+  session stands still, the one held back longest first and of two
+  held back at once the one whose id sorts first, over readings laid
+  by hand in another order than by id.
 - `short.rs`: a reading that came up short. It lets no session go,
   however long ago its line was said or readings have lacked it, and
   a full table has no place again while readings come up short.
