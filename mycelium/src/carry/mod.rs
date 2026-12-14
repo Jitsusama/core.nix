@@ -3160,6 +3160,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod failed_here;
     mod framed;
     mod handed;
     mod node_stopped;
