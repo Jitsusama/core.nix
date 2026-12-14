@@ -54,6 +54,7 @@ use terminal_kit::{Exit, Failure, Help};
 use agents::acts;
 use agents::arrangement::{Arrangement, Still};
 use agents::asker;
+use agents::asks;
 use agents::cells;
 use agents::clock;
 use agents::feedback::{self, Landings};
@@ -694,7 +695,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (landings.clone(), wants.clone()),
         kept,
     );
-    let shared = Shared::new(DOMAIN, own);
+    let (shared, asks) = asks::shared(DOMAIN, own, &args.kept, &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
     let keeping = Keeping::read(&args.kept.with_file_name(starts::FILE), clock::now_ms());
@@ -706,7 +707,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (Arc::clone(&starts_told), starts_said),
     );
     openings_for_the_shell(&shared, to.clone());
-    let mut mycelium = watching::follow(&shared, to.clone());
+    let mut mycelium = watching::follow(&shared, to.clone(), asks);
     listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
         follow_node(&node, &to);

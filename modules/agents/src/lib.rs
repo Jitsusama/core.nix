@@ -67,6 +67,8 @@
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
+//! - `cells_search`: what's typed in Cells, the cells it finds out.
+//! - `asks`: the places' own asks: a star, a going to, a search.
 //! - `contract`: the seam with the shell, as the cases hold it.
 
 pub mod acts;
@@ -74,11 +76,13 @@ pub mod address;
 pub mod answered;
 pub mod arrangement;
 pub mod asker;
+pub mod asks;
 pub mod carried;
 pub mod carries;
 pub mod cell_row;
 pub mod cells;
 pub mod cells_place;
+pub mod cells_search;
 pub mod clock;
 pub mod closed;
 #[cfg(test)]

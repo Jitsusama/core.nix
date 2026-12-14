@@ -21,11 +21,12 @@ use std::time::{Duration, Instant};
 use daemon_serve::serve::{Shared, Wanted};
 use serde_json::json;
 
-use crate::clock;
+use crate::asks::Asks;
 use crate::inputs::Inputs;
 use crate::ready::{MAKERS, Makers, Ready, Watched};
 use crate::realm::Realm;
 use crate::sources::Heard;
+use crate::{cells_search, clock, portals};
 
 /// How long a watch beginning waits for what it names to be made. The
 /// loop makes a place in a few milliseconds; past this the watch is
@@ -224,10 +225,12 @@ impl Watching {
 }
 
 /// The mycelium's places as the daemon's loop holds them: what the
-/// watches name of them, and each as last told.
+/// watches name of them, each as last told, and what their own asks
+/// keep.
 pub struct Places {
     watching: Arc<Watching>,
     ready: Ready,
+    asks: Arc<Asks>,
 }
 
 impl Places {
@@ -238,18 +241,36 @@ impl Places {
 
     /// Makes what is watched of the places from `inputs` and tells
     /// `shared`'s watches what moved, letting go what nothing watches
-    /// now. The loop's, at each making of the rows.
+    /// now. The loop's, at each making of the rows. A search asked of a
+    /// place is answered here too, from the same realm, and a portal
+    /// turned to a cell is kept as his being with it.
     pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) {
         // Whatever moved is made here.
         self.watching.moved();
+        self.asks.moved();
+        let now = clock::now_ms();
+        let ms = i64::try_from(now).unwrap_or(i64::MAX);
+        let shown = portals::open(&inputs.portals_open, &inputs.processes);
+        self.asks.shows(
+            shown
+                .into_iter()
+                .map(|portal| portal.cell)
+                .filter(|cell| !cell.is_empty())
+                .collect(),
+            ms,
+        );
+        let searched = self.asks.searched();
         let holds = |kind: &str, place: &str| shared.watches(kind, place);
         let keys = shared.keys_watched();
         let watched = self.watching.watched_by(holds, &keys, Instant::now());
-        if !(watched.is_empty() && self.ready.is_empty()) {
-            let now = clock::now_ms();
-            let ms = i64::try_from(now).unwrap_or(i64::MAX);
+        if !(watched.is_empty() && self.ready.is_empty() && searched.is_empty()) {
+            let desk = self.asks.desk();
             let moved = inputs.knowing(now, |known| {
-                self.ready.take(&Realm::of(inputs, known, ms), &watched)
+                let realm = Realm::of(inputs, known, ms).at(&desk);
+                for (number, said) in searched {
+                    self.asks.found(number, cells_search::answer(&realm, &said));
+                }
+                self.ready.take(&realm, &watched)
             });
             if !moved.is_empty() {
                 shared.mend(moved.changed, &moved.gone, json!({}));
@@ -264,7 +285,8 @@ impl Places {
     /// keeping moved: the loop's where nothing the rows read did, since
     /// a place's rows are owed, or let go, all the same.
     pub fn serve_moved(&mut self, shared: &Shared, inputs: &Inputs) {
-        if self.watching.moved() {
+        // Both asked, so neither is left saying it moved.
+        if self.watching.moved() | self.asks.moved() {
             self.serve(shared, inputs);
         }
     }
@@ -274,7 +296,8 @@ impl Places {
 /// ends, and wakes the loop that hears `to`, as an ask of Joel's own
 /// does, to make or let go what it names: stepping in to a place is his
 /// doing, so what's heard just after is made at once too (floor.rs).
-pub fn follow(shared: &Shared, to: Sender<Heard>) -> Places {
+/// `asks` is what the places' own asks keep (asks.rs).
+pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>) -> Places {
     let watching = Arc::new(Watching::default());
     heard_by(shared, &watching, move || {
         let _ = to.send(Heard::Asked);
@@ -282,6 +305,7 @@ pub fn follow(shared: &Shared, to: Sender<Heard>) -> Places {
     Places {
         watching,
         ready: Ready::default(),
+        asks,
     }
 }
 
@@ -429,6 +453,7 @@ mod tests {
         let mut places = Places {
             watching: Arc::clone(watching),
             ready: Ready::of(TIDES),
+            asks: crate::asks::tests::asks("watching").0,
         };
         let (holds, held) = mpsc::channel();
         let serving = Arc::clone(shared);
@@ -489,6 +514,58 @@ mod tests {
         assert!(
             !shared.watches("row", "tides"),
             "and nothing watches it any more"
+        );
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
+        const DOMAIN: Domain = Domain {
+            name: "agents",
+            kinds: &["row", "head"],
+            sole: &[],
+            named_only: &[],
+        };
+        let folder = std::env::temp_dir().join(format!("agents-asked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a folder for the socket");
+        let (to, heard) = mpsc::channel();
+        let kept = folder.join("reopen.json");
+        let (shared, asks) = crate::asks::shared(DOMAIN, Box::new(|_| None), &kept, &to);
+        let mut places = follow(&shared, to, asks);
+        let serving = Arc::clone(&shared);
+        thread::spawn(move || {
+            let inputs = crate::contract::inputs();
+            for _ in heard {
+                places.serve_moved(&serving, &inputs);
+            }
+        });
+        let socket = folder.join("agents.sock");
+        let listener = serve::listen(&socket).expect("the daemon's socket");
+        serve::accept(Arc::clone(&shared), listener);
+        let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+        let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
+        let mut asked = |ask: Value| -> Value {
+            writeln!(asking, "{ask}").expect("the ask is sent");
+            let mut line = String::new();
+            reading.read_line(&mut line).expect("an answer");
+            serde_json::from_str(&line).expect("an answer in JSON")
+        };
+        let starred = asked(json!({"id": "star", "ask": "favourite", "address": "REEF02"}));
+        assert_eq!(
+            starred["favourite"], "REEF02",
+            "the star is taken: {starred}"
+        );
+        let found = asked(json!({"id": "find", "ask": "search", "place": "cells",
+            "words": "survey"}));
+        assert_eq!(
+            found["keys"],
+            json!(["row:cells:cell:REEF02"]),
+            "the loop answers the search from its realm: {found}"
+        );
+        assert_eq!(
+            found["rows"]["row:cells:cell:REEF02"]["held"]["favourite"], true,
+            "and the row it finds says the star just given: {found}"
         );
         let _ = std::fs::remove_dir_all(&folder);
     }

@@ -465,6 +465,10 @@
           "step": "rows"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -556,6 +560,10 @@
           "step": "rows"
         },
         {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -644,6 +652,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "VOID01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -725,6 +737,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -819,6 +835,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -907,6 +927,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1000,6 +1024,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "KELP01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1287,6 +1315,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1380,6 +1412,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1474,6 +1510,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1583,6 +1623,10 @@
           "step": "rows"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1670,6 +1714,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1757,6 +1805,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1850,6 +1902,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -1944,6 +2000,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -2083,6 +2143,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -2170,6 +2234,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {
@@ -2263,6 +2331,10 @@
     "row": {
       "acts": [
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
           "key": "verb:agent:switch"
         },
         {

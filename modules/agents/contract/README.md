@@ -181,8 +181,9 @@ serves from elsewhere, which the shell follows to its own: `spend`,
   the favourites always, so it has no Favourite to give or take.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
   back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
-  the link it opens as `open`. Go To, Peek, a step and the ask it answers
-  are the shell's to do and carry neither. Close says what stays as
+  the link it opens as `open`. Go To carries its ask too, which the shell
+  reads the address from and never sends. Peek, a step and the ask it
+  answers are the shell's to do and carry neither. Close says what stays as
   `leaves`, whom it names as `askedAs`, and whether it is `costly`.
 
 Go To is one act wherever the cell runs. The shell does it: the cell's own
@@ -287,6 +288,21 @@ Four groups, each after a gap:
 `search` matches the start of a word of the title or short name, then the
 address, quest, folder, machine and repository, then words of its mission
 and of the line it tells its peers; ended cells too; 50 at most.
+
+The asks Cells answers, each on the daemon's socket:
+
+- `{"ask": "search", "place": "cells", "words": "reef"}` is answered as
+  the quests' search is: `keys`, the found in order; `rows`, each one's
+  whole row by its key, since no watch serves a row for a cell that is
+  not shown; `found`, how many in all; `grade`, 0, or 3 where nothing was
+  found; and the `words` it answers. A `most` under fifty lists fewer.
+- `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
+  and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
+  address on this desk, through a restart.
+- `{"ask": "went", "address": "TIDE01"}` is the shell saying he went to
+  that cell, which only it knows, since Go To is its own doing. The
+  daemon keeps Lately from it, from each Talk and answer it sends and
+  each line told from the field, and from each cell an ostiole turns to.
 
 ## A Page
 

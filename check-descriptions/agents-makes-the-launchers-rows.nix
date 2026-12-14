@@ -55,5 +55,9 @@
   cells are made of one made-up realm's records exactly as the contract with the shell
   writes their rows, a cell's row the same wherever it's listed, every count of cells said
   one way and its strip never past forty readings, the cells he starred kept in the order
-  starred and those he was with newest first, once each and for a week
+  starred and those he was with newest first, once each and for a week; a star given or
+  taken and a going to are kept and wake the loop only where they change something, whom
+  he spoke to is read from the daemon's own answer, a portal turning to a cell is with it
+  once, and a search asked on the socket is answered from the loop's realm with each
+  found cell's row, by its name before what names it before what it works on
 ''

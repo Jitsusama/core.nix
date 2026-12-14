@@ -161,15 +161,15 @@ fn hue(cell: &Cell, realm: &Realm) -> &'static str {
 fn act(id: &str, old: &Row, address: &str, starred: bool) -> Value {
     match id {
         "answer" => json!({"key": "verb:agent:answer", "step": "rows"}),
-        // Go To is the shell's to do, wherever the cell runs: its window
-        // here, else an ostiole on it.
-        "switch" => json!({"key": "verb:agent:switch"}),
         "details" => json!({"key": "verb:details", "step": "drawer"}),
         "more" => json!({"key": "verb:more", "step": "rows", "to": page(address)}),
         "favourite" if starred => json!({"key": "verb:agent:favourite", "wordState": "favourite",
             "ask": {"ask": "unfavourite", "address": address}}),
         "favourite" => json!({"key": "verb:agent:favourite",
             "ask": {"ask": "favourite", "address": address}}),
+        // Go To among them, which the shell does itself wherever the cell
+        // runs, reading whom from the ask it never sends: its kit drops
+        // an act that carries nothing.
         _ => old.act(id),
     }
 }
