@@ -22,6 +22,11 @@ rustPlatform.buildRustPackage rec {
       # The cases its reading of a want that only shows him something shares
       # with the shell's (joels.rs; ../quickshell/launcher/Shows.js).
       ./tests/only-shows.json
+      # The seam with the shell: the rows of the mycelium's places for one
+      # made-up realm and that realm's records, which its cases make the one
+      # from the other (contract.rs).
+      ./contract/places.json
+      ./contract/realm.json
       # Its tests hold the marks it serves to the theme's (standing.rs).
       ../theme/glyphs.nix
       ../daemon-serve/Cargo.toml

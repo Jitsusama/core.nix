@@ -80,14 +80,18 @@ fn a_file_a_links_end_holds_open_is_looked_at_only_once_the_kernel_says_it_is_lo
 
 /// Each way a source asks the file system of a name, with how many
 /// times the reading of a harness's folders may: once to open a
-/// folder, and twice to say why one didn't open.
-const BY_NAME: [(&str, usize); 24] = [
+/// folder, and twice to say why one didn't open. `CWD` is here as
+/// what turns an ask of an opened folder into one of a name.
+const BY_NAME: [(&str, usize); 27] = [
     ("rustix::fs::open(", 1),
     ("fs::symlink_metadata(", 1),
     ("Path::is_dir", 1),
     ("rustix::fs::stat(", 0),
     ("rustix::fs::lstat(", 0),
     ("rustix::fs::statat(", 0),
+    ("statx(", 0),
+    ("CWD", 0),
+    ("OpenOptions", 0),
     ("rustix::fs::access", 0),
     ("rustix::fs::readlink", 0),
     ("fs::metadata(", 0),
@@ -115,9 +119,11 @@ const BY_NAME: [(&str, usize); 24] = [
 // lay one between the two. So the source is held: the ask lies in a
 // function given the opened folder alone, and the file asks the file
 // system of a name nowhere but at that one opening and at the two
-// looks that say why a folder didn't open.
+// looks that say why a folder didn't open. An ask written bare
+// would pass the list, so what the file brings in of the file
+// system is held too: three types of rustix's and std's module.
 #[test]
-fn a_harness_folder_is_asked_as_opened_and_by_its_name_only_to_open_it() {
+fn a_harness_folder_is_asked_by_its_name_only_to_open_it_and_to_say_why_it_didnt() {
     let file = "node/spares/theirs.rs";
     let asked = runs(file, "\n    fn asked(opened: OwnedFd)");
     assert!(
@@ -136,7 +142,23 @@ fn a_harness_folder_is_asked_as_opened_and_by_its_name_only_to_open_it() {
         assert_eq!(
             code.matches(ask).count(),
             most,
-            "{file} asks the file system of a name by `{ask}` this often"
+            "wanted `{ask}` {most} times in the code of {file}: it asks of a name"
+        );
+    }
+    for (brought, whole) in [
+        (
+            "use rustix::fs",
+            "use rustix::fs::{FileType, Mode, OFlags};",
+        ),
+        ("use std::fs", "use std::fs;"),
+    ] {
+        let lines: Vec<&str> = (code.lines())
+            .filter(|line| line.trim_start().starts_with(brought))
+            .collect();
+        assert_eq!(
+            lines,
+            [whole],
+            "wanted `{whole}` alone of `{brought}` in {file}, so no ask stands bare"
         );
     }
 }

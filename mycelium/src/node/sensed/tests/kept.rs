@@ -14,6 +14,9 @@ fn said(tray: &Tray, source: &str, lines: &[Value], at: i64) -> Found {
         .expect("the node's own lines of what it keeps")
 }
 
+// A cell that watches the network is told as another cell moves, even
+// where the person's table opens nothing, and is told only what moved;
+// a machine no sense is of is kept by nobody.
 #[test]
 fn a_sense_of_cells_is_told_what_the_node_says_of_a_cell_under_a_shut_table() {
     let tray = tray();

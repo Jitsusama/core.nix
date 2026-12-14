@@ -37,6 +37,8 @@ fn lines(path: &Path) -> Vec<serde_json::Value> {
 fn passed(left_for_sessions: Option<SessionKept>) -> Line {
     Line::Pass(Passed {
         at: 1_760_000_010.0,
+        began: 1_760_000_012.0,
+        disk: "/home".into(),
         band: Band::Filling,
         end: "reached".to_owned(),
         freed: 1 << 30,

@@ -163,6 +163,9 @@ struct Held {
     /// What each room this node tells last asked of, kept a while
     /// past its ask and never put to rest.
     rooms: rooms::Rooms,
+    /// The senses of each place that senses this node now, held while
+    /// it stays and never put to rest.
+    asking: asked::Asking,
     /// Whether what rests in the file is no longer what is held.
     unrested: bool,
     /// Whether lanes say into the tray ([`lanes`]), never unset.
@@ -693,6 +696,7 @@ fn not_its_cell(standing: &[store::Presence], here: (&str, &str), session: &str)
 mod again;
 mod answer;
 mod aside;
+mod asked;
 mod found;
 mod kept_said;
 mod lanes;

@@ -7,7 +7,9 @@ graphed and cut to a screen. The shell draws them and words only clocks.
 realm, and both sides are tested against that one file: a daemon case makes
 the rows from the realm's records and a shell case draws them, so the two
 cannot drift. A change to a row's shape changes the file and this page in
-the same commit.
+the same commit. [`realm.json`](realm.json) holds that realm's records as
+the daemon's sources say them, by the kind of each, with the moment the
+rows are made at as `now`.
 
 Agents is the mycelium answering as one thing. It has four levels (the
 whole, a network, a machine, a cell) and every level is one page of the
@@ -86,6 +88,25 @@ thing, `drawer:cell:<ADDRESS>`, served only when asked.
 
 A lens's holder is `standing/<standing>`, `network/<name>`,
 `machine/<name>`, or a figure's name, as `heaviest` and `costliest`.
+`lens/costliest` holds every cell that hasn't ended, the one that spent
+the most today first by spend-watch's `sessionsOver`, each saying that
+after how long it has stood; a cell the watch says nothing of comes after
+those it does, in the one order, and says no amount. It shows its first
+twelve whatever they do, and says no amount while the screen is shared.
+
+`lens/standing/ended` leads with the sessions there are to reopen, which
+no record of the node's holds any more: each a row of kind `cell` keyed
+`row:lens/standing/ended:reopen:<session>`, named as Sessions to Reopen
+names it, its note the way it came, its side the folder it reopens in (in
+`alert` where that's gone) and, where its window shut, when. Reopening
+opens a window, which the daemon doesn't, so Reopen is the shell's to put
+first, from `held.reopen`: the record `reopen:agents:<session>` holds
+today, its `way` and its `session`. An ended cell the node still holds
+says `held.folder` and `held.quest` for the same. What the daemon does is
+served: Forget It (`verb:agents:to-reopen:forget`, asking `forget` of the
+session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
+`put-off`) on those from the last boot, which it puts off together. The
+first ended cell after them has `gap`.
 
 **A place's name says its thing.** A page or a list is asked by watching
 its place, `{kind: row, place: "cell/TIDE01"}`, as one day of Landed is.
@@ -107,7 +128,8 @@ step in to those places.
 
 ## Rules Every Place Keeps
 
-- **Bounded.** No answer holds more than 50 rows. A list of cells shows at
+- **Bounded.** No list holds more than 50 rows, and a page holds its parts
+  and figures, the same however large the realm. A list of cells shows at
   most 12, then one fold row, `At Rest`. A fold never holds its rows under
   it, where they would ride every answer: it steps in to a place of its
   own, which holds 50 at most and then one last row saying how many more
@@ -174,8 +196,17 @@ serves from elsewhere, which the shell follows to its own: `spend`,
   Peek (`verb:details`); its page (`verb:more` with `to`); Favourite
   (`verb:agent:favourite`, with `wordState: "favourite"` on a cell already
   one); Map; Pause or Resume; Carry Home; Stop; Close. An ended cell's
-  first act is Reopen. One out of reach has no act that must reach it:
-  its Return is Peek.
+  first act is Reopen, which the shell makes from what the row holds (see
+  the lens of the ended, above). One out of reach has no act that must reach it:
+  its Return is Peek. A cell standing at the top, as The Void does, leads
+  the favourites always, so it has no Favourite to give or take, and its
+  Talk is served ahead of its Go To, so Return on it talks.
+- Each act is served whole: beside its `key`, the `ask` the shell sends
+  back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
+  the link it opens as `open`. Go To carries its ask too, which the shell
+  reads the address from and never sends. Peek, a step and the ask it
+  answers are the shell's to do and carry neither. Close says what stays as
+  `leaves`, whom it names as `askedAs`, and whether it is `costly`.
 
 Go To is one act wherever the cell runs. The shell does it: the cell's own
 window where it has one on this desk; else the ostiole last focused shows
@@ -259,6 +290,22 @@ Eight rows of kind `part`, ids `cells`, `networks`, `machines`, `spend`,
 
 The drawer of Cells is the answer to "what was I doing": up to three cells
 that need him, each with what it asks, then the three he was with last.
+Any other part's drawer holds the facts that part gives Home's row.
+
+A part whose figures nothing reads yet says "…" and keeps its row.
+
+AI Spend is spend-watch's own figure for everything, not the cells'
+alone: today's dollars as it says them; how the day stands against a
+usual one in its word ("as usual" for its `usual`, else `quiet` or
+`ahead` as it says them, since it gives no share over or under); then
+the fullest cap by its own name and share, in warning from four fifths
+and in alert once spent. It draws no graph yet: spend-watch serves no
+sum by the hour. While the screen is shared it says no amount, here or
+on Home's row.
+
+Home's row (`summary:mycelium`) says how many are moving and today's
+dollars; its drawer has no title of its own, so it is titled by its row,
+and no eyebrow.
 
 ## Cells
 
@@ -280,6 +327,24 @@ Four groups, each after a gap:
 address, quest, folder, machine and repository, then words of its mission
 and of the line it tells its peers; ended cells too; 50 at most.
 
+The asks Cells answers, each on the daemon's socket:
+
+- `{"ask": "search", "place": "cells", "words": "reef"}` is answered as
+  the quests' search is: `keys`, the found in order; `rows`, each one's
+  whole row by its key, since no watch serves a row for a cell that is
+  not shown; `found`, how many in all; `grade`, 0, or 3 where nothing was
+  found; and the `words` it answers. A `most` under fifty lists fewer.
+- `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
+  and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
+  address on this desk, through a restart.
+- `{"ask": "went", "address": "TIDE01"}` is the shell saying he went to
+  that cell, which only it knows, since Go To is its own doing. The
+  daemon keeps Lately from it, from each Talk and answer it sends and
+  each line told from the field, from each cell an ostiole turns to, and
+  from each line he writes in a cell on this machine: by the harness's
+  record of his lines, and by `presence.spoken_at` where a presence says
+  it.
+
 ## A Page
 
 The parts that apply, in the one order, each a `part` row whose figures
@@ -299,7 +364,30 @@ are rows under it by `parent`, each with a steady id; then the names as
 | Landed    | its landings                             | its cells' landings          | its cells' landings               |
 
 A figure with no source yet is served with the side "…", so its row holds
-its place until the source lands.
+its place until the source lands. One with nothing to say says "none".
+A figure of a time is served as the time (`{"as": "lasted", "at": …}`)
+and copies the same, which the shell words. A page's headline
+(`head:cell/TIDE01`) says its name and how it stands.
+
+On a cell's page as the daemon makes it today:
+
+- Work's side says what it works on and its runs. A session says only
+  its plan's id and the next item of it, so Plan says that id with the
+  next item as its note; no source says a plan's stage or how many items
+  are done.
+- Talks With lists the live cells of the networks of shape `ties` that
+  hold it; Started counts the live cells it orchestrates; Started By is
+  the record's `started_by`, "…" where a node says none.
+- Networks names the first network that holds it and how many more. The
+  rows under it are the networks' own, made with the place Networks.
+- Machine names its machine and steps in to it; what the machine says
+  beside it comes with the place Machines.
+- AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
+  and month, its helpers for Its Runs, and Its Own is the day's less
+  those. Nothing is said while the screen is shared.
+- Context Rebuilt, Since, A Turn and every figure of Footprint say "…".
+- The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
+  today's rows make it, each fact as `name` and `said`.
 
 ## Health
 

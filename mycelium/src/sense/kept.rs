@@ -111,6 +111,16 @@ fn held(source: &str, field: &str, value: &Value) -> Option<Vec<String>> {
     None
 }
 
+/// Each field of `source`, in the order its words, names and counts
+/// are listed.
+fn fields(source: &str) -> Vec<&'static str> {
+    let words = WORDS.iter().map(|(of, field, _)| (*of, *field));
+    let of = words.chain(NAMES).chain(COUNTS);
+    of.filter(|(of, _)| *of == source)
+        .map(|(_, field)| field)
+        .collect()
+}
+
 /// Whether `unit` is one this source's lines are of: a cell or a
 /// machine whole, beneath the node that keeps it.
 fn one(unit: &Unit) -> bool {
@@ -191,7 +201,10 @@ pub fn answers(sense: &Sense) -> Result<(), String> {
         ));
     }
     if let Some(field) = sense.fields().find(|field| shape(source, field).is_none()) {
-        return Err(format!("{source} has no field {field}"));
+        let fields = fields(source).join(", ");
+        return Err(format!(
+            "{source} has no field {field}: its fields are {fields}"
+        ));
     }
     for (field, values) in sense.terms() {
         // A count's term names digits, which its field holds as a
@@ -257,7 +270,7 @@ mod tests {
 
     use super::*;
 
-    const WREN: &str = "cells/tern/skiff/AAAAAA";
+    const CELL: &str = "cells/tern/skiff/AAAAAA";
 
     // A table that opens nothing still lets a cell watch the network,
     // and judges every other sense as it did.
@@ -304,13 +317,13 @@ mod tests {
     // each field is held as a value is, a title as a name too.
     #[test]
     fn a_line_of_a_cell_or_a_machine_is_held_as_values_a_term_compares_with() {
-        let cell = json!({"unit": WREN, "fields": {
+        let cell = json!({"unit": CELL, "fields": {
             "state": "busy", "machine": "skiff", "quest": "QEST-1", "title": "Fix the build",
         }});
         let cell = said(&cell).expect("each field is one of the source's");
         assert_eq!(
             (cell.unit.to_string(), cell.ends),
-            (WREN.to_owned(), false),
+            (CELL.to_owned(), false),
             "a cell is of its node and machine, and never ends as a change does"
         );
         assert_eq!(
@@ -332,7 +345,8 @@ mod tests {
             Fields::from([
                 ("reach".to_owned(), holds(&["stopped"])),
                 ("sessions".to_owned(), holds(&["3"])),
-            ])
+            ]),
+            "a count is held as its digits, which a term names"
         );
     }
 
@@ -342,15 +356,15 @@ mod tests {
     fn a_line_holding_anything_but_its_sources_fields_is_refused_whole() {
         for (line, why) in [
             (
-                json!({"unit": WREN, "fields": {"reach": "ready"}}),
+                json!({"unit": CELL, "fields": {"reach": "ready"}}),
                 "cells has no field reach",
             ),
             (
-                json!({"unit": WREN, "fields": {"state": "parked"}}),
+                json!({"unit": CELL, "fields": {"state": "parked"}}),
                 "the field state holds one of",
             ),
             (
-                json!({"unit": WREN, "fields": {}, "ends": true}),
+                json!({"unit": CELL, "fields": {}, "ends": true}),
                 "holds unit and fields",
             ),
             (
@@ -392,7 +406,10 @@ mod tests {
                 "cells/tern/skiff/AAAAAA/more",
                 "holds nothing beneath a cell",
             ),
-            ("machines/tern on=price", "machines has no field price"),
+            (
+                "machines/tern on=price",
+                "machines has no field price: its fields are reach, sessions",
+            ),
             ("cells/tern state=parked", "names none it could"),
         ] {
             let sense = Sense::parse(said).expect("a sense");
@@ -406,14 +423,26 @@ mod tests {
     // only what its maker keeps.
     #[test]
     fn what_a_node_reads_of_itself_is_its_own_word_kept_by_one_node() {
-        assert_eq!(said_by_receptor("changes"), Ok(()));
+        assert_eq!(
+            said_by_receptor("changes"),
+            Ok(()),
+            "a receptor says changes"
+        );
         for source in SOURCES {
             let refused = said_by_receptor(source).expect_err("no receptor's to say");
             assert!(refused.contains("no receptor's to say"), "{refused}");
         }
         let unit = |said: &str| Unit::parse(said).expect("a unit");
-        assert_eq!(kept_by(&unit(WREN)), Some("tern"));
-        assert_eq!(kept_by(&unit("machines/wren")), Some("wren"));
+        assert_eq!(
+            kept_by(&unit(CELL)),
+            Some("tern"),
+            "a cell is kept by the node it is under"
+        );
+        assert_eq!(
+            kept_by(&unit("machines/wren")),
+            Some("wren"),
+            "every machine a node lists is kept by that node"
+        );
         assert_eq!(
             kept_by(&unit("changes/tern/skiff")),
             None,
