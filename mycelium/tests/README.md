@@ -384,7 +384,10 @@ reader.
   a session starts none, and then the node's own reason, and what a
   receptor's reader asks there left out; and the cells of its own machine
   drawn where the node is from before it read the realm, the line
-  that says whose they are saying who to tell and no reason
+  that says whose they are saying who to tell and no reason; and a
+  run asked of a worker socket named by `--socket` as a node's own
+  takes one, which is no node from before, told whole what the
+  socket is and the one run it takes
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
