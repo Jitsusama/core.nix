@@ -1,15 +1,17 @@
 //! What a node is asked for of a far record, read from its newest.
 //! A log runs to tens of megabytes, nearly all of it what a tool
-//! printed and the model thought, which nothing that shows a talk
-//! shows, and it was said from its first entry: he waited on all
-//! of that before he read where the session is (Joel, 2026-12-11:
+//! printed and the model thought, which a page of the record
+//! never showed, and it was said from its first entry: he waited on
+//! all of that before he read where the session is (Joel, 2026-12-11:
 //! "more recent first is what I would want, and I would want to be
 //! able to engage with it right away").
 //!
-//! So the record is asked for lean, each entry without what a talk
-//! shown doesn't show, and from its end: the last few hundred
-//! entries first, then the entries before them a block at a time,
-//! as whoever shows the talk asks for them.
+//! So the record is asked for lean, each entry without what a page
+//! never showed, and from its end: the last few hundred entries
+//! first, then the entries before them a block at a time, as whoever
+//! shows the talk asks for them. A session's own buffer draws what
+//! the model thought, and is given none of it for a session on
+//! another machine until the reader's lean entries keep it.
 //!
 //! The reader's answer says where what it said begins (`first`)
 //! and whether the log holds any entry before that (`earlier`). A

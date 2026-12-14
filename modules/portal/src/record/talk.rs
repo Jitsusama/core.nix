@@ -9,11 +9,13 @@
 //! An entry is named by the id pi's log gives it, the same from a
 //! log here and from a node that says another machine's, which is
 //! what a line a session is still writing is joined to it by. One
-//! entry of the model's holds its words and each tool it called,
-//! so an entry is its parts. What a tool printed and the summary a
-//! model was given are held as far as the line says them: a node
-//! says another machine's entries without what a page never
-//! showed, and those come short of it.
+//! entry of the model's holds what it thought, its words and each
+//! tool it called, so an entry is its parts. What a tool printed,
+//! what the model thought and the summary it was given are held as
+//! far as the line says them: a node says another machine's
+//! entries without what a page never showed, and those come short
+//! of it. A picture is held as that it was there, and never its
+//! bytes.
 
 use serde_json::Value;
 
@@ -54,6 +56,14 @@ pub enum Part {
     Heard(String),
     /// What the model wrote.
     Model(String),
+    /// What the model thought, which pi's screen shows above the
+    /// words and the calls it led to, and where it is among them.
+    Thought(String),
+    /// That a picture was there, in what was said to the session
+    /// or what a tool printed, and the type its bytes are of. It
+    /// comes after the part it was given with, and alone where it
+    /// was given with no words.
+    Pictured { kind: String },
     /// A tool the model called, and what it was called with.
     Call {
         tool: String,
@@ -121,11 +131,12 @@ fn held(entry: &Value) -> Vec<Part> {
     match (entry["type"].as_str(), message["role"].as_str()) {
         (Some("message"), Some("user")) => {
             let text = text(&message["content"]);
-            if wrote::own(&text) {
+            let said = if wrote::own(&text) {
                 said(Part::Person, wrote::skill_typed(&text).unwrap_or(text))
             } else {
                 said(Part::Heard, text)
-            }
+            };
+            with(said, &message["content"])
         }
         (Some("message"), Some("assistant")) => {
             let said = answered(&message["content"]).into_iter();
@@ -139,16 +150,20 @@ fn held(entry: &Value) -> Vec<Part> {
             let ran = (!command.trim().is_empty()).then_some(Part::Ran { command, code });
             ran.into_iter().collect()
         }
-        (Some("message"), Some("toolResult")) => vec![Part::Result {
-            tool: word(&message["toolName"]),
-            call: word(&message["toolCallId"]),
-            failed: message["isError"] == true,
-            printed: text(&message["content"]),
-        }],
+        (Some("message"), Some("toolResult")) => {
+            let result = Part::Result {
+                tool: word(&message["toolName"]),
+                call: word(&message["toolCallId"]),
+                failed: message["isError"] == true,
+                printed: text(&message["content"]),
+            };
+            with(vec![result], &message["content"])
+        }
         // What an extension said to the model is on his screen only
         // where it says so: the rest is the model's alone to read.
         (Some("custom_message"), _) if entry["display"] == true => {
-            said(Part::Heard, text(&entry["content"]))
+            let said = said(Part::Heard, text(&entry["content"]));
+            with(said, &entry["content"])
         }
         (Some("compaction"), _) => vec![Part::Compacted {
             tokens: entry["tokensBefore"].as_u64(),
@@ -176,15 +191,33 @@ fn word(kept: &Value) -> String {
     kept.as_str().unwrap_or_default().to_owned()
 }
 
+/// `parts` and, after them, each picture `content` holds, as that
+/// it was there: a picture is megabytes a talk shown never draws
+/// from a log, and a result that was only one printed something.
+fn with(mut parts: Vec<Part>, content: &Value) -> Vec<Part> {
+    let picture = |block: &Value| {
+        let kind = word(&block["mimeType"]);
+        (block["type"] == "image").then_some(Part::Pictured { kind })
+    };
+    let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
+    parts.extend(blocks.iter().filter_map(picture));
+    parts
+}
+
 /// The blocks of a message's content that are a part: its text,
-/// whether pi kept it bare or in blocks, and its calls. What the
-/// model thought and a picture he gave are neither.
+/// whether pi kept it bare or in blocks, what the model thought
+/// and its calls.
 fn blocks(content: &Value) -> Vec<Part> {
     fn block(block: &Value) -> Option<Part> {
+        let words = |kept: &str, part: fn(String) -> Part| {
+            let kept = block[kept].as_str();
+            kept.map(|kept| part(kept.to_owned()))
+        };
         match block["type"].as_str()? {
-            "text" => block["text"]
-                .as_str()
-                .map(|text| Part::Model(text.to_owned())),
+            "text" => words("text", Part::Model),
+            // One its provider kept back says no thought of its
+            // own, and a node says none of it either.
+            "thinking" if block["redacted"] != true => words("thinking", Part::Thought),
             "toolCall" => Some(Part::Call {
                 tool: word(&block["name"]),
                 call: word(&block["id"]),
@@ -209,10 +242,16 @@ fn text(content: &Value) -> String {
     texts.collect::<Vec<String>>().join("\n")
 }
 
-/// A turn of the model's: what it wrote and each tool it called, in
-/// the order it did. Words that say nothing are no part.
+/// A turn of the model's: what it thought, what it wrote and each
+/// tool it called, in the order it did. Words that say nothing
+/// are no part.
 fn answered(content: &Value) -> Vec<Part> {
-    let says = |part: &Part| !matches!(part, Part::Model(text) if text.trim().is_empty());
+    let says = |part: &Part| {
+        let (Part::Model(words) | Part::Thought(words)) = part else {
+            return true;
+        };
+        !words.trim().is_empty()
+    };
     blocks(content).into_iter().filter(says).collect()
 }
 
@@ -267,8 +306,11 @@ mod tests {
             {"type": "thinking", "thinking": "He wants the gate run."},
             {"type": "text", "text": "I run it.\n\nThen I read it."},
             {"type": "text", "text": " \n"},
+            {"type": "thinking", "thinking": "\n "},
+            {"type": "thinking", "thinking": "Kept back.", "redacted": true},
             {"type": "toolCall", "id": "c1", "name": "bash",
                 "arguments": {"command": "make gate", "timeout": 60}},
+            {"type": "thinking", "thinking": "Its log says how it went."},
             {"type": "toolCall", "id": "c2", "name": "read",
                 "arguments": {"path": "gate.log"}},
         ]}});
@@ -277,12 +319,14 @@ mod tests {
             follows: Some("e1".to_owned()),
             at: Some(1_796_938_819_568),
             parts: vec![
+                Part::Thought("He wants the gate run.".to_owned()),
                 Part::Model("I run it.\n\nThen I read it.".to_owned()),
                 Part::Call {
                     tool: "bash".to_owned(),
                     call: "c1".to_owned(),
                     given: json!({"command": "make gate", "timeout": 60}),
                 },
+                Part::Thought("Its log says how it went.".to_owned()),
                 Part::Call {
                     tool: "read".to_owned(),
                     call: "c2".to_owned(),
@@ -290,7 +334,7 @@ mod tests {
                 },
             ],
         };
-        assert_eq!(entry(&turn), held, "its words whole, and no thought");
+        assert_eq!(entry(&turn), held, "each whole, where it was thought");
         let session = json!({"type": "session", "id": "s1"}).to_string();
         assert_eq!(Entry::of(&session, None), None, "a log's first line");
         assert_eq!(Entry::of("{\"id\": 4}", None), None, "no id of a log's");
@@ -327,6 +371,40 @@ mod tests {
         let note = json!({"type": "custom", "id": "e1", "customType": "standing"});
         assert_eq!(parts(note), [], "a note of the harness's own");
         assert_eq!(parts(replied("e1", "")), [], "a turn that says nothing");
+    }
+
+    #[test]
+    fn a_picture_is_held_as_that_it_was_there_after_what_it_was_given_with() {
+        let picture =
+            |kind: &str| json!({"type": "image", "data": "cGljdHVyZWQ=", "mimeType": kind});
+        let pictured = |kind: &str| Part::Pictured {
+            kind: kind.to_owned(),
+        };
+        let parts = |line: Value| entry(&line).parts;
+        let mut his = typed("e1", "");
+        let look = json!({"type": "text", "text": "Look at this"});
+        his["message"]["content"] = json!([picture("image/png"), look, picture("image/jpeg")]);
+        let said = Part::Person("Look at this".to_owned());
+        let held = [said, pictured("image/png"), pictured("image/jpeg")];
+        assert_eq!(parts(his.clone()), held, "his words, then each picture");
+        his["message"]["content"] = json!([picture("image/png")]);
+        assert_eq!(parts(his), [pictured("image/png")], "one given alone");
+        let shot = json!({"type": "message", "id": "e1", "message": {"role": "toolResult",
+            "toolCallId": "c1", "toolName": "read", "content": [picture("image/webp")]}});
+        let result = Part::Result {
+            tool: "read".to_owned(),
+            call: "c1".to_owned(),
+            failed: false,
+            printed: String::new(),
+        };
+        let held = [result, pictured("image/webp")];
+        assert_eq!(parts(shot), held, "a result that was only a picture");
+        let shown = |display: bool| {
+            json!({"type": "custom_message", "id": "e1", "customType": "look",
+                "display": display, "content": [picture("image/png")]})
+        };
+        assert_eq!(parts(shown(true)), [pictured("image/png")], "one shown him");
+        assert_eq!(parts(shown(false)), [], "one the model alone was given");
     }
 
     #[test]
