@@ -11,8 +11,7 @@ use crate::made::Book;
 /// The machine `book` says was released at `place`, none where its
 /// newest line of the place is no release.
 fn released_at(book: &Book, place: &str) -> Option<String> {
-    let _ = (book, place);
-    None
+    book.released_at(place).expect("the book reads")
 }
 
 /// The work realm's book in `dir`, with tern made at `tern-place`
