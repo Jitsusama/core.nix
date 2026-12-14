@@ -358,8 +358,9 @@ fn presence(landings: &[Value]) -> Value {
         "landings": landings}})
 }
 
-/// `one` as the node or the daemon's own file keeps it, by its session.
-fn kept(one: &Value) -> Value {
+/// `one` as the node or the daemon's own file keeps it, by its session;
+/// posted.rs's cases keep a landing so too.
+pub(crate) fn kept(one: &Value) -> Value {
     let mut kept = one.clone();
     kept["session"] = json!("s");
     kept["address"] = json!("SKIFF");

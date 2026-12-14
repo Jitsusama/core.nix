@@ -77,6 +77,16 @@ function marked(meeting, now) {
     return Boolean(meeting) && meeting.start - now <= TAKES_OVER;
 }
 
+// Whether its letter lies where no card says its reminders: from ten
+// minutes before, as its mark, or from a reminder come within the hour
+// before it starts, since the reminder would otherwise be heard and seen
+// nowhere. One a day ahead is said as a notice and lays nothing, then or
+// at an hour before, when nothing new is said.
+function lettered(meeting, now) {
+    return marked(meeting, now)
+        || (telling(meeting, now) !== "" && meeting.start - told(meeting, now) <= SOON);
+}
+
 // What its notice tells by now, which says it again each time it changes:
 // its last reminder come, by its minutes ("10 min"), "start" once it
 // starts, and nothing before its first reminder.

@@ -217,17 +217,16 @@ def test_a_camera_opened_is_said_then_shows_in_the_margin_and_the_launcher_says_
     # What's true as the shell starts isn't news, so it's waited out.
     desktop.reported("settles arrivals", lambda rest: rest == "", "")
     # Written whole, as the camera's module writes it. A program opened
-    # it by itself, so it's said as a notice of the camera's.
+    # it by itself, so it's said as a notice of the camera's, which no card draws.
     since = desktop.mark()
-    with desktop.told("shows card chrome has the camera open"):
+    with desktop.told("held chrome has the camera open"):
         machine.succeed(
             "echo chrome > /run/camera-holders/.camera"
             " && mv /run/camera-holders/.camera /run/camera-holders/camera"
         )
-    desktop.shoot("notice-camera")
-    # A card or a picture: once the card goes, the camera stands on its tripod, on air, so
-    # its lamp lit, and the card wasn't missed, since the camera says it.
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=30))
+    # No card over his windows, so the arrival line stays empty and the camera stands on
+    # its tripod at once, on air, so its lamp lit: the picture is the whole message.
+    machine.fail(desktop.in_session(NOTICES))
     desktop.reported("sets margin ", margin_sets(("camera", "onAir", "strong")), since)
     desktop.shoot("margin-camera")
     desktop.as_account("qs ipc call launcher toggle")
@@ -309,16 +308,18 @@ def test_tokens_running_out_are_one_card_that_counts_down_and_rises_as_they_near
         )
 
     since = desktop.mark()
-    with desktop.told("shows card Tokens Run Out in About 40 Min"):
+    with desktop.told("held Tokens Run Out in About 40 Min"):
         watch_says("Tokens Run Out in About 40 Min", "hour", now=False)
-    desktop.shoot("notice-tokens")
-    # A minute on, the same card says so in place.
+    # A minute on, the same notice says so in place.
     with desktop.told("rewords Tokens Run Out in About 39 Min"):
         watch_says("Tokens Run Out in About 39 Min", "hour", now=False)
-    # A level lower raises the same card again, urgent.
-    with desktop.told("raises Tokens Run Out in About 14 Min"):
+    # A level lower says it again in place, critical now, and once the daemon has it so, still
+    # no card has come.
+    with desktop.told("rewords Tokens Run Out in About 14 Min"):
         watch_says("Tokens Run Out in About 14 Min", "minutes", now=True)
-    desktop.shoot("notice-tokens-minutes")
+    urgent = desktop.notice_kept('.urgency == "critical" and (.summary | test("About 14 Min"))')
+    machine.wait_until_succeeds(urgent, timeout=timedelta(seconds=10))
+    machine.fail(desktop.in_session(NOTICES))
     said = desktop.as_account(
         "journalctl --user --unit=quickshell --no-pager --output=cat"
         f" --after-cursor={shlex.quote(since)}"
@@ -331,9 +332,10 @@ def test_tokens_running_out_are_one_card_that_counts_down_and_rises_as_they_near
     assert "resets 14:00" in json.dumps(row), row
     assert row.get("note") == "at $300 an hour \u00b7 92% used", row
     desktop.close_launcher()
-    # Once it no longer warns, its card is taken back.
+    # Once it no longer warns, its notice is taken back, read.
     watch_says("", "", now=False)
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=15))
+    read = desktop.notice_kept('.read and (.summary | test("About 14 Min"))')
+    machine.wait_until_succeeds(read, timeout=timedelta(seconds=15))
     desktop.as_account(f"rm -f {status}")
 
 
@@ -418,10 +420,10 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
 ) -> None:
     """Now shows the notices, u undoes dd there, and a critical one unread lights the tray."""
     machine = desktop.machine
-    # Missed, a notice is what came lately, lighting nothing; open to its sender, d forgets it.
-    with desktop.told("shows card Peter"):
+    # No card says it, so a notice is what came lately; open to its sender, d forgets it.
+    with desktop.told("held Peter"):
         desktop.as_account("notify-send --expire-time=1000 'Peter' 'are you there?'")
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=15))
+    machine.fail(desktop.in_session(NOTICES))
     # Now opens on For You, its first row, however much the notices
     # want Joel. The time and the date are among Now's own rows, each its
     # own answer as it's placed anywhere; the VM has no forecast and no
@@ -463,8 +465,11 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     forgets_then_brings_back(desktop)
     desktop.close_launcher()
     # Peter's was read as Desktop showed it, so another, unopened, for Mark Them Read to read.
-    with desktop.told("rests Pat"):
+    # It isn't critical, and with no card that's told as one letter beside the cat, no puppy.
+    since = desktop.mark()
+    with desktop.told("held Pat"):
         desktop.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
+    desktop.reported("sits cat ", ledge_holds(1, None), since)
     reads_them_all(desktop)
     # A critical notice put away unread waits in For You's Desktop, which then lies as a
     # letter, strong, since it wants Joel; read, it goes.
@@ -477,6 +482,12 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     # answer; read, it's gone from beside her too.
     desktop.reported("sits cat ", ledge_holds(1, None), since)
     desktop.shoot("margin-for-you")
+    # Over a fullscreen window she's nowhere, so no letter can lie, and what can't wait stands
+    # in the corner as one instead, once she's been gone as long as the keys' rest.
+    under = desktop.opened("Under a Letter")
+    with desktop.told("holds margin post forYou"):
+        desktop.as_account("niri msg action fullscreen-window")
+    desktop.close(under)
     since = desktop.mark()
     for_you_read(desktop)
     desktop.reported("sits cat ", ledge_holds(0, None), since)
@@ -708,34 +719,26 @@ def test_the_copilot_key_starts_dictation(desktop: Desktop) -> None:
 
 
 # Any player that tells the desktop what it plays is held for the launcher
-# to say while it plays, and the media keys' command shows what it is.
+# to say while it plays, and neither its start nor a media key draws a card.
 
 
-def test_whats_playing_is_held_for_the_launcher_and_a_media_key_shows_what_it_is(
+def test_whats_playing_is_held_for_the_launcher_and_no_card_says_it(
     desktop: Desktop,
 ) -> None:
-    """What's playing is held for the launcher to say, and a media key shows what it is."""
+    """What's playing is held for the launcher to say, and no card comes for it or a media key."""
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
-    # A track that starts by itself shows its card a moment, and
-    # stands nothing at the top once it's gone.
+    # A track that starts by itself stands nothing at the top and draws no card.
     since = desktop.mark()
-    with desktop.told("drawn notifications"):
-        desktop.as_account(
-            "systemd-run --user --unit=player mpv --ao=null --no-video --loop"
-            f" {desktop.values['track']}"
-        )
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=30))
+    player = "systemd-run --user --unit=player mpv --ao=null --no-video --loop"
+    desktop.as_account(f"{player} {desktop.values['track']}")
     desktop.reported("sets margin ", margin_spares("playing"), since)
-    machine.fail(desktop.in_session(MARGIN))
-    # The play key pauses it, and the card says what was paused.
+    machine.fail(desktop.in_session(f"{MARGIN} || {NOTICES}"))
+    # The play key pauses it: nothing's playing, so the margin lets it go, still with no card.
     since = desktop.mark()
-    with desktop.told("drawn notifications"):
-        desktop.as_account("qs ipc call music toggle")
-    desktop.shoot("music-card")
-    # Paused, nothing's playing, so the margin lets it go; the card goes by itself.
+    desktop.as_account("qs ipc call music toggle")
     desktop.reported("sets margin ", margin_forgets("playing"), since)
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=15))
+    machine.fail(desktop.in_session(NOTICES))
     desktop.as_account("systemctl --user stop player")
 
 
