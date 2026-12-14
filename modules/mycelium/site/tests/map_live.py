@@ -467,6 +467,14 @@ PACED = """(() => {
 SLOWED = 60
 
 
+def fingered(page: Page) -> None:
+    """Have `page` answer as it does under a finger: its pointer coarse, as a phone's is."""
+    touch = {"enabled": True, "maxTouchPoints": 1}
+    page.context.new_cdp_session(page).send("Emulation.setTouchEmulationEnabled", touch)
+    if not page.evaluate("() => matchMedia('(pointer: coarse)').matches"):
+        pytest.fail("the browser's pointer stayed fine, so no finger was held")
+
+
 def closer(page: Page, times: str | None) -> None:
     """Expect the map to say it is `times` times in and at rest, or the whole web for none."""
     web = page.locator("#web")
