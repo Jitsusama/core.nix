@@ -1218,6 +1218,8 @@ areas sharing one would hide one from a reader:
   are answered at once beside those four reads, and a ninth is
   refused in words of its own; an ask is held to
   ids and to this machine's sessions, no machine asked on.
+  `entries_afar/as_session.rs` holds such an ask made as a session,
+  refused whole by a node that judges none.
 - `entries_asked.rs`: a session's entries asked of the machine
   that runs it. Three cases join two real nodes by a link the
   asking one dialled: that machine's reader answers, named in the
