@@ -139,8 +139,9 @@ in
           ]
         );
         # git, to read what core and the harness merged from their clones;
-        # systemctl, to ask which process is the shell's main one before a
-        # sprout is taken from it (src/asker.rs).
+        # systemctl, to ask which process is the shell's main one, and
+        # which the sessions' terminal's, before a sprout is taken from
+        # the shell or from a portal (src/asker.rs).
         Environment = [
           "PATH=${
             lib.makeBinPath [

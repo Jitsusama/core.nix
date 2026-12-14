@@ -39,7 +39,10 @@ const PROJECT = "areas/platforms/their-project";
 
 describe("posting in the person's name on a change", () => {
 	it("may on their own change, whatever the list says", async () => {
-		expect(await postingOn(change("Joel"), [])).toEqual({ may: true });
+		expect(await postingOn(change("Joel"), [])).toEqual({
+			may: true,
+			own: true,
+		});
 	});
 
 	it("may not on another's with no list kept, and says who wrote it", async () => {
@@ -205,7 +208,7 @@ describe("a change one of the person's own accounts wrote", () => {
 	it("is posted on as their own, in any case, with no list kept", async () => {
 		expect(
 			await postingOn(change("river-bot", undefined, { own: OWN }), []),
-		).toEqual({ may: true });
+		).toEqual({ may: true, own: true });
 	});
 
 	it("is acted on as their own, whoever is signed in", () => {

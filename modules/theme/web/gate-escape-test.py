@@ -11,8 +11,9 @@ case opens a small page whose Escape keeps its control, draws it again or
 loses it, runs the probe on it as a live page's test does, and reads whether
 the probe got as far as asking for focus back and, when it says focus didn't
 come back, where it says focus is and what sets that apart. More show the
-list as a popover or a dialog the page never puts away itself, alone or
-within another, since the browser answers a real Escape for one and the
+list as a popover or a dialog the page never puts away itself, alone,
+within another, slotted into one or with another up beside it, at rest or
+shown after it, since the browser answers a real Escape for one and the
 probe's made-up key reaches no browser. Each of those is first sent a real
 Escape, through the browser's own input, and the probe is held to saying
 the list stays just where that key left it up; where it stays, the probe
@@ -21,6 +22,11 @@ the one both probes share (skill/seen.js), so this holds the keys probe to
 it too.
 The probe's path comes from WEB_SKILL, as the check running this sets it,
 and its browser and tab from probe_browser.py, loaded as a plugin.
+
+Long because the forms of a list left to the browser are one table that one
+test walks, and they and the focus cases share one probe, one way of drawing
+a page and the words the probe answers with, which splitting them would copy
+into each.
 """
 
 import json
@@ -133,6 +139,15 @@ IN_A_SHADOW = (
     ' kept.innerHTML = "{}"; kept.firstChild.{}();'
 )
 HOST = 'at("host")'
+# A host made in a frame's document and moved into the page: its shadow root is that frame's
+# kind of ShadowRoot, not the page's.
+FRAMED = (
+    'document.body.appendChild(document.body.appendChild(document.createElement("iframe"))'
+    '.contentDocument.createElement("div"))'
+)
+# A control a form answers with when asked for its parentNode, so a walk up through the form
+# goes round between the two.
+NAMED = '<input name="parentNode">'
 # One a component makes with the list and never shows: no layer, though it is one's markup.
 NEVER_SHOWN = (
     'at("host").attachShadow({ mode: "open" }).innerHTML = "<div popover><p>A tip</p></div>";'
@@ -354,13 +369,51 @@ LEFT = {
         "",
         "",
     ),
-    "a popover with a manual popover up in a shadow root": (
-        CARD.format("") + '<div id="host"></div>',
-        IN_A_SHADOW.format(HOST, "<div popover=manual><p>A note</p></div>", "showPopover")
-        + " "
-        + AS_A_CARD,
+    "a popover slotted in a component slotted into a sheet in a shadow root": (
+        f'<div id="shell"><div id="host">{CARD.format("")}</div></div>',
+        'at("host").attachShadow({ mode: "open" }).innerHTML = "<slot></slot>";'
+        + IN_A_SHADOW.format('at("shell")', "<dialog><slot></slot></dialog>", "showModal")
+        + f" {AS_A_CARD}",
         "",
         "",
+    ),
+    "a modal dialog with a modal dialog up at rest beside it": (
+        DIALOG.format("") + '<dialog id="tip"><p>A note</p></dialog>',
+        AS_A_SHEET,
+        "",
+        "",
+    ),
+    "a popover with a dialog closed by any shown at rest beside it": (
+        CARD.format("") + '<dialog id="tip" closedby="any"><p>A note</p></dialog>',
+        AS_A_CARD,
+        "",
+        "",
+    ),
+    "a list bare in a sheet at rest with a sheet at rest beside it": (
+        WITHIN.format("", '<div id="keys" hidden><h2>Keys</h2></div>')
+        + '<dialog id="tip"><p>A note</p></dialog>',
+        'at("keys").hidden = false;',
+        "",
+        "",
+    ),
+    "a modal dialog and a sheet shown after it in a shadow root made in a frame": (
+        DIALOG.format(""),
+        AS_A_SHEET
+        + IN_A_SHADOW.format(FRAMED, "<dialog><p>Another sheet</p></dialog>", "showModal"),
+        "",
+        ANOTHER,
+    ),
+    "a modal dialog whose form names a control parentNode": (
+        f'<dialog id="keys"><form method="dialog"><h2>Keys</h2>{NAMED}</form></dialog>',
+        AS_A_SHEET,
+        "",
+        "",
+    ),
+    "a popover whose form names a control parentNode and a tip shown after it": (
+        f'<div id="keys" popover><form><h2>Keys</h2>{NAMED}</form>{TIP}</div>',
+        AS_A_CARD + THEN_A_TIP,
+        "",
+        ANOTHER,
     ),
     "a popover slotted into a sheet in a shadow root": (
         f'<div id="host">{CARD.format("")}</div>',
@@ -397,7 +450,11 @@ SHEET_STAYS = {
     "a dialog closed by any in a dialog closed by none",
     "a popover slotted into a sheet in a shadow root",
     "a popover slotted in a component in a dialog closed by none",
+    "a popover slotted in a component slotted into a sheet in a shadow root",
 }
+# Two sheets up as the page loads, the list to come up bare in the first: with no key between
+# the two a browser closes both on one Escape, and the list goes with its sheet.
+TWO_AT_REST = 'at("outer").showModal(); at("tip").showModal();'
 # What a row's page does as it loads, before any key: a layer up at rest was shown before
 # the list, so a real Escape asks the list first.
 AT_REST = {
@@ -405,7 +462,12 @@ AT_REST = {
     "a popover with a dialog shown at rest in a shadow root": IN_A_SHADOW.format(
         HOST, "<dialog><p>A note</p></dialog>", "show"
     ),
+    "a modal dialog with a modal dialog up at rest beside it": 'at("tip").showModal();',
+    "a popover with a dialog closed by any shown at rest beside it": 'at("tip").show();',
+    "a list bare in a sheet at rest with a sheet at rest beside it": TWO_AT_REST,
 }
+# A row named here and not there would lose its layer at rest and pass as a plain list.
+assert AT_REST.keys() <= LEFT.keys(), AT_REST.keys() - LEFT.keys()
 # Whether the page's Keys list is up: its heading drawn, within whatever holds it.
 UP = '(() => document.querySelector("#keys h2")?.checkVisibility() === true)()'
 
@@ -511,6 +573,24 @@ def test_a_browser_that_doesnt_say_how_a_dialog_closes_is_read_by_whether_its_mo
     assert why is not None, "a dialog never shown modal passed where closedBy isn't said"
     assert why.startswith(NOT_MODAL), why
     assert stays(probe(tab, old + left("a modal dialog"))) is None
+
+
+def test_a_browser_that_cant_read_the_layers_still_gets_the_words_for_ears(tab: Page) -> None:
+    """seen.js reads the layers at rest as it runs, and seven probes ask it only for words."""
+    drawn(
+        tab,
+        """
+        const all = Document.prototype.querySelectorAll;
+        Document.prototype.querySelectorAll = function (selector) {
+          if (selector.includes(":popover-open")) {
+            throw new SyntaxError(selector);
+          }
+          return all.call(this, selector);
+        };
+        """,
+    )
+    tab.evaluate((Path(os.environ["WEB_SKILL"]) / "seen.js").read_text())
+    assert tab.evaluate("typeof globalThis.webSkill?.forEarsOnly") == "function"
 
 
 def test_the_probe_run_before_what_it_shares_says_so_and_opens_nothing(tab: Page) -> None:

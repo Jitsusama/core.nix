@@ -56,8 +56,11 @@ let last: Step | undefined;
 let watches: Watches | undefined;
 // What is open is said in the address, and what the address names is opened (address.ts).
 const addressing = new Address();
-// The one network the map is opened on, by its name, where an address named one (network.ts).
+// The one network the map is opened on, by its name, where an address named one
+// (network.ts): held while the node tells of it, and waited on while it tells none by the
+// name, until his first act. The view is fitted to it once, as the node first tells of it.
 let network: string | null = null;
+let fitted = false;
 
 /** What the map holds of that network, as the node now tells it; nothing with none held. */
 const holding = () =>
@@ -74,10 +77,11 @@ const back = (): void => (outlined() ? tree : map).focus({ preventScroll: true }
 
 const placing = new Placing(() => draw());
 // How the map is seen (seeing.ts). The scale of the view's steps goes where a press or a
-// key on it says, as plus and minus do.
+// key on it says, as plus and minus do. What is found is worked out where a draw reads it,
+// not at each ask of the pointer's or a glide's.
 const seeing = new Seeing(
   { map, ways: [nearWay, farWay], scale: element("#scale", HTMLElement), stage, placing, pointer },
-  () => ({ now, web, open, cursor, found: foundOf(), outlined: outlined() }),
+  () => ({ now, web, open, cursor, found: foundOf, outlined: outlined() }),
   (by) => nearer(by > 1, true, by),
 );
 const { hands } = seeing;
@@ -92,7 +96,8 @@ function sayFoot(): void {
     home: root.dataset["home"],
     unread: watches?.unread() ?? [],
     tieless: watches?.tieless() ?? false,
-    note,
+    // A name the node, having said its networks, tells none by is said so while it is waited on.
+    note: untoldWords(now?.networks, network) ?? note,
   });
   writeFoot(asof, foot);
 }
@@ -112,12 +117,6 @@ const foundOf = (): ReadonlySet<string> | null =>
 
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
 function draw(arrived = false): void {
-  // A network the node tells of no more, or never did, is let go and said to be none.
-  const ended = untoldWords(now?.networks, network);
-  if (ended !== undefined) {
-    [network, note] = [null, ended];
-    addressing.says(open, network);
-  }
   sayFoot();
   const { places, frame } = placing;
   if (now === undefined || web === undefined || places === undefined || frame === undefined) {
@@ -127,6 +126,13 @@ function draw(arrived = false): void {
   if (open !== null && !places.has(open)) {
     open = null;
     addressing.says(open, network);
+  }
+  // A network waited on is fitted as the node first tells of it, the keys on the cell that
+  // stands for it; one told again is held as it stood, the view and the keys where he left them.
+  const told = fitted ? undefined : holding();
+  if (told !== undefined) {
+    [fitted, cursor, last] = [true, told.lead, undefined];
+    hands.fit(told.own);
   }
   cursor = cursor !== null && places.has(cursor) ? cursor : open;
   if (outlined()) {
@@ -177,7 +183,7 @@ function land(): void {
 /**
  * Opens the map on the network named `name` (network.ts): fitted to its cells, the rest
  * stepped back, the keys on the cell that stands for it where the map draws that one, else
- * on none. A name the node tells of no network by is said so, over the whole web.
+ * on none. A name the node tells of no network by is waited on, over the whole web.
  */
 function takeNetwork(name: string): void {
   showOutline(false);
@@ -185,9 +191,28 @@ function takeNetwork(name: string): void {
   const held = holding();
   [cursor, last, open, note] = [held?.lead ?? null, undefined, null, ""];
   addressing.says(open, network);
-  // A view fitted to no marks is the whole web, which a name let go as it is drawn keeps.
+  // A view fitted to no marks is the whole web, which a name waited on keeps.
+  fitted = held !== undefined;
   hands.fit(held?.own ?? []);
   draw();
+}
+
+/**
+ * Ends the wait on a network the node doesn't tell, at his first act, a key, a press or a
+ * turn of the wheel: word of it that came later would aim again a view his hands have
+ * since moved. A key held with another that the browser takes, as to load the page again,
+ * is no act on the map.
+ */
+function acted(event: Event): void {
+  const aside =
+    event instanceof KeyboardEvent &&
+    (event.altKey || event.ctrlKey || event.metaKey || event.key === "Shift");
+  const waits = network !== null && now !== undefined && web !== undefined;
+  if (!aside && waits && holding() === undefined) {
+    network = null;
+    addressing.says(open, network);
+    sayFoot();
+  }
 }
 
 /** Lets go of the network held, and says so: every cell is drawn as it stands again. */
@@ -429,6 +454,9 @@ windowChanges({
 });
 footStands(element(".foot", HTMLParagraphElement));
 globalThis.addEventListener("hashchange", land);
+for (const act of ["keydown", "pointerdown", "wheel"]) {
+  globalThis.addEventListener(act, acted, { capture: true, passive: true });
+}
 
 watches = watch({
   reading: (reading) => {

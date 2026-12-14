@@ -11,8 +11,9 @@ derived from what's read.
 ## The Words
 
 A device is one box, and its roles are what it does: modem, router,
-access point, switch, receiver, printer, television, thermostat or
-client (docs/glossary.md's Network words). One eero is one device with the
+access point, switch, receiver, printer, television, thermostat, game
+console or client (docs/glossary.md's Network words); not console, which
+the glossary keeps for the text screen. One eero is one device with the
 router and access point roles, listed once. Each vendor is a source
 behind those roles: eero's record (the eero daemon's), the cable modem's
 status pages, the switch's web page, a Sony receiver's UPnP answers, an
@@ -507,10 +508,17 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   TXT says whether it's open to pairing (`sf`'s lowest bit), and may
   come in a datagram apart from the SRV, so the two are joined by
   their instance's name, the instance whose SRV came first being the
-  accessory's. Only pair reads the TXT, so only pair waits for it,
-  asking that instance's TXT by name at each round after; verify, and
-  every act after it, ends its ask at the port. An ask is four rounds
-  of half a second, each read waiting only what's left of its round.
+  accessory's, and nothing else being kept once it is. Only pair reads
+  the TXT (`advert`), so only pair waits for it, asking that instance's
+  TXT by its name as written beside every instance at each round
+  after, two rounds at least; verify, and every act after it, ends its
+  ask at the port (`listening`). An ask is four rounds of half a
+  second, or six where the SRV comes in the last, each read waiting
+  only what's left of its round. A datagram is taken as the
+  accessory's by its source address alone, so a sender on the link
+  forging that address and answering first is taken for the
+  accessory: it can refuse a pair or miss a read, but never pairs, as
+  pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -579,8 +587,17 @@ and the same way away from home. `src/views/` draws each as a function
 of the record, the time, a pen and the room, so its tests set every
 width without a terminal; tables and facts come from the terminal kit.
 A device's page is `device.rs`, what its sources say in their own
-words is `said.rs`, and what the line carried over the last day is
-`carried.rs`.
+words is `said.rs`, what the line carried over the last day is
+`carried.rs`, and the game consoles off the network are `offline.rs`.
+
+A client is a game console where eero's kind says `game_console`, or
+where its host name starts `steamdeck`, SteamOS's own, which an eero
+not knowing the Deck calls generic. One eero lists as off the network
+is kept beside the devices in the record's `offline`, with `since`,
+when eero last saw it on, and left out while there are none: it has
+no address, link or radio to draw, so the page draws no device for it.
+A device off that only joins, as a phone gone out, isn't kept, and one
+eero lists both on and off between two reads is on.
 
 - `net`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
@@ -588,9 +605,16 @@ words is `said.rs`, and what the line carried over the last day is
   line's speed rather than a fault, then what the line carried over the
   last day each way: its bytes, average, share of the line's speed and
   busiest hour, and the commands that go further.
+- `net` also names each game console off the network, with how long
+  ago it was last on.
 - `net devices`: one line per device, its roles, address, time up and
   model; a narrow terminal drops the model, then the time, then the
-  address.
+  address. Below it, a game console off the network is a line of its
+  own, with when it was last on, its roles and model, the model then
+  the roles giving way. `--json` lists them as `offline`.
+- A game console off the network asked for by name, address or id is
+  refused (69) as off, saying how long ago eero last saw it on, since
+  it has nothing more to show.
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a
