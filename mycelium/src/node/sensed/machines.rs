@@ -1,97 +1,97 @@
-//! What a room is told of the units its own cells sense.
+//! What a worker machine is told of the units its own cells sense.
 //!
-//! A room, a machine this node made or holds as a worker, reads no
+//! A worker, a machine this node made or holds as one, reads no
 //! outside source. The machine that made it does, and the end of its
-//! link to the room asks this node, for the room, what moved of the
-//! units the room's cells sense
+//! link to the worker asks this node, for the worker, what moved of the
+//! units the worker's cells sense
 //! ([`Request::MachineSenses`](crate::wire::Request::MachineSenses)). The
 //! ask proves nothing of who sends it, so it is answered only to the
 //! node's own process, where the end of a link this node dialled
-//! runs, as its link to a room it made does: any other client of
-//! the socket could name a room and read what the table opens. A
+//! runs, as its link to a worker it made does: any other client of
+//! the socket could name a worker and read what the table opens. A
 //! link the other machine dialled runs in a process of its own, so
 //! its end is refused as any client is, and why says which link is
-//! answered. And the room an ask names is its own word too, so it
+//! answered. And the worker an ask names is its own word too, so it
 //! is answered only for a machine a link this node keeps in its own
 //! process reaches as it comes, by the name that link took,
 //! whoever carries the node's asks of that machine meanwhile: a
 //! link another process carries to the node proves at most the
-//! end of a link, and never a room, so it makes no machine a room,
+//! end of a link, and never a worker, so it makes no machine a worker,
 //! and an ask naming any other machine is told and kept nothing.
 //!
-//! A line is told as its source's reader says one, so the room's
+//! A line is told as its source's reader says one, so the worker's
 //! node takes it as it takes its own reader's, and every field
 //! whole: a change's failed checks cross by name, which a cell of
 //! this machine is told only where its sense names them. Which cell of
-//! the room wants what isn't said here, so the cut is the room's
+//! the worker wants what isn't said here, so the cut is the worker's
 //! node's to make as it takes the line, as it cuts what its own
 //! reader says. And a line carries no mark of whose word it is, so
 //! a tray lanes say into ([`super::lanes`]), which holds their word
-//! and never the source's own, tells a room nothing.
+//! and never the source's own, tells a worker nothing.
 //!
 //! What is refused for good, or ask after ask, is said in the log
 //! in a bounded number of lines ([`Refusals`]): each process that
 //! isn't the node's once, for sixteen at most, the sixteenth saying
 //! it is the last; the lanes' mark once a run, since it stands for
-//! good; and each bound on what rooms ask of as it comes and goes:
-//! the rooms' once an hour at most, with what the sixteen rooms
-//! that ask of most ask of, and a room's own once an hour for each
-//! room, of sixteen rooms an hour at most, so one room's asks leave
-//! no other's unsaid. A room is told the bound it is past and no
+//! good; and each bound on what workers ask of as it comes and goes:
+//! the workers' once an hour at most, with what the sixteen workers
+//! that ask of most ask of, and a worker's own once an hour for each
+//! worker, of sixteen workers an hour at most, so one worker's asks leave
+//! no other's unsaid. A worker is told the bound it is past and no
 //! count. That keeps the count out of the words and not out of a
-//! room's reach: whether an ask of so many units fits tells a room
-//! how near the others are to the rooms' bound, once they hold
+//! worker's reach: whether an ask of so many units fits tells a worker
+//! how near the others are to the workers' bound, once they hold
 //! three quarters of it.
 //!
-//! A room's cells run in fences this node can't see, and a fence
-//! reaches on a room what the room lends it, which isn't what it
+//! A worker's cells run in fences this node can't see, and a fence
+//! reaches on a worker what the worker lends it, which isn't what it
 //! reaches here: a lane in an agent's fence there may hold the
-//! room's sign-in to a forge this machine's fenced cells lack. So
-//! what such a cell may sense is the room's own table's to judge,
+//! worker's sign-in to a forge this machine's fenced cells lack. So
+//! what such a cell may sense is the worker's own table's to judge,
 //! as it does before it asks, and a unit asked for a cell the ask
 //! says runs in an agent's fence or none is told where this node's
 //! table names it in any list
 //! ([`Open::names`](crate::sense::Open::names)): what this node
-//! reads at all. The room's word of the fence is taken as it comes,
-//! so judging by it here would guard nothing a room couldn't undo
+//! reads at all. The worker's word of the fence is taken as it comes,
+//! so judging by it here would guard nothing a worker couldn't undo
 //! by saying none. A cell that reads strangers' text is told no
-//! more on a room than here: a unit asked for a cell the ask says
-//! runs strictly fenced, or with no fence said, as an older room
+//! more on a worker than here: a unit asked for a cell the ask says
+//! runs strictly fenced, or with no fence said, as an older worker
 //! asks, is judged at the strictest
 //! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]).
-//! Each unit not open so is answered as shut, for the room to tell
+//! Each unit not open so is answered as shut, for the worker to tell
 //! its cell so. Only the end of a link this node
 //! dialled by its own program, which releases the machine, and knew
 //! its name before its hello, hands a fence on: a make of its booked
 //! that very name, or the place the program was given, as by a line
 //! of its links file, is that name, or a link over that way said it
 //! before. Any other end's ask, and an older one's, says none, so
-//! its room is told only what the table opens to every cell. What
+//! its worker is told only what the table opens to every cell. What
 //! is told is each held unit beneath one
-//! asked that moved after the count the room read to, lowest first,
+//! asked that moved after the count the worker read to, lowest first,
 //! cut to what one answer holds, with the count to ask after next:
 //! the last line's where the answer was cut, and the node's own
 //! where it wasn't. A unit moves at a count no other unit moved at,
 //! so asking on from a cut misses none and tells none twice.
 //!
-//! What a room asks of a source is kept for five minutes past its
+//! What a worker asks of a source is kept for five minutes past its
 //! ask ([`Machines`]), in place of what it asked of that source before:
-//! 1,024 units a room over all its sources, so no one room takes
-//! what the rooms may ask of between them, and 4,096 over all of
+//! 1,024 units a worker over all its sources, so no one worker takes
+//! what the workers may ask of between them, and 4,096 over all of
 //! them. The ask that reached the node last is the one kept, which
-//! of two sent close together may be the earlier; the room's next
+//! of two sent close together may be the earlier; the worker's next
 //! ask mends it.
 //! A line a receptor says of it meanwhile is held though no cell of
-//! this machine senses it. That is all the node keeps of a room: it
+//! this machine senses it. That is all the node keeps of a worker: it
 //! tells by the count the ask says and marks nothing as told, so an
-//! answer that never reaches the room loses it nothing, the room
+//! answer that never reaches the worker loses it nothing, the worker
 //! asking again after the count it holds. What that count doesn't
-//! cover is the asker's to know: a room that comes to ask of a unit
+//! cover is the asker's to know: a worker that comes to ask of a unit
 //! it didn't ask of before, or whose link opened anew, asks after
 //! nought, and is told all the node holds of what it asks of. The
 //! five minutes pass as time awake does, so an asker asks more
 //! often than that for what it asks of to go on being read. Nothing
-//! of a room rests. An ask that would tell nothing is held, over
+//! of a worker rests. An ask that would tell nothing is held, over
 //! the node's socket, until something it asks of moves, an hour at
 //! most, and asked again each half of the five minutes meanwhile,
 //! so what it waits on goes on being read while it is held
@@ -123,29 +123,29 @@ const MOST_LINES: usize = crate::link::SENSED_MOST;
 /// counted: the link's own bound, past which it takes none of it.
 const LONGEST: usize = crate::link::SENSED_LONGEST;
 
-/// How long what a room asked of is kept past its ask: five minutes
-/// of time passed, which no setting of the clock moves. It runs from
-/// the ask's arrival; an ask held ([`Shared::machine_senses_held`]) is
-/// asked again each half of it, so what it waits on never lapses
-/// while it is held, and lapses at most this long after it ends.
+/// How long what a worker machine asked of is kept past its ask: five
+/// minutes of time passed, which no setting of the clock moves. It runs
+/// from the ask's arrival; an ask held ([`Shared::machine_senses_held`])
+/// is asked again each half of it, so what it waits on never lapses while
+/// it is held, and lapses at most this long after it ends.
 const KEPT_FOR: Duration = Duration::from_secs(5 * 60);
 
-/// How long a room's ask of what hasn't moved is held at most: the
-/// hour the link's end waits on it, less the minute that end gives
-/// its answer to come.
+/// How long a worker machine's ask of what hasn't moved is held at
+/// most: the hour the link's end waits on it, less the minute that end
+/// gives its answer to come.
 const HELD_AT_MOST: Duration = Duration::from_secs(60 * 60);
 
-/// The most units kept for every room together.
+/// The most units kept for every worker machine together.
 const MOST_KEPT: usize = 4096;
 
-/// The most units kept for one room, over all its sources: a
-/// quarter of [`MOST_KEPT`], so no one room takes it whole.
+/// The most units kept for one worker machine, over all its sources: a
+/// quarter of [`MOST_KEPT`], so no one worker takes it whole.
 const MOST_OF_A_MACHINE: usize = 1024;
 
 /// The most processes whose refused ask the log names in a run.
 const MOST_STRANGERS: usize = 16;
 
-/// How long after the log said a bound on what rooms ask of was
+/// How long after the log said a bound on what worker machines ask of was
 /// reached it says so again: an hour of time passed, whatever is
 /// asked meanwhile, so an ask that fits brings it no sooner and no
 /// asker has it said more often. The first ask refused past the
@@ -153,10 +153,10 @@ const MOST_STRANGERS: usize = 16;
 /// askers' doing.
 const SAID_AGAIN_AFTER: Duration = Duration::from_secs(60 * 60);
 
-/// The most rooms one line of the log names what they ask of.
+/// The most worker machines one line of the log names what they ask of.
 const MOST_NAMED: usize = 16;
 
-/// A refusal of what a room senses that the log says.
+/// A refusal of what a worker machine senses that the log says.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Refusal {
     /// Of an ask from a process that isn't the node's: the one of
@@ -164,10 +164,10 @@ enum Refusal {
     Stranger(Option<i32>),
     /// Of an ask of a tray lanes say into.
     Lanes,
-    /// Of an ask past what the rooms may ask of between them.
+    /// Of an ask past what the worker machines may ask of between them.
     Full,
-    /// Of an ask past what one room may ask of, which the log says
-    /// a room at a time ([`Refusals::share`]).
+    /// Of an ask past what one worker machine may ask of, which the log
+    /// says a worker at a time ([`Refusals::share`]).
     Share,
 }
 
@@ -176,14 +176,14 @@ enum Refusal {
 struct Said {
     /// When it last said each.
     last: BTreeMap<Refusal, Instant>,
-    /// When it last said each room past its own share, of those it
-    /// said within a [`SAID_AGAIN_AFTER`].
+    /// When it last said each worker machine past its own share, of
+    /// those it said within a [`SAID_AGAIN_AFTER`].
     shares: BTreeMap<String, Instant>,
 }
 
-/// The refusals of what a room senses that the log said this run,
-/// each with when it last did, kept with the tray, so each node says
-/// its own.
+/// The refusals of what a worker machine senses that the log said this
+/// run, each with when it last did, kept with the tray, so each node
+/// says its own.
 #[derive(Default)]
 pub(super) struct Refusals(Mutex<Said>);
 
@@ -198,10 +198,10 @@ impl Refusals {
         self.lock().last.insert(refusal, Instant::now()).is_none()
     }
 
-    /// Which room said past its own share within the hour `machine`
-    /// is, counted from one, where the log is to say so: each room
-    /// once a [`SAID_AGAIN_AFTER`], whatever another asks, so no
-    /// room's asks leave another's unsaid, and [`MOST_NAMED`] rooms
+    /// Which worker machine said past its own share within the hour
+    /// `machine` is, counted from one, where the log is to say so: each
+    /// worker once a [`SAID_AGAIN_AFTER`], whatever another asks, so no
+    /// worker's asks leave another's unsaid, and [`MOST_NAMED`] workers
     /// in one at most.
     fn share(&self, machine: &str) -> Option<usize> {
         let now = Instant::now();
@@ -250,26 +250,26 @@ impl Refusals {
     }
 }
 
-/// An ask past a bound on what rooms ask of.
+/// An ask past a bound on what worker machines ask of.
 struct Past {
     /// Which bound.
     refusal: Refusal,
-    /// Why it is refused, as its room is told: the bound, and no
-    /// count of what is asked of, which would say what other rooms
+    /// Why it is refused, as its worker machine is told: the bound, and
+    /// no count of what is asked of, which would say what other workers
     /// hold.
     why: String,
     /// How many would be asked of with it, for the log alone, as
     /// the two below are.
     would: usize,
-    /// How many of its units the table opens to a room, each once:
-    /// what it asked to have kept, as the other counts are of.
+    /// How many of its units the table opens to a worker machine, each
+    /// once: what it asked to have kept, as the other counts are of.
     asked: usize,
-    /// How many its room asked of that source before, whose place
-    /// it would take.
+    /// How many its worker machine asked of that source before, whose
+    /// place it would take.
     stood: usize,
 }
 
-/// What one room last asked of one source.
+/// What one worker machine last asked of one source.
 struct Asked {
     /// Each unit of it the table opens to every cell.
     units: BTreeSet<Unit>,
@@ -279,10 +279,10 @@ struct Asked {
     ask: u64,
 }
 
-/// What each room last asked of each source, by the room and then
-/// the source, for a [`KEPT_FOR`] past its ask.
+/// What each worker machine last asked of each source, by the worker
+/// and then the source, for a [`KEPT_FOR`] past its ask.
 pub(super) struct Machines {
-    /// What each room asked of each source last.
+    /// What each worker machine asked of each source last.
     asked: BTreeMap<(String, String), Asked>,
     /// Told as a unit moves, which wakes each ask held
     /// ([`Shared::machine_senses_held`]) to ask again.
@@ -309,7 +309,7 @@ impl Machines {
         }
     }
 
-    /// Lets go of what each room asked of a [`KEPT_FOR`] ago or
+    /// Lets go of what each worker machine asked of a [`KEPT_FOR`] ago or
     /// longer.
     pub(super) fn let_go(&mut self) {
         let now = Instant::now();
@@ -317,19 +317,20 @@ impl Machines {
             .retain(|_, asked| now.duration_since(asked.at) < KEPT_FOR);
     }
 
-    /// Each unit some room asks of, of every source, once a room.
+    /// Each unit some worker machine asks of, of every source, once a
+    /// worker.
     fn units(&self) -> impl Iterator<Item = &Unit> + '_ {
         self.asked.values().flat_map(|asked| &asked.units)
     }
 
-    /// Whether some room asks of `unit`, or of one above it.
+    /// Whether some worker machine asks of `unit`, or of one above it.
     pub(super) fn sense(&self, unit: &Unit) -> bool {
         self.units().any(|asked| asked.holds(unit))
     }
 
-    /// What each room asks of over all its sources, the most first
-    /// and rooms of as many by name: the [`MOST_NAMED`] that ask of
-    /// most, and how many more rooms there are.
+    /// What each worker machine asks of over all its sources, the most
+    /// first and workers of as many by name: the [`MOST_NAMED`] that
+    /// ask of most, and how many more workers there are.
     fn by_machine(&self) -> String {
         let mut machines: BTreeMap<&str, usize> = BTreeMap::new();
         for ((machine, _), asked) in &self.asked {
@@ -354,15 +355,16 @@ impl Machines {
     ///
     /// # Errors
     ///
-    /// When the room's units over all its sources would be more
-    /// than [`MOST_OF_A_MACHINE`], or every room's together more than
-    /// [`MOST_KEPT`]. What the room asked of last then stands as it
+    /// When the worker machine's units over all its sources would be more
+    /// than [`MOST_OF_A_MACHINE`], or every worker's together more than
+    /// [`MOST_KEPT`]. What the worker asked of last then stands as it
     /// did, until it lapses: an ask refused renews nothing.
     fn keep(&mut self, (machine, source): (&str, &str), units: &[Unit]) -> Result<(), Past> {
         self.let_go();
         let key = (machine.to_owned(), source.to_owned());
         // What stands beside this ask, which takes the place of the
-        // room's last of the source: the room's own, and every room's.
+        // worker's last of the source: the worker's own, and every
+        // worker's.
         let stood = self.asked.get(&key).map_or(0, |asked| asked.units.len());
         let past = |refusal, why, would| Past {
             refusal,
@@ -439,16 +441,16 @@ fn written(answer: &Reply) -> usize {
     serde_json::to_string(answer).map_or(usize::MAX, |written| written.len() + 1)
 }
 
-/// The line that tells a room of `unit` as `kept` holds it, as its
-/// source's reader says one: with whether it ended only where
+/// The line that tells a worker machine of `unit` as `kept` holds it,
+/// as its source's reader says one: with whether it ended only where
 /// `ends`, as a line of `changes` does and one of a source the table
 /// says doesn't. That reader says no line whose state and ending
-/// disagree ([`changes::said`](crate::sense::changes::said)): none
-/// open and ended, as a change its reader ended with no state is
-/// held, with the state it last had; and none merged or closed and
-/// going on, as only a file at rest can have a node hold one. So a
-/// change held with a state its ending disagrees with is told
-/// without that state, as its ending was said.
+/// disagree ([`changes::said`](crate::sense::changes::said)): none open
+/// and ended, as a change its reader ended with no state is held, with
+/// the state it last had; and none merged or closed and going on, as
+/// only a file at rest can have a node hold one. So a change held with
+/// a state its ending disagrees with is told without that state, as its
+/// ending was said.
 fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
     let mut fields = shown(unit, &kept.fields);
     // As that reader judges it: over where no state held is open.
@@ -467,12 +469,12 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
     line
 }
 
-/// Whether `open` tells a room of `unit`, for the fence `fences`
-/// says its cell runs in there, by the unit written as a unit
-/// writes itself: where the table names it, for a cell in an
-/// agent's fence or none, whose reach the room's own table judged;
-/// and where it opens it to the strictest, for a strict cell or one
-/// with no fence said.
+/// Whether `open` tells a worker machine of `unit`, for the fence
+/// `fences` says its cell runs in there, by the unit written as a unit
+/// writes itself: where the table names it, for a cell in an agent's
+/// fence or none, whose reach the worker's own table judged; and where
+/// it opens it to the strictest, for a strict cell or one with no fence
+/// said.
 fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
     match fences.get(&unit.to_string()) {
         Some(Kind::None | Kind::Fence) => open.names(unit),
@@ -480,13 +482,13 @@ fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -
     }
 }
 
-/// The answer that tells a room each of `moved`, the units to tell
-/// it by the count each moved at, lowest first, and `shut`: cut to
-/// [`MOST_LINES`] and to [`LONGEST`], with the count to ask after
-/// next, which is the last line's where it was cut and `seq`, the
-/// node's own, where every one was told. A line says whether its
-/// unit ended only where `ends`, as a line of `changes` does and
-/// one of a source the table says doesn't.
+/// The answer that tells a worker machine each of `moved`, the units to
+/// tell it by the count each moved at, lowest first, and `shut`: cut to
+/// [`MOST_LINES`] and to [`LONGEST`], with the count to ask after next,
+/// which is the last line's where it was cut and `seq`, the node's own,
+/// where every one was told. A line says whether its unit ended only
+/// where `ends`, as a line of `changes` does and one of a source the
+/// table says doesn't.
 fn answered(
     moved: BTreeMap<u64, (&Unit, &Kept)>,
     shut: Vec<String>,
@@ -507,7 +509,7 @@ fn answered(
         // With the comma that sets it apart from the line before.
         let long = line.to_string().len() + 1;
         // The first is told however long, since an answer cut to
-        // none would have its room ask the same again for good: a
+        // none would have its worker ask the same again for good: a
         // line past what one answer holds is the link's to refuse.
         let cut = lines.len() == MOST_LINES || (long > room && !lines.is_empty());
         if cut {
@@ -530,15 +532,15 @@ impl Tray {
     /// unit beneath one of them the table opens to every cell that
     /// moved after the count `after`, lowest first, and all of them
     /// where `after` is past this node's own count, which then began
-    /// again since the room read it; the count to ask after next;
-    /// and each unit asked that the table doesn't open to every
+    /// again since the worker machine read it; the count to ask after
+    /// next; and each unit asked that the table doesn't open to every
     /// cell, as shut. Cut to [`MOST_LINES`] and to [`LONGEST`], the
-    /// count is the last line's. What the table opens of them is
-    /// kept as what the room asks of ([`Machines`]), and nothing of
-    /// what it was told. A line is as its source's reader says one:
-    /// of `changes` with whether the unit ended, and of a source the
-    /// table says without, so the room's node takes either as it
-    /// takes its own reader's.
+    /// count is the last line's. What the table opens of them is kept
+    /// as what the worker asks of ([`Machines`]), and nothing of what
+    /// it was told. A line is as its source's reader says one: of
+    /// `changes` with whether the unit ended, and of a source the table
+    /// says without, so the worker's node takes either as it takes its
+    /// own reader's.
     ///
     /// # Errors
     ///
@@ -546,12 +548,12 @@ impl Tray {
     /// opens; when `source` is none it keeps anything of
     /// ([`Reads::of`]); when `units` aren't ones to ask of it
     /// ([`asked`]); when lanes say into this tray, whose word a line
-    /// here couldn't be marked as; or when its rooms would ask of
-    /// more between them than it keeps ([`MOST_KEPT`]), or the room
+    /// here couldn't be marked as; or when its workers would ask of
+    /// more between them than it keeps ([`MOST_KEPT`]), or the worker
     /// of more than one may ([`MOST_OF_A_MACHINE`]). An ask refused
     /// keeps nothing, and the log says the lanes' mark once a run,
-    /// the rooms' bound once an hour at most and a room's own once
-    /// an hour a room, naming the room.
+    /// the workers' bound once an hour at most and a worker's own once
+    /// an hour a worker, naming the worker.
     pub(super) fn told_a_machine(
         &self,
         (machine, source): (&str, &str),
@@ -597,9 +599,10 @@ impl Tray {
         Ok(answered(moved, shut, held.seq, ends))
     }
 
-    /// Each unit some room asks of, having let go of what lapsed:
-    /// what this node's receptors are to read for its rooms, beside
-    /// what its own cells sense, since a room reads no source itself.
+    /// Each unit some worker machine asks of, having let go of what
+    /// lapsed: what this node's receptors are to read for its workers,
+    /// beside what its own cells sense, since a worker reads no source
+    /// itself.
     pub(in crate::node) fn asked_by_machines(&self) -> BTreeSet<Unit> {
         let mut held = self.lock();
         held.machines.let_go();
@@ -607,16 +610,15 @@ impl Tray {
     }
 
     /// The line the log is to say of `machine`'s ask `past` a bound on
-    /// what rooms ask of, where it is to say one: of the rooms'
-    /// bound, where an hour passed since it was last said or it
-    /// never was, with what each of `machines` asks of, so the log
+    /// what worker machines ask of, where it is to say one: of the
+    /// workers' bound, where an hour passed since it was last said or
+    /// it never was, with what each of `machines` asks of, so the log
     /// names who holds it and not only whom it turned away; of a
-    /// room's own, where that room wasn't said past it within the
-    /// hour, nor sixteen others. Either says how many would be
-    /// asked of, how many of the ask's units are open to a room
-    /// and how many its room asked of that source before, so the
-    /// counts can be held against each other. The room is told the
-    /// bound alone.
+    /// worker's own, where that worker wasn't said past it within the
+    /// hour, nor sixteen others. Either says how many would be asked
+    /// of, how many of the ask's units are open to a worker and how
+    /// many its worker asked of that source before, so the counts can
+    /// be held against each other. The worker is told the bound alone.
     fn past_a_bound(&self, machine: &str, past: &Past, machines: &Machines) -> Option<String> {
         let Past {
             refusal,
@@ -653,9 +655,9 @@ impl Tray {
         ))
     }
 
-    /// Why a tray lanes say into tells `machine` nothing, said in the
-    /// log the first time a run with where the mark rests, since
-    /// it stands for good and every room is refused from then on.
+    /// Why a tray lanes say into tells `machine` nothing, said in the log
+    /// the first time a run with where the mark rests, since it stands
+    /// for good and every worker machine is refused from then on.
     fn lanes_tell_no_machine(&self, machine: &str) -> String {
         let why = "this node's tray holds what its lanes say and never a source's own word, \
                    so it tells a room nothing of it";
@@ -684,17 +686,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// `after` is told ([`Tray::told_a_machine`]), asked over this node's
     /// socket: only by this node's own process, as a link it keeps in
     /// that process asks, never by another client, which could name
-    /// a room and read what the table opens. The first such ask of
-    /// each process a run is said in the log, naming it, for
-    /// [`MOST_STRANGERS`] processes at most, the last of them said
-    /// as the last. And only for a machine
-    /// a link this node keeps in its own process reaches as the ask
-    /// comes ([`Asks::keeps`](crate::link::starts::Asks::keeps)), by
-    /// the name that link took, whoever carries the node's asks of
-    /// it meanwhile: the ask's own word of its room proves nothing, and a
-    /// link another process carries to the node proves at most the
-    /// end of a link, and never a room, so one naming any other
-    /// machine is told and kept nothing, with no name back.
+    /// a worker machine and read what the table opens. The first such
+    /// ask of each process a run is said in the log, naming it, for
+    /// [`MOST_STRANGERS`] processes at most, the last of them said as
+    /// the last. And only for a machine a link this node keeps in its
+    /// own process reaches as the ask comes
+    /// ([`Asks::keeps`](crate::link::starts::Asks::keeps)), by the name
+    /// that link took, whoever carries the node's asks of it meanwhile:
+    /// the ask's own word of its worker proves nothing, and a link
+    /// another process carries to the node proves at most the end of a
+    /// link, and never a worker, so one naming any other machine is
+    /// told and kept nothing, with no name back.
     pub(in crate::node) fn machine_senses(
         &self,
         (machine, source): (&str, &str),
