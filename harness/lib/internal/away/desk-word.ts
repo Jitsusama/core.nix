@@ -22,11 +22,12 @@
  *
  * A press is pressed on a line that shows one leave, and can reach
  * this door after the person came back and left again. So the shell
- * may say which leave its line showed, by its time, and a press shown
- * an older leave than the one that stands ends nothing.
+ * may say which leave its line showed, by the mark's time as it read
+ * it, and a press shown an older leave than the one that stands ends
+ * nothing.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { type Desk, deskFor } from "./evidence.ts";
 import {
 	hereMarkPath,
@@ -73,9 +74,9 @@ export const DESK_WORD_HELP = [
 	"A press comes from the desk: where the desktop's own mark says",
 	"nobody is at the keys, nothing is marked.",
 	"",
-	"--marked says which leave the pressed line showed, as the time it",
-	"was said at, a whole count of milliseconds since 1970: where the",
-	"leave that stands is newer, nothing is marked.",
+	"--marked says which leave the pressed line showed, as the mark's",
+	"own time, a whole count of milliseconds since 1970: where the mark",
+	"that stands is dated a second or more after it, nothing is marked.",
 	"",
 	"One line is said: on stdout what was marked, or on stderr why it",
 	`wasn't. It exits ${DESK_STATUS.marked} once the mark reads here, ${DESK_STATUS.unmarked} where it doesn't,`,
@@ -170,6 +171,32 @@ function marksHere(word: string): boolean {
 }
 
 /**
+ * How much later than the time a press was shown the mark must be
+ * dated to count as a newer leave: a shell may hold the mark's time
+ * cut to the second, and nobody comes back and leaves within one.
+ */
+const NEWER_BY_MS = 1000;
+
+/**
+ * When the mark beside `word` says the person left, where that is
+ * `NEWER_BY_MS` or more after `shown`, the time the pressed line
+ * showed; nothing where the mark says no leave or can't be read.
+ */
+function leftAfter(word: string, shown: number): string | undefined {
+	try {
+		const path = hereMarkPath(word);
+		if (readFileSync(path, "utf8") !== "away") return undefined;
+		const dated = statSync(path).mtimeMs;
+		return dated - shown >= NEWER_BY_MS
+			? new Date(dated).toISOString()
+			: undefined;
+	} catch {
+		// No mark to weigh, so the press is weighed as one shown no leave.
+		return undefined;
+	}
+}
+
+/**
  * Say the person is back, as pressed at the desk at `now`. A word that
  * already says here is left as it is, so its time stays the moment
  * they came back, and the mark is put right beside it where it
@@ -182,11 +209,12 @@ function marksHere(word: string): boolean {
  * a night. A machine that keeps no such mark is taken at its word,
  * and the word's trace says which it was and what ran the press.
  *
- * `marked` is the time of the leave the pressed line showed. Where
- * the leave that stands was said after it, the press is for a leave
- * that is over and marks nothing; a standing leave whose time can't
- * be read is weighed as a press shown none is, since it can't be
- * called newer.
+ * `marked` is the mark's time as the pressed line showed it. Where
+ * the mark that stands is dated after it, the press is for a leave
+ * that is over and marks nothing. The mark's time is weighed and not
+ * the word's start of absence, which a leaving session may say began
+ * long before it published; with no mark to read the press is
+ * weighed as one shown no leave, since nothing can be called newer.
  */
 export function saidBackAtTheDesk({
 	now = new Date(),
@@ -232,10 +260,14 @@ export function saidBackAtTheDesk({
 				};
 	}
 	const left = stands?.away?.since;
-	if (marked !== undefined && left !== undefined && Date.parse(left) > marked) {
+	const newer =
+		marked === undefined || left === undefined
+			? undefined
+			: leftAfter(word, marked);
+	if (newer !== undefined) {
 		return {
 			status: DESK_STATUS.newerLeave,
-			line: `nothing was marked: the word at ${word} says they left at ${plain(left)}, after the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
+			line: `nothing was marked: the word at ${word} says they left at ${newer}, after the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
 		};
 	}
 	const by = `${BY_A_PRESS}, run by process ${process.ppid}, ${desk === "unmarked" ? "on a machine that keeps no desk mark" : "the desk's mark fresh"}`;

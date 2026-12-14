@@ -16,7 +16,7 @@
  * wasn't. It exits 0 once the mark reads here, 20 where it doesn't,
  * which the line explains, 2 when asked wrongly, and 21 on a cloud
  * machine, which keeps no mark: a shell never offers the press there.
- * With `--marked`, the time the leave its line showed was said at, it
+ * With `--marked`, the mark's time as the pressed line showed it, it
  * exits 22 where a newer leave stands. It exits 23 where nobody is at
  * the keys by the desktop's mark, the one refusal a key there ends.
  * Node's own 1 (a throw, a file it can't parse or can't find) is no
