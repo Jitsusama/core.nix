@@ -10,10 +10,12 @@
 // copy or a command's start isn't listed at all. A step into a row, as the
 // right arrow and the catalogue both show it, leads with Return's own act.
 // A place asked open is said opened only where the walk got
-// (launcher/Reached.js, which the check copies beside it too).
+// (launcher/Reached.js, which the check copies beside it too), and an act
+// is weighed by its cost as d weighs it (Operators.js, copied there too).
 import QtQuick
 import "Catalogue.js" as Catalogue
 import "Reached.js" as Reached
+import "Operators.js" as Operators
 
 QtObject {
     Component.onCompleted: {
@@ -104,14 +106,6 @@ QtObject {
         expect("a review taken back is named by a command no Return runs, whose line "
             + "asks once before it: whether it ends, changes and is costly",
             [taking.ends, taking.changes, taking.costly], [true, true, true]);
-        // Asked from outside it is held back, and the walk is told why and
-        // what works in its place, as a start's and a carry's are: the
-        // act's own lines read these words, and with none here they told
-        // the walk and the journal an empty line.
-        expect("a review taken back says why nothing outside takes it, and what does: "
-            + "whether each half of its words holds any",
-            String(withdraw.said?.outside ?? "").split(" \u00b7 ").concat([""]).slice(0, 2)
-                .map(half => half.length > 0), [true, true]);
         for (const verb of ["open", "set", "brighter", "louder", "mute", "go", "use", "pause"])
             expect(`${verb} is done at once`, Catalogue.disruptive({ verb: verb }), false);
         // What Return typed in insert never does: what words.json marks as
@@ -357,6 +351,9 @@ QtObject {
             run: does, side: "" }, "category:computer\u203acategory:energy\u203asession:Reboot",
             ["Machine", "Power"]), { id: "category:computer\u203acategory:energy\u203asession:Reboot",
             kind: "action", words: "Reboot", in: "Machine \u203a Power", disruptive: true });
+        expect("one the launcher weighed as his alone says so, whatever its word",
+            Catalogue.entry({ name: "Update It", verb: "update", run: does }, "a", [], true),
+            { id: "a", kind: "action", words: "Update It", in: "", disruptive: true });
         expect("one that takes words", Catalogue.entry({ name: "Talk", verb: "say", given: does,
             ask: "what to say?", side: "listening" }, "a", []), { id: "a", kind: "action",
             words: "Talk", in: "", disruptive: false, says: "listening",
@@ -616,6 +613,28 @@ QtObject {
         expect("left at home, it isn't", Reached.reached([], passwords), false);
         expect("somewhere else as deep, it isn't",
             Reached.reached(["category:secrets", "collection:keys"], passwords), false);
+        // A walk from outside offers what d would ask before, by the command
+        // the row is named by, whatever word the row shows: a review taken
+        // back served as "Withdraw the Review", or renamed on a machine,
+        // wears a verb the catalogue's guess doesn't know.
+        const table = commands();
+        const does = () => {};
+        const withdraw = agentsWord("verb:agents:landed:withdraw");
+        const costs = (act, command) => Operators.asks(Reached.weighed(act, command), table);
+        const served = { verb: "withdraw the review", run: does };
+        expect("the catalogue's guess passes a verb it doesn't hold",
+            Catalogue.disruptive(served), false);
+        expect("yet the act costs by its command, as the vocabulary names it",
+            costs(served, Catalogue.named(withdraw.command, "", table).command), true);
+        expect("an act that says how it's put back doesn't, costly command or not",
+            costs({ run: does, undo: does }, withdraw.command), false);
+        expect("nor one its source says doesn't cost",
+            costs({ run: does, costly: false }, withdraw.command), false);
+        expect("one its source says costs does, under a command that costs nothing",
+            costs({ run: does, costly: true }, "open"), true);
+        expect("and so does one saying what it leaves",
+            costs({ run: does, leaves: "3 unsaved" }, "open"), true);
+        expect("an act that only opens costs nothing", costs({ run: does }, "open"), false);
         // An act walked from outside is said done only where nothing it ran
         // refused it, as a yes to a secret ask is withheld rather than sent.
         expect("an act nothing refused is done", Reached.refused([]), "");
