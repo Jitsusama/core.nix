@@ -118,18 +118,23 @@ fn forgetting(
 /// where what answered couldn't prove itself too, since an accessory
 /// reset on its own screen signs with a new key and reads so, and
 /// withholding it stops no impostor, which is offered it by going
-/// silent; it's Joel's own word, and costs only pairing anew.
+/// silent; it's Joel's own word, and costs only pairing anew. Where
+/// `forget` again is offered, why names `forget here` too, since an
+/// accessory that keeps putting it off or breaking off would otherwise
+/// be offered the same ask for ever.
 fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     let word = word_for(device);
-    let here = Some(format!("net devices {word} forget here"));
-    let again = Some(format!("net devices {word} forget"));
+    let forget_here = format!("net devices {word} forget here");
+    let ask_again = format!("net devices {word} forget");
+    let here = Some(forget_here.clone());
+    let again = Some(ask_again.clone());
     let (what, offered) = match &unasked {
         Unverified::Missed(why) if why.passing() => {
             ("wasn't asked to forget this machine yet", again)
         }
         Unverified::Removing(why) if why.passing() => ("put off forgetting this machine", again),
         // Its exit already says a second ask may land; one that never
-        // does is still forgotten here at Joel's word.
+        // does is still forgotten here at Joel's word, as why says.
         Unverified::Missed(Missed::Unreached(_)) => ("broke off before being asked", again),
         // The kept key is mended only by pairing anew, which forgetting
         // here begins.
@@ -167,11 +172,16 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     // An answer unlike HAP's is what answered, not net, so it's a
     // refusal by forget's exits rather than a fault here.
     let exit = if unlike { Exit::Refused } else { why.exit };
+    let because = if offered.as_deref() == Some(ask_again.as_str()) {
+        format!("{why}; if it keeps on, {forget_here} forgets it here alone")
+    } else {
+        why.to_string()
+    };
     let kept = Failure::new(
         exit,
         format!("{} {what}, so its pairing is kept", device.name),
     )
-    .because(why.to_string());
+    .because(because);
     match offered {
         Some(command) => kept.try_this(command),
         None => kept,

@@ -15532,7 +15532,7 @@ impl<S: Store> Shared<S> {
                 after,
                 fences,
                 ..
-            } => self.room_senses((&room, &source), &units, after, &fences),
+            } => self.machine_senses((&room, &source), &units, after, &fences),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
@@ -26029,7 +26029,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(asked @ Request::MachineSenses { .. }) = request {
-            return hold_room_senses(&shared, asked, lines, writing).await;
+            return hold_machine_senses(&shared, asked, lines, writing).await;
         }
         if let Ok(Request::DialTurn { machine, within }) = request {
             return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
@@ -27398,10 +27398,10 @@ async fn tell_dial_turn<S: Store>(
 }
 
 /// Holds `asked`, a room's ask of what it senses, until
-/// [`Shared::room_senses_held`] tells it something, and writes that.
+/// [`Shared::machine_senses_held`] tells it something, and writes that.
 /// A room's link says nothing more on an ask held; anything it does
 /// send, or its hanging up, ends the hold.
-async fn hold_room_senses<S: Store>(
+async fn hold_machine_senses<S: Store>(
     shared: &Shared<S>,
     asked: Request,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
@@ -27419,7 +27419,7 @@ async fn hold_room_senses<S: Store>(
         return;
     };
     tokio::select! {
-        told = shared.room_senses_held((&room, &source), &units, after, &fences) => {
+        told = shared.machine_senses_held((&room, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
         }
         _ = lines.next_line() => {}

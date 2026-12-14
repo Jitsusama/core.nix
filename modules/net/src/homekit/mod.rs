@@ -213,11 +213,13 @@ fn missed(name: &str, missed: Missed) -> Failure {
             Exit::TryAgain,
             format!("{name} has had too many tries, and waits before taking another"),
         ),
+        // Said before anything proved itself, so it's said as what
+        // answered says, since it steers Joel to reset the accessory.
         Missed::Said(Missed::MAX_TRIES) => Failure::new(
             Exit::Refused,
-            format!("{name} has had too many tries, and takes no more"),
+            format!("what answered at {name}'s address says it takes no more tries"),
         )
-        .because("it takes them again once it's reset on its own screen"),
+        .because("the accessory takes them again once it's reset on its own screen"),
         Missed::Said(Missed::BUSY) => Failure::new(
             Exit::TryAgain,
             format!("{name} is pairing with something else just now"),

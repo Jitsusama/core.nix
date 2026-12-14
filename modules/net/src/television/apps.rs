@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -203,9 +204,10 @@ pub fn url(address: IpAddr, id: &str) -> String {
 }
 
 /// What the TV at `address` says of the app `id`: the app, or none where
-/// it says it hasn't it (404); why, where it didn't answer, refused to
-/// say, or said it otherwise than a TV does, so a TV that won't say its
-/// apps isn't taken for one showing an input.
+/// it says it hasn't it (404) or answers with a page `app_in` won't say;
+/// why, where it didn't answer, refused to say, or answered with what
+/// isn't a TV's page about an app, so a TV that won't say its apps isn't
+/// taken for one showing an input.
 fn asked(agent: &ureq::Agent, address: IpAddr, id: &str) -> Result<Option<App>, String> {
     let answer = agent.get(&url(address, id)).call().and_then(|mut answer| {
         answer
@@ -218,35 +220,73 @@ fn asked(agent: &ureq::Agent, address: IpAddr, id: &str) -> Result<Option<App>, 
 }
 
 /// What `answer`, the TV's page about the app `id` or why it gave none,
-/// says of it, as `asked` says. A page cut short, past `LONGEST`, or not
-/// the app's (a redirect's, say, which the agent doesn't follow) is the
-/// TV not saying, not saying it hasn't the app.
+/// says of it, as `asked` says. A page cut short, past `LONGEST`, or no
+/// app's at all (a redirect's, say, which the agent doesn't follow) is
+/// the TV not saying, not saying it hasn't the app. One that is an app's
+/// page, naming its id, but another app's, or with a name or a state net
+/// won't say, says no app of the id asked: the TV gives the same page at
+/// each ask, so asking again would never say more.
 fn app_answered(id: &str, answer: Result<String, ureq::Error>) -> Result<Option<App>, String> {
     match answer {
-        Ok(text) => app_in(id, &text)
-            .map(Some)
-            .ok_or_else(|| "it answered otherwise than a TV does".to_owned()),
+        Ok(text) => {
+            let an_apps =
+                serde_json::from_str::<Value>(&text).is_ok_and(|said| said["id"].is_string());
+            if an_apps {
+                Ok(app_in(id, &text))
+            } else {
+                Err("it answered otherwise than a TV does".to_owned())
+            }
+        }
         Err(ureq::Error::StatusCode(404)) => Ok(None),
         Err(ureq::Error::StatusCode(status)) => Err(format!("it refused to say: {status}")),
         Err(error) => Err(error.to_string()),
     }
 }
 
+/// How a sweep's asks stand between its shares: whether the TV has
+/// answered any, how many shares' asks failed before it did, and how
+/// many shares there are.
+struct Hearing {
+    answered: AtomicBool,
+    failed: AtomicUsize,
+    shares: usize,
+}
+
+impl Hearing {
+    /// Whether to ask no more: every share's ask has failed and the TV
+    /// has answered none, as a TV in standby answers nothing, so the rest
+    /// would each wait out their `ASKED` too. One ask failing among
+    /// answers is the TV missing one, and the rest are asked.
+    fn silent(&self) -> bool {
+        !self.answered.load(Ordering::Relaxed) && self.failed.load(Ordering::Relaxed) >= self.shares
+    }
+}
+
 /// Asks `ask` after each of `ids`, `AT_ONCE` at a time, answering what it
 /// heard, the apps in `ids`' order. No ask starts once `by` has passed,
-/// so the ids it would have asked are left unasked.
+/// or once each share's first ask failed with nothing answered, so the
+/// ids it would have asked are left unasked: a TV that answers nothing
+/// costs one ask's `ASKED`, not the whole bound.
 pub fn found<'a>(
     ids: &[&'a str],
     by: Instant,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Sweep {
     let share = ids.len().div_ceil(AT_ONCE).max(1);
+    let hearing = Hearing {
+        answered: AtomicBool::new(false),
+        failed: AtomicUsize::new(0),
+        shares: ids.chunks(share).len(),
+    };
     let shares: Vec<Sweep> = thread::scope(|scope| {
         let asking: Vec<_> = ids
             .chunks(share)
             .map(|some| {
-                let ask = &ask;
-                (some, scope.spawn(move || asked_in_turn(some, by, ask)))
+                let (ask, hearing) = (&ask, &hearing);
+                (
+                    some,
+                    scope.spawn(move || asked_in_turn(some, by, hearing, ask)),
+                )
             })
             .collect();
         asking
@@ -265,22 +305,37 @@ pub fn found<'a>(
     shares.into_iter().fold(Sweep::default(), Sweep::and)
 }
 
-/// `found`'s asks after `some`, one after another until `by`.
+/// `found`'s asks after `some`, one after another until `by`, or until
+/// `hearing` says the TV is silent.
 fn asked_in_turn<'a>(
     some: &[&'a str],
     by: Instant,
+    hearing: &Hearing,
     ask: &impl Fn(&'a str) -> Result<Option<App>, String>,
 ) -> Sweep {
     let mut sweep = Sweep::default();
+    let mut failed = false;
     for id in some {
-        if Instant::now() >= by {
+        if Instant::now() >= by || hearing.silent() {
             sweep.unasked.push((*id).to_owned());
             continue;
         }
-        match ask(id) {
+        let answer = ask(id);
+        if answer.is_ok() {
+            hearing.answered.store(true, Ordering::Relaxed);
+        }
+        match answer {
             Ok(Some(app)) => sweep.apps.push(app),
             Ok(None) => sweep.missing += 1,
-            Err(why) => sweep.unsure.push(((*id).to_owned(), why)),
+            Err(why) => {
+                // Counted once a share, so the whole sweep stops only
+                // where every share found the TV silent.
+                if !failed {
+                    failed = true;
+                    hearing.failed.fetch_add(1, Ordering::Relaxed);
+                }
+                sweep.unsure.push(((*id).to_owned(), why));
+            }
         }
     }
     sweep
@@ -290,47 +345,62 @@ fn asked_in_turn<'a>(
 /// The apps on screen or running at the `last` look are asked first, and
 /// while one of them is still on screen nothing more is, so most minutes'
 /// looks are a few asks. Otherwise the apps the TV said it has are asked,
-/// or, at the first look and every `RESWEEP` looks, every one net knows,
-/// which says which it has; so a TV showing an input asks after its own
-/// apps each minute, not after every app net knows. An app the TV didn't
-/// say either way, in time or at all, is kept among its own and asked
-/// again, so a sweep cut short carries on at the next look. The look
-/// fails only where the TV said nothing of any app asked after.
+/// but those just asked; or, at the first look, the `RESWEEP`th look
+/// since and any look while the TV has said it has none, every one net
+/// knows, which says which it has. So a TV showing an input asks after
+/// its own apps each minute, not after every app net knows. An app the
+/// TV didn't say either way, in time or at all, is kept among its own
+/// and asked again, so a sweep cut short carries on at the next look.
+/// The look fails only where the TV said nothing of any app asked after
+/// in either round.
 pub fn looked<'a>(
     ids: &[&'a str],
     last: &Screen,
     within: Duration,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Result<Screen, String> {
-    let by = Instant::now() + within;
-    let heard = |asking: &[&'a str]| {
-        let sweep = found(asking, by, &ask);
-        sweep.silence(within).map_or(Ok(sweep), Err)
-    };
+    looked_by(ids, last, Instant::now() + within, within, ask)
+}
+
+/// `looked`, its rounds of asks all starting before `by`, and a TV that
+/// says nothing said not to within `within`, the whole look's bound.
+fn looked_by<'a>(
+    ids: &[&'a str],
+    last: &Screen,
+    by: Instant,
+    within: Duration,
+    ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
+) -> Result<Screen, String> {
     let seen = |id: &&str| {
         last.showing.as_ref().is_some_and(|app| app.id == *id)
             || last.running.iter().any(|running| running == id)
     };
     let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
-    if !likeliest.is_empty() {
-        let sweep = heard(&likeliest)?;
-        if sweep.apps.iter().any(|app| app.on_screen) {
-            let mut screen = screen_of(&sweep.apps, last.installed.clone());
-            screen.since_swept = last.since_swept + 1;
-            return Ok(screen);
-        }
+    let first = found(&likeliest, by, &ask);
+    if first.apps.iter().any(|app| app.on_screen) {
+        let mut screen = screen_of(&first.apps, last.installed.clone());
+        screen.since_swept = last.since_swept + 1;
+        return Ok(screen);
     }
     let (asking, since_swept) = match &last.installed {
-        Some(installed) if last.since_swept < RESWEEP => {
+        Some(installed) if !installed.is_empty() && last.since_swept + 1 < RESWEEP => {
             let has = |id: &&str| installed.iter().any(|one| one == id);
             (
-                ids.iter().copied().filter(has).collect(),
+                ids.iter().copied().filter(has).collect::<Vec<_>>(),
                 last.since_swept + 1,
             )
         }
         _ => (ids.to_vec(), 0),
     };
-    let sweep = heard(&asking)?;
+    let rest: Vec<&'a str> = asking
+        .iter()
+        .copied()
+        .filter(|id| !likeliest.contains(id))
+        .collect();
+    let sweep = first.and(found(&rest, by, &ask));
+    if let Some(why) = sweep.silence(within) {
+        return Err(why);
+    }
     let kept = |id: &&str| {
         sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
     };
@@ -570,3 +640,7 @@ fn rows_of(apps: &[App]) -> Vec<Vec<String>> {
 #[cfg(test)]
 #[path = "apps_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "screen_tests.rs"]
+mod screen_tests;
