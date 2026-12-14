@@ -17,6 +17,10 @@
 //! last, where it gives way first, and Idle says what its machines that
 //! still run cost an hour: the most that stopping them could save,
 //! since a stopped machine's disks are paid for still.
+//!
+//! Long because the list, its two folds and each row's rent are one
+//! order and one row, and their cases stand beside them: two fifths of
+//! the file is the cases.
 
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
