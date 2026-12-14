@@ -17,7 +17,7 @@ use test_pace::Timed;
 
 use super::{
     AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, TXT_ROUNDS, ask, gather,
-    question, read_name, read_until,
+    question, read_name, read_until, waited_past,
 };
 
 /// The accessory's address in these cases.
@@ -764,10 +764,25 @@ fn a_name_is_read_as_written_up_to_dnss_255_bytes() {
 }
 
 #[test]
-fn a_read_woken_short_of_its_round_waits_out_the_rest() {
+fn a_read_timed_out_or_broken_off_is_waited_past_and_any_other_failure_isnt() {
+    for (kind, past) in [
+        (io::ErrorKind::WouldBlock, true),
+        (io::ErrorKind::TimedOut, true),
+        (io::ErrorKind::Interrupted, true),
+        (io::ErrorKind::ConnectionRefused, false),
+    ] {
+        assert_eq!(
+            waited_past(kind),
+            past,
+            "a read failing with {kind:?} was read otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_round_whose_reads_are_each_woken_at_once_ends_at_its_deadline() {
     // A socket that never waits stands for a kernel waking every read at
-    // once: each gives `WouldBlock`, which is waited past, not taken for
-    // the round's end.
+    // once, so the round's loop, not one read, holds it to `until`.
     let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a socket of ours binds");
     socket
         .set_nonblocking(true)
