@@ -1065,7 +1065,7 @@ async fn a_change_a_quest_claims_with_no_live_cell_here_reaches_the_desk_naming_
         ],
         vec![
             on_quest("s-desk", "DESK01", "skiff", "idle", DESK),
-            on_quest("s-room", "OSPREY1", "osprey", "busy", OSPREY),
+            on_quest("s-worker", "OSPREY1", "osprey", "busy", OSPREY),
             // A cell elsewhere whose quest has no folder here.
             on_quest("s-nowhere", "ABSENT1", "osprey", "idle", ABSENT),
             on_quest("s-ended", "SKIFFS1", "skiff", "ended", ENDED),
@@ -1086,7 +1086,7 @@ async fn a_change_a_quest_claims_with_no_live_cell_here_reaches_the_desk_naming_
     // Its cell runs on a room, where this node feeds nobody, and the
     // node hasn't read its README yet: what it claims isn't known, so
     // no desk is fed a thing meanwhile.
-    stood.keeps(OSPREY, "work", &["jsama/tern#12"], &["s-room"]);
+    stood.keeps(OSPREY, "work", &["jsama/tern#12"], &["s-worker"]);
     stood.feeds(&table, now).await;
     assert_eq!(
         stood.lines(),
@@ -1134,12 +1134,12 @@ async fn only_a_table_naming_a_desk_has_the_quests_of_cells_elsewhere_read() {
     let stood = machine(
         &[
             (DESK, "work", &[], &["s-desk"]),
-            (OSPREY, "work", &[], &["s-room"]),
+            (OSPREY, "work", &[], &["s-worker"]),
             (ENDED, "work", &[], &["s-ended"]),
         ],
         vec![
             on_quest("s-desk", "DESK01", "skiff", "idle", DESK),
-            on_quest("s-room", "OSPREY1", "osprey", "busy", OSPREY),
+            on_quest("s-worker", "OSPREY1", "osprey", "busy", OSPREY),
             on_quest("s-ended", "SKIFFS1", "skiff", "ended", ENDED),
         ],
     );

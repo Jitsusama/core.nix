@@ -2041,7 +2041,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
         (store.keep_named_over(&way, &dial.place)).expect("the machine it reached is kept");
     }
     for number in machines.clone() {
-        let (session, address) = (format!("s-{number:02}"), format!("ROOM{number:02}"));
+        let (session, address) = (format!("s-{number:02}"), format!("ROOK{number:02}"));
         store.start_elsewhere(&session, &name(number), answers_to(&session, &address));
     }
     let _node = node(
@@ -2062,7 +2062,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     };
     let waiting: Vec<(usize, String)> = (machines.filter(waits))
         .map(|number| {
-            let (from, to) = (format!("ASK{number:03}"), format!("@ROOM{number:02}"));
+            let (from, to) = (format!("ASK{number:03}"), format!("@ROOK{number:02}"));
             (number, says(&store, &from, &[&to]))
         })
         .collect();
