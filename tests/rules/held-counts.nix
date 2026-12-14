@@ -388,6 +388,16 @@
 # box a real neighbour table lists only once the pages are read, as after
 # a boot at home, rests on the kernel's table, which no case without a
 # machine has: VM tests' lines rose by 4, to the 48988 counted with it.
+# The replay of 12 November's freeze judging the apps' wait on memory
+# beside the session's, and the pages of either that programs' own
+# reclaim reached, read from each group's pressure and memory.stat, and
+# an administrator ending a trial of the multi-gen LRU as well as
+# starting one, which only a kernel's reclaim, its cgroups and polkit
+# show together: VM tests' lines rose by 11, to the 48999 counted with
+# it. Each wait there read from its group's pressure by the line's name,
+# his apps held to using what they hold to the burst's end, and the cache
+# test held to the ranking its answers are of and to an ask giving more
+# than is idle: by 14 more, to the 49013 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -404,7 +414,7 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 48988;
+    vm-test-lines = 49013;
   };
   setOn = {
     duplicated-lines = "2026-12-14";

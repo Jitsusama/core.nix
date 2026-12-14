@@ -2,8 +2,10 @@
 //! release went unanswered says it again, and by then the book
 //! holds no make standing at the place: where the newest line the
 //! book keeps of the place is a release the node answers that
-//! nothing more is kept, whoever asks, and any other word of the
-//! place, as any word of a place the book never held, is refused.
+//! nothing more is kept, whoever asks, naming the place and no
+//! machine, and any other word of the place, as any word of a
+//! place the book never held or may have lost a make at, is
+//! refused.
 
 use super::*;
 
@@ -41,7 +43,8 @@ async fn a_release_said_once_more_is_answered_as_not_kept_whoever_asks() {
             maker_says(&shared, ("tern-place", "released", BY), who).await,
             Ok((
                 false,
-                "tern is released already, so nothing more is kept".to_owned()
+                "the make at \"tern-place\" is released already, so nothing more is kept"
+                    .to_owned()
             )),
             "{who} says a release the book holds already"
         );
@@ -73,6 +76,24 @@ async fn a_release_said_of_a_place_the_book_never_held_is_refused_as_it_was() {
         maker_says(&shared, ("wren-place", "released", BY), made::PERSON).await,
         no_make_at("wren-place"),
         "the book keeps a release, and none of this place"
+    );
+}
+
+// A crash can cut a make's line short, and the book then doubts a
+// make at the place: a release said there may be that make's first
+// word, so it is refused and never answered as kept already.
+#[tokio::test]
+async fn a_release_said_where_a_line_cut_short_may_hide_a_make_is_refused_as_it_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = tern_released(dir.path()).await;
+    let book = dir.path().join("made.jsonl");
+    let mut kept = fs::read_to_string(&book).expect("the book reads");
+    kept.push_str("{\"at\":\"soon\",\"made\":{\"provider\":\"/usr/bin/le\n");
+    fs::write(&book, kept).expect("a line cut short is written");
+    assert_eq!(
+        maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await,
+        no_make_at("tern-place"),
+        "the book may have lost a make there, so it says none released"
     );
 }
 

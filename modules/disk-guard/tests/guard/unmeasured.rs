@@ -16,7 +16,7 @@ const SAYING: &str = "DISK_GUARD_TEST_UNMEASURED_SAYS";
 
 /// A guard of one disk, and the MiB of its 100 a measure finds free:
 /// none stands for a disk that can't be measured.
-fn watching(home: &Home) -> (Guard, Arc<AtomicU64>) {
+pub(crate) fn watching(home: &Home) -> (Guard, Arc<AtomicU64>) {
     // A guard watches the disk of a source whose folder is there.
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let mut guard = home.guard(resting(home));

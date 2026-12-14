@@ -131,23 +131,27 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, a repository's network naming its repository by the key its cells' trees
+  them, one whose folder is gone saying so ahead of all else at its right and, with
+  nowhere to start, in a drawer of its own,
+  a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
-  the idle's summed over those still running, its notes only in Machines' drawer,
+  the idle's summed over those still running and unsaid short of a lent one rent
+  doesn't list or lists as stopped, its notes only in Machines' drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
-  unread or it holds no hour or a watch on hold wrote none, Rent said there as unread
+  unread or it holds no hour, Rent said there as unread
   over those notes, and nothing of it where
-  spend-watch holds none or the screen is shared, nine checks
+  spend-watch holds none, on hold too, or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
   headlines say, watched only while Health or Agents' top is on screen, the row
   that lets starts begin again standing under Starts with its drawer while they are
-  stopped and at no other time, a look its first act, with open
+  stopped and at no other time, a look its first act, Starts stepping in to it then
+  and holding no act otherwise, with open
   work's count of what should be moving summed into Asked For, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where

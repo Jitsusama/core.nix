@@ -78,7 +78,9 @@ export interface ReleaseTreeInput {
 	ended?: boolean;
 	/**
 	 * Says a line, for the person, of what the release did beyond
-	 * removing the tree, as where it kept the tree's work. Kept in the
+	 * removing the tree, as where it kept the tree's work. A quest
+	 * hands it at every release of a tree, with `ended` or without:
+	 * alone it is no leave to remove a tree that would be refused. Kept in the
 	 * quest's Journey as it is said, so it stands whether the release
 	 * then succeeds or throws; said once the release has settled, it is
 	 * not heard. Only text counts, kept as one line of at most 400

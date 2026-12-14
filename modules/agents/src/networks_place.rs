@@ -17,8 +17,9 @@ use std::cmp::Reverse;
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
+use crate::closed_row;
 use crate::network_repository;
-use crate::page::{self, Glance, MOST_FOLDED, Row, kept, said};
+use crate::page::{self, Glance, MOST_FOLDED, Row, said};
 use crate::ready::{self, Made};
 use crate::said::Said;
 use crate::spoken::Spoken;
@@ -371,9 +372,9 @@ pub fn listed<'a>(survey: &Survey<'a>, place: &str, networks: Vec<&'a Value>) ->
     page::bounded(place, rows, survey.spoken)
 }
 
-/// A closed orchestrator's row from its record (closed.rs), muted, as
-/// today's Closed says it: its name, that it's closed and what its
-/// quests spent, with its record as `held.closed`, which is what the
+/// A closed orchestrator's row from its record (closed.rs), muted: its
+/// name, and at its right what `closed_row.rs` says of it, a folder
+/// gone first, with its record as `held.closed`, which is what the
 /// shell reopens it from. Reopening opens a window, so it lists no act
 /// of the daemon's. It reads the words alone (Agents' own, and the
 /// places'), so Cells' search makes one found by name without a survey
@@ -381,9 +382,6 @@ pub fn listed<'a>(survey: &Survey<'a>, place: &str, networks: Vec<&'a Value>) ->
 pub fn rested(words: &Said, spoken: &Spoken, place: &str, record: &Value) -> Value {
     let one = &record["closed"];
     let address = one["address"].as_str().unwrap_or_default();
-    let spent = one["spent"].as_str().filter(|spent| !spent.is_empty());
-    let spent = spent.map(|spent| kept(words.fill("allOf", &[("spent", spent)]), 3));
-    let side = [Some(kept(words.word("closed"), 4)), spent];
     let name = one["name"].as_str().unwrap_or_default();
     let title = one["title"].as_str().filter(|title| !title.is_empty());
     Row::new(
@@ -395,7 +393,8 @@ pub fn rested(words: &Said, spoken: &Spoken, place: &str, record: &Value) -> Val
     .with("thing", format!("orchestrator:{address}"))
     .marked(spoken.glyph("agents:cells").unwrap_or_default(), "muted")
     .with_some("note", title.map(Value::from))
-    .side(side.into_iter().flatten().collect())
+    .with_some("drawer", closed_row::drawer(spoken, name, record))
+    .side(closed_row::side(words, spoken, record))
     .acts(Vec::new())
     .with("held", json!({"address": address, "closed": one}))
     .made()

@@ -74,6 +74,9 @@ pub fn made(axes: &[Axis], titles: &BTreeMap<String, String>, words: &Words) -> 
         his().count(),
     );
     let (reads, could) = (read.to_string(), of.to_string());
+    // Readings nothing counts yet, his or not: each row says its own.
+    let uncounted: usize = axes.iter().map(Axis::uncounted).sum();
+    let left = uncounted.to_string();
     let mut head = json!({
         "key": format!("head:{PLACE}"),
         "place": PLACE,
@@ -81,11 +84,15 @@ pub fn made(axes: &[Axis], titles: &BTreeMap<String, String>, words: &Words) -> 
         // beside ten axes read as 14 of 10 (VKCF3Z, 694b965f). With none
         // of his read it says that, as an axis unread does, and with
         // none out of fewer than could be read, how many were: not that
-        // all is in spec.
+        // all is in spec. With each of his read and none out beside
+        // readings nothing counts yet, it says how many those are, since
+        // «all in spec» vouched for what nothing takes.
         "said": if read == 0 {
             words.said("spec:axis", "unread", &[])
         } else if out == 0 && read < of {
             words.said("spec:head", "short", &[("read", &reads), ("of", &could)])
+        } else if out == 0 && uncounted > 0 {
+            words.said("spec:head", "uncounted", &[("count", &left)])
         } else if out == 0 {
             words.said("spec:head", "none", &[])
         } else if out == 1 {
@@ -104,9 +111,11 @@ pub fn made(axes: &[Axis], titles: &BTreeMap<String, String>, words: &Words) -> 
     head["out"] = json!(out);
     head["read"] = json!(read);
     head["of"] = json!(of);
+    // How many readings nothing counts yet, which are none of `of`.
+    head["uncounted"] = json!(uncounted);
     if out > 0 {
         head["glyph"] = json!("failed");
-    } else if read < of {
+    } else if read < of || uncounted > 0 {
         head["glyph"] = json!("pending");
     }
     Made { rows, head }
@@ -483,12 +492,67 @@ mod tests {
         );
     }
 
+    // A headline with none of his out and each of his that could be
+    // read, read, says how many readings nothing counts yet, under the
+    // mark a stand-in wears and as a number: «all in spec» over an
+    // axis marked for one, Polish's today, vouched for a reading
+    // nothing takes. With one out, or short of readings, it says that
+    // as before, and the number still; with none uncounted it is «all
+    // in spec» and bears no mark. One said unread says no such count.
+    #[test]
+    fn the_headline_says_how_many_readings_nothing_counts_yet() {
+        let uncounted = || {
+            Reading::new("{} surfaces", None, "", "Y2YBTS")
+                .bar(Bar::AtMost(1.0))
+                .uncounted("nothing counts this yet")
+        };
+        let his = |now: f64| {
+            Reading::new("{} rough edges", Some(now), "", "Y2YBTS")
+                .bar(Bar::AtMost(1.0))
+                .his()
+        };
+        let under = |readings: Vec<Reading>| {
+            let mut axes = axes();
+            axes.retain(|axis| axis.name != "time to done");
+            axes[2].readings = readings;
+            let head = made(&axes, &titles(), &words()).head;
+            ["said", "glyph", "uncounted", "out"].map(|fact| head[fact].clone())
+        };
+        let says = |said: &str, glyph: Value, uncounted: u64, out: u64| {
+            [json!(said), glyph, json!(uncounted), json!(out)]
+        };
+        let pending = || json!("pending");
+        assert_eq!(
+            [
+                under(vec![his(0.0), uncounted().his()]),
+                under(vec![his(0.0), uncounted().his(), uncounted()]),
+                under(vec![his(2.0), uncounted().his()]),
+                under(vec![his(0.0)]),
+            ],
+            [
+                says("all counted in spec, 1 not counted yet", pending(), 1, 0),
+                says("all counted in spec, 2 not counted yet", pending(), 2, 0),
+                says("1 reading out of spec", json!("failed"), 1, 1),
+                says("all in spec", Value::Null, 0, 0),
+            ],
+            "a headline over readings nothing counts yet said all is in spec, or didn't \
+             say how many as a number, or one over none said some"
+        );
+        let mut unjudged = axes();
+        unjudged.retain(|axis| axis.name == "security");
+        unjudged[0].readings.push(uncounted().his());
+        assert_eq!(
+            made(&unjudged, &titles(), &words()).head.get("uncounted"),
+            None,
+            "a headline said unread kept a count of what nothing counts yet"
+        );
+    }
+
     // An axis is said in spec only when every reading under it says so:
     // one nothing counts yet, beside one of his read and in spec, keeps
-    // its axis marked, as one of his whose source failed does, though
-    // the headline counts neither among those read: «all in spec» over
-    // a marked axis is held here as it stands, not as it should be,
-    // and whoever mends the headline's words changes it. Its words say how
+    // its axis marked, as one of his whose source failed does, and the
+    // headline, which counts neither among those read, says how many
+    // aren't counted where it would say all is in spec. Its words say how
     // many readings nothing counts, where every reading that can be
     // counted is his and in spec: of stand-ins they speak only where a
     // stand-in or one of his unread is under it, as they did of every
@@ -529,11 +593,20 @@ mod tests {
                 under(vec![ours, uncounted()]),
             ],
             [
-                marked("1 not counted yet", "all in spec"),
-                marked("2 not counted yet", "all in spec"),
+                marked(
+                    "1 not counted yet",
+                    "all counted in spec, 1 not counted yet",
+                ),
+                marked(
+                    "2 not counted yet",
+                    "all counted in spec, 2 not counted yet",
+                ),
                 marked("read on stand-ins", "2 of 3 read, none out"),
                 marked("read on stand-ins", "2 of 3 read, none out"),
-                marked("read on stand-ins", "all in spec"),
+                marked(
+                    "read on stand-ins",
+                    "all counted in spec, 1 not counted yet",
+                ),
             ],
             "an axis holding readings nothing counts yet didn't say how many beside all \
              else of his in spec, or spoke of them where a stand-in or one of his \

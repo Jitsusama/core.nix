@@ -1,7 +1,9 @@
 //! Health (the place `health`): nine checks in one order always (Cells,
 //! Machines, Queue, Receptors, Starts, Carried, Budgets, Spec, Asked
 //! For), each good, worth a look or bad, each stepping in to the place
-//! that holds what it judges, then Pause All Agents.
+//! that holds what it judges, then Pause All Agents. Starts has no such
+//! place: it steps in to the row under it, which stands there only
+//! while starts are stopped, and has no act otherwise.
 //!
 //! Machines is judged by `system status`'s own code (the `system`
 //! crate's parts), handed the node's records in the form its owner
@@ -138,13 +140,21 @@ pub static UNREAD_SIGNS: Signs<'static> = Signs {
 /// nothing has read it.
 struct Check {
     id: &'static str,
-    to: Option<String>,
+    steps: Steps,
     reading: Option<Reading>,
     /// What the headline says of it where that is shorter than its row.
     brief: Option<String>,
-    /// Whether a row stands under it, for one that steps in to no
-    /// place of its own: with nothing under it, it has no step.
-    holds: bool,
+}
+
+/// Where Return on a check steps in to.
+enum Steps {
+    /// The place that holds what it judges.
+    To(String),
+    /// The row under it, for one with no place of its own.
+    Under,
+    /// Nowhere: it has no place of its own and nothing under it, and a
+    /// step that lands on no row is no act.
+    Nowhere,
 }
 
 impl Check {
@@ -152,10 +162,9 @@ impl Check {
         let own = reading.as_ref().and_then(|reading| reading.to.clone());
         Self {
             id,
-            to: own.or_else(|| Some(to.to_owned())),
+            steps: Steps::To(own.unwrap_or_else(|| to.to_owned())),
             reading,
             brief: None,
-            holds: false,
         }
     }
 
@@ -188,8 +197,10 @@ fn checks(survey: &Survey) -> Vec<Check> {
         // The row that lifts a stop stands under Starts only while
         // starts are stopped (`starts_stopped.rs`).
         Check {
-            to: None,
-            holds: signs.starts_stopped == Some(true),
+            steps: match signs.starts_stopped {
+                Some(true) => Steps::Under,
+                _ => Steps::Nowhere,
+            },
             ..Check::of(
                 "starts",
                 "",
@@ -342,17 +353,18 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
         Health::Unread => "unread",
         read => read.word(),
     };
-    let row = Row::new(PLACE, check.id, "check", &name(spoken, check.id))
+    // One with no act serves none, as every part with nothing under it
+    // does, and not the lack of any: one shape for the shell to read.
+    let acts = match &check.steps {
+        Steps::To(place) => vec![page::step_to(place)],
+        Steps::Under => vec![page::step()],
+        Steps::Nowhere => Vec::new(),
+    };
+    Row::new(PLACE, check.id, "check", &name(spoken, check.id))
         .marked(mark, hue)
         .side(vec![side])
-        .with("held", json!({"health": held}));
-    // A step that lands on no row is a Return that does nothing, so a
-    // check with no place of its own and nothing under it has no act.
-    match check.to.as_deref() {
-        Some(place) => row.acts(vec![page::step_to(place)]),
-        None if check.holds => row.acts(vec![page::step()]),
-        None => row,
-    }
+        .acts(acts)
+        .with("held", json!({"health": held}))
 }
 
 /// Cells: worth a look while one is stuck.
@@ -886,18 +898,18 @@ mod tests {
                 signs: &signs,
                 ..read.survey()
             };
-            check(&place(&survey), "starts").get("acts").cloned()
+            check(&place(&survey), "starts")["acts"].clone()
         };
         assert_eq!(
             acts(Some(true)),
-            Some(json!([{"key": "verb:more", "step": "rows"}])),
+            json!([{"key": "verb:more", "step": "rows"}]),
             "stopped, it steps in to the row under it"
         );
         assert_eq!(
             [acts(Some(false)), acts(None)],
-            [None, None],
+            [json!([]), json!([])],
             "while agents may start, or before the node has said, nothing stands under \
-             it and a step would land on no row"
+             it and a step would land on no row: no act, served as none"
         );
     }
 

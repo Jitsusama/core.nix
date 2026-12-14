@@ -605,7 +605,7 @@ fn woken_answer(device: &Device, heard: bool) -> Value {
 /// Whether the TV at `address` says it's on, asked as the daemon asks it,
 /// for `longest` at most and following no redirect.
 fn awake(address: IpAddr, longest: Duration) -> bool {
-    let agent: ureq::Agent = crate::sources::at_home()
+    let agent: ureq::Agent = crate::sources::unproxied()
         .timeout_global(Some(longest))
         .max_redirects(0)
         .build()

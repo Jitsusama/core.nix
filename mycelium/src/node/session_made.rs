@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 use super::{Shared, json_of, millis_at, standing, worker};
 use crate::daemon;
 use crate::record::Session;
-use crate::record::stuck::Stuck;
 use crate::store::Store;
 
 /// What a session's record is made of, and all of it: a record made of
@@ -25,15 +24,15 @@ pub(super) struct Shown {
     standing: Option<&'static str>,
     /// The strictest fence the node has seen it in, for one fenced here.
     fence: Option<crate::declared::Kind>,
-    /// That it is stuck, as the node's last look found
-    /// ([`super::stuck`]).
-    stuck: Option<Stuck>,
+    /// That it is stuck, as this node's last look found or its own
+    /// machine's node said ([`super::stuck`]).
+    stuck: Option<serde_json::Value>,
 }
 
 /// A session as the daemon interface holds it: its fields, whether it
 /// runs here, how it stands (`standing`) where it's shown at all, the
 /// fence it was seen in (`fence_shown`), that it is stuck (`stuck`)
-/// where the node says so, and the digest of what a shut launcher
+/// where a node says so, and the digest of what a shut launcher
 /// reads of it (`told`).
 fn session_record(shown: &Shown) -> (String, serde_json::Value) {
     #[cfg(test)]
@@ -49,7 +48,7 @@ fn session_record(shown: &Shown) -> (String, serde_json::Value) {
             fields.insert("fence_shown".to_owned(), serde_json::json!(fence));
         }
         if let Some(stuck) = &shown.stuck {
-            fields.insert("stuck".to_owned(), json_of(stuck));
+            fields.insert("stuck".to_owned(), stuck.clone());
         }
     }
     let told = standing::told(&fields);
@@ -65,7 +64,7 @@ impl<S: Store> Shared<S> {
     /// record the one last made of it ([`daemon::Made`]) while all it
     /// says stands: its presence, how it stands given the sessions
     /// parked here, the fence the node has seen it in, and whether
-    /// its last look found it stuck. What each is made of is read
+    /// a node says it is stuck. What each is made of is read
     /// first, so nothing is asked of the node while the records are
     /// made.
     pub(super) fn session_records(&self) -> BTreeMap<String, daemon::Record> {
@@ -81,7 +80,7 @@ impl<S: Store> Shared<S> {
                     standing: standing::standing(&session, here, &parked, &self.boot),
                     fence: (self.fences.strictest(&session.id).ok())
                         .filter(|kind| here && *kind > crate::declared::Kind::None),
-                    stuck: self.stuck.of(&session),
+                    stuck: self.stuck.shown(&session),
                     session,
                 };
                 (shown.session.id.clone(), shown)

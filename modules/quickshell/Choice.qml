@@ -266,6 +266,9 @@ Rectangle {
     // Where its mark column starts, which a drawing standing in for its
     // glyph stands on too (the launcher's empty line's cat).
     readonly property real markAt: Theme.space.rung.inset + row.indent
+    // How much wider than a mark's column such a drawing is, which the
+    // name starts that much further in for: none for a glyph.
+    property real wider: 0
 
     // Whether it draws its glyph: a swatch is the figure itself, so it
     // stays, as does a figure's mark saying how it stands.
@@ -361,7 +364,7 @@ Rectangle {
     ReadsOn {
         id: nameBox
         visible: !row.heading
-        x: Theme.space.rung.inset + row.glyphColumn + row.indent
+        x: Theme.space.rung.inset + row.glyphColumn + row.indent + row.wider
         width: Math.max(0, Math.min(implicitWidth, row.ends - x - Theme.space.rung.groups))
         // On the mono's line, so the voice sits where the mono's name
         // would, the faces' line boxes differing.
