@@ -470,7 +470,11 @@ fn a_cell_that_waits_on_him_names_the_key_that_types_to_it_as_he_comes_to_it() {
 fn an_ask_too_long_for_the_row_is_cut_and_the_key_that_types_still_named() {
     let cut = "Shall I land the change that renames the three old\u{2026}";
     let asks = format!("{cut} \u{b7} i types to the cell");
-    assert_eq!(asked_at_length(74), asks, "a long ask as he comes to its cell");
+    assert_eq!(
+        asked_at_length(74),
+        asks,
+        "a long ask as he comes to its cell"
+    );
 }
 
 /// A window with room for under sixteen squares of the ask beside
@@ -479,9 +483,17 @@ fn an_ask_too_long_for_the_row_is_cut_and_the_key_that_types_still_named() {
 #[test]
 fn a_window_too_narrow_for_an_ask_and_the_key_says_the_ask_alone() {
     let least = "Shall I land\u{2026} \u{b7} i types to the cell";
-    assert_eq!(asked_at_length(38), least, "with sixteen squares for the ask");
+    assert_eq!(
+        asked_at_length(38),
+        least,
+        "with sixteen squares for the ask"
+    );
     let alone = "Shall I land the change that renames\u{2026}";
-    assert_eq!(asked_at_length(37), alone, "with fifteen squares for the ask");
+    assert_eq!(
+        asked_at_length(37),
+        alone,
+        "with fifteen squares for the ask"
+    );
 }
 
 /// What the row under the line says as he comes to a cell whose ask
