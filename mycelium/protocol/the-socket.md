@@ -4178,9 +4178,9 @@ on the moment the machine no longer says it lacks a thing the start
 minds. It ends at once where the machine is stopped or its own
 record says it left the realm, which no feed reaches, and the
 refusal says that alone: `osprey was started again, but was stopped
-as its room waited to be handed what it lacks, and is kept as it
-stands`, or that it `left the realm as its room waited to be handed
-what it lacks`. The wait wakes for a leaving as the time the
+as it waited to be handed what it lacks, and is kept as it stands`,
+or that it `left the realm as it waited to be handed what it
+lacks`. The wait wakes for a leaving as the time the
 machine's record names comes due, and looks once more as its own
 time runs out: a stop, a leaving or a feeding the node was told
 nothing of since the wait last woke ends it as any does, and is said
@@ -4189,14 +4189,14 @@ any time after a start that waited on it saw it link, is started
 again for the next start it would take, however lately its provider
 was asked. The node's
 log is told as the wait begins, with what the machine lacks, and as it
-ends: `osprey's room no longer says a session there would lack
-delta, 70s on`, `osprey wasn't handed what its room lacks within
+ends: `osprey's own record no longer says a session there would
+lack delta, 70s on`, `osprey wasn't handed what it lacks within
 900s`, that it was stopped or left, or that it was out of reach or
 its record couldn't be read as its time ran out; and once where
 the wait goes on with no record of the machine, `osprey's record
 can't be read 40s into the wait`. Whoever asked is told nothing
 meanwhile and has most often stopped waiting for an answer by then.
-A refusal after the time ran out says `its room was given 900s to be
+A refusal after the time ran out says `osprey was given 900s to be
 handed what it lacks`, and where the machine was out of reach then,
 `and it was out of reach as they ran out`, or where its record
 couldn't be read, `its record can't be read` and `nothing says
@@ -4206,7 +4206,7 @@ unfed is not waited for again within the hour while it lacks all it
 lacked then, in whatever order it says them and whatever it lacks
 beside: the next start it links for that minds a thing it lacked
 then is judged at once, and its refusal
-says `its room was given 900s before to be handed what it lacks, and
+says `osprey was given 900s before to be handed what it lacks, and
 lacks the same still`, naming the time it was given, or of one that
 lacks more beside, `and lacks delta still`, naming what it was
 given that time for. A start that minds only what the machine lacks
@@ -4226,20 +4226,20 @@ woken for. A start asked meanwhile that is placed nowhere, and that
 what the machine lacks alone keeps off it, waits beside that one for
 what is left of the machine's time, where before it went on to a make,
 one machine for each such start: the log says `waits beside the start
-it linked for`. It holds nothing back for good: the start goes on
-as any does, to a make where it may cost, once the machine no longer
-says it lacks the thing, it is stopped or leaves, another
+that machine linked for`. It holds nothing back for good: the start
+goes on as any does, to a make where it may cost, once the machine no
+longer says it lacks the thing, it is stopped or leaves, another
 machine would take the start, counted there as the wait ends so one
 place takes one such start, or the machine's time is out, and a
 refusal after a wait that ran out says so, `it waited beside the
-start MACHINE linked for, whose room was given 900s to be handed
+start MACHINE linked for, and MACHINE was given 900s to be handed
 delta and wasn't seen to be`. A refusal after a wait that anything
 else ended says that last too, so a start refused late is told what
 it waited for and how long: `it waited beside the start MACHINE
 linked for until MACHINE was stopped, 840s in all`, `until MACHINE
-left the realm`, `until MACHINE's room no longer said a session
-there would lack delta` or `until OTHER would take it`. A start that
-may not cost waits the
+left the realm`, `until MACHINE's own record no longer said a
+session there would lack delta` or `until OTHER would take it`. A
+start that may not cost waits the
 same, the machine being the one place it has. Who asks such a start is
 read once, before it waits, and held for all it does after, as a
 make's asker is told as it was though it ends meanwhile: its asker
@@ -4257,8 +4257,8 @@ where it may cost, and each machine made so is given its own time
 anew, being made under a name of its own: a refusal then comes as
 late as the wait, the link and that second time together. The log
 says each start as it goes on, with the machine it waited beside,
-`osprey's room wasn't seen to be handed delta in what was left of
-its 900s`, so makes that come together are read back to the machine
+`osprey wasn't seen to be handed delta in what was left of its
+900s`, so makes that come together are read back to the machine
 that wasn't fed. Any other start asked after the
 machine linked is judged on the
 machine's word as it stands (one asked again under the same name joins

@@ -474,12 +474,12 @@ impl<S: Store> Shared<S> {
                     // misses say what its room lacks, or of one gone
                     // that the realm knows no machine.
                     Err(Away::Stopped) => format!(
-                        "{} as its room waited to be handed what it lacks, {then}",
+                        "{} as it waited to be handed what it lacks, {then}",
                         Away::Stopped.said()
                     ),
                     // Nothing becomes of a machine that left.
                     Err(Away::Left) => format!(
-                        "{} as its room waited to be handed what it lacks",
+                        "{} as it waited to be handed what it lacks",
                         Away::Left.said()
                     ),
                 };
