@@ -43,9 +43,10 @@ fn a_window_too_narrow_for_an_ask_and_the_key_says_the_ask_alone() {
 }
 
 /// The ask is cut as the row is drawn, to the window of that frame,
-/// and kept whole: a window made wider says more of it, one made
-/// narrower still names the key, and what the journal and
-/// `:messages` are given is the cell's words.
+/// and one as short as a note keeps is kept whole: a window made
+/// wider says more of it, one made narrower still names the key,
+/// and what the journal and `:messages` are given is the cell's
+/// words.
 #[test]
 fn an_ask_is_cut_for_the_row_as_it_is_drawn_and_kept_whole() {
     let key = "i types to the cell";
@@ -155,6 +156,61 @@ fn a_window_too_narrow_for_the_key_cuts_an_ask_as_a_wider_one_does() {
     assert_eq!(said, row, "an ask that opens on a long word, in 30 columns");
     let said = under(&come_to_one_that_asks(30, &format!(" {asks}")));
     assert_eq!(said, row, "the same after a blank");
+}
+
+/// At every width from the narrowest that names the key, the row
+/// is no wider than the window, ends in the key, and says the
+/// ask whole exactly where the ask and the key fit.
+#[test]
+fn at_every_width_with_room_the_row_fits_the_window_and_ends_in_the_key() {
+    let key = " \u{b7} i types to the cell";
+    let whole = format!("{LONG}{key}");
+    let mut opened = come_to_one_that_asks(74, LONG);
+    for columns in 38..=160 {
+        let said = at_width(&mut opened, columns);
+        let wide = usize::from(columns);
+        assert!(said.chars().count() <= wide, "{columns}: too wide, {said}");
+        assert!(said.ends_with(key), "{columns}: no key in {said}");
+        let fits = whole.chars().count() <= wide;
+        assert_eq!(said == whole, fits, "{columns}: {said}");
+    }
+}
+
+/// An ask of several lines is said on one, a character that
+/// draws nothing left out, and is cut where a line ended as at
+/// any blank, with no blank left before the mark.
+#[test]
+fn an_ask_of_several_lines_is_said_on_one_and_cut_at_a_whole_word() {
+    let asks = "aaaa bbbb\n\na-word-of-forty-squares-that-has-no-room dddd\u{7}";
+    let row = "aaaa bbbb\u{2026} \u{b7} i types to the cell";
+    let said = under(&come_to_one_that_asks(60, asks));
+    assert_eq!(said, row, "an ask of three lines in 60 columns");
+    let mut opened = come_to_one_that_asks(160, asks);
+    let said = at_width(&mut opened, 160);
+    assert!(!said.contains('\u{7}'), "a bell was drawn: {said:?}");
+    assert!(
+        said.ends_with("dddd \u{b7} i types to the cell"),
+        "{said:?}"
+    );
+}
+
+/// What the note leaves out of an ask is marked, and once: an ask
+/// of more squares than it keeps, and one of few squares and more
+/// letters than it reads, each end in the one mark before the key.
+#[test]
+fn what_a_note_leaves_out_of_an_ask_is_marked_once() {
+    let key = " \u{b7} i types to the cell";
+    let sentences = "Shall I land it or hold it for your read? ".repeat(16);
+    let marked = format!("Shall I land it? e{}", "\u{301}".repeat(600));
+    for asks in [sentences, marked] {
+        let mut opened = come_to_one_that_asks(74, &asks);
+        opened.window.draw().expect("it draws");
+        let kept: Vec<String> = opened.window.recorded.told.words(None).collect();
+        let ask = kept.iter().find_map(|said| said.strip_suffix(key));
+        let ask = ask.expect("a note that ends in the key");
+        assert!(ask.ends_with('\u{2026}'), "unmarked: {ask:?}");
+        assert!(!ask.ends_with("\u{2026}\u{2026}"), "marked twice: {ask:?}");
+    }
 }
 
 /// What the row under the line says once the terminal is made
