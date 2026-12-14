@@ -151,7 +151,7 @@ export function cacheRoot(env, home) {
 
 /**
  * The folder of pi's state the fence keeps read-only to its commands,
- * which every install's folder must lie in (fence-home.ts).
+ * which every install's folder must lie in (fence-read-only.ts).
  *
  * @type {typeof import("./stripped-source.d.mts").heldState}
  */
