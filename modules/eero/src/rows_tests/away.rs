@@ -2,7 +2,7 @@
 //! sits, what it says, what finds it and which devices earn one.
 
 use super::super::*;
-use super::{made, model, named, side_and_note};
+use super::{made, model, named, side_and_note, told, words};
 
 /// The names of `rows` in the place's order.
 fn in_order(rows: &[Value]) -> Vec<&str> {
@@ -89,6 +89,35 @@ fn consoles_away_sit_under_their_own_node_the_last_on_first() {
 }
 
 #[test]
+fn a_console_away_from_no_node_eero_lists_comes_after_every_node() {
+    let mut model = model();
+    model.devices_off[0].node = Some("gone".into());
+    let rows = made(&model);
+    let names = in_order(&rows);
+    let at = |name: &str| names.iter().position(|one| *one == name).expect(name);
+    assert_eq!(
+        at("game console 2") + 1,
+        at("profile 1"),
+        "the console away from a node gone isn't last of the devices: {names:?}"
+    );
+    let deck: Vec<&Value> = rows
+        .iter()
+        .filter(|row| row["name"] == "game console 2")
+        .collect();
+    assert_eq!(deck.len(), 1, "it's a row other than once");
+    // The row and its drawer come by two roads, by node and in all, and
+    // only here do they part: the row must still name a drawer served.
+    let served = crate::drawers::records(&model, &told(), &words(), &Numbers::default());
+    assert!(
+        served
+            .iter()
+            .any(|record| record["key"] == deck[0]["drawer"]),
+        "its row names {} where no drawer is served",
+        deck[0]["drawer"]
+    );
+}
+
+#[test]
 fn a_console_listed_both_on_and_off_is_on_alone() {
     let mut model = model();
     let on = model
@@ -158,6 +187,7 @@ fn a_host_name_makes_a_console_only_where_eero_knows_no_kind() {
         (Some("generic"), "SteamDeck-hall", true),
         (Some("unknown_computer"), "steamdeck", true),
         (None, "steamdeck-2", true),
+        (Some(""), "steamdeck", true),
     ];
     for (kind, hostname, console) in cases {
         let mut model = model();

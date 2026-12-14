@@ -58,22 +58,35 @@ fn a_console_away_opens_on_when_it_was_last_on_what_it_is_and_where() {
             ("Node", "Study · eero Pro 6"),
             ("Band", "5 GHz"),
             ("Hardware Address", "02:00:00:00:00:18"),
-            ("Hostname", "game console 2"),
             ("First Seen", "<moment>"),
         ]),
-        "it says otherwise than eero lists it off"
+        "it says otherwise than eero lists it off, or says its title again as its host name"
     );
     let at = |at: &str| time::to_unix(at).map(|seconds| seconds * 1000);
     assert_eq!(
         (
             drawn["facts"][0]["at"].as_i64(),
-            drawn["facts"][6]["at"].as_i64()
+            drawn["facts"][5]["at"].as_i64()
         ),
         (
             at("2026-11-07T21:38:27.775Z"),
             at("2026-11-04T01:15:35.789Z")
         ),
         "its times aren't eero's last active and first seen"
+    );
+}
+
+#[test]
+fn a_console_away_says_a_host_name_other_than_its_title() {
+    let mut model = model();
+    for off in &mut model.devices_off {
+        off.hostname = Some("steamdeck".into());
+    }
+    let drawn = drawer(&model, deck(&model), &words());
+    assert!(
+        said(&drawn).contains(&("Hostname".to_owned(), "steamdeck".to_owned())),
+        "a host name not its title is left out: {:?}",
+        said(&drawn)
     );
 }
 

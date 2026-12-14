@@ -87,9 +87,10 @@ const STEAM_DECK: &str = "steamdeck";
 const UNKNOWN: [&str; 2] = ["generic", "unknown_computer"];
 
 /// Whether a device is a game console, by eero's kind, or by its own name
-/// where eero gives it no kind it knows: a host name is the device's own
-/// choice, so it never outranks a kind eero knows.
+/// where eero gives it no kind it knows, an empty one among them: a host
+/// name is the device's own choice, so it never outranks a kind eero knows.
 fn a_game_console(kind: Option<&str>, hostname: Option<&str>) -> bool {
+    let kind = kind.filter(|kind| !kind.is_empty());
     let named = hostname
         .and_then(|name| name.get(..STEAM_DECK.len()))
         .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_DECK));

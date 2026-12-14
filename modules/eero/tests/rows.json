@@ -53,10 +53,6 @@
           "said": "02:00:00:00:00:18"
         },
         {
-          "name": "Hostname",
-          "said": "game console 2"
-        },
-        {
           "as": "moment",
           "at": 1793754935000,
           "name": "First Seen",

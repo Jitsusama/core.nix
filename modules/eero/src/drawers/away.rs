@@ -45,6 +45,7 @@ fn drawer(model: &HomeNetwork, device: &DeviceOff, words: &Words) -> Value {
         .as_deref()
         .and_then(|id| model.nodes.iter().find(|node| node.id == id));
     let how = say(if device.ethernet { "ethernet" } else { "wifi" });
+    let title = called::off(device, say("made"));
     let kind = device
         .kind
         .as_deref()
@@ -89,10 +90,15 @@ fn drawer(model: &HomeNetwork, device: &DeviceOff, words: &Words) -> Value {
             device.band.as_deref().unwrap_or(""),
         ),
         fact(words, "eero:device:mac", &device.mac),
+        // Left out where it's what the drawer is titled, as a device on's.
         fact(
             words,
             "eero:device:hostname",
-            device.hostname.as_deref().unwrap_or(""),
+            device
+                .hostname
+                .as_deref()
+                .filter(|hostname| *hostname != title)
+                .unwrap_or(""),
         ),
         fact(
             words,
@@ -113,7 +119,7 @@ fn drawer(model: &HomeNetwork, device: &DeviceOff, words: &Words) -> Value {
     json!({
         "eyebrow": eyebrow,
         "eyebrowNames": on.is_some(),
-        "title": called::off(device, say("made")),
+        "title": title,
         "facts": facts,
     })
 }
