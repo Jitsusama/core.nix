@@ -195,6 +195,10 @@ pub struct Measured {
     /// Open work's count, as its file holds it, none while it has none.
     pub open_work: Option<Value>,
     shown: Arc<Wanted>,
+    /// Whether cadence's headlines are followed on this machine at
+    /// all, and when their follower last told one, or took one back.
+    follows: bool,
+    answered: Option<Instant>,
     shared_at: Option<Instant>,
     heard: Tellings,
     read: Option<Reading>,
@@ -229,9 +233,16 @@ impl Measured {
             Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
             Told::Holds(reading) => self.read(reading),
             Told::Reads(wanted) => self.wanted = wanted,
-            Told::Shows(shown) => self.shown = shown,
-            Told::Cadence(heads::Said::Head("spec", head)) => self.spec = head,
-            Told::Cadence(heads::Said::Head(_, head)) => self.asked = head,
+            Told::Shows(shown) => (self.shown, self.follows) = (shown, true),
+            Told::Cadence(heads::Said::Head(place, head)) => {
+                self.answered = Some(now);
+                let kept = if place == "spec" {
+                    &mut self.spec
+                } else {
+                    &mut self.asked
+                };
+                *kept = head;
+            }
             // A watch that answers again holds nothing until its answer
             // comes. One that still stands is counted above, which is
             // all it is told for: the places are made again, and one
@@ -312,6 +323,22 @@ impl Measured {
     /// a while.
     pub fn shows_health(&self) {
         self.shown.want(Instant::now());
+    }
+
+    /// Whether cadence's headlines are followed here and neither is in
+    /// hand for no fault of cadence's: nothing shows Health, so their
+    /// watch isn't held, or it was asked less than the paces a watch
+    /// may go unanswered before `now` and has said nothing since.
+    /// Health then knows no ill of them, and can't say all is well.
+    #[must_use]
+    pub fn awaits_cadence(&self, now: Instant) -> bool {
+        let unanswered = |since: Instant| {
+            let within = holds::PACE * heads::UNANSWERED;
+            self.answered.is_none_or(|at| at < since)
+                && now.saturating_duration_since(since) < within
+        };
+        let none_held = self.spec.is_none() && self.asked.is_none();
+        self.follows && none_held && self.shown.wanted_since(now).is_none_or(unanswered)
     }
 
     /// What the session mycelium holds under `held` takes of this

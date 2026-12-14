@@ -1095,9 +1095,18 @@ watch opens as either place is made, and is let go some seconds after
 neither is; the whole's summary, made while the launcher is shut,
 never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
-machine, and where the daemon follows no node. While the launcher is
-shut the summary's Health counts neither of cadence's, so it may say
-less than the top does once Agents opens.
+machine, and where the daemon follows no node.
+
+While cadence is followed here and neither headline is in hand for no
+fault of cadence's, the two are awaited: nothing watches them, the
+launcher shut, or their watch was asked under ten seconds ago and has
+said nothing since. An ill of theirs is then not ruled out, so Health
+with no ill read says "…", never "all well": on its own head, on the
+top's row, which wears Health's own mark in `muted`, and in the fact
+the summary gives Home's drawer. An ill that is read is said and leads
+all the same. Once cadence has answered, or those ten seconds have
+passed, a headline not in hand is unread for a cause of cadence's and
+holds nothing back, as any check whose source is silent.
 
 A headline bears no time, so the watch names a second kind, `read`:
 cadence-spec's record of when each headline was read (`read:<place>`),
@@ -1106,8 +1115,7 @@ cadence itself lets that reading stand. A headline is a reading of now
 only where it says `unread` is false, its `read:<place>` came with it
 and the daemon's own clock is at or after that record's `made` and at
 or before its `until`, judged each time a place is made; otherwise it
-is no reading, so Spec says "…" and Asked For says what open work
-alone counts, or "…" where that is unread or says none. So one a hung
+is no reading, so Spec says "…" and Asked For does too. So one a hung
 cadence-spec stopped renewing, its socket still open, or one from
 before the machine slept, turns unread once its `until` has passed:
 minutes, the span cadence gives a reading with its deadlines and a
@@ -1150,17 +1158,21 @@ all that is open. It is heard as the file lands, and is unread where
 the file is absent, says its record `stopped` coming, was written over
 forty minutes ago or ahead of the clock, or has no such count, each as
 Open Work's own row holds its figure. Asked For says the two in the
-one count, "{count} with no one on it". It says an ill of either
-though the other is unread, and all with someone on them only where
-both are read and both say none.
+one count, "{count} with no one on it", and all with someone on them
+where both say none. It is read only where both are: one count alone
+would be said as the sum, short of the other, so with either unread it
+says "…". Open work's own count is still said on its own row.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, and no check
-is ill, it says "…": nothing ill is then not all well. Another check
-unread holds nothing back, since its source may not be on this machine
-at all.
+Machines is unread, the node away or yet to say a machine, or cadence's
+headlines are awaited, and no check is ill, it says "…": nothing ill
+is then not all well, and the top's row wears Health's mark in
+`muted`. Another check unread holds nothing back, since its source may
+not be on this machine at all. The top's row, this head and the
+summary's fact are made by the one rule from the one reading, and say
+the same.
 
 ## Carried
 

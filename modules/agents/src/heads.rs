@@ -57,7 +57,7 @@ const LINE: usize = 1 << 20;
 /// cadence-spec answers a watch at once with what it holds, so one that
 /// took the watch and says nothing is stuck, as one systemd holds the
 /// socket for and can't start.
-const UNANSWERED: u32 = 2;
+pub const UNANSWERED: u32 = 2;
 
 /// For how long a headline told is a reading of now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
