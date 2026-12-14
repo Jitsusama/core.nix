@@ -122,6 +122,17 @@ describe("a session its node says the person asked the start of", () => {
 			{ by: "start", from: "home" },
 		]);
 	});
+
+	it("posts where its own node proved they asked from their launcher, and keeps which surface", async () => {
+		await personAsked("home", "launcher");
+		const { reviews, posts } = over(3112, windowHolding());
+
+		expect(await reviews("approve")).not.toMatch(REFUSED);
+		expect(posts()).toBe(1);
+		expect(written().map((post) => post.on)).toEqual([
+			{ by: "start", from: "this machine", surface: "launcher" },
+		]);
+	});
 });
 
 // A node hands the session it starts its own prose and, where the
