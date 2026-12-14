@@ -468,12 +468,14 @@ impl Guard {
         };
         let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
-        // the writer has a file open on.
+        // the writer has a file open on. Not one a pass of this step
+        // left out of critically full: the step measured it before.
         let Some((path, band)) = self
             .watched
             .iter()
             .filter(|(_, watched)| {
                 watched.band == Band::CriticallyFull
+                    && !watched.left_eased()
                     && watched
                         .rest
                         .is_some_and(|rest| rest.band == Band::CriticallyFull)
