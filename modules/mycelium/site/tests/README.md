@@ -190,6 +190,7 @@ none for it; the foot says which network and no control is added;
 Escape, a press on open ground and minus let go a layer a press, the
 address following; a name no network bears is said so over the whole
 map; a node that hasn't told its networks, its watch broken or refused,
+whether the page saw it break or joined it broken,
 is waited on with the address kept and nothing said of the name, and
 the network taken once it tells them; a network the node stops telling
 is let go, said to be none and off the address; the address changing is
