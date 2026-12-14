@@ -10,7 +10,8 @@ its seat as keys come can be counted on): a single pose held a moment while the 
 which moves it none and draws a frame each way (a quiet play may come between, in poses no glance
 is), plays in place once they stop, and once they've been gone a while
 a hop that rises and lands where it sat, a wander along the margin that a key doesn't
-end, the cat walking back by itself, and a ball of yarn batted off and a pounce on
+end, the cat walking back by itself, a trip over the gap onto the top of the window beside
+its own and back, and a ball of yarn batted off and a pounce on
 nothing, each gone through whole and each walking it back after, and the puppy's visit, the cat
 hopping where it sits, and riding its window as a column moved past it after the keys' going
 ended the visit. How a hop, the yarn, a
@@ -73,6 +74,10 @@ WANDERS = (24, 128)
 # How long to wait on the walk back over its column: a gentle long walk, at most about 8 s,
 # and some for a loaded builder.
 HOME = timedelta(seconds=15)
+# How long a trip next door may take each way: from the middle of its column, over the gap
+# and up to three of its lengths onto the top beside, some 400 cells of a pixel here at an
+# amble of 24 a second, and some for a loaded builder.
+TRIP = timedelta(seconds=60)
 # What the cat says as a play that moves it is done (MarginCatScreen.qml's tell), each
 # play's beats in order (modules/margin-cat/MarginCatGames.js), each of which every run
 # must go through, the drawings of a hop, and how long a play may take: about 6 s, and some
@@ -1111,3 +1116,53 @@ def rode_or_sat(reports: tuple[Json, Json], seat: Json, motion: tuple[str, str, 
         f" {into} ms into a motion of {carried['slides']}: {carried}"
     )
     return f"sat at once, {called} heard once its spring was done"
+
+
+def test_away_it_goes_over_the_gap_onto_the_top_next_door_and_walks_back(shell: Shell) -> None:
+    """Gone from the keys, it leaps the gap onto the window beside its own, sits, and comes home.
+
+    Joel, 2026-12-14: "she needs to jump over window bridges". Where the trip goes and which
+    top it takes are held in Qt's engine (modules/margin-cat/tests/margin-cat.qml); here, that
+    the shell hears the tile beside its own once the trip asks for every tile, since at rest it
+    hears only the one it sits on, and that its walk there is planned over both columns: a
+    walk to a place wholly on the other window's top, leaping on the way, never one over the
+    air, and the same home again by itself, with no key.
+
+    It's the last case, so the columns its two windows open as are the only thing it leaves.
+    """
+    first, second, seat, _ = side_by_side(shell)
+    beside = layout_now(shell, second)
+    left, wide = beside["tile_pos_in_workspace_view"][0], beside["tile_size"][0]
+    ask(shell, "across")
+    since = shell.mark()
+    trips: list[Json] = []
+
+    def sets_off(said: str) -> bool:
+        at = placed(said)
+        if at is None or not at.get("strolling") or not walking(at) or at["walk"].get("play"):
+            return False
+        to = at["walk"]["to"]
+        if not left - 0.5 <= to <= left + wide - at["size"] + 0.5:
+            return False
+        trips.append(at)
+        return True
+
+    shell.reported(SITS, sets_off, since, STROLLS)
+    walk = trips[0]["walk"]
+    assert "leaps" in walk["beats"], f"it set off next door with no leap over the gap: {walk}"
+    shell.reported(
+        SITS,
+        lambda said: (
+            (at := placed(said)) is not None and not walking(at) and abs(at["x"] - walk["to"]) <= 1
+        ),
+        since,
+        TRIP,
+    )
+    since = shell.mark()
+    shell.reported(SITS, lambda said: home(placed(said), first, seat), since, TRIP)
+    found, _ = reports(shell, since)
+    back = [at["walk"] for at in found if walking(at)]
+    assert back, f"it came back over {first} unwalked"
+    assert any("leaps" in one["beats"] for one in back), (
+        f"it came home from next door with no leap over the gap: {back[0]}"
+    )
