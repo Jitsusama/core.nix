@@ -5,7 +5,10 @@
 
 use std::time::Duration;
 
-use super::harness::{a_workers_harness, cut_under, found, judged, records, unshared, works};
+use super::harness::{
+    PIPE_WITHIN, a_workers_harness, cut_under, ended_within, found, judged, records, unshared,
+    works,
+};
 use super::*;
 
 /// Has this thread's judgings read the time `by` later from now on.
@@ -573,6 +576,12 @@ fn a_record_named_is_not_named_again_a_minute_short_of_its_hour() {
 // is opened without waiting and holds nothing to read.
 #[test]
 fn a_record_too_long_a_link_or_a_pipe_is_said_by_its_name() {
+    ended_within(PIPE_WITHIN, each_is_said_by_its_name);
+}
+
+/// What the case of a record too long, a link and a pipe holds, on
+/// whichever thread runs it.
+fn each_is_said_by_its_name() {
     let machine = Machine::new();
     let (harness, apart) = a_workers_harness(&machine);
     works(&harness, "s-apart", OTHER);
