@@ -80,6 +80,37 @@ async fn a_naming_is_said_in_the_books_file_once_on_a_line_of_its_own() {
     );
 }
 
+// The tests that take a start's line from the book's file pass over
+// a naming's line by how it opens, so the line the node writes must
+// open so: this holds that reader and the node's writer together.
+#[tokio::test]
+async fn the_tests_reader_of_starts_passes_over_a_naming_as_the_node_writes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    names_it(&store, "s-wren", "WREN01");
+
+    skiff.read_sessions();
+
+    let book = fs::read_to_string(dir.path().join("starts.jsonl")).expect("a book");
+    let named = |line: &&str| line.contains("\"names\"");
+    assert_eq!(
+        book.lines().filter(named).count(),
+        1,
+        "wanted one naming in the file, as the node writes it: {book}"
+    );
+    let read: Vec<&str> = starts_said(&book).collect();
+    assert_eq!(
+        read.len() + 1,
+        book.lines().count(),
+        "wanted one line passed over, the naming's: {book}"
+    );
+    assert_eq!(
+        read.iter().copied().filter(named).count(),
+        0,
+        "wanted no naming among the lines read as starts: {read:?}"
+    );
+}
+
 // A program held may begin a session anew without leaving its hold,
 // so a start keeps each session that names its hold, eight at the
 // most. The ninth is kept nowhere, and the log says so once.
