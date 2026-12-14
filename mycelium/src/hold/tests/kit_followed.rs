@@ -73,6 +73,142 @@ fn kit_told(starter: &Starter, folder: &Path) -> String {
         .map_or_else(|| "no kit named".to_owned(), str::to_owned)
 }
 
+/// What the node's log says where `link` can't be read as a hold
+/// starts and the hold is told `folder`; asked while it can't be.
+fn says_lost(link: &Path, folder: &Path) -> String {
+    let read = fs::canonicalize(link);
+    let why = read.map_or_else(|error| error.to_string(), |_| "it reads".to_owned());
+    format!(
+        "holds are told the realm's kit as the folder checked, {:?}, since {:?}, the path \
+         this node was given it by, can't be read ({why}); each hold started once it reads \
+         follows it again",
+        folder.display(),
+        link.display()
+    )
+}
+
+/// Each line the log said on this thread of a kit's path that can't
+/// be read.
+fn said_lost() -> Vec<String> {
+    crate::lines::said_holding("can't be read")
+}
+
+// A session held through an update of its machine is the case: its
+// path named the kit as it resolved when its node started, so it ran
+// the tools from before for as long as it was held, the program it
+// asks its node through among them.
+#[test]
+fn a_hold_is_told_its_kit_by_the_path_its_node_was_given() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    kit_in(dir.path(), "first");
+    let link = linked(dir.path(), "first");
+    let starter = starter(&dir.path().join("holder"), as_its_node_carries(&link));
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        link.display().to_string(),
+        "a hold's kit is the link its node was given, so what is laid behind the link \
+         later is what its session finds"
+    );
+    kit_in(dir.path(), "second");
+    linked(dir.path(), "second");
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        link.display().to_string(),
+        "and a hold started once the link leads to another kit is told the link still"
+    );
+    assert_eq!(
+        said_lost(),
+        Vec::<String>::new(),
+        "with nothing said of a path that reads"
+    );
+}
+
+// A link taken away as a machine is laid anew reads for a moment as
+// nothing: a hold started then still has its tools, the ones checked.
+#[test]
+fn a_hold_started_while_its_kits_path_cant_be_read_is_told_the_folder_checked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = kit_in(dir.path(), "first");
+    let link = linked(dir.path(), "first");
+    let starter = starter(&dir.path().join("holder"), as_its_node_carries(&link));
+    fs::remove_file(&link).expect("the link goes");
+    let lost = [says_lost(&link, &first)];
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        first.display().to_string(),
+        "a hold started while the link can't be read is told the folder the node checked"
+    );
+    assert_eq!(said_lost(), lost, "and the node's log says so, whole");
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        first.display().to_string(),
+        "the next hold started so is told that folder too"
+    );
+    assert_eq!(
+        said_lost(),
+        lost,
+        "and the log says it once, not for each hold"
+    );
+}
+
+// The log's one line stands for one stretch the path couldn't be
+// read in: a second stretch is said too.
+#[test]
+fn a_kits_path_that_reads_again_is_followed_again_and_its_next_loss_is_said_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = kit_in(dir.path(), "first");
+    let link = linked(dir.path(), "first");
+    let starter = starter(&dir.path().join("holder"), as_its_node_carries(&link));
+    fs::remove_file(&link).expect("the link goes");
+    let lost = says_lost(&link, &first);
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        first.display().to_string(),
+        "a hold started while the link can't be read is told the folder checked"
+    );
+    linked(dir.path(), "first");
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        link.display().to_string(),
+        "a hold started once the link reads again is told the link"
+    );
+    fs::remove_file(&link).expect("the link goes again");
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        first.display().to_string(),
+        "and one started as it can't be read again is told the folder checked"
+    );
+    assert_eq!(
+        said_lost(),
+        [lost.clone(), lost],
+        "the log says each stretch the link couldn't be read in, once"
+    );
+}
+
+// Each copy of a node's starter starts holds of the one node, so the
+// log's one line is for them all.
+#[test]
+fn a_kits_path_that_cant_be_read_is_said_once_between_the_copies_of_a_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = kit_in(dir.path(), "first");
+    let link = linked(dir.path(), "first");
+    let starter = starter(&dir.path().join("holder"), as_its_node_carries(&link));
+    let copy = starter.clone();
+    fs::remove_file(&link).expect("the link goes");
+    let lost = [says_lost(&link, &first)];
+    assert_eq!(
+        kit_told(&starter, dir.path()),
+        first.display().to_string(),
+        "a hold the starter starts while the link can't be read is told the folder checked"
+    );
+    assert_eq!(
+        kit_told(&copy, dir.path()),
+        first.display().to_string(),
+        "as is one a copy of it starts"
+    );
+    assert_eq!(said_lost(), lost, "and the log says it once between them");
+}
+
 // What a run is given stays what was checked: a run is short, and a
 // fenced one has on its path only what its node read.
 #[test]
