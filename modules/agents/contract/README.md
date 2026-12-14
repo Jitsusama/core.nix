@@ -168,7 +168,9 @@ step in to those places.
   it, where they would ride every answer: it steps in to a place of its
   own, which holds 50 at most and then one last row saying how many more
   and "type to find". A count is served as a count, never as a list for
-  the shell to measure.
+  the shell to measure. A strip holds twenty readings at the most, which
+  is what the graph's column draws: a longer list is read at even steps,
+  the most urgent first, so it keeps its shape.
 - **One order for cells**, in every list: needs you by longest wait, stuck,
   paused, moving by newest turn, quiet, dormant, out of reach, ended. A lens with a
   figure (costliest, heaviest) orders by the figure and says it after the

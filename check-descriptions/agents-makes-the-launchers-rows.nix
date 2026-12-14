@@ -57,7 +57,7 @@
   places heard as Joel's own, not another's nor any ending; and Cells and each lens of
   cells are made of one made-up realm's records exactly as the contract with the shell
   writes their rows, a cell's row the same wherever it's listed, every count of cells said
-  one way, none said as none, and its strip never past forty readings, a fold of cells
+  one way, none said as none, and its strip never past twenty readings, a fold of cells
   awake named for how many more in the worst's role, the cells he starred kept in the
   order starred behind three at the most that stand at the top and those he was with
   newest first, once each and for a week; a star given or taken and a going to are kept

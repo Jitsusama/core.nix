@@ -11,10 +11,12 @@ use crate::said::Said;
 use crate::standing::{STANDINGS, Standing};
 
 /// How many readings a strip holds at the most. A strip is drawn in a
-/// row's graph column, a few dozen cells wide, so more would ride every
-/// answer and draw as none; a longer list is read at even steps, which
-/// keeps its shape, the most urgent first.
-pub const STRIP_MOST: usize = 40;
+/// row's graph column, ten characters of two readings each, and the
+/// shell draws the first twenty of what it's given, so more would ride
+/// every answer and never be seen (B3QV1X's ruling, 2026-12-14); a
+/// longer list is read at even steps, which keeps its shape, the most
+/// urgent first.
+pub const STRIP_MOST: usize = 20;
 
 /// The cells of a list, counted by how they stand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -276,7 +278,7 @@ mod tests {
         let many = of(&[(Standing::Stuck, 10), (Standing::Quiet, 4_990)]);
         let strip = many.strip();
         let values = strip["values"].as_array().expect("a strip has values");
-        assert_eq!(values.len(), STRIP_MOST, "five thousand cells draw forty");
+        assert_eq!(values.len(), STRIP_MOST, "five thousand cells draw twenty");
         assert_eq!(values[0], 0.85, "the most urgent still lead");
         assert_eq!(
             strip["warn"], false,
