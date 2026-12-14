@@ -1122,11 +1122,11 @@ def test_away_it_goes_over_the_gap_onto_the_top_next_door_and_walks_back(shell: 
     """Gone from the keys, it leaps the gap onto the window beside its own, sits, and comes home.
 
     Joel, 2026-12-14: "she needs to jump over window bridges". Where the trip goes and which
-    top it takes are held in Qt's engine (modules/margin-cat/tests/margin-cat.qml); here, that
-    the shell hears the tile beside its own once the trip asks for every tile, since at rest it
-    hears only the one it sits on, and that its walk there is planned over both columns: a
-    walk to a place wholly on the other window's top, leaping on the way, never one over the
-    air, and the same home again by itself, with no key.
+    top it takes are held in Qt's engine (modules/margin-cat/tests/margin-cat-scenes.qml);
+    here, that the shell hears the tile beside its own once the trip asks for every tile, since
+    at rest it hears only the one it sits on, and that its walk there is planned over both
+    columns: a walk to a place wholly on the other window's top, leaping on the way, never one
+    over the air, and the same home again by itself, with no key.
 
     It's the last case, so the columns its two windows open as are the only thing it leaves.
     """

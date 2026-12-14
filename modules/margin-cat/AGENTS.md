@@ -634,7 +634,7 @@ top next door as well (the next heading).
 - Held by `margin-cat-scenes.qml`: "24 to 128 cells, either way"
 - Owed since 2026-12-14: on nested niri, a switch of windows gone after a third of a
   second on, and hops, a dash and the string each seen whole on real columns.
-- Held by `margin-cat.qml`: "away, half its wanders go next door, either way"
+- Held by `margin-cat-scenes.qml`: "away, half its wanders go next door, either way"
 - Owed since 2026-12-14: a hop, a dash or the string on the top next door, for "not so
   confined"; only a wander goes there, and those three keep to its own window's top.
 
@@ -702,18 +702,18 @@ no case can: a drawing he turns down is drawn again.
   no key ending it; the check that plays on niri turns strolls off, since its other cases
   count on a cat that keeps its seat while they press keys, and `MarginCat.qml`'s own
   choice to let a wander run on (`onLivelyChanged`) needs Quickshell.
-- Held by `margin-cat.qml`: "next door, it goes over the gap onto the top beside its own,
+- Held by `margin-cat-scenes.qml`: "next door, it goes over the gap onto the top beside its own,
   its cells in"
-- Held by `margin-cat.qml`: "only onto a top level with its own: a higher or a lower is a
+- Held by `margin-cat-scenes.qml`: "only onto a top level with its own: a higher or a lower is a
   climb"
-- Held by `margin-cat.qml`: "with no top beside its own it wanders along its own"
-- Held by `margin-cat.qml`: "nor across its letters or the corner's things, wandering short
+- Held by `margin-cat-scenes.qml`: "with no top beside its own it wanders along its own"
+- Held by `margin-cat-scenes.qml`: "nor across its letters or the corner's things, wandering short
   of them instead"
-- Held by `margin-cat.qml`: "and no longer once that top has moved, shrunk, risen, fallen
+- Held by `margin-cat-scenes.qml`: "and no longer once that top has moved, shrunk, risen, fallen
   or gone"
-- Held by `margin-cat.qml`: "one stroll in three goes next door: over the gap, a sit, and
+- Held by `margin-cat-scenes.qml`: "one stroll in three goes next door: over the gap, a sit, and
   back"
-- Held by `margin-cat.qml`: "never a trip next door just after a stroll, nor a stroll after
+- Held by `margin-cat-scenes.qml`: "never a trip next door just after a stroll, nor a stroll after
   one"
 - Held by `margin-cat-pets.qml`: "every tile is wanted while it's held, as while it
   travels, and only then"
