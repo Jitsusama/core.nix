@@ -4881,8 +4881,10 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked", "unattended"}`: `at` in
-milliseconds, `unattended` true where the start said nobody attends
+"sprouted_from", "made_by", "asked", "unattended", "session"}`:
+`at` in milliseconds, `session` the ids of the sessions that named
+the hold it landed as, as the paragraph after this one says,
+`unattended` true where the start said nobody attends
 its session or this node said so of it itself (see `"Start"`), and
 left out of every other line, so one an older node wrote, or wrote
 again, says none, `asked` who
@@ -5006,6 +5008,44 @@ start relayed from another machine's node through the person's link is
 that node's to count, book and stop, so the machine it runs on does none
 of these again; one relayed by an agent is counted, booked and stopped
 there as that agent's own start.
+
+A start's ask names no session it begins, since a new pi makes its
+own id, so the book learns it from what names the hold. Each time
+the node judges the sessions it tells the book each session it
+holds a presence of, by its id, and the machine and hold that
+session names. A session is kept on the newest start of the hold it
+names, where the book holds one, as that start's `session`: a list
+of ids, the newest named first, eight at the most, since a program
+held may begin a session anew without leaving its hold. An id of no
+bytes, or of more than 128, is kept nowhere. The file says each
+naming once, on a line of its own appended as a start's is,
+`{"names": {"machine", "held", "session"}}`, so no line kept is
+written again for one. Read back, such a line adds its session to
+the newest start of that machine and hold above it in the file, and
+one with no such start above it is passed over. A file written
+again says each start's sessions as its `session` and holds no such
+line. A node from before this line passes it over as a line it
+can't read, and a file that node writes again says none of them.
+Where the line can't be appended the log says `a session's naming of
+a hold isn't kept in FILE: ERROR`; the start keeps the session while
+the node runs, and the file says it once it is written again. A
+ninth session that names a hold is kept nowhere, and the log says
+so once of each hold while the node runs, NINTH being the
+session's id in quotes with each control character escaped, and
+HERE the node's own machine: `MACHINE's hold HELD is named by the
+session NINTH, and HERE's book of starts keeps eight sessions for a
+hold and keeps these eight for it already. NINTH is found by no
+start of this book once it runs in another hold, until HERE brings
+it in or back. This is said once of each hold while this node
+runs.` A start that keeps a session has its hold count as named,
+as above, at each judgement in which the node holds that session's
+presence, on whichever machine and naming whichever hold or none.
+So the start that began a session a worker machine's node carried
+on to another machine stands past the 2,048 while the node holds
+that session's presence and a day after, among the 40,960 at most
+that are held so, and goes with them where those are over. By these
+the ask of a hold that reads as here finds a session ([A Hold That
+Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
 
 A session an orchestrator's carry takes to another machine begins no
 new work there, so on the node that ordered the carry its start counts

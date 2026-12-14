@@ -6,6 +6,7 @@ use crate::node::starts::{CELL_AN_HOUR, HOUR, KEPT_MOST, Kept, Starts, WRITTEN_M
 use crate::wire::{By, Maker};
 
 mod bounded;
+mod names;
 mod slept;
 
 const NOW: i64 = 1_800_000_000_000;

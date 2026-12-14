@@ -16,7 +16,7 @@ fn read_back_long() -> (tempfile::TempDir, Starts) {
 
 /// `asked` as the book writes it once it landed on `machine` as
 /// `held`.
-fn landed(asked: Kept, machine: &str, held: &str) -> Kept {
+pub(super) fn landed(asked: Kept, machine: &str, held: &str) -> Kept {
     Kept {
         machine: Some(machine.to_owned()),
         held: Some(held.to_owned()),

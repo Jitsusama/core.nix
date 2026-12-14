@@ -19,7 +19,11 @@ use super::*;
 /// A presence as a link writes one it carried from `machine`: held
 /// as `held`, started by `starter` and joined by no terminal, as its
 /// body says.
-fn carried(session: &str, address: &str, (machine, held, starter): (&str, &str, &str)) -> Value {
+pub(super) fn carried(
+    session: &str,
+    address: &str,
+    (machine, held, starter): (&str, &str, &str),
+) -> Value {
     json!({"session": session, "addresses": [address], "groups": [],
            "busy": false, "state": "idle", "machine": machine,
            "at": jiff::Timestamp::now().to_string(),

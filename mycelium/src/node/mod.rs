@@ -11224,18 +11224,7 @@ impl<S: Store> Shared<S> {
         let claims = || first.iter().filter_map(First::claim);
         // Before the book names them, so a line it kept past its bound
         // for a hold that has since gone names nothing.
-        let here = held
-            .iter()
-            .map(|one| (self.machine.as_str(), one.id.as_str()));
-        let now = jiff::Timestamp::now().as_millisecond();
-        let let_go = self.starts.lives(claims().chain(here), now);
-        if let_go > 0 {
-            said!(
-                "the book of starts held more starts past its bound than it may, so it let \
-                 go of {let_go}, those of the holds started or named longest ago: a cell \
-                 whose start was among them is told as started and asked for by nobody"
-            );
-        }
+        self.tell_book(&first, &held);
         // A hold two sessions claim is named by neither, since the book
         // can't say which of them it started.
         let book = (
@@ -27806,6 +27795,8 @@ mod tests {
     mod past_time;
     // And who a link's end says asked for a quest.
     mod named;
+    // And the sessions that name a hold, as its book keeps them.
+    mod names_a_hold;
     // And a presence that names the machine reading it, as listed.
     mod names_here;
     // And who a room keeps as having asked a start relayed to it.
@@ -47108,7 +47099,7 @@ exec sleep 30 >/dev/null 2>&1
         // An agent's relayed start asked for the judgement before this
         // rule, so the test says nothing unless this one was the person's.
         let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
-        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+        let line: Value = serde_json::from_str(starts_said(&book).last().expect("a line"))
             .expect("the line is the book's");
         assert_eq!(
             line["by"],
@@ -68971,17 +68962,25 @@ esac
         asked_and_booked(socket, arrival, once).await.1["by"].clone()
     }
 
+    /// The lines of a book's file that each say a start, in the file's
+    /// order: a line that opens as a naming's does, `{"names":`, says
+    /// none, wherever the node wrote it among them.
+    fn starts_said(book: &str) -> impl Iterator<Item = &str> {
+        book.lines()
+            .filter(|line| !line.starts_with(r#"{"names":"#))
+    }
+
     /// What the node at `socket` answered a start of `arrival`, named
     /// `once` so none joins another, and the line it booked of it;
     /// nothing where it booked none.
     async fn asked_and_booked(socket: &Path, mut arrival: Start, once: &str) -> (Reply, Value) {
         let book = socket.with_file_name("starts.jsonl");
         let lines = || fs::read_to_string(&book).unwrap_or_default();
-        let before = lines().lines().count();
+        let before = starts_said(&lines()).count();
         arrival.once = Some(once.to_owned());
         let answered = ask(socket.to_owned(), Request::Start(arrival)).await;
         let after = lines();
-        let line = after.lines().nth(before).unwrap_or("null");
+        let line = starts_said(&after).nth(before).unwrap_or("null");
         let line = serde_json::from_str(line).expect("the line is the book's");
         (answered, line)
     }
