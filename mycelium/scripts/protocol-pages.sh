@@ -15,17 +15,18 @@
 #   protocol-pages.sh cut PAGE FOLDER
 #
 # Cuts PAGE, the protocol as one page, into FOLDER/PROTOCOL.md and
-# FOLDER/protocol/, refusing a FOLDER that holds either, and a PAGE two
-# of whose headings name one page, which one file can't hold apart: a
+# FOLDER/protocol/, refusing a FOLDER that holds either, a PAGE two of
+# whose headings name one page, which one file can't hold apart, and one
+# with a heading that names no page, holding no ASCII letter or digit: a
 # cut so refused lays no file. The README.md of each folder under
-# protocol/ is written by hand, and no page. Each page is
-# named by its heading as its anchor is, so a page laid between two
-# others renames neither. The blank line before each page's heading is
-# the join's to lay, so no page ends on one. A link to an anchor on another page names
+# protocol/ is written by hand, and no page. Each page is named by its
+# heading as its anchor is, so a page laid between two others renames
+# neither. The blank line before each page's heading is the join's to
+# lay, so no page ends on one. A link to an anchor on another page names
 # that page, as `](a-link.md#a-link)`, or from under the-socket/
 # `](../a-link.md#a-link)`; a link to a file beside PROTOCOL.md takes a
-# `../` for each folder its page lies under. A link to an anchor no
-# page holds is left as it is, for `links` to say.
+# `../` for each folder its page lies under. A link to an anchor no page
+# holds is left as it is, for `links` to say.
 #
 #   protocol-pages.sh join FOLDER
 #
@@ -36,12 +37,13 @@
 #
 #   protocol-pages.sh links FOLDER
 #
-# Says each link of FOLDER's PROTOCOL.md, its pages and the README.md
-# of each folder under protocol/ that names an anchor its page lacks,
-# or a page, file or anchor that isn't there, each page under
-# protocol/ the list doesn't name, a README.md being none, and each it
-# names that isn't there; it ends 1 where it said one, and 0 where it found
-# none.
+# Says each link of FOLDER's PROTOCOL.md, its pages and the README.md of
+# each folder under protocol/ that names an anchor its page lacks, or a
+# page, file or anchor that isn't there, or an anchor of a page that an
+# earlier page holds first, which the one page would read as the
+# earlier; each page under protocol/ the list doesn't name, a README.md
+# being none; and each it names that isn't there. It ends 1 where it
+# said one, and 0 where it found none.
 set -euo pipefail
 
 usage="protocol-pages.sh cut PAGE FOLDER | join FOLDER | links FOLDER"
@@ -178,7 +180,8 @@ cut() {
     exit 2
   fi
   mkdir -p "${folder}/protocol"
-  awk -v folder="${folder}" -v lead="${lead}" -v split_parts="${split_parts}" "${common}"'
+  CUT_FOLDER="${folder}" awk -v folder="${folder}" -v lead="${lead}" \
+    -v split_parts="${split_parts}" "${common}"'
     BEGIN {
       count = split(split_parts, names, "|")
       for (n = 1; n <= count; n++) split_again[names[n]] = 1
@@ -188,6 +191,7 @@ cut() {
     # `slug` writes it, so two headings that differ in what it drops
     # name one.
     function opens(page) {
+      if (page ~ /\/\.md$/ && !unnamed) unnamed = NR
       if (page in opened) twice = NR
       else opened[page] = NR
     }
@@ -219,6 +223,12 @@ cut() {
       if (page != "") anchors_of(page, $0)
     }
     END {
+      if (unnamed) {
+        print "protocol-pages.sh: line " unnamed ", \"" plain(line[unnamed]) "\", names no" \
+          " page, as its heading holds no letter or digit of ASCII, which alone a page\047s" \
+          " name keeps: name it otherwise" > "/dev/stderr"
+        exit 2
+      }
       if (twice) {
         page = page_at[twice]
         print "protocol-pages.sh: line " twice ", \"" plain(line[twice]) "\", opens " page \
@@ -244,7 +254,9 @@ cut() {
         }
         if (page != written) {
           if (written != "") close(folder "/" written)
-          if (page ~ /\/.*\//) system("mkdir -p \"" folder "/" folder_of(page) "\"")
+          # The folder is read by the shell from its environment, so
+          # no word of its name is run; the folder of a page is a slug.
+          if (page ~ /\/.*\//) system("mkdir -p -- \"$CUT_FOLDER\"/" folder_of(page))
           written = page
         }
         print relink(line[n], page, "out") > (folder "/" page)
@@ -340,6 +352,9 @@ links() {
                 } else if (reached in is_page) {
                   if (name != "" && !((reached, name) in anchor))
                     wrong = "an anchor " reached " lacks"
+                  else if (name != "" && owner[name] != reached)
+                    wrong = "an anchor " owner[name] " holds first, which the one page" \
+                      " would read it as"
                 } else if ((getline probe < reached) < 0) {
                   wrong = "a file that isn'"'"'t there"
                 } else {
