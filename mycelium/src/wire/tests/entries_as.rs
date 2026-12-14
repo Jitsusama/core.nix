@@ -31,6 +31,13 @@ fn written(line: &str) -> Result<Value, String> {
     serde_json::to_value(&read).map_err(|unwritten| unwritten.to_string())
 }
 
+/// The line of such an ask that says who asks as `asker`, its key
+/// and the comma after it or nothing at all, and says neither that
+/// a key proved the link nor that tern made the machine asked.
+fn bare(asker: &str) -> String {
+    format!(r#"{{"EntriesAs":{{{asker}"from":"tern","asked":{{"session":"s-tern-02"}}}}}}"#)
+}
+
 // A session's entries asked for a session are an ask of their own,
 // which names the session that asks by its id: 1 to 64 lowercase
 // letters, digits and dashes, written back as it was read.
@@ -65,6 +72,34 @@ fn the_line_a_links_end_writes_for_a_session_is_read_and_written_the_same() {
     );
 }
 
+// No linter reads the kept text, and each case that takes it reads
+// its first line or its first two, so the text is held here to
+// those two and no more: each one JSON value with nothing around
+// it, on a line of its own that a newline ends.
+#[test]
+fn the_kept_text_is_two_lines_of_json_and_no_more() {
+    let mut lines = LINES.lines();
+    let ask = lines.next().expect("the kept text's first line");
+    let refusal = lines.next().expect("the kept text's second line");
+    assert_eq!(
+        LINES,
+        format!("{ask}\n{refusal}\n"),
+        "wanted the kept text to be its first two lines, a newline after each"
+    );
+    for line in [ask, refusal] {
+        let read = serde_json::from_str::<Value>(line).map_err(|none| none.to_string());
+        assert!(
+            read.is_ok(),
+            "wanted the kept line {line:?} one JSON value: {read:?}"
+        );
+        assert_eq!(
+            line,
+            line.trim(),
+            "wanted nothing before or after the kept line's value"
+        );
+    }
+}
+
 // A link from before the ask would hand it on as one the person
 // made, so a link says as it connects whether it carries one, and
 // one that doesn't say carries none.
@@ -86,6 +121,24 @@ fn a_link_says_whether_it_carries_entries_asked_as_a_session() {
     }
 }
 
+// The line each shape of no session is tried in below is a request
+// where it names one by an id, so each of them is none for who asks
+// alone: that a key proved the link and that tern made the machine
+// are read as not so where left out, and left out when written.
+#[test]
+fn entries_asked_as_a_session_are_a_request_that_says_no_more_than_who_asks() {
+    let read = json!({"EntriesAs": {
+        "from": "tern",
+        "asker": "s-osprey-01",
+        "asked": {"session": "s-tern-02"},
+    }});
+    assert_eq!(
+        written(&bare(r#""asker":"s-osprey-01","#)),
+        Ok(read),
+        "wanted the ask read, with neither word it left out written back"
+    );
+}
+
 // An ask that names no session, or one in no id's shape, is none
 // at all: nothing is left of it that a node could answer as the
 // person's.
@@ -103,10 +156,7 @@ fn entries_asked_as_no_session_are_no_request() {
         ("in 65 characters", longer.as_str()),
     ];
     for (how, asker) in shapes {
-        let line = format!(
-            r#"{{"EntriesAs":{{{asker}"from":"tern","asked":{{"session":"s-tern-02"}}}}}}"#
-        );
-        let read = written(&line);
+        let read = written(&bare(asker));
         assert!(
             read.is_err(),
             "wanted no request of an asker said {how}: {read:?}"
@@ -114,9 +164,9 @@ fn entries_asked_as_no_session_are_no_request() {
     }
 }
 
-// The ask a link's end makes for the person stays as it was: one
-// that bears an asking session stands, and that key is left out of
-// what is written back.
+// The ask a link's end makes for the person takes no asking
+// session: one that bears the key stands, and the key is left out
+// of what is written back.
 #[test]
 fn entries_asked_for_a_machine_stand_and_say_no_asking_session() {
     let line = r#"{"EntriesFor":{"from":"tern","asker":"s-osprey-01",

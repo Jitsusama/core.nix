@@ -74,7 +74,7 @@ impl Fill {
     const SHORTEST: f64 = 1.0;
 
     /// The time over which the trend follows a change, in seconds.
-    const TREND: f64 = 7200.0;
+    pub(crate) const TREND: f64 = 7200.0;
 
     /// How long the trend is watched before it's told: less is the last
     /// few minutes' swing.

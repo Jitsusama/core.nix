@@ -560,6 +560,29 @@ pub enum Frame {
     },
 }
 
+#[cfg(test)]
+impl Frame {
+    /// A presence that says its body alone: `session`'s `body`, with
+    /// no lease, no hold, no starter, no hold stood in before and no
+    /// return beside it, as [`says_its_body_alone`] weighs one.
+    pub(crate) fn presence(session: impl Into<String>, body: Value) -> Self {
+        let alone = Self::Presence {
+            session: session.into(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+            held_before: Vec::new(),
+            returning: None,
+        };
+        assert!(
+            says_its_body_alone(&alone),
+            "a presence built to say its body alone: {alone:?}"
+        );
+        alone
+    }
+}
+
 /// Whether a presence says no lease: an end says a stub with a list of
 /// no leases, and a word that says no list says none either.
 fn unleased(leases: Option<&[Value]>) -> bool {

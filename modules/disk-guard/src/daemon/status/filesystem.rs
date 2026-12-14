@@ -5,6 +5,7 @@
 use super::super::held_off;
 use super::super::unmeasured::{Aside, Unmeasured};
 use crate::band::{Band, Space, Thresholds};
+use crate::decide::Fill;
 use crate::state::paths::shown;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -74,8 +75,12 @@ impl FilesystemStatus {
         // A measure that read is one, whichever step or beat couldn't,
         // and what a beat set aside of its fill is said again: left
         // out, one failed beat took a filling disk's forecasts for
-        // the rest of a pass.
-        if let Some(aside) = self.unmeasured.take().and_then(|said| said.aside) {
+        // the rest of a pass. Not of a disk of another size, which is
+        // another disk answering there, nor after longer than the
+        // fill is taken over, of which it then says nothing.
+        let (size, said) = (self.total, self.unmeasured.take());
+        let holds = |said: &Unmeasured| space.total == size && now - said.since <= Fill::TREND;
+        if let Some(aside) = said.filter(holds).and_then(|said| said.aside) {
             self.forecast = aside.next_at.map(|at| at - now).filter(|left| *left > 0.0);
             self.fill_per_hour = aside.fill_per_hour;
             (self.full_at, self.floor_at) = (aside.full_at, aside.floor_at);
@@ -135,13 +140,14 @@ impl FilesystemStatus {
     /// Takes what the beats since the last step's write left of it in
     /// `beaten`, for a step that measured at `stepped` to write, and
     /// answers whether the two differ on whether it can be measured,
-    /// which is news. The newer word stands. A beat's failure after
-    /// the step's measure is kept, with the room the beats last
-    /// measured: a step writes as its pass ends, hours after it
-    /// measured, and said the disk measured that no beat could. An
-    /// outage both found is as old as the first to find it, or a step
-    /// failing after a beat dated it anew beside a room older than
-    /// that.
+    /// which is news. A beat's failure after the step began is kept,
+    /// with the room the beats last measured: a step writes as its
+    /// pass ends, hours after it measured, and said the disk measured
+    /// that no beat could. An outage both found is as old as the
+    /// first to find it, or a step failing after a beat dated it anew
+    /// beside a room older than that. A step's own failure stands as
+    /// the step holds it, whatever a beat read since: neither row
+    /// says when its room was read, only when the step began.
     pub(in crate::daemon) fn heeds(
         &mut self,
         beaten: &FilesystemStatus,

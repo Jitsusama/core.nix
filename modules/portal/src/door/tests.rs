@@ -36,14 +36,19 @@ impl Drop for Runtime {
 /// What a window was asked: the address, and by which process.
 type Told = (String, Option<u32>);
 
-/// A window that shows the gate and holds no other cell: what it
-/// answers each ask, and where each ask it was told is read.
+/// A window that shows the gate, opens the mirror and holds no
+/// other cell: what it answers each ask, and where each ask it
+/// was told is read.
 fn window() -> (impl Fn(Asked) + Send + 'static, Receiver<Told>) {
     let (tells, told) = mpsc::channel();
     let window = move |asked: Asked| {
         let came = match asked.address.as_str() {
-            "GATE01" => Ok(()),
-            other => Err(format!("no cell at {other} is held here")),
+            "GATE01" => Ok(Came::Shown),
+            "MIRROR" => Ok(Came::Opening),
+            other => Err(Refusal {
+                code: Code::NoCell,
+                words: format!("no cell at {other} is held here"),
+            }),
         };
         let _ = tells.send((asked.address, asked.by));
         let _ = asked.answer.send(came);
@@ -82,11 +87,14 @@ fn a_caller_is_told_what_the_window_says_came_of_the_cell_it_asked_for() {
     let refused = ask(&runtime.0, own, "NOPE01", PATIENCE);
     let why = "no cell at NOPE01 is held here".to_owned();
     assert_eq!(refused, Reply::Refused(why), "one it holds none for");
+    // A cell the window has begun to open is shown, to this door.
+    let opening = ask(&runtime.0, own, "MIRROR", PATIENCE);
+    assert_eq!(opening, Reply::Shown, "a cell the window is opening");
     // A line the door itself refuses reads as a refusal too.
     let unplain = ask(&runtime.0, own, "../GATE01", PATIENCE);
     let takes = "it takes one line, show and a cell's address".to_owned();
     assert_eq!(unplain, Reply::Refused(takes), "an address that is a path");
-    assert_eq!(told.try_iter().count(), 1, "what the window heard after");
+    assert_eq!(told.try_iter().count(), 2, "what the window heard after");
 }
 
 #[test]
@@ -114,6 +122,19 @@ fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothin
     let (said, told) = said_to(b"show GATE01\n", PATIENCE);
     assert_eq!(said, "shown\n", "the line it takes");
     assert_eq!(told.len(), 1, "the window was told once");
+}
+
+#[test]
+fn each_refusal_of_a_window_has_the_code_an_interface_spells_it_by() {
+    let spelt = [
+        (Code::NoCell, "no-cell"),
+        (Code::NodeSilent, "node-silent"),
+        // Its caller was told the window was too slow before it heard.
+        (Code::TooLate, "too-slow"),
+    ];
+    for (code, word) in spelt {
+        assert_eq!(code.word(), word, "how {code:?} is spelt");
+    }
 }
 
 #[test]

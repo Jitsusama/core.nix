@@ -1789,13 +1789,24 @@ areas sharing one would hide one from a reader:
   reason longer than a line keeps is said by its opening and a count
   of the rest.
 - `left_asleep.rs`: a park dated before now steered to a session
-  parked this boot, its holder running. It is answered as put and
-  left in the inbox, and does not wake the session; a park dated
-  ahead steered to the same session wakes it, and so do a pause, a
-  stop, a resume and words, each steered once saying no time and
-  once dated as the first park is, and each is left in the inbox
-  once, as it was steered. Run where the session's presence names its
-  holder's wake file, and where only its park marker does.
+  parked this boot, its holder running and that holder's record
+  saying its program runs. It is answered as put and left in the
+  inbox, and does not wake the session; a park dated ahead steered
+  to the same session wakes it, and so do a pause, a stop, a resume
+  and words, each steered once saying no time and once dated as the
+  first park is, and each is left in the inbox once, as it was
+  steered. Run where the session's presence names its holder's wake
+  file, and where only its park marker does.
+  `left_asleep/written_nowhere.rs` holds such a park steered to a
+  session that rests parked, its holder's record saying its program
+  is parked: it is written nowhere, and written to the inbox once
+  something may be on its way to wake the session or another session
+  here that says the address is not parked, or while the presence of
+  one that said it is not read.
+  `left_asleep/rest_parked.rs` holds whether sessions rest parked,
+  asked of the node itself of session records laid by hand.
+  `left_asleep/answered_bare.rs` holds what such a park is
+  answered where a surface the node proves asks it.
 - `no_task.rs`: a look of a node started again that can start no
   task to bring a session back on, as one inside no runtime. It
   brings none back and tells whoever ordered the failed carry why,

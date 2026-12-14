@@ -47,15 +47,10 @@ async fn tern_says(writing: &mut WriteHalf<DuplexStream>, living: &[&str], frame
 
 /// The presence of `session`, in no hold, going by `address`.
 fn addressed(session: &str, address: &str) -> Frame {
-    Frame::Presence {
-        session: session.to_owned(),
-        body: json!({"session": session, "addresses": [address], "groups": []}),
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    }
+    Frame::presence(
+        session.to_owned(),
+        json!({"session": session, "addresses": [address], "groups": []}),
+    )
 }
 
 /// The log's lines since `before` that say a starter wasn't kept.

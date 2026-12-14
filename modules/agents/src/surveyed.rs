@@ -58,7 +58,7 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// is a file with no cut by session a day read: spend-watch writes
 /// that cut always, empty too, and it is where a cell's figure is
 /// looked for, so without it no cell could have been said to spend.
-fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
+pub(crate) fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
     let read = |spend: &&Value| spend["sessionsOver"].is_object() && !rent::on_hold(spend);
     match spend.filter(read) {
         _ if sharing => SpendSeen::Hidden,
@@ -164,6 +164,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         budgets,
         spec: signs::spec(spoken, spec),
         asked: signs::asked(spoken, asked, open_work),
+        awaited: measured.awaits_cadence(std::time::Instant::now()),
     };
     let survey = Survey {
         spoken,
@@ -291,12 +292,13 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
 
 /// Agents' top (the place `mycelium`), whose Health part says the
 /// worst of the checks: on screen while it is made, as Health is, where
-/// the whole's summary, made while the launcher is shut, is not.
+/// the whole's summary, made while the launcher is shut, is not. Said
+/// before it is made, as Health says it, so its first making knows
+/// cadence's headlines are asked and not yet in hand.
 #[must_use]
 pub fn top(realm: &Realm, rest: &[String]) -> Option<Made> {
-    let made = crate::mycelium::made(realm, rest)?;
     realm.inputs.measured.shows_health();
-    Some(made)
+    crate::mycelium::made(realm, rest)
 }
 
 /// `footprint`, and what each machine takes and holds on disk, all of
@@ -333,17 +335,19 @@ pub fn networks_of(realm: &Realm, address: &str, place: &str, parent: &str) -> (
 
 /// A place at a glance as the top's row of it says it (mycelium.rs):
 /// its side and graph, the mark and role of something wrong where its
-/// glance says a role, and that line as the fact it gives the drawers.
+/// glance says one, its own mark muted where the glance isn't read,
+/// and that line as the fact it gives the drawers.
 fn part(realm: &Realm, word: &str, glance: Glance) -> Part {
     let name = realm.inputs.words.names.word(word);
     let mut fact = json!({"name": name, "said": glance.said()});
-    if let Some(hue) = glance.hue {
+    let wrong = glance.hue.filter(|hue| *hue != page::MUTED);
+    if let Some(hue) = wrong {
         fact["hue"] = json!(hue);
     }
     Part {
         side: glance.side,
         graph: glance.graph,
-        glyph: glance.hue.map(|_| page::CAUTION),
+        glyph: wrong.map(|_| page::CAUTION),
         hue: glance.hue,
         facts: vec![fact],
         ..Part::default()
@@ -551,8 +555,10 @@ mod tests {
     #[test]
     fn a_headline_is_read_only_within_the_seconds_cadence_says_its_reading_stands() {
         let mut inputs = contract::inputs();
-        // Open work unread, so Asked For says what cadence counts alone.
-        inputs.measured.open_work = None;
+        // Open work says none, so Asked For says what cadence counts.
+        let secs = contract::now_ms() / 1000 - 60;
+        let count = json!({"heartbeat": secs, "items": 111, "active": 0, "stopped": false});
+        inputs.measured.open_work = Some(count);
         let said = |inputs: &crate::inputs::Inputs| {
             let records = made(inputs, &["health"]);
             ["spec", "asked"].map(|check| {
@@ -678,11 +684,153 @@ mod tests {
             .hear(Told::Cadence(Said::Head("spec", None)), now);
         assert_eq!(
             ["spec", "asked"].map(|id| side(&inputs, id)),
-            [json!("\u{2026}"), json!("19 with no one on it")],
-            "a watch let go takes cadence's back, and open work's ill is still said"
+            [json!("\u{2026}"), json!("\u{2026}")],
+            "a watch let go takes cadence's back, and open work's 19 alone is not said as \
+             the sum"
         );
+        let asked = json!({"key": "head:asked", "open": 7, "off": 1, "unread": false});
+        let asked = Headline {
+            head: asked,
+            stands,
+        };
+        inputs
+            .measured
+            .hear(Told::Cadence(Said::Head("asked", Some(asked))), now);
         inputs.measured.hear(Told::OpenWork(None), now);
-        assert_eq!(side(&inputs, "asked"), json!("\u{2026}"), "its file gone");
+        assert_eq!(
+            side(&inputs, "asked"),
+            json!("\u{2026}"),
+            "its file gone, cadence's 1 alone is not said either"
+        );
+    }
+
+    /// What the summary among `records` gives Home's drawer as Health.
+    fn summarys_health(records: &[Value]) -> String {
+        let facts = &keyed(records, "summary:mycelium")["summary"]["drawer"]["facts"];
+        let mut facts = facts.as_array().into_iter().flatten();
+        let fact = facts.find(|fact| fact["name"] == "Health");
+        let said = fact.expect("Health is a fact of the summary")["said"].as_str();
+        said.unwrap_or_default().to_owned()
+    }
+
+    /// What Health says in each place it is said from one making: on the
+    /// top's row with its role, on its own head, and to Home's drawer.
+    fn healths_lines(inputs: &crate::inputs::Inputs) -> ([String; 3], Value) {
+        let records = made(inputs, &["mycelium", "health", "summary:mycelium"]);
+        let top = &keyed(&records, "row:mycelium:health")["row"];
+        let said = |items: &Value| -> Vec<String> {
+            let items = items.as_array().into_iter().flatten();
+            let said = items.filter_map(|item| item["said"].as_str());
+            said.map(str::to_owned).collect()
+        };
+        let head = &keyed(&records, "head:health")["head"]["said"];
+        let lines = [
+            said(&top["side"]).join(" \u{b7} "),
+            head.as_str().unwrap_or_default().to_owned(),
+            summarys_health(&records),
+        ];
+        (lines, top["hue"].clone())
+    }
+
+    /// The contract's realm with no ill in it but what cadence and open
+    /// work count, and neither headline of cadence's in hand: one idle
+    /// machine that is well, no cell and no budget.
+    fn well_but_for_cadence() -> crate::inputs::Inputs {
+        let mut inputs = contract::inputs_but(|realm| {
+            let machines = realm["machine"].as_object_mut().expect("machines");
+            machines.retain(|name, _| name == "lighthouse");
+            realm["session"] = json!({});
+        });
+        inputs.budgets = None;
+        (inputs.measured.spec, inputs.measured.asked) = (None, None);
+        inputs
+    }
+
+    #[test]
+    fn healths_top_and_head_say_one_line_and_no_count_short_of_cadence() {
+        let mut inputs = well_but_for_cadence();
+        let started = Instant::now();
+        let shown = Arc::new(Wanted::default());
+        inputs
+            .measured
+            .hear(Told::Shows(Arc::clone(&shown)), started);
+        shown.want(started);
+        let after = |seconds: u64| started + std::time::Duration::from_secs(seconds);
+        assert_eq!(
+            [1, 10, 13].map(|seconds| inputs.measured.awaits_cadence(after(seconds))),
+            [true, false, true],
+            "awaited from the asking; unread for a cause of cadence's once the two paces a \
+             watch may go unanswered have passed; awaited again once nothing watches it"
+        );
+        let heads = |inputs: &mut crate::inputs::Inputs, off: u64| {
+            let stands = Stands::Watched;
+            for (place, head) in [
+                (
+                    "spec",
+                    json!({"key": "head:spec", "out": 0, "unread": false}),
+                ),
+                (
+                    "asked",
+                    json!({"key": "head:asked", "off": off, "unread": false}),
+                ),
+            ] {
+                let told = Said::Head(place, Some(Headline { head, stands }));
+                inputs.measured.hear(Told::Cadence(told), Instant::now());
+            }
+        };
+        let unread = ["\u{2026}"; 3].map(str::to_owned);
+        assert_eq!(
+            healths_lines(&inputs),
+            (unread.clone(), json!("muted")),
+            "cadence asked and not yet in hand, open work's 2 is no count of Asked For, \
+             and nothing ill read is not all well: unread, muted, in all three"
+        );
+        heads(&mut inputs, 238);
+        let read = ["Asked For 240 with no one on it"; 3].map(str::to_owned);
+        assert_eq!(
+            healths_lines(&inputs),
+            (read, json!("warning")),
+            "cadence's 238 and open work's 2 in the one count, the same in all three"
+        );
+        inputs.measured.hear(Told::OpenWork(None), Instant::now());
+        let well = ["all well"; 3].map(str::to_owned);
+        assert_eq!(
+            healths_lines(&inputs).0,
+            well,
+            "half read, cadence's 238 alone is no count: Asked For is unread for a cause, \
+             cadence has answered, and the rest is well"
+        );
+        for place in crate::heads::PLACES {
+            let none = Told::Cadence(Said::Head(place, None));
+            inputs.measured.hear(none, Instant::now());
+        }
+        assert_eq!(
+            healths_lines(&inputs).0,
+            well,
+            "a watch that answered since it was asked and holds neither now is unread for \
+             a cause of cadence's, as on Health's own page"
+        );
+    }
+
+    #[test]
+    fn the_summary_made_with_the_launcher_shut_says_no_all_well_over_cadence_unwatched() {
+        let mut inputs = well_but_for_cadence();
+        let fact = |inputs: &crate::inputs::Inputs| {
+            json!(summarys_health(&made(inputs, &["summary:mycelium"])))
+        };
+        assert_eq!(
+            fact(&inputs),
+            json!("all well"),
+            "on a machine that follows no cadence, its checks unread hold nothing back"
+        );
+        let shown = Arc::new(Wanted::default());
+        inputs.measured.hear(Told::Shows(shown), Instant::now());
+        assert_eq!(
+            fact(&inputs),
+            json!("\u{2026}"),
+            "where cadence is followed and nothing watches it, the launcher shut, Spec and \
+             Asked For may hold an ill: neither a count of open work alone nor all well"
+        );
     }
 
     #[test]
@@ -1018,12 +1166,23 @@ mod tests {
                 .as_object_mut()
                 .map(|spend| spend.remove("rent"));
         });
+        // A watch on hold over a config that rents nothing: no rent at all.
+        let held_bare = contract::inputs_but(|realm| {
+            realm["spend"]["findings"] = json!([{"key": "held", "name": "Watch on hold"}]);
+            realm["spend"]
+                .as_object_mut()
+                .map(|spend| spend.remove("rent"));
+        });
         let mut shared = contract::inputs();
         shared.sharing = true;
         // Stale, Machines' drawer is made, and is where a figure would hide.
         let whole = [&places[..], &["drawer:mycelium:machines"]].concat();
         let fresh = said(&contract::inputs(), &whole);
         let lapsed = said(&stale, &whole);
+        assert!(
+            said(&contract::inputs_but(on_hold), &whole).contains("on hold"),
+            "unshared, a hold's own note is said, which the shared cases below must not"
+        );
         let figures = [
             "about $",
             "an hour",
@@ -1055,23 +1214,26 @@ mod tests {
         }
         // Shared, rent that is no reading of now is no word either: its
         // unread fact and spend-watch's notes would say what is rented.
+        // Unshared with no rent, AI Spend's own amounts still stand.
         let cases = [
-            ("absent", absent, "an hour"),
-            ("shared", shared, "$"),
-            ("shared and stale", shared_stale, "$"),
-            ("shared and on hold", shared_on_hold, "$"),
+            ("absent", &absent, 1),
+            ("on hold and renting nothing", &held_bare, 1),
+            ("shared", &shared, 0),
+            ("shared and stale", &shared_stale, 0),
+            ("shared and on hold", &shared_on_hold, 0),
         ];
-        for (why, inputs, amount) in cases {
-            let said = said(&inputs, &places);
-            for word in [
-                amount,
+        for (why, inputs, amounts) in cases {
+            let said = said(inputs, &whole);
+            let words = [
+                "$",
                 "an hour",
                 "Rent",
                 "on hold",
                 "loose disks",
                 "Made For",
                 "drawer:mycelium:machines",
-            ] {
+            ];
+            for word in &words[amounts..] {
                 assert!(!said.contains(word), "{why}, nothing says {word}: {said}");
             }
         }
