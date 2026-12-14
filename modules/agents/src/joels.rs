@@ -138,6 +138,32 @@ impl JoelCan {
     /// another session's id counts for that session. Nothing here can
     /// tell: the node takes a presence as said.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
+        static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+        // A lock another thread died holding is taken as it stands, so a
+        // failed write silences nothing after it; the lines are written
+        // once it's let go.
+        let (can, lines) = {
+            let mut said = SAID
+                .get_or_init(Mutex::default)
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            Self::read_to_dos(records, &mut said)
+        };
+        for line in lines {
+            eprintln!("{line}");
+        }
+        can
+    }
+
+    /// What `from_to_dos` reads of the records, and the lines it gives
+    /// the journal for those said elsewhere that name no session
+    /// (`unnamed_line`), given the sayers `said` before: each once
+    /// while this daemon runs.
+    fn read_to_dos<'a>(
+        records: impl IntoIterator<Item = &'a Value>,
+        said: &mut HashSet<String>,
+    ) -> (Self, Vec<String>) {
+        let mut lines = Vec::new();
         let mut names = HashSet::new();
         let mut sayers = HashSet::new();
         let mut kept = HashSet::new();
@@ -149,7 +175,7 @@ impl JoelCan {
             if far(record) {
                 match sayer_id(record) {
                     Some(id) => drop(sayers.insert(id.to_owned())),
-                    None => say_unnamed(record),
+                    None => lines.extend(unnamed_line(said, record)),
                 }
                 kept.extend(quest.map(str::to_owned));
                 continue;
@@ -161,14 +187,15 @@ impl JoelCan {
                 .and_then(Value::as_str);
             names.extend(owner.map(str::to_owned));
         }
-        Self {
+        let can = Self {
             names,
             sayers,
             kept,
             at: 0,
             joined: HashSet::new(),
             reached: HashMap::new(),
-        }
+        };
+        (can, lines)
     }
 }
 
@@ -236,23 +263,6 @@ fn unnamed_line(said: &mut HashSet<String>, record: &Value) -> Option<String> {
         "agents: a to-do said on another machine names no session in who says it \
          ({sayer}), so no session reads as waiting on Joel for saying it"
     ))
-}
-
-/// Says `unnamed_line` in the journal, each once while this daemon
-/// runs. A lock another thread died holding is taken as it stands, so
-/// a failed write silences nothing after it.
-fn say_unnamed(record: &Value) {
-    static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    let line = {
-        let mut said = SAID
-            .get_or_init(Mutex::default)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        unnamed_line(&mut said, record)
-    };
-    if let Some(line) = line {
-        eprintln!("{line}");
-    }
 }
 
 /// The address the harness keeps a quest's file by: its id's last part,

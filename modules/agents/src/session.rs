@@ -56,16 +56,12 @@ impl<'a> Session<'a> {
         )
     }
 
-    /// The address it goes by, the first its presence names, or none.
-    /// Where it has a quest loaded that first is its quest's, which each
-    /// session of the quest lists first, with its own last, so two
-    /// sessions of one quest go by one address here and only `id` tells
-    /// them apart (joels.rs holds a to-do said elsewhere by that id for
-    /// this). None too where that first has no address's shape, since
-    /// one it only lists after is a weaker claim (cells.rs) and may be
-    /// another session's own, which it would then be keyed, shown and
-    /// closed as. The first of the same list `addresses` reads, so it's
-    /// always one of those.
+    /// The address it goes by, the first its presence names: its quest's
+    /// where one is loaded, which sessions of one quest share, so only
+    /// `id` tells those apart. None where that first has no address's
+    /// shape: one listed after is a weaker claim (cells.rs) and may be
+    /// another's own, which it would be keyed, shown and closed as. The
+    /// first of the list `addresses` reads, so always one of those.
     pub fn address(self) -> &'a str {
         self.listing()
             .first()
