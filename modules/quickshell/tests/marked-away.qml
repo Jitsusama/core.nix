@@ -674,7 +674,10 @@ ShellRoot {
     // the tick may be the first thing heard on waking, with keys in use
     // left standing from before the lid closed, so the piece has the
     // shell weigh the gap first, which forgets them. Unweighed, the
-    // tick counted a key nobody pressed (a council, 2026-12-14).
+    // tick counted a key nobody pressed (a council, 2026-12-14). The
+    // tick that counts nothing comes with a keyed minute already kept:
+    // counted at no time, it left one minute in place of two, which a
+    // count of one couldn't tell from none counted.
     function keysAtTheEdge() {
         const ticked = at => {
             piece.keyedAt = () => at;
@@ -682,6 +685,8 @@ ShellRoot {
             return piece.keysTally.keyed.length;
         };
         const edge = root.came + 220 * root.minute;
+        keysAt("here", edge, edge + 2 * root.minute + 100);
+        key();
         keysAt("here", edge, edge + 3 * root.minute + 59500);
         key();
         const late = ticked(edge + 4 * root.minute);
@@ -702,14 +707,15 @@ ShellRoot {
         ticked(other + 500 * root.minute);
         const slept = [JSON.stringify(piece.keysTally) === awake, Still.inUse];
         piece.stoodAt = Number.NaN;
-        Expect.same("the minutes a key is counted in: one for a touch in a minute's last "
-            + "second and the tick half a second on, one for a touch in a minute's first "
+        Expect.same("the minutes a key is counted in: the one before and one for a touch in "
+            + "a minute's last second and the tick half a second on, one for a touch in a "
+            + "minute's first "
             + "second and a tick after it, then one more at each tick that finds his keys "
             + "in use since the minute before, and none more at a tick at a locked screen "
             + "or with no key come; and whether a tick that finds the machine slept "
             + "leaves the count as it was, and his keys still said in use after it",
             [late, early, through, locked, unused, slept],
-            [1, 1, [1, 2], 2, 2, [true, false]]);
+            [2, 1, [1, 2], 2, 2, [true, false]]);
         keysFaulted();
     }
 
