@@ -1779,8 +1779,11 @@ or launchd, and [`home.nix`][2] the account's.
   run once, and of every class and every thing counted apart that names
   the run, so the classes' figures can come to more than the disk's. It
   is inside what a class holds and never beside it: writing the file
-  anew gives it back, and deleting the file gives back the whole run
-  where nothing else names it. A count kept by a guard from before it
+  anew gives it back once no snapshot or copy reads the run either, and
+  deleting the file gives back the whole run where nothing else names
+  it. The tally asks whether to stop by what it reads, a run and each
+  stretch read of one alike, so a run read in very many stretches keeps
+  no stop waiting. A count kept by a guard from before it
   read them says nothing of it, and no key, rather than none kept, and
   so does a class of swap files the account adds from the kernel's
   list where the count kept none, since no count read it. A file of
@@ -2108,7 +2111,11 @@ or launchd, and [`home.nix`][2] the account's.
   one's, takes it as damage and reads that subvolume again. So the first
   count after a switch to a guard that reads the parts, or back from
   one, reads every subvolume once, as the count after a balance of the
-  metadata does.
+  metadata does. The line says the layout by number too, and the note
+  of what was read of a subvolume says the same number: a file of
+  another number is damage whatever its note says, and one that says
+  none is of the first, which is how the files of the guard before the
+  number are read as they stand.
   A machine holds the account to budgets, said apart from the classes
   as `account.budgets` so a class another module declares is held to
   one without being declared again: `classes` and `each` by a class's

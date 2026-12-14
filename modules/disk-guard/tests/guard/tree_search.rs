@@ -176,6 +176,14 @@ fn a_files_part_says_what_it_reads_of_its_run_only_where_that_is_less_than_all_o
         "a run kept as written is as long as it is kept, though its item says it shorter \
          read: taken at the item's word, a file that reads its first block read it whole"
     );
+    let mut longer = reading(8 * 4096, 8 * 4096, 0, 8 * 4096);
+    longer[8..16].copy_from_slice(&(16u64 * 4096).to_le_bytes());
+    assert_eq!(
+        read(&longer),
+        None,
+        "nor is it longer where its item says it longer read: a part as long as the run is \
+         kept reads it whole"
+    );
     assert_eq!(
         read(&part(1, 13 << 30, 4096)[..50]),
         None,

@@ -96,6 +96,16 @@ struct Opening {
     /// The places its runs name by number, or none where every run is of
     /// one place its reader knows.
     places: Option<Vec<Place>>,
+    /// Which layout its runs are written in (`LAYOUT`). A file written
+    /// before the line said one is of the layout that first says
+    /// `follow`, and reads as that.
+    #[serde(default = "unsaid")]
+    layout: u32,
+}
+
+/// The layout of a file of runs whose opening line says none.
+const fn unsaid() -> u32 {
+    1
 }
 
 /// The block most Btrfs filesystems keep runs in.
@@ -106,7 +116,10 @@ const BLOCK: u64 = 4096;
 /// says the layout its files were written in, and a note from before
 /// says none, which reads as 0: so a subvolume whose files were written
 /// anew and whose note then failed to save is read again, where its
-/// files alone, each sound, would pass for all of them.
+/// files alone, each sound, would pass for all of them. Each file
+/// says its layout in its opening line too, and one of another is
+/// damage whatever the note says: a guard gone back to after a later
+/// one wrote a file reads none of it as its own.
 pub const LAYOUT: u32 = 1;
 
 /// Writes `value` as a variable-length number: seven bits a byte, the
@@ -204,10 +217,14 @@ pub fn write(
         put(&mut body, (run.at - last) / unit)?;
         // The length's lowest bit says whether stretches follow, so a
         // run read whole, as nearly every run is, takes no byte more.
-        put(
-            &mut body,
-            (run.bytes / unit) << 1 | u64::from(!read.is_empty()),
-        )?;
+        // A length whose top bit is set has no room for it, and is
+        // refused rather than written as another: no disk keeps a run
+        // of eight exbibytes.
+        let Some(length) = (run.bytes / unit).checked_mul(2) else {
+            let long = format!("a run of {} bytes is too long to keep", run.bytes);
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, long));
+        };
+        put(&mut body, length | u64::from(!read.is_empty()))?;
         if places.is_some() {
             put(&mut body, u64::from(run.place))?;
         }
@@ -229,6 +246,7 @@ pub fn write(
         unit,
         follow: body.len() as u64,
         places: places.map(<[Place]>::to_vec),
+        layout: LAYOUT,
     };
     let mut out = BufWriter::new(File::create(path)?);
     serde_json::to_writer(&mut out, &opening)?;
@@ -283,6 +301,9 @@ pub struct Stretches {
     read: Vec<(u64, u64)>,
     /// How many are held before they are next joined.
     join_at: usize,
+    /// How many were added since they were last let go, joined since
+    /// or not: the work one run took.
+    added: u64,
 }
 
 impl Stretches {
@@ -292,10 +313,12 @@ impl Stretches {
         self.read.clear();
         self.read.shrink_to(GATHERED);
         self.join_at = GATHERED;
+        self.added = 0;
     }
 
     fn push(&mut self, from: u64, length: u64) {
         self.read.push((from, length));
+        self.added += 1;
         if self.read.len() >= self.join_at.max(GATHERED) {
             self.join();
             self.join_at = self.read.len().saturating_mul(2);
@@ -340,6 +363,13 @@ impl Kept {
         let opening: Opening = serde_json::from_str(&line)?;
         if length != line.len() as u64 + opening.follow {
             return Err(cut_short());
+        }
+        if opening.layout != LAYOUT {
+            let other = format!(
+                "a file of runs is laid out as {} and this guard reads {LAYOUT}",
+                opening.layout
+            );
+            return Err(io::Error::new(io::ErrorKind::InvalidData, other));
         }
         Ok(Kept {
             path: path.to_owned(),
@@ -567,13 +597,16 @@ impl Tally {
     }
 }
 
-/// How many runs a tally counts between asking whether to stop.
+/// How much a tally reads between asking whether to stop: a run is one
+/// and each stretch read of it one more, since a run read in very many
+/// stretches takes the tally as long as that many runs.
 const ASKED_EVERY: u64 = 1 << 16;
 
 /// Counts every run `sources` hold once. `class_of` gives each place's
 /// class by the place's number, and there are `classes` classes. A run
 /// two files give different lengths for is as long as the longer says.
-/// None where `stop`, asked every 65,536 runs, said to stop.
+/// None where `stop`, asked every 65,536 runs and stretches read, said
+/// to stop.
 pub fn tally(
     mut sources: Vec<Source>,
     class_of: &[u32],
@@ -600,9 +633,14 @@ pub fn tally(
     let mut named = Vec::new();
     // Every stretch any place reads of the run being counted.
     let mut read = Stretches::default();
+    // What was read since `stop` was last asked: asked before the first.
+    let mut since = ASKED_EVERY;
     while let Some(&Reverse((at, ..))) = next.peek() {
-        if tally.runs.is_multiple_of(ASKED_EVERY) && stop() {
-            return Ok(None);
+        if since >= ASKED_EVERY {
+            if stop() {
+                return Ok(None);
+            }
+            since = 0;
         }
         let mut bytes = 0;
         named.clear();
@@ -640,6 +678,7 @@ pub fn tally(
         } else {
             unread(bytes, of, &mut read)
         };
+        since += 1 + read.added;
         tally.count(bytes, unread, &mut named, class_of);
     }
     Ok(Some(tally))

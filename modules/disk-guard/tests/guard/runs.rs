@@ -94,6 +94,25 @@ fn runs_that_arent_whole_blocks_are_kept_to_the_byte() {
     );
 }
 
+// A length is kept beside one bit that says whether stretches follow,
+// so the longest a file keeps is half what a number holds.
+#[test]
+fn a_run_too_long_to_keep_is_refused_rather_than_kept_as_another() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("long.runs");
+    let longest = (1 << 63) - 1;
+    write(&path, None, &mut vec![run(1, longest, 0)], &mut Vec::new()).unwrap();
+    assert_eq!(read(&path), [run(1, longest, 0)], "the longest is kept");
+    let error = write(&path, None, &mut vec![run(1, 1 << 63, 0)], &mut Vec::new());
+    let error = error.err().map(|error| (error.kind(), error.to_string()));
+    let refused = "a run of 9223372036854775808 bytes is too long to keep".to_owned();
+    assert_eq!(
+        error,
+        Some((ErrorKind::InvalidInput, refused)),
+        "one byte longer was written"
+    );
+}
+
 #[test]
 fn a_file_cut_short_within_a_run_is_damage_rather_than_fewer_runs() {
     let dir = tempfile::tempdir().unwrap();
