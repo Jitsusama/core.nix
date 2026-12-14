@@ -65,17 +65,25 @@ let
 in
 {
   # Spec reads what the cadence-spec daemon itself serves, run here over a
-  # stand-in for cadence printing two axes, one out of spec with a reading
-  # inside it (modules/cadence/tests/served-stand-in.sh): the head as the
-  # daemon says it with the alert glyph, which Agents' Spec row shows, the
-  # axes in the order served, each a step in, and the out axis's reading
-  # inside it (modules/quickshell/tests/spec-served.qml).
+  # stand-in for cadence (modules/cadence/tests/served-stand-in.sh), twice:
+  # once printing two axes, one out of spec with a reading inside it, which
+  # it gives as the head the daemon says with the alert glyph, which Agents'
+  # Spec row shows, the axes in the order served, each a step in, and the
+  # out axis's reading inside it; and once failing, as cadence does when it
+  # can't run, which it gives as the daemon's unread head with no axis
+  # (modules/quickshell/tests/spec-served.qml).
   the-launcher-reads-spec-from-its-daemon = servedOver {
     name = "the-launcher-reads-spec-from-its-daemon";
     standIn = ../../cadence/tests/served-stand-in.sh;
     takes = [ ];
     place = ../../cadence/Spec.qml;
     case = ../tests/spec-served.qml;
+    runs = ''
+      for read in rows unread; do
+        rm -f runtime/daemons/cadence-spec.sock
+        SPEC_READ=$read timeout 60 ${qs} -p shell.qml
+      done
+    '';
   };
 
   # Asked For reads what the cadence-spec daemon itself serves, run here over

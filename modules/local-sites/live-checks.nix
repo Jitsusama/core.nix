@@ -39,6 +39,11 @@ let
   # Each is built here once, so a fix to how a live test runs reaches all.
   readsLive =
     name: env: test:
+    runsLive name env "" test;
+
+  # readsLive, with `flags` more said to pytest.
+  runsLive =
+    name: env: flags: test:
     pkgs.runCommandLocal name
       {
         env = {
@@ -55,9 +60,33 @@ let
       }
       ''
         HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" ${test}
+          ${flags} --import-mode=importlib --basetemp="$TMPDIR/pytest" ${test}
         touch $out
       '';
+
+  # readsLive for a test that runs long, which holds every road that builds
+  # it: built as `count` parts side by side, each running every `count`th
+  # case (tests/live_parts.py) and leaving the ids of those it ran. The
+  # check passes only where the ids the parts ran are, one for one, those
+  # the whole test holds (tests/parts-run-each-case-once.sh), so a part
+  # adds no case and none is left out.
+  readsLiveInParts =
+    count: name: env: test:
+    let
+      told = "-p live_parts --kept \"$out\"";
+      part =
+        place:
+        runsLive "${name}-part-${toString (place + 1)}-of-${toString count}" env
+          "${told} --part ${toString place}/${toString count}"
+          test;
+      parts = lib.genList part count;
+      whole = runsLive "${name}-cases" env "${told} --collect-only -q" test;
+    in
+    pkgs.runCommandLocal name { } ''
+      ${lib.getExe pkgs.bash} ${./tests/parts-run-each-case-once.sh} ${name} ${whole} \
+        ${lib.concatStringsSep " " parts}
+      touch $out
+    '';
 
   # The browsers pkgs carries, which the system, home and Code pages' live
   # tests have always launched rather than the map's.
@@ -282,8 +311,9 @@ onLinux {
       '';
     in
     # It launches the browsers mycelium-map-check carries, readsLive's own,
-    # so the map's tests launch what a machine runs it with.
-    readsLive "mycelium-site-reads-live"
+    # so the map's tests launch what a machine runs it with. In five parts,
+    # since whole it ran a quarter of an hour and held every page's road.
+    readsLiveInParts 5 "mycelium-site-reads-live"
       {
         MYCELIUM_SITE = "${map}";
         NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;

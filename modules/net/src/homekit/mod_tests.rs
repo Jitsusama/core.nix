@@ -97,6 +97,71 @@ fn a_pairing_is_removed_inside_the_session() {
 }
 
 #[test]
+fn an_http_refusal_inside_the_session_is_the_accessorys_own_answer() {
+    let mut session = scripted(&[http("470 Connection Authorization Required", "")]);
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let refused = pairing::remove(&mut session, &controller);
+    assert!(
+        matches!(&refused, Err(Missed::Answered { path, status: 470 }) if path == "/pairings"),
+        "a sealed refusal isn't read as the accessory's: {refused:?}"
+    );
+}
+
+#[test]
+fn an_http_refusal_in_the_clear_is_the_accessorys_answer() {
+    let mut stream = Scripted {
+        answers: Cursor::new(http("429 Too Many Requests", "")),
+        sent: Vec::new(),
+    };
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let refused = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+    assert!(
+        matches!(&refused, Err(why @ Missed::Answered { status: 429, .. }) if why.passing()),
+        "a refusal in the clear isn't read as the accessory putting it off: {refused:?}"
+    );
+}
+
+#[test]
+fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_land() {
+    let refused = |status| format!("hall refused /pair-verify, answering HTTP {status}");
+    let put_off = |status| format!("hall put off answering /pair-verify, with HTTP {status}");
+    for (status, exit, what) in [
+        (404, Exit::Refused, refused(404)),
+        (470, Exit::Refused, refused(470)),
+        (429, Exit::TryAgain, put_off(429)),
+        (500, Exit::TryAgain, put_off(500)),
+        (503, Exit::TryAgain, put_off(503)),
+    ] {
+        let answered = Missed::Answered {
+            path: "/pair-verify".to_owned(),
+            status,
+        };
+        let said = missed("hall", answered);
+        assert_eq!((said.exit, said.what), (exit, what), "HTTP {status}");
+    }
+}
+
+#[test]
+fn pair_says_a_refused_code_as_one_and_any_other_miss_as_every_step_does() {
+    let wrong = unpaired("hall", Missed::Said(Missed::AUTHENTICATION));
+    assert_eq!(
+        (wrong.exit, wrong.what.as_str()),
+        (
+            Exit::Refused,
+            "hall refused the code: it isn't the one on its screen"
+        ),
+        "a wrong code isn't said as one"
+    );
+    let busy = unpaired("hall", Missed::Said(Missed::BUSY));
+    let said = missed("hall", Missed::Said(Missed::BUSY));
+    assert_eq!(
+        (busy.exit, busy.what),
+        (said.exit, said.what),
+        "pair says busy otherwise than every other step"
+    );
+}
+
+#[test]
 fn a_set_point_must_be_one_a_home_is_kept_at() {
     assert!(
         matches!(asked(&["heat", "21"]), Ok(Asked::Heat(21.0))),
