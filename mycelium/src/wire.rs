@@ -28,8 +28,12 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
+mod bid;
+pub use bid::Bid;
 mod entries;
 pub use entries::{Entered, Entries, EntriesFor, RecallFor};
+mod fork;
+pub use fork::{Fork, Forked};
 mod hypha;
 pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
@@ -629,6 +633,10 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
+    /// Keep what the person bids of a post in their name on a change,
+    /// as a surface the node proves asks it; answered the bidding as
+    /// kept ([`Response::Bidding`]), and refused where none is proved.
+    Bid(Bid),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -1694,29 +1702,6 @@ impl std::fmt::Display for By {
     }
 }
 
-/// A session to fork, for [`Request::Fork`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Fork {
-    /// The session forked, by its address or its id.
-    pub session: String,
-    /// What the new session is told first, as a prompt, where anything.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub words: Option<String>,
-}
-
-/// A session forked, as [`Response::Forked`] says it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Forked {
-    /// The new session's id.
-    pub session: String,
-    /// The new session's address, as its presence says it.
-    pub address: String,
-    /// The session it was forked from, by its id.
-    pub from: String,
-    /// Its start, held.
-    pub started: Started,
-}
-
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
 /// of a shape this build doesn't read: it is for the log alone, so an
 /// ask is never refused for its shape.
@@ -2300,6 +2285,9 @@ pub enum Response {
         #[serde(flatten)]
         named: crate::starts_of::Named,
     },
+    /// The bidding the node keeps of a [`Request::Bid`], its person and
+    /// its instant with it.
+    Bidding(crate::record::bidding::Bidding),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2782,6 +2770,7 @@ mod tests {
 
     mod asker;
     mod behind;
+    mod bid;
     mod folders;
     mod made_said;
     mod senses;

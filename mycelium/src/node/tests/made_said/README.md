@@ -32,6 +32,14 @@ a module of it that shares its helpers:
   machine stopped within a minute, and one linked once more isn't
   said to wait for the node's next start, as one its keeper hears
   stopped with no start owed is; a make this node's asking had
-  started is dialled no more where its keeper is letting it go or a
-  later make of its name is booked, and is dialled where it was
-  booked and unbooked since its last dial.
+  started is dialled no more where its keeper is letting it go or
+  another make of its name is booked, and is dialled where it was
+  booked and unbooked since its last dial; an asking refused beside
+  a start kept beside a keeper dials nothing, an asking spent leaves
+  no place kept under its machine's name, and a stop said by any
+  asker takes the start this node had kept beside a keeper.
+- `released.rs`: a release said once more. Where the newest line
+  the book keeps of the place is a release, the word is answered as
+  not kept, whoever asks, and the log says who asked; a place the
+  book never held, and a stop or a start of a make released, are
+  refused as they were.

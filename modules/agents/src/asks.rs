@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 use crate::address;
 use crate::desk::{self, Desk};
 use crate::named;
+use crate::peered::Answers;
 use crate::sources::Heard;
 
 /// How long a search waits for the loop to answer it. The loop makes
@@ -329,6 +330,21 @@ impl Asks {
         if with.is_some_and(|address| self.keeps(|desk| desk.was_with(address, now_ms))) {
             self.moves();
         }
+    }
+
+    /// [`Asks::answering`]'s keeping for a press of a row's, which its
+    /// connection answers apart from the daemon's own asks (peered.rs):
+    /// what `answers` says of a talk or an answer keeps whom he spoke to
+    /// the same.
+    #[must_use]
+    pub fn pressing(self: &Arc<Self>, answers: Answers) -> Answers {
+        let asks = Arc::clone(self);
+        Arc::new(move |said, surface| {
+            let answer = answers(said, surface)?;
+            let now_ms = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+            asks.spoke(said, &answer, now_ms);
+            Some(answer)
+        })
     }
 
     /// What answers the daemon's own asks with the places' among them:

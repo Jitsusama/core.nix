@@ -372,10 +372,10 @@ fn the_distance_is_held_below_the_head_too_and_from_where_lines_were_taken_out()
     );
     assert_eq!(
         [
-            apart((30, 34), (20, 24)),
-            apart((20, 24), (30, 34)),
-            apart((20, 30), (25, 26)),
-            apart((5, 5), (5, 6)),
+            near::apart((30, 34), (20, 24)),
+            near::apart((20, 24), (30, 34)),
+            near::apart((20, 30), (25, 26)),
+            near::apart((5, 5), (5, 6)),
         ],
         [6, 6, 0, 0],
         "two spans weren't counted from their nearest ends, either way round, or ones \

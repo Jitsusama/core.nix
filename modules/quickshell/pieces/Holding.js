@@ -43,8 +43,8 @@ function wanting(sessions) {
 // (Lately.js's ours); one of a session to reopen is that to-do, counted
 // once. One kept to the history alone (`level`), as a sender Joel muted
 // is, counts for nothing however urgent it says it is: counted, it
-// would lie as a letter through his typing, the one thing its level is
-// set to stop.
+// would lie as a letter, and stand in the corner where none can lie,
+// the one thing its level is set to stop.
 function held(sources) {
     const given = sources ?? {};
     const each = name => Array.isArray(given[name]) ? given[name] : [];

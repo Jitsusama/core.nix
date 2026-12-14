@@ -60,7 +60,8 @@ Start here. Find the row, make the call.
 | Start a thread on a line | `review_say annotate path:... line:N body:"..."` |
 | Close a thread out | `review_say resolve thread:N` |
 | Reopen one you closed too early | `review_say unresolve thread:N` |
-| Say one thing on the change | `review_say comment` |
+| Say one thing on the person's own change | `review_say comment` |
+| Say one thing on another's change | `review_draft verdict verdict:comment body:"..."`, then `plan` and `publish` |
 | Put a reaction on a comment | `review_say react comment:C3 reaction:rocket` |
 | Get several reviewers to read it | `review_ask council` |
 | Boil their findings down to one list | `review_ask judge` |
@@ -111,6 +112,12 @@ checks, run a council and a judge, decide each finding into a draft,
 plan, publish. The audit round is worth a call first when the change
 already has threads on it: it tells you which of them the change now
 answers, so you are not re-raising something somebody already fixed.
+
+What you say of another's change goes as one review, never as
+comments under it: each remark a finding on its line, your other
+words the verdict's body. `review_say comment` is refused there,
+and names this way. An answer in a thread that is already there
+stays `review_say reply`.
 
 A review the person asked for is published as soon as you are
 confident in it. Call `publish`; the posting rule alone holds what

@@ -66,6 +66,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
+| `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -4277,7 +4278,7 @@ standard error. Once it ends well the node dials the machine again,
 or leaves it to what keeps it linked still or to a dial of it on its
 way, as after a maker's word below, so one keeper keeps a make
 linked, and dials it no more where what kept it linked is letting
-it go or a later make of its name is booked at another place; and
+it go or another make of its name is booked at another place; and
 the start waits for its link as one waits for a machine just made,
 so a machine that kept its lanes is used before another is made
 beside it. Linked, a machine made or started again is given 15
@@ -4727,7 +4728,11 @@ in to it, as it dials. Between dials the program that made the machine
 says what it did, once, at the node's own socket, a maker's word:
 `{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
 stopped|started|released --by WORDS` asks it. `place` is the place the
-make's line gave, one line of at most 200 characters. `said` is
+make's line gave, one line of at most 200 characters; the command
+takes one that opens with a dash as a place, but for one that is a
+flag of its own or `--`, so no call says a word of such a place: `-h`
+and `--help` print its help and end 0, and any other, as `-o`, `--by`
+or `--json`, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
@@ -4760,7 +4765,10 @@ reach, and of one whose record isn't there or can't be written; for
 `released` while what keeps the make linked runs or a dial of the make
 is on its way, which writes the book itself once a dial says the
 machine gone, and while this node is itself letting the make go, which
-writes the book as the make's provider answers; for `started` while
+writes the book as the make's provider answers; for `released` said
+once more, by whoever asks, where no make stands at the place and the
+newest line this realm's book keeps of the place is a release, the
+book saying so already; for `started` while
 this node is itself letting the make go; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
@@ -4769,7 +4777,9 @@ that stands under the name of the machine that keeps copies of the
 quests this machine shares, a release of such a make being kept in the
 book alone. A word is refused, in words that end on what its asker can
 do: where the place or `by` doesn't read as above; where the book
-holds no make standing at the place, or can't be read; `started` of a
+holds no make standing at the place, a release said once more apart,
+so a place the book never held is refused whatever is said of it, or
+can't be read; `started` of a
 make whose time is up, whose provider the node is not declared to ask,
 or that stands under the name of the machine that keeps copies of the
 quests this machine shares; and `released`, where it would be kept,

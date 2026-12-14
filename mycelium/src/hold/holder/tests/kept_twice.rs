@@ -6,7 +6,10 @@
 //! The program here leaves a child that keeps its terminal open, so
 //! the holder waits its whole patience for last output between the
 //! two, and a case reads the file as first kept inside that wait. It
-//! shows nothing, so the tail is the same in both.
+//! shows nothing, so the tail is the same in both. The child is deaf
+//! to a hangup: a shell may take the terminal as its own as it
+//! starts, which hangs the terminal up as the shell exits, and a
+//! child that heeds that dies with it and keeps nothing open.
 
 use std::path::Path;
 
@@ -26,7 +29,7 @@ fn kept_as_said(dir: &Path, id: &str) -> serde_json::Value {
 #[tokio::test]
 async fn a_kept_end_says_unread_until_its_holder_has_read_the_last_output() {
     let root = tempfile::tempdir().expect("a temporary folder");
-    let command = ["sh", "-c", "sleep 2 & exit 3"].map(str::to_owned);
+    let command = ["sh", "-c", "trap '' HUP; sleep 2 & exit 3"].map(str::to_owned);
     let (dir, _held, holder) = holding_in(
         root.path(),
         Vec::new(),
@@ -41,7 +44,8 @@ async fn a_kept_end_says_unread_until_its_holder_has_read_the_last_output() {
     assert_eq!(
         first.get("unread"),
         Some(&serde_json::Value::Bool(true)),
-        "the file as first kept says its last output is unread: {first}"
+        "the file as first kept says its last output is unread, unless this case's \
+         thread was held past the holder's half second and read the second: {first}"
     );
     let last = kept_as_said(&dir, "trial1");
     assert_eq!(
