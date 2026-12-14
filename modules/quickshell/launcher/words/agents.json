@@ -870,7 +870,11 @@
       "in": "agents:health",
       "name": "Spec",
       "term": "Agents/Spec",
-      "said": { "good": "all in spec", "out": "{count} out of spec" }
+      "said": {
+        "good": "all in spec",
+        "out": "{count} out of spec",
+        "uncounted": "{count} not counted yet"
+      }
     },
     {
       "id": "agents:health:asked-for",

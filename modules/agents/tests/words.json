@@ -1251,7 +1251,8 @@
       "name": "Spec",
       "said": {
         "good": "all in spec",
-        "out": "{count} out of spec"
+        "out": "{count} out of spec",
+        "uncounted": "{count} not counted yet"
       },
       "term": "Agents/Spec"
     },
