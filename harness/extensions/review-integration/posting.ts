@@ -222,7 +222,7 @@ const STILL = {
  * for good.
  */
 const NOBODY_BEHIND =
-	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it.";
+	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it. Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
 
 /** How each act is said to the person where it waits on their word. */
 const HELD: Record<Act, string> = {

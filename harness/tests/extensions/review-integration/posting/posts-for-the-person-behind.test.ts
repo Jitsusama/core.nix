@@ -177,6 +177,7 @@ describe("a session nobody is behind", () => {
 		for (const refused of [review, remark]) {
 			expect(refused).toMatch(REFUSED);
 			expect(refused).toContain("orchestrator");
+			expect(refused).toContain("once they have said anything here");
 			expect(refused).not.toMatch(/\btyp(e|es|ed|ing)\b/);
 		}
 		expect(posts()).toBe(0);

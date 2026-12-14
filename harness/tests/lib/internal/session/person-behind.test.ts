@@ -8,6 +8,7 @@ import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	personBehind,
 	personSpokeIn,
+	startHandedFor,
 } from "../../../../lib/internal/session/person-behind.ts";
 import type { PersonAsked } from "../../../../lib/mesh/started-own.ts";
 
@@ -19,10 +20,10 @@ const said = (text: string) => ({
 });
 
 /** A log entry keeping what a command line handed the session. */
-const handed = (first: string) => ({
+const handed = (first?: string) => ({
 	type: "custom",
 	customType: "session-start-handed",
-	data: { first, files: false, later: [] },
+	data: { ...(first === undefined ? {} : { first }), files: false, later: [] },
 });
 
 /** The record a rolled log opens with, carrying `carried` across. */
@@ -99,13 +100,56 @@ describe("a line of the person's in a session's log", () => {
 	});
 });
 
+describe("a log where a node can be asked who asked its start", () => {
+	// A lane begun on plain words before starts were kept would read
+	// as the person's from its first start under a harness that asks.
+	it("has its first line left out where it keeps no start, and a roll's own word alone read", () => {
+		const words = "review the pool change";
+
+		expect(
+			[
+				[said(words)],
+				[said(words), said("and the build")],
+				[handed(), said(words)],
+				[rolled({ mesh: { driven: true } })],
+				[rolled({ "person-spoke": true })],
+			].map((log) => personSpokeIn(log, [], true)),
+		).toEqual([false, true, true, false, true]);
+	});
+});
+
+describe("what a start writes to its log of what it was handed", () => {
+	it("is the words its command line handed it, once", () => {
+		const words = "review the pool change";
+
+		expect(startHandedFor([], [words, "then the build"])).toEqual({
+			first: words,
+			files: false,
+			later: ["then the build"],
+		});
+		expect([
+			startHandedFor([handed(words)], [words]),
+			startHandedFor([handed(), said("hello")], [words]),
+		]).toEqual([undefined, { first: words, files: false, later: [] }]);
+	});
+
+	it("is a start that handed nothing in a log that holds no message yet, and nothing in one that does", () => {
+		expect([
+			startHandedFor([], []),
+			startHandedFor([handed()], []),
+			startHandedFor([said("hello")], []),
+			startHandedFor([said("hello")], ["--session", "seat-1"]),
+		]).toEqual([{ files: false, later: [] }, undefined, undefined, undefined]);
+	});
+});
+
 describe("who is behind a session", () => {
 	it("is the person by a line of theirs, with no node asked", async () => {
 		const ask = vi.fn(async () => ASKED);
 
 		expect(
 			await personBehind(session(), {
-				branch: [said("look at morgan's change")],
+				branch: [handed(), said("look at morgan's change")],
 				env: NODE,
 				args: [],
 				ask,
