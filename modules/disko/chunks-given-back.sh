@@ -38,7 +38,11 @@
 # time, until a quarter of what's in them, 4 GiB at least, is empty or
 # the chunks left are 70% full. Only with enough in no chunk, since the
 # packed chunks are written there first, and since metadata packed tight
-# grows into that room. A night short of it balances data alone. The
+# grows into that room. A night short of it balances data alone, and
+# one with enough whose metadata chunks hold empty no more than that
+# says in one line what it judged by, to a tenth of a GiB: what they
+# hold empty, the metadata beside it, what they may hold, the room in
+# no chunk and the room wanted. The
 # half and its 8 GiB, and the quarter and its 4, are what a unit that
 # says nothing packs by: CHUNKS_GIVEN_BACK_PACKED_OVER and
 # CHUNKS_GIVEN_BACK_PACKED_TO each name a percentage and GiB of their
@@ -1046,18 +1050,23 @@ pack_metadata() {
   if [ "$empty" -le "$spare" ]; then
     # Said, though nothing is done: a night that says nothing can't be
     # told from one that never read the disk, and these figures by day
-    # show the next packing coming.
-    echo "metadata chunks hold $((empty / gib)) GiB empty beside $((filled / gib)) GiB" \
-      "of metadata, within the $((spare / gib)) GiB they may, with $((free / gib)) GiB of" \
-      "$mount in no chunk, so nothing is packed"
+    # show the next packing coming. To a tenth of a GiB, as the night
+    # that packs says them: in whole ones the night before a packing
+    # and the packing read alike, and a small disk's read 0.
+    echo "metadata chunks hold $((empty / gib)).$((empty * 10 / gib % 10)) GiB empty beside" \
+      "$((filled / gib)).$((filled * 10 / gib % 10)) GiB of metadata, within the" \
+      "$((spare / gib)).$((spare * 10 / gib % 10)) GiB they may, with" \
+      "$((free / gib)).$((free * 10 / gib % 10)) GiB of $mount in no chunk, not short of the" \
+      "$((want / gib)).$((want * 10 / gib % 10)) wanted, so nothing is balanced or packed"
     exit 0
   fi
   keep=$((filled * to_percent / 100))
   if [ "$keep" -lt $((to_gib * gib)) ]; then
     keep=$((to_gib * gib))
   fi
-  echo "metadata chunks hold $((empty / gib)) GiB empty beside $((filled / gib)) GiB" \
-    "of metadata, so they are packed"
+  echo "metadata chunks hold $((empty / gib)).$((empty * 10 / gib % 10)) GiB empty beside" \
+    "$((filled / gib)).$((filled * 10 / gib % 10)) GiB of metadata, over the" \
+    "$((spare / gib)).$((spare * 10 / gib % 10)) GiB they may, so they are packed"
   took=$held
   for full in 10 25 40 55 70; do
     # Asked before any wait, so a night that packs no fuller chunk
