@@ -13,7 +13,8 @@ script opens the list where the browser has no command for it,
 the arrows on the theme switch choose a look and leave the cursor where it was,
 and the look chosen holds on the next visit. Its mark is drawn in each look's
 own tint from the kit. It passes the web-design skill's page checks at a
-phone's width and a desk's in both looks, and anything it logs fails it. A
+phone's width and a desk's in both looks, which wait for a face still on its
+way before they measure, and anything it logs fails it. A
 document whose head is a hero rather than a head answers a tap on its shown
 keys too. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
@@ -34,6 +35,8 @@ from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from playwright.sync_api import Route
 
 # Three sites, one in each of the home's beds and in the order they show, as a
 # session records them; each is a page of its own the cursor can open.
@@ -75,6 +78,15 @@ PAST_TWICE_MS = 1000
 LIGHT = "@media (prefers-color-scheme: light)"
 DARK_STROKE = re.compile(r"dark\) \{ g \{ stroke: ([^;]+); \}")
 LIGHT_STROKE = re.compile(r"^    g \{ stroke: ([^;]+); \}", re.MULTILINE)
+# A face asked for once the page has loaded, under an address of its own that a test can
+# hold: the page's own are fetched ahead of its load, which waits for them.
+LATE_FACE = """() => {
+  const late = new FontFace("Late", "url(/late.woff2)");
+  document.fonts.add(late);
+  void late.load();
+}"""
+# Long enough for the checks to have measured, and well short of the page's own cap.
+SOON_MS = 500
 
 
 @pytest.fixture
@@ -276,5 +288,28 @@ def test_the_home_passes_the_skills_page_checks(
     """The web-design skill's checks find nothing on the home at either width in either look."""
     opened = Opened(browser, home, size, look)
     expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+    opened.passes_the_skills_checks()
+    opened.close()
+
+
+def test_the_skills_checks_wait_for_a_face_on_its_way(
+    browser: Browser, home: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The skill's checks measure nothing while a face is on its way, and pass once it's in."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    opened = Opened(browser, home, SIZES[-1], "light")
+    expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+    opened.page.route("**/late.woff2", hold)
+    opened.page.evaluate(LATE_FACE)
+    with monkeypatch.context() as sooner:
+        sooner.setattr("live_page.CAPPED_MS", SOON_MS)
+        with pytest.raises(AssertionError, match="short a face"):
+            opened.passes_the_skills_checks()
+    assert len(held) == 1, f"the page asked for its late face {len(held)} times"
+    held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
     opened.passes_the_skills_checks()
     opened.close()
