@@ -287,7 +287,7 @@ areas sharing one would hide one from a reader:
   saying why once, as it names this build's own where that is the
   one unread; and a later that can't be taken away is said in the
   log at each write that leaves it, in words of its own.
-- `rooms_stopped.rs`: the person's stop of agents' starts, said where
+- `machines_stopped.rs`: the person's stop of agents' starts, said where
   they work, reaching the rooms that machine's links reach. Each is
   stopped with it, one that links while it stands as it links, and
   none twice by one link; one that links anew is asked again, named
@@ -302,10 +302,10 @@ areas sharing one would hide one from a reader:
   room this machine made that no link reaches is named as not known
   stopped too, from its book, while a stop stands and it isn't
   released; the stop is answered though that book can't be read.
-- `rooms_named.rs`: which rooms that answer names, beside the
+- `stop_reached.rs`: which rooms that answer names, beside the
   cases above. A room that said its starts are allowed still reads
   as not known stopped; the names come in the order of their bytes;
-  a room released while kept is held in `rooms_gone.rs`. Of the book's
+  a room released while kept is held in `machines_gone.rs`. Of the book's
   makes, the person's own, one past its time and one naming no
   realm are named, another realm's is not. A book that can't be
   read, holds a torn line or stalls has the answer say its rooms
@@ -315,7 +315,7 @@ areas sharing one would hide one from a reader:
   and none on a node started again; the log says it once a cause,
   whatever a torn book's count, while the stop stands, and the book
   is not read where none does.
-- `rooms_gone.rs`: what that stop keeps of a room whose machine
+- `machines_gone.rs`: what that stop keeps of a room whose machine
   is gone for good, one the book holds released with none made
   under its name since. One no link reaches is named no more, under
   the stop or once it is owed a resume, on the node that stopped it
@@ -991,6 +991,12 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `long_document.rs`: a document too long for one answer asked of a
+  node a piece an ask: the pieces make the text whole, each writes
+  within one answer and ends on a line's end where one is in reach;
+  a text written since its first piece is sent no piece of; an ask
+  amiss is refused on the ask that works; and a piece is held to
+  every term a document is sent on.
 - `reads_as_here.rs`: whether a node says a session on another
   machine reads a quest here as it would here, to a link's end
   that asks of the hold it runs in and the session said to run

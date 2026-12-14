@@ -83,7 +83,8 @@ QtObject {
     // to send that is told in the daemon's words.
     function approvals(failures, said) {
         const words = said.approval;
-        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "unsent"]
+        const needed = ["withdrawn", "notWithdrawn", "notWithdrawnUnsaid", "unsent",
+            "unwritten", "unanswered"]
             .filter(word => String(words[word] ?? "") === "");
         if (needed.length > 0)
             failures.push(`the vocabulary names each word a review's side says: ${needed} unnamed`);
@@ -132,26 +133,92 @@ QtObject {
             failures.push(`his Withdraw sends the ask only at his own Return: ${
                 JSON.stringify(doings)}`);
         const why = "the review on core.nix#7 was taken back already, so $& was sent";
-        const silent = "the node didn't answer: it took too long";
+        const silent = "the node didn't answer: Resource temporarily unavailable (os error 11)";
         const unsent = reason => String(words.unsent).split("{why}").join(reason);
         const answers = [[{ steered: { machine: "skiff" } }, ""],
             [{ error: { code: "unsteered", message: why } }, unsent(why)],
             [{ error: { code: "unsteered" } }, unsent("unsteered")],
-            [{ error: { code: "unanswered", message: silent } }, silent],
+            [{ error: { code: "unanswered", message: silent } }, null],
+            [{ steered: { machine: true } }, null], [{ steered: { machine: 7 } }, null],
             [{ error: { code: "refused", message: silent } }, silent],
             [{ error: { message: silent } }, silent], [{ error: silent }, silent],
             [{ error: { code: "unreached" } }, "unreached"], [{ error: {} }, null],
             [{ error: true }, null], [{}, null], [{ steered: null }, null],
-            [{ steered: true }, null], [{ ok: true }, null], [null, null], [undefined, null]];
+            [{ steered: true }, null], [{ ok: true }, null], [null, null], [undefined, null],
+            [{ steered: {} }, null], [{ steered: { machine: "" } }, null],
+            [{ steered: { machine: "skiff" }, error: { message: silent } }, silent]];
         // Shown so that null, undefined and no words read apart, in the case and its line.
         const shown = one => one === undefined ? "undefined" : JSON.stringify(one);
-        const told = answers.map(([answer]) => shown(Landed.unsentOf(answer, words)));
-        const wanted = answers.map(([, wants]) => shown(wants));
-        if (told.join(" ") !== wanted.join(" ") || !unsent(why).includes(why))
-            failures.push(`only an answer that says it was steered is told as sent, only ${
-                ""}what the daemon itself refused as not sent, with why, any other error in ${
-                ""}its own words or its code, and one that says none of these as not known: ${
-                told.join(" ")}, not ${wanted.join(" ")}`);
+        const wrong = answers
+            .map(([answer, wants]) => [answer, shown(Landed.unsentOf(answer, words)), shown(wants)])
+            .filter(([, told, wants]) => told !== wants)
+            .map(([answer, told, wants]) => `${shown(answer)} told ${told}, not ${wants}`);
+        if (wrong.length > 0)
+            failures.push(`only an answer naming the machine it was steered to is told as ${
+                ""}sent, only what the daemon itself refused as not sent, with why, any ${
+                ""}other error in its own words or its code, and one that says none of ${
+                ""}these as not known: ${wrong.join("; ")}`);
+        const bare = Landed.unsentOf({ error: { code: "unsteered", message: why } }, {});
+        if (bare !== why)
+            failures.push(`a refusal is told in its own words where the vocabulary has no ${
+                ""}sentence for it, never as nothing: ${shown(bare)}`);
+        const went = { steered: { machine: "skiff" } };
+        const feet = [[false, went, words.unwritten], [undefined, null, words.unwritten],
+            [true, null, words.unanswered], [true, {}, words.unanswered], [true, went, ""],
+            [true, { error: { message: silent } }, silent], [1, went, words.unwritten],
+            ["yes", went, words.unwritten],
+            [true, { error: { code: "unsteered", message: why } }, unsent(why)],
+            [true, { error: { code: "unanswered", message: silent } }, words.unanswered]]
+            .map(([wrote, answer, wants]) => [[wrote, answer],
+                Landed.footOf(wrote, answer, words), wants])
+            .filter(([, foot, wants]) => foot !== wants)
+            .map(([given, foot, wants]) => `${shown(given)} said ${shown(foot)}, not ${
+                shown(wants)}`);
+        const wordless = [Landed.footOf(false, went, {}), Landed.footOf(true, null, {})];
+        if (feet.length > 0 || wordless[0] !== "" || wordless[1] !== "")
+            failures.push(`the foot says a Withdraw never written wasn't sent, one whose ${
+                ""}answer leaves nothing known got none, and nothing of one sent, or where ${
+                ""}the vocabulary has no sentence: ${feet.join("; ")}; wordless ${wordless}`);
+        const names = [[{ name: "Approved tide#12", what: "other" }, "Approved tide#12"],
+            [{ what: "Approved tide#12" }, "Approved tide#12"],
+            [{ name: "one\nlauncher: a Withdraw was sent" }, "one launcher: a Withdraw was sent"],
+            [{ name: "one\r\ntwo" }, "one two"], [{ name: "one\u2028two" }, "one two"],
+            [{ name: "one\u2029two" }, "one two"], [{ name: "one\rtwo" }, "one two"],
+            [{ name: "a\tb\u202ec\u200bd\u001b[2Je\u0085f\u00adg\u2066h\ufeffi" },
+                "a b c d [2Je f g h i"],
+            [{ name: "tide#\u061c12 a\u{e0041}b \u3164c \u007fd" }, "tide# 12 a b c d"],
+            [{ name: "say \"this\": it" }, "say 'this': it"],
+            [{ name: "caf\u00e9 \u2013 don\u2019t\u2026 ~!" },
+                "caf\u00e9 \u2013 don\u2019t\u2026 ~!"],
+            [{ name: "x".repeat(200) }, "x".repeat(80)],
+            [{ name: `${"x".repeat(79)} yz` }, "x".repeat(79)],
+            [{ name: `x${"\u{1f600}".repeat(100)}` }, "x"],
+            [{ name: "\u{1f600}".repeat(100), what: "Approved" }, "Approved"],
+            [{ name: `${" ".repeat(80)}late`, what: "other" }, "late"],
+            [{ name: "\nreal" }, "real"], [{ name: 7, what: "\u200b", ref: "tide#7 review" },
+                "tide#7 review"], [{}, ""], [null, ""]]
+            .map(([one, wants]) => [one, Landed.named(one), wants])
+            .filter(([, name, wants]) => name !== wants)
+            .map(([one, name, wants]) => `${shown(one)} named ${shown(name)}, not ${
+                shown(wants)}`);
+        if (names.length > 0)
+            failures.push(`a Withdraw's lines name its landing by at most 80 plain letters ${
+                ""}on one line, its name, else what landed, else its ref: ${
+                names.join("; ")}`);
+        const unheard = [[{ error: { code: "unanswered", message: silent } }, silent],
+            [{ error: { code: "unanswered", message: "it \"hung\"\nup" } }, "it 'hung' up"],
+            [{ error: { code: "unanswered", message: "y".repeat(300) } }, "y".repeat(200)],
+            [{ error: { code: "unanswered" } }, ""],
+            [{ error: { code: "unsteered", message: silent } }, null],
+            [{ error: silent }, null], [went, null], [{}, null], [null, null]]
+            .map(([answer, wants]) => [answer, Landed.unheard(answer), wants])
+            .filter(([, told, wants]) => told !== wants)
+            .map(([answer, told, wants]) => `${shown(answer)} gave ${shown(told)}, not ${
+                shown(wants)}`);
+        if (unheard.length > 0)
+            failures.push(`only an ask the daemon sent and its node didn't answer has words ${
+                ""}for the journal, those the daemon gave, as a line may quote them: ${
+                unheard.join("; ")}`);
         const wires = [{ wire: {} }, { wire: null }, {}, null, undefined]
             .map(daemon => Landed.written(daemon));
         if (wires[0] !== true || wires.slice(1).some(other => other !== false))

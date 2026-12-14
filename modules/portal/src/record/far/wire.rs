@@ -1,8 +1,6 @@
 //! The asks a far record is read by, and what the node says to
 //! each: who reads a record this way is told its entries, and
-//! never the node's own lines. A page read them itself, so nothing
-//! else could be given a far session's entries without reading
-//! the node a second way.
+//! never the node's own lines.
 //!
 //! The ask is one line on a connection of its own, since a
 //! connection that opens with the daemon interface's hello is
@@ -26,7 +24,7 @@
 //! again at each read, and a read ends early at any signal the
 //! program handles, as it does at each byte that ends no line: left
 //! to the socket, a node that hangs would be waited on for as long
-//! as the terminal went on being resized, or a byte came now and
+//! as a terminal went on being resized, or a byte came now and
 //! then.
 
 use std::collections::VecDeque;
@@ -82,23 +80,6 @@ pub(super) struct Wire {
     pub(super) lean: bool,
 }
 
-/// One thing an answer tells.
-pub(super) enum Told {
-    /// Where the reader is caught up to: the entry what it said
-    /// begins at, once it knows the words that ask for less, and
-    /// whether the log holds any before it.
-    Caught {
-        first: Option<String>,
-        earlier: bool,
-    },
-    /// An entry the record gained, as the line of JSON pi's log
-    /// keeps it as.
-    Entry(String),
-    /// That a piece of the answer is told whole: what it told may
-    /// be shown before the next comes.
-    Piece,
-}
-
 /// How one ask ended.
 #[derive(Default)]
 pub(super) struct Asked {
@@ -121,8 +102,8 @@ pub(super) struct Answer {
     node: BufReader<UnixStream>,
     /// What the reader printed after its last line break.
     held: Vec<u8>,
-    /// What its last piece told that is still to be given.
-    told: VecDeque<Told>,
+    /// The entries its last piece told that are still to be given.
+    told: VecDeque<String>,
     /// Whether the node said how it ended, or hung up.
     over: bool,
     pub(super) asked: Asked,
@@ -172,13 +153,14 @@ impl Wire {
         })
     }
 
-    /// The next thing `answer` tells: none once it ended or
+    /// The next entry `answer` tells the record gained, as the
+    /// line of JSON pi's log keeps it as: none once it ended or
     /// stopped, which `asked` of it then says.
     ///
     /// # Errors
     ///
     /// The node stopped answering, or said what no reader does.
-    pub(super) fn hears(&mut self, answer: &mut Answer) -> io::Result<Option<Told>> {
+    pub(super) fn hears(&mut self, answer: &mut Answer) -> io::Result<Option<String>> {
         let quiet = self.waits.1;
         loop {
             if let Some(told) = answer.told.pop_front() {
@@ -205,9 +187,6 @@ impl Wire {
                 };
                 answer.held.extend(piece);
                 answer.told = self.takes(&mut answer.held, &answer.wants, &mut answer.asked);
-                if !answer.told.is_empty() {
-                    answer.told.push_back(Told::Piece);
-                }
             } else if entered == "Ended" {
                 (answer.asked.whole, answer.over) = (true, true);
             } else if let Some(after) = entered["Cut"]["after"].as_str() {
@@ -227,15 +206,17 @@ impl Wire {
     }
 
     /// Takes each whole line of the reader's that `held` holds, and
-    /// leaves what follows the last line break to be added to. What
-    /// they tell is given in their order; entries before those read
-    /// are told as none gained, and kept in `asked` as they are.
+    /// leaves what follows the last line break to be added to. The
+    /// entries they tell the record gained are given in their
+    /// order; entries before those read are told as none gained,
+    /// and kept in `asked` as they are, as is where the reader
+    /// says it is caught up to.
     pub(super) fn takes(
         &mut self,
         held: &mut Vec<u8>,
         wants: &Wants,
         asked: &mut Asked,
-    ) -> VecDeque<Told> {
+    ) -> VecDeque<String> {
         let mut told = VecDeque::new();
         let Some(end) = held.iter().rposition(|byte| *byte == b'\n') else {
             return told;
@@ -250,8 +231,6 @@ impl Wire {
             if said["type"] == "caught-up" {
                 asked.first = said["first"].as_str().map(str::to_owned);
                 asked.earlier = said["earlier"] == true;
-                let (first, earlier) = (asked.first.clone(), asked.earlier);
-                told.push_back(Told::Caught { first, earlier });
             }
             // That and the log's first line are no entry.
             let entry = &said["entry"];
@@ -262,18 +241,10 @@ impl Wire {
                 asked.block.push(entry.to_string());
             } else {
                 self.last = Some(id.to_owned());
-                told.push_back(Told::Entry(entry.to_string()));
+                told.push_back(entry.to_string());
             }
         }
         told
-    }
-
-    /// Takes the record to be read as far as `entry`, a line of it.
-    pub(super) fn read_to(&mut self, entry: &str) {
-        let read: Value = serde_json::from_str(entry).unwrap_or_default();
-        if let Some(id) = read["id"].as_str() {
-            self.last = Some(id.to_owned());
-        }
     }
 
     /// What a wait of `waited` on the node that failed with `why`

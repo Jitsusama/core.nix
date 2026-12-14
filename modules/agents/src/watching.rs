@@ -22,13 +22,15 @@ use std::time::{Duration, Instant};
 use daemon_serve::serve::{Shared, Wanted};
 use serde_json::json;
 
+use crate::arrangement::Still;
 use crate::asks::Asks;
+use crate::floor::Floor;
 use crate::inputs::Inputs;
 use crate::measured::Paced;
 use crate::ready::{MAKERS, Makers, Ready, Watched};
 use crate::realm::Realm;
 use crate::session::Session;
-use crate::sources::Heard;
+use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
 use crate::{cells_search, clock, named, portals};
 
@@ -271,10 +273,62 @@ fn spoken(inputs: &Inputs) -> Vec<(String, i64)> {
 }
 
 impl Places {
+    /// Answers each of `searched` from `realm`, to whoever waits on it.
+    fn finds(&self, realm: &Realm, searched: Vec<(u64, serde_json::Value)>) {
+        for (number, said) in searched {
+            let answer = if said["ask"] == named::ASK {
+                named::answer(realm, &said)
+            } else {
+                cells_search::answer(realm, &said)
+            };
+            self.asks.found(number, answer);
+        }
+    }
+
+    /// Takes what was `said` in to `inputs` as the loop weighs it
+    /// (sources.rs's `weighed`) and answers every search asked, before
+    /// saying whether the rows are made now. The loop's one weighing,
+    /// here so that a search is answered from what was just heard and
+    /// nothing the loop then makes can be put ahead of it.
+    pub fn weighed(
+        &self,
+        inputs: &mut Inputs,
+        said: Vec<Heard>,
+        heard: (&mut Still, &mut Floor),
+        paths: &Paths,
+        at: (Instant, i64),
+    ) -> Option<bool> {
+        let made = inputs.weighed(said, heard, paths, at);
+        self.answer(inputs);
+        made
+    }
+
+    /// Answers the searches asked of the places from `inputs` as they
+    /// stand, from a realm made for them: the loop's, ahead of all else
+    /// it makes at a turn. A letter typed waits a few milliseconds on
+    /// the launcher's side, and answered after the rows were made it
+    /// waited a whole making of them, 440 ms at five thousand cells
+    /// where the realm and the search take 30 (measured 2026-12-14).
+    /// With none asked it makes nothing.
+    fn answer(&self, inputs: &Inputs) {
+        let searched = self.asks.searched();
+        if searched.is_empty() {
+            return;
+        }
+        let now = clock::now_ms();
+        let desk = self.asks.desk();
+        inputs.knowing(now, |known| {
+            let realm = Realm::of(inputs, known, i64::try_from(now).unwrap_or(i64::MAX))
+                .at(&desk)
+                .named(self.asks.realm());
+            self.finds(&realm, searched);
+        });
+    }
+
     /// Makes what is watched of the places from `inputs` and tells
     /// `shared`'s watches what moved, letting go what nothing watches
-    /// now. The loop's, at each making of the rows. A search asked of a
-    /// place is answered here too, from the same realm, and a portal
+    /// now. The loop's, at each making of the rows. A search asked since
+    /// the turn began is answered here too, from the same realm, and a portal
     /// turned to a cell is kept as his being with it, as is each cell
     /// he wrote in: by the harness's record of his lines here, and by
     /// what a presence says of when he last spoke.
@@ -308,14 +362,7 @@ impl Places {
                 let realm = Realm::of(inputs, known, ms)
                     .at(&desk)
                     .named(self.asks.realm());
-                for (number, said) in searched {
-                    let answer = if said["ask"] == named::ASK {
-                        named::answer(&realm, &said)
-                    } else {
-                        cells_search::answer(&realm, &said)
-                    };
-                    self.asks.found(number, answer);
-                }
+                self.finds(&realm, searched);
                 self.ready.take(&realm, &watched)
             });
             if !moved.is_empty() {
@@ -415,4 +462,4 @@ fn heard_by(
 
 #[cfg(test)]
 #[path = "watching_tests.rs"]
-mod tests;
+pub(crate) mod tests;

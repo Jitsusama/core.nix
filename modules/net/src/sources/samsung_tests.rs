@@ -256,7 +256,7 @@ fn a_tv_heard_once_that_answers_as_something_else_keeps_its_name() {
         source.map(|source| (source.state, source.reason)),
         Some((
             SourceState::Unreachable,
-            Some("Living Room: its answer isn't a TV's: it says it's Samsung Soundbar".into())
+            Some("Living Room: its answer isn't a TV's: it says it's another kind".into())
         )),
         "an odd answer isn't said as the source failing, with what it answered"
     );
@@ -637,6 +637,70 @@ fn a_strangers_tv_at_the_tvs_address_is_never_remembered_as_it() {
     ask(&mut tvs, &eero, |_| Reply::Page(answer()));
     let kept = tvs.keys().collect::<Vec<_>>();
     assert_eq!(kept, [MAC], "the TV's own answer isn't kept");
+}
+
+#[test]
+fn a_strangers_tv_at_the_tvs_address_never_renames_it_for_the_minute() {
+    let mut heard = Heard::new();
+    remember(&mut heard, MAC.into(), Reply::Page(answer()));
+    let stranger = answer()
+        .replace(MAC, OTHER)
+        .replace("Living Room", "Lobby")
+        .replace("QN55Q70CAFXZC", "UN43TU7000");
+    let unsaid = answer().replace("wifiMac", "wiredMac");
+    for (page, how) in [(stranger, "by another's"), (unsaid, "giving no")] {
+        let asked = remember(&mut heard, MAC.into(), Reply::Page(page));
+        let (source, found) = read(vec![asked], NOW);
+        let [tv] = found.as_slice() else {
+            panic!("the TV should be kept as one: {found:?}");
+        };
+        let silent = Television {
+            power: None,
+            answering: false,
+            app: None,
+        };
+        assert_eq!(
+            (tv.name.as_deref(), tv.model.as_deref(), &tv.television),
+            (Some("Living Room"), Some("QN55Q70CAFXZC"), &silent),
+            "the stranger's answer was said as the home TV's"
+        );
+        assert_eq!(
+            source.and_then(|source| source.reason),
+            Some(format!(
+                "Living Room: a TV answers there {how} hardware address, so it's taken \
+                 for this one once it gives its own"
+            )),
+            "the stranger isn't said with the way back"
+        );
+    }
+}
+
+#[test]
+fn a_tv_never_heard_as_itself_is_taken_as_it_answers_but_while_away() {
+    // A cabled TV gives only its Wi-Fi address, which isn't eero's for it.
+    let cabled = || {
+        let page = Reply::Page(answer().replace(MAC, OTHER));
+        vec![remember(&mut Heard::new(), MAC.into(), page)]
+    };
+    let (source, found) = read(cabled(), NOW);
+    assert_eq!(
+        (
+            found
+                .iter()
+                .map(|tv| tv.name.as_deref())
+                .collect::<Vec<_>>(),
+            source.map(|source| source.state)
+        ),
+        (vec![Some("Living Room")], Some(SourceState::Answering)),
+        "a TV never heard as itself wasn't taken as it answers"
+    );
+    let mut away = cabled();
+    while_away(&mut away);
+    assert_eq!(
+        read(away, NOW),
+        (None, Vec::new()),
+        "a box met away from home was taken for a TV"
+    );
 }
 
 #[test]

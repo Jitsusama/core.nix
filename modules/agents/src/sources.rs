@@ -717,7 +717,7 @@ fn took<T: PartialEq>(held: &mut T, now: T) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::HashMap;
     use std::fs;
     use std::sync::mpsc;
@@ -730,7 +730,7 @@ mod tests {
     use crate::reopen::Kept;
     use crate::talks::Talk;
 
-    fn paths_in(folder: &Path) -> Paths {
+    pub(crate) fn paths_in(folder: &Path) -> Paths {
         Paths {
             spend: folder.join("collection.json"),
             budgets: folder.join("budgets.json"),

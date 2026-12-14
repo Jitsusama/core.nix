@@ -1,13 +1,12 @@
 //! What the program that writes a session's record says of it to
 //! the journal: that it was asked for, when its first page came
-//! and of what, whether one read from another machine came newest
+//! and of what, that one read from another machine came newest
 //! first, when it was read whole, why a node gave none, and
 //! whether the node follows it. The window's entries name the cell
 //! it shows and say nothing of a record under it, so how long
-//! `:Record` took to show him a page, and whether a session on
-//! another machine came from its newest or whole from its first
-//! entry, could be read from his screen alone and by nobody after
-//! him.
+//! `:Record` took to show him a page, and how long a session on
+//! another machine took to come whole, could be read from his
+//! screen alone and by nobody after him.
 //!
 //! Each entry names the session by its id, says in the field
 //! `PORTAL_RECORDED` which of these it is, a word to filter by,
@@ -24,8 +23,8 @@ pub struct Recorded {
     journal: Journal,
     session: String,
     asked: Instant,
-    paged: bool,
-    whole: bool,
+    /// The words said of it that are said the once.
+    once: Vec<&'static str>,
     /// Why the node last gave no record, as it was said.
     refused: Option<String>,
     followed: bool,
@@ -40,8 +39,7 @@ impl Recorded {
             journal,
             session: kept(session),
             asked: Instant::now(),
-            paged: false,
-            whole: false,
+            once: Vec::new(),
             refused: None,
             followed: false,
         };
@@ -51,7 +49,7 @@ impl Recorded {
 
     /// Says that its first page is written, `of` what.
     pub fn page(&mut self, of: &str) {
-        if !std::mem::replace(&mut self.paged, true) {
+        if self.first("page") {
             let said = format!("has its first page {}, {of}", self.after());
             self.says(Weight::Said, "page", &said);
         }
@@ -59,17 +57,18 @@ impl Recorded {
 
     /// Says that a node gave its newest entries, the talk before
     /// them still to be read.
-    pub fn newest(&self) {
-        let after = self.after();
-        let said = format!("comes newest first {after}, the talk before it still to be read");
-        self.says(Weight::Said, "newest", &said);
+    pub fn newest(&mut self) {
+        if self.first("newest") {
+            let after = self.after();
+            let said = format!("comes newest first {after}, the talk before it still to be read");
+            self.says(Weight::Said, "newest", &said);
+        }
     }
 
-    /// Says that all of it is read, and `how` where that isn't as
-    /// a record is read every day.
-    pub fn whole(&mut self, how: &str) {
-        if !std::mem::replace(&mut self.whole, true) {
-            let said = format!("is read whole {}{how}", self.after());
+    /// Says that all of it is read.
+    pub fn whole(&mut self) {
+        if self.first("whole") {
+            let said = format!("is read whole {}", self.after());
             self.says(Weight::Said, "whole", &said);
         }
     }
@@ -87,19 +86,30 @@ impl Recorded {
         }
     }
 
-    /// Says that the node follows it, once a follow `stands`, and
-    /// that it does no longer once none is even `asked` for. One
-    /// the node cut and was asked again at once is one still.
-    pub fn follows(&mut self, stands: bool, asked: bool) {
-        if stands && !self.followed {
+    /// Says that the node follows it, where `follows`, and else
+    /// that it does no longer, each as it comes to be so. One the
+    /// node cut and was asked again at once is one still, which
+    /// its talk's read says nothing of.
+    pub fn follows(&mut self, follows: bool) {
+        if follows == std::mem::replace(&mut self.followed, follows) {
+            return;
+        }
+        if follows {
             let said = format!("is followed by the node {}", self.after());
             self.says(Weight::Said, "followed", &said);
-            self.followed = true;
-        } else if !asked && self.followed {
+        } else {
             let said = "is followed no longer, and the node asked what it gains";
             self.says(Weight::Said, "unfollowed", said);
-            self.followed = false;
         }
+    }
+
+    /// Whether `word` is said of it for the first time.
+    fn first(&mut self, word: &'static str) -> bool {
+        let first = !self.once.contains(&word);
+        if first {
+            self.once.push(word);
+        }
+        first
     }
 
     /// How long after it was asked for, as an entry's words say it.
@@ -177,15 +187,16 @@ mod tests {
         );
         assert_eq!(said(&heard), page, "the first page, and no second");
         recorded.newest();
+        recorded.newest();
         let newest = entry(
             "the record of s1 comes newest first",
             ", the talk before it still to be read",
             "newest",
             false,
         );
-        assert_eq!(said(&heard), newest, "that it came from its newest");
-        recorded.whole("");
-        recorded.whole(", from its first entry");
+        assert_eq!(said(&heard), newest, "its newest first, and no second");
+        recorded.whole();
+        recorded.whole();
         let whole = entry("the record of s1 is read whole", "", "whole", false);
         assert_eq!(said(&heard), whole, "that it is read, and no second");
         assert_eq!(said(&heard), NONE, "nothing said twice");
@@ -206,18 +217,15 @@ mod tests {
         assert_eq!(said(&heard), first, "a refusal, as one he didn't end");
         let second = odd(": kestrel\\u{a}has no reader");
         assert_eq!(said(&heard), second, "another, its words kept to a line");
-        // Asked for and not yet standing, it is no follow yet.
-        recorded.follows(false, true);
-        recorded.follows(true, true);
-        recorded.follows(true, true);
+        // One never followed isn't said to be so no longer.
+        recorded.follows(false);
+        recorded.follows(true);
+        recorded.follows(true);
         let followed = "the record of s1 is followed by the node";
         let followed = entry(followed, "", "followed", false);
         assert_eq!(said(&heard), followed, "a follow that stands");
-        // One the node cut, asked again at once, is one still.
-        recorded.follows(false, true);
-        assert_eq!(said(&heard), NONE, "a follow asked again");
-        recorded.follows(false, false);
-        recorded.follows(false, false);
+        recorded.follows(false);
+        recorded.follows(false);
         let gone_quiet = "the record of s1 is followed no longer, and the node asked what it gains";
         let ended = entry(gone_quiet, "", "unfollowed", false);
         assert_eq!(said(&heard), ended, "its end");

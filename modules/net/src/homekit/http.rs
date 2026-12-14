@@ -83,9 +83,12 @@ fn parsed(held: &[u8]) -> io::Result<Option<Response>> {
     };
     let header = std::str::from_utf8(&held[..end]).map_err(|_| unlike("its head isn't text"))?;
     let mut lines = header.split("\r\n");
+    // HTTP's status is three digits, so a longer or shorter number is
+    // no status, and the answer isn't HTTP.
     let status = lines
         .next()
         .and_then(|line| line.split(' ').nth(1))
+        .filter(|code| code.len() == 3)
         .and_then(|code| code.parse().ok())
         .ok_or_else(|| unlike("it doesn't start with an HTTP status"))?;
     let mut length = None;

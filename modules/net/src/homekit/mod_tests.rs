@@ -158,11 +158,14 @@ fn an_http_refusal_in_the_clear_is_the_accessorys_answer() {
 #[test]
 fn an_answer_that_isnt_http_is_a_broken_connection_not_a_refusal() {
     // Something at the address that doesn't speak HTTP, or a status
-    // that is no number or past any HTTP status, reads as a break, so
-    // the pairing is kept and the ask may be made again.
+    // that isn't three digits, reads as a break, so the pairing is kept
+    // and the ask may be made again. 600 to 999 are refusals, below.
     for answer in [
         b"SSH-2.0-OpenSSH\r\n\r\n".to_vec(),
         b"HTTP/1.1 abc\r\n\r\n".to_vec(),
+        b"HTTP/1.1 99\r\n\r\n".to_vec(),
+        b"HTTP/1.1 1000\r\n\r\n".to_vec(),
+        b"HTTP/1.1 65535\r\n\r\n".to_vec(),
         b"HTTP/1.1 99999\r\n\r\n".to_vec(),
     ] {
         let shown = String::from_utf8_lossy(&answer).into_owned();
@@ -196,6 +199,7 @@ fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_
         (503, Exit::TryAgain, put_off(503)),
         (599, Exit::TryAgain, put_off(599)),
         (600, Exit::Refused, refused(600)),
+        (999, Exit::Refused, refused(999)),
     ] {
         let answered = Missed::Answered {
             path: "/pair-verify".to_owned(),
@@ -235,6 +239,26 @@ fn pair_says_a_refused_code_as_one_and_other_misses_as_what_answered_said() {
         ),
         "pair says too many tries as one to ask again"
     );
+    for (code, what) in [
+        (
+            Missed::UNAVAILABLE,
+            "says it's paired with another HomeKit home",
+        ),
+        (
+            Missed::MAX_PEERS,
+            "says it holds as many pairings as it takes",
+        ),
+    ] {
+        let said = unpaired("hall", Missed::Said(code));
+        assert_eq!(
+            (said.exit, said.what),
+            (
+                Exit::Refused,
+                format!("what answered at hall's address {what}")
+            ),
+            "pair says HomeKit's error {code} as the accessory's own word"
+        );
+    }
 }
 
 #[test]

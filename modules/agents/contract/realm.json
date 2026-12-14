@@ -466,7 +466,7 @@
       "here": false,
       "machine": "heron",
       "attach": ["ssh", "heron"],
-      "started_by": "joel",
+      "asked_by": "person",
       "mission": {
         "purpose": "Print the year's tide tables for the harbour."
       },

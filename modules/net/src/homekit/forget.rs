@@ -173,7 +173,9 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     // refusal by forget's exits rather than a fault here.
     let exit = if unlike { Exit::Refused } else { why.exit };
     let because = if offered.as_deref() == Some(ask_again.as_str()) {
-        format!("{why}; if it keeps on, the same ask with here added forgets it here alone")
+        format!(
+            "{why}; if it keeps on, the same ask with the word \"here\" added forgets it here alone"
+        )
     } else {
         why.to_string()
     };
@@ -224,12 +226,24 @@ impl Unverified {
                 format!("{name} won't take remove-pairing from this machine"),
             )
             .because("it takes it only from a controller it holds as its admin"),
-            // Inside the session the accessory has proved itself, so it's
-            // its own word, not what answered at its address.
+            // Inside the session the accessory has proved itself, so each
+            // of these three is its own word, not what answered at its
+            // address. HAP has remove-pairing answer error 2 alone, so a
+            // true accessory may never say them there.
             Unverified::Removing(Missed::Said(Missed::MAX_TRIES)) => {
                 Failure::new(Exit::Refused, format!("{name} takes no more tries"))
                     .because("it takes them again once it's reset on its own screen")
             }
+            Unverified::Removing(Missed::Said(Missed::UNAVAILABLE)) => Failure::new(
+                Exit::Refused,
+                format!("{name} is paired with another HomeKit home"),
+            )
+            .because("an accessory takes one; disconnect it from HomeKit on its own screen first"),
+            Unverified::Removing(Missed::Said(Missed::MAX_PEERS)) => Failure::new(
+                Exit::Refused,
+                format!("{name} holds as many pairings as it takes"),
+            )
+            .because("disconnect it from HomeKit on its own screen to clear them"),
             Unverified::Missed(why) | Unverified::Removing(why) => missed(name, why),
         }
     }
