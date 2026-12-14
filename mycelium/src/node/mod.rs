@@ -38457,14 +38457,14 @@ esac
         let socket = dir.join("skiff").join("work.sock");
         // Each room runs each fence, so the quest's own trees, which
         // arrive as any agent's start does, land no looser there.
-        let room = |name| {
-            let mut room = fenced_each_way(name, false);
-            room.declared.get_or_insert_default().costs_money = true;
-            room
+        let paid = |name| {
+            let mut paid = fenced_each_way(name, false);
+            paid.declared.get_or_insert_default().costs_money = true;
+            paid
         };
-        let beside = (room("skiff"), room("tern"));
+        let beside = (paid("skiff"), paid("tern"));
         let (shared, _handover) = easing_beside(&socket, &parked_off(), beside).await;
-        let mut tern = room("tern");
+        let mut tern = paid("tern");
         let said = tern.declared.as_mut().expect("declared");
         said.takes_carries = true;
         said.starts_carried = crate::declared::StartsCarried::Yes;
@@ -42008,14 +42008,14 @@ esac
             "a machine declaring nothing of itself shares on its dials, whatever it serves: \
              {said:?}"
         );
-        let room = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
-        let said = said_on_its_dial(&dir.path().join("home"), Some(room.clone()), lasting).await;
+        let paid = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
+        let said = said_on_its_dial(&dir.path().join("home"), Some(paid.clone()), lasting).await;
         assert!(
             carries_harbor(&said),
             "a room that dials a machine declaring itself no worker shares with it: {said:?}"
         );
         let another = (true, true);
-        let said = said_on_its_dial(&dir.path().join("rooms"), Some(room), another).await;
+        let said = said_on_its_dial(&dir.path().join("rooms"), Some(paid), another).await;
         assert!(
             !carries_harbor(&said),
             "a room that dials another room shares no quest with it: {said:?}"
@@ -48927,7 +48927,7 @@ exec sleep 30 >/dev/null 2>&1
     /// Skiff's node, a room's, keeping what it holds in `dir`, made by
     /// `maker` where one is named, and knowing each of `rooms` as a
     /// room beside it that it reaches by a link that takes no ask.
-    fn skiff_a_machine_beside(dir: &Path, maker: Option<&str>, rooms: &[&str]) -> Shared<Memory> {
+    fn skiff_a_machine_beside(dir: &Path, maker: Option<&str>, names: &[&str]) -> Shared<Memory> {
         let a_workers = crate::declared::Declared {
             costs_money: true,
             ..crate::declared::Declared::default()
@@ -48955,14 +48955,14 @@ exec sleep 30 >/dev/null 2>&1
         let (to_dial, _) = mpsc::unbounded_channel();
         let hello = (membership.hello(), "/nowhere/node".into());
         let shared = Shared::of(Memory::default(), hello, given, to_dial).0;
-        for room in rooms {
-            let room = facts::Machine {
+        for one in names {
+            let made = facts::Machine {
                 state: Readiness::Ready,
                 declared: Some(a_workers.clone()),
-                ..facts::measure(room, &facts::Sources::nowhere())
+                ..facts::measure(one, &facts::Sources::nowhere())
             };
-            shared.store.put_machine(&room).expect("a room is known");
-            shared.asks.taking_no_ask_as(&room.name);
+            shared.store.put_machine(&made).expect("a room is known");
+            shared.asks.taking_no_ask_as(&made.name);
         }
         shared
     }
@@ -49028,18 +49028,18 @@ exec sleep 30 >/dev/null 2>&1
 
     /// Has `shared`'s node know `room` as a room beside it, reached by
     /// a link that hands what this answers each take asked of it.
-    fn a_machine_taking(shared: &Shared<Memory>, room: &str) -> mpsc::UnboundedReceiver<TakeAsked> {
+    fn a_machine_taking(shared: &Shared<Memory>, name: &str) -> mpsc::UnboundedReceiver<TakeAsked> {
         let a_workers = crate::declared::Declared {
             costs_money: true,
             ..crate::declared::Declared::default()
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             state: Readiness::Ready,
             declared: Some(a_workers),
-            ..facts::measure(room, &facts::Sources::nowhere())
+            ..facts::measure(name, &facts::Sources::nowhere())
         };
-        shared.store.put_machine(&room).expect("a room is known");
-        shared.asks.takes_asked_of(&room.name)
+        shared.store.put_machine(&machine).expect("a room is known");
+        shared.asks.takes_asked_of(&machine.name)
     }
 
     // KP0L6A's rulings of (a) and (q), and our council 000127 (F2,
@@ -49265,7 +49265,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
-        let never_left = |room: &str| format!("take passed on to {room} never left: ");
+        let never_left = |name: &str| format!("take passed on to {name} never left: ");
         for asks in 1..=3 {
             said_opening_times(&never_left("tern"), asks).await;
             said_opening_times(&never_left("wren"), asks).await;
@@ -49273,9 +49273,9 @@ exec sleep 30 >/dev/null 2>&1
         }
         // The passing sees the third move before the clock moves on.
         tokio::time::sleep(Duration::from_secs(1)).await;
-        for room in ["tern", "wren"] {
-            let said = said_opening_times(&never_left(room), 3).await;
-            assert_eq!(said.len(), 3, "{room} is asked no fourth time: {said:?}");
+        for name in ["tern", "wren"] {
+            let said = said_opening_times(&never_left(name), 3).await;
+            assert_eq!(said.len(), 3, "{name} is asked no fourth time: {said:?}");
         }
         tokio::time::advance(Duration::from_secs(5 * 60)).await;
         let said = said_opening("take passed on no further: ").await;
@@ -60229,12 +60229,12 @@ exec sleep 30 >/dev/null 2>&1
     #[tokio::test]
     async fn a_burst_of_runs_goes_where_cores_are_free_of_those_just_placed() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let rooms = [("wren", made::PERSON), ("osprey", made::PERSON)];
-        let shared = made_for(dir.path(), &rooms);
+        let named = [("wren", made::PERSON), ("osprey", made::PERSON)];
+        let shared = made_for(dir.path(), &named);
         // Wren has by far the more memory free, so but for the count
         // every run goes there, and no draw between the two decides.
-        for (room, free_gb) in [("wren", 60_u64), ("osprey", 8)] {
-            let mut said = saying_two_of_eight(room);
+        for (name, free_gb) in [("wren", 60_u64), ("osprey", 8)] {
+            let mut said = saying_two_of_eight(name);
             said.room.as_mut().expect("a room").memory_available = free_gb << 30;
             shared.store.put_machine(&said).expect("kept");
         }
@@ -61257,16 +61257,16 @@ exec sleep 30 >/dev/null 2>&1
         shared.store.put_machine(&tern).expect("kept");
         let person = || Admits::Asker(made::PERSON.to_owned());
         let naming = |name: &str| work(vec![Need::Machine(name.to_owned())]);
-        for room in ["reef", "tern"] {
+        for named in ["reef", "tern"] {
             assert_eq!(
-                shared.placing_asked(&naming(room), Counts::Never, By::Person, person()),
+                shared.placing_asked(&naming(named), Counts::Never, By::Person, person()),
                 (Some(Kind::Fence), Screen::Run, Admits::ForAgents),
-                "the person's run naming {room} is placed as its run is, on rooms, fenced"
+                "the person's run naming {named} is placed as its run is, on rooms, fenced"
             );
             assert_eq!(
-                shared.placing_asked(&naming(room), Counts::Here, By::Person, person()),
+                shared.placing_asked(&naming(named), Counts::Here, By::Person, person()),
                 (None, held_screen(None), person()),
-                "but the person's start naming {room} is held to who asks"
+                "but the person's start naming {named} is held to who asks"
             );
         }
         assert_eq!(
@@ -61275,7 +61275,7 @@ exec sleep 30 >/dev/null 2>&1
             "and the person's run naming their own room is theirs"
         );
         assert_eq!(
-            ["reef", "tern", "wren"].map(|room| shared.recasts(By::Person, &naming(room))),
+            ["reef", "tern", "wren"].map(|named| shared.recasts(By::Person, &naming(named))),
             [Some(Recast::AnAgentsBooking), Some(Recast::NoBooking), None],
             "each recast says why: an agent's booking, or none here"
         );
@@ -62751,15 +62751,15 @@ exec sleep 30 >/dev/null 2>&1
             "account {uid}, whose home is {}, stands for the other",
             home.display()
         );
-        let room = dir.path().join("room");
-        fs::create_dir(&room).expect("made");
+        let state = dir.path().join("room");
+        fs::create_dir(&state).expect("made");
         let given = Given {
             worker: Some(Worker {
-                socket: room.join("worker").join("socket"),
+                socket: state.join("worker").join("socket"),
                 uid,
                 senses: false,
             }),
-            runs: run::Given::at(&room),
+            runs: run::Given::at(&state),
             ..bare("/nowhere/steer".into(), None)
         };
         let (to_dial, _) = mpsc::unbounded_channel();
@@ -62767,7 +62767,7 @@ exec sleep 30 >/dev/null 2>&1
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
         };
-        let at = (membership.hello(), room.join("node.sock"));
+        let at = (membership.hello(), state.join("node.sock"));
         let (made, _) = Shared::of(Memory::default(), at, given, to_dial);
         assert_eq!(made.launches_as, Some(uid), "its launcher runs them as it");
         assert_eq!(
@@ -64813,14 +64813,14 @@ exec sleep 30 >/dev/null 2>&1
         // Council 000038 (F2, F18, F20): said only where the node could
         // keep one, so a node carrying a session there isn't told a
         // fence its arrival never gets.
-        let room = link.processes.clone();
+        let kept = link.processes.clone();
         link.processes = Arc::new(Processes::Listed("/".into()).unattended());
         assert_eq!(
             says(&link),
             None,
             "a room whose kernel proves no link's end, as a Mac's, starts it strict"
         );
-        link.processes = room;
+        link.processes = kept;
         let seen = link.fences.clone();
         link.fences = Arc::new(fences::Seen::at(dir.path().to_owned()));
         assert_eq!(
@@ -75726,10 +75726,10 @@ esac
             machine: "skiff".to_owned(),
         };
         let (store, refusals) = (Memory::default(), silent_thirty());
-        let room = |number: usize| format!("room-{number:02}");
+        let made = |number: usize| format!("room-{number:02}");
         let started = || -> Vec<usize> {
             let started = |number: &usize| {
-                let file = format!("started-{}", room(*number));
+                let file = format!("started-{}", made(*number));
                 dir.path().join(file).exists()
             };
             (1..=7).filter(started).collect()
@@ -75738,7 +75738,7 @@ esac
             .map(|number| {
                 let dial = Program {
                     program: provider.display().to_string(),
-                    place: room(number),
+                    place: made(number),
                     named: Arc::default(),
                     booked: None,
                     heard: Arc::default(),
@@ -75784,14 +75784,14 @@ esac
         // One's link says hello, and the next is started.
         let hello = Realm {
             name: "work".to_owned(),
-            machine: room(first[0]),
+            machine: made(first[0]),
         };
         let mut said =
             serde_json::to_vec(&link::Frame::Hello(hello.hello())).expect("a hello is written");
         said.push(b'\n');
         let aside = dir.path().join("hello.new");
         fs::write(&aside, said).expect("the hello is laid aside");
-        fs::rename(&aside, dir.path().join(format!("hello-{}", room(first[0]))))
+        fs::rename(&aside, dir.path().join(format!("hello-{}", made(first[0]))))
             .expect("the hello is laid");
         eventually("a way whose link said hello gives its turn on", || {
             started().len() >= 5
@@ -75799,13 +75799,13 @@ esac
         .await;
         assert_eq!(started().len(), 5, "one turn was given on, and no more");
         assert!(
-            store.claimed_here().contains(&room(first[0])),
+            store.claimed_here().contains(&made(first[0])),
             "the link that said hello stands, so it was no end that gave the turn on: {:?}",
             crate::lines::said()
         );
 
         // One's program ends, and the next is started.
-        fs::write(dir.path().join(format!("end-{}", room(first[1]))), "")
+        fs::write(dir.path().join(format!("end-{}", made(first[1]))), "")
             .expect("the program is told to end");
         eventually("a way whose link ended gives its turn on", || {
             started().len() >= 6
