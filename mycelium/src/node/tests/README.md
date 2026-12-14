@@ -991,6 +991,12 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `long_document.rs`: a document too long for one answer asked of a
+  node a piece an ask: the pieces make the text whole, each writes
+  within one answer and ends on a line's end where one is in reach;
+  a text written since its first piece is sent no piece of; an ask
+  amiss is refused on the ask that works; and a piece is held to
+  every term a document is sent on.
 - `reads_as_here.rs`: whether a node says a session on another
   machine reads a quest here as it would here, to a link's end
   that asks of the hold it runs in and the session said to run
