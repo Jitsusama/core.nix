@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use super::{NAMELESS, machine, nameless, near, worded};
+use super::{NAMELESS, UNNAMING, machine, nameless, near, worded};
 use crate::pause::SAID_MOST;
 
 #[test]
@@ -26,7 +26,6 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "(perhaps not to the letter) x",
             "a room",
             "room",
-            "nothing",
             "room:1",
         ]
         .map(near),
@@ -44,7 +43,6 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "'(perhaps not to the letter) x'".to_owned(),
             "'a room'".to_owned(),
             "room".to_owned(),
-            "'nothing'".to_owned(),
             "'room:1'".to_owned(),
         ],
         "a name holding a single quote, or a backtick or a character from outside \
@@ -60,8 +58,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
          said alike here; a name holding a mark's words has them inside its \
          quotes, and a whole one is said unmarked, bare where it is one word \
          of letters, digits, dots, dashes and underscores that reads as a \
-         name, and in quotes where it is one that reads as none or one word \
-         holding any other mark"
+         name, and in quotes where it holds any other mark"
     );
 }
 
@@ -69,8 +66,9 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
 fn a_whole_one_word_name_that_reads_as_no_name_is_said_in_quotes() {
     assert_eq!(
         [
-            "nothing", "All", "THEM", "and", "more", "3", "007", "nothings", "allen", "r2", "3rd",
-            "1.5",
+            "nothing", "All", "THEM", "and", "or", "several", "this", "two", "we", "no-one", "3",
+            "007", "1.5", "2-3", "...", "-", "nothings", "allen", "thor", "ever", "r2", "3rd",
+            "v1.5",
         ]
         .map(near),
         [
@@ -78,22 +76,54 @@ fn a_whole_one_word_name_that_reads_as_no_name_is_said_in_quotes() {
             "'All'",
             "'THEM'",
             "'and'",
-            "'more'",
+            "'or'",
+            "'several'",
+            "'this'",
+            "'two'",
+            "'we'",
+            "'no-one'",
             "'3'",
             "'007'",
+            "'1.5'",
+            "'2-3'",
+            "'...'",
+            "'-'",
             "nothings",
             "allen",
+            "thor",
+            "ever",
             "r2",
             "3rd",
-            "1.5"
+            "v1.5"
         ],
         "a machine may call itself by a word English says where a name would \
          stand, so `gave nothing the stop` would say no machine was given it \
          and `on room and more` that others were: such a word stands in \
-         quotes, in any case, as a name some machine chose, and so does one \
-         of digits alone, which reads as a count; a name that only starts as \
-         such a word, or holds a digit among other characters, is said bare"
+         quotes, in any case, as a name some machine chose, whether it \
+         stands for none, joins, counts, points or is said of a person; and \
+         so does one holding no letter, which reads as a count, a range or \
+         the line's own mark of a cut; a name that only starts or ends as \
+         such a word, or is the start of one, or holds a letter among its \
+         digits, is said bare"
     );
+}
+
+#[test]
+fn each_word_listed_as_no_name_is_one_word_a_machine_may_be_called_by() {
+    let mut seen = std::collections::BTreeSet::new();
+    for word in UNNAMING {
+        let plain = |one: char| one.is_ascii_lowercase() || one == '-';
+        assert!(
+            seen.insert(word) && word.chars().all(plain),
+            "{word} is listed once, as one word of letters a whole name may be: \
+             one holding anything more is never asked of the list"
+        );
+        assert_eq!(
+            near(&word.to_uppercase()),
+            format!("'{}'", word.to_uppercase()),
+            "{word} is told in either case"
+        );
+    }
 }
 
 #[test]

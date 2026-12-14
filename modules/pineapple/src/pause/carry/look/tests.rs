@@ -716,7 +716,7 @@ fn a_give_unnoted_is_rationed_apart_from_a_machine_of_no_name() {
 }
 
 #[test]
-fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type() {
+fn a_give_says_a_name_one_way_whether_or_not_it_names_words_to_type() {
     let said = "(perhaps not to the letter) 'room'\\'' (in work) '\\''x' \
                 (in (perhaps not to the letter) 'wo'\\''rk')";
     let given = Carried {
@@ -774,5 +774,17 @@ fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type(
         "and a machine or a realm that calls itself by a word for no name is \
          said in quotes, so the line isn't read as saying no machine was given \
          the stop, or that it was given in every realm"
+    );
+    let again = Carried {
+        gift: Gift::Resume,
+        failed: Some("no".to_owned()),
+        by_hand: Some("a person ends it by hand".to_owned()),
+        ..unnaming
+    };
+    assert!(
+        carried_line(&again, AGAIN_MS)
+            .starts_with("<4>couldn't give 'nothing' (in 'All') the resume of joel-1,"),
+        "on a line that names words to type as well: {}",
+        carried_line(&again, AGAIN_MS)
     );
 }

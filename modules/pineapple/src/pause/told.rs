@@ -331,7 +331,8 @@ fn said_as(
 /// where the stops the rest alone are owed, said beside their
 /// count, leave it no room, as ids of forty characters or fewer
 /// never do beside a name and a realm of forty that are each
-/// said bare, however many the stops: by under a hundred
+/// whole, said bare or in quotes, however many the stops: by
+/// under a hundred
 /// characters while those words are as long as they are, which a
 /// case holds. A mark on that name or that realm takes more than
 /// is left, so that machine is counted with the rest, unless its

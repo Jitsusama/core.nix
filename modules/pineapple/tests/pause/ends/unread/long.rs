@@ -290,6 +290,8 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_i
     // Six characters never drawn at a name's start, which it is
     // shown without, in thirty-four.
     let short = lined((&"\u{ad}".repeat(6), "realm"));
+    // A name and a realm of digits alone, each said in quotes.
+    let quoted = lined((&"1".repeat(40), &"7".repeat(40)));
     assert!(
         line.chars().count() == pause::LINE_MOST - 16
             && line.ends_with(&format!(
@@ -312,6 +314,12 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_i
                 "; (not to the letter) '{}' (in {}, for ",
                 "s".repeat(34),
                 forty("realm")
+            ))
+            && quoted.chars().count() == pause::LINE_MOST - 12
+            && quoted.contains(&format!(
+                "; '{}' (in '{}', for ",
+                "1".repeat(40),
+                "7".repeat(40)
             )),
         "a first machine whose name, realm and stops' ids are forty characters each \
          keeps its name on a line long before it, where no second machine fits \
@@ -323,11 +331,14 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_i
          never drawn, in it or its realm is counted with the rest, as is one \
          with six never drawn between its letters, shown in thirty-five; one \
          shown in thirty-four, its first six never drawn, has room for its \
-         mark to the character and keeps its name: \
-         {} {:?} {}",
+         mark to the character and keeps its name; and a name and a realm \
+         of digits alone, each said in quotes, take four of the 16 and keep \
+         the name: \
+         {} {:?} {} {}",
         line.chars().count(),
         marked.each_ref().map(|marked| marked.chars().count()),
-        short.chars().count()
+        short.chars().count(),
+        quoted.chars().count()
     );
 }
 

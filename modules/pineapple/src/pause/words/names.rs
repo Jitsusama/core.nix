@@ -58,14 +58,16 @@ const PERHAPS: &str = "(perhaps not to the letter)";
 const UNTYPED: &str = "\\'`";
 
 /// One-word names that are words English says where a name would
-/// stand, or between two names: those that stand for a thing, or
-/// for none, without naming it, that count things, that point, and
-/// that join or deny. A line says such a name in quotes
-/// ([`unnamed`]).
+/// stand, or between two names: those that stand for a thing or a
+/// person, or for none, without naming it, that ask which, that
+/// count things, that point, and that join or deny. A line says
+/// such a name in quotes ([`unnamed`]).
 const UNNAMING: &[&str] = &[
     "nothing",
     "none",
     "nobody",
+    "no-one",
+    "noone",
     "no",
     "not",
     "everything",
@@ -90,7 +92,30 @@ const UNNAMING: &[&str] = &[
     "most",
     "few",
     "more",
+    "much",
+    "less",
+    "fewer",
+    "enough",
+    "half",
+    "rest",
+    "else",
+    "zero",
     "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "dozen",
+    "twenty",
+    "hundred",
+    "thousand",
     "another",
     "other",
     "others",
@@ -100,12 +125,38 @@ const UNNAMING: &[&str] = &[
     "they",
     "them",
     "their",
+    "theirs",
     "themselves",
+    "he",
+    "she",
+    "we",
+    "i",
     "us",
     "you",
     "me",
     "him",
     "her",
+    "his",
+    "hers",
+    "our",
+    "ours",
+    "your",
+    "yours",
+    "my",
+    "mine",
+    "himself",
+    "herself",
+    "myself",
+    "yourself",
+    "ourselves",
+    "who",
+    "whom",
+    "whose",
+    "what",
+    "which",
+    "whoever",
+    "whatever",
+    "whichever",
     "this",
     "that",
     "these",
@@ -119,10 +170,12 @@ const UNNAMING: &[&str] = &[
 /// Whether `word`, a whole name of one word, reads on a line as
 /// no name: as one of English's words for a thing unnamed
 /// ([`UNNAMING`]), in any case, so that `gave nothing the stop`
-/// would say no machine was given it; or, being digits alone, as
-/// a count, so that `left 3 out` would say three were.
+/// would say no machine was given it; or, holding no letter, as
+/// a count or a mark, so that `left 3 out` would say three were
+/// and `on room and ...` that the line was cut there. A word of
+/// no character, which no caller asks of, holds no letter either.
 fn unnamed(word: &str) -> bool {
-    word.chars().all(|one| one.is_ascii_digit())
+    !word.chars().any(|one| one.is_ascii_alphabetic())
         || UNNAMING.iter().any(|one| one.eq_ignore_ascii_case(word))
 }
 
