@@ -309,14 +309,14 @@ struct ReadAfter {
 /// What a judging begun over `trees` reads once `between` is done,
 /// of `asked`, the path of a folder opened before it began.
 fn read_after(trees: &Trees, asked: &Path, between: impl FnOnce()) -> ReadAfter {
-    let whose = Whose::of(trees);
+    let whose = Whose::of(trees, "skiff");
     between();
-    let read = super::super::records(&trees.records, &whose);
+    let read = whose.records();
     let paired = |record: Record| (record.path, record.sessions);
     ReadAfter {
         records: read.into_iter().map(paired).collect(),
         quest: whose.quest_of("s-apart", &trees.sessions),
-        rooted: tree_under(asked, &trees.root).filter(|tree| whose.binds(tree)),
+        rooted: whose.rooted(asked),
     }
 }
 

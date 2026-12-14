@@ -10,7 +10,7 @@ use super::*;
 
 /// Has this thread's judgings read the time `by` later from now on.
 pub(super) fn later(by: Duration) {
-    let _ = by;
+    said::later(by);
 }
 
 /// What the log said since `before` that holds `words`, in order.
