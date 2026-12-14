@@ -5,8 +5,8 @@ use serde::Deserialize as _;
 use serde_json::Value;
 
 use super::{asked_whole, begun, subjects};
-use crate::networks::{Cell, Is, OutOfReach, Shape, Subjects, Tree, Usage, Window, shares_of};
-use crate::swarm::{self, Standing};
+use crate::networks::{Aside, Cell, Is, Shape, Subjects, Tree, Usage, Window, shares_of};
+use crate::swarm;
 use crate::wire::Maker;
 
 /// The cell that started `session`, by its address, and where that was
@@ -78,16 +78,10 @@ fn said_as_a_maker(session: &Value, word: &str) -> Option<Box<Maker>> {
 }
 
 /// A session record as a cell, or none for one that has ended. One
-/// whose machine no link reaches is a cell still, standing out of
-/// reach whether it ran or had parked, since no wake reaches it and
-/// nothing says how it stands there.
+/// whose machine no link reaches is a cell still, as [`Aside`] reads
+/// how each stands.
 pub(super) fn session_cell(session: &Value) -> Option<Cell> {
-    let out_of_reach = OutOfReach::of_session(session);
-    let standing = if out_of_reach.is_some() {
-        Standing::Unreachable
-    } else {
-        Standing::of_cell(session)?
-    };
+    let (standing, aside) = Aside::of_session(session)?;
     let text = |field: &str| session[field].as_str().map(str::to_owned);
     // A tree saying no repository, or neither branch nor commit, is passed
     // over, as nothing could name the network it shares.
@@ -168,7 +162,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         state: None,
         busy: None,
         runs: None,
-        out_of_reach,
+        aside,
         counts: None,
         wanted: None,
         builds: None,

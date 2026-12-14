@@ -1,5 +1,6 @@
-//! What a cell says of being out of reach: a session whose machine no
-//! link reaches, and a machine of how many of its sessions are so.
+//! What a cell says beside how it stands, where it has more to say:
+//! of being out of reach, a session whose machine no link reaches
+//! and a machine of how many of its sessions are so.
 
 use std::collections::HashMap;
 
@@ -9,9 +10,42 @@ use serde_json::{Value, json};
 use super::Cell;
 use crate::swarm::Standing;
 
-/// What a cell says of being out of reach, held only by a cell with
-/// something of it to say: of ten thousand cells few are out of
-/// reach, and each would hold these fields empty.
+/// What a cell says beside how it stands, held in one place and only
+/// by a cell with something of it to say: of ten thousand cells few
+/// have, and each would hold these fields empty.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum Aside {
+    /// Of being out of reach.
+    OutOfReach(OutOfReach),
+}
+
+impl Aside {
+    /// How `session`'s record stands as a cell and what its cell says
+    /// aside, or none for one that has ended. One whose machine no
+    /// link reaches stands out of reach whether it ran or had parked,
+    /// since no wake reaches it and nothing says how it stands there.
+    pub(super) fn of_session(session: &Value) -> Option<(Standing, Option<Box<Self>>)> {
+        if let Some(far) = OutOfReach::of_session(session) {
+            let aside = Box::new(Self::OutOfReach(far));
+            return Some((Standing::Unreachable, Some(aside)));
+        }
+        Some((Standing::of_cell(session)?, None))
+    }
+
+    /// What a machine says of `many` of its sessions out of reach: none
+    /// where none is.
+    pub(super) fn of_machine(many: u32) -> Option<Box<Self>> {
+        let far = OutOfReach {
+            unreachable_since: None,
+            parked: false,
+            unreachable: Some(many),
+        };
+        (many > 0).then(|| Box::new(Self::OutOfReach(far)))
+    }
+}
+
+/// What a cell says of being out of reach.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OutOfReach {
     /// Since when a session's machine is out of reach, as the mark its
@@ -36,29 +70,17 @@ impl OutOfReach {
     /// state says its machine is, and none of one whose presence says
     /// it ended, which stays a day for its peers to hear of and is over
     /// wherever its machine is.
-    pub(super) fn of_session(session: &Value) -> Option<Box<Self>> {
+    fn of_session(session: &Value) -> Option<Self> {
         let presence = &session["presence"];
         if session["state"] != json!("unreachable") || !presence["ended"].is_null() {
             return None;
         }
         let since = (presence["unreachableSince"].as_i64())
             .and_then(|at| jiff::Timestamp::from_millisecond(at).ok());
-        Some(Box::new(Self {
+        Some(Self {
             unreachable_since: since.map(|at| at.to_string().into_boxed_str()),
             parked: presence["state"] == json!("parked"),
             unreachable: None,
-        }))
-    }
-
-    /// What a machine says of `many` of its sessions out of reach: none
-    /// where none is.
-    pub(super) fn of_machine(many: u32) -> Option<Box<Self>> {
-        (many > 0).then(|| {
-            Box::new(Self {
-                unreachable_since: None,
-                parked: false,
-                unreachable: Some(many),
-            })
         })
     }
 }

@@ -28,11 +28,11 @@ use serde_json::{Value, json};
 
 use crate::swarm::{self, Standing};
 
+mod aside;
 mod doubled;
 pub(crate) mod kept;
 mod made;
 mod named;
-mod out_of_reach;
 mod shape;
 mod shown;
 mod subjects;
@@ -40,8 +40,8 @@ mod unpicked;
 mod window;
 pub mod woven;
 
+pub use aside::{Aside, OutOfReach};
 pub use doubled::Doubles;
-pub use out_of_reach::OutOfReach;
 pub use shape::Shape;
 
 pub(crate) use made::begun;
@@ -449,9 +449,9 @@ pub struct Cell {
     /// How many sessions a machine runs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runs: Option<u32>,
-    /// What a session or a machine says of being out of reach.
+    /// What a session or a machine says beside how it stands.
     #[serde(flatten)]
-    pub out_of_reach: Option<Box<OutOfReach>>,
+    pub aside: Option<Box<Aside>>,
     /// How many signals a receptor brought in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub counts: Option<crate::receptor::Counts>,
