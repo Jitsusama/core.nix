@@ -868,6 +868,11 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         let facts = answered::facts(answer, &words.names, &called);
         let unread = (!answer.read).then_some(answer.talk.as_str());
         drawer::talked(&mut whole, facts, unread);
+    } else if let Some(waits) = realm.waiting(address) {
+        // One still on its way leads the same, with how far it's come.
+        let (parts, stages) = (&words.talk_parts, &words.talk_stages);
+        let facts = answered::waiting_facts(waits, &words.names, parts, stages);
+        drawer::talked(&mut whole, facts, None);
     }
     let mut drawn = whole["drawer"].take();
     for part in ["facts", "nerd"] {

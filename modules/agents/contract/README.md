@@ -238,9 +238,14 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   or folder, as Recent's row of it said.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
-  `at` where it says one. A cell holding an answer he hasn't read says
-  "answered" first, wherever it is listed, until he reads it. In a lens
-  with a figure, the figure follows.
+  `at` where it says one: when its machine last wrote of it, which is
+  near when it closed for one closed cleanly. A live cell holding an
+  answer he hasn't read says "answered" first, wherever it is listed,
+  until he reads it; else, while a talk of his to it is on its way, how
+  far that has come, in Talks' words ("delivered", "reading",
+  "replying"), so what he said is seen to have landed. An ended cell
+  that went by a live one's address says neither. In a lens with a
+  figure, the figure follows.
 - No graph: a title is long and the graph's column would cut it.
 - `held`: `address`, `session`, `machine`, `standing`, `favourite`.
 - `acts`, as its standing allows, in the order every kind keeps: its ask
@@ -259,9 +264,14 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   its Return is Peek. A cell standing at the top, as The Void does, leads
   the favourites always, so it has no Favourite to give or take, and its
   Talk is served ahead of its Go To, so Return on it talks. Park is
-  offered only on a cell in reach that listens (it stands quiet), since
-  one busy would lose its turn and one paused or parked has none to end;
-  the node parks it by a steer, as it pauses and wakes one. One that
+  offered only on a cell in reach that stands quiet and has no ask open
+  for him: one busy would park only once its turn ends, one paused or
+  parked has no turn to end, and an open ask holds a cell awake, so its
+  Park would be refused. The node parks it by a steer, as it pauses and
+  wakes one, and answers once the steer is left for the cell; the cell
+  may still refuse it (where parking is off, or nothing would wake it)
+  and says why in its own window alone, so the act's answer is that it
+  was asked, never that the cell parked. One that
   parked while paused stands paused and is offered a parked one's acts:
   Wake leaves it paused, and then Resume is offered.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
@@ -418,8 +428,11 @@ Four groups, each after a gap:
    Where more say so, the three are those on this machine, then by the
    name each stands as: the same three however each stands.
 3. **Lately**: the cells holding an answer he hasn't read, the newest
-   answer first; then the cells he spoke to, went to or answered, newest
-   first, 20 at most and none older than seven days. A cell in an
+   answer first, a time ahead of the clock counting as now; then the
+   cells he spoke to, went to or answered, newest
+   first, 20 at most and none older than seven days. Past twenty unread
+   answers Home counts more than Lately lists; the rest come up as he
+   reads. A cell in an
    earlier group is not said again.
 4. **By standing**: seven rows of kind `count` that always stand: Stuck,
    Paused, Moving, Quiet, Dormant, Out of Reach, Ended, each stepping in
@@ -535,7 +548,10 @@ On a cell's page as the daemon makes it today:
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
   `reads`: a stay on the drawer reads it, said by the ask the shell
-  sends today (`{"ask": "heard", "address": "KELP01"}`).
+  sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
+  writes that one as `drawer:cell:KELP01`. While a talk of his is still
+  on its way it leads with You Asked and How It Went instead, the stage
+  in Talks' words, and names nothing to read.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and

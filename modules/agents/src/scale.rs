@@ -111,6 +111,21 @@ fn held(size: usize) -> (crate::inputs::Inputs, i64) {
             (format!("s-{at}"), json!({ "today": today }))
         })
         .collect();
+    // One cell in ten, each quiet, holds an answer he hasn't read, so
+    // every bound here is held with answers to count, order and say.
+    let talks: Vec<Value> = (6..size)
+        .step_by(10)
+        .map(|at| {
+            let address = address(at);
+            json!({"key": format!("talk:{address}/talk-1"), "kind": "talk",
+                "address": address, "id": "talk-1", "lines": [
+                    {"stage": "delivered", "from": "joel", "text": "how many?",
+                        "at": "2026-12-14T11:50:00.000Z"},
+                    {"stage": "replied", "text": "a shoal's worth",
+                        "at": "2026-12-14T11:52:00.000Z"}]})
+        })
+        .collect();
+    inputs.talks.took(&json!({ "records": talks }));
     inputs.spend = Some(json!({"today": "$412 today", "sessionsOver": spent}));
     inputs.restore = None;
     (inputs, now)
@@ -163,8 +178,14 @@ fn cells_with_nothing_typed_answers_within_fifty_rows() {
             "Cells listed {rows} rows at {size} cells, past its fifty"
         );
         // Twelve that need him, their fold, three of the many that say
-        // they stand at the top, and the seven counts.
-        assert_eq!(rows, SHOWN_MOST + 1 + 3 + 7, "Cells at {size} cells");
+        // they stand at the top, twenty of the hundreds holding an
+        // answer he hasn't read, and the seven counts.
+        let lately = crate::desk::LATELY_MOST;
+        assert_eq!(
+            rows,
+            SHOWN_MOST + 1 + 3 + lately + 7,
+            "Cells at {size} cells"
+        );
     }
 }
 

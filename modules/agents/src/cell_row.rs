@@ -98,8 +98,10 @@ pub fn since(cell: &Cell, realm: &Realm) -> Option<i64> {
             .get("unreachable_since")
             .and_then(clock::ms_of)
             .or_else(|| said("/unreachableSince")),
-        // When it closed where its record says so, as Recent read it,
-        // else when the node last heard it change.
+        // When its machine last wrote of it, as Recent read it: near
+        // enough to when it closed for one closed cleanly, and all the
+        // record says of one that only went. Else when the node last
+        // heard it change.
         Standing::Ended => (session.0.get("at").and_then(clock::ms_of))
             .or_else(|| i64::try_from(session.changed()).ok().filter(|at| *at > 0))
             .or_else(changed),
@@ -282,9 +284,17 @@ fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
         (Standing::Ended, _) => matches!(id, "details" | "more"),
         (Standing::Unreachable, _) if REACH.contains(&id) => false,
         (_, "favourite") => cell.session.at_top().is_none(),
-        // Only one that listens is parked: one busy would lose its
-        // turn, and one paused or parked already has no turn to end.
-        (_, "park") => cell.stands == Standing::Quiet,
+        // Offered only where it would park now and nothing in sight
+        // refuses it: one busy parks only once its turn ends, one
+        // paused or parked has no turn to end, and one with an ask
+        // open for him is held awake by it (park-workflow's rule), so
+        // its Park would only be refused in its own window.
+        (_, "park") => {
+            let asks = (cell.session.presence())
+                .and_then(|presence| presence.get("wants"))
+                .is_some_and(Value::is_object);
+            cell.stands == Standing::Quiet && !asks
+        }
         (Standing::Needs, "answer") | (_, "switch" | "details" | "more") => true,
         _ => old.acts.contains(&id),
     };
@@ -345,10 +355,18 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     };
     let lasted = since(cell, realm).map(|at| time::at(at, form));
     // An answer he hasn't read leads, as today's row of it says first,
-    // wherever the cell is listed: it is his to read.
-    let answered = realm
-        .unread(address)
-        .map(|_| json!({"said": words.agents.word("answered"), "keep": 3}));
+    // wherever the cell is listed: it is his to read. Else how far a
+    // talk of his has come, so what he said is seen to have landed.
+    // Only of a live cell: one ended that went by the same address
+    // answered nothing.
+    let waits = Some(()).filter(|()| cell.stands.lives());
+    let waits = waits.filter(|()| realm.unread(address).is_none());
+    let waits = waits.and_then(|()| realm.waiting(address));
+    let answered = (realm.unread(address))
+        .filter(|_| cell.stands.lives())
+        .map(|_| words.agents.word("answered"))
+        .or_else(|| waits.map(|talk| words.talk_stages.word(&talk.stage)))
+        .map(|said| json!({"said": said, "keep": 3}));
     let side: Vec<Value> = (answered.into_iter())
         .chain(std::iter::once(stands))
         .chain(lasted)

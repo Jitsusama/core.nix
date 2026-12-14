@@ -86,7 +86,7 @@
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
-  nothing more; the
+  nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
   lead with the sessions to reopen, each holding what it's reopened from, Reopen
   Them All saying how many it can and why not the rest where a folder is gone, an
@@ -122,5 +122,10 @@
   asked on the socket is answered from the loop's realm with its network's place,
   letter for letter, or as no network's, and says so by that name where no loop
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
-  while it stands as it would wanting nothing
+  while it stands as it would wanting nothing; a talk of his still on its way says
+  how far it has come first on its cell's row and in its drawer, an ended cell that
+  went by a live one's address says no answer, the unread lead Lately newest first
+  with a time ahead of the clock as now and one with none last, Home leaves the
+  count out at none, and the bounds at a thousand and five thousand cells are held
+  with one cell in ten holding an answer he hasn't read
 ''

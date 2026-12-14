@@ -258,7 +258,10 @@ mod tests {
 
     #[test]
     fn cells_is_made_as_the_contract_writes_it() {
-        contract::holds(super::PLACE, &[]);
+        // With the drawer of the one cell holding an answer he hasn't
+        // read, so the shell draws its lead and its `reads` from the
+        // same file.
+        contract::holds(super::PLACE, &["drawer:cell:KELP01"]);
     }
 
     #[test]
@@ -278,6 +281,13 @@ mod tests {
             ),
             "it stands quiet in its own role, and its row still says what it asks: {row}"
         );
+        let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert!(
+            acts.contains(&"verb:agent:pause") && !acts.contains(&"verb:agent:park"),
+            "an ask open for him holds it awake, so no Park is offered: {acts:?}"
+        );
     }
 
     #[test]
@@ -294,6 +304,8 @@ mod tests {
                     .filter_map(|act| act["key"].as_str())
                     .collect();
                 let park = acts.iter().position(|key| *key == "verb:agent:park");
+                // The fixture's quiet cells ask nothing; one that does
+                // is held by the case of an ask he put off.
                 let listens = row["held"]["standing"] == "quiet";
                 assert_eq!(park.is_some(), listens, "{key} offers {acts:?}");
                 let Some(park) = park else { continue };
