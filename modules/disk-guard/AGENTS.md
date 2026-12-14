@@ -2517,7 +2517,11 @@ or launchd, and [`home.nix`][2] the account's.
   write. `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
-  desktop and `disk-guard status` read. A thread of its own writes it
+  desktop and `disk-guard status` read. A Mac has no runtime
+  directory, so the account's is in the folder macOS keeps for the
+  account's temporary files, asked of macOS itself and of no
+  variable: a shell's `TMPDIR` may be a harness's own, and the
+  command would read where no daemon writes. A thread of its own writes it
   again every 30 seconds for as long as the daemon runs, from its first
   moment, on what the last daemon left until it has its own, each stamped
   as it's written: so the heartbeat says what the unit's state does, and

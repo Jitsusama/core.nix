@@ -1074,19 +1074,39 @@ fn status_fits_a_narrow_terminal_without_folding() {
     }
 }
 
+/// An environment of these variables alone.
+fn environment(pairs: &'static [(&str, &str)]) -> impl Fn(&str) -> Option<std::path::PathBuf> {
+    move |name: &str| {
+        pairs
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| std::path::PathBuf::from(value))
+    }
+}
+
+// A shell's TMPDIR may be a harness's own, and launchd gives the
+// account's guard the folder macOS keeps: read by the variable, the
+// command looked where no guard writes and said the account has none.
+#[test]
+fn a_macs_account_status_is_where_macos_keeps_it_whatever_a_shell_says() {
+    let shell = &[
+        ("HOME", "/Users/u"),
+        ("TMPDIR", "/tmp/harness"),
+        ("XDG_RUNTIME_DIR", "/run/u"),
+    ];
+    let kept = Some(std::path::PathBuf::from("/var/folders/xy/T/"));
+    assert_eq!(
+        Env::for_os("macos", environment(shell), 501, kept).status,
+        Path::new("/var/folders/xy/T/disk-guard/status.json"),
+        "a Mac's account status is looked for where the shell's variables say, \
+         not where macOS keeps the account's temporary files"
+    );
+}
+
 #[test]
 fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
     use disk_guard::config::Scope;
-    use std::path::PathBuf;
-    let environment = |pairs: &'static [(&str, &str)]| {
-        move |name: &str| {
-            pairs
-                .iter()
-                .find(|(key, _)| *key == name)
-                .map(|(_, value)| PathBuf::from(value))
-        }
-    };
-    let linux = Env::for_os("linux", environment(&[("HOME", "/home/u")]), 1000);
+    let linux = Env::for_os("linux", environment(&[("HOME", "/home/u")]), 1000, None);
     assert_eq!(
         linux.config,
         Path::new("/home/u/.config/disk-guard/config.json")
@@ -1128,6 +1148,7 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
         "macos",
         environment(&[("HOME", "/Users/u"), ("TMPDIR", "/var/folders/xy/T/")]),
         501,
+        None,
     );
     assert_eq!(
         mac.config,
@@ -1149,7 +1170,7 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
         None,
         "a Mac's runtime folders are on its disk, so nothing is kept there for the boot"
     );
-    let bare = Env::for_os("macos", environment(&[("HOME", "/Users/u")]), 501);
+    let bare = Env::for_os("macos", environment(&[("HOME", "/Users/u")]), 501, None);
     assert_eq!(
         bare.status,
         Path::new("/Users/u/Library/Caches/disk-guard/status.json")
@@ -1158,6 +1179,7 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
         "macos",
         environment(&[("HOME", "/Users/u"), ("XDG_RUNTIME_DIR", "/run/u")]),
         501,
+        None,
     );
     assert_eq!(set.status, Path::new("/run/u/disk-guard/status.json"));
 }
