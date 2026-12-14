@@ -59,11 +59,12 @@ const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 /// so from the start were in every kept hour's count and stay in it. The
 /// page's test holds each line it lists as never judged to this list or
 /// to those; one made by a reader of its own it doesn't see.
-pub(super) const SHOWN_ONLY: [&str; 4] = [
+pub(super) const SHOWN_ONLY: [&str; 5] = [
     BY_CLASS,
     uncarried::OPEN_WORK,
     uncarried::ASKS,
     to_see::UNSAID,
+    to_see::named::KEY,
 ];
 
 /// This hour's count at `now`, in seconds, of `measures`, this one left
@@ -341,6 +342,7 @@ mod tests {
             uncarried::OPEN_WORK,
             uncarried::ASKS,
             to_see::UNSAID,
+            to_see::named::KEY,
         ]
         .map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
         let before = hour(&[past("a")], NOW - WEEK);

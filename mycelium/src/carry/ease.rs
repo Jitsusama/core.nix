@@ -148,7 +148,7 @@ impl Busy {
 
 /// What a session says of being carried to a room, ahead of any ask.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum Rooms {
+pub enum SaidAhead {
     /// Nothing, so it is weighed as any session is.
     #[default]
     Unsaid,
@@ -158,19 +158,19 @@ pub enum Rooms {
     Untold,
 }
 
-impl Rooms {
+impl SaidAhead {
     /// Why a look carries the session, `who`, nowhere, if it carries it
     /// nowhere: a look carries into the cloud, so one that would refuse
     /// a room is asked to go to none, and its refusal spends none of the
     /// day's carries. Its words are quoted and cut as a refusal's are.
     fn keeps(&self, who: &str) -> Option<String> {
         match self {
-            Rooms::Unsaid => None,
-            Rooms::Refused(why) => Some(format!(
+            SaidAhead::Unsaid => None,
+            SaidAhead::Refused(why) => Some(format!(
                 "{who} says it would refuse a room: {}",
                 one_line(why)
             )),
-            Rooms::Untold => Some(format!("what {who} says of refusing a room can't be read")),
+            SaidAhead::Untold => Some(format!("what {who} says of refusing a room can't be read")),
         }
     }
 }
@@ -203,7 +203,7 @@ pub struct Cell {
     /// How much of it a carry takes, in bytes: its log's size.
     pub size: Option<u64>,
     /// What it says of being carried to a room.
-    pub rooms: Rooms,
+    pub said_ahead: SaidAhead,
 }
 
 impl Cell {
@@ -1337,7 +1337,7 @@ fn carried(
             ));
             continue;
         }
-        if let Some(why) = cell.rooms.keeps(who) {
+        if let Some(why) = cell.said_ahead.keeps(who) {
             why_not.push(why);
             continue;
         }
@@ -2150,7 +2150,7 @@ pub(super) mod tests {
             lane: None,
             busy: Some(Vec::new()),
             size: None,
-            rooms: Rooms::Unsaid,
+            said_ahead: SaidAhead::Unsaid,
         }
     }
 
@@ -3166,7 +3166,7 @@ pub(super) mod tests {
     fn one_that_would_refuse_a_machine_still_sleeps_and_goes_to_none_of_the_persons_own() {
         let refusing = |asleep| Cell {
             asleep,
-            rooms: Rooms::Refused("it holds a tree".to_owned()),
+            said_ahead: SaidAhead::Refused("it holds a tree".to_owned()),
             ..cell("s1")
         };
         let short = short_realm();

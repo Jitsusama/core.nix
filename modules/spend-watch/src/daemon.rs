@@ -824,12 +824,21 @@ fn hold(config: &Config) -> Result<(), String> {
         writer.write(
             &config.runtime()?,
             &status::held(time::now()),
-            &crate::collection::held(shape),
+            &on_hold(config, shape),
             None,
         )?;
         std::thread::sleep(HEARTBEAT);
     }
     Ok(())
+}
+
+/// What a watch on hold writes for the shell: that it's on hold, and,
+/// where the config rents, rent unread with why, so the machines
+/// aren't taken for ones that cost nothing while it waits.
+fn on_hold(config: &Config, shape: i64) -> crate::collection::Collection {
+    let mut collection = crate::collection::held(shape);
+    collection.rent = crate::rent_kept::held(config.rent.as_ref());
+    collection
 }
 
 /// The socket's hub, holding what the last run wrote until this run's

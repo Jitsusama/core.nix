@@ -95,6 +95,33 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
     );
 }
 
+// A watch on hold, a newer one keeping the history, says rent unread
+// with why where the config rents, and no rent where it doesn't: on
+// hold it wrote no rent at all, which a reader took for an account
+// renting nothing for as long as the hold lasted.
+#[test]
+fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let rent = |rent: Value| {
+        let held = super::on_hold(&config_at(dir.path(), rent), 9);
+        serde_json::to_value(&held).expect("the collection is JSON")["rent"].take()
+    };
+    let samples = dir.path().join("samples.jsonl");
+    let renting = rent(json!({"samples": samples, "shapes": {}}));
+    let why = "spend-watch is on hold while a newer one keeps its history, so the machines' \
+               rent isn't read.";
+    assert_eq!(
+        (
+            rent(Value::Null),
+            &renting["seen"],
+            &renting["rate"],
+            &renting["notes"]
+        ),
+        (Value::Null, &json!(""), &Value::Null, &json!([why])),
+        "a watch on hold said no rent at all where the config rents, or rent where it doesn't"
+    );
+}
+
 // A last sample kept ahead of the clock doesn't make the collection be
 // written again each pass: one writer's three passes, the first under
 // a clock ten hours fast and the next two five minutes apart under the

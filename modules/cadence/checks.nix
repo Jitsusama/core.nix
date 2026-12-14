@@ -107,6 +107,28 @@ onLinux {
   # names, so its PATH holds the account's Nix: without it every service
   # would read as one cadence can't judge, and every merge reaching one
   # would wait.
+  # The hour's unit is told of the file of work named for sessions, which
+  # holds each session's address and its work's words as the account
+  # names them, and names none until one is named: without the line the
+  # hour names none, and a session doing a long piece of work asked of it
+  # has the orchestrator asked each hour to steer it.
+  cadence-hour-is-told-the-named-work =
+    let
+      named = import ./named-work.nix { inherit lib pkgs; };
+      user = exampleLaptop.config.home-manager.users.joel;
+      environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
+      # The words alone, since a check's condition may not name a derivation.
+      plain = map builtins.unsafeDiscardStringContext environment;
+      told = builtins.unsafeDiscardStringContext (named.environment { });
+    in
+    holds "cadence-hour-is-told-the-named-work"
+      "cadence-hour isn't told of the file of named work, the file doesn't hold each session and its work's words, or work is named where the account names none, so a session on a long piece of work asked of it is counted with the rest and the orchestrator is asked to steer it."
+      (
+        lib.elem told plain
+        && lib.hasPrefix "CADENCE_NAMED_WORK=/nix/store/" told
+        && alone.options.jitsusama.cadence.namedWork.default == { }
+        && (named.file { ABC123 = "a split of words"; }).text == ''{"ABC123":"a split of words"}''
+      );
   cadence-hour-finds-nix-store =
     let
       user = exampleLaptop.config.home-manager.users.joel;
@@ -1113,8 +1135,9 @@ onLinux {
         touch "$out"
       '';
   # cadence-spec's tests run as it builds: a watch of Spec is served the
-  # rows a stand-in cadence prints, and one that fails leaves Spec with
-  # none and the daemon answering.
+  # rows a stand-in cadence prints, and one that fails heads Spec unread
+  # with no row, is tried once more in half a minute, and leaves the
+  # daemon answering.
   cadence-spec-serves-the-axes = pkgs.callPackage ./spec/package.nix { };
   # clippy finds nothing in cadence-spec, its tests included.
   cadence-spec-passes-clippy = passesClippy "cadence-spec-passes-clippy" (

@@ -141,7 +141,8 @@ pub struct Said {
 /// that aren't taken in, unread or unkept, are said in the journal,
 /// whether or not the hours then sum, and in the notes, with the end of
 /// why, where the reason is, and the hours kept before still say their
-/// rent.
+/// rent. Hours that can't be summed say rent unread, with the end of
+/// why: no rent at all read as an account that rents nothing.
 pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64) -> Option<Rent> {
     let renting = renting?;
     let failed = take(history, renting, now, MOST)
@@ -150,20 +151,69 @@ pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64)
     if let Err(error) = met_ahead(history, now) {
         eprintln!("keeping when the last sample was met ahead of the clock: {error}");
     }
-    let mut rent = rent(history, renting, zone, now)
-        .map_err(|error| eprintln!("summing the machines' rent: {error}"))
-        .ok()?;
+    let mut rent = match rent(history, renting, zone, now) {
+        Ok(rent) => rent,
+        Err(error) => {
+            eprintln!("summing the machines' rent: {error}");
+            return Some(unread(format!(
+                "The machines' rent couldn't be summed this pass, so none is said: {}.",
+                ending(&error)
+            )));
+        }
+    };
     if let Some(error) = failed {
-        // Cut at its front it opens with a mark, so the end of a path
-        // isn't read as a whole one.
-        let past = error.chars().count().saturating_sub(WHY);
-        let cut = if past > 0 { "…" } else { "" };
-        let why: String = error.chars().skip(past).collect();
         rent.notes.push(format!(
-            "The samples weren't taken in this pass, so nothing new is counted: {cut}{why}."
+            "The samples weren't taken in this pass, so nothing new is counted: {}.",
+            ending(&error)
         ));
     }
     Some(rent)
+}
+
+/// The last of why, as a note says it. Cut at its front it opens with
+/// a mark, so the end of a path isn't read as a whole one.
+fn ending(error: &str) -> String {
+    let past = error.chars().count().saturating_sub(WHY);
+    let cut = if past > 0 { "…" } else { "" };
+    let why: String = error.chars().skip(past).collect();
+    format!("{cut}{why}")
+}
+
+/// Rent where the config rents and none can be said: no figure, no
+/// sample seen, and why as its one note. A reader holds a rate only
+/// while a sample was seen within the hour, so it takes this for rent
+/// that lapsed and says the note, where no rent at all is an account
+/// that rents nothing.
+fn unread(why: String) -> Rent {
+    Rent {
+        rate: None,
+        today: 0.0,
+        month: 0.0,
+        hours: Vec::new(),
+        machines: BTreeMap::new(),
+        loose: 0.0,
+        seen: String::new(),
+        from: String::new(),
+        said: Said {
+            rate: String::new(),
+            today: String::new(),
+            month: String::new(),
+        },
+        notes: vec![why],
+    }
+}
+
+/// What a watch on hold says of rent: unread where the config rents,
+/// since the newer watch that keeps the history keeps its hours too,
+/// and nothing where it doesn't.
+pub fn held(renting: Option<&Renting>) -> Option<Rent> {
+    renting.map(|_| {
+        unread(
+            "spend-watch is on hold while a newer one keeps its history, so the machines' rent \
+             isn't read."
+                .to_owned(),
+        )
+    })
 }
 
 /// Keeps what the clock reads, with the sample's stamp, where the last

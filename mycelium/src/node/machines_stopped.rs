@@ -23,14 +23,14 @@
 //! link takes its asks, and never else.
 //!
 //! The person's answer names each machine the stop has to do with
-//! and how it stands there ([`Rooms::listed`]), so a room the stop
+//! and how it stands there ([`Machines::listed`]), so a room the stop
 //! hasn't reached is named to them and not to the log alone: the
 //! stop's own answer says each is asked, and their list says how
 //! each ask ended. A room this machine made that no link reaches is
 //! asked nothing, and is named too, from the book of its makes, as
-//! not known stopped ([`super::rooms_made`]). One that book holds
+//! not known stopped ([`super::machines_made`]). One that book holds
 //! gone for good, that no link reaches, is named no more and kept
-//! no more ([`Rooms::forget`]): a machine released links no more,
+//! no more ([`Machines::forget`]): a machine released links no more,
 //! so nothing could ask it to stop or to start again.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -98,7 +98,7 @@ enum ByName {
 }
 
 /// How the ask last put to a room fared, which the person's list
-/// names ([`Rooms::listed`]).
+/// names ([`Machines::listed`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Fared {
     /// Put to the room's link, and not ended.
@@ -150,7 +150,7 @@ struct Kept {
     /// machine past it, since that machine asks each itself.
     reaching: bool,
     /// Each room a word is kept of.
-    rooms: BTreeMap<String, Whose>,
+    machines: BTreeMap<String, Whose>,
     /// How many times the person's word here changed whether the
     /// stop stands, since this node started: what a room was asked
     /// under one is asked again under the next.
@@ -185,7 +185,7 @@ struct Put {
 /// The rooms the person's stop here reaches, kept beside the stop's
 /// own mark.
 #[derive(Debug)]
-pub(super) struct Rooms {
+pub(super) struct Machines {
     /// `starts.stopped.rooms` in the node's state folder: `stop`
     /// where the person's stop said here stands, then a line for
     /// each room, `ours MACHINE` or `theirs MACHINE`. A program able
@@ -203,7 +203,7 @@ pub(super) struct Rooms {
     /// What is kept of the reads of the book of the machines made
     /// here, begun for the person's answer
     /// ([`Shared::made_standing`]).
-    pub(super) reads: super::rooms_made::Reads,
+    pub(super) reads: super::machines_made::Reads,
 }
 
 /// Whether `machine` can be a line's last word: no room is named
@@ -216,7 +216,7 @@ fn named_plainly(machine: &str) -> bool {
             .any(|one| one.is_whitespace() || one.is_control())
 }
 
-impl Rooms {
+impl Machines {
     /// The record kept in `file`, read back, or the one kept under
     /// its later name where that stands ([`stop_record::read`]): a
     /// line it can't read is passed over alone, and a file it can't
@@ -230,10 +230,10 @@ impl Rooms {
                     match line.split_once(' ') {
                         None if line == "stop" => kept.reaching = true,
                         Some(("ours", machine)) if named_plainly(machine) => {
-                            kept.rooms.insert(machine.to_owned(), Whose::Ours);
+                            kept.machines.insert(machine.to_owned(), Whose::Ours);
                         }
                         Some(("theirs", machine)) if named_plainly(machine) => {
-                            kept.rooms.insert(machine.to_owned(), Whose::Theirs);
+                            kept.machines.insert(machine.to_owned(), Whose::Theirs);
                         }
                         _ => {}
                     }
@@ -246,14 +246,14 @@ impl Rooms {
             // A room is the person's by name only while the stop said
             // here stands ([`Self::reach`]), so a line that says so
             // with no stop standing says nothing.
-            kept.rooms.retain(|_, whose| *whose == Whose::Ours);
+            kept.machines.retain(|_, whose| *whose == Whose::Ours);
         }
         Self {
             file,
             kept: Mutex::new(kept),
             turns: Mutex::default(),
             watching: OnceLock::new(),
-            reads: super::rooms_made::Reads::default(),
+            reads: super::machines_made::Reads::default(),
         }
     }
 
@@ -275,7 +275,7 @@ impl Rooms {
     /// ([`stop_record::later_gone`]), so what is read back is never
     /// older than this, but by a node stopped between the two.
     fn write(&self, kept: &Kept) -> Written {
-        if !kept.reaching && kept.rooms.is_empty() {
+        if !kept.reaching && kept.machines.is_empty() {
             stop_record::gone(&self.file)?;
             return stop_record::later_gone(&self.file);
         }
@@ -283,7 +283,7 @@ impl Rooms {
         if kept.reaching {
             lines.push_str("stop\n");
         }
-        for (machine, whose) in &kept.rooms {
+        for (machine, whose) in &kept.machines {
             let _ = writeln!(lines, "{} {machine}", whose.word());
         }
         let beside = self.file.with_extension("rooms.new");
@@ -313,7 +313,7 @@ impl Rooms {
         kept.reaching = stands;
         kept.said += 1;
         if !stands {
-            kept.rooms.retain(|_, whose| *whose == Whose::Ours);
+            kept.machines.retain(|_, whose| *whose == Whose::Ours);
         }
         self.write(&kept)
     }
@@ -331,7 +331,7 @@ impl Rooms {
         if !named_plainly(machine) || kept.asked.get(machine).is_some_and(put) {
             return None;
         }
-        let owed = match (kept.reaching, kept.rooms.get(machine)) {
+        let owed = match (kept.reaching, kept.machines.get(machine)) {
             (_, Some(Whose::Theirs)) | (false, None) => return None,
             (true, whose) => Owed::Stop {
                 ours: whose.is_some(),
@@ -383,7 +383,7 @@ impl Rooms {
         let links: HashMap<&str, u64> = (reached.iter())
             .map(|(machine, link)| (machine.as_str(), *link))
             .collect();
-        let mut machines: BTreeSet<&str> = kept.rooms.keys().map(String::as_str).collect();
+        let mut machines: BTreeSet<&str> = kept.machines.keys().map(String::as_str).collect();
         if kept.reaching {
             let put = (kept.asked.iter()).filter(|(_, put)| put.said == kept.said);
             machines.extend(put.map(|(machine, _)| machine.as_str()));
@@ -396,7 +396,7 @@ impl Rooms {
                 .filter(|put| links.get(machine).is_none_or(|link| *link == put.link))
                 .map(|put| put.fared);
             let untold = |word: &str| (Stands::Untold, Some(word.to_owned()));
-            let (stands, ended) = match (kept.reaching, kept.rooms.get(machine)) {
+            let (stands, ended) = match (kept.reaching, kept.machines.get(machine)) {
                 (_, Some(Whose::Theirs)) => (Stands::ByName, None),
                 (false, None) => return None,
                 (false, Some(Whose::Ours)) => (Stands::StoppedStill, fared.and_then(Fared::word)),
@@ -427,7 +427,7 @@ impl Rooms {
     /// Keeps `machine` as stopped by this node's word.
     fn ours(&self, machine: &str) -> Written {
         let mut kept = self.lock();
-        if kept.rooms.insert(machine.to_owned(), Whose::Ours) == Some(Whose::Ours) {
+        if kept.machines.insert(machine.to_owned(), Whose::Ours) == Some(Whose::Ours) {
             return Ok(());
         }
         self.write(&kept)
@@ -436,17 +436,17 @@ impl Rooms {
     /// Keeps nothing of `machine` any more, where it was this node's.
     fn let_go(&self, machine: &str) -> Written {
         let mut kept = self.lock();
-        if kept.rooms.get(machine) != Some(&Whose::Ours) {
+        if kept.machines.get(machine) != Some(&Whose::Ours) {
             return Ok(());
         }
-        kept.rooms.remove(machine);
+        kept.machines.remove(machine);
         self.write(&kept)
     }
 
     /// Whether a word is kept of any room: with no stop standing,
     /// of one owed its resume.
     fn keeps(&self) -> bool {
-        !self.lock().rooms.is_empty()
+        !self.lock().machines.is_empty()
     }
 
     /// Keeps nothing more of each machine in `gone`, which the book
@@ -464,17 +464,17 @@ impl Rooms {
     fn forget(&self, gone: &BTreeSet<String>, reached: &[(String, u64)]) -> (Vec<String>, Written) {
         let mut kept = self.lock();
         let linked = |machine: &str| reached.iter().any(|(one, _)| one == machine);
-        let forgotten: BTreeSet<String> = (kept.rooms.keys())
+        let forgotten: BTreeSet<String> = (kept.machines.keys())
             .chain(kept.asked.keys())
             .filter(|machine| gone.contains(*machine) && !linked(machine))
             .cloned()
             .collect();
-        let before = kept.rooms.len();
+        let before = kept.machines.len();
         for machine in &forgotten {
-            kept.rooms.remove(machine);
+            kept.machines.remove(machine);
             kept.asked.remove(machine);
         }
-        let written = if kept.rooms.len() == before {
+        let written = if kept.machines.len() == before {
             Ok(())
         } else {
             self.write(&kept)
@@ -492,10 +492,10 @@ impl Rooms {
             return (None, Ok(()));
         }
         let changed = if kept.reaching {
-            (kept.rooms.insert(machine.to_owned(), Whose::Theirs) != Some(Whose::Theirs))
+            (kept.machines.insert(machine.to_owned(), Whose::Theirs) != Some(Whose::Theirs))
                 .then_some(ByName::Theirs)
         } else {
-            kept.rooms.remove(machine).map(|_| ByName::Unowed)
+            kept.machines.remove(machine).map(|_| ByName::Unowed)
         };
         let written = match changed {
             Some(_) => self.write(&kept),
@@ -525,7 +525,7 @@ impl<S: Store> Shared<S> {
     /// go, to each room a link here reaches, and from now to each as
     /// it links. It waits for none of them.
     pub(super) fn machines_reached(&self, stands: bool) {
-        self.machines_kept(self.rooms.reach(stands));
+        self.machines_kept(self.machines_stopped.reach(stands));
         self.machines_watched();
         self.machines_each_asked();
     }
@@ -535,7 +535,7 @@ impl<S: Store> Shared<S> {
     /// reached as it begins: a node that starts with the stop
     /// standing asks each room as it links then too.
     pub(super) fn machines_watched(&self) {
-        self.rooms.watching.get_or_init(|| {
+        self.machines_stopped.watching.get_or_init(|| {
             let (watcher, mut moved) = (self.clone(), self.asks.taken_moved());
             let watching = tokio::spawn(async move {
                 loop {
@@ -550,7 +550,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// How the person's stop said here, or its resume, stands with
-    /// each machine it has to do with ([`Rooms::listed`]), as their
+    /// each machine it has to do with ([`Machines::listed`]), as their
     /// answer names them: while the stop stands, the machines this
     /// node made among them, as its book holds them standing, since
     /// one no link has reached is asked nothing and known nowhere
@@ -566,18 +566,18 @@ impl<S: Store> Shared<S> {
     ///
     /// What is kept of a machine the book holds gone for good, that
     /// no link reaches, is let go before the answer is made
-    /// ([`Rooms::forget`]), and the log says so once of each: the
+    /// ([`Machines::forget`]), and the log says so once of each: the
     /// answer names it no more, under the stop or after the resume.
     pub(super) async fn machines_listed(&self) -> (Vec<Reached>, Option<Short>) {
-        let (made, short, gone) = if self.rooms.reaching() {
+        let (made, short, gone) = if self.machines_stopped.reaching() {
             self.made_standing().await
-        } else if self.rooms.keeps() {
+        } else if self.machines_stopped.keeps() {
             (Vec::new(), None, self.made_gone().await)
         } else {
             (Vec::new(), None, BTreeSet::new())
         };
         let reached = self.asks.reached_by();
-        let (forgotten, written) = self.rooms.forget(&gone, &reached);
+        let (forgotten, written) = self.machines_stopped.forget(&gone, &reached);
         let here = &self.machine;
         for machine in forgotten {
             let named = told::plain(&machine);
@@ -588,14 +588,14 @@ impl<S: Store> Shared<S> {
             );
         }
         self.machines_kept(written);
-        (self.rooms.listed(&reached, &made), short)
+        (self.machines_stopped.listed(&reached, &made), short)
     }
 
     /// Asks each machine a link here reaches now what it is owed,
     /// each on a task of its own, so one that answers late holds
     /// back no other.
     fn machines_each_asked(&self) {
-        if let Some(why) = self.rooms.unread() {
+        if let Some(why) = self.machines_stopped.unread() {
             said!(
                 "the rooms {}'s stop of agents' starts reached couldn't be read, so its \
                  resume lets none of them go, and each is asked as one never reached: {why}",
@@ -608,7 +608,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Asks `machine`, reached by the link numbered `link`, what it
-    /// is owed now ([`Rooms::owed`]), on its turn, and says in the
+    /// is owed now ([`Machines::owed`]), on its turn, and says in the
     /// log how that ended.
     ///
     /// While the person's stop said here stands, a room nothing is
@@ -628,9 +628,9 @@ impl<S: Store> Shared<S> {
     /// the person's next word here: by nothing else, not by
     /// another machine's linking, and never by time.
     async fn machine_asked(self, machine: String, link: u64) {
-        let turn = self.rooms.turn(&machine);
+        let turn = self.machines_stopped.turn(&machine);
         let _turn = turn.lock().await;
-        let Some((owed, said)) = self.rooms.owed(&machine, link) else {
+        let Some((owed, said)) = self.machines_stopped.owed(&machine, link) else {
             return;
         };
         let (here, named) = (&self.machine, told::plain(&machine));
@@ -646,7 +646,7 @@ impl<S: Store> Shared<S> {
                     Fared::Left
                 }
                 Ended::Allowed { .. } => {
-                    self.machines_kept(self.rooms.ours(&machine));
+                    self.machines_kept(self.machines_stopped.ours(&machine));
                     match self.asked_of(&machine, StartsAct::Stop).await {
                         Ended::Stopped { .. } => {
                             said!(
@@ -660,7 +660,7 @@ impl<S: Store> Shared<S> {
                             Fared::untold(&unknown)
                         }
                         refused => {
-                            self.machines_kept(self.rooms.let_go(&machine));
+                            self.machines_kept(self.machines_stopped.let_go(&machine));
                             self.machine_unstopped(&named, &refused);
                             Fared::untold(&refused)
                         }
@@ -673,7 +673,7 @@ impl<S: Store> Shared<S> {
             },
             Owed::Resume => match self.asked_of(&machine, StartsAct::Resume).await {
                 Ended::Allowed { .. } => {
-                    self.machines_kept(self.rooms.let_go(&machine));
+                    self.machines_kept(self.machines_stopped.let_go(&machine));
                     said!("starts of {named} resumed with {here}'s, which stopped them");
                     Fared::LetGo
                 }
@@ -689,7 +689,7 @@ impl<S: Store> Shared<S> {
                 }
             },
         };
-        self.rooms.fared(&machine, link, said, fared);
+        self.machines_stopped.fared(&machine, link, said, fared);
     }
 
     /// Says that the room said as `named` isn't known stopped with
@@ -717,7 +717,7 @@ impl<S: Store> Shared<S> {
         if matches!(act, StartsAct::List) || !put {
             return;
         }
-        let (changed, written) = self.rooms.by_name(machine);
+        let (changed, written) = self.machines_stopped.by_name(machine);
         let (here, named) = (&self.machine, told::plain(machine));
         match changed {
             Some(ByName::Theirs) => said!(

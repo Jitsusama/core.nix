@@ -202,7 +202,8 @@ pub struct Collection {
     pub sessions_over: BTreeMap<String, report::Spans>,
     /// What the machines rented for the work cost, where the config says
     /// how they're listed and priced, before a first sample too, with
-    /// why: the daemon's pass sets it, from the hours it keeps.
+    /// why: the daemon's pass sets it, from the hours it keeps, and a
+    /// watch on hold or hours unsummed say it unread, with why.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rent: Option<crate::rent_kept::Rent>,
     /// How today stands on AI spend's own row, wherever it's listed: its

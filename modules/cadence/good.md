@@ -224,6 +224,19 @@ holding a space, as one broken across two lines does, is counted too.
   and which sessions merged it, so a session none of whose own merges say isn't out of sight.
   A writer whose changes another merges unsaid still is.
 
+## Landings on Named Work
+
+- Measures: `landings-named-work`
+- Target: none, since the work was asked for as it is: many landings with nothing new for him
+  until its last. It counts the longest run that gave him nothing by a session the account's
+  config names work for, and names each such run past 2 with the work's name. Those sessions
+  are left out of the rule above, so their runs ask nobody to steer them; a session is held to
+  the rule again the hour its line is taken out.
+- Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
+  work with."
+- Over costs him: nothing judged. It shows which runs the rule above was told to pass over and
+  for what work, so a session left out of the rule isn't out of sight.
+
 ## Council Rounds per Merge
 
 - Measures: `rounds-per-merge`
