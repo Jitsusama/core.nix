@@ -125,6 +125,7 @@ pub(super) async fn sprout<S: Store>(
         may_cost: false,
         carries: false,
         none_joined: false.into(),
+        behind: false.into(),
         once: asked.once.clone(),
         title: None,
         owner: None,

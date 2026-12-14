@@ -208,7 +208,15 @@ fn adopt_the_frozen(
     if !memory.unfrozen.iter().any(|&(_, _, at)| due(at)) {
         return false;
     }
-    let samples = writers::sample(processes);
+    // Unread, none of them is taken for gone: each waits for the next
+    // look, as long on as this one was due.
+    let samples = match writers::sample(processes) {
+        Ok(samples) => samples,
+        Err(error) => {
+            say!("disk-guard: reading who runs: {error}; what a freeze left behind waits");
+            return true;
+        }
+    };
     let mut still = Vec::new();
     for (pid, start, at) in std::mem::take(&mut memory.unfrozen) {
         let this = |seen: &&writers::Sample| (seen.pid, seen.start) == (pid, start);
@@ -267,7 +275,12 @@ fn adopt_the_unrecorded(
             Ok(false) => continue,
             Err(error) => return Err(format!("asking after {unit}: {error}")),
         }
-        let seen = samples.get_or_insert_with(|| writers::sample(processes));
+        let seen = if let Some(seen) = &samples {
+            seen
+        } else {
+            let read = writers::sample(processes);
+            samples.insert(read.map_err(|error| format!("reading who runs: {error}"))?)
+        };
         let inside = format!("/{unit}");
         let within = |cgroup: &str| cgroup.ends_with(&inside);
         let own = |sample: &&writers::Sample| {
@@ -448,14 +461,7 @@ impl Guard {
             .values()
             .any(|watched| watched.band > Band::Healthy);
         let samples = if pressed {
-            // SAFETY: geteuid only reads the process's own credentials.
-            let me = unsafe { libc::geteuid() };
-            let samples: Vec<_> = writers::sample(&self.processes)
-                .into_iter()
-                .filter(|sample| sample.uid == me)
-                .collect();
-            self.writers.observe(samples.clone(), tick.wall);
-            Some(samples)
+            self.sampled(tick)
         } else {
             self.writers = Writers::default();
             None
@@ -533,6 +539,31 @@ impl Guard {
             outcome,
         };
         journaled(&mut self.journal, &line);
+    }
+
+    /// The account's own processes as this step finds them, taken into
+    /// who writes how much. None where one that is there wouldn't read:
+    /// what was seen before stands, nobody is forgotten as gone and none
+    /// is frozen at this step, said once until a sample reads again.
+    fn sampled(&mut self, tick: &Tick) -> Option<Vec<writers::Sample>> {
+        // SAFETY: geteuid only reads the process's own credentials.
+        let me = unsafe { libc::geteuid() };
+        match writers::sample(&self.processes) {
+            Ok(all) => {
+                let samples: Vec<_> = all.into_iter().filter(|one| one.uid == me).collect();
+                self.writers.observe(samples.clone(), tick.wall);
+                Some(samples)
+            }
+            Err(error) => {
+                if self.writers.unread() {
+                    say!(
+                        "disk-guard: reading who writes: {error}; the writers seen before \
+                         stand, and none is frozen until they read"
+                    );
+                }
+                None
+            }
+        }
     }
 
     /// The worst band any watched disk was last measured in, which a

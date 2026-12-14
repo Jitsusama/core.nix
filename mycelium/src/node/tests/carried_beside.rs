@@ -10,7 +10,7 @@ use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
 use super::carries_itself::{listed, skiff_worker_machine, told_its_session};
-use super::seated::QUEST;
+use super::run_whole::QUEST;
 use super::weighed::skiff_given_a_session;
 use super::*;
 
@@ -62,7 +62,7 @@ pub(super) async fn tells_its_session(asked: &Shared<Memory>, to: &str) -> Answe
 /// with its seat 01b2 present through its worker socket as a seat's
 /// pi presents it, but saying a pi host holds it, and the connection
 /// that keeps it present.
-pub(super) async fn skiff_seated_saying_a_host(
+pub(super) async fn skiff_session_saying_a_host(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Client) {

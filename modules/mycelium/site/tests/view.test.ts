@@ -33,7 +33,7 @@ const PHONE: Frame = {
   words: { left: 23, right: 367, bottom: 150 },
 };
 
-it("goes in to a cell 1.9 times at a desk and 1.5 on a phone, setting it at its seat", () => {
+it("goes in to a cell 1.9 times at a desk and 1.5 on a phone, setting it on its perch", () => {
   const at = { x: 800, y: 430 };
   const desk = viewOf(DESK, at);
   assert.equal(desk.z, 1.9);
@@ -103,12 +103,12 @@ it("hangs an outline too tall for its room higher, clear of the foot and never u
 // under it: risen further, its outline covered its own mark and its thread ran through its
 // words.
 it("never hangs a narrow window's outline over its own cell, however tall: it scrolls instead", () => {
-  const seat = keepOf(PHONE).y1 + 126;
-  assert.equal(hangOf(PHONE, 500).y, seat + 80, "no higher than leaves the thread its turn");
-  assert.equal(hangOf(PHONE, 2000).y, seat + 80);
+  const perch = keepOf(PHONE).y1 + 126;
+  assert.equal(hangOf(PHONE, 500).y, perch + 80, "no higher than leaves the thread its turn");
+  assert.equal(hangOf(PHONE, 2000).y, perch + 80);
   const cleared = clearings(PHONE, hangOf(PHONE, 2000));
-  assert.equal(seen({ x: 195, y: seat }, PHONE, cleared), true, "its cell stays in sight");
-  assert.equal(seen({ x: 195, y: seat + 30 }, PHONE, cleared), true, "and its ring's room");
+  assert.equal(seen({ x: 195, y: perch }, PHONE, cleared), true, "its cell stays in sight");
+  assert.equal(seen({ x: 195, y: perch + 30 }, PHONE, cleared), true, "and its ring's room");
 });
 
 // A phone on its side, or a small tile: narrow enough to hang the outline under its cell, and
@@ -184,7 +184,7 @@ it("sees no mark under an opened cell's outline or the head's words, where the g
   const cleared = clearings(DESK, hang);
   assert.equal(seen({ x: hang.x + 200, y: hang.y + 100 }, DESK, cleared), false, "the outline");
   assert.equal(seen({ x: 200, y: 100 }, DESK, cleared), false, "the head's words");
-  assert.equal(seen({ x: 432, y: 540 }, DESK, cleared), true, "the opened cell at its seat");
+  assert.equal(seen({ x: 432, y: 540 }, DESK, cleared), true, "the opened cell on its perch");
   const narrow = clearings(PHONE, hangOf(PHONE, 300));
   assert.equal(seen({ x: 195, y: 700 }, PHONE, narrow), false, "all under a phone's outline");
   assert.equal(seen({ x: 195, y: 290 }, PHONE, narrow), true, "the cell above it");

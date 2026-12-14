@@ -66,16 +66,6 @@ let
           from the upright one's by a character that draws nothing.
         '';
       };
-      drawn = lib.mkOption {
-        type = lib.types.str;
-        default = "";
-        description = ''
-          The mark drawn, for where it stands too small for a font's glyph to
-          read, as the margin's corner: an SVG path on a 12 by 12 grid,
-          filled even-odd, touching the grid's top and bottom and centred
-          across it. Empty draws the glyph instead.
-        '';
-      };
       pixels = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];
@@ -86,8 +76,10 @@ let
           bottom rows and is centred across, so it stands as level as a
           glyph. The margin's animals stand on their bottom row instead,
           and are drawn in shades of the voice: = its shade, @ the outline,
-          + its light, ' its highlight and o the eyes and nose. Empty for
-          none.
+          + its light, ' its highlight and o the eyes and nose. The made
+          things that stand beside them are drawn the same in shades of
+          the text, with ! a lamp lit, v what a screen shows and w a charge
+          running out. Empty for none.
         '';
       };
     };
@@ -459,37 +451,6 @@ in
             hold text off whatever is behind it when that may be a picture or
             a window: the overview's status, which lies over the workspaces.
             Tightest first.
-          '';
-        };
-        marks = lib.mkOption {
-          type = lib.types.listOf (
-            lib.types.submodule {
-              options = {
-                blur = lib.mkOption {
-                  type = lib.types.ints.unsigned;
-                  description = "How far the shadow spreads round the mark, in pixels.";
-                };
-                opacity = lib.mkOption {
-                  type = number;
-                  description = "How dark the shadow is, from 0 to 1.";
-                };
-              };
-            }
-          );
-          # One tight shade, a pixel round each mark, so it holds the mark
-          # off a bright patch of the picture and stays inside the room its
-          # cell leaves, never reaching the window below.
-          default = given "wallpaper" "marks" [
-            {
-              blur = 1;
-              opacity = "0.8";
-            }
-          ];
-          description = ''
-            The shadows, in the shadow colour and centred on each mark, that
-            lift the margin's marks off the picture. Centred, so a mark has
-            the same shade on every side, and tight, so the shade stays in
-            the mark's cell. Nearest first.
           '';
         };
       };

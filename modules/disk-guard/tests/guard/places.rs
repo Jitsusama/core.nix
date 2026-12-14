@@ -4,7 +4,7 @@
 //! file's subvolume. The same filesystem serves `counting.rs`.
 
 use disk_guard::places::{Entry, Mark, PLACES, Placing, REMEMBERED, Subvolume, Trees};
-use disk_guard::runs::Place;
+use disk_guard::runs::{Part, Place};
 use disk_guard::tree_search::{Lies, Root, TOP};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
@@ -36,12 +36,14 @@ pub(crate) const SWAPFILE: u64 = 257;
 /// The classes by number, as a count names them: 0 is no class.
 pub(crate) const CLASSES: [&str; 5] = ["", "home", "trees", "scratch", "swap files"];
 
-/// A file: its inode, the folder it lies in, its name and its runs.
+/// A file: its inode, the folder it lies in, its name and its runs,
+/// then each part it reads of a run it reads no more of.
 pub(crate) struct File {
     pub(crate) inode: u64,
     pub(crate) folder: u64,
     pub(crate) name: &'static str,
     pub(crate) runs: Vec<(u64, u64)>,
+    pub(crate) partly: Vec<(u64, u64, Part)>,
 }
 
 /// A filesystem's trees, made up, which notes each search asked of it.
@@ -126,6 +128,7 @@ impl Disk {
             folder,
             name,
             runs: runs.to_vec(),
+            partly: Vec::new(),
         });
     }
 
@@ -214,8 +217,17 @@ impl Trees for Disk {
             {
                 return Ok(());
             }
-            for &(at, bytes) in &file.runs {
-                if !each(Entry::Run { inode, at, bytes })? {
+            let whole = file.runs.iter().map(|&(at, bytes)| (at, bytes, None));
+            let partly = file.partly.iter();
+            let partly = partly.map(|&(at, bytes, part)| (at, bytes, Some(part)));
+            for (at, bytes, part) in whole.chain(partly) {
+                let run = Entry::Run {
+                    inode,
+                    at,
+                    bytes,
+                    part,
+                };
+                if !each(run)? {
                     return Ok(());
                 }
             }

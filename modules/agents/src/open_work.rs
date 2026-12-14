@@ -37,8 +37,8 @@ pub fn follow(
             if let Err(why) = files.heard() {
                 let file = file.display();
                 eprintln!(
-                    "agents: open work's count at {file} is heard no more, so Asked For \
-                     keeps its last until that is too old: {why}"
+                    "agents: open work's count at {file} is heard no more until this daemon \
+                     starts again, so Asked For keeps its last until that is too old: {why}"
                 );
                 return;
             }

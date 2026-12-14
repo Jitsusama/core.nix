@@ -12,12 +12,14 @@
 // finds nothing only where the web itself ends; what the page says where a
 // key has nowhere to go, an arrow there and plus at the closest view, so no
 // key is silent but one that did what it says; and the follow a glide owes
-// the keys (`Owed`), where a reading or a resized window landed in it.
+// the keys (`Owed`), where a reading or a resized window landed in it. And
+// the view fitted to a few marks at once (`fitted`), as when the map is
+// opened on one network.
 
-import { type Box, type Frame, groundOf, type Place } from "./layout.ts";
-import { onScreen, seen, type View } from "./view.ts";
+import { type Box, type Frame, groundOf, keepOf, type Place } from "./layout.ts";
+import { onScreen, seen, type View, WHOLE } from "./view.ts";
 import { type Reached, retraced, type Step, type Way, walked, wayOf, wayWords } from "./walk.ts";
-import { clearedAt, type Ground, moved } from "./zoom.ts";
+import { clearedAt, type Ground, held, moved, STEP, spanOf } from "./zoom.ts";
 
 /** How far in from the ground's sides a mark is brought, in px: room for a name at rest. */
 const BESIDE = 240;
@@ -30,10 +32,14 @@ const BESIDE_PART = 4;
  */
 const OVER = 48;
 
-/** The part of `frame`'s ground a mark the view follows is brought into. */
-function heldIn(frame: Frame): Box {
+/**
+ * The part of `frame`'s ground a mark the view follows is brought into,
+ * or, for marks the view is fitted to, one a `share` as far in from its
+ * sides.
+ */
+function heldIn(frame: Frame, share = 1): Box {
   const ground = groundOf(frame);
-  const beside = Math.min(BESIDE, frame.width / BESIDE_PART);
+  const beside = Math.min(BESIDE, frame.width / BESIDE_PART) * share;
   return {
     x0: ground.x0 + beside,
     y0: ground.y0 + OVER,
@@ -80,6 +86,56 @@ function holding(on: Ground, place: Place): View {
   }
   const to = nearestClear(at, heldIn(frame), cleared);
   return moved(on, { x: to.x - at.x, y: to.y - at.y });
+}
+
+/** How many times in a view fitted to a few marks is at the most: three steps by key. */
+const FITTED_CLOSEST = STEP ** 3;
+/** How much further out a fitted view is tried, where one as near leaves a mark out of sight. */
+const EASED = 1.1;
+/**
+ * How far in from the ground's sides marks fitted to are kept, as a share of how far a
+ * followed mark is: half, since of several marks the outermost alone stand by an edge, and
+ * a name finds its place on the side of its mark that is clear.
+ */
+const FITTED_BESIDE = 0.5;
+
+/**
+ * The view of `on` fitted to the marks at `places`, as when the map is
+ * opened on one network: as near as holds every one of them in the part of
+ * the ground a mark the view follows is brought into, half as far in from
+ * its sides, and under the head's words; no nearer than three steps by key,
+ * since a view in on one mark alone shows nothing of where it lies. It is
+ * held in the bounds every view is (zoom.ts), which near the whole web
+ * keep it from being moved far, so it is eased out until a person can see
+ * every one of the marks: at the last to the whole web, where each stands
+ * in sight as it was laid out. The whole web for no marks.
+ */
+function fitted(on: Ground, places: readonly Place[]): View {
+  const { frame } = on;
+  const [span, part] = [spanOf(places), heldIn(frame, FITTED_BESIDE)];
+  const top = Math.max(part.y0, keepOf(frame).y1 + OVER);
+  const [wide, tall] = [part.x1 - part.x0, part.y1 - top];
+  const most = Math.min(
+    FITTED_CLOSEST,
+    wide / Math.max(1, span.x1 - span.x0),
+    tall / Math.max(1, span.y1 - span.y0),
+  );
+  // A view less than one easing in is the whole web: a hair closer moves every mark for nothing.
+  for (let z = places.length === 0 ? 1 : most; z >= EASED; z /= EASED) {
+    const view = held({
+      ...on,
+      view: {
+        z,
+        dx: (part.x0 + part.x1) / 2 - ((span.x0 + span.x1) / 2) * z,
+        dy: (top + part.y1) / 2 - ((span.y0 + span.y1) / 2) * z,
+      },
+    });
+    const cleared = clearedAt(frame, view);
+    if (places.every((place) => seen(onScreen(place, view), frame, cleared))) {
+      return view;
+    }
+  }
+  return WHOLE;
 }
 
 /**
@@ -158,4 +214,4 @@ class Owed {
   }
 }
 
-export { atClosest, holding, Owed, stayed, walkedOn };
+export { atClosest, fitted, holding, Owed, stayed, walkedOn };

@@ -77,6 +77,34 @@ fn spec_is_made_from_the_axes_with_its_headline_and_owners_named() {
         .iter()
         .map(|row| (row["key"].as_str().unwrap_or(""), row))
         .collect();
+    // Of his readings as the rows show them, those nothing counts yet
+    // are the ones left out of how many could be read; and the readings
+    // cadence ships still hold one so marked, or this holds nothing.
+    let his: Vec<&&Value> = rows
+        .values()
+        .filter(|row| {
+            let facts = row["drawer"]["facts"].as_array();
+            facts.into_iter().flatten().any(|fact| {
+                (&fact["name"], &fact["said"]) == (&json!("Read On"), &json!("your own use"))
+            })
+        })
+        .collect();
+    let uncounted = his
+        .iter()
+        .filter(|row| {
+            row["drawer"]["body"]
+                .as_str()
+                .is_some_and(|body| body.starts_with("nothing counts this yet"))
+        })
+        .count();
+    let could = his.len().checked_sub(uncounted);
+    assert_eq!(
+        (uncounted > 0, of),
+        (true, could.and_then(|could| u64::try_from(could).ok())),
+        "the readings nothing counts yet weren't the ones left out of how many could be \
+         read, or none is so marked now: {uncounted} of {}",
+        his.len()
+    );
     let quality = rows["row:spec:quality"];
     assert_eq!(quality["side"], json!([{"said": "1 out"}]), "{quality}");
     assert_eq!(quality["glyph"], "failed");

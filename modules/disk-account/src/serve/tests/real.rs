@@ -184,6 +184,7 @@ fn what_a_record_tells_of_a_pool_holds_together_as_the_real_disks_is_held_to() {
         swap: Vec::new(),
         classes: Vec::new(),
         between: 0,
+        unread: None,
         counted_at: None,
         notes: Vec::new(),
     };
@@ -241,7 +242,9 @@ fn keeps(served: &Served) {
             name: FOLDER.to_owned(),
             own: 0,
             shared: 0,
+            unread: Some(0),
         }],
+        unread: Some(0),
         ..Class::default()
     };
     let counted = Counted {
@@ -249,6 +252,7 @@ fn keeps(served: &Served) {
         at: account_kept::DECEMBER_9,
         classes: vec![class],
         between: 0,
+        unread: Some(0),
         runs: 1,
         subvolumes: 1,
         read: 1,
@@ -281,6 +285,9 @@ fn tells_what_the_guard_says(answered: &Value, command: &Value) {
         ("/holders_measured_at", json!(account_kept::DECEMBER_9)),
         ("/classes/0/name", json!("work trees")),
         ("/classes/0/items/0/own_bytes", json!(0)),
+        ("/classes/0/items/0/kept_unread_bytes", json!(0)),
+        ("/classes/0/kept_unread_bytes", json!(0)),
+        ("/kept_unread_bytes", json!(0)),
         ("/counted_at", json!(account_kept::DECEMBER_9)),
         ("/count_notes", json!(1)),
         ("/chunks_short/floor_bytes", json!(5_u64 << 30)),

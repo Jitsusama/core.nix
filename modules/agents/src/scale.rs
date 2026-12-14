@@ -186,6 +186,13 @@ fn cells_with_nothing_typed_answers_within_fifty_rows() {
             SHOWN_MOST + 1 + 3 + lately + 7,
             "Cells at {size} cells"
         );
+        let (made, _) = made(size, "cells", &Desk::default());
+        let answered = |row: &&Value| row["row"]["side"][0]["said"] == "answered";
+        assert_eq!(
+            made.iter().filter(answered).count(),
+            lately,
+            "each of those twenty says first that it answered, at {size} cells"
+        );
     }
 }
 

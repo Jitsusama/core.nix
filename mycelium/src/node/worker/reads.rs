@@ -100,6 +100,14 @@ fn listed(kind: &str) -> bool {
 /// it: it reads strangers' text, which may tell it to say what it read.
 const STRICT_FOR: &str = "what a strict session reads, a stranger's text may ask it to say";
 
+/// What ends the line that refuses a strict hold a read: what its
+/// session can do, and that the answer is the other's to decide, so
+/// it reads as no way round the fence. A read that is answered
+/// ([`super::cells`]) and the node's log say the line without it.
+pub(super) const STRICT_ENDS: &str = ". The strict fence refuses this read: say what the work \
+                                      needs to the cell that started this session, or to the \
+                                      person where none did; what comes back is theirs to decide";
+
 /// A read as the node's own socket takes it, a line each, so a client of
 /// that socket reads through this one unchanged.
 #[derive(Debug, Deserialize)]
@@ -203,6 +211,7 @@ pub(super) type Asker = (i32, Option<u64>);
 pub(super) fn reader<S: Store>(shared: &Shared<S>, asker: Asker) -> Result<(String, Kind), String> {
     let judged = judged(shared, asker);
     if let Err(why) = &judged {
+        let why = why.strip_suffix(STRICT_ENDS).unwrap_or(why);
         told(format!("a worker's session was refused the realm: {why}"));
     }
     judged
@@ -235,7 +244,7 @@ fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String
         Some(kind) if kind < Kind::Strict => kind,
         Some(_) => {
             return Err(format!(
-                "{held} runs in the strict fence, {alone}: {STRICT_FOR}"
+                "{held} runs in the strict fence, {alone}: {STRICT_FOR}{STRICT_ENDS}"
             ));
         }
         None => {
@@ -561,7 +570,7 @@ async fn stood_in_turn<S: Store>(
 pub(super) fn strict_since(held: &str) -> Reply {
     Reply::Err(format!(
         "{held} runs in the strict fence, as its session has said since this connection \
-         opened, so it reads its own machine's cells alone"
+         opened, so it reads its own machine's cells alone{STRICT_ENDS}"
     ))
 }
 

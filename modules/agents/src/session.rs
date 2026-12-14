@@ -396,6 +396,12 @@ pub fn in_line(jobs: &[Value], session: &str) -> Option<u64> {
         .map(|job| job.get("place").and_then(Value::as_u64).unwrap_or(0))
 }
 
+/// The same where the job says its place: a waiting job that says none
+/// waits all the same, and has no place in line to put in to words.
+pub fn place_in_line(jobs: &[Value], session: &str) -> Option<u64> {
+    in_line(jobs, session).filter(|place| *place > 0)
+}
+
 /// A place in a line as it's said: 1 as "1st", 12 as "12th", 22 as "22nd".
 pub fn ordinal(place: u64) -> String {
     let tens = place % 100;

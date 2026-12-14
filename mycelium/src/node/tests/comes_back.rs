@@ -920,7 +920,7 @@ async fn a_hold_naming_its_session_by_its_logs_path_keeps_the_id_its_presence_sa
 /// Stands `session` in `store` as one of skiff's that no hold seats:
 /// its process is none a hold here runs and, as a pi that runs, it
 /// names no wake file.
-pub(super) fn stands_unseated(store: &Memory, dir: &Path, (session, address): (&str, &str)) {
+pub(super) fn stands_unheld(store: &Memory, dir: &Path, (session, address): (&str, &str)) {
     let child = json!({"owner": {"pid": program(session) + 40_000}, "wake": null});
     stands_in(store, dir, (session, address), "none", &child);
 }
@@ -946,11 +946,11 @@ async fn a_commands_word_gives_its_hold_no_session_where_another_could_be_meant(
         "x1",
         &json!({}),
     );
-    stands_unseated(&store, dir.path(), ("s-x1", "LANE02"));
+    stands_unheld(&store, dir.path(), ("s-x1", "LANE02"));
     // Two empty holds resume one session.
     holds(dir.path(), "x2", &resuming("s-x2"));
     holds(dir.path(), "x3", &resuming("s-x2"));
-    stands_unseated(&store, dir.path(), ("s-x2", "LANE03"));
+    stands_unheld(&store, dir.path(), ("s-x2", "LANE03"));
     // Seated by its process in one hold, named by another's command.
     holds(dir.path(), "x4", &json!({}));
     holds(dir.path(), "x5", &resuming("s-x4"));
@@ -992,7 +992,7 @@ async fn a_session_a_shell_runs_keeps_the_line_of_the_hold_whose_command_resumes
     let skiff = keeping(dir.path(), &store);
     let script = "pi --session s-w1 --model anthropic/claude-opus-5; echo done";
     holds(dir.path(), "w1", &json!({"command": ["sh", "-c", script]}));
-    stands_unseated(&store, dir.path(), ("s-w1", "LANE01"));
+    stands_unheld(&store, dir.path(), ("s-w1", "LANE01"));
     assert_eq!(
         read_as_held_in(&skiff, "LANE01"),
         None,
@@ -1281,18 +1281,18 @@ async fn a_hold_keeps_no_line_by_a_word_that_only_ends_in_an_id_or_by_a_view() {
         "y1",
         &json!({"command": ["pi", "--session", "x_s-y1"]}),
     );
-    stands_unseated(&store, dir.path(), ("s-y1", "LANE01"));
+    stands_unheld(&store, dir.path(), ("s-y1", "LANE01"));
     let views = json!({"command": ["mycelium", "--realm", "work", "attach", "--host", "h-1",
                                    "--session", "s-y2"]});
     holds(dir.path(), "y2", &views);
-    stands_unseated(&store, dir.path(), ("s-y2", "LANE02"));
+    stands_unheld(&store, dir.path(), ("s-y2", "LANE02"));
     let log = "/logs/2026-12-10T05-00-00-000Z_s-y3.jsonl";
     holds(
         dir.path(),
         "y3",
         &json!({"command": ["pi", "--session", log]}),
     );
-    stands_unseated(&store, dir.path(), ("s-y3", "LANE03"));
+    stands_unheld(&store, dir.path(), ("s-y3", "LANE03"));
     looks(&skiff);
 
     assert_eq!(

@@ -11,7 +11,7 @@
 //! file is placed by climbing from its folder to the first mark. What
 //! was found for a folder is kept, so the files beside one climb once.
 
-use crate::runs::Place;
+use crate::runs::{Part, Place};
 use crate::tree_search::{Lies, Root, TOP};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -35,8 +35,14 @@ pub enum Entry<'a> {
         folder: u64,
         name: &'a OsStr,
     },
-    /// A run of the disk a part of the file `inode` is kept in.
-    Run { inode: u64, at: u64, bytes: u64 },
+    /// A run of the disk a part of the file `inode` is kept in, and
+    /// what the part reads of it where that is less than all of it.
+    Run {
+        inode: u64,
+        at: u64,
+        bytes: u64,
+        part: Option<Part>,
+    },
 }
 
 /// A filesystem's trees, as a count reads them.

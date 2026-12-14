@@ -32,10 +32,11 @@
   that are numbers, naming no count of minutes, a tally counting only for the coming back
   that stands where it is of that one and that one came after a mark that bears a time,
   a start that found no line kept counting only ten minutes or more after the mark, a
-  drop owed a line told where his keys may yet ask the door, kept while their ask is in
-  flight or the door may not be asked and let go once the door answered or another coming
-  back stands, the coming back a drop was told of let go once its tally is hands at the
-  keys again,
+  drop owed a line told where his keys may yet ask the door and nothing is asked, kept
+  while their ask or a press is in flight or the door may not be asked and let go once the
+  door answered or another coming back stands, a drop told after it happened said in
+  words of its own, the coming back a drop was told of let go once its tally is hands at
+  the keys again and not by five minutes that don't follow one another or ended two ago,
   and his keys left to ask only for a coming back not asked for or left to ask again; they
   say him back never while
   still, in use from before it or from as it was said, with a coming back that bears no

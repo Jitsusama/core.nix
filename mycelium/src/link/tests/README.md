@@ -30,7 +30,7 @@ and `../README.md` says which file is its module:
   end no key proved, a worker, and a node that answers amiss are each
   refused or failed in this end's words. The asking end says no ask
   whose asker left before its loop took it.
-- `fed_runs.rs`: a fed run's input across a link its asker's node
+- `fed_runs/`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing,
   as is any end of a run that says it is fed and comes with no
@@ -42,7 +42,7 @@ and `../README.md` says which file is its module:
   takes a piece as its node runs the command and another as each is
   written, stops a run a piece came out of turn for, hangs up on its
   node with no end said where the link drops, and refuses a fed run
-  a machine beside it asks. Its folder `fed_runs/` holds a run and the
+  a machine beside it asks. Past its `mod.rs` it holds a run and the
   input it comes with that disagree, what the log says of one,
   the input's end let go as its run ends or is let go, and a run
   stopped where its far end says no word that it takes a piece.
@@ -147,7 +147,8 @@ and `../README.md` says which file is its module:
   linked, and as owed lines, from the clock's time all the same, and
   one let in on its word alone reads so still. The keep's edge is
   held to the millisecond, for the letting in and for the drop: past
-  it neither mark moves.
+  it neither mark moves. A node begun or stopped inside the lead
+  still tells a stub of the machine's session.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is
@@ -263,6 +264,17 @@ and `../README.md` says which file is its module:
   a hold, the node keeps that it was asked, so what the hold
   sprouted ends with it; refused over a link no key proved, it
   keeps nothing.
+- `read_as_here.rs`: a quest asked for a session of a worker's that
+  this machine's own book of starts started. It is read to that
+  session as it would be here, whatever its machine was given, where
+  the worker's node names the hold and this machine's node says its
+  book reads it so; a hold the book never started, one started
+  strict and a node that gives no yes are each refused, a node that
+  gives no answer is one to ask again, a quest that keeps its
+  documents home stays kept, and a machine beside this one, or a
+  worker whose name was only said, is never read to so. The words
+  of where the session runs cross from the asking end's node to the
+  frame.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How

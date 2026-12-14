@@ -16,7 +16,9 @@ room; leave focus where it was and ring nothing, however it is shown; say each k
 meaning on one line in the reader's own size of type, the keys in the strongest ink and the
 keys' own face with no cap, a group's keys in one column; stand its groups side by side
 while every meaning keeps one line and under one another once they wouldn't, then sharing
-one column of keys in a card as wide as its widest row; end with the look as three words,
+one column of keys in a card as wide as its widest row; stand three groups in two columns
+where only two fit, the two that share a column as close beside a longer group as beside
+a shorter; end with the look as three words,
 the worn one in the strongest ink over a rule in the page's tint, none of them boxed; under
 a finger give each look a whole target that reaches no neighbour's word; scroll its rows
 inside it in a window too short for them, the look still in sight and the page staying where
@@ -307,6 +309,65 @@ def test_the_groups_stand_under_one_another_once_they_would_not_fit(
         )
         tops = [label["box"]["top"] for label in said["labels"]]
         assert tops == sorted(tops), f"the labels aren't in the card's order: {tops}"
+
+
+# Makes the page's second group two groups of one row each, so that three stand in a list
+# whose first is longer than the other two together, on a page that wrote two.
+THREE_GROUPS = """() => {
+  const [, second] = document.querySelectorAll("#keys .groups > section");
+  const third = second.cloneNode(true);
+  for (const group of [second, third]) {
+    for (const row of [...group.querySelectorAll("dl > div")].slice(1)) {
+      row.remove();
+    }
+  }
+  second.after(third);
+}"""
+
+
+def test_two_groups_in_a_column_stand_close_beside_a_longer_group(
+    browser: Browser, served: str
+) -> None:
+    with opened_at(browser, served, HIS_SIZES[1]) as page:
+        page.evaluate(THREE_GROUPS)
+        page.evaluate(SETTLED)
+        said = page.evaluate(MEASURED)
+        first, second, third = said["groups"]
+        assert near(second["top"], first["top"]), "the second group doesn't start a column"
+        assert near(third["left"], second["left"]), "the third group isn't under the second"
+        assert first["bottom"] > third["bottom"], "the first group isn't the longest column"
+        assert near(third["top"] - second["bottom"], said["apart"]), (
+            f"the third group starts {third['top'] - second['bottom']} px under the second, "
+            f"not {said['apart']}"
+        )
+
+
+# How much of the window's width the root keeps back, as for a scrollbar.
+KEPT_BACK = "() => innerWidth - document.documentElement.getBoundingClientRect().width"
+
+
+def test_the_groups_fit_what_a_scrollbars_room_leaves_of_the_window(served: str) -> None:
+    """The root keeps a scrollbar's room, drawn or not, and the card stands in what is left.
+
+    Fitted to the window whole, the groups run out of the card sideways, or wrap in it, at
+    the few widths where they fit the one and not the other, so every width is tried from
+    all three side by side down to all three under one another.
+    """
+    with drawing_its_scrollbars() as browser, opened_at(browser, served, HIS_SIZES[1]) as page:
+        page.evaluate(THREE_GROUPS)
+        assert page.evaluate(KEPT_BACK) > 0, "the root keeps no room back, so nothing is tried"
+        shapes = set()
+        for wide in range(960, 560, -7):
+            page.set_viewport_size({"width": wide, "height": HIS_SIZES[1][1]})
+            page.evaluate(SETTLED)
+            said = page.evaluate(MEASURED)
+            room, rows = said["rowsWide"]
+            assert rows <= room, f"at {wide} px the rows are {rows} px wide in {room}"
+            tops = {round(group["top"]) for group in said["groups"]}
+            shape = "stacked" if said["stacked"] else "columned" if said["columned"] else ""
+            assert shape or len(tops) == 1, f"at {wide} px the groups wrap, told no shape"
+            shapes.add(shape)
+        assert shapes == {"", "columned", "stacked"}, f"the widths tried show only {shapes}"
 
 
 def test_the_look_is_three_words_the_worn_one_strong_over_a_rule(

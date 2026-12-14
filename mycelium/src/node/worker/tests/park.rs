@@ -355,7 +355,7 @@ fn of_no_asker() -> Value {
 /// look does that finds it there while the hold's command names it;
 /// its seats are kept in no file from here on, where the fixture's
 /// names one that can't be written.
-fn seated(machine: &mut Shared<Memory>, session: &str, hosted: bool) {
+fn sits(machine: &mut Shared<Memory>, session: &str, hosted: bool) {
     machine.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     let command = ["pi", "--session", session].map(str::to_owned);
     let found = sessions_held::Found {
@@ -423,7 +423,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         let mut machine = worker_machine(dir.path(), Some("\"fence\""));
         booked(&machine, vouched(), "skiff", "5e551011");
         if let Some((session, hosted)) = session_of {
-            seated(&mut machine, session, hosted);
+            sits(&mut machine, session, hosted);
         }
         let before = told(&machine).await;
         assert_eq!(
@@ -458,7 +458,7 @@ async fn a_session_that_names_itself_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
-    seated(&mut session, "01a1", false);
+    sits(&mut session, "01a1", false);
     let before = told(&session).await;
     assert_eq!(
         before["Ok"]["StartedOwn"]["asked"]["from"],
@@ -530,7 +530,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let mut session = worker_machine(dir.path(), Some("\"fence\""));
             booked(&session, vouched(), "skiff", "5e551011");
-            seated(&mut session, "01a1", false);
+            sits(&mut session, "01a1", false);
             let before = told(&session).await;
             assert_eq!(
                 before["Ok"]["StartedOwn"]["asked"]["from"],

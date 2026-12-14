@@ -105,9 +105,12 @@
         "toNoOne": "no one to tell: the landing names no quest or session",
         "noMesh": "not sent: the mesh isn't running",
         "unsent": "not sent: {why}",
-        "approvedOn": "on your words: {words}",
+        "approvedOn": "your last line to its session: {words}",
+        "withdrawing": "withdrawing",
         "withdrawn": "session says withdrawn",
-        "notWithdrawn": "not withdrawn"
+        "notWithdrawn": "session says not withdrawn: {why}",
+        "notWithdrawnUnsaid": "session says not withdrawn, and not why",
+        "sessionEnded": "its session ended: dismiss the review on the change, which Return opens"
       },
       "tells": {
         "holding": "What sessions landed in the past 30 days, newest first."
@@ -291,11 +294,14 @@
     },
     {
       "id": "verb:agents:landed:withdraw",
-      "command": "undo",
+      "command": "withdraw",
       "in": "agents:landed",
       "name": "Withdraw",
       "verb": "withdraw",
-      "glyph": "dismiss"
+      "glyph": "dismiss",
+      "said": {
+        "outside": "the launcher takes a review back only at your own word in it: Return on Withdraw writes its line, which asks once \u00b7 nothing asked from outside does, and the review can be dismissed on the change's own page"
+      }
     },
     {
       "id": "agents:start",
@@ -952,12 +958,12 @@
     {
       "id": "agents:approval-withdrawn",
       "in": "agents",
-      "name": "Withdrawn"
+      "name": "Session Says Withdrawn"
     },
     {
-      "id": "agents:approval-refused",
+      "id": "agents:approval-not-withdrawn",
       "in": "agents",
-      "name": "Not Withdrawn"
+      "name": "Session Says Not Withdrawn"
     },
     {
       "id": "agents:wants",

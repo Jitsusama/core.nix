@@ -143,9 +143,12 @@ impl Reading {
         }
     }
 
-    /// A reading nothing counts yet, its own page saying `why`.
+    /// A reading nothing counts yet, its own page saying `why`. It has
+    /// no figure whatever it was or comes to be given ([`Self::figure`]),
+    /// so it is never out.
     fn uncounted(mut self, why: &str) -> Self {
         self.uncounted = true;
+        self.now = None;
         self.detail = Some(why.to_owned());
         self
     }
@@ -169,9 +172,10 @@ impl Reading {
         self
     }
 
-    /// The figure as it may be shown: none while it's held back.
+    /// The figure as it may be shown: none while it's held back, and
+    /// none of one nothing counts yet.
     fn figure(&self) -> Option<f64> {
-        self.now.filter(|_| self.held.is_none())
+        self.now.filter(|_| self.held.is_none() && !self.uncounted)
     }
 
     /// Whether it can say its axis is in spec: read, shown, and from his

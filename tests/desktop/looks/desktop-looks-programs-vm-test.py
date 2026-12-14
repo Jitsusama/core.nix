@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import desktop_session
 import pytest
-from desktop_session import LAUNCHER_OPEN, retry
+from desktop_session import LAUNCHER_OPEN, margin_spares, retry
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -861,7 +861,7 @@ def test_a_terminal_programs_drawer_is_shot_at_each_scale(
 def test_passwords_and_a_copy_are_shot_at_each_scale(
     desktop: Desktop, at_each_scale: list[str]
 ) -> None:
-    """Shoot Passwords, an entry read in full, the margin's mark once copied, and 1Password.
+    """Shoot Passwords, an entry read in full, and 1Password, a password copied between.
 
     1Password is asked through the stand-in op (tests/desktop/desktop.nix) as Joel steps in, by
     keys, since a place opened over qs ipc asks as nobody; until it answers the place leads with
@@ -891,16 +891,15 @@ def test_passwords_and_a_copy_are_shot_at_each_scale(
             )
         )
         desktop.shoot(f"launcher-passwords-entry-at-{at}")
-        # Copy the Password copies it and the launcher goes, the margin wearing the clipboard's
-        # mark till it clears; chosen by name, since Return types it over a window.
+        # Copy the Password copies it and the launcher goes, the margin holding it for the
+        # launcher to say till it clears; chosen by name, since Return types it over a window.
         desktop.follow()
         desktop.launcher_until(lambda shown: "Copy the Password" in shown["rows"])
         desktop.down_to("Copy the Password")
         since = desktop.mark()
         desktop.machine.send_key("ret")
         desktop.launcher_until(lambda shown: not shown["open"])
-        desktop.reported("holds margin ", lambda marks: "clipboard" in marks.split(), since)
-        desktop.shoot(f"margin-password-copied-at-{at}")
+        desktop.reported("sets margin ", margin_spares("clipboard"), since)
         # 1Password's program, let in, holds the place's Check Every Password after its vaults,
         # and Needing Attention only once a check has found something, which none has here.
         desktop.answer("1password")

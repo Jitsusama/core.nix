@@ -6,7 +6,9 @@
       "said": {
         "head": "{count} readings out of spec",
         "one": "1 reading out of spec",
-        "none": "all in spec"
+        "none": "all in spec",
+        "short": "{read} of {of} read, none out",
+        "unread": "can't read what's in spec now"
       }
     },
     {

@@ -11,11 +11,14 @@ case opens a small page whose Escape keeps its control, draws it again or
 loses it, runs the probe on it as a live page's test does, and reads whether
 the probe got as far as asking for focus back and, when it says focus didn't
 come back, where it says focus is and what sets that apart. More show the
-list as a popover or a modal dialog the page never puts away itself, since
-the browser answers a real Escape for one and the probe's made-up key
-reaches no browser. Each of those is first sent a real Escape, through the
-browser's own input, and the probe is held to saying the list stays just
-where that key left it up; where it stays, the probe says what keeps it.
+list as a popover or a dialog the page never puts away itself, alone or
+within another, since the browser answers a real Escape for one and the
+probe's made-up key reaches no browser. Each of those is first sent a real
+Escape, through the browser's own input, and the probe is held to saying
+the list stays just where that key left it up; where it stays, the probe
+says what keeps it, and that the list is still over the page. The rule is
+the one both probes share (skill/seen.js), so this holds the keys probe to
+it too.
 The probe's path comes from WEB_SKILL, as the check running this sets it,
 and its browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -35,6 +38,8 @@ ORIGIN = "http://gate.test/"
 LOST = "focus didn't come back after Escape"
 # What it says instead when it never gets as far as asking for focus back.
 SHORT = ("Escape didn't close the Keys list", "a Keys list, headed Keys, that ? opens")
+# What follows the first of those, since a list left up misleads whatever is run next.
+OVER = ", so it's still over the page for every probe after this one"
 SKIP = '<a class="skip" href="#main">Skip to the page</a>'
 MENU = '<button aria-label="Menu"><svg viewBox="0 0 16 16"></svg></button>'
 SEARCH = '<button aria-label="Search"><svg viewBox="0 0 16 16"></svg></button>'
@@ -104,52 +109,98 @@ def closed_in_place(tab: Page, head: str, after: str) -> list[str]:
     )
 
 
-# A Keys list the page shows on ? and never puts away itself: the element that holds it,
-# and what the page's own Escape does. What a browser then does on a real Escape is asked
-# of the browser, case by case, and not written here.
+# A Keys list the page shows on ? and never puts away itself: the markup that holds it,
+# how the page shows it, what the page's own Escape does, and how the probe's reason
+# begins where the list is left up. Whether a browser leaves it up on a real Escape is
+# asked of the browser, case by case, and not written here.
 CARD = '<div id="keys" popover{}><h2>Keys</h2></div>'
 DIALOG = '<dialog id="keys"{}><h2>Keys</h2></dialog>'
+WITHIN = '<dialog id="outer"{}><p>A sheet</p>{}</dialog>'
+AS_A_CARD = 'at("keys").showPopover();'
+AS_A_SHEET = 'at("keys").showModal();'
+BESIDE = 'at("keys").show();'
+IN_A_SHEET = 'at("outer").showModal(); at("keys").showPopover();'
 REFUSED = "event.preventDefault();"
+BY_THE_PAGE = "the page's own keydown refused the key"
+MANUAL = "its popover is manual"
+BY_NONE = 'its dialog is closedby="none"'
+NOT_MODAL = "its dialog isn't modal"
+CANCELLED = "its dialog refused the cancel"
 LEFT = {
-    "a popover": (CARD.format(""), ""),
-    "a popover whose page refuses the key": (CARD.format(""), REFUSED),
+    "a popover": (CARD.format(""), AS_A_CARD, "", ""),
+    "a popover whose page refuses the key": (CARD.format(""), AS_A_CARD, REFUSED, BY_THE_PAGE),
     "a popover whose page refuses the key by its old number": (
         CARD.format(""),
+        AS_A_CARD,
         "if (event.keyCode === 27) { event.preventDefault(); }",
+        BY_THE_PAGE,
     ),
     "a popover the page takes off on the key": (
         CARD.format(""),
-        'document.getElementById("keys").remove();',
+        AS_A_CARD,
+        'at("keys").remove();',
+        "",
     ),
-    "a manual popover": (CARD.format('="manual"'), ""),
-    "a hint popover": (CARD.format('="hint"'), ""),
-    "a modal dialog": (DIALOG.format(""), ""),
-    "a modal dialog whose page refuses the key": (DIALOG.format(""), REFUSED),
-    "a modal dialog no request closes": (DIALOG.format(' closedby="none"'), ""),
-    "a modal dialog that refuses to close": (
+    "a manual popover": (CARD.format('="manual"'), AS_A_CARD, "", MANUAL),
+    "a hint popover": (CARD.format('="hint"'), AS_A_CARD, "", ""),
+    "a modal dialog": (DIALOG.format(""), AS_A_SHEET, "", ""),
+    "a modal dialog whose page refuses the key": (
+        DIALOG.format(""),
+        AS_A_SHEET,
+        REFUSED,
+        BY_THE_PAGE,
+    ),
+    "a modal dialog closed by none": (DIALOG.format(' closedby="none"'), AS_A_SHEET, "", BY_NONE),
+    "a modal dialog that refuses its cancel": (
         DIALOG.format(' oncancel="event.preventDefault()"'),
+        AS_A_SHEET,
+        "",
+        CANCELLED,
+    ),
+    "a dialog that isn't modal": (DIALOG.format(""), BESIDE, "", NOT_MODAL),
+    "a dialog that isn't modal, closed by any": (DIALOG.format(' closedby="any"'), BESIDE, "", ""),
+    "a dialog that isn't modal, closed by a request": (
+        DIALOG.format(' closedby="closerequest"'),
+        BESIDE,
+        "",
+        "",
+    ),
+    "a dialog that is a popover": (DIALOG.format(" popover"), AS_A_CARD, "", ""),
+    "a dialog that is a manual popover": (
+        DIALOG.format(' popover="manual"'),
+        AS_A_CARD,
+        "",
+        MANUAL,
+    ),
+    "a popover in a dialog closed by none": (
+        WITHIN.format(' closedby="none"', CARD.format("")),
+        IN_A_SHEET,
+        "",
+        "",
+    ),
+    "a manual popover in a modal dialog": (
+        WITHIN.format("", CARD.format('="manual"')),
+        IN_A_SHEET,
+        "",
         "",
     ),
 }
-# Whether the page's Keys list is up, as a popover or as a dialog.
-UP = """
-  (() => {
-    const keys = document.getElementById("keys");
-    return keys !== null && (keys.matches(":popover-open") || keys.open === true);
-  })()
-"""
+# The rows whose list a real Escape closes while the sheet round it stays up and keeps
+# focus, so the probe gets as far as asking for focus back and rightly says it isn't.
+SHEET_STAYS = {"a popover in a dialog closed by none"}
+# Whether the page's Keys list is up: its heading drawn, within whatever holds it.
+UP = '(() => document.querySelector("#keys h2")?.checkVisibility() === true)()'
 
 
-def left(case: str) -> str:
-    """Give the script of a page whose ? shows its Keys list as `case` says, and no more."""
-    markup, on_escape = LEFT[case]
-    show = "showModal" if markup.startswith("<dialog") else "showPopover"
+def shown_by(markup: str, show: str, on_escape: str) -> str:
+    """Give the script of a page whose ? shows `markup` by `show`, and no more."""
     return f"""
+      const at = (id) => document.getElementById(id);
       document.body.innerHTML = `<header>{SKIP}</header><main id="main"><h1>A page</h1></main>
         {markup}`;
       document.addEventListener("keydown", (event) => {{
         if (event.key === "?") {{
-          document.getElementById("keys").{show}();
+          {show}
         }} else if (event.key === "Escape") {{
           {on_escape}
         }}
@@ -157,10 +208,17 @@ def left(case: str) -> str:
     """
 
 
+def left(case: str) -> str:
+    """Give the script of a page whose ? shows its Keys list as `case` says."""
+    return shown_by(*LEFT[case][:3])
+
+
 def stays(answer: list[str]) -> str | None:
     """Give what the probe says keeps the list up, "" where it gives no reason, if it stays."""
     line = next((line for line in answer if line.startswith(SHORT[0])), None)
-    return None if line is None else line.removeprefix(SHORT[0]).removeprefix(": ")
+    if line is None:
+        return None
+    return line.removeprefix(SHORT[0]).removeprefix(OVER).removeprefix(": ")
 
 
 def lost(answer: list[str]) -> str | None:
@@ -190,40 +248,39 @@ def test_a_list_left_to_the_browser_is_said_to_stay_where_a_real_escape_leaves_i
     tab.keyboard.press("Escape")
     left_up = bool(tab.evaluate(UP))
     answer = probe(tab, left(case))
-    said = stays(answer) is not None
-    assert said == left_up, f"a real Escape left {case} up: {left_up}, and the probe: {answer}"
+    assert SHORT[1] not in answer, f"the probe's ? never showed {case}: {answer}"
+    why = stays(answer)
+    if left_up:
+        named = LEFT[case][3]
+        assert named, f"a real Escape left {case} up, and this table names no reason"
+        assert why is not None, f"a real Escape left {case} up, and the probe passed it: {answer}"
+        assert why.startswith(named), f"{case} is kept up by something else: {why}"
+    else:
+        assert why is None, f"a real Escape closed {case}, and the probe: {answer}"
+        back = case not in SHEET_STAYS
+        assert kept(answer) == back, (
+            f"{case} closes with focus back: {back}, and the probe: {answer}"
+        )
 
 
-def test_a_list_the_browser_puts_away_keeps_focus(tab: Page) -> None:
-    for case in ("a popover", "a hint popover", "a modal dialog"):
-        answer = probe(tab, left(case))
-        assert kept(answer), f"{case} the browser puts away on Escape lost focus: {answer}"
+def test_a_list_left_up_is_said_to_be_over_the_page_still(tab: Page) -> None:
+    """A list the probe opened and couldn't close misleads whatever is run on the page next."""
+    answer = probe(tab, left("a manual popover"))
+    assert [line for line in answer if line.startswith(SHORT[0] + OVER)], answer
 
 
-def test_a_list_whose_page_refuses_escape_is_told_the_page_refused_it(tab: Page) -> None:
-    for case in (
-        "a popover whose page refuses the key",
-        "a modal dialog whose page refuses the key",
-    ):
-        why = stays(probe(tab, left(case)))
-        assert why is not None, f"{case} passed"
-        assert why.startswith("the page's own keydown refused the key"), f"{case}: {why}"
+def test_a_plain_list_whose_page_refuses_escape_is_given_no_reason(tab: Page) -> None:
+    """No browser closes a list that is neither a popover nor a dialog, so none is blamed."""
+    show = 'at("main").insertAdjacentHTML("beforeend", "<h2>Keys</h2>");'
+    assert stays(probe(tab, shown_by("", show, REFUSED))) == ""
 
 
-def test_a_manual_popover_is_told_no_escape_puts_it_away(tab: Page) -> None:
-    why = stays(probe(tab, left("a manual popover")))
-    assert why is not None, "a manual popover passed"
-    assert why.startswith("its popover is manual"), why
-
-
-def test_a_dialog_no_request_closes_is_told_so(tab: Page) -> None:
-    why = stays(probe(tab, left("a modal dialog no request closes")))
-    assert why is not None, "a dialog no request closes passed"
-    assert why.startswith('its dialog is closedby="none"'), why
-
-
-def test_a_dialog_that_refuses_to_close_is_given_no_reason_the_probe_cant_see(tab: Page) -> None:
-    assert stays(probe(tab, left("a modal dialog that refuses to close"))) == ""
+def test_a_browser_that_cant_be_asked_as_escape_asks_is_named(tab: Page) -> None:
+    """Without requestClose the probe can't do a browser's part, and blames no page for it."""
+    old = "delete HTMLDialogElement.prototype.requestClose;"
+    why = stays(probe(tab, old + shown_by(DIALOG.format(""), AS_A_SHEET, "")))
+    assert why is not None, "a dialog the probe can't ask to close passed"
+    assert why.startswith("this browser can't ask a dialog to close"), why
 
 
 def test_a_list_closed_in_place_that_hands_focus_to_a_twin_fails(tab: Page) -> None:

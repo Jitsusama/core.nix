@@ -289,7 +289,7 @@ fn a_kept_last_sample_ahead_of_the_clock_is_let_go() {
 }
 
 /// The month's rent as the hours kept say it at `NOW`.
-fn month(history: &History, renting: &Renting) -> f64 {
+pub(super) fn month(history: &History, renting: &Renting) -> f64 {
     let rent = rent(history, renting, &Zone::utc(), NOW).expect("the hours read");
     round(rent.month)
 }
@@ -387,13 +387,13 @@ fn under_a_mark_ahead(steps: &[(bool, String, u64)]) -> Vec<Result<usize, String
 }
 
 /// The samples read so many `minutes` before `NOW`, a line each, as one.
-fn lines(minutes: &[f64]) -> String {
+pub(super) fn lines(minutes: &[f64]) -> String {
     let line = |minutes: &f64| line(*minutes, "RUNNING");
     minutes.iter().map(line).collect()
 }
 
 /// A line's length, which every line of [`lines`] has.
-fn a_line() -> u64 {
+pub(super) fn a_line() -> u64 {
     u64::try_from(lines(&[70.0]).len()).expect("a line's length is a count of bytes")
 }
 
@@ -507,10 +507,10 @@ fn a_kept_last_sample_that_does_not_read_is_no_mark() {
 }
 
 // A file that gained nothing is written of never, whether read whole or
-// cut at its tail and met again: the kept length is lowered once, by
-// the pass that finds the file shorter. It guards against a lowering
-// that writes for a file at its kept length, as every file read from
-// its start and not grown since is, every pass.
+// cut behind its reading, read again from its start and met again. It
+// guards against a lowering that writes for a file at its kept length,
+// as every file read from its start and not grown since is, every
+// pass; the lowering as a pass's one row has a case of its own.
 #[test]
 fn a_file_that_gained_nothing_is_written_of_never() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -526,8 +526,8 @@ fn a_file_that_gained_nothing_is_written_of_never() {
     std::fs::write(&renting.samples, lines(&[70.0])).expect("the samples are cut");
     let (cut, after) = (pass(), pass());
     assert_eq!(
-        (said, idle - whole, cut > idle, after - cut),
-        (vec![Ok(2), Ok(0), Ok(0), Ok(0)], 0, true, 0),
+        (said, idle - whole, after - cut),
+        (vec![Ok(2), Ok(0), Ok(0), Ok(0)], 0, 0),
         "a pass over a file that gained nothing wrote of it"
     );
 }
@@ -597,37 +597,6 @@ fn a_kept_last_sample_ahead_is_let_go_once_the_file_read_again_is_passed() {
     );
 }
 
-// A last sample kept ahead of the clock is said as that, with its
-// stamp and the clock's reading whole and in one form, year and all and
-// both in UTC whatever the zone, so how far apart they are shows at a
-// glance, since which of the two is wrong isn't known; where the notes
-// said no sample had been read yet, which sent a reader to the sampler
-// and not to the clock.
-#[test]
-fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
-    let dir = tempfile::tempdir().expect("a folder is made");
-    let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let history = History::memory();
-    let zone = Zone::named("America/Vancouver").expect("a zone off UTC");
-    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
-    let early = take(&history, &renting, NOW + 36_000.0, MOST);
-    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-    let ahead = "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock, \
-                 which reads 2026-10-14T14:30:00Z: nothing is said of now, and a file read \
-                 from its start counts nothing older than that.";
-    let none = "No sample has been read yet, so nothing is counted.";
-    assert_eq!(
-        (
-            early,
-            rent.notes.iter().any(|note| note == ahead),
-            rent.notes.iter().any(|note| note == none)
-        ),
-        (Ok(0), true, false),
-        "a last sample kept ahead of the clock wasn't said as that: {:?}",
-        rent.notes
-    );
-}
-
 // A samples file that stays away is met every pass, and is written of
 // once: the second pass finds its count and its place already at
 // nothing and writes no row.
@@ -650,7 +619,8 @@ fn a_samples_file_that_stays_away_is_written_of_once() {
 // kept six seconds short of that ahead of the clock still says when
 // the machines were last listed and passes over the older samples
 // after it, and one six seconds past it says nothing of now and is let
-// go.
+// go. A pass keeps when it met the sample ahead under the same five
+// minutes: none for the first, one for the second.
 #[test]
 fn a_kept_last_sample_s_allowance_is_five_minutes_from_both_sides() {
     let kept = |ahead: f64| {
@@ -659,16 +629,18 @@ fn a_kept_last_sample_s_allowance_is_five_minutes_from_both_sides() {
         let (history, zone) = (History::memory(), Zone::utc());
         add(&renting.samples, line(-ahead, "RUNNING").as_bytes());
         let early = take(&history, &renting, NOW + 600.0, MOST);
-        let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+        let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+        let met = history.meta(MET).is_some();
         add(&renting.samples, line(25.0, "RUNNING").as_bytes());
         add(&renting.samples, line(10.0, "RUNNING").as_bytes());
         let later = take(&history, &renting, NOW, MOST);
-        (early, rent.seen.is_empty(), later)
+        (early, rent.seen.is_empty(), met, later)
     };
     assert_eq!(
         (kept(4.9), kept(5.1)),
-        ((Ok(0), false, Ok(0)), (Ok(0), true, Ok(1))),
-        "the allowance on the last sample kept wasn't five minutes from both sides"
+        ((Ok(0), false, false, Ok(0)), (Ok(0), true, true, Ok(1))),
+        "the allowance on the last sample kept wasn't five minutes from both sides, or a \
+         pass kept a meeting under another"
     );
 }
 

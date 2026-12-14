@@ -52,15 +52,6 @@ pub(super) fn least(places: &[Given]) -> Least {
     }
 }
 
-/// The same with each day's reading its most too, as a guard keeps a
-/// day it read once, or never a step over its first reading.
-pub(super) fn read_once(mut kept: Least) -> Least {
-    for place in kept.places.values_mut() {
-        place.most = place.days.clone();
-    }
-    kept
-}
-
 /// A keeper of the state folder `state`, for any account to read where
 /// `shared`, and each line it says from here on.
 pub(super) fn keeping(state: &Path, shared: bool) -> (Keeper, Arc<Mutex<Vec<String>>>) {
@@ -78,11 +69,23 @@ pub(super) fn seen(place: impl Into<PathBuf>, disk: u64, used: u64) -> Watched {
     (place.into(), Some((disk, used)))
 }
 
-/// The file a keeper wrote in `state`, by its inode: a write makes the
-/// file anew, so one not written again is the same file.
-pub(super) fn written(state: &Path) -> u64 {
-    use std::os::unix::fs::MetadataExt;
-    fs::metadata(state.join(FILE)).unwrap().ino()
+/// The file a keeper wrote in `state`, held open. A write makes the
+/// file anew, and a filesystem may hand a file let go's number to the
+/// next one made: held, this one's is handed to no other, so a file
+/// that is equal to it was not written since.
+#[derive(Debug)]
+pub(super) struct Written(fs::File);
+
+impl PartialEq for Written {
+    fn eq(&self, other: &Written) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        let number = |file: &fs::File| file.metadata().unwrap().ino();
+        number(&self.0) == number(&other.0)
+    }
+}
+
+pub(super) fn written(state: &Path) -> Written {
+    Written(fs::File::open(state.join(FILE)).unwrap())
 }
 
 /// Which disk each place is on now: each on the disk its days were
@@ -148,12 +151,11 @@ fn a_day_keeps_a_places_first_reading_and_then_only_one_a_step_under_its_least()
         note(&mut kept, noon + 120.0, DATA, OTHER, 900 * GIB).is_some(),
         "another place has a day's first of its own"
     );
-    let mut all = read_once(least(&[
+    // Each place's first day, so begun partway and with no most.
+    let all = least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB - STEP)]),
         (DATA, OTHER, &[("2026-12-09", 900 * GIB)]),
-    ]));
-    // A fall leaves the day's most where its first reading put it.
-    all.places.get_mut(HOME).unwrap().most = days(&[("2026-12-09", 700 * GIB)]);
+    ]);
     assert_eq!(kept, all, "one day, each place at its own least");
 }
 
@@ -302,7 +304,7 @@ fn a_stray_day_is_read_as_a_day_until_thirty_newer_are_kept_or_the_clock_reaches
     // One beat with the clock a day ahead, then right again: the day
     // it left is that day's own once the clock reaches it, and stands
     // unless the disk falls a step under it.
-    let mut ahead = Least::default();
+    let mut ahead = least(&[(HOME, ONE, &[("2026-12-08", 700 * GIB)])]);
     assert!(
         note(&mut ahead, DECEMBER_9 + DAY, HOME, ONE, GIB).is_some(),
         "tomorrow"
@@ -511,10 +513,10 @@ fn a_keeper_writes_a_days_least_for_any_account_and_the_next_guard_goes_on_from_
     ];
     keeper.beat(DECEMBER_9 + 30.0, all);
     let kept = load(&state);
-    let all = read_once(least(&[
+    let all = least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB)]),
         (DATA, OTHER, &[("2026-12-09", 5 * GIB)]),
-    ]));
+    ]);
     assert_eq!(kept, all, "each place, its disk and its day");
     let mode = |state: &Path| fs::metadata(state.join(FILE)).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&state), 0o644, "an account that isn't root reads it");
@@ -588,7 +590,7 @@ fn a_file_that_isnt_what_a_guard_keeps_is_set_aside_at_the_first_beat_with_a_dis
         torn,
         "set aside as it was, over what was set aside before"
     );
-    let again = read_once(least(&[(HOME, ONE, &[("2026-12-09", 9)])]));
+    let again = least(&[(HOME, ONE, &[("2026-12-09", 9)])]);
     assert_eq!(load(&state), again, "and the days start again");
     {
         let said = said.lock().unwrap();

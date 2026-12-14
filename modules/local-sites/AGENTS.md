@@ -79,18 +79,54 @@ Every page Joel opens from this machine comes from one server,
 
 What holds it together:
 
-- **A page reads and never acts.** A feed passes only reads (a watch, a
-  list, a get, the daemon's health) and refuses the rest
-  ([`src/gate.rs`][gate]). Records come trimmed to the kinds and fields
-  declared, a field by its name at a record's top and whole, whatever
-  the daemon tells inside it; health comes as the daemon gives it. The
-  server answers only
+- **Every page reads.** A feed passes reads (a watch, a list, a get,
+  the daemon's health) and one ask of the server's own, `act`, and
+  refuses the rest ([`src/gate.rs`][gate]). Records come trimmed to the
+  kinds and fields declared, a field by its name at a record's top and
+  whole, whatever the daemon tells inside it; health comes as the daemon
+  gives it. The server answers only
   its own names on loopback, and opens a feed only to a request naming a
   page of its own as its origin. A browser can't forge that, but any
   process on this machine can. Any page here, documents included, can
   read every feed and send what it reads wherever it can reach. So a feed
-  declares only kinds and fields fit for any page and any process here,
-  and it stays safe because it never acts.
+  declares only kinds and fields fit for any page and any process here.
+- **Only a page on the acting name acts.** Beside `sites.localhost` the
+  server answers one acting name, `live.localhost`, on the same port.
+  There it serves only what Nix built, each mount and what the sites
+  share, and each feed: any other path, a document's or the home's, is
+  sent to the same path on `sites.localhost`, so the way home still
+  leads home, and a mount's `homes.json` kept in the documents is sent
+  there too. So a page there shares its origin with nothing a session
+  wrote. Every answer on that name says
+  `Content-Security-Policy: frame-ancestors 'none'`, so no page elsewhere
+  can lay one under a press. A page asks
+  `{"id", "ask": "act", "act", "address"}`, and `"text"` for a talk, on
+  its feed's own connection, and the gate passes it only where each of
+  these holds, refusing by the first that doesn't, in its own words: the
+  feed's handshake said the acting name's origin, which is
+  `http://live.localhost:8484` ("only a page at" that "may act"; a page
+  on a plain name still reads); the feed names the act among its `acts`,
+  each one of `pause`, `resume`, `wake`, `park`, `stop`, `close` and
+  `talk` ("this feed takes no act" where it names none); the address has
+  an address's shape; and a talk has words, 64 KiB at most. The server
+  writes the steer itself,
+  from Joel, as the launcher's daemon writes one
+  ([`src/act.rs`][act]): the act and who asks, a park's time by its own
+  clock, a talk's words under an id it mints, `talk-<milliseconds>`.
+  Nothing else a page says reaches the node. It answers
+  `{"id", "acted": {"act", "address", "machine"}}`, with that id as
+  `talk` for a talk, or an error: `node-refused` with the node's why;
+  `unsteered`, "never sent", where nothing left; `unanswered`, "sent, no
+  answer, so it may have gone", where the node took the steer and gave
+  no answer. The node has five seconds from the ask for both. While an
+  act for a session waits, a second for it is refused, "already asked",
+  and an act counts among the sixteen asks a daemon may keep waiting. No
+  feed core declares names an act yet, so every act is refused.
+- **What the acting name doesn't stop.** A browser can't say another
+  page's origin, so no document and no page elsewhere acts through
+  Joel's browser. Any process on this machine that reaches the port can
+  say any origin, so an act is as open as the port is, to whatever runs
+  here and can connect to loopback.
 - **The build writes the strip**, straight after a page's skip link, and
   refuses a page that carries its own, reads no theme from the shared
   copy, names a `kit/` of its own, or has other than one skip link
@@ -244,6 +280,7 @@ its feeds at `/feed/` on the host it's served from, and draws what answers
 there, where its ways out lead among it, so a folder belongs only on a
 host whose feed the reader trusts. Deploying it stays outside core.
 
+[act]: ./src/act.rs
 [baresheet]: ../theme/web/bare-sheet.sh
 [checks]: ./checks.nix
 [clock]: ./src/clock.rs

@@ -21,6 +21,7 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ sprout --tolerate _ -- _` | `the_call_a_refusal_of_too_many_taints_names_sprouts_a_lane_that_tolerates_its_key` | Said by the command, and by a node at either socket, to a sprout that names more taints than one may, or a longer one; the case runs it as a worker's session told a worker socket. |
 | `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | Said by a worker machine's mark, and by that machine to an asker at its own socket, for the machine that made it. |
 | `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | As the row above. |
+| `--realm _ swarm resume _` | `a_pause_of_a_session_paused_already_names_the_call_that_resumes_it_and_it_does` | Said to whoever pauses a session paused already, with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too. |
 | `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `starts` and `forge push` so refused. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
@@ -33,6 +34,7 @@ row of a call no source names, a case no test declares, and a count of
 | `holds _ end` | `a_sessions_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside` | Run from a cell's session; said to the person's login too. |
 | `holds self end` | `a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none` | Said to a cell told a worker socket; from one told none, `a_hold_told_no_worker_socket_ends_itself_by_its_node_as_the_hold_it_was_named` runs it. |
 | `hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by the command; run as a worker machine's session told a worker socket, which a stand-in answers. |
+| `hyphae show _ --open` | `the_call_a_session_refused_a_quest_is_told_reads_its_open_view_as_lettered` | Said by the machine a worker machine hangs from, to a session there it reads no quest as it would at home; run as that session told a worker socket, which a stand-in answers. |
 | `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |

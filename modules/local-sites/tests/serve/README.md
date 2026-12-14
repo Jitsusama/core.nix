@@ -11,8 +11,17 @@ each as a module.
   connection and says nothing until the case lets it go. It notes what it
   did with each watch and when, so a case that fails where a daemon had a
   time to keep says whether the stand-in kept it, or the machine was too
-  slow for the case to judge by. Beside it is a socket that listens and
-  takes no connection, its backlog full, until a case opens it.
+  slow for the case to judge by. It answers a steer as the node does, or,
+  by the address it is for, hangs up on it, holds it or refuses it.
+  Beside it is a socket that listens and takes no connection, its backlog
+  full, until a case opens it.
+- `acting.rs`: the acting name, which serves only what Nix built and each
+  feed, sends every other path to the first plain name and forbids the
+  framing of every answer, where a plain name serves as it did.
+- `acts.rs`: an act asked of a feed, refused to a page on a plain name and
+  on a feed naming none, each of the seven sent as the steer the server
+  writes, a second for a session refused while the first waits, one never
+  sent told from one sent and unanswered, and the node's refusal told.
 - `waits.rs`: a try kept waiting, by a socket that takes no connection or
   a daemon that never answers, and what a page is told meanwhile.
 - `relapses.rs`: a daemon that answers and then fails, try after try,

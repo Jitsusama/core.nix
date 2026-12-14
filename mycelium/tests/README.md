@@ -57,7 +57,8 @@ reader.
   64 with nothing written
 - `called/`: the call a refusal names in backticks, run by a shell as
   it is written with what the refused ask was given of its
-  environment, that `names_refused.rs` and `through.rs` share
+  environment, that `names_refused.rs`, `paused_named.rs` and
+  `through.rs` share
 - `carried_back.rs`: `mycelium carry QUEST --to` the machine it is
   typed on, against a stand-in node: with no `--why` asking that node
   a launcher's hello and its one-act carry and running no step,
@@ -254,6 +255,12 @@ reader.
   node's socket named in a folder a shell must be handed quoted:
   each says what it says whole, and the call or the word it names is
   run against the same stand-in and answers
+- `paused_named.rs`: `mycelium swarm pause` asked of a session paused
+  already, against a stand-in node that keeps each steer it is asked,
+  by the realm's own socket and by a node's socket named in a folder
+  a shell must be handed quoted: it says what it says whole and
+  steers nothing, and the call it names is run against the same
+  stand-in, which is asked the one resume of that session
 - `networks.rs` and `cells.rs`: the node's network and cell records each
   built for ten thousand cells within 32 MB, each cell holding two
   trees and woven in a network of ties, short of the 30 MB target by
@@ -373,8 +380,9 @@ reader.
 - `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
   asked by a session with no node socket, as on a room, of the worker
   socket its node named to it, each as a node's own socket is asked
-  it; and a hold refused them told why in its node's words, a list
-  refused at its hello among them
+  it; a hold refused them told why in its node's words, a list
+  refused at its hello among them; and the call a session refused a
+  quest is told reads its open view, run as it is lettered
 - `from_before.rs`: each command that asks a worker socket run where
   that socket's node was started before the ask, a worker machine's
   process with no node's socket in its reach: what a cell senses, a
@@ -383,7 +391,10 @@ reader.
   a session starts none, and then the node's own reason, and what a
   receptor's reader asks there left out; and the cells of its own machine
   drawn where the node is from before it read the realm, the line
-  that says whose they are saying who to tell and no reason
+  that says whose they are saying who to tell and no reason; and a
+  run asked of a worker socket named by `--socket` as a node's own
+  takes one, which is no node from before, told whole what the
+  socket is and the one run it takes
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a

@@ -99,7 +99,7 @@ use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::forage;
-use crate::link::starts::QUEST_ANSWERED_WITHIN;
+use crate::link::starts::{AskedFor, QUEST_ANSWERED_WITHIN, Reader};
 use crate::share::ledger;
 use crate::store::Store;
 use crate::wire::{Document, Hypha, OPEN, View};
@@ -222,6 +222,21 @@ fn session_in(held: &str) -> String {
     format!("the worker's session in {held}")
 }
 
+/// Where the session in the hold `held` runs, as this node says it to
+/// the machine it hangs from with a quest's ask: the hold, and the
+/// one session this node lists there, where it lists one and no more.
+/// The hold is this node's own reading, and no word the session
+/// says; the id is the listed session's own word, in a hold this
+/// node proved.
+fn reader_in<S: Store>(shared: &Shared<S>, held: &str) -> Reader {
+    let listed = super::sprout::listed_in(shared, held);
+    Reader {
+        held: Some(held.to_owned()),
+        below: None,
+        session: listed.ok().map(|listed| listed.id),
+    }
+}
+
 impl Asking {
     /// The view asked for and what it is asked of, where one is: a
     /// quest, a cell or a machine named with a view's word whole
@@ -268,8 +283,12 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
         let document = document.as_deref();
         match hung_for(shared, quest).await? {
             Some(Hung::From(lender)) => {
-                let by = session_in(&held);
-                return elsewhere(shared, (&lender, &by), quest, document).await;
+                let (by, reader) = (session_in(&held), reader_in(shared, &held));
+                let by = AskedFor {
+                    by: &by,
+                    reader: Some(&reader),
+                };
+                return elsewhere(shared, (&lender, by), quest, document).await;
             }
             Some(Hung::FromNone) => {
                 // Where none of them was asked, this node answers as
@@ -322,7 +341,7 @@ async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
         .clone()
         .filter(|_| ledger::is_quest(quest))
     {
-        return elsewhere(shared, (&lender, by), quest, Some(OPEN)).await;
+        return elsewhere(shared, (&lender, by.into()), quest, Some(OPEN)).await;
     }
     looked(&shared.hyphae).await?;
     if matches!(shared.hyphae.holding(quest), Holding::LeftOut) {
@@ -433,7 +452,7 @@ fn names_a_document(name: &str) -> bool {
 /// looked at: that names none, and nothing then says none was meant.
 async fn elsewhere<S: Store>(
     shared: &Shared<S>,
-    (lender, by): (&str, &str),
+    (lender, by): (&str, AskedFor<'_>),
     quest: &str,
     document: Option<&str>,
 ) -> Reply {
@@ -446,7 +465,7 @@ async fn elsewhere<S: Store>(
             "this node is asking {lender} for as many quests as it asks at once; ask again"
         ));
     };
-    let by = by.to_owned();
+    let (by, reader) = (by.by.to_owned(), by.reader);
     let unheld = |why: &str| {
         // Whether any machine beside was asked too, by what [`far`]
         // and [`unnamed`]'s count say only then.
@@ -471,6 +490,11 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
+    // Where the session runs is said to the lender alone, which
+    // judges it by its own book of starts: no machine beside this
+    // one, and none that keeps copies, has a book that started it.
+    let held = AskedFor { by: &by, reader };
+    let whole = (quest, document, held);
     // A view is asked of the lender, and of no machine beside it but
     // the one a line here says keeps copies of the quests shared
     // with it, where the lender is asked nothing or says nothing:
@@ -503,14 +527,14 @@ async fn elsewhere<S: Store>(
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
         let worker = async { !unlooked && is_a_worker_machine(shared).await };
-        hung_then_beside(&shared.asks, lender, asked, worker)
+        hung_then_beside(&shared.asks, lender, whole, worker)
             .await
             .map_err(|(why, none)| {
                 none.told(&shared.hyphae, &by);
                 format!("{why}{}", none.said())
             })
     } else {
-        far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER).await
+        far(&shared.asks, (lender, &beside), whole, BESIDE_AFTER).await
     };
     let read = read.map_err(|why| unheld(&why))?;
     // Nothing else answered for a view's word is one: no view comes to

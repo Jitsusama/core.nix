@@ -87,9 +87,15 @@ that follows another's records uses daemon-serve's `watch` module, and a
 program asking one uses [daemon-client][daemon-client]. The sites' server
 ([local-sites][local-sites]) is a client too: it bridges a page's feed to
 a daemon's socket, holding one watch for each kind pages are reading until
-none is, and passes on only reads, records trimmed to the kinds and fields
-its feed declares and the daemon's health as it gives it, so a page reads a
-daemon and never acts on it.
+none is, and passes on reads, records trimmed to the kinds and fields its
+feed declares and the daemon's health as it gives it. It asks one thing
+more, and only for a page it served under its acting name, where it serves
+no document a session wrote: a `steer` of the node, which it writes itself,
+from Joel, out of an act the feed names, the session's address and a talk's
+words, so a page says nothing else of it. That keeps a document, and a page
+elsewhere, from acting through Joel's browser; a process on the machine that
+reaches the server's port can say any origin, so an act is as open as that
+port is.
 
 A daemon that reads only what's asked for, as Programs makes a preview
 once it's got, hands daemon-serve a `fresh` that reads what each get, list

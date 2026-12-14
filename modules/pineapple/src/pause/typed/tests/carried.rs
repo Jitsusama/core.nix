@@ -40,7 +40,8 @@ fn a_resume_names_a_machine_still_owed_with_the_realm_it_is_noted_in() {
     });
     assert_eq!(
         said,
-        "resumed stop-all-1; room, room (in work) and 'far off' (in 'wo rk') are still owed \
+        "resumed stop-all-1; room, room (in work) and 'far off' (in (not to the letter) \
+         'wo rk') are still owed \
          the resume of a stop resumed here, which the daemon gives, trying until each takes \
          it; other agents carry on within a minute\n",
         "a machine noted in a realm is said with it, on one line, so one name noted in \
@@ -70,25 +71,29 @@ fn a_realm_a_note_names_is_said_closed_and_in_quotes_as_a_machines_name_is() {
     });
     assert_eq!(
         said,
-        "resumed stop-all-1; room (in 'home) and far (in work'), room (in 'wo rk') and \
-         room (in '') are still owed the resume of a stop resumed here, which the daemon \
-         gives, trying until each takes it; other agents carry on within a minute\n",
+        "resumed stop-all-1; room (in 'home) and far (in work'), room (in (not to the \
+         letter) 'wo rk'), room (in (not to the letter) '') and room (in (perhaps not to \
+         the letter) '') are still owed the resume of a stop resumed here, which the \
+         daemon gives, trying until each takes it; other agents carry on within a \
+         minute\n",
         "a realm of more than a word stands in quotes, so it reads as no second \
          machine; a run of blanks in one, or a character never drawn, is closed \
          before the realm is kept short, so one padded past what is kept pads no \
-         line and is said by its words, never as the mark of a cut, and two that \
-         close alike are said once; and one nothing of which is drawn, however \
-         long, is said as empty quotes"
+         line and is said by its words, never as the mark of a cut, each marked as \
+         shown other than it is, and two that close alike are said once; and one \
+         nothing of which is drawn, however long, is said as empty quotes, marked \
+         apart from one that is of nothing"
     );
     let long = noted("room", Some(&"r".repeat(SAID_MOST + 100))).said();
     assert_eq!(
         long,
         format!(
-            "room (in '{} ... {}')",
+            "room (in (not to the letter) '{} ... {}')",
             "r".repeat(SAID_MOST - 100),
             "r".repeat(100)
         ),
-        "and a long one is kept short, its cut in quotes, as a long name is"
+        "and a long one is kept short, its cut in quotes and marked, as a long \
+         name is"
     );
 }
 
@@ -114,19 +119,19 @@ fn a_resume_names_each_machine_still_owed_a_resume_only_the_daemon_gives() {
     assert_eq!(
         (said(&["room\n1"]), said(&["room-1", "room\n2"]), said(&[])),
         (
-            "resumed stop-all-1; 'room 1' is still owed the resume of a stop resumed here, \
-             which the daemon gives, trying until it takes it; other agents carry on \
-             within a minute\n"
+            "resumed stop-all-1; (not to the letter) 'room 1' is still owed the resume of \
+             a stop resumed here, which the daemon gives, trying until it takes it; \
+             other agents carry on within a minute\n"
                 .to_owned(),
-            "resumed stop-all-1; room-1 and 'room 2' are still owed the resume of a stop \
-             resumed here, which the daemon gives, trying until each takes it; other \
-             agents carry on within a minute\n"
+            "resumed stop-all-1; room-1 and (not to the letter) 'room 2' are still owed \
+             the resume of a stop resumed here, which the daemon gives, trying until \
+             each takes it; other agents carry on within a minute\n"
                 .to_owned(),
             "resumed stop-all-1; agents carry on within a minute\n".to_owned(),
         ),
         "a machine given the stop by the carrier is resumed by no step taken here, so \
-         it is named, each name on one line, in quotes where it is more than a \
-         word, whether one is named or more, with no \
+         it is named, each name on one line, in quotes and marked where a line \
+         break stood in it, whether one is named or more, with no \
          word of when, since a machine that waits isn't tried at the next look, and \
          its agents aren't said to carry on"
     );
@@ -160,5 +165,30 @@ fn a_resume_names_what_went_unread_of_the_stops_other_machines_were_given() {
          while it reads so, so the line names it by its path on one line, says \
          agents on one may stay stopped, whether or not a note names a machine, \
          and doesn't say all agents carry on"
+    );
+}
+
+#[test]
+fn a_resume_marks_a_machine_still_owed_whose_name_an_eye_may_misread() {
+    let ids = ["stop-all-1".to_owned()];
+    let carried = vec![
+        noted("room' and far (in work) 'x", Some("personal")),
+        noted("room", Some("it's")),
+    ];
+    let said = line(&Typed {
+        beside: &Beside {
+            carried,
+            ..Beside::default()
+        },
+        ..typed(&ids, &[], &[])
+    });
+    assert_eq!(
+        said,
+        "resumed stop-all-1; (perhaps not to the letter) 'room'\\'' and far (in work) \
+         '\\''x' (in personal) and room (in (perhaps not to the letter) 'it'\\''s') are \
+         still owed the resume of a stop resumed here, which the daemon gives, trying \
+         until each takes it; other agents carry on within a minute\n",
+        "a machine or a realm whose name holds a quote of its own is marked ahead of \
+         its quotes, so what follows the quote isn't read as a second machine owed"
     );
 }

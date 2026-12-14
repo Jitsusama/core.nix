@@ -227,17 +227,42 @@ async fn linked_to_a_kestrel_the_case_answers(dir: &Path) -> (PathBuf, Running, 
     (near_socket, near, kestrels)
 }
 
-// A record ends with the bytes that went on from its node, and a
-// piece goes on to a link only against the far end's word that it
-// takes one. Kestrel's node here is a socket the case holds, which
-// reads the run's ask and answers nothing, so kestrel's end of the
-// link never says that word: the piece its asker gave waits at
-// skiff's node, and the record its asker's hang-up ends counts none
-// of it.
-#[tokio::test]
-async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_with() {
+/// What kestrel's end of the link says to the node the case stands
+/// in for at `kestrels`, once it asked that node a fed run: the lines
+/// after its ask and, by the socket under them, where the case
+/// answers. Held open and unanswered, they keep that run standing.
+async fn asked_a_fed_run(
+    kestrels: &UnixListener,
+) -> tokio::io::Lines<BufReader<tokio::net::UnixStream>> {
     use tokio::io::AsyncBufReadExt as _;
 
+    let asked = tokio::time::timeout(PATIENCE, kestrels.accept()).await;
+    let (asked, _) = asked
+        .expect("kestrel's end reaches its node in time")
+        .expect("it connects");
+    let mut lines = BufReader::new(asked).lines();
+    let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
+    let line = line
+        .expect("kestrel's end asks in time")
+        .expect("a line is read")
+        .unwrap_or_default();
+    let run: Value = serde_json::from_str(&line).expect("an ask in JSON");
+    assert!(
+        run["Run"]["fed"].is_object(),
+        "kestrel's node is asked the fed run: {run}"
+    );
+    lines
+}
+
+// A record ends with the bytes that went on from its node, and a
+// piece goes on to a link this node dialled only against the far
+// end's word that it takes one. Kestrel's node here is a socket the
+// case holds, which reads the run's ask and answers nothing, so
+// kestrel's end of the link never says that word: the piece its
+// asker gave waits at skiff's node, and the record its asker's
+// hang-up ends counts none of it.
+#[tokio::test]
+async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_with() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (near_socket, near, kestrels) = linked_to_a_kestrel_the_case_answers(dir.path()).await;
     let ask = json!({"Run": fed_run_of("kestrel", "cat", 10)});
@@ -250,21 +275,7 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
     let holds = async {
-        let asked = tokio::time::timeout(PATIENCE, kestrels.accept()).await;
-        let (asked, _) = asked
-            .expect("kestrel's end reaches its node in time")
-            .expect("it connects");
-        let mut lines = BufReader::new(asked).lines();
-        let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
-        let line = line
-            .expect("kestrel's end asks in time")
-            .expect("a line is read")
-            .unwrap_or_default();
-        let run: Value = serde_json::from_str(&line).expect("an ask in JSON");
-        assert!(
-            run["Run"]["fed"].is_object(),
-            "kestrel's node is asked the fed run: {run}"
-        );
+        let lines = asked_a_fed_run(&kestrels).await;
         handed.send(()).expect("the asker waits on this");
         // Held open and unanswered until the case ends.
         lines
@@ -289,6 +300,77 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
         json!(0),
         "a piece that waited on the far end's word went on to no link: {}",
         lines[1]
+    );
+    let (stop_near, near) = near;
+    drop(stop_near);
+    let stopped = tokio::time::timeout(PATIENCE, near).await;
+    assert!(
+        matches!(stopped, Ok(Ok(Ok(())))),
+        "skiff's node stops cleanly: {stopped:?}"
+    );
+}
+
+// A record's count is of the bytes that went on from its node, and
+// a piece goes on to a link this node dialled the moment the far end
+// said it takes one: it is counted then, whatever becomes of it past
+// the link. Kestrel's node here is the case's own, which answers the
+// run as running, so kestrel's end of the link says that word, and
+// reads the piece that end hands it and nothing after. No command
+// reads a byte, and the record its asker's hang-up ends counts four.
+#[tokio::test]
+async fn a_piece_the_far_end_said_it_takes_is_counted_though_no_command_reads_it() {
+    use tokio::io::AsyncWriteExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (near_socket, near, kestrels) = linked_to_a_kestrel_the_case_answers(dir.path()).await;
+    let ask = json!({"Run": fed_run_of("kestrel", "cat", 10)});
+    let (handed, hands) = std::sync::mpsc::channel::<()>();
+    let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
+        asker.feeds(b"four");
+        // Only once kestrel's node was handed the piece, so it had
+        // gone on from skiff's node to the link.
+        (hands.recv_timeout(PATIENCE)).expect("kestrel's node is handed the piece");
+        (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
+    });
+    let holds = async {
+        let mut lines = asked_a_fed_run(&kestrels).await;
+        let running = json!({"Ok": {"Running": {"machine": "kestrel"}}});
+        let answers = lines.get_mut().get_mut();
+        let answered = answers.write_all(format!("{running}\n").as_bytes()).await;
+        assert!(
+            answered.is_ok(),
+            "wanted the run answered as running: {answered:?}"
+        );
+        let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
+        let line = line
+            .expect("kestrel's end hands a piece on in time")
+            .expect("a line is read")
+            .unwrap_or_default();
+        let piece: Value = serde_json::from_str(&line).expect("a piece in JSON");
+        assert_eq!(
+            piece,
+            json!({"Piece": STANDARD.encode(b"four")}),
+            "wanted the piece its asker gave handed to kestrel's node"
+        );
+        handed.send(()).expect("the asker waits on this");
+        // Held open, with no piece more read, until the case ends.
+        lines
+    };
+    let (said, _unread) = tokio::join!(said, holds);
+    assert_eq!(said, Vec::<Value>::new(), "it is told nothing more");
+    let (_, lines) = kept(&near_socket, 2).await;
+    let [_, ended] = lines.as_slice() else {
+        panic!("wanted two lines of the one run, its start and its end: {lines:?}")
+    };
+    assert_eq!(
+        ended["ended"],
+        json!({"Stopped": "its asker let go"}),
+        "skiff keeps the run as stopped: {ended}"
+    );
+    assert_eq!(
+        ended["input"],
+        json!(4),
+        "wanted the piece that went on to the link counted, no command having read it: {ended}"
     );
     let (stop_near, near) = near;
     drop(stop_near);

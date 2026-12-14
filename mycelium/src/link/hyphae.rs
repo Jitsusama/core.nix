@@ -15,8 +15,10 @@
 //! is, so a worker that once wrote one could name any quest above it.
 //! A quest that keeps its documents home is reached only where it was
 //! itself given, since its record names them, and nothing is reached
-//! through it. Any quest of the realm is a wider reach still, a rule
-//! to loosen by its own ruling and not where this one ends. Where
+//! through it. A session this machine's own book of starts started,
+//! and not strict, reaches more: any quest held here that doesn't
+//! keep its documents home, as the same session would here
+//! ([`reach`]). Where
 //! this machine can't read a quest's ledger, a README on the way up,
 //! or whether a worker began a quest on it, the quest is reached by
 //! nothing, the end is told what it is told of any quest it doesn't
@@ -63,6 +65,8 @@ use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::Instant;
 
+use self::reach::Reach;
+use self::reader::Reader;
 use crate::client::Client;
 use crate::forage;
 use crate::node::document::kept_home;
@@ -104,9 +108,9 @@ const NODE_WITHIN: Duration = Duration::from_secs(25);
 const SAID_A_MINUTE: usize = 30;
 
 /// How many lines a minute a link's log says of the asks refused
-/// before its node heard them, which cost their asker nothing: a
-/// count of their own, so none of them takes a line from an ask that
-/// was answered.
+/// before its node heard of their quest, which cost their asker
+/// nothing: a count of their own, so none of them takes a line from
+/// an ask that was answered.
 const REFUSED_A_MINUTE: usize = 10;
 
 /// How many lines a minute a link's log says of the marks this
@@ -119,6 +123,12 @@ const UNREAD_A_MINUTE: usize = 10;
 /// ledger that can't be parsed is quoted in the error that says so,
 /// at whatever length the ledger wrote.
 const WHY_SAID: usize = 200;
+
+/// `why` as the log says it: on one line, [`WHY_SAID`] letters at
+/// the most.
+fn one_lined(why: &str) -> String {
+    forage::one_line(why).chars().take(WHY_SAID).collect()
+}
 
 /// How long a line said is remembered, so the same ask is said once.
 const SAID_AGAIN: Duration = Duration::from_secs(60);
@@ -138,6 +148,7 @@ pub(super) struct Asked {
 
 /// The two ends of the link an ask crossed: this machine and the one
 /// that asked.
+#[derive(Clone)]
 pub(super) struct Between {
     /// This machine.
     pub(super) here: String,
@@ -202,6 +213,23 @@ impl Answering {
         self.answer_by(Reach::Given, hands, between, asked, reply);
     }
 
+    /// Answers `asked` as [`Self::answer`] does, for a session the
+    /// other end's node says runs where `reader` says: for a quest
+    /// that end reaches, and else for any this machine would read to
+    /// the same session here ([`Reach::Held`]); or, where this end
+    /// takes no such word of the other and `reader` is why, for a
+    /// quest that end reaches alone ([`Reach::Untaken`]).
+    pub(super) fn answer_held(
+        &self,
+        hands: Result<(PathBuf, Places), String>,
+        between: Between,
+        (asked, reader): (Asked, Result<Reader, String>),
+        reply: impl FnOnce(Reply) + Send + 'static,
+    ) {
+        let reach = reader.map_or_else(Reach::Untaken, Reach::Held);
+        self.answer_by(reach, hands, between, asked, reply);
+    }
+
     /// Answers `asked` as [`Self::answer`] does, for an end that is a
     /// machine beside this one, neither its worker nor made by it:
     /// for a quest it reaches by what the machine that made this one
@@ -262,7 +290,8 @@ impl Answering {
         let telling = self.clone();
         tokio::spawn(async move {
             let (quest, document) = (asked.quest.clone(), asked.document.clone());
-            let end = between.other.clone();
+            let (end, ends) = (between.other.clone(), between.clone());
+            let judged = reach.clone();
             // Its node is told who asked, for its own log: the kernel
             // names this end to it, never the machine it answers for.
             let asked_by = Some(AskedBy {
@@ -272,7 +301,7 @@ impl Answering {
             // A view is the node's own bounded words of a quest, said
             // to any end that may ask here at all.
             let mut read = tokio::task::spawn_blocking(move || {
-                if !viewed && let Err(unreached) = reach.judge(&places, &end, &quest) {
+                if !viewed && let Err(unreached) = judged.judge(&node, &places, &ends, &quest)? {
                     return Ok(Err(unreached));
                 }
                 let ask = Request::Hypha {
@@ -286,7 +315,7 @@ impl Answering {
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
-                    let answered = answered(read, &between, reach, view);
+                    let answered = answered(read, &between, (&reach, &asked.quest), view);
                     if answered.0.is_ok() {
                         // Its line is the link's to write, and its turn is
                         // held until that is done.
@@ -328,7 +357,7 @@ impl Answering {
     /// Says `line` on the log, of an ask that went as `went`, unless
     /// it said the same within the last minute, or has said its most
     /// within it: [`SAID_A_MINUTE`] of the asks the node heard or was
-    /// meant to, [`REFUSED_A_MINUTE`] of those refused before it, and
+    /// meant to, [`REFUSED_A_MINUTE`] of those refused ahead of that, and
     /// [`UNREAD_A_MINUTE`] of the marks this machine couldn't read. A
     /// mark unread is this machine's fault and no asker's word, so it
     /// is said once a minute whoever asks and for whichever quest.
@@ -338,7 +367,9 @@ impl Answering {
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         let (lately, most, mark) = match went {
             Went::Unread(why) => (&mut told.unread, UNREAD_A_MINUTE, Some(why)),
-            Went::Refused | Went::Unreached => (&mut told.refused, REFUSED_A_MINUTE, None),
+            Went::Refused | Went::Unreached | Went::NotAsHere(_) => {
+                (&mut told.refused, REFUSED_A_MINUTE, None)
+            }
             Went::Answered | Went::Kept | Went::Long | Went::Gone(_) | Went::Late => {
                 (&mut told.heard, SAID_A_MINUTE, None)
             }
@@ -366,7 +397,7 @@ impl Answering {
 }
 
 /// What a link's log said of the quests asked over it lately: of the
-/// asks its node heard, of those refused before it, and of the marks
+/// asks its node heard, of those refused ahead of that, and of the marks
 /// this machine couldn't read.
 #[derive(Default)]
 struct Told {
@@ -407,6 +438,9 @@ enum Went {
     Refused,
     /// The other end doesn't reach the quest.
     Unreached,
+    /// The other end doesn't reach the quest, and the session that
+    /// asked there isn't read as one here, and why.
+    NotAsHere(String),
     /// This machine can't say whether the other end reaches the
     /// quest, and why, as the log says it: a ledger, a README or a
     /// record of its own it couldn't read, or a worker's mark of a
@@ -447,6 +481,9 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let went = match went {
         Went::Refused => "and was refused".to_owned(),
         Went::Unreached => "which it doesn't reach, and was refused".to_owned(),
+        Went::NotAsHere(why) => format!(
+            "which it doesn't reach and its session doesn't read as here ({why}), and was refused"
+        ),
         Went::Unread(why) => format!("which it can't say it reaches ({why}), and was refused"),
         Went::Answered => "which its node answered".to_owned(),
         Went::Kept => "which its node refused".to_owned(),
@@ -464,10 +501,10 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
 fn answered(
     read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
-    reach: Reach,
+    (reach, quest): (&Reach, &str),
     view: Option<View>,
 ) -> (Reply, Went) {
-    let Between { here, other } = between;
+    let here = &between.here;
     match read {
         // What the node answered crosses only as a link lets it.
         Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match crossing(here, response, view) {
@@ -483,14 +520,7 @@ fn answered(
             Went::Gone("what it said is no answer to a quest's ask".to_owned()),
         ),
         Ok(Ok(Ok(Err(why)))) => (Err(why), Went::Kept),
-        // The end is told the same of a quest it doesn't reach and of
-        // one this machine can't say it reaches, so the refusal tells
-        // nothing of what is held here; the log says which it was.
-        Ok(Ok(Err(Unreached::ByMarks))) => (Err(reach.refusal(here, other)), Went::Unreached),
-        Ok(Ok(Err(Unreached::Unread(why)))) => {
-            let why = forage::one_line(&why).chars().take(WHY_SAID).collect();
-            (Err(reach.refusal(here, other)), Went::Unread(why))
-        }
+        Ok(Ok(Err(unreached))) => reach.refused(unreached, between, quest),
         Ok(Err(error)) => (
             Err(format!(
                 "{here}'s node gave no answer for the quest; ask again"
@@ -514,41 +544,6 @@ fn unreached(here: &str, other: &str) -> String {
          under such a quest, and this is neither. Nothing above a quest is answered yet. Ask \
          for a share of it"
     )
-}
-
-/// By which of this machine's records an end reaches a quest.
-#[derive(Clone, Copy)]
-enum Reach {
-    /// By what this machine gave it ([`reaches`]): its worker, or a
-    /// machine it made.
-    Given,
-    /// By what the machine that made this one said the other was
-    /// given or reaches ([`reaches_beside`]): a machine beside it.
-    Beside,
-}
-
-impl Reach {
-    /// Whether `other` reaches `quest` by it.
-    fn judge(self, places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
-        match self {
-            Self::Given => reaches(places, other, quest),
-            Self::Beside => reaches_beside(places, other, quest),
-        }
-    }
-
-    /// Why `other` is answered nothing of a quest it doesn't reach
-    /// by it, in words that name no quest and are the same whether
-    /// this machine holds the quest or not.
-    fn refusal(self, here: &str, other: &str) -> String {
-        match self {
-            Self::Given => unreached(here, other),
-            Self::Beside => format!(
-                "{here} answers {other}, a machine beside it, for a quest {here} shares \
-                 still that the machine that made {here} said {other} was given too or \
-                 reaches, and this is none. Ask the machine that gave it"
-            ),
-        }
-    }
 }
 
 /// Whether `other`, a machine beside this one, reaches the quest
@@ -628,6 +623,18 @@ pub(super) enum Unreached {
     /// this machine can't say that it reaches the quest: which, and
     /// why.
     Unread(String),
+    /// By this machine's marks it doesn't reach the quest, and no
+    /// word of the hold its asker runs in stood for it: this
+    /// machine's node gave no yes or no of the hold, or the end is
+    /// one whose word of a hold isn't taken ([`Reach`]). Which, and
+    /// why, for the log.
+    NoWord(String),
+    /// By this machine's marks it doesn't reach the quest, and its
+    /// node's book of starts reads the session that asked as none of
+    /// its own, or as one it reads no quest to: which, in the node's
+    /// words ([`Reach::Held`]), and the mark this machine couldn't
+    /// read on the way, where there is one, for the log.
+    NotAsHere(String, Option<String>),
 }
 
 /// Whether the end `other` reaches the quest `quest`, by this machine's
@@ -770,6 +777,8 @@ mod counted;
 mod crosses;
 mod judged;
 mod marks;
+mod reach;
+pub(super) mod reader;
 mod reads;
 #[cfg(test)]
 mod tests;

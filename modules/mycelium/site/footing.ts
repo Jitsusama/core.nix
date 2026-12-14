@@ -41,6 +41,9 @@ function markup(foot: Foot): string {
   if (foot.unbalanced) {
     parts.push(part('<a class="trouble" href="#balance">unbalanced</a>', true));
   }
+  if (foot.network !== "") {
+    parts.push(part(escaped(foot.network), true));
+  }
   if (foot.note !== "") {
     parts.push(part(escaped(foot.note), true));
   }

@@ -171,7 +171,9 @@ impl Said {
     /// The addresses of the sessions on other machines that `heard`, an
     /// answer of the sessions' watch already taken, says anew or again
     /// as a change: the node hears a session elsewhere only over the
-    /// link to its machine, so that machine is reached. Records said
+    /// link to its machine, so that machine is reached, but for one it
+    /// says is out of reach or has ended, which is the change that says
+    /// so and reaches nobody. Records said
     /// whole are what the node holds, heard lately or not, and say
     /// nothing of it.
     pub fn spoke(&self, heard: &Heard) -> Vec<String> {
@@ -181,7 +183,11 @@ impl Said {
         let changed = answer.get("changed").and_then(Value::as_array);
         let keys = changed.into_iter().flatten();
         let keys = keys.filter_map(|one| one.get("key")?.as_str());
-        let far = |session: &&Value| session.get("here") == Some(&Value::Bool(false));
+        let far = |session: &&Value| {
+            session.get("here") == Some(&Value::Bool(false))
+                && text_at(session, "/state") != "unreachable"
+                && !ended(session)
+        };
         let sessions = keys.filter_map(|key| self.sessions.get(key)).filter(far);
         let addresses = sessions.map(|session| text_at(session, "/address"));
         let addresses = addresses.filter(|address| shaped(address));

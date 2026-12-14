@@ -25,6 +25,7 @@ import {
 } from "./scene.ts";
 import { clearings, type Hung, hangOf, leaderOf, roomOf, stacked } from "./view.ts";
 import type { Reached } from "./walk.ts";
+import { RING_LENGTH } from "./web.ts";
 import { clearedAt } from "./zoom.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -335,6 +336,8 @@ class Stage {
     element.dataset["drawn"] = key;
     element.dataset["size"] = size;
     const side = r * 1.7;
+    // The ring of a mark out of reach is cut in two by shares of its length (marks.css).
+    const cut = mark.drawn === "unreached" ? { pathLength: RING_LENGTH } : {};
     const shape =
       mark.drawn === "receptor"
         ? made("rect", {
@@ -345,7 +348,7 @@ class Stage {
             height: side,
             rx: 1.2,
           })
-        : made("circle", { class: `cell ${mark.drawn}`, r });
+        : made("circle", { class: `cell ${mark.drawn}`, r, ...cut });
     const ring = (name: string): SVGElement => made("circle", { class: name, r: out[name] ?? r });
     const parts = [ring("hit"), shape];
     if (asks) {

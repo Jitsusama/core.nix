@@ -80,8 +80,8 @@ pub const LAUNCHER: [&str; 10] = [
 pub const FOOTER: &str = "footer";
 
 /// Whether a session is paused, which a room's node counts a team's
-/// stuck by: of the launcher's fields the one a room beside this one
-/// is told ([`Reads::Beside`]).
+/// paused by: of the launcher's fields the one a worker machine beside
+/// this one is told ([`Reads::Beside`]).
 const PAUSED: &str = "paused";
 
 /// What a session waits on of its own, which a room's node reads to
@@ -392,7 +392,7 @@ pub enum Reads {
     /// Whole as a room beside the one that tells it reads, a sibling
     /// and no worker of that machine's: as [`Self::Whole`], with
     /// whether the session is paused and when its last turn ended
-    /// ([`cut`]), which a room's node counts a team's stuck by and
+    /// ([`cut`]), which its node counts a team's paused by and
     /// dates an idle lane by. A room's hub runs beside the lanes it
     /// started on its siblings, where no home stands between them.
     Beside,

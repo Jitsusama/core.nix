@@ -6,6 +6,8 @@ What `../wire.rs` keeps apart from itself for its length:
   run is between nodes.
 - `agent_machines.rs`: the machines made for agents to share, as a
   socket is asked of them and answers by the word they are to have.
+- `asked.rs`: who asked a start, as the node that counted it says
+  it, and how those words are read.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
   it, and who asked for it over a link.
 - `joined.rs`: what a join says of itself to its machine's node.

@@ -19,6 +19,7 @@ import "MarginCatCarried.js" as Carried
 import "MarginCatChases.js" as Chases
 import "MarginCatFloats.js" as Floats
 import "MarginCatGames.js" as Games
+import "MarginCatLetters.js" as Letters
 import "MarginCatPaths.js" as Paths
 import "MarginCatPlays.js" as Plays
 import "MarginCatPuppy.js" as Puppy
@@ -252,11 +253,13 @@ PanelWindow {
     property int steps: 0
     // A walk, move or play done but not yet told, its kind, while niri
     // still answers for the frames on their way as it sat: the last of
-    // them, how many it began and how many steps it took.
+    // them, how many it began and how many steps it took, and the beats
+    // of the way it was on that its clock went through (Shown.entered).
     property string telling: ""
     property int tellsAt: 0
     property int tellsBegun: 0
     property int tellsStepped: 0
+    property var tellsPassed: []
     // How it was held under the launcher while it went (stilled): the
     // frames its own surface began meanwhile, none of them steps of its
     // walk, left out of the walk's count; where the hold began; and each
@@ -328,10 +331,6 @@ PanelWindow {
     property var moving: null
     property var movingTo: null
     property int turn: 0
-    // The margin's marks, where they're drawn (Paths.marks), which it
-    // hops across one at a time, perched on each.
-    readonly property var marksLit: present === null ? null
-        : Paths.marks(MarginMarks.drawn, present.width, Theme.gap)
     // What it's drawn as: a pose of its walk, turned the way it
     // goes and the way it climbs, leaning into a pointer, or the
     // scope's, sitting, asleep or stretching, or swatting after one;
@@ -521,7 +520,7 @@ PanelWindow {
             // moved past). The visit over, the move catches its walk home
             // or carries it, as it would any walk or seat.
             if (going?.kind === "puppy" && wanted !== sat)
-                visitEnds();
+                visitEnds(false);
             takeMoved(saw, true);
             const restarts = going !== null || !resting.running || wanted !== waitingOn;
             if (restarts) {
@@ -887,8 +886,7 @@ PanelWindow {
             // As far into a window's growth over it as niri says it is.
             grows: MarginCat.behindTold(frameMs, "resize",
                 Tiles.animating(Niri.windows, space?.id, "Resize")),
-            frame: frameMs,
-            marks: marksLit
+            frame: frameMs
         }, setOff));
         goingTo = wanted;
         under = column;
@@ -984,8 +982,7 @@ PanelWindow {
             frame: frameMs,
             now: tiles,
             was: tilesOf(spaceLeft),
-            floats: Floats.of(tiles, 0),
-            marks: marksLit
+            floats: Floats.of(tiles, 0)
         });
     }
 
@@ -1106,6 +1103,8 @@ PanelWindow {
             releasedAt = releasedAt.concat([KeyTimes.now()]);
         }
         tellsStepped = steps;
+        tellsPassed = what === "move" ? Shown.entered(moving, mover.elapsedTime * 1000)
+            : Shown.entered(going, walker.elapsedTime * 1000);
         answering.restart();
     }
     // The walk waiting to be told, told with the frames heard of so
@@ -1119,7 +1118,7 @@ PanelWindow {
         telling = "";
         const told = Shown.walked(shown, costs, unseen,
             { begun: tellsBegun, stepped: tellsStepped, what, resumed: resumedAt,
-                released: releasedAt });
+                released: releasedAt, passed: tellsPassed });
         console.info(told.line);
         if (told.said.frames > 10)
             frameMs = told.said.median;
@@ -1238,10 +1237,11 @@ PanelWindow {
     // With the keys gone to another column, it goes back over the window
     // it sat on, and follow()'s rest sends it on once they rest there, as
     // after any play, never at once to a column the focus passed through.
-    // Dozing off is still his being away, so the visit plays on.
-    function visitEnds(): void {
+    // Dozing off is still his being away, so the visit plays on, but for
+    // the puppy called to its duty (dutyCalls), which ends it `always`.
+    function visitEnds(always: bool): void {
         const home = wanted === sat ? there : seat(tile(sat));
-        const cut = going?.kind === "puppy" && window.scene.lively !== "asleep";
+        const cut = going?.kind === "puppy" && (always || window.scene.lively !== "asleep");
         if (cut && !(wanted !== sat && home !== null && placedAt(home))) {
             walkTo(true, null, home);
             if (going !== null && going.kind !== "puppy" && wanted !== sat) {
@@ -1263,7 +1263,7 @@ PanelWindow {
     function stroll(to: string): void {
         if (to === "") {
             handsBack = false;
-            visitEnds();
+            visitEnds(false);
             if (strolled !== null) {
                 roams = true;
                 strolled = null;
@@ -1293,8 +1293,7 @@ PanelWindow {
             seat: seat(column),
             column,
             across: modelData.width,
-            marks: MarginMarks.drawn,
-            cell: Theme.gap,
+            keeps: ledge.keeps,
             wide: size,
             step: cell,
             cells: window.scene.wandering?.cells ?? 0,
@@ -1351,6 +1350,12 @@ PanelWindow {
     function play(asked: var): void {
         if (asked === null || holding || carry !== null)
             return;
+        // The puppy's visit waits while the puppy is on duty beside her,
+        // since there is one puppy (MarginCatLedge.qml).
+        if (asked.kind === "puppy" && MarginSays.waited) {
+            turnedDown(asked.kind, "on duty");
+            return;
+        }
         const playing = asked.kind === "puppy" ? Puppy.visit(playsFrom(asked.pause))
             : Chases.play(asked.kind, playsFrom(asked.pause));
         if (playing === null) {
@@ -1467,8 +1472,7 @@ PanelWindow {
             column,
             across: modelData.width,
             height: modelData.height,
-            marks: MarginMarks.drawn,
-            gap: Theme.gap,
+            keeps: ledge.keeps,
             cell,
             wide: size,
             tall: size,
@@ -1801,12 +1805,73 @@ PanelWindow {
             column: over,
             // The screen's, since the window's own is 0 until it's shown.
             across: present.width,
-            marks: MarginMarks.drawn,
-            cell: Theme.gap,
+            corner: ledge.corner,
             wide: size,
             tall: size,
             air: air
         });
+    }
+
+    // What lies on the ledge beside it (MarginCatLedge.qml): a letter for
+    // each thing that's for Joel, and the puppy on duty while somebody
+    // waits on his answer to one, where it sits on this screen. It says
+    // the corner the made things stand in, which its seat keeps off
+    // (seat), and what it keeps off as it plays (playsFrom, stroll).
+    MarginCatLedge {
+        id: ledge
+
+        anchors.fill: parent
+        pixel: window.pixel
+        ratio: window.ratio
+        wide: window.size
+        air: window.air
+        across: window.present?.width ?? 0
+        // Her seat on her window, or on the floor of an empty workspace.
+        // Whether it's emptied is read before where she is: as a screen
+        // comes, the first read works it out, which sets her on its floor
+        // (follow()), at once under the launcher's card, and a place read
+        // before that would be worked out again inside its own change, a
+        // binding loop Qt warns of and leaves at the place she was
+        // (vm-screens-keep-the-launcher, 2026-12-14).
+        home: {
+            const emptied = window.emptied;
+            return window.seat(window.seatedOn) ?? Letters.floor(window.place, {
+                emptied,
+                still: window.going === null && window.moving === null,
+                height: window.present?.height ?? 0,
+                tall: window.size
+            });
+        }
+        column: window.seatedOn
+        doing: ({
+            place: window.place,
+            sitting: window.going === null,
+            departing: window.departing,
+            moving: window.moving !== null,
+            held: window.holding,
+            landed: window.landedOn !== null,
+            riding: window.carry !== null
+        })
+        carded: window.stilled
+        visited: window.puppyAt !== null
+        onChanged: window.say()
+        // Its yarn lying where the row comes to lie fades, as it does for
+        // any walk, so nothing it plays with is left on a letter.
+        onKeepsChanged: {
+            if (window.yarnLies && Letters.covers(keeps, window.yarnAt.x, window.size))
+                window.goes(yarnFades);
+        }
+    }
+    // The puppy called to its duty mid-visit ends the visit as a key
+    // does, asleep or not, and the scene moves on: it fades where it
+    // played, and comes up beside her with the letter.
+    readonly property bool dutyCalls: MarginSays.waited
+    onDutyCallsChanged: {
+        if (!dutyCalls || going?.kind !== "puppy")
+            return;
+        visitEnds(true);
+        if (going === null)
+            sits();
     }
 
     Counted { name: `cat ${window.named}` }
@@ -1830,9 +1895,8 @@ PanelWindow {
     implicitHeight: present?.height ?? 0
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    // Under the margin's marks, the launcher and notices, on Overlay, so
-    // a mark's ink lies over its paws as it perches there and it never
-    // hides a mark or a notice (VKCF3Z, 3d799798); and under the windows,
+    // Under the corner's things, the launcher and notices, on Overlay, so
+    // it never hides one (VKCF3Z, 3d799798); and under the windows,
     // but on a floating one's top over them (MarginCat.above). It leaves
     // that seat on a walk to another window or a move between workspaces.
     // Its seat is read as niri has it now, not as it was when it set off:
@@ -2027,6 +2091,9 @@ PanelWindow {
             // How many of its cells are lit, so a check sees it drawn in the
             // theme's cells, not only placed.
             puppyLit: window.puppyDrawn.join("").split("#").length - 1,
+            // What lies beside it: how many letters, where, and the puppy
+            // on duty's pose (Letters.said).
+            ledge: ledge.says(),
             walk: going === null || stepped === null ? null : {
                 t: walkClock(),
                 rested: window.walkRested,

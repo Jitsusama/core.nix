@@ -291,6 +291,49 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_he_put_off_is_its_rows_note_but_where_the_cell_is_stuck_or_out_of_reach() {
+        let noted = |change: &dyn Fn(&mut serde_json::Value), stands: &str| {
+            let mut inputs =
+                contract::inputs_but(|realm| change(&mut realm["session"]["s-lamp01"]));
+            let now = u128::try_from(contract::now_ms()).expect("a moment after 1970");
+            let _ = (inputs.put_off).put("LAMP01 approval 2026-12-14T11:56:00.000Z", "", now);
+            let place = format!("lens/standing/{stands}");
+            let made = contract::made_of(&inputs, &place, &[]);
+            made[&format!("row:{place}:cell:LAMP01")]["row"]["note"][0]["said"].clone()
+        };
+        assert_eq!(
+            noted(
+                &|lamp| {
+                    lamp["presence"]["busy"] = serde_json::json!(true);
+                    lamp["presence"]["state"] = serde_json::json!("busy");
+                },
+                "moving"
+            ),
+            "relight at dusk?",
+            "one moving past the ask he put off still says the ask"
+        );
+        assert_eq!(
+            noted(
+                &|lamp| {
+                    lamp["stuck"] = serde_json::json!({"case": "gone", "why": "its host is gone",
+                        "since": "2026-12-14T11:58:00.000Z"});
+                },
+                "stuck"
+            ),
+            "its host is gone",
+            "one stuck says why, which is what holds it now"
+        );
+        assert_eq!(
+            noted(
+                &|lamp| lamp["standing"] = serde_json::json!("unreachable"),
+                "unreachable"
+            ),
+            "last asked: relight at dusk?",
+            "one out of reach says it as what it last asked"
+        );
+    }
+
+    #[test]
     fn only_a_cell_that_listens_in_reach_is_offered_park() {
         let mut quiet = 0;
         for stands in crate::standing::STANDINGS {
@@ -321,6 +364,26 @@ mod tests {
             }
         }
         assert!(quiet > 0, "the contract's realm holds a cell that listens");
+    }
+
+    #[test]
+    fn a_quiet_cell_with_a_want_put_to_another_is_offered_no_park() {
+        // An action only its owner can take is no ask of his, so the
+        // cell stands quiet; its prompt is open all the same.
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-skif01"]["presence"]["wants"] = serde_json::json!({
+                "kind": "action", "prompt": "sign the chart", "since": "2026-12-14T11:50:00.000Z"});
+        });
+        let quiet = super::lens(crate::standing::Standing::Quiet);
+        let made = contract::made_of(&inputs, &quiet, &[]);
+        let row = &made["row:lens/standing/quiet:cell:SKIF01"]["row"];
+        let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert!(
+            acts.contains(&"verb:agent:pause") && !acts.contains(&"verb:agent:park"),
+            "a want open holds it awake whoever it is put to, so no Park: {acts:?}"
+        );
     }
 
     #[test]

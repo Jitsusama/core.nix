@@ -32,9 +32,6 @@ const onScreen = Ledges.onScreen;
 const floor = Ledges.floor;
 const near = Ledges.near;
 const floored = Ledges.floored;
-// What hopping across the marks costs, in ms, batting and perching and
-// all.
-const CROSSES = 2500;
 // How much each ms of a stop's way costs more for each screen's height it
 // strays off the straight line from where it sets off to its seat.
 const STRAYS = 1.5;
@@ -57,16 +54,6 @@ function fromFloor(stop, cols, at, add) {
     }
 }
 
-// Whether its box at `x` and `y` would lie in the ink of the margin's
-// marks (MarginCatPaths.js's marks()), the middle half of each mark's
-// cell, which are as solid as a window: it crosses them only by hopping
-// from one to the next along the tops (MarginCatPaths.js's perches()).
-function inMarks(x, y, at) {
-    const lit = at.marks;
-    return !!lit && x < lit.to - lit.each / 4 && x + at.wide > lit.from + lit.each / 4
-        && y < (lit.each * 3) / 4 && y + at.tall > lit.each / 4;
-}
-
 // A stop by where it is to a hundredth of a pixel, so one a fraction off
 // a ledge's end is never taken for the end.
 function key(stop) {
@@ -87,15 +74,8 @@ function fromSide(stop, cols, at, add) {
     const across = beside ? ledges(beside.column, at) : [];
     const own = ledges(column, at);
     const inGaps = own.filter(one => one.row > 0);
-    // Its column's top corner under the marks, it climbs only as high as
-    // their ink's bottom, and hops up onto them from there.
-    const lit = at.marks;
-    const topped = column.rows[0].top - at.tall;
-    const marked = !!lit && inMarks(x, topped, at);
-    const highest = marked ? (lit.each * 3) / 4 : topped;
     const heights = column.rows.reduce((all, one) =>
         all.concat([one.top - at.tall, one.bottom - at.tall]), [])
-        .map(y => near(y, topped) ? highest : y)
         .concat(across.map(ledge => ledge.y), inGaps.map(ledge => ledge.y));
     for (const y of heights.filter(one => !near(one, stop.y))) {
         const gap = inGaps.find(one => near(one.y, y));
@@ -119,19 +99,6 @@ function fromSide(stop, cols, at, add) {
     const over = own.find(one => one.row === stop.row);
     if (over && near(stop.y, row.top - at.tall)) {
         add("ledge", stop.c, { x: end, y: over.y, row: stop.row, how: "mantles" }, MANTLES);
-    }
-    const underMarks = marked ? near(stop.y, highest)
-        : !!lit && near(stop.y, topped) && inMarks(end, own[0].y, at);
-    if (stop.row === 0 && underMarks) {
-        // Onto the marks, and off them either way onto its top.
-        for (const dir of [-1, 1]) {
-            const past = dir < 0 ? lit.from - at.wide - lit.each / 2 : lit.to + lit.each / 2;
-            if (past >= Math.max(column.left, 0)
-                && past <= Math.min(column.right, at.across) - at.wide) {
-                add("ledge", stop.c, { x: past, y: own[0].y, row: 0, how: "mantles",
-                    perches: dir }, MANTLES + CROSSES);
-            }
-        }
     }
     // In from beside a gap, level, since from higher or lower it would
     // go through the window above or below the gap.
@@ -161,34 +128,6 @@ function fromLedge(stop, cols, at, add) {
     for (const x of [lowest, highest].filter(one => highest >= lowest && !near(one, stop.x))) {
         add("ledge", stop.c, { x, y: stop.y, row: stop.row, how: "goes" },
             (Math.abs(x - stop.x) / at.cell / WALKS) * 1000);
-    }
-    // Along the tops across the marks, whose ends under them it can't
-    // stand on, onto a top just past them.
-    const lit = at.marks;
-    if (stop.row === 0 && lit) {
-        for (const x of [lit.from - at.wide - lit.each / 2, lit.to + lit.each / 2]) {
-            const on = standing(cols, { x, y: stop.y }, at);
-            const low = Math.min(stop.c, on?.c ?? -1);
-            const high = Math.max(stop.c, on?.c ?? -1);
-            const level = on?.row === 0 && cols.slice(low, high + 1).every((one, i, all) =>
-                near(one.rows[0].top, column.rows[0].top)
-                && (i === 0 || one.left - all[i - 1].right <= LEAPS_ACROSS * at.wide));
-            if (level && on.c !== stop.c && x >= 0 && x + at.wide <= at.across) {
-                add("ledge", on.c, { x, y: stop.y, row: 0, how: "goes" },
-                    (Math.abs(x - stop.x) / at.cell / WALKS) * 1000);
-            }
-        }
-    }
-    // Its top's end under the marks, which it can't stand on: across them
-    // and down onto its window's side under them.
-    for (const way of [-1, 1].filter(one => stop.row === 0 && lit
-        && inMarks(one < 0 ? lowest : highest, stop.y, at))) {
-        const hangs = sideX(column, way, at);
-        if (onScreen(hangs, at)) {
-            const before = way > 0 ? lit.from - at.wide - lit.each / 2 : lit.to + lit.each / 2;
-            add("side", stop.c, { side: way, x: hangs, y: (lit.each * 3) / 4, row: 0, how: "perches",
-                perches: way }, (Math.abs(before - stop.x) / at.cell / WALKS) * 1000 + LEAPS);
-        }
     }
     ontoFloats(stop, [lowest, highest], at, add);
     const dir = stop.x >= column.right - at.wide - 1e-6 ? 1
@@ -358,20 +297,14 @@ function alongTops(start, goal, cols, at) {
 
 function next(stop, cols, at) {
     const found = [];
-    // Never into the marks, and past them only along the tops, where it
-    // hops from mark to mark (MarginCatPaths.js's perches()).
     const add = (kind, c, more, ms) => {
-        const past = inMarks(Math.min(stop.x, more.x), Math.min(stop.y, more.y),
-            Object.assign({}, at, { wide: Math.abs(more.x - stop.x) + at.wide,
-                tall: Math.abs(more.y - stop.y) + at.tall }));
-        const along = (more.how === "goes" && more.row === 0) || !!more.perches;
         // A move by way of a point, up beside an edge or clear of one, is
         // through no face where neither of its two legs is.
         const own = stop.kind === "float" ? stop.c : -1;
         const through = more.via ? throughFloats(stop, more.via, at, own)
             || throughFloats(more.via, more, at, own) : throughFloats(stop, more, at, own);
-        if (!inMarks(more.x, more.y, at) && (!past || along) && !through) {
-            found.push({ stop: Object.assign({ kind, c }, more), ms: ms + (past ? CROSSES : 0) });
+        if (!through) {
+            found.push({ stop: Object.assign({ kind, c }, more), ms });
         }
     };
     const from = { side: fromSide, ledge: fromLedge, floor: fromFloor, float: fromFloat }[
