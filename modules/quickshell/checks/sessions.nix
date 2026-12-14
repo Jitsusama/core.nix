@@ -593,8 +593,8 @@ in
       "";
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
-  # else in the window it opened before, a new ostiole for a cell on another
-  # machine (modules/quickshell/tests/sessions-go-to-ostiole.qml), with the
+  # else in a new ostiole on the cell, one parked here once it runs
+  # (modules/quickshell/tests/sessions-go-to-ostiole.qml), with the
   # node and niri stood in and a program standing in for the Ostiole's own.
   go-to-ends-in-the-ostiole-used-last =
     let
