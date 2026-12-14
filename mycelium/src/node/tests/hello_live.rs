@@ -92,3 +92,21 @@ async fn hello_names_who_leads_a_network_among_what_changes_while_a_record_lives
         );
     }
 }
+
+// What a cell is answered by comes as its session asks, moves as one
+// ask is raised over another and goes as it is answered, so a reader
+// that keeps a cell's record by its lasting words keys nothing on it.
+#[tokio::test]
+async fn hello_names_what_a_cell_is_answered_by_among_what_changes_while_a_record_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let hello = greeted(&dir.path().join("skiff").join("work.sock")).await;
+    let live = hello["kinds"]["cell"]["live"].as_array();
+    let live = live.expect("its live fields");
+    for field in ["want", "raised", "choices", "other"] {
+        assert!(
+            live.contains(&json!(field)),
+            "a cell's record changes as its session's ask does, and hello names no \
+             `{field}` among what changes in one: {hello}"
+        );
+    }
+}

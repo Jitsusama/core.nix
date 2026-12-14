@@ -1,7 +1,8 @@
 //! A cell's footer: the status line a session's presence says a window
 //! may draw for it, which its cell says whole where it holds its shape
-//! and not at all where it doesn't. And, last, its mission, which its
-//! cell says whole as its session's record does.
+//! and not at all where it doesn't. And, after it, its mission, which
+//! its cell says whole as its session's record does, and what it is
+//! answered by, which its cell says of the want that record keeps.
 //!
 //! Most cases read the footer by [`said_of`], which answers null for a
 //! cell that says none, so they would pass a cell saying `footer` as
@@ -410,4 +411,67 @@ fn a_cell_says_its_sessions_mission_whole_and_is_made_again_when_it_moves() {
         held.at = "2026-02-30T15:56:00.000Z".to_owned();
     });
     spoilt("a count past 2^53 - 1", |held| held.changes = 1 << 53);
+}
+
+/// The session at REEF01 whose record says it waits on its person for
+/// `wants`.
+fn wanting(wants: &Value) -> Session {
+    serde_json::from_value(json!({
+        "id": "019a0000-0000-7000-8000-000000000001",
+        "address": "REEF01",
+        "machine": "kestrel",
+        "groups": ["reef"],
+        "state": "idle",
+        "at": "2026-12-14T07:01:00Z",
+        "wants": wants,
+    }))
+    .expect("a session")
+}
+
+// The node's cells are made of the sessions it holds as records, so
+// what a record drops of a want reaches no cell a watch is sent,
+// whatever the networks make of a record that says it.
+#[test]
+fn a_cell_says_what_its_session_is_answered_by_and_is_made_again_when_that_moves() {
+    let asking = |raised: u64| {
+        json!({
+            "id": "question@2026-12-14T07:00:00.000Z",
+            "kind": "question",
+            "since": "2026-12-14T07:00:00.000Z",
+            "said": "Which tide?",
+            "ask": {
+                "choices": [{"value": "ebb", "label": "The ebb"},
+                            {"value": "flood", "label": "The flood"}],
+                "recommended": "flood", "allowOther": true, "raised": raised,
+            },
+        })
+    };
+    let said = cell_of(wanting(&asking(1)));
+    let four = ["want", "raised", "choices", "other"];
+    assert_eq!(
+        four.map(|key| said.get(key).cloned()),
+        [
+            Some(json!("question@2026-12-14T07:00:00.000Z")),
+            Some(json!(1)),
+            Some(json!([{"value": "flood", "label": "The flood"},
+                        {"value": "ebb", "label": "The ebb"}])),
+            Some(json!(true)),
+        ],
+        "the want's id, its raising, its choices and that words are taken, as its \
+         session's record keeps them: {said}"
+    );
+    for key in four {
+        assert!(
+            LIVE.contains(&key),
+            "`{key}` is among the fields that change while a cell lives"
+        );
+    }
+    assert!(
+        !network::reads_the_same(&wanting(&asking(1)), &wanting(&asking(2))),
+        "an ask raised anew is another reading, so its cell is made again"
+    );
+    assert!(
+        network::reads_the_same(&wanting(&asking(2)), &wanting(&asking(2))),
+        "and the same ask said again is the same"
+    );
 }
