@@ -1,10 +1,13 @@
 //! Who started each session a node's book of starts names, and what
 //! the newest start of each named of it, as the book is read for
 //! them; and what a cell the book doesn't name a hold's starter is
-//! told of who ends it.
+//! told of who ends it; and the strictest fence the book says a hold
+//! or a session began in.
 
 use std::collections::BTreeMap;
 
+use super::{Kept, Starts};
+use crate::declared::Kind;
 use crate::wire::By;
 
 /// Who started each session a node's book of starts names, as
@@ -154,4 +157,46 @@ fn unshared<'a, V>(
             .get(&(machine.as_str(), held.as_str()))
             .is_none_or(|claimants| *claimants < 2)
     });
+}
+
+impl Kept {
+    /// The fence the session it started was to run in, as the machine
+    /// that took the start was told: its asker's own, which is none
+    /// where the person asked it, or the one it declared where that
+    /// is stricter. A declared fence this build couldn't read is none
+    /// declared.
+    fn began_in(&self) -> Kind {
+        let asked = match self.by {
+            By::Agent(kind) => kind,
+            By::Person => Kind::None,
+        };
+        (self.declared).map_or(asked, |declared| asked.max(declared.kind.into()))
+    }
+}
+
+impl Starts {
+    /// The strictest fence of the starts the book holds that began as
+    /// `held` on `machine`, and of those that began anywhere and say
+    /// they brought `session` in or back ([`Kept::began_in`]): none
+    /// where the book holds no such start. A start that failed or
+    /// was refused began no hold, so it is none of them, whatever
+    /// session it names. The strictest and not the newest: a session
+    /// one of its starts began strict stays so, whatever a later one
+    /// says.
+    #[must_use]
+    pub fn strictest(&self, machine: &str, held: &str, session: Option<&str>) -> Option<Kind> {
+        let landed = |one: &Kept| {
+            one.machine.as_deref() == Some(machine) && one.held.as_deref() == Some(held)
+        };
+        let brought = |one: &Kept| {
+            let names = |named: Option<&str>| named.is_some() && named == session;
+            let said = [&one.carried, &one.resumes, &one.reopens];
+            one.held.is_some() && said.into_iter().any(|named| names(named.as_deref()))
+        };
+        let book = self.lock();
+        book.lines()
+            .filter(|one| landed(one) || brought(one))
+            .map(Kept::began_in)
+            .max()
+    }
 }

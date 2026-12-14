@@ -14,7 +14,8 @@
 # keys asked the door with no press, one that took it, two that refused,
 # the line of a press a signal ended after them,
 # one asked at the minute's tick, two whose program a signal ended and
-# the one that refused after them, one that found the door gone and the
+# the one that refused after them, one the door refused for nobody at
+# the keys and one for a mark said since, one that found the door gone and the
 # one that took it a minute on, and one a machine that keeps no mark
 # answered, none for a key that asked nothing, and the press's own line
 # for a press a key came under. The

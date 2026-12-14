@@ -2786,7 +2786,7 @@ TMPDIR="${work}/tmp-own" expect 0 main red "red: holds" \
 rm "${work}/Cargo.toml"
 # A run git finds a repository for and reads no files of, as in one
 # with none checked out, ends as git did too, under git's own words,
-# which are asked for in the tongue this looks for them in.
+# which are asked for in the locale this looks for them in.
 git init -q --bare "${work}/bare.git"
 code=0
 told=$(cd "${work}/bare.git" && GIT_DIR="${work}/elsewhere/.git" LC_ALL=C \

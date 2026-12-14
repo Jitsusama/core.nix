@@ -6,12 +6,18 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { hosted, sessionEnv } from "../../../lib/core/session/index.ts";
-import { isPersonWords } from "../../../lib/internal/session/driven.ts";
+import {
+	isPersonWords,
+	personLastWroteAt,
+} from "../../../lib/internal/session/driven.ts";
 import { showWants } from "../../../lib/internal/session/wants.ts";
 import { waitsOf } from "../../../lib/jobs/waits.ts";
 import { MESH_SESSION_ENV } from "../../../lib/mesh/hand.ts";
 import { ownLeases } from "../../../lib/mesh/lease.ts";
-import { drivenBeforeRoll } from "../../../lib/mesh/own-window.ts";
+import {
+	drivenBeforeRoll,
+	spokenBeforeRoll,
+} from "../../../lib/mesh/own-window.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { usageFromLog } from "../../../lib/mesh/usage.ts";
 import { heldAgain, keptIn } from "../../../lib/mesh/worker-leases.ts";
@@ -46,7 +52,12 @@ export function pickUpKept(
 	// Read from the log pi holds, so the cutover need read no log.
 	// A rolled log holds none of their words: its roll's record says it.
 	if (branch.some(isPersonWords) || drivenBeforeRoll(branch)) {
-		peer.setDriven();
+		// A time held already is the one their input said. The log dates
+		// the same line later, as it is appended, so reading it at a
+		// reload would move the time with nobody writing.
+		const held = m.presences.of(peer.session)?.spoken_at;
+		const read = personLastWroteAt(branch) ?? spokenBeforeRoll(branch);
+		peer.setDriven(held === undefined ? read : undefined);
 	}
 	// Said in its presence from the start, for a sender to read.
 	ownWindowNow(m);

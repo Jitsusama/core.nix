@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # The writers' gate's rule of the address a head's commits bear. The
 # gate reads it from origin's main, as the gate itself is read, once
-# it holds the head, its base, its log, `address_red`, which ends the
-# run on a refusal, and `address_judged`, which the last line here
-# tells the head: so the rule a head is held to is main's and never
-# the head's own copy.
+# it holds the head, its base, its log, the folder that lies in,
+# `address_red`, which ends the run on a refusal, and
+# `address_judged`, which the last line here tells the head: so the
+# rule a head is held to is main's and never the head's own copy.
 
-: "${H:?writers-gate.sh reads this once it holds a head}" "${base:?}" "${L:?}"
+: "${H:?writers-gate.sh reads this once it holds a head}" "${base:?}" "${L:?}" "${out:?}"
 # The gate's own setting, said to a reader of this file alone.
 set -uo pipefail
 # The one address the head's commits bear is main's own, or nothing
@@ -25,7 +25,7 @@ set -uo pipefail
 count_call="git log --no-merges -200 --format='%ae%n%ce' refs/remotes/origin/main"
 count_call+=" | sort | uniq -c | sort -rn"
 names_call="git log --format='%h %ae %ce' ${base}..${H}"
-bears=$(git log --no-show-signature --format='a%ae%nc%ce' "${base}..${H}" 2>> "${L}") ||
+bears=$(git log --no-show-signature --format='a%ae%nc%ce' "${base}..${H}" 2>> "${out}/said.git") ||
   address_red "git could not read the commits of ${H:0:12} over main, so nothing reads what" \
     "address they bear and nothing was run; what git said stands above this line." \
     "\`${names_call}\` in this checkout says it again: mend what it names, then run this again."
@@ -45,7 +45,7 @@ else
       "\`${count_call}\` counts main's, its first line the one main bears. Nothing was run:" \
       "write the head's commits again under that one, then run this again."
   mains=$(git log --no-show-signature --no-merges -200 --format='%ae%n%ce' \
-    refs/remotes/origin/main 2>> "${L}") ||
+    refs/remotes/origin/main 2>> "${out}/said.git") ||
     address_red "git could not read the last commits under origin's main, so nothing reads" \
       "what address they bear and nothing was run; what git said stands above this line." \
       "\`${count_call}\` in this checkout says it again: mend what it names, then run this again."

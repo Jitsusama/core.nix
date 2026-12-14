@@ -98,6 +98,7 @@
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
+mod left_out;
 mod moved;
 mod parked;
 mod rousing;
@@ -1747,20 +1748,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// What each cell of this machine is taken to sense, by its session,
-    /// from one reading of the store, asked for as one away from the
-    /// node's thread: the presences it read as this
-    /// machine's own are the ones judged and the ones the claims are
-    /// made from, so no cell is judged by a look made of another's
-    /// presence. A reading that came up short is judged not at all,
-    /// since a cell it left out would read as gone: the gathering
-    /// stops, saying so. The look is made once for them all, and only
-    /// where a cell says a sense and a unit is open; what it shows is
-    /// raised into the fences seen before they are read, so a fence
-    /// shown now still counts at the next gathering. Whatever it
-    /// judges, what its cells sense is kept as the last gathering's
-    /// ([`Sensing::refused_by_maker`]), so a cell that comes back
-    /// after one where it sensed nothing is a cell sensing anew. It
-    /// reads files and processes, so it runs off the node's thread.
+    /// from one reading of the store made away from the node's thread,
+    /// judging only the presences it read as this machine's own. A
+    /// reading that came up short is judged not at all, since a cell it
+    /// left out would read as gone: the gathering stops, saying so. One
+    /// whole that read a file still there as none keeps each cell held
+    /// ([`Sensing::held_where_left_out`]). The look is made once, where
+    /// a cell says a sense and a unit is open; what it shows is raised
+    /// into the fences seen, so it counts at the next gathering. What
+    /// its cells sense is kept as the last gathering's
+    /// ([`Sensing::refused_by_maker`]), so a cell back after sensing
+    /// nothing senses anew.
     fn senses_judged(&self, open: &Open) -> Judged {
         let reading = self.store.reading_away();
         if !reading.whole {
@@ -1773,6 +1771,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .cloned()
             .collect();
         let mut cells = self.cells_judged(open, &standing);
+        self.sensing.held_where_left_out(&reading, &mut cells);
         self.sensing.refused_by_maker(&mut cells);
         Ok(cells)
     }
@@ -1838,6 +1837,7 @@ mod tests {
     use crate::node::asker::Proof;
     use crate::store::memory::Memory;
 
+    mod left_out;
     mod marked;
     mod parked;
     mod waited;

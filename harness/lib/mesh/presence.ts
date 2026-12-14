@@ -96,7 +96,7 @@ import { type Code, codeSaid } from "./presence-code.ts";
 import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
-import { personSaid } from "./presence-person.ts";
+import { personSaid, type Spoke, spokenSaid } from "./presence-person.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
@@ -142,7 +142,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles {
+export interface Presence extends Roles, Spoke {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -417,13 +417,6 @@ export interface Presence extends Roles {
 	 * another is asked (extensions/mesh-workflow/moving.ts).
 	 */
 	readonly moveOff?: MoveOff;
-	/**
-	 * Whether its log holds words a person wrote, or the log it rolled
-	 * over from did, so a person drives it
-	 * (lib/internal/session/driven.ts); missing from a peer whose harness
-	 * doesn't say.
-	 */
-	readonly driven?: boolean;
 	/**
 	 * Whether it is its person's own window, where an agent's question,
 	 * hold or pivot starts no turn and is read with the person's next
@@ -1379,6 +1372,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),
 		...(typeof one.driven === "boolean" ? { driven: one.driven } : {}),
+		...spokenSaid(one.spoken_at),
 		...(one.ownWindow === true ? { ownWindow: true as const } : {}),
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),

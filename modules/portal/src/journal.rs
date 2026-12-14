@@ -23,6 +23,7 @@ use std::path::PathBuf;
 
 use crate::cells::Cell;
 
+mod outside;
 mod recorded;
 
 pub use recorded::Recorded;
