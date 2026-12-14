@@ -29,7 +29,7 @@ pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
 mod hypha;
-pub use hypha::{AskedBy, Document, Hypha, Kept};
+pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
 pub use joined::{Afar, Joined};
 mod none_joined;
@@ -323,6 +323,12 @@ pub enum Request {
         )]
         asked_by: Option<AskedBy>,
     },
+    /// One piece of a document too long for one answer
+    /// ([`HyphaPiece`]): answered with [`Response::Hypha`], the
+    /// document a piece of it ([`Piece`]), or as [`Request::Hypha`]
+    /// answers where it is short enough by now for one answer or is
+    /// kept. A node from before it reads this as no request.
+    HyphaPiece(HyphaPiece),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that

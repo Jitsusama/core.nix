@@ -15457,7 +15457,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
-            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
+            Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
@@ -26107,6 +26107,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             document,
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
+        Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Steer {
             address,
             steer,

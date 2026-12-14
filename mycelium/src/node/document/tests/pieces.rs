@@ -6,11 +6,9 @@ use crate::wire::Hypha;
 
 /// What tern is answered asking `documents` for the piece of kestrel's
 /// plan that begins `begins` bytes in, saying `hash` where it says
-/// one. This build has no ask for a piece, so the plan is asked for
-/// whole.
+/// one.
 fn piece(documents: &Documents, begins: u64, hash: Option<&str>) -> Result<Hypha, String> {
-    let _ = (begins, hash);
-    documents.got("tern", KESTRL, PLAN)
+    documents.got_piece((KESTRL, PLAN), begins, hash)
 }
 
 // The log says who asked for which piece and how it went, with where

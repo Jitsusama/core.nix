@@ -17,6 +17,55 @@ pub struct Hypha {
     pub document: Option<Document>,
 }
 
+/// What a refusal of a piece ends with wherever it is said, at a node's
+/// socket, a worker socket or over a link: the ask that begins the read
+/// again, by which a reader putting pieces together knows to.
+pub const FROM_ITS_START: &str = "ask again with `begins` 0 and no `hash`";
+
+/// One piece of a document too long for one answer, as the node that
+/// holds it answers [`HyphaPiece`]: pieces that each begin where the
+/// one before ended, under one `hash`, are the text whole once they
+/// reach `of`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Piece {
+    /// The text from `begins` on, as much as one answer holds.
+    pub text: String,
+    /// How many bytes into the whole text this piece begins.
+    pub begins: u64,
+    /// How many bytes the whole text is.
+    pub of: u64,
+    /// A hash of the whole text and no time: two pieces that say one
+    /// hash are of one text, and it says nothing of which text is
+    /// newer.
+    pub hash: String,
+}
+
+/// An ask for one piece of one document of a quest
+/// ([`super::Request::HyphaPiece`]). The first piece is asked with
+/// `begins` 0 and no `hash`; each after it says where the one before
+/// ended and the `hash` the first gave, and is refused where the
+/// document hashes otherwise by then.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HyphaPiece {
+    /// The quest's id.
+    pub quest: String,
+    /// The document's name, as the hypha's `documents` name it.
+    pub document: String,
+    /// How many bytes into the text the piece asked for begins.
+    pub begins: u64,
+    /// The hash the first piece gave; left out by an ask for the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash: Option<String>,
+    /// Who asked, as the link's end handing on another machine's ask
+    /// says, read and logged as [`super::Request::Hypha`]'s is.
+    #[serde(
+        default,
+        deserialize_with = "super::asked_by",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub asked_by: Option<AskedBy>,
+}
+
 /// Who asked for a quest over a link, as the end of that link says to
 /// its own node: words for the node's log alone, which nothing weighs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +93,8 @@ pub enum Document {
     /// The open view of a cell, or of a machine's ([`super::CELL`],
     /// [`super::CELLS`]).
     Cells(Box<Cells>),
+    /// One piece of it, asked for by [`super::Request::HyphaPiece`].
+    Piece(Piece),
     /// Of a kind this reader doesn't know, and nothing of what it said.
     Otherwise,
 }
@@ -57,6 +108,7 @@ impl<'de> Deserialize<'de> for Document {
             Kept(Kept),
             Open(Box<Open>),
             Cells(Box<Cells>),
+            Piece(Piece),
         }
         let said = serde_json::Value::deserialize(said)?;
         // A kind is written as its name alone, or as its name over
@@ -68,7 +120,7 @@ impl<'de> Deserialize<'de> for Document {
             }
             _ => None,
         };
-        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open" | "Cells")) {
+        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open" | "Cells" | "Piece")) {
             return Ok(Self::Otherwise);
         }
         // One it knows whose body it can't read fails, as it did.
@@ -78,6 +130,7 @@ impl<'de> Deserialize<'de> for Document {
                 Known::Kept(why) => Self::Kept(why),
                 Known::Open(view) => Self::Open(view),
                 Known::Cells(view) => Self::Cells(view),
+                Known::Piece(piece) => Self::Piece(piece),
             },
         )
     }
