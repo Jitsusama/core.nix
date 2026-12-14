@@ -276,13 +276,16 @@ impl Steer {
 /// How many steers wait unread in `address`'s inbox in `inboxes`, by the
 /// name [`Steer::deliver`] gives it whatever case `address` is spelled
 /// in: each JSON file there, but one still being written under a dotted
-/// name or as `.tmp`. A missing inbox holds none.
+/// name or as `.tmp`, or holding a park dated no later than now, which a
+/// node wakes no parked session for. A file that can't be read, or
+/// holds no JSON object, counts ([`waking::waits`]). A missing inbox
+/// holds none.
 ///
 /// # Errors
 ///
-/// When the inbox, or an entry in it, can't be read, since then what
-/// waits there can't be told; or when `address` isn't one a steer is
-/// delivered to, as [`Steer::new`] holds it, so it names no inbox.
+/// When the inbox can't be listed whole, since then what waits there
+/// can't be told; or when `address` isn't one a steer is delivered
+/// to, as [`Steer::new`] holds it, so it names no inbox.
 pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
     if address.is_empty() || !address.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err(io::Error::new(
@@ -299,17 +302,8 @@ pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
     for entry in entries {
         paths.push(entry?.path());
     }
-    Ok(paths
-        .into_iter()
-        .filter(|path| {
-            path.is_file()
-                && path.extension().is_some_and(|ext| ext == "json")
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| !name.starts_with('.'))
-        })
-        .count())
+    let now = jiff::Timestamp::now();
+    Ok(paths.iter().filter(|path| waking::waits(path, now)).count())
 }
 
 /// Whether `said` claims to be from the person, as the harness reads a
@@ -865,6 +859,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 
 #[cfg(test)]
 mod tests {
+    mod asleep;
     mod unread;
     use super::*;
     use serde_json::json;

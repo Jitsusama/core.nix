@@ -1665,6 +1665,12 @@ areas sharing one would hide one from a reader:
   over, and at once when what the machine declares changes; and a
   reason longer than a line keeps is said by its opening and a count
   of the rest.
+- `left_asleep.rs`: a park dated before now steered to a session
+  parked this boot, its holder running. It is answered as put and
+  left in the inbox, and does not wake the session; a park dated
+  ahead, a pause, a stop, a resume and words steered to the same
+  session each wake it. Run where the session's presence names its
+  holder's wake file, and where only its park marker does.
 - `no_task.rs`: a look of a node started again that can start no
   task to bring a session back on, as one inside no runtime. It
   brings none back and tells whoever ordered the failed carry why,
