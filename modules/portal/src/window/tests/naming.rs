@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod lost;
+
 #[test]
 fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));
