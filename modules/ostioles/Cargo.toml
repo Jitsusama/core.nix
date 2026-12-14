@@ -14,16 +14,19 @@ publish = false
 # serving the shell holds, and the watch by which one daemon follows
 # another's records, as this follows each window's.
 daemon-serve = { path = "../daemon-serve" }
-# The process that listens on a window's socket, as the kernel names it
-# to whoever connects (SO_PEERCRED), which says whether the socket is
-# the window's its name says; and the windows' folder opened as a folder
-# and no link.
+# The process at the other end of a connection, as the kernel names it
+# (SO_PEERCRED): the one that listens on a window's socket, which says
+# whether the socket is the window's its name says, and the one that
+# asked for a show; and the windows' folder opened as a folder and no
+# link.
 libc = "0.2"
 # inotify, which says when a window's socket is made or goes, so no clock
 # looks for one; the account the daemon runs as, which the windows'
-# folder is held to; and a socket told how long to wait before it is
-# connected, which the standard library's can't be.
-rustix = { version = "1.1", features = ["fs", "net", "process"] }
+# folder is held to; a socket told how long to wait before it is
+# connected, which the standard library's can't be; and a descriptor of
+# the process that asked for a show, which says whether it still runs
+# once it has been read.
+rustix = { version = "1.1", features = ["event", "fs", "net", "process"] }
 serde_json = "1.0"
 # The shape every command of ours takes: its flags, help, errors and exits.
 terminal-kit = { path = "../terminal-kit" }

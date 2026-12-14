@@ -15,5 +15,7 @@
   of a cell asked of it goes to a window already on the cell, else to the one touched last, or to
   the one named, is said back as that window answered or refused it, is refused at once where no
   window is open, passes over a window that ended, and tries no second window where the first
-  took it and said nothing
+  took it and said nothing; and a show asked by a process that carries what a pi session's
+  command carries, or that such a command started, is refused with no window asked, while that
+  process reads the windows as any program does
 ''

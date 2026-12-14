@@ -25,6 +25,12 @@
 //! to answer holds up neither the loop nor the next ask, and with no
 //! window open it's refused without waiting on anything.
 //!
+//! A show is the person's own press, so before one is passed on the
+//! process that asked is read, as the kernel names it, and one that runs
+//! for a pi session is refused (caller.rs). The journal is told of each
+//! show who asked it and how it was answered. What is open is anyone's
+//! of his account to read, as its socket's mode has it.
+//!
 //! Its socket is answered only once what is open when it starts has been
 //! heard, each window's record or its watch's end: asked for the windows
 //! as it starts, it says the ones there are rather than none, or some.
@@ -52,12 +58,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use daemon_serve::serve::{self, Shared};
+use ostioles::caller;
 use ostioles::follows::{self, Stop, Window};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
@@ -374,20 +382,27 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     })?;
     // The windows as last listed, which a show is answered from.
     let listed: Arc<Mutex<Vec<Value>>> = Arc::default();
-    let own = {
+    let show = {
         let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
-        Box::new(move |asked: &Value| {
-            if asked["ask"] != SHOW {
-                return None;
-            }
-            let windows = listed
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
-            Some(show::shown(&sockets, &windows, asked, show::WAITS))
+        Box::new(move |asked: &Value, stream: &UnixStream| {
+            let by = caller::asker(stream);
+            let said = if let Some(why) = &by.refused {
+                caller::refusal(why)
+            } else {
+                let windows = listed
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone();
+                show::shown(&sockets, &windows, asked, show::WAITS)
+            };
+            let told = caller::journalled(by.caller.as_ref(), asked, &said);
+            eprintln!("<6>ostioles: {told}");
+            Some(said)
         })
     };
-    let shared = Shared::new(DOMAIN, own);
+    // A show is its one ask of its own, answered by who asked it.
+    let shared = Shared::new(DOMAIN, Box::new(|_: &Value| None));
+    shared.peered(&[SHOW], show);
     shared.slow(&[SHOW]);
     let (tell, told) = mpsc::sync_channel(UNTAKEN);
     ostioles::folder::watch(windows.clone(), tell.clone());

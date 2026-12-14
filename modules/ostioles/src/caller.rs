@@ -32,10 +32,17 @@
 //! and whose number was given out again before the daemon looked would
 //! be read in its place, which a line of manners can bear.
 
+use std::fs;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::process::{Pid, PidfdFlags, getuid, pidfd_open};
 use serde_json::Value;
+
+use crate::show::refused;
 
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each
@@ -48,6 +55,16 @@ pub const NOT_THE_PERSONS: &str = "not-the-persons";
 
 /// Where the kernel says what each process is.
 pub const PROCESSES: &str = "/proc";
+
+/// How many of the processes that started the asker are read at most,
+/// which is well past how deep a login's run, so a reading that went
+/// round, were a number given out again as it went, still ends.
+const DEEPEST: usize = 64;
+
+/// How much of a program's path the journal is told, in bytes, and how
+/// much of a word an ask or a window said.
+const PATH: usize = 256;
+const WORD: usize = 64;
 
 /// Why a show is refused for who asked it.
 #[derive(Debug, PartialEq, Eq)]
@@ -80,46 +97,219 @@ pub struct Asker {
 /// Who is at the other end of `stream`, by the kernel's word, and whether
 /// a show it asks is the person's own.
 #[must_use]
-pub fn asker(_stream: &UnixStream) -> Asker {
+pub fn asker(stream: &UnixStream) -> Asker {
+    let Some(process) = named(stream) else {
+        return Asker {
+            caller: None,
+            refused: Some(Refused::Unnamed),
+        };
+    };
+    let processes = Path::new(PROCESSES);
+    // Held from before it's read until after, so what is read is one
+    // process's throughout.
+    let held = i32::try_from(process)
+        .ok()
+        .and_then(Pid::from_raw)
+        .and_then(|process| pidfd_open(process, PidfdFlags::empty()).ok());
+    let program = program(processes, process);
+    let refused = match &held {
+        None => Some(Refused::Unread(process)),
+        Some(held) => judged(processes, getuid().as_raw(), process)
+            .err()
+            .or_else(|| ended(held).then_some(Refused::Unread(process))),
+    };
     Asker {
-        caller: None,
-        refused: None,
+        caller: Some(Caller { process, program }),
+        refused,
     }
+}
+
+/// Whether the process `held` names has ended: a descriptor of a process
+/// reads as ready once it has.
+fn ended(held: &OwnedFd) -> bool {
+    let mut asked = [PollFd::new(held, PollFlags::IN)];
+    let at_once = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    !matches!(poll(&mut asked, Some(&at_once)), Ok(0))
 }
 
 /// The process at the other end of `stream`, as the kernel took it when
 /// the connection was made, or none where it names none this daemon can
 /// see.
 #[must_use]
-pub fn named(_stream: &UnixStream) -> Option<u32> {
-    None
+pub fn named(stream: &UnixStream) -> Option<u32> {
+    let mut said = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
+    let mut length = libc::socklen_t::try_from(size_of::<libc::ucred>()).ok()?;
+    // SAFETY: SO_PEERCRED writes one ucred, of the size `length` gives,
+    // into `said`, and the socket is open for the call.
+    let read = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&raw mut said).cast(),
+            &raw mut length,
+        )
+    };
+    if read != 0 {
+        return None;
+    }
+    // A process this daemon can't see, as one outside its own namespace
+    // of processes, is given as none.
+    u32::try_from(said.pid).ok().filter(|&process| process != 0)
+}
+
+/// What a process's status says of it that the reading turns on.
+struct Stood {
+    /// The account it runs as.
+    account: u32,
+    /// The process that started it, or the one it was left to.
+    parent: u32,
+}
+
+/// How the process `process` stands, or none where it can't be read.
+fn stood(processes: &Path, process: u32) -> Option<Stood> {
+    // A status that can't be read is a process that ended, or one the
+    // kernel won't show this account: it is said as none, and the reading
+    // of who started the asker ends there.
+    let status = fs::read_to_string(processes.join(process.to_string()).join("status")).ok()?;
+    let first = |name: &str| -> Option<u32> {
+        let said = status.lines().find_map(|line| line.strip_prefix(name))?;
+        said.split_whitespace().next()?.parse().ok()
+    };
+    Some(Stood {
+        account: first("Uid:")?,
+        parent: first("PPid:")?,
+    })
+}
+
+/// What a process carries of a session's names.
+enum Carries {
+    /// Its environment can't be read.
+    Unread,
+    Nothing,
+    This(&'static str),
+}
+
+/// What the process `process` carries, by the environment it was started
+/// with: a name is carried where it is set, to anything or to nothing.
+fn carries(processes: &Path, process: u32) -> Carries {
+    // One that can't be read is said as unread, never as carrying
+    // nothing: the asker's own is refused for it.
+    let Ok(environment) = fs::read(processes.join(process.to_string()).join("environ")) else {
+        return Carries::Unread;
+    };
+    let set = |mark: &&&str| {
+        environment.split(|&byte| byte == 0).any(|set| {
+            set.strip_prefix(mark.as_bytes())
+                .is_some_and(|rest| rest.first() == Some(&b'='))
+        })
+    };
+    match A_SESSION_S.iter().find(set) {
+        Some(mark) => Carries::This(mark),
+        None => Carries::Nothing,
+    }
 }
 
 /// Whether a show the process `asked` asks is the person's own, by what
 /// `processes` says of it and of those that started it, for as far up as
 /// they run as `account`.
-pub fn judged(_processes: &Path, _account: u32, _asked: u32) -> Result<(), Refused> {
+pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused> {
+    match carries(processes, asked) {
+        Carries::Unread => return Err(Refused::Unread(asked)),
+        Carries::This(mark) => return Err(Refused::ASessionS { asked, mark }),
+        Carries::Nothing => {}
+    }
+    let mut process = asked;
+    for _ in 0..DEEPEST {
+        // One that can't be read, or is another account's, ends what is
+        // his to read: the machine's own processes started his login.
+        let Some(parent) = stood(processes, process).map(|stood| stood.parent) else {
+            break;
+        };
+        if stood(processes, parent).is_none_or(|stood| stood.account != account) {
+            break;
+        }
+        match carries(processes, parent) {
+            Carries::Unread => break,
+            Carries::This(mark) => return Err(Refused::ASessionS { asked, mark }),
+            Carries::Nothing => process = parent,
+        }
+    }
     Ok(())
 }
 
 /// The path of the program the process `asked` runs, as `processes`
 /// links it, written so that nothing in it breaks a line.
 #[must_use]
-pub fn program(_processes: &Path, _asked: u32) -> Option<String> {
-    None
+pub fn program(processes: &Path, asked: u32) -> Option<String> {
+    let linked = fs::read_link(processes.join(asked.to_string()).join("exe")).ok()?;
+    Some(written(linked.as_os_str().as_bytes(), PATH))
+}
+
+/// The first `most` bytes of what was `said`, each that isn't a plain
+/// letter written as its escape, so a line's end or a tab in it is none
+/// in the journal.
+fn written(said: &[u8], most: usize) -> String {
+    said[..said.len().min(most)].escape_ascii().to_string()
 }
 
 /// What the asker of a refused show is answered, with no id yet.
 #[must_use]
-pub fn refusal(_why: &Refused) -> Value {
-    Value::Null
+pub fn refusal(why: &Refused) -> Value {
+    let message = match why {
+        Refused::Unnamed => "a show is the person's own press, and the kernel names no process \
+             on this machine as the one that asked, so nothing was shown: ask from a process of \
+             the person's own account on this machine"
+            .to_owned(),
+        Refused::Unread(asked) => format!(
+            "a show is the person's own press, and process {asked} that asked ended or can't \
+             be read, so whose it is isn't known and nothing was shown: ask again from a \
+             process the person's own account can read"
+        ),
+        Refused::ASessionS { asked, mark } => format!(
+            "a show is the person's own press, and process {asked} that asked, or one that \
+             started it, carries {mark}, as a pi session's commands do, so nothing was shown: \
+             lay a look on the cell for the person, whose press shows it"
+        ),
+    };
+    refused(NOT_THE_PERSONS, &message)
 }
 
 /// What the journal is told of one show: the cell `asked` names, who
 /// asked it, and how it was answered, as `said` says.
 #[must_use]
-pub fn journalled(_caller: Option<&Caller>, _asked: &Value, _said: &Value) -> String {
-    String::new()
+pub fn journalled(caller: Option<&Caller>, asked: &Value, said: &Value) -> String {
+    let word = |said: &Value| match said.as_str() {
+        Some(said) if !said.is_empty() => written(said.as_bytes(), WORD),
+        _ => "no word".to_owned(),
+    };
+    let cell = match asked["address"].as_str() {
+        Some(address) if !address.is_empty() => written(address.as_bytes(), WORD),
+        _ => "no cell".to_owned(),
+    };
+    let by = match caller {
+        None => "no process the kernel names".to_owned(),
+        Some(Caller { process, program }) => {
+            let program = program.as_deref();
+            let program = program.unwrap_or("a program that can't be read");
+            format!("process {process}, {program},")
+        }
+    };
+    let how = if let Some(shown) = said.get("shown") {
+        format!("{} in {}", word(&shown["state"]), word(&shown["window"]))
+    } else if let Some(error) = said.get("error") {
+        format!("refused as {}", word(&error["code"]))
+    } else {
+        "answered neither shown nor refused".to_owned()
+    };
+    format!("a show of {cell} asked by {by} was {how}")
 }
 
 #[cfg(test)]
