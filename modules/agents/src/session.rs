@@ -124,7 +124,7 @@ impl<'a> Session<'a> {
 
     /// Pi's own id for it, by which its spend and jobs are kept.
     pub fn id(self) -> &'a str {
-        self.said("session").unwrap_or("")
+        self.presence().map_or("", said_id)
     }
 
     /// The quest it has loaded: its questInfo's id, else the older
@@ -133,14 +133,7 @@ impl<'a> Session<'a> {
     /// started in a folder called CORE01, or in another quest's scratch
     /// folder, would read as on that quest (85PKB2, 2026-12-01).
     pub fn quest(self) -> &'a str {
-        self.presence()
-            .and_then(|presence| {
-                presence
-                    .pointer("/questInfo/id")
-                    .and_then(Value::as_str)
-                    .or_else(|| presence.get("quest")?.as_str())
-            })
-            .unwrap_or("")
+        self.presence().map_or("", loaded)
     }
 
     /// Its quest's whole title as its presence says it, or none; that of
@@ -371,6 +364,29 @@ fn labelled(title: &str) -> (String, String) {
 /// bare, as every one is from 9 Dec 2026 (85PKB2).
 fn short_id(quest: &str) -> &str {
     quest.rsplit('-').next().unwrap_or(quest)
+}
+
+/// Pi's own id for the session a presence is of, or none. The one
+/// reading of it: a session's own (`Session::id`) and whose a to-do
+/// said on another machine is (joels.rs) both ask here, so the rule
+/// and the rows can't read a presence two ways.
+pub(crate) fn said_id(presence: &Value) -> &str {
+    presence
+        .get("session")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+}
+
+/// The quest a presence says it has loaded, or none: its questInfo's
+/// id, else the older `quest`. The one reading of it, asked by a
+/// session's own (`Session::quest`, which says why never its `owns`)
+/// and by which quest kept elsewhere counts for it (joels.rs).
+pub(crate) fn loaded(presence: &Value) -> &str {
+    presence
+        .pointer("/questInfo/id")
+        .and_then(Value::as_str)
+        .or_else(|| presence.get("quest")?.as_str())
+        .unwrap_or("")
 }
 
 /// Whether a want is there at all, as JavaScript's truth reads it.
