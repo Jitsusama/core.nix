@@ -57,6 +57,7 @@ import {
 	git,
 	REAL_GIT_MS,
 } from "../../support/git-fixture.ts";
+import { packageFiles } from "./package-files.ts";
 // Imported only to be named, so `--changed` runs this file when a
 // script it reads changes alone.
 import "../../../scripts/gate-there-run.sh";
@@ -64,7 +65,8 @@ import "../../../scripts/hgate-run.sh";
 import "../../../scripts/host-gate.sh";
 import "../../../scripts/merge-gate.sh";
 
-const SCRIPTS = join(import.meta.dirname, "..", "..", "..", "scripts");
+const ROOT = join(import.meta.dirname, "..", "..", "..");
+const SCRIPTS = join(ROOT, "scripts");
 const LIST = join(SCRIPTS, "judged-by-main.txt");
 const WEIGHED = join(import.meta.dirname, "gate-lines-naming-main.txt");
 
@@ -208,6 +210,35 @@ describe("the list of what main's gate reads of main", () => {
 	it("names nothing of the package's code or of the repository beside it", () => {
 		expect(others().filter((path) => covered.has(path))).toEqual([]);
 	});
+
+	// The repository's own gate lets no early pass stand by a list with
+	// a line that names no file main holds, since a judge mistyped or
+	// renamed would go unread. So a line for a name no file has yet is
+	// a list by which nothing stands.
+	it(
+		"names with every line a file the package holds",
+		async () => {
+			const held = await freshRepo("judged-by-main-held");
+			try {
+				for (const file of packageFiles(ROOT)) {
+					const path = join(held, fromTop(file));
+					mkdirSync(dirname(path), { recursive: true });
+					writeFileSync(path, "");
+				}
+				await git(held, "add", "-A");
+				const naming: string[] = [];
+				for (const line of listed()) {
+					const said = await git(held, "ls-files", "--", `:(top,glob)${line}`);
+					if (said.trim() !== "") naming.push(line);
+				}
+
+				expect(naming).toEqual(listed());
+			} finally {
+				disposeRepo(held);
+			}
+		},
+		REAL_GIT_MS,
+	);
 
 	it("fails when a line of the gate's scripts that names main changes", () => {
 		expect(namingMain()).toEqual(weighed());
