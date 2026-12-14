@@ -3601,7 +3601,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn it_carries_to_no_room_or_worker_where_a_carried_session_starts_nowhere() {
+    fn it_carries_to_no_made_machine_or_worker_where_a_carried_session_starts_nowhere() {
         let silent = vec![laptop("skiff", 86.0), wordless(a_room("tern", 4.6))];
         assert_eq!(
             why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
@@ -3864,7 +3864,7 @@ pub(super) mod tests {
     // Easing moves load into the cloud to keep the person's own machines
     // light, so a room goes first though one of theirs has more room.
     #[test]
-    fn a_room_takes_a_session_before_the_persons_own_machine_with_more_room() {
+    fn a_worker_machine_takes_a_session_before_the_persons_own_machine_with_more_room() {
         let realm = vec![
             laptop("skiff", 86.0),
             laptop("osprey", 4.6),
@@ -4253,7 +4253,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_tainted_room_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
+    fn a_tainted_worker_machine_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
         for (machine, said) in tainted_machines() {
             let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), machine];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -4541,7 +4541,7 @@ pub(super) mod tests {
     // stands is said first, so rooms refusing past the most a reason
     // names never count it among those cut.
     #[test]
-    fn a_room_taking_a_session_as_it_stands_is_said_though_more_rooms_refuse_than_are_named() {
+    fn a_worker_machine_taking_a_session_as_it_stands_is_said_though_more_refuse_than_are_named() {
         use crate::declared::{Effect, Taint};
         let mut realm = vec![
             laptop("skiff", 86.0),
@@ -4583,7 +4583,7 @@ pub(super) mod tests {
     // refusals at their most ran past it (9 December 2026): the
     // reason names as many as that room takes and counts the rest.
     #[test]
-    fn a_carrys_reason_names_no_more_refusals_than_the_room_it_goes_to_takes() {
+    fn a_carrys_reason_names_no_more_refusals_than_the_worker_machine_it_goes_to_takes() {
         use crate::declared::{Effect, Taint};
         let mut realm = vec![laptop("skiff", 86.0), saturated(a_room("tern", 4.6))];
         let refusing = MOST_REFUSALS_TOLD + 2;
@@ -4625,7 +4625,7 @@ pub(super) mod tests {
     // refusals, as one that holds a machine's name no log shows whole,
     // is no carry's: the seat is told nothing, and the look says why.
     #[test]
-    fn a_carry_whose_reason_the_room_would_refuse_is_not_chosen() {
+    fn a_carry_whose_reason_the_worker_machine_would_refuse_is_not_chosen() {
         let unseen = "te\u{200b}rn";
         let realm = vec![laptop("skiff", 86.0), a_room(unseen, 4.6)];
         let chosen = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));

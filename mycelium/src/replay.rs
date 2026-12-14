@@ -657,7 +657,7 @@ mod tests {
     // among machines to fill read as answered elsewhere, under the very
     // weights its node runs.
     #[test]
-    fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
+    fn a_run_kept_among_worker_machines_to_fill_replays_as_its_node_weighed_it() {
         let machines = vec![worker_machine("wren", 48), worker_machine("tern", 20)];
         let at: jiff::Timestamp = AT.parse().expect("a time");
         // An answer that was no start, weighed by `weights` as a node

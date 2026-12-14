@@ -3488,7 +3488,7 @@ mod tests {
     // next's, since the request said neither the ask's number nor its
     // link.
     #[test]
-    fn a_rooms_senses_say_their_asks_number_and_when_their_link_opened() {
+    fn a_worker_machines_senses_say_their_asks_number_and_when_their_link_opened() {
         let asked = Request::MachineSenses {
             machine: "tern".to_owned(),
             source: "threads".to_owned(),
@@ -3534,7 +3534,7 @@ mod tests {
     // a room is said by the unit, in the words a fence reads by, and
     // none is written where none is said.
     #[test]
-    fn a_rooms_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
+    fn a_worker_machines_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
         use crate::declared::Kind;
         let fenced = BTreeMap::from([
             ("threads/harbour/channels/1".to_owned(), Kind::None),
@@ -3858,7 +3858,7 @@ mod tests {
     // were named drops the names and reads a take of the one machine,
     // where the bare word would have it pass the build to every room.
     #[test]
-    fn a_take_that_names_its_rooms_is_written_with_them_and_without_the_bare_word() {
+    fn a_take_that_names_its_worker_machines_is_written_with_them_and_without_the_bare_word() {
         let take = |word: &str| {
             let asked = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium""#;
             format!("{asked}{word}}}}}")

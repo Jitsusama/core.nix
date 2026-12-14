@@ -4389,7 +4389,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sibling_rooms_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
+    fn a_sibling_worker_machines_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
         let machine = |name: &str| Need::Machine(name.to_owned());
         let unpinned = "it doesn't need skiff by name and nothing more";
         for needs in [

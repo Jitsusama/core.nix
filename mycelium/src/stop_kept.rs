@@ -461,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn a_record_is_read_from_the_eight_fields_a_room_keeps_each_but_its_id_left_out_or_null() {
+    fn a_record_is_read_from_the_eight_fields_a_machine_keeps_each_but_its_id_left_out_or_null() {
         let whole = json!({
             "id": "slack-C1-1.000000", "shadow": false, "said_by": "U1",
             "where": {"link": "https://chat.example/1", "thread": "1.000000"},
@@ -497,7 +497,7 @@ mod tests {
     }
 
     #[test]
-    fn a_field_a_room_doesnt_keep_is_refused_by_its_name_and_never_dropped() {
+    fn a_field_a_worker_machine_doesnt_keep_is_refused_by_its_name_and_never_dropped() {
         assert_eq!(
             unkept(&json!({"id": "stop-1", "narrowed_to": ["one quest"]})),
             "a room keeps no field \"narrowed_to\" of a stop: it keeps id, shadow, said_by, \
