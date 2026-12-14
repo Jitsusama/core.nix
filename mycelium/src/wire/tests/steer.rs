@@ -42,3 +42,73 @@ fn a_key_its_reader_doesnt_know_is_passed_over_in_a_steer_and_its_answer() {
         "wanted an answer bearing an unknown key read as one without it"
     );
 }
+
+// A steer says which surface asks it in one word beside its
+// address, and the socket writes the word back as it read it. One
+// that says none writes none, and one that names it as nothing
+// names none.
+#[test]
+fn a_steer_says_the_surface_that_asks_it_and_writes_it_back() {
+    let asked = with(steer(), "Steer", "surface", json!("launcher"));
+    let read = serde_json::from_value::<Request>(asked.clone());
+    let read = read.expect("wanted a steer that names its surface read");
+    assert_eq!(
+        serde_json::to_value(&read).expect("a steer writes"),
+        asked,
+        "wanted the surface written back as it was read"
+    );
+    let bare = serde_json::from_value::<Request>(steer()).expect("a steer reads");
+    assert_eq!(
+        serde_json::to_value(&bare).expect("a steer writes"),
+        steer(),
+        "wanted a steer that names no surface to write none"
+    );
+    let nothing = with(steer(), "Steer", "surface", Value::Null);
+    assert_eq!(
+        serde_json::from_value::<Request>(nothing).expect("wanted nothing read as none"),
+        bare,
+        "wanted a surface named as nothing read as none named"
+    );
+}
+
+// A surface said as anything but text, or twice, is no word a node
+// could prove or drop: such a line is no steer at all.
+#[test]
+fn a_steer_that_names_its_surface_as_no_text_or_twice_is_no_request() {
+    for wrong in [json!(7), json!(["launcher"]), json!({"is": "launcher"})] {
+        let asked = with(steer(), "Steer", "surface", wrong.clone());
+        let read = serde_json::from_value::<Request>(asked);
+        assert!(
+            read.is_err(),
+            "wanted no request read of a surface said as {wrong}: {read:?}"
+        );
+    }
+    let twice = r#"{"Steer":{"address":"HERE01","steer":{"text":"carry on"},
+                   "surface":"launcher","surface":"portal"}}"#;
+    let read = serde_json::from_str::<Request>(twice);
+    assert!(
+        read.is_err(),
+        "wanted no request read of a steer that names its surface twice: {read:?}"
+    );
+}
+
+// The answer of a steer names the surface the node laid on its
+// line, and the socket writes it back as it read it; an answer
+// that names none writes none.
+#[test]
+fn a_steers_answer_names_the_surface_laid_on_its_line_and_writes_it_back() {
+    let answered = with(steered(), "Steered", "surface", json!("launcher"));
+    let read = serde_json::from_value::<Response>(answered.clone());
+    let read = read.expect("wanted an answer that names a surface read");
+    assert_eq!(
+        serde_json::to_value(&read).expect("an answer writes"),
+        answered,
+        "wanted the surface written back as it was read"
+    );
+    let bare = serde_json::from_value::<Response>(steered()).expect("an answer reads");
+    assert_eq!(
+        serde_json::to_value(&bare).expect("an answer writes"),
+        steered(),
+        "wanted an answer that names no surface to write none"
+    );
+}

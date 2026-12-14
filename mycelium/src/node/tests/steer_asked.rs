@@ -9,7 +9,7 @@
 //! processes, the program and what the machine declares are the
 //! stand-ins the sprout's cases use.
 
-use super::sprout_said::surface::skiff_proving;
+use super::sprout_said::surface::{UNIT, skiff_proving};
 use super::*;
 
 /// The address the one session on skiff goes by.
@@ -17,6 +17,9 @@ const ADDRESS: &str = "HERE01";
 
 /// What each steer here says.
 const SAID: &str = "carry on";
+
+/// How the log says a steer whose word is dropped goes on.
+const GOES_ON: &str = "it goes on as one that named no surface";
 
 /// Skiff under `dir`, its asker judged `by` and proved as
 /// [`skiff_proving`] stands it, with one session listening there
@@ -126,5 +129,184 @@ async fn who_asked_handed_in_a_steers_own_words_is_left_off_its_line() {
         line_told(&dir).get("asked"),
         None,
         "wanted the key a steer's own words held left off its line"
+    );
+}
+
+/// The line the log says of the surface launcher proved of a steer.
+fn said_proved() -> String {
+    format!(
+        "a steer is asked by the surface launcher: its asker runs in the unit {UNIT} as the \
+         program this machine declares as proving its surfaces"
+    )
+}
+
+/// Now, as the milliseconds the node lays on a line.
+fn now() -> i64 {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+// The launcher asks through one program, and the node takes that
+// program's word of the surface where the kernel tells it runs in
+// the unit the machine declares, as the program the declared link
+// leads to. A steer it says the launcher asks, told to a session
+// here, lays who asked on its line under a key of its own: the
+// person, the surface and when the node proved it. The answer
+// names the surface, and the log says the proof in one line.
+#[tokio::test]
+async fn a_steer_the_declared_program_asks_bears_who_asked_and_is_answered_its_surface() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let before = now();
+    let answer = answered_telling(&skiff, ADDRESS, Some("launcher"), persons_words()).await;
+    let after = now();
+    assert_eq!(
+        answer,
+        json!({"Ok": {"Steered": {"machine": "skiff", "surface": "launcher"}}}),
+        "wanted the answer to name the surface the node proved"
+    );
+    let line = line_told(&dir);
+    let at = line.pointer("/asked/at").and_then(Value::as_i64);
+    let at = at.unwrap_or_else(|| panic!("wanted when who asked was proved, in ms: {line}"));
+    assert!(
+        (before..=after).contains(&at),
+        "wanted who asked proved between {before} and {after}: {at}"
+    );
+    assert_eq!(
+        line.get("asked"),
+        Some(&json!({"by": "person", "surface": "launcher", "at": at})),
+        "wanted who asked whole under a key of its own: the person, the surface and when"
+    );
+    assert_eq!(
+        line.get("from"),
+        Some(&json!("person")),
+        "wanted the steer's own words left as they were said beside it"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [said_proved()],
+        "wanted the one line of a surface proved, naming it and the unit"
+    );
+}
+
+// Any process of the account may say the word. Said by an asker the
+// node judges an agent's, it is dropped, the log saying why, and
+// the steer is told as one that named no surface: no word of who
+// asked on its line, none in its answer.
+#[tokio::test]
+async fn a_surface_an_agents_steer_says_is_dropped_and_the_steer_told_without_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Agent(crate::declared::Kind::Fence));
+    let own = json!({"text": SAID, "from": "OSPREY"});
+    let answer = answered_telling(&skiff, ADDRESS, Some("launcher"), own).await;
+    assert_eq!(
+        answer,
+        told_bare(),
+        "wanted the steer told and answered as one that named no surface"
+    );
+    assert_eq!(
+        line_told(&dir).get("asked"),
+        None,
+        "wanted no word of who asked on the line of a steer whose surface was dropped"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [format!(
+            "a steer says the surface launcher asks it, and the word is dropped: its asker is \
+             an agent's process; {GOES_ON}"
+        )],
+        "wanted the one line of a word dropped, saying why"
+    );
+}
+
+// A surface is named in one word of lowercase letters. Anything
+// else is dropped and never said back, since the log would hold
+// whatever an asker wrote, and the steer is told without it.
+#[tokio::test]
+async fn a_steers_surface_named_in_no_plain_word_is_dropped_and_never_said_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let answer = answered_telling(&skiff, ADDRESS, Some("Launcher 2"), persons_words()).await;
+    assert_eq!(
+        answer,
+        told_bare(),
+        "wanted the steer told and answered as one that named no surface"
+    );
+    assert_eq!(
+        line_told(&dir).get("asked"),
+        None,
+        "wanted no word of who asked on the line of a steer whose surface was misnamed"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [format!(
+            "a steer names the surface that asks it in no word of lowercase letters, 32 at \
+             most, and the word is dropped; {GOES_ON}"
+        )],
+        "wanted the one line of a word that names no surface, the word itself unsaid"
+    );
+}
+
+// A wake says nothing and leaves no line in an inbox, so there is
+// nothing to lay who asked on: the surface is proved, the log says
+// so, the parked session is woken, and the answer names no surface.
+#[tokio::test]
+async fn a_wake_the_declared_program_asks_is_answered_no_surface() {
+    const PARKED: &str = "PARKED";
+    const HOLD: &str = "e0r1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let (holder, program) = holds_for_real(&skiff.held, HOLD);
+    let _let_go = LetGo(vec![holder, program]);
+    let wake = skiff.held.join(format!("{HOLD}.wake"));
+    let parked = json!({
+        "session": "s-parked", "addresses": [PARKED], "state": "parked",
+        "at": jiff::Timestamp::now().to_string(), "wake": wake,
+    });
+    skiff.store.start_here("s-parked", parked, false);
+    skiff.read_sessions();
+    let waking = json!({"act": "wake", "from": "person"});
+    let answer = answered_telling(&skiff, PARKED, Some("launcher"), waking).await;
+    assert_eq!(
+        answer,
+        told_bare(),
+        "wanted a wake answered no surface, since it leaves no line to bear one"
+    );
+    assert!(
+        wake.exists(),
+        "wanted the parked session woken through its holder's file"
+    );
+    assert_eq!(
+        held_in(&dir.join("steer").join(PARKED)),
+        Vec::<Value>::new(),
+        "wanted no line left in the inbox by a wake"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [said_proved()],
+        "wanted the one line of a surface proved, though no line bears it"
+    );
+}
+
+// The surface is proved of the asker before anything of the steer
+// is judged, so the log says its line of a steer that is then
+// refused too: here one told to an address no session goes by.
+#[tokio::test]
+async fn a_steer_that_is_refused_has_the_line_of_its_surface_said_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let answer = answered_telling(&skiff, "NOBODY", Some("launcher"), persons_words()).await;
+    assert!(
+        answer.get("Err").is_some(),
+        "wanted a steer to an address no session goes by refused: {answer}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [said_proved()],
+        "wanted the one line of a surface proved, though the steer was refused"
     );
 }

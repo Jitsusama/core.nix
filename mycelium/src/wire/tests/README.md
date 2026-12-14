@@ -21,6 +21,8 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   as the socket writes each ask and reads it back.
 - `steer.rs`: which surface asks a steer, as the socket reads the
   ask and its answer and writes each back: a key its reader doesn't
-  know is passed over in both.
+  know is passed over in both, a surface said is written back as it
+  was read, one named as nothing is none, and one said as no text,
+  or twice, is no request.
 - `watch.rs`: what a watch asks, as the socket reads the ask and
   writes it back.

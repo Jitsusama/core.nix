@@ -1006,7 +1006,14 @@ areas sharing one would hide one from a reader:
 - `steer_asked.rs`: what a steer bears of the surface that asks it.
   One that names none lays no word of who asked, is answered none
   and has the log say nothing of a surface; and who asked, handed
-  in a steer's own words, is left off its line.
+  in a steer's own words, is left off its line. One the declared
+  program says a surface asks lays who asked on its line, the
+  person, the surface and when, and is answered the surface, the
+  log saying the proof; a word an agent's asker says, or one in no
+  plain word, is dropped, the log saying why, and the steer told
+  without it; a wake, which leaves no line, is answered none; and
+  a steer that is refused has the line of its surface said all the
+  same.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
