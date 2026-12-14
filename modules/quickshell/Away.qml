@@ -81,7 +81,7 @@ Singleton {
             }
             return;
         }
-        const held = before;
+        const held = before || gone;
         owed = false;
         before = false;
         gone = false;
@@ -114,8 +114,11 @@ Singleton {
         respectInhibitors: true
         // Only its going idle is read: what ends it may be no key of his.
         onIsIdleChanged: {
-            if (isIdle) {
+            if (isIdle && !root.gone) {
                 root.gone = true;
+                // Told as a key's end of it is, so the journal holds both.
+                console.info(`away: no key in ${root.after} s and nothing keeping the screen`
+                    + " awake, so Joel is away");
             }
         }
     }
