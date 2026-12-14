@@ -34,7 +34,13 @@ pub struct Cell<'a> {
     pub session: &'a str,
     pub machine: &'a str,
     pub standing: Standing,
+    /// The trees it works in, as its presence lists them, each naming
+    /// its repository as Code keys it; no list where it says none.
+    pub trees: &'a Value,
 }
+
+/// The trees of a cell that says none.
+pub const NO_TREES: &Value = &Value::Null;
 
 impl Cell<'_> {
     /// Whether it still stands anywhere: an ended cell is held by no
@@ -521,6 +527,7 @@ pub(crate) mod fixture {
             session,
             machine,
             standing,
+            trees: super::NO_TREES,
         }
     }
 

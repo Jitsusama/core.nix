@@ -19,7 +19,7 @@ use crate::page::{self, Glance};
 use crate::ready::Made;
 use crate::realm::Realm;
 use crate::session::Session;
-use crate::survey::{Cell, Hold, Rent, Survey};
+use crate::survey::{Cell, Hold, NO_TREES, Rent, Survey};
 use crate::{
     cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place, signs,
 };
@@ -103,6 +103,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
             session: cell.session.id(),
             machine: cell.session.machine(),
             standing: cell.stands,
+            trees: (cell.session.presence()).map_or(NO_TREES, |presence| &presence["trees"]),
         })
         .collect();
     let held = realm.cells().iter();
@@ -714,6 +715,11 @@ mod tests {
     #[test]
     fn networks_reads_as_the_contract_writes_it() {
         contract::holds("networks", &[]);
+    }
+
+    #[test]
+    fn a_headings_fold_reads_as_the_contract_writes_it() {
+        contract::holds("networks/rest/repository", &[]);
     }
 
     #[test]
