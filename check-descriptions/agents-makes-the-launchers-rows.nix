@@ -169,7 +169,10 @@
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
   count out at none, a cell in line says its place where another says it is
-  moving, one at or past four-fifths of its context says how full first, and the
+  moving, one at or past four-fifths of its context says how full first, each
+  ends with what it spent today where spend-watch says so and the screen isn't shared,
+  the costliest lens saying it once and the heaviest after what the cell holds, a cell's
+  drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''
