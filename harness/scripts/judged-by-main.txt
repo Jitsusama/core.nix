@@ -20,11 +20,13 @@
 # the head holds: what the older one excused, the newer may not. The
 # line is the head's own check's word, as its pass is.
 #
-# The repository's own gate (`merge-net ready`) is to read main's copy
-# of this list, never a head's, before it lets a pass made against an
-# older main stand. Until it does, nothing reads the list but its
-# case, tests/package/code/the-gate-lists-what-main-judges.test.ts,
-# which holds the list to the scripts as they stand. It fails where a
+# The repository's own gate (`merge-net ready`) reads main's copy of
+# this list, never a head's, before it lets a pass made against an
+# older main stand, and the last gate reads it before it writes a
+# pass against the main the whole gate began on (judges_unmoved in
+# gate-objects.sh). Its case,
+# tests/package/code/the-gate-lists-what-main-judges.test.ts,
+# holds the list to the scripts as they stand. It fails where a
 # line of a gate script that names main by one of the names it knows
 # changes, or a new one comes: weigh that read here before the case is
 # taught it. It is a guard against forgetting and no fence: a read of

@@ -63,7 +63,7 @@ async fn a_session_first_found_in_a_hold_has_its_line_kept_with_no_look() {
 // hold may be seen before the session says it is here or after: the
 // judgement that first has both keeps the line.
 #[tokio::test]
-async fn a_hold_first_found_naming_a_session_no_hold_seats_has_its_line_kept_with_no_look() {
+async fn a_hold_first_found_naming_a_session_no_hold_holds_has_its_line_kept_with_no_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let skiff = keeping(dir.path(), &store);

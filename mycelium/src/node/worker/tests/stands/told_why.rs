@@ -519,7 +519,7 @@ async fn a_notice_says_on_whose_word_a_session_answered_to_the_cells_it_is_told(
 // may read it (council 000063). The lead reads of a session that answered to
 // its address, and the log says whose word that is.
 #[tokio::test(start_paused = true)]
-async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() {
+async fn a_lead_a_session_listed_reads_of_a_session_that_answered_to_its_address() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();

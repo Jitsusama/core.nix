@@ -62,10 +62,10 @@ fn a_merge_whose_tree_does_not_compile_is_owed_and_says_what_cargo_said() {
         )) && owed.contains("; (2) passed: ")
             && owed.ends_with(&format!(
                 "; (3) passed: none of the 0 names and 0 quoted strings the head takes out \
-                 is in one of the 1 line main added since; (4) FAILED: `cargo check \
-                 --all-targets --locked` ended 101, as a target that doesn't compile or a \
-                 manifest cargo can't read does, after 31 s in mycelium/ on the tree {}, in \
-                 the tree's own shell: error[E0425]: cannot find value `gone`; --> \
+                 under mycelium/ is in one of the 1 line main added there since; (4) FAILED: \
+                 `cargo check --all-targets --locked` ended 101, as a target that doesn't \
+                 compile or a manifest cargo can't read does, after 31 s in mycelium/ on the \
+                 tree {}, in the tree's own shell: error[E0425]: cannot find value `gone`; --> \
                  src/a.rs:3:5; a merge that doesn't compile is a red at main, so no yes is \
                  said of it, and the head is remade on main and gated again",
                 short(&tree)

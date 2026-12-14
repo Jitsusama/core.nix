@@ -380,7 +380,7 @@ async fn a_process_in_another_hold_isnt_carried_as_a_session_it_claims() {
 // hold the asking process runs in, is no seat of that hold: the node
 // never took it through its worker socket.
 #[tokio::test]
-async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_seat() {
+async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let node = skiff_worker_machine(dir.path(), &store);

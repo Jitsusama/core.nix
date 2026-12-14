@@ -685,7 +685,7 @@ fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_ask
 /// starter left, which that socket ends none of, so it is refused here
 /// and nothing is asked.
 #[test]
-fn a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside() {
+fn a_sessions_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside() {
     let (home, rows) = checkout_on_tern();
     let worker = home.path().join("worker.sock");
     let ended = serde_json::json!({"Ok": {"Ended": {"machine": "wren", "held": "3e3e3e3e",

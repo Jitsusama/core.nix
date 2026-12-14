@@ -206,6 +206,10 @@ fn the_unread_headline_is_the_launchers_words_for_it() {
     let head = unread_head(&words, "asked").expect("Asked For's unread headline");
     assert_eq!(head["head"]["said"], "can't read it");
     assert_eq!(head["head"]["glyph"], "failed");
+    assert_eq!(
+        head["head"]["unread"], true,
+        "an unread headline doesn't say that it is unread as data"
+    );
     assert_eq!(unread_head(&words, "spec"), None, "Spec's words say none");
     let torn = words.with_extension("torn");
     std::fs::write(&torn, r#"{"things": [{"id": "asked:head", "sa"#)
@@ -242,7 +246,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     assert_eq!(
         asked_kept.get("head:asked").expect("Asked For's headline")["head"],
         json!({"key": "head:asked", "place": "asked",
-            "said": "can't read what you asked for now", "glyph": "failed"}),
+            "said": "can't read what you asked for now", "glyph": "failed", "unread": true}),
         "headed in Asked For's own words for what can't be read"
     );
     let mut spec_kept = Kept::default();
