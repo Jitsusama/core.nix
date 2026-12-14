@@ -207,6 +207,8 @@ pub fn descendants(samples: &[Sample], pid: u32) -> Vec<u32> {
 /// for filling `path`. The name is the writer's own to choose, and a
 /// unit's description is drawn in a terminal by whoever asks after the
 /// unit, so it is quoted, as a line says any name another process chose.
+/// The path is a mount the guard's own settings name, so it is said as
+/// it is.
 #[must_use]
 pub fn described(name: &str, pid: u32, path: &Path) -> String {
     format!(

@@ -155,12 +155,13 @@ fn on_disk(entry: &Value) -> String {
 /// What the pass `entry` took and ended before measuring, said beside
 /// what it freed, which is what it measured: before how it ended, since
 /// a terminal cuts a row at its end, and a pass stopped as it settles
-/// ends in more words than most rows have room for.
+/// ends in more words than most rows have room for. In two words and
+/// a stop, which fit the 24 cells a table leaves its last column
+/// whatever the row's band: «650.3 MiB taken unmeasured;» was cut
+/// again on a nearly full disk's row at eighty cells.
 fn taken_unmeasured(entry: &Value) -> String {
     let taken = entry["unmeasured"].as_u64().filter(|taken| *taken > 0);
-    taken.map_or_else(String::new, |taken| {
-        format!("{} taken unmeasured; ", size(taken))
-    })
+    taken.map_or_else(String::new, |taken| format!("{} unmeasured; ", size(taken)))
 }
 
 /// What a pass that ended for something else gave way to, said after

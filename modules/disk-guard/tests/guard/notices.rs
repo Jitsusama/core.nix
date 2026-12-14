@@ -1,5 +1,6 @@
 use disk_guard::band::Band;
 use disk_guard::daemon::{FilesystemStatus, LastPass, Passing, Status, Writing};
+use disk_guard::giving_way::Way;
 use disk_guard::notices::{Change, Notice, Urgency, change, standing};
 use disk_guard::pass::Failing;
 use std::path::PathBuf;
@@ -687,14 +688,19 @@ fn the_notice_goes_once_no_disk_is_nearly_full() {
 #[test]
 fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
     let filling = |last| status(&[("/", Band::Filling, 250)], Some(last));
+    // As the guard words each, so a stop or a capital put on one there
+    // is read here in the sentence it ends.
     let ways = [
-        "the writers' hold /run/user/1000/calls-heard keeps",
-        "the thaw of \"cargo\" (app.scope), frozen for /builds, which has room again",
-        "/builds grown short of room",
+        Way::Hold(PathBuf::from("/run/user/1000/calls-heard")),
+        Way::Thaw {
+            path: PathBuf::from("/builds"),
+            writer: "\"cargo\" (app.scope)".to_owned(),
+        },
+        Way::Short(PathBuf::from("/builds")),
     ];
-    for way in ways {
+    for way in ways.map(|way| way.to()) {
         let gave = LastPass {
-            gave_way: Some(way.to_owned()),
+            gave_way: Some(way.clone()),
             ..pass(3.0, Band::Filling, "stopped", 0)
         };
         let told = standing(&filling(gave)).expect("a pass that gave way on a filling disk");
