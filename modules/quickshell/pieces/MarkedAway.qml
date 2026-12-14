@@ -171,8 +171,9 @@ Piece {
     // 2026-12-13). Each coming back is one a shell sees: a shell started
     // again has asked for none. How long it is left to grows with each
     // ask in a row that ended so (`keysTries`, and when the last was
-    // asked, `keysAskedAt`; AwayKeys.js's leftTo), and any answer of the
-    // door's own, or another coming back, starts the count anew.
+    // asked, `keysAskedAt`; AwayKeys.js's leftTo), and another coming back
+    // starts the count anew: an answer of the door's own ends the asking
+    // for its coming back, so nothing is counted after one.
     property bool byKeys: false
     property real keysAsked: 0
     property real keysAgain: 0
@@ -352,8 +353,6 @@ Piece {
         if (byKeys && AwayKeys.retries(became)) {
             keysTries += 1;
             keysAgain = AwayKeys.leftTo(keysAskedAt, keysTries);
-        } else if (byKeys) {
-            keysTries = 0;
         }
         const says = AwayMark.written(code, became, byKeys);
         if (says.warns)

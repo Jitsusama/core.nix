@@ -137,7 +137,7 @@ function retries(became) {
 // 2026-12-14).
 const AGAIN_AT_MOST = 60 * MINUTE;
 function leftTo(asked, tries) {
-    const doubled = MINUTE * 2 ** Math.min(Math.max(tries, 1) - 1, 10);
+    const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
     return asked + Math.min(AGAIN_AT_MOST, doubled);
 }
 
