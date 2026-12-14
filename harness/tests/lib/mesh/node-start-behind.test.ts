@@ -10,12 +10,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startAt } from "../../../lib/mesh/node.ts";
+import { SOCKET_ROOT } from "../../setup/temp-root.ts";
 
 let root: string;
 let server: Server | undefined;
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "node-start-behind-"));
+	// Under a session's own temporary folder a socket's path runs past
+	// what a socket's name may hold.
+	root = mkdtempSync(
+		join(process.env[SOCKET_ROOT] ?? tmpdir(), "node-start-behind-"),
+	);
 });
 
 afterEach(async () => {

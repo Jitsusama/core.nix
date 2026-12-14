@@ -2,7 +2,7 @@
  * A spawn's start says the person is behind its asker only where that
  * is the asker's own to say, as a sprout's does: a session they are
  * behind by its starter's word says nothing, so the word goes one
- * start and no further.
+ * start and no further. A start asked strict says nothing either.
  */
 
 import { join } from "node:path";
@@ -27,20 +27,26 @@ const session = () => {
 	} as unknown as Parameters<typeof startSaying>[0];
 };
 
-/** What a spawn asks a node where the asker's node says `more` of its start. */
-async function asked(more: object) {
-	await node(() => [
+/**
+ * What a spawn asks a node for `start` where the asker's node says
+ * `more` of the asker's own start, and how often that node was asked
+ * who started the asker.
+ */
+async function asked(more: object, start: object = START) {
+	const heard = await node(() => [
 		JSON.stringify({
 			Ok: { StartedOwn: { held: "hold-7", by: "unknown", at: AT, ...more } },
 		}),
 	]);
 	vi.stubEnv(WORKER_SOCKET_VARIABLE, join(dir, "worker.sock"));
+	// A subagent's shell names its run, and nobody is behind one.
+	vi.stubEnv("SUBAGENT_RUN_ID", "");
 	const starts: object[] = [];
-	await startSaying(session(), async (start) => {
-		starts.push(start);
+	await startSaying(session(), async (asking) => {
+		starts.push(asking);
 		return { ok: false, reason: "refused" };
-	})(START);
-	return starts;
+	})(start as typeof START);
+	return { starts, asks: heard.connections.length };
 }
 
 describe("a spawn asking a start", () => {
@@ -50,18 +56,39 @@ describe("a spawn asking a start", () => {
 	});
 
 	const of = { address: "CELL42", at: AT, words: "a".repeat(64), joined: 1 };
+	const theirs = {
+		asked: { by: "person", at: AT, words: of.words, from: "home" },
+	};
 
 	it("says nothing of who is behind it where only its starter's word says so", async () => {
-		const starts = await asked({ asked_of: of, behind: true });
+		const { starts, asks } = await asked({ asked_of: of, behind: true });
 
 		expect(starts).toEqual([START]);
+		// Its node was asked, so the word was read and left unsaid.
+		expect(asks).toBe(1);
 	});
 
 	it("says the person is behind it where they asked its start themselves", async () => {
-		const starts = await asked({
-			asked: { by: "person", at: AT, words: of.words, from: "home" },
-		});
+		const { starts } = await asked(theirs);
 
 		expect(starts).toEqual([{ ...START, behind: true }]);
+	});
+
+	// A strict session is the kind started for work that reads a
+	// stranger's text: it posts by the person's list alone.
+	it("says nothing of who is behind it of a start asked strict", async () => {
+		const strict = { ...START, fence: { kind: "strict", from: "spawn" } };
+
+		const { starts } = await asked(theirs, strict);
+
+		expect(starts).toEqual([strict]);
+	});
+
+	it("says it of a start asked in the agent fence", async () => {
+		const fenced = { ...START, fence: { kind: "fence", from: "spawn" } };
+
+		const { starts } = await asked(theirs, fenced);
+
+		expect(starts).toEqual([{ ...fenced, behind: true }]);
 	});
 });
