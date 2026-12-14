@@ -12,7 +12,7 @@
 
 use serde_json::Value;
 
-use super::changes::{Fields, Said};
+use super::changes::{self, Fields, Said, named};
 use super::{Refused, Sense, Unit, Wanted};
 
 /// The source of what a node keeps of each cell it lists.
@@ -24,6 +24,33 @@ pub const MACHINES: &str = "machines";
 /// Each source a node reads of itself.
 pub const SOURCES: [&str; 2] = [CELLS, MACHINES];
 
+/// The words a field may hold, for each field that holds one of a few,
+/// as the records already say them: a cell's state as its presence
+/// stands, a machine's as its links reach it.
+const WORDS: [(&str, &str, &[&str]); 2] = [
+    (CELLS, "state", &["busy", "idle", "ended", "unreachable"]),
+    (MACHINES, "reach", &["ready", "unreachable", "stopped"]),
+];
+
+/// The fields of each source that hold a name: what a record says of
+/// a cell's machine, quest and title, held as a value is
+/// ([`named`]), so a term compares with it and no cell is handed a
+/// title as its writer wrote it.
+const NAMES: [(&str, &str); 3] = [(CELLS, "machine"), (CELLS, "quest"), (CELLS, "title")];
+
+/// The fields of each source that hold a count.
+const COUNTS: [(&str, &str); 1] = [(MACHINES, "sessions")];
+
+/// How many parts a unit of each source holds after it at the most:
+/// the node, then the machine and the cell's address, or the machine.
+const DEEPEST: [(&str, usize); 2] = [(CELLS, 3), (MACHINES, 2)];
+
+/// Whether `source` is one a node reads of itself.
+#[must_use]
+pub fn reads(source: &str) -> bool {
+    SOURCES.contains(&source)
+}
+
 /// Whether a receptor may say lines of `source`.
 ///
 /// # Errors
@@ -31,14 +58,65 @@ pub const SOURCES: [&str; 2] = [CELLS, MACHINES];
 /// When `source` is one a node reads of itself, whose lines are its
 /// own records' and so no receptor's word.
 pub fn said_by_receptor(source: &str) -> Result<(), String> {
-    todo!("{source:?}")
+    if reads(source) {
+        return Err(format!(
+            "{source} is what the node says of its own records, and no receptor's to say"
+        ));
+    }
+    Ok(())
 }
 
 /// The node that keeps the record `unit` is of, where `unit` is one of
 /// a source a node reads of itself.
 #[must_use]
 pub fn kept_by(unit: &Unit) -> Option<&str> {
-    todo!("{unit:?}")
+    let node = unit.parts().first().filter(|_| reads(unit.source()))?;
+    Some(node)
+}
+
+/// What the field `field` of `source` may hold, in words, where that
+/// source has it.
+fn shape(source: &str, field: &str) -> Option<String> {
+    let words = WORDS
+        .iter()
+        .find(|(of, name, _)| *of == source && *name == field);
+    if let Some((_, _, words)) = words {
+        return Some(format!("one of {}", words.join(", ")));
+    }
+    if NAMES.contains(&(source, field)) {
+        return Some("a name".to_owned());
+    }
+    COUNTS
+        .contains(&(source, field))
+        .then(|| "a count".to_owned())
+}
+
+/// `value` as the field `field` of `source` holds it, or none where
+/// that source has no such field or the field may not hold that.
+fn held(source: &str, field: &str, value: &Value) -> Option<Vec<String>> {
+    let words = WORDS
+        .iter()
+        .find(|(of, name, _)| *of == source && *name == field);
+    if let Some((_, _, words)) = words {
+        let word = value.as_str().filter(|word| words.contains(word))?;
+        return Some(vec![word.to_owned()]);
+    }
+    if NAMES.contains(&(source, field)) {
+        return Some(vec![named(value.as_str()?)]);
+    }
+    if COUNTS.contains(&(source, field)) {
+        let count = value.as_u64().filter(|count| *count < 1_000_000_000)?;
+        return Some(vec![count.to_string()]);
+    }
+    None
+}
+
+/// Whether `unit` is one this source's lines are of: a cell or a
+/// machine whole, beneath the node that keeps it.
+fn one(unit: &Unit) -> bool {
+    DEEPEST
+        .iter()
+        .any(|(source, deepest)| unit.source() == *source && unit.parts().len() == *deepest)
 }
 
 /// What `line`, one the node says of itself, holds: `unit` and
@@ -51,7 +129,42 @@ pub fn kept_by(unit: &Unit) -> Option<&str> {
 /// field is none of that source's or holds what that field may not.
 /// Why names the field and never says a value back.
 pub fn said(line: &Value) -> Result<Said, String> {
-    todo!("{line:?}")
+    let line = line.as_object().ok_or("a line is an object")?;
+    if line
+        .keys()
+        .any(|key| !matches!(&key[..], "unit" | "fields"))
+    {
+        return Err("a line the node says of itself holds unit and fields".to_owned());
+    }
+    let unit = line
+        .get("unit")
+        .and_then(Value::as_str)
+        .ok_or("a line names its unit")?;
+    let unit = Unit::parse(unit)?;
+    if !one(&unit) {
+        return Err(format!(
+            "a line is of one cell, {CELLS}/NODE/MACHINE/ADDRESS, or one machine, \
+             {MACHINES}/NODE/NAME"
+        ));
+    }
+    let said = line
+        .get("fields")
+        .and_then(Value::as_object)
+        .ok_or("a line holds its fields as an object")?;
+    let source = unit.source().to_owned();
+    let mut fields = Fields::new();
+    for (field, value) in said {
+        let held = held(&source, field, value).ok_or_else(|| match shape(&source, field) {
+            Some(shape) => format!("the field {field} holds {shape}"),
+            None => format!("{source} has no field {field}"),
+        })?;
+        fields.insert(field.clone(), held);
+    }
+    Ok(Said {
+        unit,
+        fields,
+        ends: false,
+    })
 }
 
 /// Whether a source a node reads of itself can ever answer `sense`,
@@ -63,7 +176,52 @@ pub fn said(line: &Value) -> Result<Said, String> {
 /// beneath it; when a term of it names a field its source has none
 /// of; or when no value a term names is one its field could hold.
 pub fn answers(sense: &Sense) -> Result<(), String> {
-    todo!("{sense:?}")
+    let unit = sense.unit();
+    let source = unit.source();
+    let deepest = DEEPEST.iter().find(|(of, _)| *of == source);
+    let Some((_, deepest)) = deepest else {
+        return Err(format!(
+            "a unit a node reads of itself opens with {CELLS} or {MACHINES}"
+        ));
+    };
+    if unit.parts().len() > *deepest {
+        return Err(format!(
+            "{CELLS} holds nothing beneath a cell, {CELLS}/NODE/MACHINE/ADDRESS, and \
+             {MACHINES} nothing beneath a machine, {MACHINES}/NODE/NAME"
+        ));
+    }
+    if let Some(field) = sense.fields().find(|field| shape(source, field).is_none()) {
+        return Err(format!("{source} has no field {field}"));
+    }
+    for (field, values) in sense.terms() {
+        // A count's term names digits, which its field holds as a
+        // number is said.
+        let could = |value: &String| {
+            let number = value.parse::<u64>().ok().map(Value::from);
+            [Some(Value::from(&value[..])), number]
+                .into_iter()
+                .flatten()
+                .any(|said| held(source, field, &said).is_some_and(|held| held == [&value[..]]))
+        };
+        if let Some(shape) = shape(source, field).filter(|_| !values.iter().any(could)) {
+            return Err(format!(
+                "the field {field} holds {shape}, and its term names none it could"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Whether a source the node keeps can ever answer `sense`, where its
+/// source is one: `changes` as [`changes::answers`] says, and each one
+/// it reads of itself as [`answers`] does; none for any other source.
+#[must_use]
+pub fn node_answers(sense: &Sense) -> Option<Result<(), String>> {
+    let source = sense.unit().source();
+    if source == changes::SOURCE {
+        return Some(changes::answers(sense));
+    }
+    reads(source).then(|| answers(sense))
 }
 
 /// Of `asked`, those of a source the node reads of itself, which are
@@ -77,7 +235,20 @@ pub fn open_where_shut(
     taken: &mut Vec<Wanted>,
     refused: &mut Vec<Refused>,
 ) -> Vec<Wanted> {
-    todo!("{asked:?}, {taken:?}, {refused:?}")
+    let (kept, rest): (Vec<_>, Vec<_>) = asked
+        .into_iter()
+        .partition(|wanted| reads(wanted.sense.unit().source()));
+    for wanted in kept {
+        match answers(&wanted.sense) {
+            Ok(()) => taken.push(wanted),
+            Err(why) => refused.push(Refused {
+                id: wanted.id,
+                why,
+                named: None,
+            }),
+        }
+    }
+    rest
 }
 
 #[cfg(test)]

@@ -6,11 +6,56 @@
 //! learn a cell went idle; and the minute's saying keeps each unit the
 //! tray holds, which it lets go of once nothing said it for a day.
 
-use serde_json::{Value, json};
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{Map, Value, json};
 
 use crate::facts::{self, Readiness};
+use crate::node::{Shared, ticking};
 use crate::record::{Session, State};
+use crate::sense::Unit;
+use crate::sense::changes::MOST_AT_ONCE;
 use crate::sense::kept::{CELLS, MACHINES};
+use crate::store::Store;
+
+/// How often every line is said again where nothing moved.
+const SAID_EVERY: Duration = Duration::from_secs(60);
+
+/// `unit` and `fields` as a line, where `unit` is one a line may be
+/// of: a session or a machine whose name no unit holds is said of by
+/// no line, rather than one the tray refuses each minute.
+fn line(unit: String, fields: Map<String, Value>) -> Option<Value> {
+    Unit::parse(&unit).ok()?;
+    let mut line = Map::new();
+    line.insert("unit".to_owned(), Value::String(unit));
+    line.insert("fields".to_owned(), Value::Object(fields));
+    Some(Value::Object(line))
+}
+
+/// The line of `session`, as the node `here` lists it.
+fn cell(here: &str, session: &Session) -> Option<Value> {
+    let mut fields = Map::new();
+    fields.insert("state".to_owned(), json!(session.state));
+    fields.insert("machine".to_owned(), json!(session.machine));
+    if let Some(quest) = &session.quest {
+        fields.insert("quest".to_owned(), json!(quest));
+    }
+    if let Some(title) = &session.title {
+        fields.insert("title".to_owned(), json!(title));
+    }
+    let unit = format!("{CELLS}/{here}/{}/{}", session.machine, session.address);
+    line(unit, fields)
+}
+
+/// The line of the machine `name`, as the node `here` lists it, which
+/// stands as `reach` says and runs `sessions` sessions.
+fn machine(here: &str, name: &str, reach: Readiness, sessions: usize) -> Option<Value> {
+    let mut fields = Map::new();
+    fields.insert("reach".to_owned(), json!(reach));
+    fields.insert("sessions".to_owned(), json!(sessions));
+    line(format!("{MACHINES}/{here}/{name}"), fields)
+}
 
 /// Each line of `sessions` and of `machines` the node `here` lists,
 /// by source: this machine is ready, being the one that says so, and
@@ -20,7 +65,80 @@ fn lines(
     sessions: &[Session],
     machines: &[facts::Machine],
 ) -> [(&'static str, Vec<Value>); 2] {
-    todo!("{here} {sessions:?} {machines:?}")
+    let runs = |name: &str| {
+        let on = |session: &&Session| session.machine == name;
+        let live = |session: &&Session| matches!(session.state, State::Busy | State::Idle);
+        sessions.iter().filter(on).filter(live).count()
+    };
+    let others = machines.iter().filter(|one| one.name != here);
+    let reach = std::iter::once((here, Readiness::Ready))
+        .chain(others.map(|one| (one.name.as_str(), one.state)));
+    let machines = reach
+        .filter_map(|(name, reach)| machine(here, name, reach, runs(name)))
+        .collect();
+    let cells = sessions
+        .iter()
+        .filter_map(|session| cell(here, session))
+        .collect();
+    [(CELLS, cells), (MACHINES, machines)]
+}
+
+impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
+    /// Says to the tray each line no receptor here reads, for as long
+    /// as the node runs: what it reads of itself, and what its maker
+    /// reads for it ([`Self::read_through_maker`]).
+    pub(in crate::node) async fn say_unread(self) {
+        tokio::join!(self.clone().say_kept(), self.read_through_maker());
+    }
+
+    /// Says what the node reads of itself to its tray as the sessions
+    /// or the machines move, and each minute.
+    async fn say_kept(self) {
+        let mut sessions = self.said.sessions.subscribe();
+        let mut machines = self.said.machines.subscribe();
+        let mut every = ticking(SAID_EVERY);
+        loop {
+            tokio::select! {
+                told = sessions.changed() => if told.is_err() { return },
+                told = machines.changed() => if told.is_err() { return },
+                _ = every.tick() => {}
+            }
+            self.say_kept_now().await;
+        }
+    }
+
+    /// Says each cell and machine the node lists now to its tray, as
+    /// the node's own word, on a thread of its own, saying where the
+    /// tray refused any: a line the node says of itself is refused
+    /// only by a fault of its own.
+    async fn say_kept_now(&self) {
+        let sessions = self.lock().state.sessions();
+        let machines = self.as_heard(self.others());
+        let lines = lines(&self.machine, &sessions, &machines);
+        let sensing = Arc::clone(&self.sensing);
+        let now = jiff::Timestamp::now().as_millisecond();
+        let taken = tokio::task::spawn_blocking(move || {
+            let mut why = Vec::new();
+            for (source, lines) in &lines {
+                for some in lines.chunks(MOST_AT_ONCE) {
+                    match sensing.tray.found(source, some, now) {
+                        Ok(found) => why.extend(found.why),
+                        Err(refused) => why.push(refused),
+                    }
+                }
+            }
+            (why, sensing.tray.rested())
+        });
+        let Ok((why, unrested)) = taken.await else {
+            return;
+        };
+        if let Some(why) = why.first() {
+            said!("the tray refused what the node says of its cells and machines: {why}");
+        }
+        if let Some(line) = unrested {
+            said!("{line}");
+        }
+    }
 }
 
 #[cfg(test)]

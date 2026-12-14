@@ -134,6 +134,10 @@ impl Open {
     /// may be told of `unit`: whether the table names it, or a unit it
     /// is beneath, in a list open to a cell so fenced. A unit above one
     /// the table names is shut, since it holds what was never opened.
+    /// A unit of a source the node reads of itself
+    /// ([`kept`](super::kept)) is open to every cell, table or none: it
+    /// holds what the node already shows any process that asks, and
+    /// nothing read outside.
     ///
     /// `fence` is the strictest of what the cell's process shows now and
     /// any it was seen in, and `Kind::Strict` where neither can be told.
@@ -141,9 +145,11 @@ impl Open {
     /// it never looked at, so that record alone is not it.
     #[must_use]
     pub fn opens(&self, unit: &Unit, fence: Kind) -> bool {
-        self.units
-            .iter()
-            .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
+        super::kept::reads(unit.source())
+            || self
+                .units
+                .iter()
+                .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
     }
 
     /// Whether the table names `unit`, or a unit it is beneath, in any
