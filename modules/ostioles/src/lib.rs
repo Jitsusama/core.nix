@@ -4,8 +4,9 @@
 //! window's own socket followed ([`follows`]) and tried again where its
 //! watch ended ([`tries`]), reached as a window's only where its own
 //! process listens on it ([`socket`]), the records
-//! held of them and their order ([`held`]), and what it tells the
-//! journal, each kind of line paced ([`journal`]).
+//! held of them and their order ([`held`]), a show of a cell passed to
+//! the window that takes it ([`show`]), and what it tells the journal,
+//! each kind of line paced ([`journal`]).
 //!
 //! The folder's watch and each following hand what they hear to the
 //! daemon's one loop (main.rs) as a [`Heard`], which is all that moves

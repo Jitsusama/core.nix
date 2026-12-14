@@ -1,7 +1,7 @@
 # The ostioles daemon: the one address a program asks about ostiole
-# windows, which follows each window's own socket and serves their
-# records over one, in the shell's daemon interface (src/main.rs says
-# how).
+# windows, which follows each window's own socket, serves their records
+# over one, in the shell's daemon interface, and passes a show of a cell
+# to the window that takes it (src/main.rs says how).
 [package]
 name = "ostioles"
 version = "0.1.0"

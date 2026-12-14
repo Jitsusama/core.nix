@@ -1,7 +1,7 @@
 //! The ostioles daemon: the one address a program asks about ostiole
-//! windows: which are open and what each shows (Joel, 2026-12-14: "i
-//! want launcher integrations to bring things up in ostiole instead of a
-//! new pi window").
+//! windows: which are open, what each shows, and to show a cell in one
+//! (Joel, 2026-12-14: "i want launcher integrations to bring things up in
+//! ostiole instead of a new pi window").
 //!
 //! Each ostiole that runs serves one record of itself, a `window`, at a
 //! socket of its own named for its process, in `portal/windows` of the
@@ -17,8 +17,13 @@
 //! made or goes (folder.rs), each window says when its record moves
 //! (follows.rs), and one loop here takes both and hands daemon-serve the
 //! records whole, the window he touched last ahead (held.rs), and only
-//! where what it took moved them. It takes no act yet: a cell is still
-//! shown in a window by that window's own door.
+//! where what it took moved them.
+//!
+//! It takes one act, a show of a cell, which it passes to the window that
+//! takes it and answers as that window did (show.rs). Each is answered on
+//! a thread of its own from the windows as last listed, so a window slow
+//! to answer holds up neither the loop nor the next ask, and with no
+//! window open it's refused without waiting on anything.
 //!
 //! Its socket is answered only once what is open when it starts has been
 //! heard, each window's record or its watch's end: asked for the windows
@@ -49,14 +54,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::sync::mpsc::{self, SyncSender};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use daemon_serve::serve::{self, Shared};
 use ostioles::follows::{self, Stop, Window};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
+use ostioles::show::{self, SHOW};
 use ostioles::{Heard, MOST, UNTAKEN};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
@@ -366,7 +372,23 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         )
         .because(why.to_string())
     })?;
-    let shared = Shared::new(DOMAIN, Box::new(|_| None));
+    // The windows as last listed, which a show is answered from.
+    let listed: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let own = {
+        let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
+        Box::new(move |asked: &Value| {
+            if asked["ask"] != SHOW {
+                return None;
+            }
+            let windows = listed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            Some(show::shown(&sockets, &windows, asked, show::WAITS))
+        })
+    };
+    let shared = Shared::new(DOMAIN, own);
+    shared.slow(&[SHOW]);
     let (tell, told) = mpsc::sync_channel(UNTAKEN);
     ostioles::folder::watch(windows.clone(), tell.clone());
     let mut daemon = Daemon {
@@ -384,7 +406,12 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     let mut unanswered = Some(listener);
     while let Ok(heard) = told.recv() {
         if daemon.take(heard) {
-            shared.change(daemon.windows.records(), daemon.sources());
+            let records = daemon.windows.records();
+            listed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone_from(&records);
+            shared.change(records, daemon.sources());
         }
         // Asked each time, since a window heard settles it and moves
         // nothing served where its watch only ended.
