@@ -50,8 +50,8 @@ pub(super) fn a_session(shares: &Places, quest: &str) -> Result<Held, String> {
     match secrets::first_in(&handover) {
         Ok(None) => Ok(held),
         Ok(Some(secret)) => Err(format!(
-            "{} in its handover here names a secret, which a machine seated on it \
-             could ask for by name",
+            "{} in its handover here names a secret, which a machine given a session \
+             on it could ask for by name",
             secret.display()
         )),
         Err(error) => Err(format!(
