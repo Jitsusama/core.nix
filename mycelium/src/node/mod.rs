@@ -7744,12 +7744,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (messages, Vec::new()),
             (events, Vec::new()),
             (teams, vec!["title", "worst", "counts", "members", "landed"]),
-            (
-                networks,
-                vec![
-                    "title", "glyph", "within", "cells", "machines", "bridges", "counts",
-                ],
-            ),
+            (networks, crate::networks::LIVE.to_vec()),
             (cells, cell::LIVE.to_vec()),
             // A hold says nothing more until it ends, when it is gone.
             (open, vec!["waiting_on"]),
