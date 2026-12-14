@@ -416,8 +416,11 @@ shipped and tested.
   themselves (`verbs/spawn-behind.ts`), as a sprout's start does.
   The session it starts may then act in their name as its
   starter may. One started on that word says nothing with a
-  spawn of its own, so it goes one start and no further. A spawn
-  that opens a window and asks no node says nothing.
+  spawn of its own, so it goes one start and no further. A start
+  asked strict says nothing, since a strict session is the kind
+  that reads a stranger's text. Nor does a spawn that asks no
+  node: one that opens a window, and one a pi host takes, as
+  asked or where the node was not reached.
 - **Held by default**: a plain `spawn` naming no machine or needs
   asks the node where work needing nothing goes, and starts held
   there, this machine included, so a session runs as a cell of the

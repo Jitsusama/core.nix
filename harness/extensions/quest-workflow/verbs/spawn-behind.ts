@@ -9,7 +9,10 @@
  * (extensions/mesh-workflow/tools/sprout.ts). The word is the asking
  * session's own, said only where it holds a line of theirs or they
  * asked its start themselves, so it goes one start and no further
- * (lib/internal/session/person-behind.ts).
+ * (lib/internal/session/person-behind.ts). A start asked strict says
+ * nothing: a strict session is the kind started for work that reads
+ * a stranger's text, so it posts by the person's list alone and
+ * gives the rest to its starter.
  *
  * Read as the start is asked and not as the spawn begins: a spawn
  * refused before it reaches a node asks nobody who is behind it.
@@ -20,11 +23,8 @@ import {
 	handsOn,
 	personBehind,
 } from "../../../lib/internal/session/person-behind.ts";
-import { nodeSocket, startAt } from "../../../lib/mesh/node.ts";
 import { logOf } from "../lifecycle.ts";
-import { type StartOnNode, spawnHeld } from "./spawn-held.ts";
-
-const askTheNode: StartOnNode = (start) => startAt(nodeSocket(), start);
+import { askTheNode, type StartOnNode, spawnHeld } from "./spawn-held.ts";
 
 /**
  * Asks a node for a start as `session` would say it: with the word
@@ -33,6 +33,7 @@ const askTheNode: StartOnNode = (start) => startAt(nodeSocket(), start);
 export const startSaying =
 	(session: ExtensionContext, ask: StartOnNode = askTheNode): StartOnNode =>
 	async (start) => {
+		if (start.fence?.kind === "strict") return ask(start);
 		const behind = handsOn(
 			await personBehind(session, { branch: logOf(session) }),
 		);
