@@ -204,6 +204,9 @@ class Turns:
         # while frozen, which only the keys could have asked for, by source.
         self.unseen_made: dict[str, int] = {}
         self.keys_made: dict[str, int] = {}
+        # And the rows they made while frozen as a telling was taken, which no key asked for
+        # but an arrow can bring: the drawers of the rows beside it come as it asks for them.
+        self.told_frozen: dict[str, int] = {}
         # The last rows a source had made as the last frozen turn ended, by key, so a count
         # that should be none says which rows they were.
         self.keys_made_last: dict[str, list[str]] = {}
@@ -365,8 +368,9 @@ class Turns:
         self.turned.append(self.went(shown, after["drawn"] - before["drawn"]))
         if self.frozen:
             for name in ("agents", "people"):
-                keyed = rows_of(name) - told(before, after, name)
-                self.keys_made[name] = self.keys_made.get(name, 0) + keyed
+                telling = told(before, after, name)
+                self.keys_made[name] = self.keys_made.get(name, 0) + rows_of(name) - telling
+                self.told_frozen[name] = self.told_frozen.get(name, 0) + telling
                 self.keys_made_last[name] = list(after["lately"].get(name, []))
             return
         for name in self.unseen:
@@ -386,7 +390,8 @@ class Turns:
         middle = {frozen: ranked(times, 0.5) for frozen, times in self.drawn.items()}
         print(
             f"{at}: while things changed the unseen made {self.unseen_made} rows and Agents "
-            f"{self.agents_made} a turn, and while frozen the keys made {self.keys_made}, "
+            f"{self.agents_made} a turn, and while frozen the keys made {self.keys_made} and "
+            f"tellings {self.told_frozen}, "
             f"and the look for where rows live {self.walked}; "
             f"{self.refreshes} refreshes in {self.window:.1f} s, {rate:.1f} a second, the keys "
             f"pressed over {self.pressing:.1f} s of it, "
