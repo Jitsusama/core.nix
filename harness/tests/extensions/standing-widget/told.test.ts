@@ -500,9 +500,25 @@ describe("whether the Landed line is behind a landing", () => {
 		expect(landedBehind({}, { ...landing, at: "lately" })).toBeUndefined();
 	});
 
-	it("is said with what landed, when, and what the line still reads", () => {
+	it("is said with what landed, when, what the line still reads and to say where the change is", () => {
 		expect(staleNote(STRIP, landing, NOW)).toBe(
-			'agentic-harness.pi#2814 was said landed at 14:20, titled "Start a Review Round When It Is Asked", and the strip\'s Landed line was last said at 11:10 ("the fence fix"). If the line doesn\'t already say it, set it with standing, in a few plain words the person reads at a glance.',
+			'agentic-harness.pi#2814 was said landed at 14:20, titled "Start a Review Round When It Is Asked", and the strip\'s Landed line was last said at 11:10 ("the fence fix"). If the line doesn\'t already say it, set it with standing, in a few plain words the person reads at a glance, saying where the change is: merged and still to reach their machine, or live on it.',
+		);
+	});
+
+	// 14 December: a strip read "Waiting on: merge machine" twenty
+	// minutes after both changes it waited on had landed.
+	it("names a Waiting on line said before the landing, and none said since", () => {
+		const waiting = (at: number): Standing => ({
+			...STRIP,
+			waitingOn: { text: 'the "merge" machine', at },
+		});
+
+		expect(staleNote(waiting(NOW - 40 * MINUTE), landing, NOW)).toMatch(
+			/live on it\. The Waiting on line is as it was said at 13:50 \("the 'merge' machine"\)\. If that wait is over, clear it with waitingOn "", or say what you wait on now\.$/,
+		);
+		expect(staleNote(waiting(NOW - 5 * MINUTE), landing, NOW)).toMatch(
+			/live on it\.$/,
 		);
 	});
 
