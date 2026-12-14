@@ -3,9 +3,10 @@
 # shell folder) on the niri tests/lib/nested-niri.sh runs, six times over,
 # each from what the shell before it left in the runtime folder: its last
 # word, kept past its end, and whether someone is marked at the machine.
-# Nothing types here, so each start's first second passes with no key, and a
-# key bringing him back stays the desktop's to show (docs/testing.md, The
-# Desktop on niri). Each start is read once the shell has said two seconds
+# Nothing types here, so each start's first second passes with no key, and
+# the one key this asks for comes at Away's own door (away.qml): that the
+# compositor tells of a key stays the desktop's to show (docs/testing.md,
+# The Desktop on niri). Each start is read once the shell has said two seconds
 # passed with no key, which comes after its own look at the first. Over the
 # last two starts something comes to keep the screen awake, which is no
 # key: over one that started with him away, and over one that said him
@@ -157,3 +158,11 @@ if grep -qF "away check: the shell says here" "$said"; then
   cat "$said" >&2
   exit 1
 fi
+
+# His next key is what brings him back, and the journal is told of it as
+# it was told he went.
+says "so Joel is away"
+asked key
+says "away: a key, so Joel is here again"
+says "away check: the shell says here"
+reads here "a shell that said him away itself, at his next key"

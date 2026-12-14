@@ -12,6 +12,8 @@
 // AWAY_CHECK_SOON set, asks the shell to say him away after a second with
 // neither rather than ten minutes. Asked as it starts: asked of a shell
 // already counting, its reading never turned in thirty seconds on niri.
+// A key comes at Away's own door (`key`), not at the compositor, which
+// nothing here can have tell of one.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -82,6 +84,10 @@ ShellRoot {
 
         function hold(): void {
             root.holding = true;
+        }
+
+        function key(): void {
+            Away.stilled(false);
         }
 
         // Asked once the line above is said: the compositor tells every
