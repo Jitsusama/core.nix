@@ -1058,16 +1058,14 @@ pub fn failed_here_said(
         };
         let _ = write!(
             said,
-            " Nothing was started on {to}, so {} {run} again here, on {here}, and {were} \
-             asked to go on.",
+            " Nothing was started on {to}, so {} {run} again on {here} and {were} asked to go on.",
             again.join(" and ")
         );
     }
     for (address, why) in not {
         let _ = write!(
             said,
-            " Nothing was started on {to}, and {address} doesn't run again here, on \
-             {here}: {}",
+            " Nothing was started on {to}, and {address} doesn't run again on {here}: {}",
             said_whole(why)
         );
     }
@@ -1075,7 +1073,7 @@ pub fn failed_here_said(
         let _ = write!(
             said,
             " A start may have been asked on {to} by that step, so {here}'s node starts \
-             nothing again here: `mycelium sessions` shows where each runs."
+             nothing again: `mycelium sessions` shows where each runs."
         );
     }
     said
@@ -1286,8 +1284,8 @@ fn held_alone(
     if let Some(session) = told {
         return Err(format!(
             "{}'s done file is held by another carry, which starts it where it goes or \
-             fails saying so, or by {here}'s node as it brings that session back here, so \
-             this carry goes no further",
+             fails saying so, or by {here}'s node as it brings that session back, so this \
+             carry goes no further",
             session.address
         ));
     }
@@ -1306,7 +1304,7 @@ fn held_alone(
     none_lost(hands, (quest, whole), sessions)?;
     if held.is_empty() {
         return Err(format!(
-            "nothing of {quest} was here to carry that no other carry holds or has started"
+            "nothing of {quest} was on {here} to carry that no other carry holds or has started"
         ));
     }
     Ok(held)
