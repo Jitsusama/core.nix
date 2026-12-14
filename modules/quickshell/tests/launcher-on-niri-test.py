@@ -4601,6 +4601,39 @@ def test_warps_disconnect_runs_warp_and_says_when_it_comes_back(shell: Shell) ->
         warp_forgotten(said)
 
 
+def test_a_click_on_a_row_that_ends_something_writes_its_line(shell: Shell) -> None:
+    """A click on WARP's switch from another row writes :disconnect, and warp-cli isn't asked.
+
+    A click does what Return would, and Return on a row that ends something writes its command
+    for a Return to run, where a click ran the row at once (a council, 2026-12-14). The cursor
+    goes to the row clicked, so the line stands over that row and no other.
+    """
+    said = warp_said()
+    ending = "Disconnect WARP"
+    try:
+        shell.answer("warp")
+        shell.launcher_until(
+            lambda shown: (shown["selected"] or {}).get("name") == "connected \u00b7 127 ms"
+        )
+        shell.step_in()
+        shell.launcher_until(lambda shown: shown["rows"][:1] == [ending])
+        shell.down_to(next(row for row in shell.showing()["rows"] if row != ending))
+        laid, card = laid_out(shell), shell.showing()["card"]
+        bands = [row["band"] for row in laid["rows"] if row["reads"].startswith(ending)]
+        assert len(bands) == 1, f"{ending} is drawn {len(bands)} times: {laid['rows']}"
+        shell.click(
+            (card["left"] + card["right"]) // 2,
+            int(card["top"] + bands[0] + laid["rowTall"] / 2),
+        )
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "disconnect")
+        on = (shell.showing()["selected"] or {}).get("name")
+        assert on == ending, f"the click wrote the line and left the cursor on {on}"
+        assert "disconnect" not in asked(said), f"the click disconnected WARP: {asked(said)}"
+        shell.close_launcher()
+    finally:
+        warp_forgotten(said)
+
+
 def test_a_switch_the_organisation_holds_is_left_and_says_who_holds_it(shell: Shell) -> None:
     """A WARP switch the organisation holds says who holds it, and warp-cli is never asked."""
     said = warp_said(switch_locked=True)

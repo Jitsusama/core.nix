@@ -106,7 +106,8 @@ fn said_elsewhere(quest: &str, sayer: &str, owner: &str) -> Value {
 /// the rows ask it. Asked of the set of names alone, a sayer's
 /// address read as counting for its sayer and nobody else, where
 /// every session that owned a folder or a quest of those letters
-/// was his too (a council, 2026-12-14).
+/// was his too (a council, 2026-12-14). It says no id of its own, so
+/// it's never the session that said a to-do elsewhere.
 fn waits(can: &JoelCan, owns: &[&str], addresses: &[&str]) -> bool {
     let presence = json!({"wants": {"kind": "action"}, "owns": owns, "addresses": addresses});
     asks_joel(Some(&presence), can)
@@ -121,21 +122,57 @@ fn waits_on(can: &JoelCan, quest: &str) -> bool {
     asks_joel(Some(&presence), can)
 }
 
+/// Whether the session pi knows by `id`, wanting an action, owning
+/// nothing, with no quest loaded and listing `addresses`, reads as
+/// waiting on Joel.
+fn waits_as(can: &JoelCan, id: &str, addresses: &[&str]) -> bool {
+    let presence = json!({"wants": {"kind": "action"}, "session": id,
+        "addresses": addresses});
+    asks_joel(Some(&presence), can)
+}
+
 #[test]
-fn a_to_do_said_elsewhere_counts_for_its_sayer_by_address_and_the_quest_it_keeps_as_loaded() {
+fn a_to_do_said_elsewhere_counts_for_the_session_that_said_it_and_the_quest_it_keeps_as_loaded() {
     let records = [
-        said_elsewhere("REEF02", "REEF02/s", "REEF02"),
-        said_elsewhere("QEST-20261106-reef01", "REEF01/s", "REEF01"),
-        said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
-        said_elsewhere("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
+        said_elsewhere("REEF02", "REEF02/s-reef02", "REEF02"),
+        said_elsewhere("QEST-20261106-reef01", "REEF01/s-reef01", "REEF01"),
+        said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s-skiff1", "SKIFF1"),
+        said_elsewhere("QEST-20261108-KELP01", "TERN01/s-tern01", "OSPREY"),
         said_elsewhere("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
         said_elsewhere("QEST-20261119-PIER01", "SKIFF2/a/b", "SKIFF2"),
-        said_elsewhere("reef03", "REEF03/s", "REEF03"),
+        said_elsewhere("reef03", "REEF03/s-reef03", "REEF03"),
     ];
     let can = JoelCan::from_to_dos(&records);
     let owning = |name: &str| waits(&can, &[name], &["P"]);
     let going_by = |name: &str| waits(&can, &[], &[name]);
     let loading = |quest: &str| waits_on(&can, quest);
+    for (name, id) in [
+        ("REEF01", "s-reef01"),
+        ("REEF02", "s-reef02"),
+        ("SKIFF1", "s-skiff1"),
+        ("TERN01", "s-tern01"),
+        ("SKIFF2", "a/b"),
+        ("REEF03", "s-reef03"),
+    ] {
+        assert!(
+            waits_as(&can, id, &["P"]) && waits_as(&can, id, &[name]),
+            "the session pi knows by {id}, which says a to-do elsewhere, has something \
+             now whatever address it lists first"
+        );
+        assert!(
+            !waits_as(&can, "s-another", &[name]),
+            "a session that lists {name} first and didn't say the to-do has nothing: \
+             {name} is the address its sayer's record goes by, which is its quest's \
+             as often as its own, and every session of that quest lists it first"
+        );
+    }
+    for id in ["SHOAL1", ""] {
+        assert!(
+            !waits_as(&can, id, &["SHOAL1"]),
+            "a to-do whose sayer is written with no session after its address counts \
+             for no session, one that says {id:?} for its id among them"
+        );
+    }
     for name in ["REEF01", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2", "REEF03"] {
         assert!(
             !loading(name),
@@ -153,8 +190,9 @@ fn a_to_do_said_elsewhere_counts_for_its_sayer_by_address_and_the_quest_it_keeps
         "REEF01", "REEF02", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2", "REEF03",
     ] {
         assert!(
-            going_by(name),
-            "a session that goes by {name}, who says a to-do elsewhere, has something now"
+            !going_by(name),
+            "a session that goes by {name} and says no id of its own has nothing of the \
+             to-do a session elsewhere says by that address"
         );
         assert!(
             !owning(name),
@@ -254,11 +292,15 @@ fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
     let records = [
         json!({"state": "now", "far": true,
             "item": {"quest": "QEST-20261111-DULSE1", "owner": {"address": "DULSE1"}}}),
-        said_elsewhere("QEST-20261109-WRACK1", "/s", ""),
-        said_elsewhere("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
-        said_elsewhere("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
+        said_elsewhere("QEST-20261109-WRACK1", "/s-wrack1", ""),
+        said_elsewhere("QEST-20261113-KELP02", "kelp02/s-kelp02", "kelp02"),
+        said_elsewhere(
+            "QEST-20261114-ROCK01",
+            "QEST-20261107-HARBOR/s-rock01",
+            "ROCK01",
+        ),
         said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
-        said_elsewhere("QEST-20261120-A_B", "A_B/s", "A_B"),
+        said_elsewhere("QEST-20261120-A_B", "A_B/s-a_b", "A_B"),
     ];
     let can = JoelCan::from_to_dos(&records);
     let owning = |name: &str| waits(&can, &[name], &["P"]);
@@ -281,11 +323,23 @@ fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
              session that keeps the quest it names"
         );
     }
-    for name in ["kelp02", "DRIFT1"] {
+    assert!(
+        waits_as(&can, "s-kelp02", &["P"]) && !going_by("kelp02") && !owning("kelp02"),
+        "the session pi knows by s-kelp02 has something now by the to-do it says \
+         elsewhere, and one that only goes by kelp02 or owns a name of those letters \
+         has nothing"
+    );
+    assert!(
+        !waits_as(&can, "", &["DRIFT1"]) && !going_by("DRIFT1") && !owning("DRIFT1"),
+        "a to-do DRIFT1 says with no session after its address counts for no session, \
+         one that says no id and goes by DRIFT1 among them"
+    );
+    for id in ["s-wrack1", "s-rock01", "s-a_b"] {
         assert!(
-            going_by(name) && !owning(name),
-            "a session that goes by {name} has something now by the to-do it says \
-             elsewhere, and one that only owns a name of those letters has nothing"
+            !waits_as(&can, id, &["P"]),
+            "the session pi knows by {id} has nothing of a to-do whose sayer is written \
+             with no address of an address's shape before it: the to-do daemon names \
+             nobody for such a one, and a done on it could be told to nobody"
         );
     }
     for name in ["QEST-20261120-A_B", "A_B"] {
@@ -330,47 +384,49 @@ fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
 }
 
 #[test]
-fn a_to_do_said_elsewhere_counts_by_a_sessions_own_address_and_none_it_lists_after() {
+fn a_to_do_said_elsewhere_counts_by_the_id_of_the_session_that_said_it_whatever_it_lists() {
     let can = JoelCan::from_to_dos(&[
-        said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
+        said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s-skiff1", "SKIFF1"),
         json!({"state": "now",
             "item": {"quest": "QEST-20261129-QUAY01", "owner": {"address": "GANNET"}}}),
     ]);
-    let listings = [
-        (json!(["SKIFF1"]), "SKIFF1", true),
-        (json!(["SKIFF1", "P"]), "SKIFF1", true),
-        (json!(["P", "SKIFF1"]), "P", false),
-        (json!([7, "SKIFF1"]), "", false),
-        (json!(["A_B", "SKIFF1"]), "", false),
-        (json!(["P", "GANNET"]), "P", true),
-        // What reads as a first and is none: a record's key "0", a bare
-        // text, an empty list and no list at all.
-        (json!({"0": "SKIFF1"}), "", false),
-        (json!("SKIFF1"), "", false),
-        (json!([]), "", false),
-        (Value::Null, "", false),
+    // A presence lists its quest's address first and its own last, so
+    // every session of a quest lists the same first: SKIFF1 here.
+    let sessions = [
+        ("s-skiff1", json!(["SKIFF1"]), true),
+        ("s-skiff1", json!(["SKIFF1", "OWN001"]), true),
+        ("s-skiff1", json!(["P"]), true),
+        ("s-skiff1", json!([]), true),
+        ("s-skiff1", Value::Null, true),
+        ("s-skiff2", json!(["SKIFF1"]), false),
+        ("s-skiff2", json!(["SKIFF1", "OWN002"]), false),
+        ("s-skiff2", json!(["OWN002", "SKIFF1"]), false),
+        ("S-SKIFF1", json!(["SKIFF1"]), false),
+        ("SKIFF1", json!(["SKIFF1"]), false),
+        ("SKIFF1/s-skiff1", json!(["SKIFF1"]), false),
+        ("", json!(["SKIFF1"]), false),
+        ("s-skiff2", json!(["P", "GANNET"]), true),
     ];
-    for (addresses, first, wanted) in listings {
+    let said = sessions.map(|(id, addresses, wanted)| (json!(id), addresses, id, wanted));
+    // What says no id: no text, and none at all.
+    let unsaid = [json!(7), json!(["s-skiff1"]), Value::Null];
+    let unsaid = unsaid.map(|session| (session, json!(["SKIFF1"]), "", false));
+    for (session, addresses, id, wanted) in said.into_iter().chain(unsaid) {
         let record = json!({"presence": {"wants": {"kind": "action"},
-            "addresses": addresses}});
+            "session": session, "addresses": addresses}});
         let presence = &record["presence"];
         assert_eq!(
-            Session(&record).address(),
-            first,
-            "the case itself: the address {presence} goes by as its own"
-        );
-        assert_eq!(
-            own(presence),
-            Session(&record).address(),
-            "a presence's own address is read here as its session's is, which \
-             {presence} was read otherwise than"
+            Session(&record).id(),
+            id,
+            "the case itself: the id pi knows the session of {presence} by"
         );
         assert_eq!(
             asks_joel(Some(presence), &can),
             wanted,
-            "a to-do SKIFF1 says elsewhere counts for the session whose own address \
-             that is, the first it lists, and one of the folder's that GANNET owns \
-             for any that lists it, which {presence} was weighed otherwise than"
+            "a to-do the session s-skiff1 says elsewhere counts for the session of \
+             that id and no other that lists its address, and one of the folder's \
+             that GANNET owns for any that lists GANNET, which {presence} was \
+             weighed otherwise than"
         );
     }
 }
@@ -380,7 +436,7 @@ fn a_mark_of_being_said_elsewhere_stands_whatever_the_other_mark_holds() {
     let records = [
         json!({"state": "now", "far": true, "of": null,
             "item": {"quest": "QEST-20261127-EEL001", "owner": {"address": "PIKE01"}}}),
-        json!({"state": "now", "far": false, "of": "WINKLE/s",
+        json!({"state": "now", "far": false, "of": "WINKLE/s-winkle",
             "item": {"quest": "QEST-20261128-SPRAT1", "owner": {"address": "SPRAT1"}}}),
     ];
     let can = JoelCan::from_to_dos(&records);
@@ -395,9 +451,9 @@ fn a_mark_of_being_said_elsewhere_stands_whatever_the_other_mark_holds() {
         );
     }
     assert!(
-        going_by("WINKLE"),
-        "a record that names WINKLE as its sayer is said elsewhere, and counts for \
-         WINKLE, though its other mark says it isn't"
+        waits_as(&can, "s-winkle", &["P"]) && !going_by("WINKLE"),
+        "a record that names s-winkle of WINKLE as its sayer is said elsewhere, and \
+         counts for that session alone, though its other mark says it isn't"
     );
     for name in ["QEST-20261128-SPRAT1", "SPRAT1"] {
         assert!(
@@ -412,7 +468,7 @@ fn a_mark_of_being_said_elsewhere_stands_whatever_the_other_mark_holds() {
 #[test]
 fn a_to_do_is_said_elsewhere_by_either_mark_in_whatever_shape() {
     let records = [
-        json!({"state": "now", "of": "LAVER1/s",
+        json!({"state": "now", "of": "LAVER1/s-laver1",
             "item": {"quest": "QEST-20261112-NORI01", "owner": {"address": "LAVER1"}}}),
         json!({"state": "now", "far": false,
             "item": {"quest": "QEST-20261116-TIDE01", "owner": {"address": "GULL01"}}}),
@@ -425,16 +481,17 @@ fn a_to_do_is_said_elsewhere_by_either_mark_in_whatever_shape() {
             "item": {"quest": "QEST-20261123-WHELK1", "owner": {"address": "CONCH1"}}}),
         json!({"state": "now", "far": null,
             "item": {"quest": "QEST-20261124-LIMPET", "owner": {"address": "MUSSEL"}}}),
-        json!({"state": "now", "far": null, "of": "COCKLE/s",
+        json!({"state": "now", "far": null, "of": "COCKLE/s-cockle",
             "item": {"quest": "QEST-20261126-PRAWN1", "owner": {"address": "PRAWN1"}}}),
     ];
     let can = JoelCan::from_to_dos(&records);
     let owning = |name: &str| waits(&can, &[name], &["P"]);
     let going_by = |name: &str| waits(&can, &[], &[name]);
     assert!(
-        going_by("LAVER1") && !owning("LAVER1"),
-        "a session that goes by LAVER1 has something now by a record that names it as \
-         sayer and bears no other mark, and one that only owns that name has nothing"
+        waits_as(&can, "s-laver1", &["P"]) && !going_by("LAVER1") && !owning("LAVER1"),
+        "the session pi knows by s-laver1 has something now by a record that names it \
+         as sayer and bears no other mark, and one that only goes by LAVER1 or owns \
+         that name has nothing"
     );
     for name in ["QEST-20261112-NORI01", "NORI01"] {
         assert!(
@@ -478,10 +535,13 @@ fn a_to_do_is_said_elsewhere_by_either_mark_in_whatever_shape() {
         );
     }
     assert!(
-        going_by("COCKLE") && !owning("QEST-20261126-PRAWN1") && !going_by("PRAWN1"),
-        "a record that names COCKLE as its sayer beside a mark that is null is said \
-         elsewhere all the same: it counts for its sayer, and not for a quest that \
-         sayer doesn't keep or for its owner"
+        waits_as(&can, "s-cockle", &["P"])
+            && !going_by("COCKLE")
+            && !owning("QEST-20261126-PRAWN1")
+            && !going_by("PRAWN1"),
+        "a record that names s-cockle of COCKLE as its sayer beside a mark that is null \
+         is said elsewhere all the same: it counts for the session that said it, and \
+         not for a quest that sayer doesn't keep or for its owner"
     );
     for name in [
         "QEST-20261117-CRAB01",

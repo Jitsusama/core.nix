@@ -1,0 +1,107 @@
+//! What a log says of runs refused for the input they came with,
+//! counted by a list each case makes for itself.
+//!
+//! A process keeps one list of what its log has said for its whole
+//! life, and every case of the program that is refused so writes to
+//! it. A case here hands in a list of its own, so what it counts
+//! starts from nothing whatever ran before it, and the log's lines
+//! are read on the case's own thread.
+
+use super::*;
+
+/// How the log says a refusal of [`Unmatched::NotFed`].
+const NOT_FED: &str = "it does not say it is fed and came with input";
+
+/// How the log says a refusal of [`Unmatched::NoInput`].
+const NO_INPUT: &str = "it says it is fed and came with no input";
+
+/// What the log says once a kind, of the machine after its sixteenth.
+const NO_MORE: &str = "runs asked of more machines were refused here so";
+
+/// Refuses a run of `kind` for each of `machines` machines, counted
+/// by `said`, each machine named by its place among them.
+fn refused_for(kind: Unmatched, said: &Said, machines: usize) {
+    for at in 0..machines {
+        let _answered = kind.refused_as(said, &format!("gull-{at:02}"));
+    }
+}
+
+/// How many lines the log said on this thread that hold `words`.
+fn lines_holding(words: &str) -> usize {
+    crate::lines::said_holding(words).len()
+}
+
+// The sixteen machines a log names are sixteen of each kind, not
+// sixteen between the two: a log that closed one kind still names
+// the other's first sixteen, and closes that kind with a line of its
+// own. So the two kinds write 34 lines between them and no more,
+// however many machines an asker names.
+#[test]
+fn a_log_names_sixteen_machines_of_each_kind_and_closes_each_kind_once() {
+    let said = Said::new();
+    let asked = MACHINES_SAID + 3;
+    refused_for(Unmatched::NotFed, &said, asked);
+    assert_eq!(
+        (
+            lines_holding(NOT_FED),
+            lines_holding(NO_INPUT),
+            lines_holding(NO_MORE)
+        ),
+        (MACHINES_SAID, 0, 1),
+        "wanted sixteen machines of the one kind named and that kind closed once"
+    );
+    refused_for(Unmatched::NoInput, &said, asked);
+    assert_eq!(
+        (
+            lines_holding(NOT_FED),
+            lines_holding(NO_INPUT),
+            lines_holding(NO_MORE)
+        ),
+        (MACHINES_SAID, MACHINES_SAID, 2),
+        "wanted the other kind's own sixteen named, and its own closing line"
+    );
+    refused_for(Unmatched::NotFed, &said, asked);
+    refused_for(Unmatched::NoInput, &said, asked);
+    assert_eq!(
+        crate::lines::said().len(),
+        2 * (MACHINES_SAID + 1),
+        "wanted 34 lines and no more, each machine asked a second time"
+    );
+}
+
+// A list holds what one log has said and no other's: a machine one
+// list has heard of is new to the next, so a caller that hands in
+// its own counts from nothing.
+#[test]
+fn a_list_handed_in_counts_apart_from_every_other() {
+    let (first, second) = (Said::new(), Said::new());
+    refused_for(Unmatched::NotFed, &first, 1);
+    refused_for(Unmatched::NotFed, &first, 1);
+    assert_eq!(
+        lines_holding(NOT_FED),
+        1,
+        "wanted one list to say a machine once, asked twice"
+    );
+    refused_for(Unmatched::NotFed, &second, 1);
+    assert_eq!(
+        lines_holding(NOT_FED),
+        2,
+        "wanted a second list to say that machine again, having said nothing"
+    );
+}
+
+// The log's bound is the log's alone: an asker past it is answered
+// what the first was, word for word, though the log says nothing
+// of it.
+#[test]
+fn an_asker_the_log_says_nothing_of_is_answered_as_the_first_was() {
+    let said = Said::new();
+    refused_for(Unmatched::NotFed, &said, MACHINES_SAID + 1);
+    let before = crate::lines::said().len();
+    let answered = Unmatched::NotFed.refused_as(&said, "heron");
+    assert_eq!(
+        (answered, crate::lines::said().len()),
+        (asked_with_input_unfed("heron"), before),
+        "wanted the asker answered in full and the log left as it was"
+    );
+}
