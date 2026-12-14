@@ -605,7 +605,9 @@ or launchd, and [`home.nix`][2] the account's.
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
   from nearly full taking the disk up at its next pass, since no
-  hold keeps a reach off there. It asks nothing short of
+  hold keeps a reach off there; by the disk as measured, as a step
+  judges a hold, and not the band a forecast aimed the pass in. It
+  asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
   next pass off. The step after thaws first and passes on the disk worst off
@@ -2984,7 +2986,9 @@ or launchd, and [`home.nix`][2] the account's.
   the single quotation mark that looks like it, an `&` that could
   begin an entity as `?`, and what the terminal kit keeps from a
   terminal (a control, a line separator, a mark that turns a run of
-  text about) as a space. In a name a bare address is broken, so
+  text about) as a space. A writer's name is said quoted, as the
+  scope's description says it, so its own words don't read on as the
+  guard's. In a name a bare address is broken, so
   the desktop's own server, which links an address begun `http://`
   or `https://`, links none; a server that links a bare host is not
   stopped. A tool's last words keep their address, its query's `&`

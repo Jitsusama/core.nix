@@ -331,6 +331,17 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         (r#""producer" "reclaimed""#.to_owned(), 1),
         "the clear's pass didn't run the command the thaw is told from"
     );
+    // One line of the thaw, with how it went: a thaw that worked and
+    // was journalled as kept or failed, or twice, isn't the one made.
+    let thaws: Vec<_> = (lines.iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| line["outcome"].as_str().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        thaws,
+        ["reclaimed"],
+        "the thaw wasn't journalled once, as made: {lines:?}"
+    );
     // A clear's survey walks for minutes, and is told before it walks:
     // the thaw's line comes before that, not only before the pass.
     let thawed = (lines.iter()).position(|line| line["kind"] == "thaw");

@@ -196,7 +196,7 @@ fn only_a_pass_that_frees_room_on_the_failing_disk_takes_its_notice_away() {
     frozen.frozen.push(writer);
     assert_eq!(
         shown(change(&was_frozen, &frozen)).summary,
-        "Froze dd, which was filling the disk",
+        "Froze \"dd\", which was filling the disk",
         "the frozen writer's notice goes back in its place"
     );
 }
@@ -224,10 +224,10 @@ fn a_writer_frozen_is_told_at_once_with_how_to_let_it_go_on() {
         at: 2.0,
     });
     let notice = shown(change(&short, &frozen));
-    assert_eq!(notice.summary, "Froze dd, which was filling the disk");
+    assert_eq!(notice.summary, "Froze \"dd\", which was filling the disk");
     assert_eq!(
         notice.body,
-        "The disk had 2.0 GiB free and nothing else was safe to clear. dd carries on by \
+        "The disk had 2.0 GiB free and nothing else was safe to clear. \"dd\" carries on by \
          itself once there's room, or now if you run disk-guard thaw."
     );
     assert_eq!(notice.urgency, Urgency::Critical);
@@ -453,7 +453,7 @@ fn a_pass_left_short_says_what_to_do_and_who_is_filling_the_disk() {
     });
     let body = shown(change(&before, &short)).body;
     assert!(
-        body.ends_with(" cargo (pid 4242) is writing most, at 120.0 MiB a second."),
+        body.ends_with(" \"cargo\" (pid 4242) is writing most, at 120.0 MiB a second."),
         "the writer isn't named: {body}"
     );
     let nearly = status(
@@ -689,33 +689,78 @@ fn the_notice_goes_once_no_disk_is_nearly_full() {
 #[test]
 fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
     let filling = |last| status(&[("/", Band::Filling, 250)], Some(last));
-    // As the guard words each, so a stop or a capital put on one there
-    // is read here in the sentence it ends.
+    // Each way as the guard words it, and the sentence it ends written
+    // out: a stop or a capital put on one there is read here.
     let ways = [
-        Way::Call(PathBuf::from("/run/user/1000/calls-heard")),
-        Way::Thaw {
-            path: PathBuf::from("/builds"),
-            writer: "\"cargo\" (app.scope)".to_owned(),
-        },
-        Way::Short(PathBuf::from("/builds")),
+        (
+            Way::Call(PathBuf::from("/run/user/1000/calls-heard")),
+            "the writers' hold /run/user/1000/calls-heard keeps",
+        ),
+        (
+            Way::Thaw {
+                path: PathBuf::from("/builds"),
+                writer: "\"cargo\" (app.scope)".to_owned(),
+            },
+            "the thaw of \"cargo\" (app.scope), frozen for /builds, which has room again",
+        ),
+        (
+            Way::Short(PathBuf::from("/builds")),
+            "/builds grown short of room",
+        ),
     ];
-    for way in ways.map(|way| way.to()) {
-        let gave = LastPass {
-            gave_way: Some(way.clone()),
-            ..pass(3.0, Band::Filling, "stopped", 0)
-        };
+    for (way, words) in ways {
+        let gave = pass(3.0, Band::Filling, "stopped", 0).gave_way(Some(&way));
         let told = standing(&filling(gave)).expect("a pass that gave way on a filling disk");
         assert_eq!(
             told.body,
             format!(
                 "Nothing cleared, and only 250.0 GiB is free. The guard comes back to this \
-                 disk after what its pass gave way to: {way}. Nothing is needed from you yet."
-            )
+                 disk after what its pass gave way to: {words}. Nothing is needed from you yet."
+            ),
+            "what a pass that gave way to {way:?} was told as"
         );
     }
     let cut = standing(&filling(pass(3.0, Band::Filling, "stopped", 0)));
     assert!(
         cut.is_some_and(|cut| cut.body.contains("The guard stopped.")),
         "the guard's own stop was told as a pass that gave way"
+    );
+}
+
+// A forecast aims a reach at nearly full on a disk that still measures
+// filling, and a hold keeps the next one off such a disk, since a step
+// judges a hold by the disk as measured. Told by the band the pass was
+// aimed in, its notice said the guard takes the disk up at its next
+// pass, which the hold it gave way to keeps off.
+#[test]
+fn a_pass_aimed_past_its_disk_s_measure_that_gave_way_is_told_by_the_measure() {
+    let hold = Way::Mark(PathBuf::from("/run/holds/build"));
+    let gave = pass(3.0, Band::NearlyFull, "stopped", 0).gave_way(Some(&hold));
+    let before = status(&[("/", Band::Filling, 250)], None);
+    let after = status(&[("/", Band::Filling, 250)], Some(gave));
+    let Some(Change::Show(told)) = change(&before, &after) else {
+        panic!("a pass aimed at nearly full that gave way was told of by nothing");
+    };
+    assert_eq!(
+        told.body,
+        "Nothing cleared, and only 250.0 GiB is free. The guard comes back to this disk after \
+         what its pass gave way to: the writers' hold /run/holds/build keeps. Nothing is needed \
+         from you yet.",
+        "a pass that gave way on a disk measuring filling was told by the band it was aimed in"
+    );
+    // A pass aimed short of what its disk has come to measure asks for
+    // help, as any pass on a critically full disk that fell short does.
+    let gave = pass(3.0, Band::NearlyFull, "stopped", 0).gave_way(Some(&hold));
+    let worse = status(&[("/", Band::CriticallyFull, 2)], Some(gave));
+    let Some(Change::Show(told)) = change(&before, &worse) else {
+        panic!("a pass that gave way on a disk since critically full was told of by nothing");
+    };
+    assert!(
+        told.body.ends_with(
+            "The guard takes this disk up again at its next pass. Delete something you don't \
+             need meanwhile; disk-guard plan lists what's left."
+        ),
+        "a disk measuring critically full was said to need nothing: {}",
+        told.body
     );
 }
