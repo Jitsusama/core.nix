@@ -232,7 +232,10 @@ one copy for every live site at `/local-sites/web/`, so the browser
 fetches the fonts once for them all. Its page, served one folder deep,
 loads the same lines from there, preloads included, and the build refuses
 a page still loading its own `kit/`. Its head's sheet is
-`quiet-head.css`, the head he took, which all five live pages link:
+`quiet-head.css`, the head he took, which all five live pages link.
+That sheet draws the quiet head (`interface.md`, The Look He Accepted),
+and has no rule for the older head written out further down, which only
+`head.css` draws:
 
 ```html
 <link rel="stylesheet" href="../local-sites/web/theme.css">
@@ -279,7 +282,11 @@ come in this order, each said once:
 
 - **The "?"** is the first thing in the head and drawn in the page's top
   corner by `head.css`, on the strip's line, a target's size and muted,
-  in the same place on every page. It shows the page's list of keys,
+  in the same place on every page. Under `quiet-head.css` it is the word
+  Keys with its key after it, at the far end of the mark's line, as the
+  five live pages write it, a `button` of class `way-keys` holding the
+  word and a `kbd`. Either names the list in `popovertarget="keys"` and
+  so shows the page's list of keys,
   `<div class="keylist" id="keys" popover>`, by the browser's own doing,
   and the kit draws that list as a card low in the window, the look its
   last line. No keycap and no switch stands in the head.
