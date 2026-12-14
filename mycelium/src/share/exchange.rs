@@ -1558,8 +1558,8 @@ impl Places {
     /// ([`Self::give_to_write`]), and it is sent what a worker given the
     /// quest only to read is, so nothing of its scratch unasked, its
     /// handover among it, and no attachment past [`READER_LARGEST`]
-    /// ([`home_from_a_reader`]). A session seated on a room to work a
-    /// quest writes its record and needs no carry's handover, which
+    /// ([`home_from_a_reader`]). A session that works a quest on a
+    /// room writes its record and needs no carry's handover, which
     /// held 133 MB on 5 December. One given the quest to write whole
     /// stays given so, since a session is less: only [`Self::give`]
     /// takes that writing back. Giving it again with [`Self::give`]
@@ -1897,7 +1897,7 @@ impl Places {
     /// no person's: no gate that worker asks of it is answered
     /// ([`Exchange::gives`]), the quest being here by a worker's word
     /// alone. A node that asks another machine's node to carry such a
-    /// quest marks the machine it goes to so before it seats it
+    /// quest marks the machine it goes to so before it gives it a session
     /// ([`crate::carry::through::session_for_asked`]). The mark is kept
     /// as each worker's own is, and counts among the [`MOST_BEGUN`]
     /// of that worker's that stand here while the quest is shared;
@@ -9477,7 +9477,7 @@ impl Exchange {
     /// sent for naming it: its name, or a folder's above it, says it
     /// holds a secret ([`crate::carry::secrets::names_a_secret`]),
     /// and the other end doesn't hold the quest by a person's word
-    /// ([`Places::given_by_a_person`]), as one seated for a carry
+    /// ([`Places::given_by_a_person`]), as one given a session for a carry
     /// alone doesn't. The mark is read each time, so a name asked
     /// under a person's gift stays home once that gift is taken back
     /// and a carry's session stands in its place.
@@ -10052,7 +10052,7 @@ impl Exchange {
     /// ([`Self::names_a_secret_kept`]), as one whose session was given
     /// for a carry ([`Places::given_a_session_for_a_carry`]) doesn't: no
     /// person gave that machine the quest, and the look made as it
-    /// was seated read the handover alone, once, so each name is
+    /// was given a session read the handover alone, once, so each name is
     /// judged as it is asked, and again at each look and each send
     /// ([`Self::stays_home`]), whenever the file was written and
     /// whatever gift stood when it was first named; a session a person
