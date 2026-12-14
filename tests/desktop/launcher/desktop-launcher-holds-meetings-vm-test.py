@@ -668,18 +668,18 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         desktop.as_account("qs ipc call launcher toggle")
         machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
         # A minute and a half on: said at its reminder, a minute before,
-        # once the shell's minute passes it, and as it starts its card,
-        # still open, says so in place and is raised again.
+        # once the shell's minute passes it, and as it starts its notice,
+        # still open, says so in place, critical now, with no card drawn.
         desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
         with desktop.told("arrives Design Review", timeout=dt.timedelta(seconds=120)):
             desktop.as_account("systemctl --user restart google.service")
-        with desktop.told("raises Design Review now", timeout=dt.timedelta(seconds=120)):
+        with desktop.told("rewords Design Review", timeout=dt.timedelta(seconds=120)):
             pass
-        # One card, so what's kept of it says the start, and nothing the
+        # One notice, so what's kept of it says the start, and nothing the
         # reminder.
         machine.wait_until_succeeds(
             desktop.in_session(
-                'jq -e \'any(.notices[]; .summary == "Design Review now")'
+                'jq -e \'any(.notices[];.urgency == "critical" and .summary == "Design Review now")'
                 ' and all(.notices[]; tostring | contains("Design Review in 1 min") | not)\''
                 f" {desktop.NOTICES_KEPT}"
             ),

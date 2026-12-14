@@ -313,9 +313,12 @@ def test_tokens_running_out_are_one_card_that_counts_down_and_rises_as_they_near
     # A minute on, the same notice says so in place.
     with desktop.told("rewords Tokens Run Out in About 39 Min"):
         watch_says("Tokens Run Out in About 39 Min", "hour", now=False)
-    # A level lower says it again in place, urgent, and still no card comes.
+    # A level lower says it again in place, critical now, and once the daemon has it so, still
+    # no card has come.
     with desktop.told("rewords Tokens Run Out in About 14 Min"):
         watch_says("Tokens Run Out in About 14 Min", "minutes", now=True)
+    urgent = desktop.notice_kept('.urgency == "critical" and (.summary | test("About 14 Min"))')
+    machine.wait_until_succeeds(urgent, timeout=timedelta(seconds=10))
     machine.fail(desktop.in_session(NOTICES))
     said = desktop.as_account(
         "journalctl --user --unit=quickshell --no-pager --output=cat"
@@ -329,9 +332,10 @@ def test_tokens_running_out_are_one_card_that_counts_down_and_rises_as_they_near
     assert "resets 14:00" in json.dumps(row), row
     assert row.get("note") == "at $300 an hour \u00b7 92% used", row
     desktop.close_launcher()
-    # Once it no longer warns, its card is taken back.
+    # Once it no longer warns, its notice is taken back, read.
     watch_says("", "", now=False)
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=15))
+    read = desktop.notice_kept('.read and (.summary | test("About 14 Min"))')
+    machine.wait_until_succeeds(read, timeout=timedelta(seconds=15))
     desktop.as_account(f"rm -f {status}")
 
 
@@ -419,6 +423,7 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     # No card says it, so a notice is what came lately; open to its sender, d forgets it.
     with desktop.told("held Peter"):
         desktop.as_account("notify-send --expire-time=1000 'Peter' 'are you there?'")
+    machine.fail(desktop.in_session(NOTICES))
     # Now opens on For You, its first row, however much the notices
     # want Joel. The time and the date are among Now's own rows, each its
     # own answer as it's placed anywhere; the VM has no forecast and no
@@ -460,8 +465,11 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     forgets_then_brings_back(desktop)
     desktop.close_launcher()
     # Peter's was read as Desktop showed it, so another, unopened, for Mark Them Read to read.
+    # It isn't critical, and with no card that's told as one letter beside the cat, no puppy.
+    since = desktop.mark()
     with desktop.told("held Pat"):
         desktop.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
+    desktop.reported("sits cat ", ledge_holds(1, None), since)
     reads_them_all(desktop)
     # A critical notice put away unread waits in For You's Desktop, which then lies as a
     # letter, strong, since it wants Joel; read, it goes.
@@ -474,6 +482,11 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     # answer; read, it's gone from beside her too.
     desktop.reported("sits cat ", ledge_holds(1, None), since)
     desktop.shoot("margin-for-you")
+    # In the overview she's nowhere, so no letter can lie, and what can't wait stands in the
+    # corner as one instead, once she's been gone as long as the keys' rest.
+    with desktop.told("holds margin post forYou"):
+        desktop.as_account("niri msg action toggle-overview")
+    desktop.as_account("niri msg action toggle-overview")
     since = desktop.mark()
     for_you_read(desktop)
     desktop.reported("sits cat ", ledge_holds(0, None), since)
