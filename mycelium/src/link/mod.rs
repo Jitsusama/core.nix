@@ -12997,7 +12997,7 @@ mod tests {
     // says one of its sessions works on it reads no session on it
     // whole by that.
     #[tokio::test(start_paused = true)]
-    async fn a_carrys_seat_opens_no_session_on_a_quest_kept_home() {
+    async fn a_carrys_session_opens_no_session_on_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places_keeping_home(dir.path());
         (places.session_for_a_carry("tern", KEPT_HOME)).expect("a seat for a carry");
@@ -50615,7 +50615,7 @@ mod tests {
     // reaches the quest too, so a seat's own arrival started on a
     // room its maker never gave the quest.
     #[tokio::test]
-    async fn a_seats_own_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
+    async fn a_sessions_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
         let reaches = Seats {
             own: Own::Reaches,
             ..Seats::GIVEN
@@ -50671,7 +50671,7 @@ mod tests {
     // nothing of such a quest, and a stop's mark standing beside a
     // ledger was laid by no case.
     #[tokio::test]
-    async fn a_seats_own_arrival_of_a_quest_skiff_shares_not_in_its_own_right_starts_no_seat() {
+    async fn a_sessions_arrival_of_a_quest_skiff_shares_not_in_its_own_right_starts_no_session() {
         let own = |own| Seats {
             own,
             ..Seats::GIVEN

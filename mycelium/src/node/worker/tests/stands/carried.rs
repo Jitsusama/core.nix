@@ -129,7 +129,7 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
 // The node's reading of carried ends can't be asked as it is: seen
 // here, its done file written, the carry reads as back.
 #[tokio::test]
-async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_hold_that_lives() {
+async fn a_session_carried_from_here_is_let_go_as_it_closes_in_a_hold_that_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();

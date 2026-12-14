@@ -42620,7 +42620,7 @@ esac
     // record where it lands, and this node takes nothing a worker says
     // of a quest it wasn't given.
     #[tokio::test]
-    async fn a_carry_asked_of_another_node_seats_the_room_it_goes_to() {
+    async fn a_carry_asked_of_another_node_gives_the_worker_machine_it_goes_to_a_session() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = dir.path().join("skiffs");
         let shares = Places {
@@ -43059,7 +43059,7 @@ esac
     // record home was taken from the room that holds them. And nothing
     // held that a gift to read, raised to a seat, stands whatever comes.
     #[tokio::test]
-    async fn a_carry_asked_leaves_the_seat_where_the_sessions_run_and_one_raised_from_a_gift() {
+    async fn a_carry_asked_leaves_the_session_where_the_sessions_run_and_one_raised_from_a_gift() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");

@@ -192,7 +192,7 @@ async fn a_pivot_that_reaches_a_parked_session_wakes_it() {
 // parked seats that minute and owes the rest, each woken as the
 // count next allows with no new line.
 #[tokio::test(start_paused = true)]
-async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
+async fn a_pivot_to_every_session_wakes_six_sessions_a_minute_and_owes_the_rest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = reads::worker_machine(dir.path(), None);
     let wakes = more_parked(&shared, 8);
@@ -219,7 +219,7 @@ async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
 // presence says leads it asks its group and wakes it, before the
 // narrowing that council asked for and after.
 #[tokio::test]
-async fn a_question_to_a_named_group_from_the_session_a_parked_seat_says_leads_it_wakes_it() {
+async fn a_question_to_a_named_group_from_the_session_a_parked_session_says_leads_it_wakes_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = led_worker_machine(dir.path(), Some("7WRKR1")).await;
     let (_, wake, _) = hold_of(&shared);
@@ -286,7 +286,7 @@ async fn a_question_to_a_named_group_wakes_not_a_parked_session_that_says_none_l
 // sender's question wakes it not, and its leader's does, however
 // the seat spelled its leader's address.
 #[tokio::test]
-async fn a_question_to_a_named_group_wakes_not_a_parked_seat_another_session_leads() {
+async fn a_question_to_a_named_group_wakes_not_a_parked_session_another_session_leads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_worker_machine(dir.path(), Some("other1")).await;
     let (_, wake, _) = hold_of(&shared);
@@ -513,7 +513,7 @@ async fn news_wakes_the_parked_session_its_sender_says_leads_it_by_an_address_al
 // either's. A seat led by another name of the second is woken by a
 // question sent under the name they share, whichever sent it.
 #[tokio::test]
-async fn a_question_under_a_name_two_sessions_list_wakes_a_seat_led_by_another_name_of_either() {
+async fn a_question_under_a_name_two_sessions_list_wakes_a_session_led_by_another_name_of_either() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);

@@ -173,7 +173,7 @@ async fn a_name_a_session_out_of_reach_left_to_one_that_ended_later_is_lent_no_m
 // holds that name for the seat no more, so it lends the seat none
 // of its others: the seat is woken by the name it says alone.
 #[tokio::test]
-async fn a_session_out_of_reach_that_left_the_name_a_seat_says_lends_the_seat_none() {
+async fn a_session_out_of_reach_that_left_the_name_another_says_lends_that_other_none() {
     for far_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
