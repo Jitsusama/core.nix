@@ -12,7 +12,7 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::{FromRawFd, OwnedFd};
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixDatagram, UnixListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
@@ -48,12 +48,47 @@ impl Drop for Folder {
 }
 
 /// The program asked for `session`, with pi's logs looked for under
-/// `folder` and nothing else in its environment.
+/// `folder`, and nothing else in its environment but where it says
+/// what comes of a record: a socket of the test's own, where one
+/// is bound, and never the journal of the machine it runs on.
 fn asked(folder: &Folder, session: &str) -> Command {
     let mut program = Command::new(env!("CARGO_BIN_EXE_portal-record"));
     program.arg(session).env_clear();
     program.env("PI_CODING_AGENT_SESSION_DIR", &folder.0);
+    program.env("PORTAL_JOURNAL", folder.0.join(JOURNAL));
     program
+}
+
+/// What the journal's socket is called under a test's folder.
+const JOURNAL: &str = "journal";
+
+/// A socket standing in for the login's journal under `folder`,
+/// bound before the program starts so its first entry is heard.
+fn journal(folder: &Folder) -> UnixDatagram {
+    let heard = UnixDatagram::bind(folder.0.join(JOURNAL)).expect("a socket to hear on");
+    let waited = heard.set_read_timeout(Some(PATIENCE));
+    waited.expect("a wait that ends");
+    heard
+}
+
+/// The next `many` entries the program sent to the journal, fewer
+/// where an idle host's time passes with none, and the word each
+/// says it is of a record's.
+fn recorded(heard: &UnixDatagram, many: usize) -> (Vec<String>, Vec<String>) {
+    let mut entry = vec![0; 64 * 1024];
+    let (mut entries, mut words) = (Vec::new(), Vec::new());
+    while let Some(read) = (entries.len() < many)
+        .then(|| heard.recv(&mut entry).ok())
+        .flatten()
+    {
+        let said = String::from_utf8_lossy(&entry[..read]).into_owned();
+        let word = said
+            .lines()
+            .find_map(|line| line.strip_prefix("PORTAL_RECORDED="));
+        words.push(word.unwrap_or_default().to_owned());
+        entries.push(said);
+    }
+    (entries, words)
 }
 
 /// What a stand-in node is given as a line to say nothing more of
@@ -279,8 +314,14 @@ fn a_log_s_newest_entries_are_a_terminal_s_page_before_the_whole_and_no_pipe_s()
     let rolled = json!({"type": "custom", "id": "r1", "customType": "session-rollover",
         "data": {"parentSession": older}});
     added(&log, &rolled);
+    let heard = journal(&folder);
     let mut running = Running::on_a_terminal(asked(&folder, "s1"), 139);
     running.until("Start the day");
+    // The journal is told of that first page, and then of the whole.
+    let (entries, words) = recorded(&heard, 3);
+    assert_eq!(words, ["asked", "page", "whole"], "said: {entries:?}");
+    let of = ", the end of its log here\n";
+    assert!(entries[1].contains(of), "what its page was of: {entries:?}");
     let written = running.written.join("\n");
     let at = |words: &str| written.find(words).unwrap_or(usize::MAX);
     let (owed, newest) = (at("still being read"), at("Run the gate"));
@@ -411,11 +452,16 @@ fn saying(pieces: &[&str]) -> Vec<String> {
 /// turn with the pieces given for it.
 fn asked_afar(test: &str, pieces: &[&[&str]]) -> (Running, Folder) {
     let folder = Folder::of(test);
+    (afar(&folder, pieces), folder)
+}
+
+/// As `asked_afar`, in a `folder` the test has made.
+fn afar(folder: &Folder, pieces: &[&[&str]]) -> Running {
     let answers = pieces.iter().map(|pieces| saying(pieces)).collect();
-    let socket = node(&folder, answers);
-    let mut asked = asked(&folder, "s1");
+    let socket = node(folder, answers);
+    let mut asked = asked(folder, "s1");
     asked.arg("--socket").arg(&socket);
-    (Running::start(asked), folder)
+    Running::start(asked)
 }
 
 #[test]
@@ -597,6 +643,68 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     let unasked = format!("the node at {} couldn't be asked", nowhere.display());
     assert!(said.starts_with(&unasked), "what it said: {said:?}");
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
+}
+
+#[test]
+fn what_comes_of_a_log_s_record_is_told_the_journal_with_its_session() {
+    let folder = Folder::of("journalled-here");
+    let heard = journal(&folder);
+    let (_running, _log) = begun(&folder);
+    let (entries, words) = recorded(&heard, 3);
+    assert_eq!(words, ["asked", "page", "whole"], "said: {entries:?}");
+    let of = ", its whole log here\n";
+    assert!(entries[1].contains(of), "a pipe's page: {entries:?}");
+}
+
+#[test]
+fn a_record_with_the_talk_before_it_owed_isn_t_told_the_journal_as_read_whole() {
+    let folder = Folder::of("journalled-owed");
+    let heard = journal(&folder);
+    let _running = afar(&folder, &[&[REPLIED, NEWEST], &[HOLD]]);
+    let (_, words) = recorded(&heard, 3);
+    assert_eq!(words, ["asked", "page", "newest"], "what came of it");
+    let soon = heard.set_read_timeout(Some(Duration::from_millis(500)));
+    soon.expect("a wait that ends");
+    assert_eq!(recorded(&heard, 1).1, [""; 0], "nothing more is said");
+}
+
+#[test]
+fn how_a_node_gave_a_record_and_that_it_follows_it_is_told_the_journal() {
+    let folder = Folder::of("journalled-afar");
+    let heard = journal(&folder);
+    // The newest entry, the one before it, and then a follow the
+    // node answers and goes on with.
+    let pieces: [&[&str]; 3] = [&[REPLIED, NEWEST], &[TYPED, FIRST], &[HOLD]];
+    let mut running = afar(&folder, &pieces);
+    running.until("Run the gate");
+    let (entries, words) = recorded(&heard, 5);
+    let said = ["asked", "page", "newest", "whole", "followed"];
+    assert_eq!(words, said, "what was said: {entries:?}");
+    let of = ", what the node says of it\n";
+    assert!(entries[1].contains(of), "what its page was of: {entries:?}");
+}
+
+#[test]
+fn a_record_a_node_refuses_or_gives_from_its_first_entry_is_told_the_journal_so() {
+    let folder = Folder::of("journalled-refused");
+    let heard = journal(&folder);
+    let refusal = "that session runs on kestrel: no link reaches kestrel now";
+    let refused = vec![json!({"Err": refusal}).to_string()];
+    // A link that is down twice over, and then a node from before
+    // the words that ask for a record's newest.
+    let answers = vec![refused.clone(), refused, saying(&[TYPED])];
+    let socket = node(&folder, answers);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    let mut running = Running::on_a_terminal(asked, 139);
+    running.until("Run the gate");
+    let (entries, words) = recorded(&heard, 4);
+    let said = ["asked", "refused", "page", "whole"];
+    assert_eq!(words, said, "a refusal the once: {entries:?}");
+    let why = format!(": {refusal}\nPRIORITY=4\n");
+    assert!(entries[1].contains(&why), "why, as odd: {entries:?}");
+    let how = ", from its first entry: the node gave no newest first\n";
+    assert!(entries[3].contains(how), "how it came: {entries:?}");
 }
 
 /// The program given `notes` in a file under `folder`, as the window
