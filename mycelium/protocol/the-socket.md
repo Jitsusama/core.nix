@@ -769,7 +769,9 @@ learns of it by reading its own record, which has none. The same
 session failing the same way again says nothing more, and failing
 another way says that way once, for as long as the node holds that
 session's presence: once it holds it no more, the session ended and
-its presence let go or a link having dropped it, a session that
+its presence let go or a link having dropped it, which a node takes
+only from a judgement that read every presence there was to read
+(below), a session that
 comes back failing is said anew, though no sooner than ten minutes
 from the last line said of it, so one whose presence leaves and
 returns at every reading says a way once in ten minutes. A node
@@ -797,7 +799,9 @@ has not failed in before, and one that went unsaid is said once a
 presence has gone and left it room. What a node said of a session
 leaves that room at a judgement of the sessions that
 read every presence there was to read and held that session's no
-more. One that came up short says nothing of the presences it
+more. Both wait for such a judgement: a session is let go, and one
+unsaid is said, no sooner than the next that read every presence.
+One that came up short says nothing of the presences it
 lacks, so it lets nothing go, and while judgements come up short a
 node that keeps 1,024 goes on saying no other session's. One that
 read a presence's file still there as no presence, as one caught
