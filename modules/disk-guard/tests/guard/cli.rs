@@ -944,6 +944,39 @@ fn status_says_which_commands_wont_run_and_why() {
     );
 }
 
+// Who writes going unread switches the guard's last resort off, and
+// only its journal said so, once, hours before anybody asked.
+#[test]
+fn status_says_who_writes_has_gone_unread_and_that_none_is_frozen() {
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    let why = "/proc/700/stat: Too many open files (os error 24)";
+    write_file(
+        &machine.env.status,
+        &format!(
+            r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
+                 "writers_unread": {{ "since": {}, "why": "{why}" }} }}"#,
+            at - 7200.0
+        ),
+    );
+    let (code, out, _) = machine.run("status");
+    let begins = "  Who writes has gone unread for 2 h";
+    let ends = format!("({why}): no writer is frozen until it reads.");
+    assert!(
+        code == 0 && out.contains(begins) && out.contains(&ends),
+        "status ended {code} without who writes unread, for how long and why: {out}"
+    );
+    write_file(
+        &machine.env.status,
+        &format!(r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [] }}"#),
+    );
+    let (code, out, _) = machine.run("status");
+    assert!(
+        code == 0 && !out.contains("unread"),
+        "status ended {code} saying who writes is unread of a guard that says no such thing: {out}"
+    );
+}
+
 // Its sentences ran to 200 characters and its paths to 120, so in a
 // narrow terminal every line folded back to column 0 and the guards'
 // blocks no longer read as theirs.

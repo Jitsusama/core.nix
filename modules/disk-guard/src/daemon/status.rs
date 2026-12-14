@@ -89,6 +89,9 @@ pub struct Status {
     /// a keep's hold judged again as the keeps or those reasons change.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub wont_run: BTreeMap<String, String>,
+    /// Who writes, unread at the last step: none is frozen until it reads.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub writers_unread: Option<super::outage::Unread>,
 }
 
 /// A process writing most of what's written, as the status file says it.
@@ -629,6 +632,7 @@ impl Guard {
                 .as_ref()
                 .map_or_else(Vec::new, crate::disks::Watch::status),
             wont_run: self.wont_run(now),
+            writers_unread: self.writers_unread.unread(),
         };
         status.notice = crate::notices::standing(&status);
         self.tell_holders(&mut status, home);

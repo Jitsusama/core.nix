@@ -1232,10 +1232,18 @@ or launchd, and [`home.nix`][2] the account's.
   who runs, or can't read a file that is there of one that does (its
   stat or what it wrote), takes nobody for gone, since its
   process may write still: who was seen stands, none is frozen at that
-  step, and the guard says so once, as a warning, until a sample
-  reads; the look for what a freeze left behind says its own failure
-  once, as a warning, until who runs reads again at a look or at a
-  step's sample, whatever file fails meanwhile, since with descriptors
+  step, and the guard says so as a warning: as the outage begins,
+  again a day on with how many steps went unread, and once, plainly,
+  when who writes has read for a minute, with how many did and since
+  when. A read between two failures ends no outage, since with
+  descriptors short a read fails at one step and not at the next.
+  The status says since when who writes is unread and why
+  (`writers_unread`), for as long as the last step found it so, and
+  `disk-guard status` says it as a warning; with every disk healthy
+  nobody is sampled, so an outage ends there and says so. The look
+  for what a freeze left behind tells its own failure the same way,
+  until who runs has read again at a look or at a step's sample,
+  whatever file fails meanwhile, since with descriptors
   short that is another at each look. A group that won't read fails no
   sample: a process can nest its own group until the kernel refuses
   to tell a path that long, and would so end every freeze while it
@@ -3274,7 +3282,9 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
 | `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
+| `src/daemon/left_behind.rs` | the look for the writers a freeze left behind in their scopes |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
+| `src/daemon/outage.rs`    | what won't read, said as it begins, a day on and as it ends |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |

@@ -283,7 +283,7 @@ fn a_stat_that_is_there_and_wont_read_fails_the_sample_and_one_gone_doesnt() {
 }
 
 #[test]
-fn a_step_whose_sample_wouldnt_read_leaves_who_was_seen_and_is_said_once() {
+fn a_step_whose_sample_wouldnt_read_leaves_who_was_seen() {
     let proc = tempfile::tempdir().unwrap();
     let proc = proc.path();
     let mut writers = Writers::default();
@@ -291,22 +291,12 @@ fn a_step_whose_sample_wouldnt_read_leaves_who_was_seen_and_is_said_once() {
     writers.observe(seen(proc), 1_000.0);
     process(proc, 10, 1, "dd", GIB);
     writers.observe(seen(proc), 1_030.0);
-    let said: Vec<bool> = (0..3).map(|_| writers.went_unread()).collect();
-    assert_eq!(
-        said,
-        [true, false, false],
-        "said at the first step unread alone"
-    );
+    // A step whose sample won't read hands the writers none.
     let still = writers.dominant(60.0, 1_060.0).map(|top| top.pid);
     assert_eq!(
         still,
         Some(10),
         "a writer unread for a step is no writer gone"
-    );
-    writers.observe(seen(proc), 1_090.0);
-    assert!(
-        writers.went_unread(),
-        "once a sample read, the next unread is said anew"
     );
 }
 

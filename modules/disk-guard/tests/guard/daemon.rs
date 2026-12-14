@@ -3965,6 +3965,7 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
         holders_owed_since: None,
         disks: Vec::new(),
         wont_run: std::collections::BTreeMap::new(),
+        writers_unread: None,
     }
 }
 

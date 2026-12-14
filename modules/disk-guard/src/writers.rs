@@ -71,8 +71,6 @@ const KEPT: f64 = 600.0;
 #[derive(Debug, Default)]
 pub struct Writers {
     seen: HashMap<(u32, u64), Track>,
-    /// Whether the last step's sample wouldn't read.
-    unread: bool,
 }
 
 #[derive(Debug)]
@@ -101,16 +99,6 @@ impl Writers {
             seen.insert(key, track);
         }
         self.seen = seen;
-        self.unread = false;
-    }
-
-    /// Takes a step whose sample wouldn't read: what was seen before
-    /// stands, since a writer unread isn't one gone. True at the first
-    /// such step since a sample read, for whoever says so to say it
-    /// once.
-    #[must_use]
-    pub fn went_unread(&mut self) -> bool {
-        !std::mem::replace(&mut self.unread, true)
     }
 
     /// Every process that wrote within the last `window` seconds, most
