@@ -92,8 +92,8 @@ holds() {
 export XDG_RUNTIME_DIR=$work/run SAYS="marked here" EXITS=0
 asked="asked: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON $door back"
 over="$asked --marked 1797139536000"
-wrongly="say-back takes the door's path, with only --there before it or --marked
-and a whole count of milliseconds since 1970 after it
+wrongly="say-back takes the door's path, with only --there before it or --marked and
+a whole count of milliseconds since 1970 after it, thirteen to fifteen digits
   try  say-back --help"
 absent="say-back: this machine's pi has no door for a press yet ($work/none isn't there): \
 tell a session on this machine you're back"
@@ -189,6 +189,20 @@ holds "--marked with a time that isn't digits alone is refused" "exit 64
 $wrongly" "$door" --marked 17971395x6000
 holds "--marked with a time of sixteen digits is refused" "exit 64
 $wrongly" "$door" --marked 1234567890123456
+holds "a time of thirteen digits is the shortest the door takes, and is passed to it" \
+  "exit 0
+$asked --marked 1000000000000
+mark: fresh
+pi-here: marked here" "$door" --marked 1000000000000
+# A count of seconds, which the door ends 2 over, would be read as a door
+# too old to take a time and asked bare.
+SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
+  holds "--marked with a time of twelve digits, a count of seconds among them, is refused" \
+  "exit 64
+$wrongly" "$door" --marked 179713953600
+SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
+  holds "--marked with a count of seconds is refused, the door never asked" "exit 64
+$wrongly" "$door" --marked 1797139536
 holds "--marked before the door is refused" "exit 64
 $wrongly" --marked 1797139536000 "$door"
 holds "--marked with no door is refused" "exit 64

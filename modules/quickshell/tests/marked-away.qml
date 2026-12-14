@@ -772,11 +772,13 @@ ShellRoot {
         });
     }
 
-    // A door that finds nobody at the keys says what passes, so the
-    // same coming back asks again a minute on; one that finds a mark
-    // said since the one his keys were read over says what lasts, and
-    // is asked no more. Both were one refusal, which spends the coming
-    // back's one ask (a council, 2026-12-14).
+    // A door that finds nobody at the keys, or a mark said since the
+    // one his keys were read over, has answered for that coming back:
+    // each leaves the row as it was and is asked no more by it, the
+    // press still his to make. Read as exits the launcher didn't know,
+    // both were faults, asked again each minute, which the door's
+    // keeper says never to do for nobody at the keys (XL4N3E,
+    // 2026-12-14).
     function keysNobody() {
         Options.backDoor = door(true, 23, "nothing was marked: nobody is at the keys");
         marked(false, 0, answers);
@@ -787,16 +789,24 @@ ShellRoot {
         const first = key();
         root.after("his keys' door to find nobody at them", () => !piece.asking, () => {
             const row = [key(), piece.press, told()];
-            Options.backDoor = door(true, 22, "nothing was marked: a mark said since stands");
             keysAt("here", nobody, nobody + 11 * root.minute);
             const again = key();
+            Options.backDoor = door(true, 22, "nothing was marked: a mark said since stands");
+            marked(false, 0, answers);
+            marked(true, root.saidAway, answers);
+            const since = root.came + 470 * root.minute;
+            typed("here", since, 6, 4);
+            keysAt("here", since, since + 10 * root.minute);
+            const newer = key();
             root.after("his keys' door to find a mark said since", () => !piece.asking, () => {
-                keysAt("here", nobody, nobody + 13 * root.minute);
-                Expect.same("a door that found nobody at the keys leaves the row as it "
-                    + "was and is asked again by the same coming back a minute on, and "
-                    + "one that found a mark said since is asked no more by it",
-                    [first, row, again, key()],
-                    [true, [false, null, [[act], holds, pressing]], true, false]);
+                const stood = [piece.press, told()];
+                keysAt("here", since, since + 11 * root.minute);
+                Expect.same("a door that found nobody at the keys, and one that found a "
+                    + "mark said since, each leave the row as it was with the press "
+                    + "offered, and are asked no more by the same coming back",
+                    [first, row, again, newer, stood, key()],
+                    [true, [false, null, [[act], holds, pressing]], false, true,
+                        [null, [[act], holds, pressing]], false]);
                 keysDoorGone();
             });
         });
