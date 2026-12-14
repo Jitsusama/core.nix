@@ -41,8 +41,11 @@
 // mark with no time, nor by one touch five minutes after five of his
 // own; a door that refuses them is asked once for each coming back and
 // leaves the row as it was, a press of his that then ends by a fault
-// changing nothing of that, one that failed or was gone is asked again
-// a minute on; and the minute's tick reads keys in use
+// changing nothing of that, one that finds nobody at the keys or a
+// mark said since among them, one that failed or was gone is asked
+// again a minute on, then two, then four, timed from the ask, and
+// from one anew for another coming back; and the minute's tick reads
+// keys in use
 // with no key newly come, counting the minute a second before it.
 // What the journal holds of each press, and of his keys' asks, is read by
 // tests/marked-away-said.sh. It exits 0 once every case holds, and
