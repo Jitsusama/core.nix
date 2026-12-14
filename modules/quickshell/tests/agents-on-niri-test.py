@@ -8979,17 +8979,20 @@ def test_a_landings_open_the_change_opens_its_link_and_its_go_to_goes_to_its_ses
         left_the_node("s-moored")
 
 
-def test_let_them_start_under_healths_starts_lifts_his_stop_at_his_own_return(
+def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
     shell: Shell,
 ) -> None:
-    """Let Them Start, pressed under Health's Starts, lifts his stop on agents' starts.
+    """Let Them Start, pressed under Health's Starts, asks the daemon to lift his stop.
 
     Starts Stopped stood at the old top and Return on it let them start; the places took the
     top over, so it stands under Health's Starts for as long as starts are stopped, and a
     stop could otherwise be lifted from no row (the seam's Where Today's Acts Go). His stop
     is put on the real node as his own command does, Health's Starts says so, the step into
-    it lands on the one row, and his Return there asks the daemon, which asks the node: the
-    node says starts are allowed again, and Health's Starts says starting.
+    it lands on the one row, and his Return there asks the daemon. The daemon lifts a stop
+    only for the shell's own process in the shell's own unit (asker.rs), and the sandbox
+    runs the shell under no unit, so here it refuses in Starts Stopped's own words, which
+    the row says in place: the Return reached the daemon and its answer came back, and the
+    stop stands. That a proved shell's ask lifts it is nothing this sandbox can show.
     """
     assert starts_asked("stop"), "the node took his stop and says starts aren't stopped"
     try:
@@ -9006,14 +9009,15 @@ def test_let_them_start_under_healths_starts_lifts_his_stop_at_his_own_return(
         lifts = cast("Json", shell.showing()["selected"])
         assert lifts["verb"] == "start", f"Return on Starts Stopped isn't Let Them Start: {lifts}"
         assert lifts["told"][:1] == ["\u21b5 start"], lifts
+        since = shell.mark()
         pressed_in_normal(shell)
-        deadline = time.monotonic() + 30
-        while starts_asked("list"):
-            assert time.monotonic() < deadline, "his Return on Let Them Start lifted no stop"
-            time.sleep(0.5)
-        shell.launcher_left_closed()
-        on_healths(shell, "Starts")
-        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == "starting")
+        shell.reported("becoming ", bool, since)
+        shell.reported(
+            "not become ",
+            lambda rest: "only at your own word" in rest.replace("\xa0", " "),
+            since,
+        )
+        assert starts_asked("list"), "an ask the daemon refused lifted his stop all the same"
     finally:
         starts_asked("resume")
         shell.launcher_left_closed()
