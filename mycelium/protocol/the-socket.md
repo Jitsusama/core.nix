@@ -518,9 +518,14 @@ refuses the run, that piece reached the link's process and none
 crossed the link. A fed run's input so goes to whoever holds that
 machine's `Carry`, as every ask the node makes of that machine
 does. A `feed` written with no `fed` before it has the
-link let the run go, its asker told that a piece came out of turn,
-and one for a run that ended or was let go is dropped. A `fed`
-written of a run the link hasn't answered is paid no piece. One
+link let the run go, its asker told that a piece came out of turn.
+One whose piece isn't base64 has the link let the run go too, that
+machine's end hearing the input stop with no end said, and its
+asker told that the run was stopped before its input ended, may
+have acted on what it read till then, and who to tell: only the
+node's own code can write such a piece. One for a run that ended
+or was let go is dropped. A `fed` written of a run the link
+hasn't answered is paid no piece. One
 written again while the node still waits on its asker for the piece
 the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
