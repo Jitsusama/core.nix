@@ -5,7 +5,8 @@
 //! watch ended ([`tries`]), reached as a window's only where its own
 //! process listens on it ([`socket`]), the records
 //! held of them and their order ([`held`]), a show of a cell passed to
-//! the window that takes it ([`show`]), and what it tells the journal,
+//! the window that takes it ([`show`]), who asked it, since a show is
+//! the person's own press ([`caller`]), and what it tells the journal,
 //! each kind of line paced ([`journal`]).
 //!
 //! The folder's watch and each following hand what they hear to the
@@ -16,6 +17,7 @@
 
 use serde_json::Value;
 
+pub mod caller;
 pub mod folder;
 pub mod follows;
 pub mod held;

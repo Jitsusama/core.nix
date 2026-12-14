@@ -18,7 +18,10 @@
 //! it goes to the window touched last, which then says the cell; a
 //! window already on the cell takes it instead; a window named takes it,
 //! and one named that isn't open is refused; what a window refuses is
-//! said in its own words; and it's passed on in a frame's time.
+//! said in its own words; and it's passed on in a frame's time. And who
+//! asks it: a show a pi session's command asks, or one such a command
+//! started, is refused and no window is asked, while that command reads
+//! the windows as any does.
 //!
 //! The page of what an ostiole answers keeps examples beside it, each an
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
@@ -35,11 +38,30 @@
 //! ostiole does, `says`, by which a case moves what it says of itself. A
 //! show it takes as an ostiole does: it says the cell from then, and
 //! answers as shown, or refuses in the words it was started with.
+//!
+//! An asker standing in is this test program run again too
+//! (`an_asker_standing_in`), since the daemon reads who asks a show from
+//! the process the kernel names and the ones that started it. A session
+//! runs these cases as often as a builder does, and this program then
+//! carries what a session's command carries, so a show it asked itself
+//! would be refused. His own press is stood in for by an asker started
+//! with none of those names, by a process that then ends, which leaves
+//! the asker no starter that carries one; a session's command by an asker
+//! started carrying one, or started by a process that carries one and
+//! stays.
+//!
+//! Long because every case runs the one daemon among the same windows
+//! and askers standing in, each of which is this program run again, so a
+//! case and what stands in for it are one program's.
 
+use std::cell::RefCell;
 use std::fs::File;
-use std::os::unix::net::UnixListener;
+use std::io::{BufRead, BufReader, Write};
+use std::net::Shutdown;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -47,11 +69,33 @@ use daemon_client::{Client, Daemon, until};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use ostioles::MOST;
+use ostioles::caller::A_SESSION_S;
 use serde_json::{Value, json};
 use test_pace::Timed;
 
 /// The case that is a window standing in, run only as another starts it.
 const STANDING_IN: &str = "a_window_standing_in";
+
+/// The case that is an asker standing in, run only as another starts it.
+const ASKING: &str = "an_asker_standing_in";
+
+/// Names the daemon's socket an asker standing in asks at.
+const ASKS_AT: &str = "OSTIOLES_TEST_ASKS_AT";
+
+/// Names the socket of a case's own an asker standing in takes each ask
+/// from and says each answer to, a line of JSON each way.
+const ASKED_FROM: &str = "OSTIOLES_TEST_ASKED_FROM";
+
+/// Names what a process does that starts the asker rather than being it:
+/// `leaves` it, ending at once, or `stays` until the asker ends.
+const STARTS: &str = "OSTIOLES_TEST_STARTS";
+
+/// Names the process an asker waits to have been left by before it asks.
+const LEFT_BY: &str = "OSTIOLES_TEST_LEFT_BY";
+
+/// How long a case waits on an asker's answer, which is past the longest
+/// the daemon waits on a window.
+const PATIENCE: Duration = Duration::from_secs(20);
 
 /// Names the folder a window standing in makes its socket in.
 const WINDOWS: &str = "OSTIOLES_TEST_WINDOWS";
@@ -131,6 +175,63 @@ fn a_window_standing_in() {
     loop {
         std::thread::park();
     }
+}
+
+/// An asker standing in: asks the daemon each ask its case hands it, and
+/// says each answer back, until the case hangs up. Told to start the
+/// asker instead, it starts one that carries none of a session's names
+/// and leaves it or stays. As a case of its own it does nothing, having
+/// been told no daemon.
+#[test]
+#[ignore = "an asker standing in, run only as a case starts it"]
+fn an_asker_standing_in() {
+    let (Some(daemon), Some(case)) = (std::env::var_os(ASKS_AT), std::env::var_os(ASKED_FROM))
+    else {
+        return;
+    };
+    if let Ok(starts) = std::env::var(STARTS) {
+        let mut asker = standing_in(ASKING);
+        asker.env_remove(STARTS);
+        for mark in A_SESSION_S {
+            asker.env_remove(mark);
+        }
+        if starts == "leaves" {
+            asker.env(LEFT_BY, std::process::id().to_string());
+            // Left running as this ends, which is the point of it: the
+            // asker is then no child of anything a session started.
+            std::mem::forget(asker.spawn().expect("the asker starts"));
+        } else {
+            asker.status().expect("the asker ran");
+        }
+        return;
+    }
+    if let Ok(starter) = std::env::var(LEFT_BY) {
+        let starter: u32 = starter.parse().expect("a process's number");
+        until("the process that started the asker never left it", || {
+            std::os::unix::process::parent_id() != starter
+        });
+    }
+    let case = UnixStream::connect(case).expect("the case's socket is there");
+    let mut says = case.try_clone().expect("the case's socket is cloned");
+    let mut client = Client::connect(Path::new(&daemon));
+    for asked in BufReader::new(case).lines() {
+        let Ok(asked) = asked else {
+            break;
+        };
+        let asked: Value = serde_json::from_str(&asked).expect("an ask is JSON");
+        let said = client.ask(&asked);
+        writeln!(says, "{said}").expect("the answer is said");
+    }
+}
+
+/// This test program run again as the case `case` alone, which stands in
+/// for a process of its own.
+fn standing_in(case: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().expect("this test has a path"));
+    command
+        .args([case, "--exact", "--ignored", "--quiet"])
+        .stdout(Stdio::null());
+    command
 }
 
 /// A window's record as it first says it: its key, kind and process, and
@@ -213,13 +314,11 @@ impl Window {
         posing_as: Option<u32>,
         refusal: Option<&Value>,
     ) -> Window {
-        let mut command = Command::new(std::env::current_exe().expect("this test has a path"));
+        let mut command = standing_in(STANDING_IN);
         command
-            .args([STANDING_IN, "--exact", "--ignored", "--quiet"])
             .env(WINDOWS, windows)
             .env(SAYS, says.to_string())
-            .env_remove(REFUSES)
-            .stdout(Stdio::null());
+            .env_remove(REFUSES);
         if let Some(process) = posing_as {
             command.env(NAMED_FOR, process.to_string());
         }
@@ -261,6 +360,13 @@ impl Window {
         assert_eq!(said["said"], true, "the window took what it says: {said}");
     }
 
+    /// The address of the cell it says it shows, asked at its own socket.
+    fn shows(&self) -> Value {
+        let said =
+            Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+        said["records"][0]["shows"]["address"].clone()
+    }
+
     /// Takes its socket away, as an ostiole does as it ends, while it
     /// runs on and keeps every connection it has.
     fn takes_its_socket_away(&self) {
@@ -281,6 +387,89 @@ impl Drop for Window {
         if matches!(self.child.try_wait(), Ok(None)) {
             self.is_killed();
         }
+    }
+}
+
+/// Whose an asker standing in is, as the daemon reads it.
+enum Whose {
+    /// His own press: it carries none of a session's names, and nothing
+    /// that started it is left to carry one.
+    His,
+    /// A session's command, which carries this name itself.
+    ASessionS(&'static str),
+    /// What a session's command started with its names taken off: it
+    /// carries none, and the process that started it carries this one.
+    StartedByASessionS(&'static str),
+}
+
+/// How many askers this program has started, which names each one's
+/// socket apart.
+static ASKERS: AtomicU32 = AtomicU32::new(0);
+
+/// An asker standing in, ended once it's dropped.
+struct Asker {
+    /// The process a case started for it: the asker, or the one that
+    /// started the asker.
+    started: Child,
+    asks: UnixStream,
+    answers: BufReader<UnixStream>,
+}
+
+impl Asker {
+    /// An asker of the daemon at `daemon`, which is `whose`, once it's
+    /// ready to ask; its socket is made in `folder`.
+    fn started(daemon: &Path, folder: &Path, whose: &Whose) -> Asker {
+        let number = ASKERS.fetch_add(1, Ordering::Relaxed);
+        let socket = folder.join(format!("asker-{number}"));
+        let listener = UnixListener::bind(&socket).expect("the asker's socket is made");
+        listener
+            .set_nonblocking(true)
+            .expect("its socket takes no waiting");
+        let mut command = standing_in(ASKING);
+        command.env(ASKS_AT, daemon).env(ASKED_FROM, &socket);
+        for name in [STARTS, LEFT_BY].into_iter().chain(A_SESSION_S) {
+            command.env_remove(name);
+        }
+        match whose {
+            Whose::His => command.env(STARTS, "leaves"),
+            Whose::ASessionS(mark) => command.env(mark, "1"),
+            Whose::StartedByASessionS(mark) => command.env(STARTS, "stays").env(mark, "1"),
+        };
+        let started = command.spawn().expect("an asker standing in starts");
+        let came = RefCell::new(None);
+        until("the asker never came to be asked", || {
+            *came.borrow_mut() = listener.accept().ok();
+            came.borrow().is_some()
+        });
+        let (asks, _) = came.into_inner().expect("the asker came");
+        asks.set_nonblocking(false)
+            .expect("its answers are waited on");
+        asks.set_read_timeout(Some(PATIENCE))
+            .expect("the socket takes a timeout");
+        let answers = BufReader::new(asks.try_clone().expect("the socket is cloned"));
+        Asker {
+            started,
+            asks,
+            answers,
+        }
+    }
+
+    /// What the daemon answers `asked`, asked by this asker.
+    fn asks(&mut self, asked: &Value) -> Value {
+        writeln!(self.asks, "{asked}").expect("the asker is handed the ask");
+        let mut said = String::new();
+        self.answers
+            .read_line(&mut said)
+            .expect("the asker says the answer");
+        serde_json::from_str(&said).expect("the asker said an answer")
+    }
+}
+
+impl Drop for Asker {
+    fn drop(&mut self) {
+        // Hung up on, the asker ends, and so does one that stayed for it.
+        let _ = self.asks.shutdown(Shutdown::Both);
+        let _ = self.started.wait();
     }
 }
 
@@ -360,14 +549,20 @@ impl Running {
         records.iter().map(key).collect()
     }
 
+    /// An asker of the daemon, which is `whose`.
+    fn asker(&self, whose: &Whose) -> Asker {
+        let folder = self.daemon.folder();
+        Asker::started(&folder.join("daemons/ostioles.sock"), folder, whose)
+    }
+
     /// The daemon's answer to a show of the cell at `address`, in the
-    /// window `named` where one is.
+    /// window `named` where one is, asked as his own press.
     fn shows(&self, address: &str, named: Option<&str>) -> Value {
         let mut asked = json!({"id": 1, "ask": "show", "address": address});
         if let Some(named) = named {
             asked["window"] = json!(named);
         }
-        self.daemon.client().ask(&asked)
+        self.asker(&Whose::His).asks(&asked)
     }
 
     /// The keys of the windows the daemon lists as showing the cell at
@@ -942,10 +1137,10 @@ fn a_show_is_passed_on_in_a_frames_time() {
     const A_FRAME: Duration = Duration::from_millis(16);
     let running = Running::start("show-in-a-frame");
     let (_earlier, later) = running.with_two_windows();
-    let mut client = running.daemon.client();
+    let mut his = running.asker(&Whose::His);
 
     let asked = Timed::start();
-    let said = client.ask(&json!({"id": 1, "ask": "show", "address": "R8ZT4C"}));
+    let said = his.asks(&json!({"id": 1, "ask": "show", "address": "R8ZT4C"}));
 
     assert!(
         asked.within(A_FRAME),
@@ -957,4 +1152,60 @@ fn a_show_is_passed_on_in_a_frames_time() {
         json!(later.key()),
         "and it was the window touched last that took it: {said}"
     );
+}
+
+#[test]
+fn a_show_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
+    let running = Running::start("show-a-sessions");
+    let (earlier, later) = running.with_two_windows();
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+
+    for mark in A_SESSION_S {
+        let said = running.asker(&Whose::ASessionS(mark)).asks(&show);
+
+        assert_eq!(
+            said["error"]["code"], "not-the-persons",
+            "asked by a process that carries {mark}: {said}"
+        );
+    }
+    assert_eq!(
+        [earlier.shows(), later.shows()],
+        [json!("K7QF2M"), json!("B3QV1X")],
+        "a window was passed a show that was refused"
+    );
+}
+
+#[test]
+fn a_show_asked_by_what_a_sessions_command_started_is_refused() {
+    let running = Running::start("show-started");
+    let (earlier, later) = running.with_two_windows();
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+
+    let said = running
+        .asker(&Whose::StartedByASessionS("SUBAGENT_RUN_ID"))
+        .asks(&show);
+
+    assert_eq!(
+        said["error"]["code"], "not-the-persons",
+        "asked by a process that carries none, started by one that does: {said}"
+    );
+    assert_eq!(
+        [earlier.shows(), later.shows()],
+        [json!("K7QF2M"), json!("B3QV1X")],
+        "a window was passed a show that was refused"
+    );
+}
+
+#[test]
+fn a_sessions_command_reads_the_windows_as_any_program_does() {
+    let running = Running::start("read");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running
+        .asker(&Whose::ASessionS("PI_BASH_CALL"))
+        .asks(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    let records = said["records"].as_array().cloned().unwrap_or_default();
+    let keys: Vec<&Value> = records.iter().map(|record| &record["key"]).collect();
+    assert_eq!(keys, [&json!(later.key()), &json!(earlier.key())], "{said}");
 }

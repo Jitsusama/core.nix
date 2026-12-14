@@ -157,7 +157,7 @@ fn passed(socket: &Path, address: &str, waits: Duration) -> Passed {
 }
 
 /// A refusal in the interface's shape, with no id yet.
-fn refused(code: &str, message: &str) -> Value {
+pub(crate) fn refused(code: &str, message: &str) -> Value {
     json!({"error": {"code": code, "message": message}})
 }
 
