@@ -703,9 +703,10 @@ A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
 read and says none of them or the network has no cell, "…" where its
-collection wasn't read at all, is the one a spend-watch on hold
-writes, or holds no `sessionsOver`, the cut by session a cell's figure
-is read from, as the top's AI Spend says it, and nothing while the screen is
+collection wasn't read at all or is the one a spend-watch on hold
+writes, as the top's AI Spend says it, or holds no `sessionsOver` that
+is an object, the cut by session a cell's figure is read from,
+whatever total such a file holds for the top, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
@@ -718,7 +719,7 @@ spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
-no `sessionsOver`: none is
+no `sessionsOver` that is an object: none is
 a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
@@ -900,7 +901,10 @@ way. Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
 list, or any machine there is one rent lists as stopped, the sum would
-be short of it and is not said: no machine in the fold is one the node
+be short of it and is not said, and "…" stands in the amount's place,
+so a sum withheld is not taken for none to say; where rent is no
+reading at all, or the sum comes to nothing, nothing stands there. No
+machine in the fold is one the node
 says is out of reach, stopped or released, so of one the last sample
 found stopped the two disagree, and which is the older word is not
 known. A rate gives way

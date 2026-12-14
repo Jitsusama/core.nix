@@ -139,8 +139,9 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
-  the idle's summed over those still running and unsaid short of a lent one rent
-  doesn't list or any it lists as stopped, its notes only in Machines' drawer,
+  the idle's summed over those still running and said as unread short of a lent
+  one rent doesn't list or any it lists as stopped, its notes only in Machines'
+  drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
   unread or it holds no hour, Rent said there as unread
   over those notes, and nothing of it where
