@@ -966,6 +966,19 @@ worth a look while Joel has them stopped. Carried is bad while a carry
 was refused or is stuck, and worth a look while one has been on its way
 over ten minutes.
 
+While starts are stopped, and only then, one row more stands straight
+after Starts and under it: `row:health:starts:stopped`, of kind
+`starts-stopped`, with `parent` `row:health:starts`, named Starts
+Stopped in `warning`. Its side says what the stop means, its note how
+many starts were refused lately where any were, and its acts are
+`verb:details` (`"step": "drawer"`) and then `verb:agents:starts:let`
+with the ask `let-them-start`, in that order, so Return is a look and
+never lifts a stop he meant. Its drawer is `drawer:health:starts-stopped`,
+watched by key: how many were refused, who asked last and when. It is
+the one row that lifts a stop, so Starts' step lands on the thing he can
+do about what Starts says. The fixture stops no starts, so no record of
+`places.json` is this row's; a case of the daemon's holds it.
+
 Receptors is read from the node's `receptor` records, followed for
 their `state` alone, which is the whole of the node's judgement: bad
 while one is `failing`, worth a look while one is `off`, saying how many
