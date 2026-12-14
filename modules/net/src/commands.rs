@@ -244,7 +244,7 @@ fn apps() -> Help {
         "open or close the app named next; nothing lists them",
     )
     .argument(
-        "[app]",
+        "[app...]",
         "one of its apps, by its name in any case or its id",
     )
     .example(
@@ -263,7 +263,10 @@ fn apps() -> Help {
         "net devices Living apps close netflix",
         "Netflix stops; net.closed/1 with --json",
     )
-    .exit(Exit::Usage, "it isn't a TV, or no such act")
+    .exit(
+        Exit::Usage,
+        "it isn't a TV, no such act, no app named, or two apps go by the name",
+    )
     .exit(
         Exit::NotFound,
         "no device goes by that name or address, or the TV has no such app",
@@ -271,7 +274,12 @@ fn apps() -> Help {
     .exit(Exit::Refused, "the TV refused to open or close it")
     .exit(
         Exit::Unavailable,
-        "the TV is asleep or off, there's no record of the home network yet, or it's a console off",
+        "the TV is asleep or off, isn't what answers, there's no record of the home network yet, \
+         or it's a console off",
+    )
+    .exit(
+        Exit::TryAgain,
+        "the app didn't stand as asked within 10 s, or some apps went unanswered",
     )
     .exit(Exit::Failed, "net couldn't write its answer")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
