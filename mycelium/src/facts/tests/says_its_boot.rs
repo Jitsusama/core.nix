@@ -89,8 +89,8 @@ fn a_machine_says_when_it_booted_and_what_its_way_out_has_carried_since() {
 
 // A machine with a default route of each family sums what each one's
 // interface carried, and counts an interface both leave by once. The
-// default route a kernel keeps on its loopback, which is up on no
-// machine and is how it refuses, adds nothing.
+// default route a kernel keeps on its loopback, which is how it
+// refuses, adds nothing, up or not.
 #[test]
 fn the_ways_out_of_both_families_are_summed_and_each_interface_is_counted_once() {
     let home = tempfile::tempdir().expect("a folder");
