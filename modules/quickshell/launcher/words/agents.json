@@ -105,7 +105,7 @@
         "toNoOne": "no one to tell: the landing names no quest or session",
         "noMesh": "not sent: the mesh isn't running",
         "unsent": "not sent: {why}",
-        "unwritten": "not sent, no agents daemon connected: Withdraw again once Landed is read",
+        "unwritten": "not sent, no agents daemon connected: Withdraw again once it answers",
         "unanswered": "no answer came: its row says how it stands once its session answers",
         "approvedOn": "your last line to its session: {words}",
         "withdrawing": "withdrawing",

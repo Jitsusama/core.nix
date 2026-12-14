@@ -450,7 +450,7 @@
         "today": "{count} today",
         "unanswered": "no answer came: its row says how it stands once its session answers",
         "unsent": "not sent: {why}",
-        "unwritten": "not sent, no agents daemon connected: Withdraw again once Landed is read",
+        "unwritten": "not sent, no agents daemon connected: Withdraw again once it answers",
         "withdrawing": "withdrawing",
         "withdrawn": "session says withdrawn",
         "yesterday": "yesterday"
