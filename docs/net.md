@@ -86,7 +86,8 @@ a main that doesn't come after the one weighed are never read so. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was
-weighed, and the yes says which main its gates were read on. What that gives up is whether a VM test's pass
+weighed, and the yes says which main its gates were read on. What that
+gives up is whether a VM test's pass
 carries to the merge, asked at the main weighed and not of what main moved
 since. Such a yes
 is said with both mains and kept as a line of `through.jsonl`, and what the
