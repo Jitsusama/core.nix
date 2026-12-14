@@ -50586,26 +50586,7 @@ exec sleep 30 >/dev/null 2>&1
     /// Asks the node at `socket` for `run` and reads all it says, or why
     /// it won't run.
     async fn run_through(socket: PathBuf, run: Run) -> Result<Came, String> {
-        let asked = tokio::task::spawn_blocking(move || {
-            let mut client = Client::connect(&socket).expect("the client connects");
-            client.ask(&Request::Run(run)).expect("the node answers")?;
-            let mut came = Came::default();
-            while let Some(ran) = client.next_ran().expect("the node says more") {
-                match ran {
-                    Ran::Out(piece) => came.out.extend(run::bytes(&piece).expect("base64")),
-                    Ran::Err(piece) => came.err.extend(run::bytes(&piece).expect("base64")),
-                    ended => {
-                        came.ended = Some(ended);
-                        break;
-                    }
-                }
-            }
-            Ok(came)
-        });
-        tokio::time::timeout(PATIENCE, asked)
-            .await
-            .expect("the run ends in time")
-            .expect("the client asks")
+        acted::asked_through(socket, Request::Run(run)).await
     }
 
     /// Where the node at `socket` would place what `request` asks.
