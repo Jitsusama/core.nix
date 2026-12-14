@@ -54,9 +54,11 @@ mod passed_by;
 mod quest_looked;
 mod session_shared;
 mod spent;
+mod taken_up;
 
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
+use taken_up::{awaited, waits};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -15880,27 +15882,6 @@ fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool 
     let sent_unwritten =
         || ledger.sent_since(other, key, hash) && ours.version.holds(&theirs.version.of(other));
     ours.hash.is_some() && (Some(hash) == ledger.built_on(other, key) || sent_unwritten())
-}
-
-/// Refuses sharing `quest` from here while `ledger` says its record waits
-/// for the copy of the machine it was heard from, naming it, since a
-/// share or carry from here would be one of a record about to move aside.
-fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
-    if !ledger.aside {
-        return Ok(());
-    }
-    let from = awaited(ledger);
-    Err(io::Error::other(format!(
-        "{quest} is shared from {from}, so the copy here moves aside as {from}'s comes, and \
-         nothing shares or carries it from here until then: ask the same again once the \
-         first file of {from}'s copy of its record is written here"
-    )))
-}
-
-/// The machine whose copy `ledger`'s record waits for, as a refusal
-/// names it.
-fn awaited(ledger: &Ledger) -> &str {
-    ledger.waits_for.as_deref().unwrap_or("another machine")
 }
 
 /// What the log said on one link of the quests the other end, a

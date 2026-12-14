@@ -21,3 +21,6 @@ in its own `tests`, under `tests/`, and:
   the room's node to share it, and what that seat is told of it.
 - `spent.rs`: whether a quest shared only as one above others is
   spent, none left under it that may name it above.
+- `taken_up.rs`: a quest taken up as the other end shares it, and
+  this machine's own record of it: what refuses a share or a carry
+  of a record that waits to move aside for that end's copy.
