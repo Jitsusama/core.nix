@@ -15,8 +15,7 @@
 //! number is written here by hand, as RETRIES.md says it.
 //!
 //! This file is near the most lines a code file holds, so the cases
-//! of a file that never reads, of that pace and of a session that
-//! comes back stand in `missions_told/`, each a module of this one.
+//! its folder's README names stand in `missions_told/`, each a module.
 
 use super::told_lost::started;
 use super::*;
@@ -24,6 +23,7 @@ use super::*;
 mod back;
 mod left_out;
 mod paced;
+mod short;
 
 /// The words both lines of a mission that is not kept hold, and no
 /// other line of the log.
