@@ -32,9 +32,10 @@
 # An end of a link ends once the account's search path names another build
 # than the one its key started, for its dialler to start that one. So the
 # build a key runs and the one that path names first are one, or each link
-# ends and begins again every minute: a machine that puts another mycelium
-# on the account's path names the same for its keys (`linkEndFrom`), and a
-# system that holds the account's home refuses the two apart.
+# ends and begins again after 2 minutes, then 4, 8, 16 and 32, and then
+# once an hour: a machine that puts another mycelium on the account's path
+# names the same for its keys (`linkEndFrom`), and a system that holds the
+# account's home refuses the two apart.
 { mycelium }:
 {
   config,
@@ -101,9 +102,10 @@ in
         that one. So a machine that puts another mycelium first on the
         account's search path, as one that types its node's own build
         does, names that source here too, or each link to it ends and
-        begins again every minute. Where this system holds the account's
-        home, a path whose first mycelium is another build than the keys
-        run is refused. That reads the home's own packages alone, those
+        begins again after 2 minutes, then 4, 8, 16 and 32, and then
+        once an hour. Where this system holds the account's home, a
+        path whose first mycelium is another build than the keys run
+        is refused. That reads the home's own packages alone, those
         that say their program is mycelium, and tells two builds apart
         by their store paths: a mycelium the system itself puts on the
         account's path, or one a home laid apart from its system puts
