@@ -8,6 +8,10 @@
 // It also stands in for what keeps a screen awake, as a video or a call
 // does: a surface that holds Wayland's idle inhibitor once the check asks
 // (`hold`), and a line once the compositor counts it with no key come.
+// And it says each time the shell's word turns, and, started with
+// AWAY_CHECK_SOON set, asks the shell to say him away after a second with
+// neither rather than ten minutes. Asked as it starts: asked of a shell
+// already counting, its reading never turned in thirty seconds on niri.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -18,6 +22,12 @@ ShellRoot {
 
     // Away is made at its first use, so the root names it as the shell starts.
     readonly property bool away: Away.now
+    onAwayChanged: console.info(`away check: the shell says ${away ? "away" : "here"}`)
+    Component.onCompleted: {
+        if (Quickshell.env("AWAY_CHECK_SOON")) {
+            Away.after = 1;
+        }
+    }
     // Whether the check has asked for the screen to be kept awake.
     property bool holding: false
 

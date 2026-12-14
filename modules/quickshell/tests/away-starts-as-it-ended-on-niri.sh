@@ -1,15 +1,18 @@
 # shellcheck shell=bash
 # Starts the shell's word on whether Joel is away (away.qml, in the account's
-# shell folder) on the niri tests/lib/nested-niri.sh runs, five times over,
+# shell folder) on the niri tests/lib/nested-niri.sh runs, six times over,
 # each from what the shell before it left in the runtime folder: its last
 # word, kept past its end, and whether someone is marked at the machine.
 # Nothing types here, so each start's first second passes with no key, and a
 # key bringing him back stays the desktop's to show (docs/testing.md, The
 # Desktop on niri). Each start is read once the shell has said two seconds
 # passed with no key, which comes after its own look at the first. Over the
-# last start something comes to keep the screen awake, which is no key.
-# The check's shell stands that in and says once the compositor counts it
-# (away.qml), so nothing here waits on a time of its own.
+# last two starts something comes to keep the screen awake, which is no
+# key: over one that started with him away, and over one that said him
+# away itself. The check's shell stands that in and says once the
+# compositor counts it, and the last is started asked to say him away
+# after a second with no key rather than ten minutes (away.qml), so
+# nothing here waits on a time of its own.
 # usage: away-starts-as-it-ended-on-niri.sh <shell folder> <logs> <shell-says.sh>
 set -euo pipefail
 
@@ -38,13 +41,39 @@ ended() {
 trap ended EXIT
 
 # Starts a shell logging to a file of its own, and waits until its first
-# look is done: `started <name>`.
+# look is done: `started <name>`. What the caller sets before it reaches
+# the shell, as AWAY_CHECK_SOON does.
 started() {
   said=$logs/shell-$1.log
   qs -p "$shell" > "$said" 2>&1 &
   drawing=$!
   says "Configuration Loaded"
   says "away check: two seconds with no key"
+}
+
+# Asks the check's shell for one of the things it stands in: `asked <what>`.
+asked() {
+  if ! qs -p "$shell" ipc call away-check "$1"; then
+    echo "The check's shell wouldn't be asked to $1:" >&2
+    cat "$said" >&2
+    exit 1
+  fi
+}
+
+# Fails unless the shell, asked, says him away, and the mark and the word
+# kept say so, with something keeping the screen awake and no key come:
+# `kept_away <of what start>`. Asked once the shell has said the compositor
+# counts what keeps the screen, which it tells every reading of in one go.
+kept_away() {
+  local word
+  says "away check: the screen is kept awake, and no key came"
+  word=$(qs -p "$shell" ipc call away-check word) || word="no answer"
+  if [ "$word" != away ]; then
+    echo "The shell says '$word' rather than 'away' for $1:" >&2
+    cat "$said" >&2
+    exit 1
+  fi
+  reads away "$1"
 }
 
 # Fails unless the mark and the word kept beside it both say what's meant:
@@ -104,21 +133,27 @@ ended
 printf 'away\n' > "$kept"
 started kept-awake
 says "nobody is marked at the machine"
-if ! qs -p "$shell" ipc call away-check hold; then
-  echo "The check's shell wouldn't be asked to keep the screen awake:" >&2
-  cat "$said" >&2
-  exit 1
-fi
-says "away check: the screen is kept awake, and no key came"
-word=$(qs -p "$shell" ipc call away-check word) || word="no answer"
-if [ "$word" != away ]; then
-  echo "The shell says '$word' rather than 'away' once something keeps the screen awake:" >&2
-  cat "$said" >&2
-  exit 1
-fi
-reads away "a shell started away, something then keeping the screen awake with no key"
+asked hold
+kept_away "a shell started away, something then keeping the screen awake with no key"
 if grep -qF "a key, so Joel is here again" "$said"; then
   echo "The shell took what keeps the screen awake for a key of his:" >&2
+  cat "$said" >&2
+  exit 1
+fi
+ended
+
+# Nor does it bring him back over a shell that said him away itself, by its
+# own time with no key and nothing keeping the screen: he is away until his
+# next key. Each notice drawn with nobody there kept the screen for a
+# moment, and the mark read "here" for ten minutes after each (home,
+# 2026-12-14 13:00Z).
+rm -f "$kept" "$someone"
+AWAY_CHECK_SOON=1 started gone
+says "away check: the shell says away"
+asked hold
+kept_away "a shell that said him away itself, something then keeping the screen awake"
+if grep -qF "away check: the shell says here" "$said"; then
+  echo "The shell said him here by what keeps the screen awake, no key come:" >&2
   cat "$said" >&2
   exit 1
 fi
