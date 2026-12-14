@@ -324,7 +324,7 @@ fn what_answers_at_the_tvs_address_unlike_it_or_not_on_or_naming_two_apps_is_sai
 }
 
 #[test]
-fn an_unfound_app_is_not_found_or_worth_trying_again_where_its_ids_went_unanswered() {
+fn an_unfound_app_is_not_found_or_worth_trying_again_where_its_ids_went_unsaid() {
     let tv = device("Living", &["television"], &["10.0.0.90"]);
     let looked = "net looks among the apps the TV says it has, by name or id";
     for (unsure, exit, why) in [
@@ -332,7 +332,7 @@ fn an_unfound_app_is_not_found_or_worth_trying_again_where_its_ids_went_unanswer
         (
             2,
             Exit::TryAgain,
-            format!("{looked}, and 2 of the ids it may be went unanswered"),
+            format!("{looked}, and the TV didn't say of 2 of the ids it may be"),
         ),
     ] {
         let failure = unnamed(&tv, "Disney", unsure).json(false);
