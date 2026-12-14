@@ -374,15 +374,16 @@ mod tests {
         }
     }
 
-    /// The next thing said of a log just written whole. A log is
-    /// made, or cut, before its entries are written, so one read
-    /// between the two is said as a talk of nothing that then
-    /// gains them: either way it is told as the talk's newest.
-    fn written(said: &Receiver<Said>) -> (&'static str, String, Option<Before>) {
-        match next(said) {
-            ("newest", held, before) if held.is_empty() => ("newest", next(said).1, before),
-            told => told,
-        }
+    /// Puts the log of `s1` in `folder` as `entries`, whole at once:
+    /// written under a name that is no session's, then given its
+    /// own. A log written in place is made, or cut, before its
+    /// entries are written, and a read between the two finds a
+    /// talk of nothing: one that looks at no beat reads no more of
+    /// it, and a case that waited on its entries failed now and
+    /// then.
+    fn put(folder: &Folder, entries: &[serde_json::Value]) {
+        let made = folder.log("--src--/being-written", None, entries);
+        fs::rename(made, folder.0.join(LOG)).expect("the log is given its name");
     }
 
     #[test]
@@ -410,9 +411,9 @@ mod tests {
         let anew = ("newest", "e4".to_owned(), Some(Before::More));
         assert_eq!(next(&said), anew, "the talk he went back in, anew");
         // Its log written anew is read anew.
-        folder.log(LOG, None, &[typed("e9", "New")]);
+        put(&folder, &[typed("e9", "New")]);
         let anew = ("newest", "e9".to_owned(), Some(Before::Nothing));
-        assert_eq!(written(&said), anew, "a log written anew");
+        assert_eq!(next(&said), anew, "a log written anew");
         drop(talk);
         let ended = said.recv_timeout(SOON);
         assert_eq!(
@@ -436,9 +437,9 @@ mod tests {
         assert_eq!(next(&said), ("failed", "Absent".to_owned(), None), "an ask");
         let held = |session: &str| Talk::held(&folder.0, session);
         assert!(!held("s1"), "a session with no log is held here");
-        folder.log(LOG, None, &[typed("e1", "One")]);
+        put(&folder, &[typed("e1", "One")]);
         let newest = ("newest", "e1".to_owned(), Some(Before::Nothing));
-        assert_eq!(written(&said), newest, "its first message");
+        assert_eq!(next(&said), newest, "its first message");
         // It is here to read, and no other session is.
         let here = (held("s1"), held("s2"), held(""));
         assert_eq!(here, (true, false, false), "whose log is held here");
