@@ -352,13 +352,105 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 					`^the folder ${PKG}, judged as [0-9a-f]{40} against [0-9a-f]{40}$`,
 				),
 			);
-			expect(log.slice(2), "how the log ends").toEqual(["rc=0", ""]);
+			// The check this commit carries says nothing of the base.
+			expect(log.slice(2), "how the log ends").toEqual([
+				"held against the base: its own checkout was run",
+				"rc=0",
+				"",
+			]);
 			expect(readdirSync(out).sort(), "what the folder holds").toEqual([
 				`gate-${sha.slice(0, 8)}.log`,
 				"rc.txt",
 			]);
 			expect(answered.said).toContain(
 				`host-gate: the pass for ${sha} against ${main} is written in ${out}`,
+			);
+		});
+
+		// A pass made against one main stands against a later one only
+		// where the base excused nothing the head showed. The check a
+		// commit carries ends by saying whether it ran the base's own
+		// checkout, and the pass says it on, in its third line, which the
+		// repository's own gate reads letter for letter.
+		describe("says in its third line what was held against the base", () => {
+			const NEVER =
+				'echo "lent-check-run: nothing here was held against $1, whose own checkout was never run" >&2';
+			const RAN =
+				'echo "lent-check-run: what failed here was held against $1, whose own checkout was run" >&2';
+			const PASSED = 'echo "lent-check-run: passed" >&2';
+
+			/** The pass's third line for a head whose check is `check`. */
+			async function third(
+				check: string[] | undefined,
+				given: NodeJS.ProcessEnv = {},
+			): Promise<string | undefined> {
+				const on = await judging();
+				const sha = await changed(on, {
+					...TIDY,
+					...(check === undefined
+						? {}
+						: {
+								[`${PKG}/scripts/lent-check-run.sh`]: `${check.join("\n")}\n`,
+							}),
+				});
+				const out = join(folder(made, "out"), "pass");
+
+				const answered = await answer(on, GATE(), sha, undefined, {
+					HARNESS_GATE_OUT: out,
+					...given,
+				});
+
+				expect(answered.code, answered.said).toBe(0);
+				const log = readFileSync(
+					join(out, `gate-${sha.slice(0, 8)}.log`),
+					"utf8",
+				).split("\n");
+				expect(log, "the pass's lines").toHaveLength(5);
+				expect(log[3], "the line after it").toBe("rc=0");
+				return log[2];
+			}
+
+			it("nothing, where the check ended saying it never ran the base's own checkout", {
+				timeout: 60_000,
+			}, async () => {
+				expect(await third(["echo checked", NEVER, PASSED])).toBe(
+					"held against the base: nothing",
+				);
+			});
+
+			it.each([
+				["said it ran the base's own checkout", [RAN, PASSED], {}],
+				["said neither", [PASSED], {}],
+				[
+					"said it never ran it, and then more before it passed",
+					[NEVER, "echo more >&2", PASSED],
+					{},
+				],
+				[
+					"said it never ran it and passed, and then more",
+					[NEVER, PASSED, "echo more >&2"],
+					{},
+				],
+				[
+					"said it never ran another base's",
+					[NEVER.replace("$1", "$(git rev-parse HEAD)"), PASSED],
+					{},
+				],
+				[
+					"said neither, though the gate's own shell names the word for nothing",
+					undefined,
+					{ HARNESS_GATE_HELD: "nothing" },
+				],
+			])(
+				"that the base's own checkout was run, where the check %s",
+				{
+					timeout: 60_000,
+				},
+				async (_what, check, given) => {
+					expect(await third(check, given)).toBe(
+						"held against the base: its own checkout was run",
+					);
+				},
 			);
 		});
 
@@ -501,23 +593,24 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			expect(runs(on)).toBe(0);
 		});
 
-		it("hands neither word to what a gate runs at the head, so its tests of the gates write no pass by accident", {
+		it("hands none of its words to what a gate runs at the head, so its tests of the gates write no pass by accident", {
 			timeout: 60_000,
 		}, async () => {
 			const on = await judging();
 			const sha = await changed(on, {
 				...TIDY,
 				[`${PKG}/scripts/lent-check-run.sh`]:
-					'echo "handed [$HARNESS_GATE_OUT] and [$HARNESS_GATE_WHOLE]"\n',
+					'echo "handed [$HARNESS_GATE_OUT] and [$HARNESS_GATE_WHOLE] and [$HARNESS_GATE_HELD]"\n',
 			});
 			const out = folder(made, "out");
 
 			const answered = await answer(on, GATE(), sha, undefined, {
 				HARNESS_GATE_OUT: out,
+				HARNESS_GATE_HELD: "nothing",
 			});
 
 			expect(answered.code, answered.said).toBe(0);
-			expect(kept(on, sha, "lent-check")).toBe("handed [] and []\n");
+			expect(kept(on, sha, "lent-check")).toBe("handed [] and [] and []\n");
 		});
 	});
 });
