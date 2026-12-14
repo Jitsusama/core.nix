@@ -415,7 +415,7 @@ screens themselves are the machine's, in Machine.
 | margin | what the top of the screen says of the state Joel is in: the things standing in its corner, and the count of letters the cat lays beside her with whether somebody waits on one | | `Margin.qml`, `MarginSays.qml`, `margin.pieces`, `Pieces.qml` |
 | corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
 | corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
-| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most | | `MarginSays.letters`, `things.nix`'s `letter` |
+| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
 | puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off | | `MarginSays.waited`, `MarginCatLedge.qml` |
