@@ -982,6 +982,9 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     let eyebrow = [address, machine].map(|said| json!({"said": said}));
     let eyebrow = eyebrow.iter().filter(|part| part["said"] != "");
     drawn["eyebrow"] = json!(Tally::said(&eyebrow.cloned().collect::<Vec<_>>()));
+    // Both are names from the world, which the shell sets as written
+    // where told so, and in capitals otherwise.
+    drawn["eyebrowNames"] = json!(true);
     let key = format!("{DRAWER}{}", cell.session.address());
     Some(json!({"key": key, "kind": "drawer", "drawer": drawn}))
 }

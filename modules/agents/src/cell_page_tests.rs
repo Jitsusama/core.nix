@@ -12,6 +12,30 @@ fn a_cells_page_is_made_as_the_contract_writes_it() {
     contract::holds("cell/TIDE01", &drawers);
 }
 
+// It read «on heron · cell», the kind of thing he knew he had opened and
+// not the address he would type to reach it.
+#[test]
+fn a_drawers_eyebrow_is_its_address_then_its_machine_as_written_or_its_address_alone() {
+    const DRAWN: &str = "drawer:cell:TIDE01";
+    let eyebrow = |inputs: &crate::inputs::Inputs| {
+        let drawn = contract::made_of(inputs, "cell/TIDE01", &[DRAWN])[DRAWN]["drawer"].clone();
+        (drawn["eyebrow"].clone(), drawn["eyebrowNames"].clone())
+    };
+    assert_eq!(
+        eyebrow(&contract::inputs()),
+        (json!("TIDE01 \u{b7} heron"), json!(true)),
+        "two names from the world, which the shell sets as written"
+    );
+    let nowhere = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["machine"] = Value::Null;
+    });
+    assert_eq!(
+        eyebrow(&nowhere),
+        (json!("TIDE01"), json!(true)),
+        "its address alone where no machine is known, with no dot left over"
+    );
+}
+
 #[test]
 fn a_page_lists_twelve_networks_and_folds_the_rest_to_their_own_place() {
     let inputs = contract::inputs_but(|realm| {

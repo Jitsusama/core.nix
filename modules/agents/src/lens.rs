@@ -113,7 +113,13 @@ fn listed(realm: &Realm, cell: &Cell, place: &str, by: Option<By>) -> Value {
     if let (Some((_, said)), Some(side)) = (figure, row["side"].as_array_mut()) {
         let spent = cell_row::spent(realm, cell).and_then(|_| side.pop());
         side.extend(said);
-        side.extend(spent.filter(|_| matches!(by, Some(By::Held))));
+        // What the cell holds ends at the lowest keep a row says, and the
+        // shell gives way the earlier of two alike: the money says one
+        // under it, so it is still the first to go.
+        if let Some(mut spent) = spent.filter(|_| matches!(by, Some(By::Held))) {
+            spent["keep"] = json!(0);
+            side.push(spent);
+        }
     }
     row
 }
@@ -618,74 +624,88 @@ mod tests {
 
     #[test]
     fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
-        let spent = |inputs: &crate::inputs::Inputs, place: &str, address: &str| {
+        // A row's whole side, so a case that says none holds every item of
+        // it and not only that no amount is among them.
+        let side = |inputs: &crate::inputs::Inputs, place: &str, address: &str| {
             let made = contract::made_of(inputs, place, &[]);
-            let side = made[&format!("row:{place}:cell:{address}")]["row"]["side"].clone();
-            let money =
-                |item: &&Value| item["said"].as_str().is_some_and(|said| said.contains('$'));
-            let said: Vec<Value> = side
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(money)
-                .cloned()
-                .collect();
-            (
-                json!(said),
-                side.as_array().and_then(|side| side.last().cloned()),
-            )
+            let side = &made[&format!("row:{place}:cell:{address}")]["row"]["side"];
+            side.as_array().cloned().unwrap_or_default()
         };
         let inputs = contract::inputs_but(|realm| {
             let over = &mut realm["spend"]["sessionsOver"];
             over["s-oldc01"] = over["s-tide01"].clone();
             over["s-skif01"] = json!({"today": {"dollars": 0.004, "said": ""}});
         });
+        // The same realm with spend-watch saying nothing at all.
+        let bare = contract::inputs_but(|realm| realm["spend"] = Value::Null);
         let moving = crate::cells_place::lens(Standing::Moving);
+        let (quiet, ended) = (
+            crate::cells_place::lens(Standing::Quiet),
+            crate::cells_place::lens(Standing::Ended),
+        );
         let last = json!({"said": "$7.88", "keep": 1});
+        let mut with = side(&bare, &moving, "TIDE01");
+        with.push(last);
         assert_eq!(
-            spent(&inputs, &moving, "TIDE01"),
-            (json!([last]), Some(last.clone())),
+            side(&inputs, &moving, "TIDE01"),
+            with,
             "spend-watch's own figure, last on the side at the lowest keep"
         );
-        let none = (
-            json!([]),
-            Some(json!({"as": "lasted", "at": 1_797_246_000_000_i64})),
-        );
-        let quiet = crate::cells_place::lens(Standing::Quiet);
+        for (place, address) in [(&quiet, "SKIF01"), (&quiet, "VOID01"), (&ended, "OLDC01")] {
+            assert_eq!(
+                side(&inputs, place, address),
+                side(&bare, place, address),
+                "none of a day under a cent, of one the watch says nothing of, or of one ended"
+            );
+        }
+        let amounts = |side: &[Value]| {
+            let money =
+                |item: &&Value| item["said"].as_str().is_some_and(|said| said.contains('$'));
+            side.iter().filter(money).cloned().collect::<Vec<_>>()
+        };
+        let costly = side(&inputs, "lens/costliest", "TIDE01");
         assert_eq!(
+            (amounts(&costly), costly.last()),
             (
-                spent(&inputs, &quiet, "SKIF01").0,
-                spent(&inputs, &quiet, "VOID01").0,
-                spent(
-                    &inputs,
-                    &crate::cells_place::lens(Standing::Ended),
-                    "OLDC01"
-                )
-                .0,
+                vec![json!({"said": "$7.88", "keep": 3})],
+                Some(&json!({"said": "$7.88", "keep": 3}))
             ),
-            (none.0.clone(), none.0.clone(), none.0),
-            "none of a day under a cent, of one spend-watch says nothing of, or of one ended"
+            "the costliest lens says it once, held longer"
         );
+        // The memory before it is at the lowest keep a row says, and the
+        // shell gives way the earlier of two alike, so the money says one
+        // under it to go first there too.
+        let heavy = side(&inputs, "lens/heaviest", "TIDE01");
+        let ends: Vec<_> = heavy
+            .iter()
+            .rev()
+            .take(2)
+            .map(|item| &item["keep"])
+            .collect();
         assert_eq!(
+            (amounts(&heavy), ends),
             (
-                spent(&inputs, "lens/costliest", "TIDE01"),
-                spent(&inputs, "lens/heaviest", "TIDE01"),
+                vec![json!({"said": "$7.88", "keep": 0})],
+                vec![&json!(0), &json!(1)]
             ),
-            (
-                (
-                    json!([{"said": "$7.88", "keep": 3}]),
-                    Some(json!({"said": "$7.88", "keep": 3}))
-                ),
-                (json!([last]), Some(last)),
-            ),
-            "the costliest lens says it once, held longer; the heaviest after what it holds"
+            "the heaviest after what it holds, and the first to give way still"
         );
         let mut shared = contract::inputs();
         shared.sharing = true;
         assert_eq!(
-            spent(&shared, &moving, "TIDE01").0,
-            json!([]),
+            side(&shared, &moving, "TIDE01"),
+            side(&bare, &moving, "TIDE01"),
             "and no amount while the screen is shared"
+        );
+        // A watch that says only each session's day, as an older one
+        // does, is read as the cell's page reads it.
+        let older = contract::inputs_but(|realm| {
+            realm["spend"]["sessionsOver"] = Value::Null;
+        });
+        assert_eq!(
+            amounts(&side(&older, &moving, "TIDE01")),
+            vec![json!({"said": "$7.88", "keep": 1})],
+            "by the day's own word where the watch says no spans"
         );
     }
 

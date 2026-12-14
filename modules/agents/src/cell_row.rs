@@ -291,9 +291,16 @@ pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
         return None;
     }
     let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
-    let today = &watch["sessionsOver"][cell.session.id()]["today"];
-    let said = today["said"].as_str().filter(|said| !said.is_empty())?;
-    Some((today["dollars"].as_f64()?, json!({"said": said, "keep": 1})))
+    let id = cell.session.id();
+    let today = &watch["sessionsOver"][id]["today"];
+    // A watch that says no spans says each session's day alone, which
+    // the cell's page reads in their stead, so the row does too. How
+    // much is then unread, and the costliest lens orders it last.
+    let day = || watch["sessions"][id].as_str();
+    let said = today["said"].as_str().or_else(day)?;
+    let said = Some(said).filter(|said| !said.is_empty())?;
+    let dollars = today["dollars"].as_f64().unwrap_or(0.0);
+    Some((dollars, json!({"said": said, "keep": 1})))
 }
 
 /// The role a cell's row wears: its standing's where that says something

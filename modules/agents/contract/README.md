@@ -263,8 +263,13 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
   the first to give way): none where spend-watch says none of it or
   a day under a cent, none on an ended cell, and none while the
-  screen is shared. In the costliest lens that figure is the lens's
-  own, said once at `keep` 3. A cell page's headline, being its
+  screen is shared. A watch that says no spans says each session's
+  day alone, which is read in their stead, as the cell's page reads
+  it. In the costliest lens that figure is the lens's
+  own, said once at `keep` 3. In the heaviest lens it follows what
+  the cell holds at `keep` 0: the memory before it is at 1 and the
+  shell gives way the earlier of two alike, so one under it keeps the
+  money the first to go. A cell page's headline, being its
   row's words, ends with it too.
 - No graph: a title is long and the graph's column would cut it.
 - `held`: `address`, `session`, `machine`, `standing`, `favourite`.
@@ -602,7 +607,9 @@ On a cell's page as the daemon makes it today:
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
-  alone where no machine is known. Where the cell
+  alone where no machine is known; both are names from the world, so
+  the drawer says `eyebrowNames` and the shell sets them as written,
+  not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
   `reads`: a stay on the drawer reads it, said by the ask the shell

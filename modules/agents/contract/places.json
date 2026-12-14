@@ -4768,6 +4768,7 @@
     "drawer": {
       "body": "Print the year's tide tables for the harbour.",
       "eyebrow": "TIDE01 · heron",
+      "eyebrowNames": true,
       "facts": [
         {
           "name": "Doing",
@@ -4859,6 +4860,7 @@
     "drawer": {
       "body": "counts the kelp beds each tide",
       "eyebrow": "KELP01 · tern",
+      "eyebrowNames": true,
       "facts": [
         {
           "name": "You Asked",
@@ -9564,7 +9566,7 @@
           "said": "900 MB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$3.00"
         }
       ],
@@ -9676,7 +9678,7 @@
           "said": "1.00 GB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$4.50"
         }
       ],
@@ -9789,7 +9791,7 @@
           "said": "2.00 GB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$8.25"
         }
       ],
@@ -9896,7 +9898,7 @@
           "said": "2.50 GB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$11"
         }
       ],
@@ -10007,7 +10009,7 @@
           "said": "1.50 GB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$6.00"
         }
       ],
@@ -10120,7 +10122,7 @@
           "said": "3.00 GB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$12"
         }
       ],
@@ -10344,7 +10346,7 @@
           "said": "2.00 GB"
         },
         {
-          "keep": 1,
+          "keep": 0,
           "said": "$7.88"
         }
       ],
