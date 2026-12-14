@@ -5,7 +5,11 @@
 //! on a connection of its own, and its answer trimmed to what the feed
 //! shows; it waits for the daemon on a thread of its own, so where the
 //! machine gives none, or as many already wait on that daemon as one may
-//! keep waiting, the page is told so at once and nothing ends. The
+//! keep waiting, the page is told so at once and nothing ends. An act
+//! the gate passed is written as a steer (act.rs) and asked the same way,
+//! counted among those asks, but held to five seconds from the ask for
+//! the connection and the answer both, and told apart where it never
+//! left; a second for the same session meanwhile is refused. The
 //! connection reads with a short timeout so it can also send
 //! what the watches hear, since a WebSocket over a plain stream can't be
 //! read on one thread and written on another.
@@ -14,18 +18,19 @@ use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
+use crate::act::{self, Act, Missed};
 use crate::config::Feed;
 use crate::gate::{self, Passed};
-use crate::upstream::{Reader, Upstreams};
+use crate::upstream::{self, Leave, Reader, Upstreams};
 
 /// How long a read waits before the page's watches are heard: the most a
 /// change waits on its way to the page.
@@ -40,13 +45,24 @@ const PATIENCE: Duration = Duration::from_secs(10);
 const UNTHREADED: &str = "the sites' server has no thread to ask the daemon on";
 const CROWDED: &str = "too many asks already wait on the daemon";
 
+/// Why a second act for a session is refused while the first waits.
+const ALREADY: &str = "already asked";
+
+/// What an act is told of a node whose socket took no connection, and of
+/// one that took the steer and said nothing, in the time an act has.
+const UNTAKEN: &str = "the node's socket didn't take the connection in five seconds";
+const SILENT: &str = "the node gave none in five seconds";
+
+/// One page's feed: its name, what it declares, and why its page may not
+/// act, in the words it is refused in, or none where it may (door.rs).
+pub struct Opened<'a> {
+    pub name: &'a str,
+    pub feed: &'a Feed,
+    pub barred: Option<String>,
+}
+
 /// Serves one page's feed until it closes.
-pub fn serve(
-    mut socket: WebSocket<TcpStream>,
-    name: &str,
-    feed: &Feed,
-    upstreams: &Arc<Upstreams>,
-) {
+pub fn serve(mut socket: WebSocket<TcpStream>, opened: &Opened, upstreams: &Arc<Upstreams>) {
     if socket.get_ref().set_read_timeout(Some(TURN)).is_err() {
         return;
     }
@@ -57,7 +73,7 @@ pub fn serve(
     loop {
         match socket.read() {
             Ok(Message::Text(line)) => {
-                let answer = asked(line.as_str(), name, feed, upstreams, &to, &mut watches);
+                let answer = asked(line.as_str(), opened, upstreams, &to, &mut watches);
                 if let Some(answer) = answer
                     && socket.send(Message::text(answer.to_string())).is_err()
                 {
@@ -85,7 +101,7 @@ pub fn serve(
         }
     }
     for (kind, number) in watches.values() {
-        upstreams.unwatch(name, kind, *number);
+        upstreams.unwatch(opened.name, kind, *number);
     }
 }
 
@@ -93,13 +109,13 @@ pub fn serve(
 /// and an ask's answers come by `to`.
 fn asked(
     line: &str,
-    name: &str,
-    feed: &Feed,
+    opened: &Opened,
     upstreams: &Arc<Upstreams>,
     to: &Sender<Value>,
     watches: &mut BTreeMap<String, (String, u64)>,
 ) -> Option<Value> {
-    match gate::pass(feed, line) {
+    let (name, feed) = (opened.name, opened.feed);
+    match gate::pass(feed, opened.barred.as_deref(), line) {
         Passed::Refused(answer) => Some(answer),
         Passed::Hello { id } => Some(json!({
             "id": id,
@@ -161,19 +177,93 @@ fn asked(
                 .err()
                 .map(|_| gate::error(&id, "unavailable", UNTHREADED))
         }
+        Passed::Act { id, act } => acted(&id, act, opened, upstreams, to),
     }
+}
+
+/// Asks the feed's daemon for `act`, a page's under `id`, answered by
+/// `to` once the daemon has, or now where it isn't asked at all.
+fn acted(
+    id: &Value,
+    act: Act,
+    opened: &Opened,
+    upstreams: &Arc<Upstreams>,
+    to: &Sender<Value>,
+) -> Option<Value> {
+    let socket = opened.feed.socket.clone();
+    let Some(awaited) = upstreams.leave_to_act(&socket, &act.address) else {
+        return Some(gate::error(id, "refused", ALREADY));
+    };
+    let Some(leave) = upstreams.leave_to_ask(opened.name) else {
+        return Some(gate::error(id, "unavailable", CROWDED));
+    };
+    let (steer, talk) = act.steer(upstreams.acted_at(upstream::now()));
+    let (to, told) = (to.clone(), id.clone());
+    let asking = thread::Builder::new().spawn(move || {
+        let said = steered(socket, &steer, leave);
+        let answer = act.answer(&told, talk.as_deref(), said);
+        // Let go before the page is told, so that an act it asks on
+        // hearing this one answered isn't refused as asked already.
+        drop(awaited);
+        let _ = to.send(answer);
+    });
+    asking
+        .err()
+        .map(|_| gate::error(id, "unavailable", UNTHREADED))
+}
+
+/// Asks the node at `socket` for `steer` and gives its answer, or why
+/// there is none and whether the steer had left by then. The node has
+/// [`act::PATIENCE`] from now for both: to take the connection, which is
+/// made on a thread of its own holding `leave`, since a socket that takes
+/// none keeps a connect for as long as it likes and nothing here can give
+/// one up; and then to answer. A connection taken too late finds nobody
+/// waiting and is let go with nothing written, so no steer leaves after
+/// the page was told it never did.
+fn steered(socket: PathBuf, steer: &Value, leave: Leave) -> Result<Value, Missed> {
+    let until = Instant::now() + act::PATIENCE;
+    let (connected, connecting) = mpsc::channel();
+    thread::Builder::new()
+        .spawn(move || {
+            let _ = connected.send((UnixStream::connect(socket), leave));
+        })
+        .map_err(|_| Missed::unsent(UNTHREADED))?;
+    let left = || until.saturating_duration_since(Instant::now());
+    let (mut stream, _leave) = match connecting.recv_timeout(left()) {
+        Ok((Ok(stream), leave)) => (stream, leave),
+        Ok((Err(why), _)) => return Err(Missed::unsent(why)),
+        Err(_) => return Err(Missed::unsent(UNTAKEN)),
+    };
+    asks(&mut stream, steer).map_err(Missed::unsent)?;
+    let waits = || Some(left()).filter(|left| !left.is_zero());
+    answered(stream, waits).map_err(|why| match why.kind() {
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => Missed::sent(SILENT),
+        _ => Missed::sent(why),
+    })
 }
 
 /// Asks the daemon at `socket` one thing after the hello, and answers what
 /// it said to it.
 fn once(socket: &Path, asked: &Value) -> io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
-    stream.set_read_timeout(Some(PATIENCE))?;
+    asks(&mut stream, asked)?;
+    answered(stream, || Some(PATIENCE))
+}
+
+/// Says hello on `stream`, and then `asked` under the id 2.
+fn asks(stream: &mut UnixStream, asked: &Value) -> io::Result<()> {
     let mut ask = asked.clone();
     ask["id"] = json!(2);
-    writeln!(stream, "{}\n{ask}", json!({"id": 1, "ask": "hello"}))?;
+    writeln!(stream, "{}\n{ask}", json!({"id": 1, "ask": "hello"}))
+}
+
+/// What the daemon on `stream` says to the ask under the id 2, each line
+/// waited for as long as `waits` gives, and no longer once it gives none.
+fn answered(stream: UnixStream, waits: impl Fn() -> Option<Duration>) -> io::Result<Value> {
     let mut lines = BufReader::new(stream);
     loop {
+        let wait = waits().ok_or(io::ErrorKind::TimedOut)?;
+        lines.get_ref().set_read_timeout(Some(wait))?;
         let mut line = String::new();
         if lines.read_line(&mut line)? == 0 {
             return Err(io::Error::new(

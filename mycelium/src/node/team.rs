@@ -738,6 +738,7 @@ mod tests {
             reference: format!("reef#{}", what.len()),
             what: what.to_owned(),
             person: None,
+            approval: None,
         };
         let mut one = session("one", State::Idle, (Some("HARBOR"), None), &[]);
         one.landings = vec![landing("2026-11-12T20:00:00Z", "Older")];

@@ -11,7 +11,7 @@
 //! So the judgement that finds a session of this machine standing
 //! in a hold the judgement before didn't find it in, or a hold
 //! lying here that lay here at none before, keeps the lines of the
-//! holds sessions stand in then ([`Shared::keep_seated`]), by the
+//! holds sessions stand in then ([`Shared::keep_sessions_lines`]), by the
 //! seating the look itself keeps them by ([`Shared::session_holds`]):
 //! one session in a hold, or the one session a hold's command
 //! resumes that no hold seats ([`Shared::resumed_alone`]). It rides
@@ -157,7 +157,7 @@ impl<S: Store> Shared<S> {
     /// what keeps a line from being kept, as at a look. What it
     /// gives: a session found in a hold comes back after a boot
     /// that falls before the minute's look.
-    pub(super) fn keep_seated(&self, lying: &[hold::Held]) {
+    pub(super) fn keep_sessions_lines(&self, lying: &[hold::Held]) {
         let inner = self.lock();
         let seats = (inner.state.each_session())
             .filter(|one| one.machine == self.machine && stands(one) && !hosted(one))

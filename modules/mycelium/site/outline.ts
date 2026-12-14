@@ -5,7 +5,8 @@
 // how they stand, each fold opening to rows at the same level, the busiest
 // first, twelve and then one more fold for the rest; and, last, two closed
 // rows the map itself never draws: the realm's balance and what the cells
-// spent today. A row opens in place, a cell to what it opens to on the map
+// spent today. While one network is held (network.ts) its cells lead each
+// of those lists, and every other cell stands back. A row opens in place, a cell to what it opens to on the map
 // (opened.ts). Decided from the reading alone, apart from the drawing that
 // writes it; where the reader is and what they have open is the kit's walk
 // (outlining.ts).
@@ -50,6 +51,8 @@ interface Dot {
   readonly says: string;
   readonly drawn: Drawn;
   readonly tone: Line["tone"];
+  /** Whether it stands back: a network is held, and its cell is none of that network's. */
+  readonly back?: true;
 }
 
 /** One row of the outline, and what it holds once open. */
@@ -84,6 +87,8 @@ interface Line {
   readonly facts: readonly string[];
   /** What it holds once open that is drawn rather than said: the balance's figure. */
   readonly figure: Figure | null;
+  /** Whether it stands back: a cell's row while a network is held that it is none of. */
+  readonly back?: true;
 }
 
 /** What the reader has made of the outline. */
@@ -98,6 +103,11 @@ interface Shown {
   readonly picked: string | null;
   /** The machine or builder another page's link names, by its row's id, drawn though it is well. */
   readonly named: string | null;
+  /**
+   * The cells of the one network held (network.ts), where one is: they lead each list of
+   * cells, and every other cell stands back.
+   */
+  readonly own?: ReadonlySet<string> | null;
 }
 
 const collate = new Intl.Collator("en-CA").compare;
@@ -138,6 +148,18 @@ function cellMarks(web: Web): Held[] {
   return [...web.marks.values()].filter((mark): mark is Held => mark.cell !== null);
 }
 
+/** What a cell that stands back while a network is `shown` held says so by, on a row or a mark. */
+function backOf(mark: Held, shown: Pick<Shown, "own">): { readonly back?: true } {
+  const own = shown.own ?? null;
+  return own === null || own.has(mark.cell.address) ? {} : { back: true };
+}
+
+/** `order` with the cells of the network `shown` holds first: they lead each list. */
+function led(shown: Pick<Shown, "own">, order: (one: Held, other: Held) => number) {
+  const behind = (mark: Held): number => Number(backOf(mark, shown).back ?? false);
+  return (one: Held, other: Held): number => behind(one) - behind(other) || order(one, other);
+}
+
 /** Whether what `cell` says asks something of him, or tells of trouble. */
 function toneOf(cell: Cell): Line["tone"] {
   if (cell.standing === "asks") {
@@ -164,11 +186,12 @@ function cellLine(mark: Held, at: string, shown: Shown, holder = ""): Line {
     drawn: mark.drawn,
     open: shown.path.includes(id),
     cell: cell.address,
+    ...backOf(mark, shown),
   });
 }
 
 /** A cell as the mark its group's line draws of it. */
-function dotOf(mark: Held): Dot {
+function dotOf(mark: Held, shown: Pick<Shown, "own">): Dot {
   const { cell } = mark;
   return {
     cell: cell.address,
@@ -176,6 +199,7 @@ function dotOf(mark: Held): Dot {
     says: described(mark),
     drawn: mark.drawn,
     tone: toneOf(cell),
+    ...backOf(mark, shown),
   };
 }
 
@@ -217,17 +241,21 @@ function listed(
 
 /** Each fold's name, by the standing it holds, and the receptors' own. */
 const FOLDS: readonly (readonly [string, string, (cell: Cell) => boolean])[] = [
+  ["f:unreached", "Out of reach", (cell) => !cell.receptor && cell.standing === "unreached"],
   ["f:moving", "At work", (cell) => !cell.receptor && cell.standing === "moving"],
   ["f:quiet", "Waiting", (cell) => !cell.receptor && cell.standing === "quiet"],
   ["f:dormant", "Parked", (cell) => !cell.receptor && cell.standing === "dormant"],
   ["f:receptor", "Receptors", (cell) => cell.receptor],
 ];
 
-/** The cells of `web` that the fold whose cells `holds` picks stands for, as it lists them. */
-function heldBy(web: Web, holds: (cell: Cell) => boolean): Held[] {
+/**
+ * The cells of `web` that the fold whose cells `holds` picks stands for, as it lists them:
+ * the busiest first, those of the network `shown` holds before the rest.
+ */
+function heldBy(web: Web, holds: (cell: Cell) => boolean, shown: Pick<Shown, "own">): Held[] {
   return cellMarks(web)
     .filter((mark) => holds(mark.cell))
-    .sort(busiestFirst);
+    .sort(led(shown, busiestFirst));
 }
 
 /**
@@ -237,7 +265,7 @@ function heldBy(web: Web, holds: (cell: Cell) => boolean): Held[] {
  */
 function folds(web: Web, shown: Shown): Line[] {
   return FOLDS.flatMap(([id, name, holds]) => {
-    const held = heldBy(web, holds);
+    const held = heldBy(web, holds, shown);
     if (held.length === 0) {
       return [];
     }
@@ -251,7 +279,7 @@ function folds(web: Web, shown: Shown): Line[] {
     }
     const fold = line(id, "fold", name, {
       says: plural(held.length, "cell"),
-      marks: held.map(dotOf),
+      marks: held.map((mark) => dotOf(mark, shown)),
       when: age(lately || null, web.at),
       open,
     });
@@ -264,11 +292,16 @@ function folds(web: Web, shown: Shown): Line[] {
 /**
  * Where the cell at `address` is listed among the folds: the fold that
  * stands for it, and whether it is past the rows that fold lists before
- * it counts the rest. Nothing for a cell no fold stands for.
+ * it counts the rest, as it lists them with the network `own` held.
+ * Nothing for a cell no fold stands for.
  */
-function foldOf(web: Web, address: string): { fold: string; rest: boolean } | undefined {
+function foldOf(
+  web: Web,
+  address: string,
+  own: Shown["own"] = null,
+): { fold: string; rest: boolean } | undefined {
   for (const [fold, , holds] of FOLDS) {
-    const at = heldBy(web, holds).findIndex((mark) => mark.cell.address === address);
+    const at = heldBy(web, holds, { own }).findIndex((mark) => mark.cell.address === address);
     if (at !== -1) {
       return { fold, rest: at >= LISTED };
     }
@@ -415,7 +448,7 @@ function outlineOf(now: Now, web: Web, shown: Shown): Line[] {
   }
   const needing = marks
     .filter((mark) => !mark.cell.receptor && asking(mark.cell.standing))
-    .sort(worstFirst)
+    .sort(led(shown, worstFirst))
     .map((mark) => cellLine(mark, web.at, shown));
   return [
     ...needing,

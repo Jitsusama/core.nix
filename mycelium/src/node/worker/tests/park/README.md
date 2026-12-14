@@ -7,7 +7,8 @@ The tests of a hold that named its next program, past those in
   start, beside who started it. How the hold it was asked from
   stood, what that hold's session said was typed and whether it
   said the person is behind it, as the book's line keeps them of a
-  sprout counted here and of its maker's relay; and none of them
+  sprout counted here and of its maker's relay; no hash of a seed
+  of a start that handed its session none; and none of them
   once the hold named another program.
 - `its_own.rs`: which session a hold's own is, so a naming of it
   again leaves the hold told who asked its start. The one the hold's

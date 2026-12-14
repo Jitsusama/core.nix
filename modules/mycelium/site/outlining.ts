@@ -24,10 +24,15 @@ interface Drawn {
   readonly web: Web;
   /** What the find holds. */
   readonly query: string;
+  /** The cells of the one network held, which lead each list, or none held. */
+  readonly own: ReadonlySet<string> | null;
 }
 
 /** A drawing that moves nothing under the reader, as a reading's is. */
 const AS_IT_STANDS: Marking = { arriving: false, scroll: false };
+
+/** The fold a pick names while no group lists its cell: none, so no group's line takes it. */
+const UNLISTED = "";
 
 /** The outline view: its rows, the folds opened in it, and the walk of them. */
 class Outlining {
@@ -115,24 +120,25 @@ class Outlining {
     if (picked === null || drawn === undefined || drawn.query.trim() !== "") {
       return null;
     }
-    const listed = foldOf(drawn.web, picked.id.slice(2))?.fold === picked.fold;
+    const listed = foldOf(drawn.web, picked.id.slice(2), drawn.own)?.fold === picked.fold;
     return listed && !this.#unfolded.has(picked.fold) ? picked : null;
   }
 
   /**
    * The picked cell in the group `drawn` lists it in, which a reading may have moved it to,
    * so what lets it go follows it there. A cell that asks or is stuck is a row of its own
-   * and in no group: it stays picked while that row is open, so the row doesn't shut under
-   * the reader once the cell is back in a group, and is picked no more once it is shut.
+   * and in no group: it stays picked while that row is open, naming no group, so the row
+   * doesn't shut under the reader once the cell is back in one, whatever group was opened
+   * or shut meanwhile.
    */
   #followed(drawn: Drawn): { readonly id: string; readonly fold: string } | null {
     const picked = this.#picked;
     if (picked === null) {
       return null;
     }
-    const at = foldOf(drawn.web, picked.id.slice(2));
+    const at = foldOf(drawn.web, picked.id.slice(2), drawn.own);
     if (at === undefined) {
-      return this.walk.path.includes(picked.id) ? picked : null;
+      return this.walk.path.includes(picked.id) ? { id: picked.id, fold: UNLISTED } : null;
     }
     return { id: picked.id, fold: at.fold };
   }
@@ -160,7 +166,8 @@ class Outlining {
    * one that is open it opens where it is listed, the rest of a long list unfolded for it.
    */
   #pick(cell: string): void {
-    const at = this.#drawn === undefined ? undefined : foldOf(this.#drawn.web, cell);
+    const drawn = this.#drawn;
+    const at = drawn === undefined ? undefined : foldOf(drawn.web, cell, drawn.own);
     if (at === undefined) {
       return;
     }
@@ -203,10 +210,16 @@ class Outlining {
       return false;
     }
     const { path } = this.walk;
+    // A pick no group lists is held by its open row alone: shut, it is let go here, at the
+    // press, and not by whichever reading comes next.
+    if (this.#picked?.fold === UNLISTED && !path.includes(this.#picked.id)) {
+      this.#picked = null;
+    }
     this.#lines = outlineOf(drawn.now, drawn.web, {
       path,
       unfolded: this.#unfolded,
       query: drawn.query,
+      own: drawn.own,
       named: this.#named,
       picked: this.#picked?.id ?? null,
     });

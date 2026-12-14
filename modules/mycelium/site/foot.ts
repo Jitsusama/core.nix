@@ -29,8 +29,13 @@ interface Foot {
   readonly state: Standing["state"];
   /** What it says first: the cells, or that it is reaching, or that it isn't live. */
   readonly lead: string;
-  /** How many pairs talk, which a phone leaves out, and a note takes the place of. */
+  /** How many pairs talk, which a phone leaves out, and a note or a network takes the place of. */
   readonly pairs: string;
+  /**
+   * What is said of the one network the map is opened on (network.ts), or nothing: after
+   * who needs him and what wants tending, so a phone's line, cut at its third, loses neither.
+   */
+  readonly network: string;
   /** How many cells need him, or none. */
   readonly needs: number;
   /** When it was read, or how it stands where it isn't live; a phone leaves it out. */
@@ -56,6 +61,8 @@ interface Told {
   /** Whether the node tells its cells and refused to tell its ties, as one too old does. */
   readonly tieless: boolean;
   readonly note: string;
+  /** What is said of the network held, where one is. */
+  readonly network?: string;
 }
 
 /** A machine as the reading holds one, read as the facts its health is judged by. */
@@ -133,17 +140,21 @@ function countsOf(web: Web): { cells: number; needs: number } {
   };
 }
 
+/** What `told` says of a network held, or nothing where none is. */
+const networkOf = (told: Told): string => told.network ?? "";
+
 /** What the foot says of `told`. */
 function footOf(told: Told): Foot {
   const { now, web, standing } = told;
   const trouble = told.unread.length > 0 ? ` Couldn't read: ${told.unread.join("; ")}.` : "";
   const state = standing?.state ?? "connecting";
-  const quiet = { pairs: "", needs: 0, troubles: [], unbalanced: false, note: told.note };
+  const network = networkOf(told);
+  const quiet = { pairs: "", network: "", needs: 0, troubles: [], unbalanced: false };
   if (web === undefined && told.tieless) {
     // The web is laid out by who talks with whom, so a node that will never say draws none:
     // said once, as a thing that has stopped, and no longer as reaching.
     const lead = `No map can be drawn: ${nodeOf(told.home)} is too old to say who talks with whom.`;
-    return { ...quiet, state: "broken", lead: `${lead}${trouble}`, read: "" };
+    return { ...quiet, note: told.note, state: "broken", lead: `${lead}${trouble}`, read: "" };
   }
   if (now === undefined || web === undefined) {
     // Nothing drawn yet: reaching the node, or why it can't be.
@@ -151,19 +162,21 @@ function footOf(told: Told): Foot {
       standing === undefined || state === "connecting" || state === "live"
         ? `Reaching ${nodeOf(told.home)}.`
         : said(standing);
-    return { ...quiet, state, lead: `${lead}${trouble}`, read: "" };
+    return { ...quiet, note: told.note, state, lead: `${lead}${trouble}`, read: "" };
   }
   const counts = countsOf(web);
   const stopped = standing !== undefined && (state === "stale" || state === "broken");
   // What the page says of an act takes the place of how many pairs talk, the quietest of
   // the line's parts, until the next act: so a fleet's line with a machine that wants
-  // tending and a realm out of balance is still one line at a desk with a note said.
+  // tending and a realm out of balance is still one line at a desk with a note said. So
+  // does what it says of a network held, for as long as it is.
   const talking = `${web.pairs.length === 1 ? "pair" : "pairs"} talking`;
   const pairs = `${NUMBER.format(web.pairs.length)} ${talking}`;
   return {
     state,
     lead: plural(counts.cells, "cell"),
-    pairs: told.note === "" ? pairs : "",
+    pairs: `${told.note}${network}` === "" ? pairs : "",
+    network,
     needs: counts.needs,
     read: `${stopped ? said(standing) : `read ${clockTime(Date.parse(web.at))}`}${trouble}`,
     troubles: troublesOf(now),
@@ -189,6 +202,7 @@ function footWords(foot: Foot): string {
     foot.read,
     ...troubleWords(foot.troubles).map((each) => each.words),
     foot.unbalanced ? "unbalanced" : "",
+    foot.network,
     foot.note,
   ]
     .filter(Boolean)

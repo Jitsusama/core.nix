@@ -1,0 +1,11 @@
+# A Record's Parts, a File Each
+
+`../record.rs` holds what a node's records are made of: a session,
+what it wants of its person, what its plan is doing, a message, an
+event. Its parts that stand by themselves are here, a file each, so
+that file grows no further:
+
+- `landing.rs`: what a session says it landed, a change merged, an
+  item of its plan done or an approving review it posted on
+  another's change, as its record keeps it.
+- `tests/`: the cases of these parts, a file each.

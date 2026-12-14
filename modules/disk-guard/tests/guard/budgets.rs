@@ -21,6 +21,7 @@ fn account() -> Account {
         swap: Vec::new(),
         classes: vec![trees(7)],
         between: 2 * GIB,
+        unread: None,
         counted_at: Some(1_796_850_000.0),
         notes: Vec::new(),
     }

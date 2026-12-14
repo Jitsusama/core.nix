@@ -25,6 +25,7 @@ function fleet(): Realm {
       tie: held("tie"),
       fed: held("fed"),
       forage: held("forage"),
+      network: held("network"),
     },
     AT,
   );

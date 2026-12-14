@@ -8,7 +8,7 @@
 # must still take the account's settings, as it reloads them at a switch
 # while it runs, and keys typed through the virtual keyboard, as dictation
 # types, must keep the session from going idle. The shell's surfaces must be
-# there again after: the launcher, a notice that was up, the margin's marks
+# there again after: the launcher, a notice that was up, the margin's thing
 # and dictation listening. Then the console is switched away and back, and
 # the machine sleeps as a laptop does and wakes at a key, and they must all
 # be there again after each; after the wake, the shell must still hear what

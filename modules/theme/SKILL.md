@@ -113,8 +113,8 @@ constrain".
   without a wobble.
 - **Whimsy.** The warmth that keeps minimalism from going cold: marks in
   their kind's colour, the padlock beside the password dots, a strong
-  picture behind everything, a row of marks in the margin saying what's
-  on, a suggestion in the field that changes each time. It
+  picture behind everything, a cat on the window's ledge with the post
+  beside her, a suggestion in the field that changes each time. It
   lives at thresholds and in marks, never on the numbers or the controls he
   needs mid-task. Pure text with no marks grows dull.
 - **Simple, never constraining.** Few ideas, each reaching far. Nothing
@@ -184,6 +184,16 @@ constrain".
   a fill, and one metaphor carried through every mark. What carries is the
   whimsy held to one idea and drawn thin, and selection said by ink, never
   a box. The web-design skill's rulings say it in full.
+- **The thing itself, and the animals carrying the post.** Of what tells
+  him the state he's in and what needs him: "I love the idea of
+  integrating the kitty into this, maybe even introducing the puppy more
+  for certain things", and of the look built from it, "i actually like
+  that quite a bit more than what i have now" (2026-12-14). A camera, a
+  moon or a battery stands in the corner as itself; what's for him lies
+  as a letter beside the cat; the puppy stands on a letter while somebody
+  waits on his answer. What carries is that a state is pictured whole at
+  the animals' size, and that importance is told by who brings it, never
+  by a colour, a count or a word.
 
 ## What He's Turned Down
 
@@ -289,6 +299,23 @@ constrain".
 - **Signs to learn.** Short lines of a few colours and widths for what's on:
   "having different width lines of a few colours does not tell me
   anything". A mark pictures its thing, or its words are one key away.
+- **A row of tiny marks, and words in their place.** Of the marks at
+  the top of his screen: "I am not a fan of the icons on the top of my
+  screen", "i don't like squinting to make thiyngs out" (2026-12-14). Of a
+  line of words put there instead: "i don't like the words they feel
+  off, it does not spark joy at all", "i prefer iconography way more, and
+  having it not feel cheap and shitty", and of the whole, "It HAS to at
+  least look more refined than what I have. i have insanely high
+  requirements for looks, and feel, and beauty, and whimsy and joy". A
+  redesign is felt at a glance beside what it replaces, or it isn't one.
+- **Animals made to work badly, or stilled.** "the puppy while walking
+  looks like shit" and "i don't want to disable the animals playing"
+  (2026-12-14): an animal does only what it's drawn well doing, and what
+  it does for him is added to its play, never traded for it.
+- **Notices that take the screen.** "i really don't like large popups
+  with notices taking up my screen so much, they are really distracting,
+  especially ones that linger for a long time, or others that blink and
+  go away" (2026-12-14).
 - **A surface no other looks like.** The margin's drawer "really feels out
   of place with the rest of the launcher and lock screen". Where a notice
   or the launcher will do, nothing new is made.

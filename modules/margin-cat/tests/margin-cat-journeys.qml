@@ -36,7 +36,7 @@ QtObject {
     // size and scale, and the keys shifting to any window of them, on the
     // same workspace or the one above or below. Every one must end on the
     // window's seat, never jump between two frames at 120 Hz, never go
-    // into a window, the marks' ink or off the screen's sides (Joel,
+    // into a window or off the screen's sides (Joel,
     // 2026-11-13, by WCJQSG bd480983: "the cat should always be moving
     // from where it is to where my focus shifts, in a believable and
     // adorable way. the windows are the walls and roofs it is climbing or
@@ -49,7 +49,7 @@ QtObject {
         };
         const cell = 4 / 3;
         const at = { cell, ratio: 1.5, wide: 8 * cell, tall: 8 * cell, air: cell, across: 1276,
-            height: 773, facing: 1, pause: 0, marks: Paths.marks(3, 1276, 16),
+            height: 773, facing: 1, pause: 0,
             spring: { damping: 1, stiffness: 1600, epsilon: 0.001 } };
         const layout = () => {
             const tiles = [];
@@ -76,14 +76,12 @@ QtObject {
         };
         const seatOn = tiles => {
             const tile = tiles[Math.floor(random() * tiles.length)];
-            return MarginCat.sits({ column: tile, across: at.across, marks: 3, cell: 16,
+            return MarginCat.sits({ column: tile, across: at.across, corner: null,
                 wide: at.wide, tall: at.tall, air: at.air });
         };
         const inside = (x, y, box) => x < box.left + box.width - 0.5
             && x + at.wide > box.left + 0.5 && y < box.top + box.height - 0.5
             && y + at.tall > box.top + 0.5;
-        const lit = at.marks;
-        const ink = { left: lit.from + 4, top: 4, width: lit.to - lit.from - 8, height: 8 };
         const wrong = [];
         const climbs = [];
         // No drawing alone (RSCH-20261113-24R2QV, finding 4): outside a
@@ -196,9 +194,6 @@ QtObject {
                 else if (one.beat !== "rides" && one.beat !== "shoved"
                     && solid.some(tile => inside(one.x, one.y, tile)))
                     wrong.push(`${said} is inside a window at ${t} ms, ${one.beat}`);
-                else if (shown && one.beat !== "hops" && one.beat !== "perches"
-                    && one.beat !== "shoved" && inside(one.x, one.y, ink))
-                    wrong.push(`${said} is in the marks at ${t} ms, ${one.beat}`);
                 else if (shown && (one.x < -0.01 || one.x + at.wide > at.across + 0.01))
                     wrong.push(`${said} is off the screen's side at ${t} ms, ${one.beat}`);
                 else if (shown && before !== null && before.beat !== "rides"

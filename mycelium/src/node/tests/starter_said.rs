@@ -11,7 +11,7 @@
 //! room its helpers share.
 
 use super::super::worker::tests::presence;
-use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_session};
+use super::carried_beside::{as_its_links_end, skiff_session_saying_a_host, tells_its_session};
 use super::carries_itself::{listed, skiff_worker_machine};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
@@ -577,7 +577,7 @@ async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
                         "settle": {"did": "settled"}});
     let mut lines = Vec::new();
     for extra in [json!({"itself": true}), handed] {
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         lines.push(judged.await.expect("the carry is judged").2);
     }
@@ -1506,7 +1506,7 @@ pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
 async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut node, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     let session = listed(&node, "01b2");
     assert!(
         session.presence["hosted"].is_object(),
@@ -1541,7 +1541,7 @@ async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_b
 async fn a_session_saying_a_host_whose_hold_holds_another_too_leaves_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut node, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     sessions_in_its_hold(&mut node, &[("01b2", true), ("01c3", true)]);
     let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));

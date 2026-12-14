@@ -7,7 +7,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
 use super::super::worker::tests::reads::client_of;
-use super::super::worker::tests::{Client as Seat, presence, worker_within};
+use super::super::worker::tests::{Client, presence, worker_within};
 use super::*;
 
 /// The quest skiff's seat works on, as its presence says.
@@ -204,7 +204,7 @@ fn skiff_given_a_session(dir: &Path, socket: &Path, store: &Memory) -> Shared<Me
 /// many bytes the run said on its output, and how it ended.
 fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
     let began = std::time::Instant::now();
-    let mut session: Seat = loop {
+    let mut session: Client = loop {
         let mut session = client_of(machine);
         let said = session.ask(&json!({"Run": {"on": "tern", "command": command}}));
         if said == json!({"Ok": {"Running": {"machine": "tern"}}}) {
@@ -249,8 +249,8 @@ async fn a_machines_session_runs_a_command_to_its_end_on_the_worker_machine_that
         shares_of_a_machine(&tern, "skiff"),
     );
     let before = crate::lines::said().len();
-    let seated = machine.clone();
-    let ran = tokio::task::spawn_blocking(move || session_runs(&seated, &["flood", "4 MiB"]));
+    let door = machine.clone();
+    let ran = tokio::task::spawn_blocking(move || session_runs(&door, &["flood", "4 MiB"]));
     let (out, ended) = tokio::time::timeout(PATIENCE, ran)
         .await
         .expect("the run ends in time")

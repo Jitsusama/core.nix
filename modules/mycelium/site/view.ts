@@ -37,17 +37,17 @@ function stacked(frame: Frame): boolean {
 }
 
 /** Where an opened cell is set on screen in `frame`. */
-function seatOf(frame: Frame): Place {
+function perchOf(frame: Frame): Place {
   return stacked(frame)
     ? { x: frame.width * 0.5, y: keepOf(frame).y1 + 126 }
     : { x: frame.width * 0.3, y: frame.height * 0.6 };
 }
 
-/** The view that goes in to the mark at `at`, drawing it large at its seat in `frame`. */
+/** The view that goes in to the mark at `at`, drawing it large on its perch in `frame`. */
 function viewOf(frame: Frame, at: Place): View {
   const z = stacked(frame) ? 1.5 : 1.9;
-  const seat = seatOf(frame);
-  return { z, dx: seat.x - at.x * z, dy: seat.y - at.y * z };
+  const perch = perchOf(frame);
+  return { z, dx: perch.x - at.x * z, dy: perch.y - at.y * z };
 }
 
 /** Where `at` falls on screen in `view`. */
@@ -102,7 +102,7 @@ function wideOf(frame: Frame): number {
   if (stacked(frame)) {
     return Math.min(HUNG_WIDEST, within);
   }
-  const beside = frame.width - frame.words.left - (seatOf(frame).x + HUNG_BESIDE);
+  const beside = frame.width - frame.words.left - (perchOf(frame).x + HUNG_BESIDE);
   return Math.min(within, Math.max(HUNG_WIDTH, Math.min(HUNG_WIDEST, beside)));
 }
 
@@ -118,21 +118,21 @@ function wideOf(frame: Frame): number {
  * the outline keeps clear of that, and never of less than one line's.
  */
 function hangOf(frame: Frame, tall = 0, foot = FOOT): Hung {
-  const seat = seatOf(frame);
+  const perch = perchOf(frame);
   const keep = keepOf(frame).y1;
   const clear = Math.max(FOOT, foot);
   const wide = wideOf(frame);
   const held = (y: number, least: number): number =>
     Math.max(least, Math.min(y, frame.height - clear - tall));
   if (stacked(frame)) {
-    const under = seat.y + UNDER_CELL;
+    const under = perch.y + UNDER_CELL;
     const least = frame.height - clear - under < LEAST_UNDER ? keep + 8 : under;
     return { x: frame.words.left, y: held(keep + 250 + 24, least), tall, wide, foot: clear };
   }
   // Beside the cell, and no further right than leaves the outline its width.
   return {
-    x: Math.min(seat.x + HUNG_BESIDE, frame.width - frame.words.left - wide),
-    y: held(seat.y - 110, keep + 8),
+    x: Math.min(perch.x + HUNG_BESIDE, frame.width - frame.words.left - wide),
+    y: held(perch.y - 110, keep + 8),
     tall,
     wide,
     foot: clear,

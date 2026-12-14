@@ -9,6 +9,7 @@ use crate::placement::Work;
 /// about (`..bare_start()`), so a word a start gains is said here once.
 pub(in crate::link) fn bare_start() -> Start {
     Start {
+        behind: false.into(),
         work: Work {
             needs: Vec::new(),
             prefers: Vec::new(),

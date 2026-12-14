@@ -9,7 +9,7 @@
 // page's own, and a drag ends in none. What the pointers held down come to
 // is presses.ts's; this hears them.
 
-import { holding } from "./follow.ts";
+import { fitted, holding } from "./follow.ts";
 import type { Frame, Place } from "./layout.ts";
 import { Presses } from "./presses.ts";
 import { type View, WHOLE } from "./view.ts";
@@ -100,6 +100,25 @@ class Gestures {
       return false;
     }
     return this.#set(holding(on, at), true);
+  }
+
+  /**
+   * Fits the view to the marks `ids`, gliding (follow.ts's fitted), as when the map is
+   * opened on one network: whether it moved. With a cell open the view is in on that cell,
+   * and nothing is fitted.
+   */
+  fit(ids: Iterable<string>): boolean {
+    const [on, places] = [this.#on(), this.#laid()?.places];
+    if (on === undefined || places === undefined) {
+      return false;
+    }
+    return this.#set(
+      fitted(
+        on,
+        [...ids].flatMap((id) => places.get(id) ?? []),
+      ),
+      true,
+    );
   }
 
   /**

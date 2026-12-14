@@ -53,6 +53,12 @@ fn state_of(
     STATES.iter().find(|(word, ..)| record["state"] == *word)
 }
 
+/// Whether `record` stands in a state these words know, and so is
+/// counted by `group_side`.
+pub fn worded(record: &Value) -> bool {
+    state_of(record).is_some()
+}
+
 /// A side item saying `said`, kept `keep`, in `hue` where it has one.
 fn item(said: &str, keep: u8, hue: &str) -> Value {
     if hue.is_empty() {

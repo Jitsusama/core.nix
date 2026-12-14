@@ -235,14 +235,14 @@ async fn a_parked_cell_the_node_cant_wake_by_its_own_mark_is_fed_nothing() {
         &[(DESK, "work", &[], &["s-another"])],
         vec![parked("s-desk", "DESK01", DESK)],
     );
-    let unseated = unlisted.marks("s-desk", "DESK01");
+    let unknown = unlisted.marks("s-desk", "DESK01");
     let now = jiff::Timestamp::now();
 
     for (stood, wake) in [
         (&unmarked, None),
         (&anothers, Some(astray)),
         (&ended, Some(stale)),
-        (&unlisted, Some(unseated)),
+        (&unlisted, Some(unknown)),
     ] {
         let table = stood.table(&desk_for("osprey-dev"));
         stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);

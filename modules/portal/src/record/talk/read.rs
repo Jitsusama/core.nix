@@ -17,8 +17,9 @@
 //! the talk said so far stands, that it failed is said once, and
 //! it is asked on, less and less often, until it answers.
 
+use std::collections::HashMap;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
@@ -26,6 +27,7 @@ use std::time::Duration;
 use super::here::{Gained, Here};
 use super::{Entry, Stretch};
 use crate::record::far::Afar;
+use crate::wrote;
 
 /// How long the read waits on an ask before it looks at what the
 /// talk gained: no longer than he'd notice a reply come late.
@@ -207,6 +209,16 @@ impl Talk {
         // and an ask of one that has is no ask.
         let _ = self.0.send(());
     }
+
+    /// Whether `session` has a log under `folder`, found as a
+    /// talk here finds one and with nothing of it read: what
+    /// says, before a talk is asked for, that this machine holds
+    /// it.
+    pub fn held(folder: &Path, session: &str) -> bool {
+        let mut by = HashMap::new();
+        wrote::logs(folder, true, &mut by);
+        by.contains_key(session)
+    }
 }
 
 /// Reads the talk `open` gives until `asked` is dropped, saying
@@ -362,6 +374,17 @@ mod tests {
         }
     }
 
+    /// The next thing said of a log just written whole. A log is
+    /// made, or cut, before its entries are written, so one read
+    /// between the two is said as a talk of nothing that then
+    /// gains them: either way it is told as the talk's newest.
+    fn written(said: &Receiver<Said>) -> (&'static str, String, Option<Before>) {
+        match next(said) {
+            ("newest", held, before) if held.is_empty() => ("newest", next(said).1, before),
+            told => told,
+        }
+    }
+
     #[test]
     fn a_talk_is_said_its_newest_then_what_it_gains_and_what_is_before_as_asked() {
         let folder = Folder::of("talk-read");
@@ -389,7 +412,7 @@ mod tests {
         // Its log written anew is read anew.
         folder.log(LOG, None, &[typed("e9", "New")]);
         let anew = ("newest", "e9".to_owned(), Some(Before::Nothing));
-        assert_eq!(next(&said), anew, "a log written anew");
+        assert_eq!(written(&said), anew, "a log written anew");
         drop(talk);
         let ended = said.recv_timeout(SOON);
         assert_eq!(
@@ -411,9 +434,14 @@ mod tests {
         assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "said again");
         talk.earlier();
         assert_eq!(next(&said), ("failed", "Absent".to_owned(), None), "an ask");
+        let held = |session: &str| Talk::held(&folder.0, session);
+        assert!(!held("s1"), "a session with no log is held here");
         folder.log(LOG, None, &[typed("e1", "One")]);
         let newest = ("newest", "e1".to_owned(), Some(Before::Nothing));
-        assert_eq!(next(&said), newest, "its first message");
+        assert_eq!(written(&said), newest, "its first message");
+        // It is here to read, and no other session is.
+        let here = (held("s1"), held("s2"), held(""));
+        assert_eq!(here, (true, false, false), "whose log is held here");
     }
 
     #[test]

@@ -19,9 +19,12 @@ that takes it and is silent as long, is said broken too, until it
 answers, and a reason that changes again within ten seconds of the last
 is held back. Where the machine gives the server no thread for a
 connection, a watch or an ask, it says so in words and serves on.
-A page reads and never acts; it
-sees only the kinds and fields its feed declares in
-`jitsusama.local-sites.feeds`. The server answers only its own names on
+A page sees only the kinds and fields its feed declares in
+`jitsusama.local-sites.feeds`, and acts only where the server served it
+under its acting name, `http://live.localhost:8484/`, on which it serves
+the live sites and never a document, and only by an act its feed names
+there; no feed names one yet (`AGENTS.md` says how, and what that
+doesn't stop). The server answers only its own names on
 loopback, and opens a feed only to its own pages.
 
 A live site is TypeScript on the kit, built by Nix: [`site.nix`][site]

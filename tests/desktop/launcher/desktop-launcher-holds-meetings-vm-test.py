@@ -650,7 +650,7 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
     call = "chrome-meet.google.com__pqr-stuv-wxy-Default"
     try:
         # The stand-in's Design Review twenty minutes on: Now counts it
-        # down, and the margin leaves its mark out until ten minutes off.
+        # down, and the margin holds nothing of it until ten minutes off.
         desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=1200000")
         desktop.as_account("systemctl --user restart google.service")
         now_rows(desktop)
@@ -661,9 +661,9 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         )
         margin = desktop.as_account(
             "journalctl --user --unit=quickshell --no-pager --output=cat"
-            " | grep '^holds margin' | tail -n 1"
+            " | grep -o 'report\\[sets margin .*\\]$' | tail -n 1"
         )
-        assert "meeting" not in margin.split(), margin
+        assert '"meeting"' not in margin, margin
         machine.fail(desktop.in_session(NOTICES))
         desktop.as_account("qs ipc call launcher toggle")
         machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
