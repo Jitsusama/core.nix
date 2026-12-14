@@ -100,11 +100,15 @@ temperature and what it's doing, or its power, with how it's heard
 after. One net can't reach says it isn't answering, and when it last
 read, so old figures never pass for now; so does every device while
 net's record has stood unwritten over three minutes, since net has
-stopped asking, and the map then says no worst of net's. That age is
-counted while the machine is awake, as net counts eero's own record's
-(`src/served.rs`): net asks nothing in a suspend, so after a night's
-sleep its record is hours old by the wall clock yet written again
-within the minute, and a live net never reads as stopped.
+stopped asking, and the map then says net has gone quiet rather than
+its all-clear, the journal saying once when it went quiet and when it
+was written again. That age is counted while the machine is awake, as
+net counts eero's own record's (`src/served.rs`): net asks nothing in a
+suspend, so after a night's sleep its record is hours old by the wall
+clock yet written again within the minute, and a live net never reads
+as stopped. Only a record found at the daemon's start is aged by the
+wall clock, which may call it quiet until net's next write; one that
+appears or is written since ages from that moment.
 
 After each read the daemon records what moves in
 `$XDG_STATE_HOME/eero/history.sqlite`, beside the sealed session, and

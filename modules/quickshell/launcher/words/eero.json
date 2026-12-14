@@ -318,7 +318,8 @@
       "verb": "open",
       "glyph": "web",
       "said": {
-        "note": "every device on the home network, drawn"
+        "note": "every device on the home network, drawn",
+        "quiet": "net has gone quiet, so what it finds isn't shown"
       }
     },
     {

@@ -90,25 +90,25 @@ struct Heard {
     net: Net,
 }
 
-impl Heard {
-    /// How long the record has stood unwritten at `awake`, in seconds:
-    /// as old as it was when first seen, and older by the time the
-    /// machine has been awake since. net asks nothing while the machine
-    /// sleeps, nor stamps a record, so after a night's suspend its record
-    /// is hours old by the wall clock yet written again within the
-    /// minute; aged awake, a live net never reads as stopped.
-    fn stood(&self, awake: Instant) -> u64 {
-        self.aged + awake.saturating_duration_since(self.seen).as_secs()
-    }
+/// How long a record has stood unwritten at `awake`, in seconds: `aged`
+/// as it was when `seen`, and older by the time the machine has been
+/// awake since. net asks nothing while the machine sleeps, nor stamps a
+/// record, so after a night's suspend its record is hours old by the
+/// wall clock yet written again within the minute; aged awake, a live
+/// net never reads as stopped.
+fn stood(aged: u64, seen: Instant, awake: Instant) -> u64 {
+    aged + awake.saturating_duration_since(seen).as_secs()
 }
 
 /// What the rows draw of net's record: the worst it finds, which the map
 /// says, and what it tells of the devices it reads over their own
-/// interfaces. Nothing while net doesn't run or there's no map.
+/// interfaces, and whether it has gone quiet, its record unwritten too
+/// long to trust. Nothing while net doesn't run or there's no map.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Net {
     worst: Option<String>,
     devices: net::Said,
+    quiet: bool,
 }
 
 /// Every vocabulary asked for, where they may be read from, the map of
@@ -192,6 +192,7 @@ impl Vocabularies {
                 .heard
                 .as_ref()
                 .and_then(|heard| heard.net.worst.as_deref()),
+            quiet: self.heard.as_ref().is_some_and(|heard| heard.net.quiet),
         });
         let net = self
             .heard
@@ -265,9 +266,10 @@ impl Vocabularies {
             Some(heard) if heard.written == written => (heard.aged, heard.seen),
             // A record seen to change was written since the last look.
             Some(_) => (0, awake),
-            // One found at the daemon's start is as old as the wall clock
-            // says, with no sleep since a record in a runtime folder was
-            // written.
+            // One found at the daemon's start is aged by the wall clock,
+            // which counts any suspend since it was written: a runtime
+            // folder outlives one, so this may call a live net's record
+            // old until its next write, within the minute.
             None => (
                 written
                     .and_then(|at| now.duration_since(at).ok())
@@ -275,23 +277,37 @@ impl Vocabularies {
                 awake,
             ),
         };
-        let mut fresh = Heard {
-            written,
-            aged,
-            seen,
-            old: false,
-            net: Net::default(),
-        };
-        fresh.old = written.is_some() && fresh.stood(awake) > net::STALE_AFTER;
+        let unwritten = stood(aged, seen, awake);
+        let old = written.is_some() && unwritten > net::STALE_AFTER;
+        let was_old = self.heard.as_ref().is_some_and(|before| before.old);
         if self
             .heard
             .as_ref()
-            .is_some_and(|before| before.written == written && before.old == fresh.old)
+            .is_some_and(|before| before.written == written && before.old == old)
         {
             return;
         }
-        fresh.net = heard(&map.record, fresh.old);
-        self.heard = Some(fresh);
+        // Said once each way, so a net that stopped is found in the
+        // journal beside the time its rows went quiet.
+        if old != was_old {
+            let record = map.record.display();
+            if old {
+                eprintln!(
+                    "eero: net's record at {record} stood unwritten {unwritten} s, so it's quiet"
+                );
+            } else if written.is_some() {
+                eprintln!("eero: net's record at {record} is written again");
+            } else {
+                eprintln!("eero: net's record at {record} is gone");
+            }
+        }
+        self.heard = Some(Heard {
+            written,
+            aged,
+            seen,
+            old,
+            net: heard(&map.record, old),
+        });
     }
 
     /// The map's page, with the worst net was last heard to find.
@@ -299,6 +315,7 @@ impl Vocabularies {
         self.map.as_ref().map(|map| rows::Map {
             page: &map.page,
             worst: self.net().worst.as_deref(),
+            quiet: self.net().quiet,
         })
     }
 }
@@ -307,30 +324,39 @@ impl Vocabularies {
 static NOTHING_HEARD: Net = Net {
     worst: None,
     devices: net::Said::NOTHING,
+    quiet: false,
 };
 
 /// What net's record at `record` says, read once for both the worst and
 /// the devices; nothing while there's no record to read, since net may
 /// not run here. A record that's `old` says its devices as not answering
 /// and no worst, since what net found worst before it stopped isn't
-/// what's worst now.
+/// what's worst now, and says net quiet, so the map doesn't read as
+/// all clear.
 fn heard(record: &Path, old: bool) -> Net {
+    // A record that can't be read or parsed says nothing, as none does;
+    // net writes it whole, so this is a net mid-write or not net's.
     let Some(record) = std::fs::read_to_string(record)
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
     else {
-        return Net::default();
+        return Net {
+            quiet: old,
+            ..Net::default()
+        };
     };
     let devices = net::Said::read(&record);
     if old {
         return Net {
             worst: None,
             devices: devices.unanswering(),
+            quiet: true,
         };
     }
     Net {
         worst: worst(&record),
         devices,
+        quiet: false,
     }
 }
 
@@ -549,6 +575,77 @@ mod tests {
             (None, None),
             "a record net stopped writing still says its TV and its worst"
         );
+        assert!(
+            vocabularies.map_now().is_some_and(|map| map.quiet),
+            "a net that stopped reads on the map as one finding nothing wrong"
+        );
+    }
+
+    #[test]
+    fn a_record_dated_ahead_of_the_wall_clock_ages_from_its_first_look() {
+        let mut vocabularies = hearing(written("ahead", 500));
+        let started = Instant::now();
+        vocabularies.hear(wall(0), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record from ahead was stale"
+        );
+        vocabularies.hear(wall(0), started + Duration::from_secs(net::STALE_AFTER + 1));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a record from ahead never aged"
+        );
+    }
+
+    #[test]
+    fn a_wall_clock_stepped_back_leaves_a_record_aging_while_awake() {
+        let mut vocabularies = hearing(written("stepped", 0));
+        let started = Instant::now();
+        vocabularies.hear(wall(100), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record 100 s old was stale"
+        );
+        // The wall clock stepped back to the record's own time; 81 s awake
+        // still takes it past the bound from the 100 it was first seen at.
+        vocabularies.hear(wall(0), started + Duration::from_secs(81));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a step back in the wall clock made an old record young"
+        );
+    }
+
+    #[test]
+    fn a_record_that_appears_after_the_first_look_is_heard_fresh() {
+        let path = std::env::temp_dir()
+            .join(format!("eero-served-{}", std::process::id()))
+            .join("late.json");
+        // Gone already is as wanted: the first look must find none.
+        let _ = std::fs::remove_file(&path);
+        let mut vocabularies = hearing(path);
+        let started = Instant::now();
+        vocabularies.hear(wall(0), started);
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "no record said something"
+        );
+        assert!(
+            vocabularies.map_now().is_some_and(|map| !map.quiet),
+            "a net with no record yet was said quiet"
+        );
+        // Written since the daemon looked, whatever its time says.
+        written("late", 0);
+        vocabularies.hear(wall(8 * 3600), started + Duration::from_secs(5));
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a record that appeared since the first look was aged by the wall clock"
+        );
     }
 
     #[test]
@@ -575,11 +672,31 @@ mod tests {
         );
         // Written since the last look, by a clock that says otherwise.
         written("anew", 10);
-        vocabularies.hear(wall(400), started + Duration::from_secs(5));
+        let rewritten = started + Duration::from_secs(5);
+        vocabularies.hear(wall(400), rewritten);
         assert_eq!(
             drawn(&vocabularies),
             fresh(),
             "a record net wrote since the last look was taken as stale"
+        );
+        assert!(
+            vocabularies.map_now().is_some_and(|map| !map.quiet),
+            "a net written again still reads as quiet"
+        );
+        // Its age starts again at the write, not at the first look: the
+        // bound is reached 180 s after the write, and passed a second on.
+        let bound = Duration::from_secs(net::STALE_AFTER);
+        vocabularies.hear(wall(400), rewritten + bound);
+        assert_eq!(
+            drawn(&vocabularies),
+            fresh(),
+            "a rewritten record aged from the first look rather than its write"
+        );
+        vocabularies.hear(wall(400), rewritten + bound + Duration::from_secs(1));
+        assert_eq!(
+            drawn(&vocabularies),
+            (None, None),
+            "a record rewritten once, then left, never went stale"
         );
     }
 }
