@@ -13,7 +13,7 @@
 // own. No line on the page says them: the head's one "?" shows the same
 // list by the browser's own doing (`popovertarget`), with no script.
 
-import { drawn } from "./keylist.ts";
+import { drawn, known } from "./keylist.ts";
 
 /** A key going down, as far as what it does may care: whether it is a key held, repeating. */
 interface Pressed {
@@ -110,9 +110,14 @@ function shown(list: HTMLElement): boolean {
   return list.matches(":popover-open");
 }
 
-/** Shows `list` when it's away, and puts it away when it's up. */
+/**
+ * Shows `list` when it's away, and puts it away when it's up; one its
+ * browser can't show stays away.
+ */
 function toggle(list: HTMLElement): void {
-  list.togglePopover();
+  if (known(list)) {
+    list.togglePopover();
+  }
 }
 
 /** Whether `target` is the control that shows `list`, or inside it. */
@@ -188,7 +193,9 @@ function answers(
 
 /** Answers the page's keys as `listening` says, until the function returned is called. */
 function listen(listening: Listening): () => void {
-  const help = listening.help ? drawn(listening.help) : undefined;
+  // A browser from before popovers has no list to show or to ask after, so
+  // there the page's own keys answer as on a page with none.
+  const help = listening.help && known(listening.help) ? drawn(listening.help) : undefined;
   const pressed = (event: KeyboardEvent): void => {
     const target = pressedAt(event);
     const { key, altKey, ctrlKey, metaKey } = event;
