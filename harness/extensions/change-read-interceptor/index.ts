@@ -7,8 +7,11 @@
  * node now watches the change for the session, and the session is
  * told once, as a background job's result, when the change comes to
  * rest. So it reads the change once more for the details instead of
- * every half minute until then (`reads.ts` says which reads are told, `word.ts`
- * what is watched and said, `watching.ts` how reads are counted).
+ * every half minute until then (`reads.ts` says which of GitHub's
+ * reads are told, `word.ts` what is watched and said, `watching.ts`
+ * how reads are counted). Another host's reads are told by the
+ * package that registers them (`lib/change-reads`): with none
+ * registered, only GitHub's are taken as waits.
  *
  * Nothing is refused or changed: the read runs as it was asked. Where
  * no node tells, nothing is said at all.
@@ -16,6 +19,10 @@
 
 import { setTimeout as delay } from "node:timers/promises";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	hearChangeReadHosts,
+	newChangeReadHosts,
+} from "../../lib/change-reads/index.ts";
 import { sessionSlot } from "../../lib/core/session/index.ts";
 import { findJobHost } from "../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
@@ -26,7 +33,7 @@ import {
 	rearmWords,
 } from "../../lib/mesh/read-watching.ts";
 import { findSenseWatcher } from "../../lib/mesh/sense-watch.ts";
-import { changeReads } from "./reads.ts";
+import { GITHUB_READS } from "./reads.ts";
 import { countRead, takeUpRead } from "./watching.ts";
 import { WORD_WORK } from "./word.ts";
 
@@ -51,6 +58,12 @@ export default function changeReadInterceptor(pi: ExtensionAPI) {
 		wait: (ms) => delay(ms, undefined, { ref: false }),
 	};
 
+	// This load's hosts: GitHub's forms, which nothing registered
+	// replaces, and whatever another package registers, before or
+	// after this.
+	const hosts = newChangeReadHosts([GITHUB_READS]);
+	hearChangeReadHosts(pi.events, hosts);
+
 	// A reload ended the watcher the standing watches went by: this
 	// load's takes them up.
 	pi.on("session_start", () => {
@@ -58,7 +71,7 @@ export default function changeReadInterceptor(pi: ExtensionAPI) {
 	});
 
 	takesUpCarried(pi.events, WORD_WORK, (work) =>
-		takeUpRead(readsHere(), work, deps),
+		takeUpRead(readsHere(), work, deps, hosts.readOf),
 	);
 
 	pi.on("tool_result", async (event) => {
@@ -66,7 +79,7 @@ export default function changeReadInterceptor(pi: ExtensionAPI) {
 		// they run or fail, and is a read all the same; a tool that
 		// failed read nothing.
 		if (event.isError && event.toolName !== "bash") return undefined;
-		const reads = changeReads(event.toolName, event.input);
+		const reads = hosts.reads(event.toolName, event.input);
 		if (reads.length === 0) return undefined;
 		const state = readsHere();
 		// Together, so a call reading three changes is held no longer

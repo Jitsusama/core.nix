@@ -20,6 +20,12 @@ barrel, never from a file behind it.
   budget its requests drew on; and the bus ask (`capped.ts`) a
   session makes for a budget when the person's own key is refused
   for its cap.
+- **[`change-reads/`](change-reads/)**: the contract a package
+  registers over the bus to say which calls read one host's
+  changes, so the change reader takes a second read of one as a
+  wait; the list of hosts that reader asks; and what a `view` or
+  `checks` of a change asks for. With no host registered, only
+  GitHub's reads are taken as waits.
 - **[`clock/`](clock/)**: what a duration bounding a child process
   may be. The rules belong to the runner, but a roster read from a
   config file needs them first, so one definition serves both.
