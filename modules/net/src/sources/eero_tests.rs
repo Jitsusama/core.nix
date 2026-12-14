@@ -746,6 +746,8 @@ fn a_dock_off_joins_the_console_off_last_on_nearest_it_which_then_lists_first() 
 
 #[test]
 fn two_consoles_docked_of_one_name_each_take_a_wifi_address() {
+    // Neither says when it joined, so each takes the latest left in
+    // eero's order: the first the 7th's, the second the 2nd's.
     let mut record = beside_a_switch_off("Switch", "game_console", true);
     let mut second = record["devices"][0].clone();
     second["mac"] = json!(switch_mac("02"));
@@ -768,8 +770,8 @@ fn two_consoles_docked_of_one_name_each_take_a_wifi_address() {
         (
             0,
             vec![
-                &[switch_mac("01"), switch_mac("1b")][..],
-                &[switch_mac("02"), switch_mac("1c")][..]
+                &[switch_mac("01"), switch_mac("1c")][..],
+                &[switch_mac("02"), switch_mac("1b")][..]
             ]
         ),
         "two consoles docked didn't each take one Wi-Fi address off"
