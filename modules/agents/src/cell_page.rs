@@ -174,8 +174,10 @@ impl<'a> Page<'_, 'a> {
         let mut part = self.part(PART, PART, side);
         part["glyph"] = json!(words.part_glyphs.word("cells"));
         if full > 0.0 {
-            part["graph"] = json!({"shape": "bar", "values": [full],
-                "warn": cell_row::hue(self.cell, self.realm) == "warning"});
+            // A bar draws a share, and warns of what it draws: a context
+            // four-fifths full, whatever its cell's standing wears.
+            part["graph"] = json!({"shape": "bar", "values": [full / 100.0],
+                "warn": !figures::full(usage, &words.agents).is_empty()});
         }
         let waits = drawer::line(Some(presence), "waitingOn")
             .map(|(said, _)| said)
@@ -466,6 +468,8 @@ impl<'a> Page<'_, 'a> {
                 Some(watch) => {
                     let said = watch["sessionsOver"][id][period]["said"].as_str();
                     let today = watch["sessions"][id].as_str().filter(|_| period == "today");
+                    // The watch says a span under a cent as no words,
+                    // which the figure then says as none.
                     said.or(today).map_or(Says::Unread, Says::words)
                 }
             }
@@ -476,27 +480,17 @@ impl<'a> Page<'_, 'a> {
         };
         let (today, hour) = (over("today"), over("hour"));
         let mut side = Vec::new();
-        if let Some(today) = said(&today) {
+        if let Some(today) = said(&today).filter(|today| !today.is_empty()) {
             side.push(json!({"said": words.agents.fill("today", &[("spent", &today)]), "keep": 2}));
         }
         if side.is_empty() {
             side.push(json!({"said": words.agents.word("unread")}));
         }
-        let runs: Option<f64> = watch.and_then(|watch| {
-            let helpers = watch["helpers"][id].as_array()?;
-            Some(
-                helpers
-                    .iter()
-                    .filter_map(|one| one["dollars"].as_f64())
-                    .sum(),
-            )
-        });
-        // Its own is what's left of the day's once its runs' are taken,
-        // never under nothing where the two were read a moment apart.
-        let own = watch
-            .and_then(|watch| watch["sessionsOver"][id]["today"]["dollars"].as_f64())
-            .zip(runs)
-            .map(|(all, runs)| ready_rows::money::dollars((all - runs).max(0.0)));
+        // Spend-watch says what went on its councils and fleets in words
+        // alone ("councils $4.00"), so its runs are said as it says
+        // them, and what is left as its own is no figure it gives:
+        // not read until it says one, never worked out of words.
+        let runs = watch.map(|watch| drawer::helpers(Some(watch), id));
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
             let name = budgets["sessions"][id].as_str()?;
             let all = budgets["budgets"].as_array()?;
@@ -514,13 +508,11 @@ impl<'a> Page<'_, 'a> {
             figure("spend:hour", "spend:hour", hour),
             figure("spend:week", "spend:week", over("week")),
             figure("spend:month", "spend:month", over("month")),
-            figure("spend:own", "own", own.map_or(Says::Unread, Says::words)),
+            figure("spend:own", "own", Says::Unread),
             figure(
                 "spend:runs",
                 "spend:runs",
-                runs.map_or(Says::Unread, |runs| {
-                    Says::words(ready_rows::money::dollars(runs))
-                }),
+                runs.map_or(Says::Unread, Says::words),
             ),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
@@ -658,7 +650,11 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
     let [address] = rest else {
         return None;
     };
-    let cell = realm.cell(address)?;
+    // A page is told to whoever watches the place it's keyed by, so one
+    // asked for by another spelling of its cell's address, or by one the
+    // cell only lists after its own, is no page: its watch would be
+    // answered nothing.
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
     let page = Page {
         realm,
         cell,
@@ -706,7 +702,8 @@ fn fact(mut fact: Value) -> Value {
 /// The drawer of the cell at `address`: its session's drawer as today's
 /// rows make it, under the cell's key, saying where it runs.
 pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
-    let cell = realm.cell(address)?;
+    // By the address its key is made of alone, as its page is.
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
     let inputs = realm.inputs;
     let words = &inputs.words;
     let needs = |quest: &str| inputs.needs(quest);
@@ -766,6 +763,11 @@ mod tests {
                 "no page for a cell the realm doesn't hold"
             );
             assert!(made(&realm, &[]).is_none(), "nor for no cell");
+            assert!(
+                made(&realm, &["tide01".to_owned()]).is_none()
+                    && drawer(&realm, "tide01").is_none(),
+                "nor by another spelling of its address, which its keys wouldn't be told by"
+            );
         });
     }
 }

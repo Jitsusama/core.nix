@@ -201,8 +201,8 @@
     "helpers": {
       "s-tide01": [
         {
-          "name": "council",
-          "dollars": 1.86
+          "on": "councils",
+          "spent": "$1.86"
         }
       ]
     },

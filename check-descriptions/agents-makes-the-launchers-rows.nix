@@ -46,9 +46,10 @@
   talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
   in one order, coloured only where something is wrong: needing Joel only where its want is
   his to answer now and not put off, stuck and out of reach only as the node says, his own
-  pause paused and never stuck, one whose job waits its turn moving, one out of reach asking
-  nothing, one that parked while paused still paused, and one the node closed or passed
-  over, or with no presence, ended; and a place of the mycelium's is named by its parts with
+  pause paused and never taken for stuck, one whose job waits its turn moving, one out of
+  reach asking nothing, the node's word for it read ahead of any want, one that parked
+  while paused still paused, and one the node closed or passed over, or with no presence,
+  ended; and a place of the mycelium's is named by its parts with
   no colon of its own, made only while a watch holds its rows or its headline, a second page
   beside the first, its first answer holding its rows, and let go whole once its watch ends
   or never came to be held, a record watched by key likewise; and Cells and each lens of

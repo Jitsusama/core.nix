@@ -156,7 +156,10 @@ step in to those places.
 
 - **Bounded.** No list holds more than 50 rows, and a page holds its parts
   and figures, the same however large the realm. A list of cells shows at
-  most 12, then one fold row, `At Rest`. A fold never holds its rows under
+  most 12, then one fold row, `At Rest`; where the fold holds cells that
+  are not at rest, as a lens of thirty needing him does, it is named
+  "{count} More" and wears the role of the worst it holds. A list of no
+  cell says "none". A fold never holds its rows under
   it, where they would ride every answer: it steps in to a place of its
   own, which holds 50 at most and then one last row saying how many more
   and "type to find". A count is served as a count, never as a list for
@@ -257,7 +260,8 @@ it (`ostiole show ADDRESS --to PID`); else a new ostiole opens on it.
 
 A cell out of reach is kept and says what it last said. What it asked is
 shown as what it last asked and never counts as needing him, since he
-cannot answer it there; out of reach wins over dormant. Its
+cannot answer it there; out of reach wins over dormant, and the node's
+own word that a cell is out of reach is read ahead of any want. Its
 `unreachable_since` may read up to a day ahead of the clock, so no span
 is taken from it below nothing.
 
@@ -345,7 +349,8 @@ Four groups, each after a gap:
 
 1. **Needs you**: every such cell, the longest wait first.
 2. **Favourites**: The Void, then each cell he starred, in the order
-   starred.
+   starred. A cell says of itself that it stands at the top, so three
+   such lead at the most and the rest of the ten are his own stars.
 3. **Lately**: the cells he spoke to, went to or answered, newest first, 20
    at most and none older than seven days. A cell in an earlier group is
    not said again.
@@ -366,16 +371,25 @@ The asks Cells answers, each on the daemon's socket:
   whole row by its key, since no watch serves a row for a cell that is
   not shown; `found`, how many in all; `grade`, 0, or 3 where nothing was
   found; and the `words` it answers. A `most` under fifty lists fewer.
+  It is answered on a thread of its own, so the next letter's search is
+  not held behind it, and one the loop has not answered in two seconds
+  is answered `{"error": {"code": "unanswered"}}`, its late answer
+  dropped.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
   and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
-  address on this desk, through a restart.
+  address on this desk, through a restart. A desk file that cannot be
+  read is set aside as `desk.json.unread` and said in the journal, never
+  written over.
 - `{"ask": "went", "address": "TIDE01"}` is the shell saying he went to
   that cell, which only it knows, since Go To is its own doing. The
   daemon keeps Lately from it, from each Talk and answer it sends and
   each line told from the field, from each cell an ostiole turns to, and
   from each line he writes in a cell on this machine: by the harness's
   record of his lines, and by `presence.spoken_at` where a presence says
-  it.
+  it. That record is a file any process of his may write, so it is read
+  as one: only a plain file named for its day, a megabyte a look at the
+  most, a line only where it names a cell's address and a moment not
+  ahead of the clock.
 
 ## A Page
 
@@ -416,8 +430,15 @@ On a cell's page as the daemon makes it today:
 - Machine names its machine and steps in to it; what the machine says
   beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
-  and month, its helpers for Its Runs, and Its Own is the day's less
-  those. Nothing is said while the screen is shared.
+  and month, and Its Runs says its helpers as spend-watch words them
+  ("councils $1.86"), "none" where it has none. Spend-watch says them in
+  words alone, so Its Own says "…" until it serves the figure. Nothing
+  is said while the screen is shared.
+- Standing's bar, and Context's, is the share of its context that is
+  full, from nothing to one, and warns from four fifths, whatever the
+  cell's standing wears.
+- A page and its drawer are made only by the cell's own address as it
+  writes it, which is what their keys are made of.
 - Footprint says the processors the cell keeps busy and the memory it
   holds, as Processor and Memory do under it, where its hold was read,
   and "…" where it wasn't; its other figures say "…".

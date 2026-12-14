@@ -70,10 +70,17 @@ fn cell(at: usize, now_ms: i64) -> Value {
             presence["state"] = json!("busy");
             presence["since"] = json!(since);
         }
-        7 => record["standing"] = json!("parked"),
+        7 => {
+            presence["state"] = json!("parked");
+            record["standing"] = json!("parked");
+        }
         8 => record["standing"] = json!("unreachable"),
         9 => record["standing"] = json!("closed"),
         _ => {}
+    }
+    // One in a hundred says it stands at the top, far more than do.
+    if at % 100 == 5 {
+        record["presence"]["standsAtTop"] = json!({"name": "The Shoal"});
     }
     record
 }
@@ -86,9 +93,14 @@ fn held(size: usize) -> (crate::inputs::Inputs, i64) {
     let cells: Vec<Value> = (0..size).map(|at| cell(at, now)).collect();
     inputs.sessions.took(&json!({ "records": cells }));
     let addresses: Vec<String> = (0..size).map(address).collect();
+    // Every cell in one repository's network and in one of ties, so a
+    // page's list of whom its cell talks with has the whole realm to hold.
     inputs.networks.took(&json!({"records": [{
         "key": format!("network:{NETWORK}"), "name": NETWORK, "shape": "repo",
         "title": "shoal", "cells": addresses,
+    }, {
+        "key": "network:ties.shoal", "name": "ties.shoal", "shape": "ties",
+        "title": "The Shoal", "cells": addresses,
     }]}));
     let spent: serde_json::Map<String, Value> = (0..size)
         .step_by(5)
@@ -104,24 +116,32 @@ fn held(size: usize) -> (crate::inputs::Inputs, i64) {
     (inputs, now)
 }
 
-/// How many rows `place` is answered with at `size` cells, with what
-/// one making of it took.
-fn rows(size: usize, place: &str) -> (usize, std::time::Duration) {
+/// The rows `place` is answered with at `size` cells, at `desk`, with
+/// what one making of it took.
+fn made(size: usize, place: &str, desk: &Desk) -> (Vec<Value>, std::time::Duration) {
     let (inputs, now) = held(size);
-    let desk = Desk::default();
     let mut watched = Watched::default();
     watched.add(place.to_owned());
     let began = std::time::Instant::now();
     let moved = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
-        let realm = Realm::of(&inputs, known, now).at(&desk).named("shoal");
+        let realm = Realm::of(&inputs, known, now).at(desk).named("shoal");
         Ready::default().take(&realm, &watched)
     });
-    let rows = moved
+    let took = began.elapsed();
+    let mut rows: Vec<Value> = moved
         .changed
-        .iter()
+        .into_iter()
         .filter(|record| record["kind"] == "row")
-        .count();
-    (rows, began.elapsed())
+        .collect();
+    rows.sort_by_key(|record| record["row"]["order"].as_i64());
+    (rows, took)
+}
+
+/// How many rows `place` is answered with at `size` cells, at a desk
+/// that knows of none, with what one making of it took.
+fn rows(size: usize, place: &str) -> (usize, std::time::Duration) {
+    let (rows, took) = made(size, place, &Desk::default());
+    (rows.len(), took)
 }
 
 #[test]
@@ -142,8 +162,39 @@ fn cells_with_nothing_typed_answers_within_fifty_rows() {
             rows <= 50,
             "Cells listed {rows} rows at {size} cells, past its fifty"
         );
-        // Twelve that need him, their fold and the seven counts.
-        assert_eq!(rows, SHOWN_MOST + 1 + 7, "Cells at {size} cells");
+        // Twelve that need him, their fold, three of the many that say
+        // they stand at the top, and the seven counts.
+        assert_eq!(rows, SHOWN_MOST + 1 + 3 + 7, "Cells at {size} cells");
+    }
+}
+
+#[test]
+fn cells_at_a_full_desk_is_fifty_rows_and_no_more() {
+    let now = contract::now_ms();
+    let mut desk = Desk::default();
+    // Thirty starred, all moving, and sixty-four more he was with: more
+    // than Cells lists of either, and none said in an earlier group.
+    for at in 0..30 {
+        desk.favourite(&address(at * 10 + 4));
+    }
+    for at in 0..64 {
+        desk.was_with(&address(at * 10 + 3), now - 60_000);
+    }
+    for size in SIZES {
+        let (rows, _) = made(size, "cells", &desk);
+        assert_eq!(
+            rows.len(),
+            50,
+            "Cells at {size} cells: twelve needing him and their fold, ten favourites, \
+             twenty lately and seven counts"
+        );
+        let top = |row: &Value| row["row"]["acts"][0]["key"] == "verb:agent:talk";
+        let starred = |row: &&Value| row["row"]["held"]["favourite"] == true;
+        let favourites: Vec<&Value> = rows.iter().filter(starred).collect();
+        assert!(
+            !favourites.is_empty() && favourites.iter().any(|row| !top(row)),
+            "those saying they stand at the top left none of his own stars shown"
+        );
     }
 }
 
@@ -171,6 +222,25 @@ fn a_lens_folds_at_twelve_and_its_fold_lists_fifty() {
             let (rest, _) = rows(size, &format!("{lens}/rest"));
             assert_eq!(rest, REST_MOST + 1, "{lens}'s fold at {size} cells");
         }
+        let fold = |lens: &str| {
+            let (rows, _) = made(size, lens, &Desk::default());
+            rows.last().expect("a lens has rows")["row"].clone()
+        };
+        let needing = fold("lens/standing/needs");
+        assert_eq!(
+            (needing["name"].as_str(), needing["hue"].as_str()),
+            (
+                Some(format!("{} More", size / 10 - SHOWN_MOST).as_str()),
+                Some("alert")
+            ),
+            "a fold of cells that need him says so, and is no At Rest"
+        );
+        let quiet = fold("lens/standing/quiet");
+        assert_eq!(
+            (quiet["name"].as_str(), quiet["hue"].as_str()),
+            (Some("At Rest"), Some("muted")),
+            "a fold of cells at rest is At Rest"
+        );
     }
 }
 
@@ -192,6 +262,17 @@ fn a_search_lists_fifty_however_many_it_finds() {
             answer["found"], size,
             "it says how many it found, beyond those it lists"
         );
+        let listing = |most: usize| {
+            let mut asked = asked.clone();
+            asked["most"] = json!(most);
+            let answer = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
+                let realm = Realm::of(&inputs, known, now).at(&desk).named("shoal");
+                cells_search::answer(&realm, &asked)
+            });
+            answer["keys"].as_array().map_or(0, Vec::len)
+        };
+        assert_eq!(listing(5), 5, "a `most` under fifty lists fewer");
+        assert_eq!(listing(5000), 50, "and one over it still lists fifty");
     }
 }
 
@@ -209,5 +290,14 @@ fn a_cells_page_holds_the_same_rows_in_a_realm_of_thousands() {
         pages[0] <= 80,
         "a cell's page holds {} rows, more than its parts and figures come to",
         pages[0]
+    );
+    let (page, _) = made(SIZES[1], "cell/C00003", &Desk::default());
+    let talks = page
+        .iter()
+        .filter(|record| record["row"]["kind"] == "cell")
+        .count();
+    assert_eq!(
+        talks, SHOWN_MOST,
+        "whom it talks with is twelve at the most, of a network of thousands"
     );
 }

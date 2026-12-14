@@ -1034,7 +1034,7 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
 /// What of session `id`'s spend today went on its councils and fleets,
 /// each named by what it went on as spend-watch says it ("councils
 /// $4.00"), dotted.
-fn helpers(collection: Option<&Value>, id: &str) -> String {
+pub(crate) fn helpers(collection: Option<&Value>, id: &str) -> String {
     let said: Vec<String> = collection
         .and_then(|collection| collection.get("helpers"))
         .and_then(|helpers| helpers.get(id))

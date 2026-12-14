@@ -56,14 +56,30 @@ impl Desk {
     }
 
     /// What `path` keeps, or a desk that knows of none where it isn't
-    /// there or can't be read whole.
+    /// there or can't be read whole. One there that can't be read is
+    /// said and set aside as `desk.json.unread`, since the next thing
+    /// kept writes over it and his stars can't be made again.
     pub fn read(path: &Path) -> Self {
-        // A file not there truly holds nothing: he has starred no cell
-        // yet, and a week of being with none says the same.
-        fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+        let read = match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|why| why.to_string()),
+            // A file not there truly holds nothing: he has starred no
+            // cell yet, and a week of being with none says the same.
+            Err(why) if why.kind() == io::ErrorKind::NotFound => return Self::default(),
+            Err(why) => Err(why.to_string()),
+        };
+        read.unwrap_or_else(|why| {
+            let aside = path.with_extension("json.unread");
+            let kept = match fs::rename(path, &aside) {
+                Ok(()) => format!("it is set aside as {}", aside.display()),
+                Err(why) => format!("it can't be set aside either: {why}"),
+            };
+            eprintln!(
+                "agents: {} can't be read ({why}), so no star or cell he was with is \
+                 kept from before; {kept}",
+                path.display()
+            );
+            Self::default()
+        })
     }
 
     /// Writes the desk to `path` whole, renamed into place.
@@ -221,6 +237,23 @@ mod tests {
             Desk::read(&folder.join("absent.json")),
             Desk::new(),
             "a file that isn't there keeps nothing"
+        );
+        let torn = folder.join("torn.json");
+        let half = r#"{"favourites": ["TIDE01"], "lately": [{"address": "REEF02"}]}"#;
+        fs::write(&torn, half).expect("the torn desk writes");
+        assert_eq!(
+            Desk::read(&torn),
+            Desk::new(),
+            "one that isn't a whole desk keeps nothing"
+        );
+        assert!(
+            !torn.exists(),
+            "and is moved out of the way of the next write"
+        );
+        assert_eq!(
+            fs::read_to_string(folder.join("torn.json.unread")).expect("it was set aside"),
+            half,
+            "whole, so his stars can be read back by hand"
         );
         fs::remove_dir_all(&folder).expect("the folder goes");
     }

@@ -182,7 +182,11 @@ fn spend(realm: &Realm) -> Part {
     let today = watch["today"].as_str().unwrap_or("");
     let (dollars, stands) = today.split_once(" \u{b7} ").unwrap_or((today, ""));
     let (dollars, stands) = if realm.inputs.sharing {
-        ("", watch["quiet"][0]["side"].as_str().unwrap_or(""))
+        // The day's own line among the quiet ones, which a finding that
+        // wants a look comes ahead of.
+        let quiet = watch["quiet"].as_array().into_iter().flatten();
+        let day = quiet.into_iter().find(|line| line["key"] == "quiet:today");
+        ("", day.and_then(|line| line["side"].as_str()).unwrap_or(""))
     } else {
         (dollars, stands)
     };
@@ -479,10 +483,18 @@ mod tests {
         let mut inputs = contract::inputs();
         let now = contract::now_ms();
         inputs.sharing = true;
+        if let Some(quiet) = inputs.spend.as_mut().map(|watch| &mut watch["quiet"]) {
+            let finding = json!({"key": "quiet:finding:burn", "name": "Burn", "side": "91%"});
+            *quiet = json!([finding, quiet[0]]);
+        }
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, now);
             let said = Tally::said(&spend(&realm).side);
             assert!(!said.contains('$'), "no dollars while shared: {said}");
+            assert!(
+                said.starts_with("as usual"),
+                "how the day stands, not a finding that leads the quiet lines: {said}"
+            );
             let home = summary(&realm, "").expect("Home's row");
             assert_eq!(
                 home["summary"]["side"].as_array().map(Vec::len),
@@ -490,6 +502,25 @@ mod tests {
                 "nor on Home's row: {home}"
             );
         });
+        // Every place that says an amount, whole: no served word holds one.
+        let watched = ["drawer:cell:TIDE01", "summary:mycelium"];
+        for place in ["cell/TIDE01", "lens/costliest", "cells", "mycelium"] {
+            for (key, record) in contract::made_of(&inputs, place, &watched) {
+                assert!(
+                    !record.to_string().contains('$'),
+                    "{key} says an amount while the screen is shared: {record}"
+                );
+            }
+        }
+        let costliest = contract::made_of(&inputs, "lens/costliest", &[]);
+        let first = costliest
+            .values()
+            .min_by_key(|record| record["row"]["order"].as_i64().unwrap_or(i64::MAX));
+        assert_eq!(
+            first.map(|record| &record["row"]["held"]["standing"]),
+            Some(&json!("needs")),
+            "nor are the costliest ordered by what none may see"
+        );
         inputs.spend = None;
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, now);

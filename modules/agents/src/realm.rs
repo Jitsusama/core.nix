@@ -64,11 +64,16 @@ impl<'a> Realm<'a> {
         // Stable, so cells standing alike keep the node's order until a
         // list orders them further by what it shows.
         cells.sort_by_key(|cell| cell.stands);
+        // The first kept, so a live cell is found before an ended one
+        // that went by the same address; and each by its own address
+        // before any by one it only lists after, which is a weaker
+        // claim and may be another cell's own (session.rs).
         let mut found = HashMap::new();
         for (at, cell) in cells.iter().enumerate() {
+            found.entry(capitals(cell.session.address())).or_insert(at);
+        }
+        for (at, cell) in cells.iter().enumerate() {
             for address in cell.session.addresses() {
-                // The first kept, so a live cell is found before an ended
-                // one that went by the same address.
                 found.entry(capitals(address)).or_insert(at);
             }
         }
@@ -172,20 +177,24 @@ pub(crate) mod tests {
                 "s-d",
                 live(json!({"addresses": ["NEEDS1"], "wants": {"kind": "approval"}})),
             ),
+            (
+                "s-e",
+                live(json!({"addresses": ["NEEDS2", "MOVES1"], "wants": {"kind": "approval"}})),
+            ),
         ]);
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, 0);
             let said: Vec<&str> = realm.cells().iter().map(|cell| cell.stands.id()).collect();
             assert_eq!(
                 said,
-                ["needs", "moving", "quiet", "ended"],
+                ["needs", "needs", "moving", "quiet", "ended"],
                 "the cells, ended ones too, in the order of the standings"
             );
-            assert_eq!(realm.live().count(), 3, "an ended cell isn't live");
+            assert_eq!(realm.live().count(), 4, "an ended cell isn't live");
             assert_eq!(
                 realm.cell("MOVES1").map(|cell| cell.stands),
                 Some(Standing::Moving),
-                "a cell is found by its address"
+                "a cell is found by its own address, ahead of one that lists it after its own"
             );
             assert_eq!(realm.standing(Standing::Quiet).count(), 1);
         });

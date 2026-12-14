@@ -86,8 +86,12 @@ impl Tally {
     /// how many are stuck, each only where some do and in its role, then
     /// how many of the live are moving, which gives way first. A list
     /// whose cells all stand one way at rest says that count alone, since
-    /// none of them moving says nothing of them.
+    /// none of them moving says nothing of them, and a list of no cell
+    /// says none.
     pub fn side(&self, words: &Said) -> Vec<Value> {
+        if self.all() == 0 {
+            return vec![json!({"said": words.word("none"), "keep": 1})];
+        }
         let alike = STANDINGS
             .into_iter()
             .find(|stands| self.count(*stands) == self.all() && self.all() > 0)
@@ -241,8 +245,8 @@ mod tests {
         );
         assert_eq!(
             json!(of(&[]).side(&words)),
-            json!([{"said": "0 of 0 moving", "keep": 1}]),
-            "a list of none still says so"
+            json!([{"said": "none", "keep": 1}]),
+            "a list of none says none, as every count of none does"
         );
     }
 

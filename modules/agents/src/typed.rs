@@ -12,15 +12,23 @@
 //! when and whom. The words are never kept, and a line that came on a
 //! command line (`start`), which nobody at the machine typed, isn't his
 //! being with anyone.
+//!
+//! Any process of the account can write in that folder, so it's read
+//! as the portals' files are (portals.rs): a file is opened without
+//! following a link or waiting on a pipe and judged plain by what was
+//! opened, no more than `LOOK_MOST` of it is read at a look, only a
+//! file named for a day is read at all, and a line names a cell only
+//! by an address of an address's shape.
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::clock;
+use crate::{address, clock};
 
 /// The record's folder, beside the steer folders.
 const FOLDER: &str = "own-lines";
@@ -31,6 +39,12 @@ const APART_MS: i64 = 1000;
 
 /// A day, in milliseconds.
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// The most of a file read at one look. A line is a few hundred bytes
+/// and a busy second writes a handful, so this is never met by the
+/// harness; what is longer with no line's end in it is no line of its
+/// writing, and is stepped past.
+const LOOK_MOST: u64 = 1 << 20;
 
 /// How a line came that he said himself (own-lines.ts's `OwnLineHow`).
 const HIS: [&str; 4] = ["typed", "outside", "look", "skill"];
@@ -57,7 +71,9 @@ impl Typed {
     /// Whom he wrote to since the last look, each with when, in the
     /// order written; none where the last look was under a second ago.
     pub fn said(&mut self, now_ms: i64) -> Vec<(String, i64)> {
-        if now_ms.saturating_sub(self.looked_ms) < APART_MS {
+        // A clock set back since the last look reads as long ago, or
+        // nothing would be read until it came round again.
+        if (0..APART_MS).contains(&now_ms.saturating_sub(self.looked_ms)) {
             return Vec::new();
         }
         self.looked_ms = now_ms;
@@ -70,12 +86,7 @@ impl Typed {
         };
         let mut names: Vec<String> = listed
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-            .filter(|name| {
-                let lines = Path::new(name)
-                    .extension()
-                    .is_some_and(|kind| kind == "jsonl");
-                lines && *name.as_str() >= *earliest.as_str()
-            })
+            .filter(|name| day_of(name).is_some_and(|day| day >= earliest.as_str()))
             .collect();
         names.sort();
         self.read.retain(|name, _| names.contains(name));
@@ -92,15 +103,39 @@ impl Typed {
     }
 }
 
+/// The day a file of the record is named for, where it's named as the
+/// harness names one: a date, a dash and whose it is, ending `.jsonl`.
+fn day_of(name: &str) -> Option<&str> {
+    let lines = Path::new(name)
+        .extension()
+        .is_some_and(|kind| kind == "jsonl");
+    let (day, rest) = name.split_at_checked(10)?;
+    let dated = day.bytes().enumerate().all(|(at, byte)| match at {
+        4 | 7 => byte == b'-',
+        _ => byte.is_ascii_digit(),
+    });
+    (lines && dated && rest.starts_with('-')).then_some(day)
+}
+
 /// The whole lines written to the file at `path` past `from` bytes,
-/// moving `from` past them: a line still being written is left for the
-/// next look. Nothing of a file that is a link, or no plain file.
+/// `LOOK_MOST` of them at the most, moving `from` past them: a line
+/// still being written is left for the next look. Nothing of a file
+/// that is a link, or no plain file, as what was opened says.
 fn written(path: &Path, from: &mut u64) -> Vec<String> {
-    // A file gone since it was listed has nothing more to say.
-    let Ok(found) = fs::symlink_metadata(path) else {
+    let opened = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path);
+    // A file gone since it was listed has nothing more to say, and one
+    // that can't be opened now is read at the next look, from here.
+    let Ok(mut file) = opened else {
         return Vec::new();
     };
-    if !found.file_type().is_file() {
+    // The same: what can't be judged plain isn't read.
+    let Ok(found) = file.metadata() else {
+        return Vec::new();
+    };
+    if !found.is_file() {
         return Vec::new();
     }
     // One shorter than was read is another file under the same name.
@@ -111,15 +146,22 @@ fn written(path: &Path, from: &mut u64) -> Vec<String> {
         return Vec::new();
     }
     let mut new = Vec::new();
-    // One that can't be read now is read at the next look, from here.
-    let Ok(mut file) = File::open(path) else {
+    // Nothing is taken as read until it has been.
+    if file.seek(SeekFrom::Start(*from)).is_err() {
         return Vec::new();
-    };
-    // The same: nothing is taken as read until it has been.
-    if file.seek(SeekFrom::Start(*from)).is_err() || file.read_to_end(&mut new).is_err() {
+    }
+    // The same.
+    if file.take(LOOK_MOST).read_to_end(&mut new).is_err() {
         return Vec::new();
     }
     let Some(last) = new.iter().rposition(|byte| *byte == b'\n') else {
+        // A look's fill with no line's end in it is no line of the
+        // harness's, and waiting on its end would read it again each
+        // second for as long as it stood.
+        let read = u64::try_from(new.len()).unwrap_or(0);
+        if read >= LOOK_MOST {
+            *from += read;
+        }
         return Vec::new();
     };
     let whole = &new[..=last];
@@ -136,7 +178,9 @@ fn his(line: &str) -> Option<(String, i64)> {
     // A line that reads as nothing is no line of his.
     let line: Value = serde_json::from_str(line).ok()?;
     let how = line["how"].as_str()?;
-    let address = line["address"].as_str().filter(|one| !one.is_empty())?;
+    let address = line["address"]
+        .as_str()
+        .filter(|one| address::shaped(one))?;
     let at = clock::ms_of(&line["at"])?;
     HIS.contains(&how).then(|| (address.to_owned(), at))
 }
@@ -192,19 +236,22 @@ mod tests {
         let whom: Vec<&str> = said.iter().map(|(address, _)| address.as_str()).collect();
         assert_eq!(whom, ["TIDE01", "REEF02"], "whom he wrote to, in order");
         assert_eq!(said[0].1, NOW - 60_000, "each with when he did");
+        add(&today, "no line of the record's\n");
+        add(&today, &line("not a cell", "typed"));
+        add(&today, &line("KELP01", "look"));
         assert_eq!(
             typed.said(NOW + 500),
             [],
-            "a look within a second of the last reads nothing"
+            "a look within a second of the last reads nothing, written or not"
         );
-        add(&today, &line("KELP01", "look"));
         let half = line("SKIF01", "typed");
         add(&today, &half[..20]);
         let said = typed.said(NOW + 2000);
         assert_eq!(
             said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
             ["KELP01"],
-            "only what was written since, and no line still being written"
+            "only what was written since: no line still being written, none that isn't \
+             the record's, and none naming what is no address"
         );
         add(&today, &half[20..]);
         let said = typed.said(NOW + 4000);
@@ -212,6 +259,20 @@ mod tests {
             said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
             ["SKIF01"],
             "a line is read once it's whole"
+        );
+        fs::write(&today, line("REEF01", "typed")).expect("the file is written anew");
+        let said = typed.said(NOW + 6000);
+        assert_eq!(
+            said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
+            ["REEF01"],
+            "a shorter file under the same name is read from its start"
+        );
+        add(&today, &line("LAMP01", "typed"));
+        let said = typed.said(NOW + 5000);
+        assert_eq!(
+            said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
+            ["LAMP01"],
+            "a clock set back since the last look still reads"
         );
     }
 
@@ -224,11 +285,30 @@ mod tests {
         let elsewhere = folder.join("elsewhere");
         add(&elsewhere, &line("LINK01", "typed"));
         std::os::unix::fs::symlink(&elsewhere, named(NOW)).expect("the link is made");
+        add(&folder.join("zzz.jsonl"), &line("NAME01", "typed"));
+        let today = clock::date_of(NOW);
+        let pipe = folder.join(format!("{today}-from-pipe.jsonl"));
+        let made = std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the pipe is made");
+        let long = folder.join(format!("{today}-from-long.jsonl"));
+        let most = usize::try_from(LOOK_MOST).expect("a look's most fits");
+        add(&long, &"x".repeat(most + 10));
+        add(&long, &format!("\n{}", line("LONG01", "typed")));
         let said = typed.said(NOW);
         assert_eq!(
             said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
             ["TIDE01"],
-            "yesterday's is read; a day before it's and a link aren't"
+            "yesterday's is read; a day before it's, a link, a pipe and a file named \
+             for no day aren't, and a look's fill with no line's end waits"
+        );
+        let said = typed.said(NOW + 2000);
+        assert_eq!(
+            said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
+            ["LONG01"],
+            "what was too long to be a line is stepped past, and the lines after it read"
         );
         let (mut none, folder) = record("none");
         fs::remove_dir_all(&folder).expect("the case's folder goes");

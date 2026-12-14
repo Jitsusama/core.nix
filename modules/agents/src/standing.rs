@@ -375,10 +375,12 @@ fn ended(session: Session) -> bool {
 /// his to answer now, from here (`Session::stands_to_joel`, For You's
 /// rule), and not put off: one parked with such a want needs him, and
 /// one whose want rides out its machine's redial needs him for that
-/// minute, as For You lists it. Past that, one out of reach is only
-/// that, parked or not, and what it asked counts nowhere, since nothing
-/// he presses reaches it. One the node says is stuck is stuck, whatever
-/// its presence does; one Joel paused is paused, never stuck. One in a
+/// minute, as For You lists it. Past that, and from the first where the
+/// node's own word for the cell is that it's out of reach, one out of
+/// reach is only that, parked or not, and what it asked counts nowhere,
+/// since nothing he presses reaches it. One the node says is stuck is
+/// stuck, whatever its presence does, his pause included; one Joel
+/// paused is paused, and never taken for stuck on that account. One in a
 /// turn, or whose job waits its turn in the machine's queue, is moving;
 /// one idle is quiet; one parked is dormant, but one that parked while
 /// paused (`paused: true` beside its parked state) is still paused, as
@@ -386,6 +388,11 @@ fn ended(session: Session) -> bool {
 pub fn stood(session: Session, joel_can: &JoelCan, jobs: &[Value], put_off: bool) -> Standing {
     if ended(session) || session.presence().is_none() {
         return Standing::Ended;
+    }
+    // The node's word for a cell comes after its machine's redial, so no
+    // want of such a cell rides anything out.
+    if said_unreachable(session) {
+        return Standing::Unreachable;
     }
     if !put_off && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
         return Standing::Needs;
@@ -649,6 +656,19 @@ mod tests {
             stands(&told),
             "unreachable",
             "the node's own word for it is read, and is no word that it ended"
+        );
+        let mut wanting = said(&asking, "standing", "unreachable");
+        wanting["here"] = json!(true);
+        assert_eq!(
+            stands(&wanting),
+            "unreachable",
+            "by the node's word alone, what it asked still counts nowhere"
+        );
+        let stuck = json!({"busy": false, "stuck": {"on": "REEF01"}});
+        assert_eq!(
+            stands(&away(&stuck)),
+            "unreachable",
+            "one stuck when its machine went is out of reach, which is all he can know"
         );
         let mut closed = away(&json!({"busy": false}));
         closed["standing"] = json!("closed");

@@ -6,7 +6,9 @@
 //!
 //! A lens shows the cells awake (needing Joel, stuck, paused, moving),
 //! twelve at the most, and counts every other by how it stands in one
-//! fold row, At Rest. One with no cell awake shows its first twelve. The
+//! fold row: At Rest, or where it folds cells awake past the twelfth,
+//! how many more, in the role of the worst of them. One with no cell
+//! awake shows its first twelve. The
 //! fold never holds its rows under it, where they'd ride every answer:
 //! it steps in to `lens/<holder>/rest`, a place of its own made only
 //! once stepped in to, which lists fifty at the most and then says how
@@ -81,7 +83,10 @@ impl By {
             Self::Spent => {
                 let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
                 let today = &watch["sessionsOver"][cell.session.id()]["today"];
-                let said = json!({"said": today["said"].as_str()?, "keep": 3});
+                // The watch says a day under a cent as no words, which
+                // is no amount to say or order by.
+                let said = today["said"].as_str().filter(|said| !said.is_empty())?;
+                let said = json!({"said": said, "keep": 3});
                 Some(((today["dollars"].as_f64()?, 0), vec![said]))
             }
             Self::Held => {
@@ -268,16 +273,28 @@ fn fold(place: &str, reopens: usize, folded: &[&Cell], realm: &Realm) -> Value {
         .into_iter()
         .chain(tally.each(&words.agents))
         .collect();
+    // A lens of many awake folds some that aren't at rest, and the row
+    // that stands for those says how many more there are, in the role
+    // of the worst of them, never that they rest.
+    let worst = folded.iter().map(|cell| cell.stands).min();
+    let awake = worst.filter(|stands| !stands.rests());
+    let name = match awake {
+        Some(_) => {
+            let count = (folded.len() + reopens).to_string();
+            words.agents.fill("moreCount", &[("count", &count)])
+        }
+        None => words.names.word("at-rest").to_owned(),
+    };
     json!({
         "key": ready::key(place, REST),
         "place": place,
         "kind": "fold",
-        "name": words.names.word("at-rest"),
+        "name": name,
         "depth": 0,
         "side": side,
         "graph": tally.strip(),
         "glyph": words.part_glyphs.word("cells"),
-        "hue": "muted",
+        "hue": awake.map_or("muted", |stands| stands.hue().unwrap_or("program")),
         "acts": [step(&format!("{place}/{REST}"))],
     })
 }
@@ -359,10 +376,13 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     }
     let tally = Tally::of(if folds { folded } else { &cells[..] }.iter().copied());
     let words = &realm.inputs.words.agents;
-    let side: Vec<Value> = (!reopens.is_empty())
-        .then(|| to_reopen(if folds { later } else { &waiting[..] }.len(), realm))
-        .into_iter()
-        .chain(tally.side(words))
+    // Those to reopen, then the cells; of no cell nothing is said beside
+    // those to reopen, and none where there are neither.
+    let to_reopen = (!reopens.is_empty())
+        .then(|| to_reopen(if folds { later } else { &waiting[..] }.len(), realm));
+    let counted = (tally.all() > 0 || to_reopen.is_none()).then(|| tally.side(words));
+    let side: Vec<Value> = (to_reopen.into_iter())
+        .chain(counted.into_iter().flatten())
         .collect();
     let head = json!({"said": Tally::said(&side), "graph": tally.strip()});
     Some(Made {
@@ -373,6 +393,8 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{Value, json};
+
     use crate::contract;
 
     #[test]
@@ -385,6 +407,46 @@ mod tests {
     #[test]
     fn the_ended_lead_with_those_to_reopen_as_the_contract_writes_them() {
         contract::holds("lens/standing/ended", &[]);
+    }
+
+    /// The contract's one session to reopen is in a folder every machine
+    /// has, `/tmp`, since whether it's there is asked of the disk. This
+    /// one's folder is nowhere, and the node still holds its session,
+    /// ended.
+    #[test]
+    fn one_to_reopen_whose_folder_is_gone_warns_and_is_listed_once() {
+        let mut inputs = contract::inputs();
+        let lost = json!({"id": "s-oldc01", "cwd": "/nonexistent/charts",
+            "title": "Old Charts", "address": "OLDC01"});
+        let waiting = inputs
+            .restore
+            .as_mut()
+            .map(|restore| &mut restore["sessions"]);
+        waiting
+            .and_then(Value::as_array_mut)
+            .expect("the realm's sessions to reopen")
+            .push(lost);
+        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
+        let said =
+            |key: &str, field: &str| made.get(key).map(|record| record["row"][field].clone());
+        assert_eq!(
+            said("row:lens/standing/ended:reopen:s-oldc01", "hue"),
+            Some(json!("alert")),
+            "one whose folder is gone wears the alert"
+        );
+        assert_eq!(
+            said("row:lens/standing/ended:reopen:s-moor01", "hue"),
+            Some(json!("muted")),
+            "and one whose folder is there doesn't"
+        );
+        assert!(
+            !made.contains_key("row:lens/standing/ended:cell:OLDC01"),
+            "a session to reopen that the node holds ended is listed once, to reopen"
+        );
+        assert_eq!(
+            made["head:lens/standing/ended"]["head"]["said"], "2 to reopen",
+            "and counted once"
+        );
     }
 
     #[test]
