@@ -415,7 +415,10 @@ describe("a machine's rows whose places hold nothing", () => {
 			[1, 3],
 			"; rows 1, 3 name places that hold nothing yet, as a row naming the wrong place would: where one should hold something, check its row against a listing of the folder above it",
 		],
-	])("are said after the count of rows read: %s", (_what, rows, nothing, said) => {
-		expect(foundSaid(rows, nothing)).toBe(said);
-	});
+	])(
+		"are said after the count of rows read: %s",
+		(_what, rows, nothing, said) => {
+			expect(foundSaid(rows, nothing)).toBe(said);
+		},
+	);
 });

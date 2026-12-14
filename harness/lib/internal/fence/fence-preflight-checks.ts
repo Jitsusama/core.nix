@@ -33,6 +33,11 @@ import {
 	machineHidden,
 } from "./fence-hidden.ts";
 import {
+	foundSaid,
+	holdsSomething,
+	rowsWithNothing,
+} from "./fence-hidden-rows.ts";
+import {
 	type Check,
 	failed,
 	fenced,
@@ -137,8 +142,10 @@ async function lockAcrossCommands(context: PreflightContext): Promise<Verdict> {
  * there. A folder empty outside proves nothing, so it isn't probed. The
  * machine's own rows are read once, as `machine`, and the verdict says
  * how many and from which file, so a config that lost them shows as
- * none read rather than as a pass that looks whole. Rows that couldn't
- * be read fail it in the reader's words before anything is probed.
+ * none read rather than as a pass that looks whole, and which of them
+ * name a place that holds nothing, so a row that names the wrong place
+ * shows too (`rowsRead`). Rows that couldn't be read fail it in the
+ * reader's words before anything is probed.
  */
 export async function hiddenUnread(
 	context: PreflightContext,
@@ -177,8 +184,34 @@ export async function hiddenUnread(
 	return hiddenVerdict(
 		paths.length + folders.length + checked,
 		[...probes, probed],
-		{ rows: machine.places.length, from: machine.from },
+		rowsRead(machine, home),
 	);
+}
+
+/** What a pass of check (13) says of the machine's own rows. */
+interface RowsRead {
+	/** How many the machine's config named. */
+	readonly rows: number;
+	/** The file they were read from. */
+	readonly from: string;
+	/** Which of them, counted from one, name a place that holds nothing. */
+	readonly nothing: readonly number[];
+}
+
+/**
+ * What check (13) says of the rows `machine` named, under `home`: how
+ * many, their file, and which hold nothing there, since those are
+ * probed by nothing and a row naming the wrong place is among them.
+ */
+export function rowsRead(
+	machine: Extract<MachineHidden, { places: unknown }>,
+	home: string,
+): RowsRead {
+	return {
+		rows: machine.places.length,
+		from: machine.from,
+		nothing: rowsWithNothing(machine.places, home),
+	};
 }
 
 /** What a probe of one hidden path found: that it read, why it proves nothing, or neither. */
@@ -212,16 +245,6 @@ export function hiddenToProbe(
 		.map((path) => join(home, path))
 		.filter(holdsSomething);
 	return { paths, folders };
-}
-
-/** Whether the folder at `path` holds anything, read outside the fence. */
-function holdsSomething(path: string): boolean {
-	try {
-		return readdirSync(path).length > 0;
-	} catch {
-		// Missing, not a folder or unreadable: nothing to prove hidden.
-		return false;
-	}
 }
 
 /**
@@ -269,12 +292,13 @@ export function hiddenProbed(path: string, ran: Ran): Probed {
  * each probe found (`hiddenProbed`, and `keyProbed` for gcloud's key): it
  * passes only where every probe proved its path held. A pass says how
  * many rows of the machine's own were read and from which file, since
- * `count` holds only what is on the disk to probe.
+ * `count` holds only what is on the disk to probe, and which of them
+ * name a place that holds nothing (`foundSaid`).
  */
 export function hiddenVerdict(
 	count: number,
 	probes: readonly Probed[],
-	machine: { readonly rows: number; readonly from: string },
+	machine: RowsRead,
 ): Verdict {
 	const readInside = probes.flatMap((one) => (one.read ? [one.read] : []));
 	const said = [
@@ -285,7 +309,7 @@ export function hiddenVerdict(
 	];
 	return said.length === 0
 		? passed(
-				`${count} hidden files and folders, none readable inside; ${machine.rows} of this machine's own rows read from ${machine.from}`,
+				`${count} hidden files and folders, none readable inside; ${machine.rows} of this machine's own rows read from ${machine.from}${foundSaid(machine.rows, machine.nothing)}`,
 			)
 		: failed(said.join("; "));
 }

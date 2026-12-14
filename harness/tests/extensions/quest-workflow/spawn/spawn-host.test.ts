@@ -1635,8 +1635,12 @@ describe("spawn into a host", () => {
 			`Places this machine hides of its own: 2, read from ${own}, each naming a place that holds something\n`,
 		);
 		setSections({ workplace: { hidden: [".local/state/tideline/"] } });
-		expect(await report()).toContain(
-			"Places this machine hides of its own: none read, since ",
+		const unread = await report();
+		expect(unread, "the fence's own refusal").toContain(
+			"Places this machine hides of its own: none read, since the workplace section of this machine's package config isn't in the shape read, where hidden, spelt so, is a list of at most 16 rows",
+		);
+		expect(unread, "ending by who mends it").toContain(
+			`(${own}), so what this machine hides of its own can't be told and nothing fenced runs. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.\n`,
 		);
 	});
 

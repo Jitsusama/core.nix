@@ -334,9 +334,7 @@ describe("each door, handed no reading", () => {
 					},
 				),
 			),
-			fencedSearch: counted(() =>
-				fenced("grep", { pattern: "x", path: work }),
-			),
+			fencedSearch: counted(() => fenced("grep", { pattern: "x", path: work })),
 			fencedWrite: counted(() =>
 				fenced("write", { path: join(work, "notes.md"), content: "w" }),
 			),

@@ -38,9 +38,17 @@
  * which the command that laid it reads. A folder row's place a command could write at is
  * made before the fence for that reason (`rowsMadeFirst` in
  * `fence-home.ts`).
+ *
+ * Nor does anything here tell such a row from one that names the
+ * wrong place: both are read and laid, nothing is there to probe, and
+ * a folder row's place made first stands as an empty folder. So each
+ * row whose place holds nothing is told by its number wherever the
+ * rows read are said, the pre-flight's pass and the config's report
+ * (`rowsWithNothing`, `foundSaid`), for the person who wrote it to
+ * hold against the disk.
  */
 
-import { lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import type { HiddenPlace } from "../workplace/hidden.ts";
 
@@ -126,6 +134,52 @@ export function followedOnDisk(path: string): string {
 		// Not to be read: nothing on the disk leads it elsewhere.
 		return path;
 	}
+}
+
+/** Whether the folder at `path` holds anything, read outside the fence. */
+export function holdsSomething(path: string): boolean {
+	try {
+		return readdirSync(path).length > 0;
+	} catch {
+		// Missing, not a folder or unreadable: nothing to prove hidden.
+		return false;
+	}
+}
+
+/**
+ * Which of `places`, counted from one, hold nothing in the home
+ * folder `home`: a file that isn't there, a folder that isn't or that
+ * holds nothing. Such a row may be one whose place comes later, and
+ * is refused nothing; it is told because a row naming the wrong place
+ * is found the same way.
+ */
+export function rowsWithNothing(
+	places: readonly HiddenPlace[],
+	home: string,
+): number[] {
+	return places.flatMap((place, at) => {
+		const path = join(home, place.home);
+		const holds = place.home.endsWith("/")
+			? holdsSomething(path)
+			: existsSync(path);
+		return holds ? [] : [at + 1];
+	});
+}
+
+/**
+ * What follows a count of the `rows` a machine named, where they were
+ * read: that each names a place holding something, or which, by the
+ * numbers in `nothing`, name one that holds nothing and what to check
+ * them against; nothing after a count of none.
+ */
+export function foundSaid(rows: number, nothing: readonly number[]): string {
+	if (rows === 0) return "";
+	if (nothing.length === 0) return ", each naming a place that holds something";
+	const [which, one, its] =
+		nothing.length === 1
+			? [`row ${nothing[0]} names a place that holds`, "it", "the"]
+			: [`rows ${nothing.join(", ")} name places that hold`, "one", "its"];
+	return `; ${which} nothing yet, as a row naming the wrong place would: where ${one} should hold something, check ${its} row against a listing of the folder above it`;
 }
 
 /** What the fence comes to where a row's form or spelling isn't the disk's. */

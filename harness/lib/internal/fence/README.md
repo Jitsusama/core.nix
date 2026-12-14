@@ -97,7 +97,11 @@ would miss what another binds over it.
   once the config was read: what was read past a link refused then is
   what a command made or moved meanwhile, and its rows are that
   command's own. The preflight's check of the hidden files says
-  how many of the machine's rows it read and from which file. A
+  how many of the machine's rows it read and from which file, and
+  `quest config` says the same without a fence laid; each names by
+  its number a row whose place holds nothing, since a row naming the
+  wrong place is read and laid as any other and probed by nothing
+  (`rowsWithNothing` in `fence-hidden-rows.ts`). A
   folder row's place not there yet is made before the fence where a
   command may write there, below a hidden entry of the home
   (`rowsMadeFirst` in `fence-home.ts`), and each folder above it
