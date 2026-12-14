@@ -5,7 +5,7 @@
 //! holds standing, since one no link has reached is asked nothing
 //! and known nowhere else ([`Shared::machines_listed`]). The book is a
 //! file. As the read first landed, on 10 December 2026, the
-//! person's answer waited on it however long it took, a room it
+//! person's answer waited on it however long it took, a machine it
 //! left out was left out of the answer in silence, and the log
 //! said a book unread at every answer.
 //!
@@ -14,11 +14,11 @@
 //! may be fewer than the machines made the answer says so in one
 //! word ([`Short`]), which the log says once a cause. A make that
 //! names no realm, kept before makes named one, is named with the
-//! realm's own: it may be a room all the same.
+//! realm's own: it may be a worker machine all the same.
 //!
 //! Where the book isn't read as the person asks, the answer names
 //! what the last read that read it named ([`Reads`]), so a disk
-//! that stalls hides no room the node already knew. A read left
+//! that stalls hides no machine the node already knew. A read left
 //! out on a disk that never answers holds one of the node's
 //! blocking threads and no end of the node: the command that runs
 //! a node leaves its runtime undropped as it stops, so nothing
@@ -26,13 +26,13 @@
 //!
 //! The book also says which machines are gone for good: released,
 //! with none made under the name since. Until 10 December 2026 the
-//! node kept what its stop had stopped of such a room for as long
+//! node kept what its stop had stopped of such a machine for as long
 //! as its record stood, and named it to the person so, though a
 //! machine released links no more and can be asked nothing. So a
 //! read that reads the book gives those too, and the node lets go
 //! what it keeps of each no link reaches
 //! ([`Shared::machines_listed`]). For that the book is read where no
-//! stop stands as well, while a room is owed a resume
+//! stop stands as well, while a machine is owed a resume
 //! ([`Shared::made_gone`]), under the same time and one read out.
 
 use std::collections::BTreeSet;
@@ -181,10 +181,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// The machines this node made that its book holds gone for
-    /// good, read where no stop stands and a room is owed a resume:
+    /// good, read where no stop stands and a machine is owed a resume:
     /// none where the book isn't read now, of which the log is told
-    /// nothing, since the answer names no room from the book then
-    /// and a room kept stays kept.
+    /// nothing, since the answer names no machine from the book then
+    /// and a machine kept stays kept.
     pub(super) async fn made_gone(&self) -> BTreeSet<String> {
         match self.book_read().await {
             Read::Ended { gone, .. } => gone,

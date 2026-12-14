@@ -75,7 +75,7 @@
 //! so asking on from a cut misses none and tells none twice.
 //!
 //! What a room asks of a source is kept for five minutes past its
-//! ask ([`Rooms`]), in place of what it asked of that source before:
+//! ask ([`Machines`]), in place of what it asked of that source before:
 //! 1,024 units a room over all its sources, so no one room takes
 //! what the rooms may ask of between them, and 4,096 over all of
 //! them. The ask that reached the node last is the one kept, which
@@ -95,7 +95,7 @@
 //! the node's socket, until something it asks of moves, an hour at
 //! most, and asked again each half of the five minutes meanwhile,
 //! so what it waits on goes on being read while it is held
-//! ([`Shared::room_senses_held`]).
+//! ([`Shared::machine_senses_held`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -125,7 +125,7 @@ const LONGEST: usize = crate::link::SENSED_LONGEST;
 
 /// How long what a room asked of is kept past its ask: five minutes
 /// of time passed, which no setting of the clock moves. It runs from
-/// the ask's arrival; an ask held ([`Shared::room_senses_held`]) is
+/// the ask's arrival; an ask held ([`Shared::machine_senses_held`]) is
 /// asked again each half of it, so what it waits on never lapses
 /// while it is held, and lapses at most this long after it ends.
 const KEPT_FOR: Duration = Duration::from_secs(5 * 60);
@@ -140,7 +140,7 @@ const MOST_KEPT: usize = 4096;
 
 /// The most units kept for one room, over all its sources: a
 /// quarter of [`MOST_KEPT`], so no one room takes it whole.
-const MOST_OF_A_ROOM: usize = 1024;
+const MOST_OF_A_MACHINE: usize = 1024;
 
 /// The most processes whose refused ask the log names in a run.
 const MOST_STRANGERS: usize = 16;
@@ -281,17 +281,17 @@ struct Asked {
 
 /// What each room last asked of each source, by the room and then
 /// the source, for a [`KEPT_FOR`] past its ask.
-pub(super) struct Rooms {
+pub(super) struct Machines {
     /// What each room asked of each source last.
     asked: BTreeMap<(String, String), Asked>,
     /// Told as a unit moves, which wakes each ask held
-    /// ([`Shared::room_senses_held`]) to ask again.
+    /// ([`Shared::machine_senses_held`]) to ask again.
     moved: watch::Sender<u64>,
     /// How many asks were kept this run, which numbers each.
     asks: u64,
 }
 
-impl Default for Rooms {
+impl Default for Machines {
     fn default() -> Self {
         Self {
             asked: BTreeMap::new(),
@@ -301,7 +301,7 @@ impl Default for Rooms {
     }
 }
 
-impl Rooms {
+impl Machines {
     /// Wakes each ask held where `moved` units moved, any at all.
     pub(super) fn moved(&self, moved: usize) {
         if moved > 0 {
@@ -330,16 +330,16 @@ impl Rooms {
     /// What each room asks of over all its sources, the most first
     /// and rooms of as many by name: the [`MOST_NAMED`] that ask of
     /// most, and how many more rooms there are.
-    fn by_room(&self) -> String {
+    fn by_machine(&self) -> String {
         let mut machines: BTreeMap<&str, usize> = BTreeMap::new();
-        for ((room, _), asked) in &self.asked {
-            *machines.entry(room.as_str()).or_default() += asked.units.len();
+        for ((machine, _), asked) in &self.asked {
+            *machines.entry(machine.as_str()).or_default() += asked.units.len();
         }
         let mut machines: Vec<(&str, usize)> = machines.into_iter().collect();
         machines.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(other.0)));
         let named = machines.iter().take(MOST_NAMED);
         let named: Vec<String> = named
-            .map(|(room, units)| format!("{room} {units}"))
+            .map(|(machine, units)| format!("{machine} {units}"))
             .collect();
         match machines.len().saturating_sub(MOST_NAMED) {
             0 => named.join(", "),
@@ -355,7 +355,7 @@ impl Rooms {
     /// # Errors
     ///
     /// When the room's units over all its sources would be more
-    /// than [`MOST_OF_A_ROOM`], or every room's together more than
+    /// than [`MOST_OF_A_MACHINE`], or every room's together more than
     /// [`MOST_KEPT`]. What the room asked of last then stands as it
     /// did, until it lapses: an ask refused renews nothing.
     fn keep(&mut self, (machine, source): (&str, &str), units: &[Unit]) -> Result<(), Past> {
@@ -379,9 +379,9 @@ impl Rooms {
                 own += asked.units.len();
             }
         }
-        if own > MOST_OF_A_ROOM {
+        if own > MOST_OF_A_MACHINE {
             let why = format!(
-                "one room asks of at most {MOST_OF_A_ROOM} units over all its sources, and \
+                "one room asks of at most {MOST_OF_A_MACHINE} units over all its sources, and \
                  this ask would pass that"
             );
             return Err(past(Refusal::Share, why, own));
@@ -473,7 +473,7 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
 /// agent's fence or none, whose reach the room's own table judged;
 /// and where it opens it to the strictest, for a strict cell or one
 /// with no fence said.
-fn opens_to_room(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
+fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
     match fences.get(&unit.to_string()) {
         Some(Kind::None | Kind::Fence) => open.names(unit),
         Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
@@ -526,7 +526,7 @@ fn answered(
 }
 
 impl Tray {
-    /// What `room` asking of `units` of `source` is told: each held
+    /// What `machine` asking of `units` of `source` is told: each held
     /// unit beneath one of them the table opens to every cell that
     /// moved after the count `after`, lowest first, and all of them
     /// where `after` is past this node's own count, which then began
@@ -534,7 +534,7 @@ impl Tray {
     /// and each unit asked that the table doesn't open to every
     /// cell, as shut. Cut to [`MOST_LINES`] and to [`LONGEST`], the
     /// count is the last line's. What the table opens of them is
-    /// kept as what the room asks of ([`Rooms`]), and nothing of
+    /// kept as what the room asks of ([`Machines`]), and nothing of
     /// what it was told. A line is as its source's reader says one:
     /// of `changes` with whether the unit ended, and of a source the
     /// table says without, so the room's node takes either as it
@@ -548,13 +548,13 @@ impl Tray {
     /// ([`asked`]); when lanes say into this tray, whose word a line
     /// here couldn't be marked as; or when its rooms would ask of
     /// more between them than it keeps ([`MOST_KEPT`]), or the room
-    /// of more than one may ([`MOST_OF_A_ROOM`]). An ask refused
+    /// of more than one may ([`MOST_OF_A_MACHINE`]). An ask refused
     /// keeps nothing, and the log says the lanes' mark once a run,
     /// the rooms' bound once an hour at most and a room's own once
     /// an hour a room, naming the room.
     pub(super) fn told_a_machine(
         &self,
-        (room, source): (&str, &str),
+        (machine, source): (&str, &str),
         units: &[String],
         after: u64,
         fences: &BTreeMap<String, Kind>,
@@ -569,15 +569,15 @@ impl Tray {
         let ends = matches!(Reads::of(source, Some(open))?, Reads::Changes);
         let (open, shut): (Vec<Unit>, Vec<Unit>) = asked(source, units)?
             .into_iter()
-            .partition(|unit| opens_to_room(open, fences, unit));
+            .partition(|unit| opens_to_machine(open, fences, unit));
         let shut: Vec<String> = shut.iter().map(Unit::to_string).collect();
         let mut held = self.lock();
         if held.lanes {
             drop(held);
-            return Err(self.lanes_tell_no_room(room));
+            return Err(self.lanes_tell_no_machine(machine));
         }
-        if let Err(past) = held.rooms.keep((room, source), &open) {
-            let line = self.past_a_bound(room, &past, &held.rooms);
+        if let Err(past) = held.machines.keep((machine, source), &open) {
+            let line = self.past_a_bound(machine, &past, &held.machines);
             drop(held);
             if let Some(line) = line {
                 said!("{line}");
@@ -602,14 +602,14 @@ impl Tray {
     /// what its own cells sense, since a room reads no source itself.
     pub(in crate::node) fn asked_by_machines(&self) -> BTreeSet<Unit> {
         let mut held = self.lock();
-        held.rooms.let_go();
-        held.rooms.units().cloned().collect()
+        held.machines.let_go();
+        held.machines.units().cloned().collect()
     }
 
-    /// The line the log is to say of `room`'s ask `past` a bound on
+    /// The line the log is to say of `machine`'s ask `past` a bound on
     /// what rooms ask of, where it is to say one: of the rooms'
     /// bound, where an hour passed since it was last said or it
-    /// never was, with what each of `rooms` asks of, so the log
+    /// never was, with what each of `machines` asks of, so the log
     /// names who holds it and not only whom it turned away; of a
     /// room's own, where that room wasn't said past it within the
     /// hour, nor sixteen others. Either says how many would be
@@ -617,7 +617,7 @@ impl Tray {
     /// and how many its room asked of that source before, so the
     /// counts can be held against each other. The room is told the
     /// bound alone.
-    fn past_a_bound(&self, room: &str, past: &Past, rooms: &Rooms) -> Option<String> {
+    fn past_a_bound(&self, machine: &str, past: &Past, machines: &Machines) -> Option<String> {
         let Past {
             refusal,
             why,
@@ -630,7 +630,7 @@ impl Tray {
             stood => format!("this ask's {asked} open to a room in place of {stood}"),
         };
         let counted = if matches!(refusal, Refusal::Share) {
-            let last = match self.refusals.share(room)? {
+            let last = match self.refusals.share(machine)? {
                 MOST_NAMED => ", and this is the last of them, so another goes unnamed",
                 _ => "",
             };
@@ -639,24 +639,24 @@ impl Tray {
                  of {MOST_NAMED} rooms at most an hour{last}"
             )
         } else if self.refusals.again(*refusal) {
-            let rooms = rooms.by_room();
+            let machines = machines.by_machine();
             format!(
-                "they would ask of {would} with {this}, and ask of: {rooms}; this is said \
+                "they would ask of {would} with {this}, and ask of: {machines}; this is said \
                  once an hour at most"
             )
         } else {
             return None;
         };
         Some(format!(
-            "mycelium: {room} asked what a room senses and is refused, as each such ask \
+            "mycelium: {machine} asked what a room senses and is refused, as each such ask \
              is while this stands: {why}: {counted}"
         ))
     }
 
-    /// Why a tray lanes say into tells `room` nothing, said in the
+    /// Why a tray lanes say into tells `machine` nothing, said in the
     /// log the first time a run with where the mark rests, since
     /// it stands for good and every room is refused from then on.
-    fn lanes_tell_no_room(&self, room: &str) -> String {
+    fn lanes_tell_no_machine(&self, machine: &str) -> String {
         let why = "this node's tray holds what its lanes say and never a source's own word, \
                    so it tells a room nothing of it";
         if self.refusals.first(Refusal::Lanes) {
@@ -671,7 +671,7 @@ impl Tray {
                 },
             );
             said!(
-                "mycelium: {room} asked what a room senses and is refused, as every room \
+                "mycelium: {machine} asked what a room senses and is refused, as every room \
                  is from now: {why}. {rests}; this is said once a run"
             );
         }
@@ -695,7 +695,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// link another process carries to the node proves at most the
     /// end of a link, and never a room, so one naming any other
     /// machine is told and kept nothing, with no name back.
-    pub(in crate::node) fn room_senses(
+    pub(in crate::node) fn machine_senses(
         &self,
         (machine, source): (&str, &str),
         units: &[String],
@@ -743,13 +743,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .told_a_machine((machine, source), units, after, fences);
         if told.is_ok() {
             let now = jiff::Timestamp::now().as_millisecond();
-            self.sensing.rooms_asked(now);
+            self.sensing.machines_ask(now);
         }
         told
     }
 
     /// What `machine` asking of `units` of `source` after the count
-    /// `after` is told ([`Self::room_senses`]), held until it is
+    /// `after` is told ([`Self::machine_senses`]), held until it is
     /// told something: a unit it asks of moved past `after`, one is
     /// shut to it, or `after` is past this node's count, which began
     /// again since. Each unit that moves wakes it to ask again, as
@@ -759,7 +759,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// soon as that machine's later ask of `source` takes its place,
     /// so it keeps nothing that one let go; an ask of nothing waits
     /// on nothing, and is told at once.
-    pub(in crate::node) async fn room_senses_held(
+    pub(in crate::node) async fn machine_senses_held(
         &self,
         (machine, source): (&str, &str),
         units: &[String],
@@ -767,12 +767,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         fences: &BTreeMap<String, Kind>,
     ) -> Reply {
         let tray = &self.sensing.tray;
-        let mut moved = tray.lock().rooms.moved.subscribe();
+        let mut moved = tray.lock().machines.moved.subscribe();
         let until = Instant::now() + HELD_AT_MOST;
         let key = (machine.to_owned(), source.to_owned());
-        let kept = || tray.lock().rooms.asked.get(&key).map(|it| it.ask);
+        let kept = || tray.lock().machines.asked.get(&key).map(|it| it.ask);
         loop {
-            let answer = self.room_senses((machine, source), units, after, fences);
+            let answer = self.machine_senses((machine, source), units, after, fences);
             let quiet = matches!(
                 &answer,
                 Ok(Response::MachineSensed { lines, count, shut })
