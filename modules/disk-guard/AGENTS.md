@@ -623,7 +623,10 @@ or launchd, and [`home.nix`][2] the account's.
   pass's stands only until a
   step measures that disk again (`remeasured` in the status), since
   from then it is the older and a disk that eased under a hold was
-  told for hours as the pass had found it. The notice's
+  told for hours as the pass had found it. A step that can't measure
+  the disk after one that did leaves the pass's the older, and a disk
+  watched no longer counts as looked at, so nothing more is told of
+  one unmounted nearly full. The notice's
   summary and urgency go by the same band, and so does whether the
   desktop is told of the pass at all: a reach a forecast aimed at
   nearly full on a disk that measures filling is the launcher's to
@@ -3109,7 +3112,10 @@ or launchd, and [`home.nix`][2] the account's.
   between: what a pass took and never measured ends no failure, since
   that is the survey's figure and not a measure; that pass takes
   the notice away, a frozen writer's or a nearly full disk's notice going
-  back in its place, so it says how the guard stands now. A folder its owner wrote again
+  back in its place, so it says how the guard stands now. The other
+  way about holds too: once no disk is nearly full any longer and a
+  failing still stands, the failing is told again in place of the
+  notice withdrawn, by the disk as it measures then. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the
   desktop didn't take, as when the notification server is still starting,
   is told again each step until it is. What stands to be told now, once
@@ -3128,7 +3134,8 @@ or launchd, and [`home.nix`][2] the account's.
   a run is one across what is drawn in no room between its marks (a
   joiner, a variation selector, a soft hyphen) and across a space
   narrower than a letter, since those leave them side by side. An
-  accent that sits upon a space is drawn as a mark by itself, which
+  accent that sits upon a space, or that opens the name and so sits
+  upon the quotation mark, is drawn as a mark by itself, which
   is how Unicode spells the acute and the double acute, and one upon
   a mark is drawn with it, so each is of the run it stands in.
   The list holds each character Unicode says is the same as one

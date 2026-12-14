@@ -43,8 +43,9 @@ pub enum Change {
 /// frozen, else a finished pass on a disk its notice words as nearly
 /// full or worse, else a pass on a filling one that failed where the
 /// last didn't, else the worse band a nearly full disk entered, else
-/// the notice withdrawn once no disk is nearly full, or once a pass on
-/// the disk that failed frees some or finds it no longer filling.
+/// the notice withdrawn once no disk is nearly full, or a failing that
+/// stands told in its place, or once a pass on the disk that failed
+/// frees some or finds it no longer filling.
 pub fn change(before: &Status, after: &Status) -> Option<Change> {
     // A writer frozen stops somebody's work, so it's told before anything.
     if let Some(frozen) = after
@@ -112,7 +113,8 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
     // A pass's own measure can find nearly full a disk no step did, and
     // its notice goes once a step measures the disk again as less,
     // whether or not the status held the disk as the pass ended: a
-    // step that can't measure a disk takes back nothing of it. A pass
+    // step that can't measure a disk no step has measured since takes
+    // back nothing of it, and one that finds it gone takes it all. A pass
     // that failed is none of these, since what it told stands until a
     // pass on its disk ends the failing, above.
     let pressed = |status: &Status| {
@@ -124,7 +126,15 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
                 .iter()
                 .any(|filesystem| filesystem.band >= Band::NearlyFull)
     };
-    (pressed(before) && !pressed(after)).then_some(Change::Withdraw)
+    if !pressed(before) || pressed(after) {
+        return None;
+    }
+    // A failing that stands is what there is to tell once no disk
+    // presses: a notice of a disk nearly full may have stood in its
+    // place, and a failing taken back here was never told again.
+    Some(after.failed.as_ref().map_or(Change::Withdraw, |failed| {
+        Change::Show(passed(failed, after))
+    }))
 }
 
 /// What stands to be told now, whoever is told it: a writer frozen, else
@@ -255,14 +265,18 @@ fn with_no_address(name: &str) -> String {
 /// A font may draw some other character alike, which this doesn't
 /// stop. Nothing is escaped, as a journal's line escapes it, since a
 /// person reads this and a name's own apostrophe or backslash told
-/// with a backslash before it reads as a fault of the guard's; what
-/// a name holds that isn't to be drawn, `plain` says as a space.
+/// with a backslash before it reads as a fault of the guard's. What
+/// a name holds that isn't to be drawn is said as a space before its
+/// marks are read, as `plain` says it after: an accent after a control
+/// is then one upon a space, which is how it is drawn.
 fn named_by_itself(name: &str) -> String {
-    let mut within = String::with_capacity(name.len());
+    let drawn = terminal_kit::layout::blanked(name);
+    let mut within = String::with_capacity(drawn.len());
     // Whether a mark is the last thing in it that takes room, and
-    // whether a space is.
-    let (mut marked, mut spaced) = (false, false);
-    for c in name.chars() {
+    // whether a space is, as at its start: an accent that opens a name
+    // has the quotation mark to sit upon.
+    let (mut marked, mut spaced) = (false, true);
+    for c in drawn.chars() {
         let mark = closes_a_quotation(c) || (marked || spaced) && sits_upon(c);
         let (mark, letter) = match c {
             '\u{149}' => (true, Some('n')),
@@ -505,13 +519,19 @@ fn here<'a>(last: &LastPass, status: &'a Status) -> Option<&'a FilesystemStatus>
 /// The band the pass says it saw holds its aim too, and a forecast
 /// aims a reach at nearly full on a disk that measures filling. Only
 /// where neither measured is it that band: a disk the step couldn't
-/// measure, whose pass ended before its first measure.
+/// measure, whose pass ended before its first measure. A disk a step
+/// has looked at since and holds none of, since it is watched no
+/// longer or a later step couldn't measure it, is told as healthy:
+/// the pass's measure is the older, and an aim is no measure.
 fn told_in(last: &LastPass, status: &Status) -> Band {
-    let passed = last.measured.filter(|_| !status.remeasured);
-    here(last, status)
-        .map(|here| here.band)
-        .max(passed)
-        .unwrap_or(last.band)
+    let here = here(last, status).map(|here| here.band);
+    // A pass that is the last no longer is told by the status alone:
+    // the step after it measures every disk before any pass begins,
+    // and until then the status holds what its own step measured.
+    if status.remeasured || status.last.as_ref() != Some(last) {
+        return here.unwrap_or(Band::Healthy);
+    }
+    here.max(last.measured).unwrap_or(last.band)
 }
 
 /// What is told of `last`, a pass that gave way, after what it

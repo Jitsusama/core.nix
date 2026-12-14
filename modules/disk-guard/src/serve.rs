@@ -354,7 +354,8 @@ pub fn steps(
             let before = told_by.get_or_insert_with(|| guard.status(tick.wall));
             guard.step(&tick, &desk.senses())?;
             let after = guard.status(tick.wall);
-            let change = crate::notices::change(before, &after).or_else(|| untold.take());
+            let missed = untold.take();
+            let change = crate::notices::change(before, &after).or(missed);
             told_by = Some(after);
             if let Some(change) = change {
                 let told = desk.tell(&change);

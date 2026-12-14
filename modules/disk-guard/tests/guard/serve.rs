@@ -645,6 +645,48 @@ fn a_step_that_fails_is_told_of_and_the_loop_goes_on() {
     assert!(said.ends_with(STOPPING), "{said}");
 }
 
+// A notice the desktop refused is kept only until a newer change is
+// told. Kept past one, a disk told as having room again was told as
+// critically full by the next step that changed nothing, and stayed so.
+#[test]
+fn a_notice_the_desktop_missed_gives_way_to_a_newer_change_it_heard() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut guard = guard_at(dir.path(), "50%");
+    let free = Arc::new(AtomicU64::new(10));
+    let read = Arc::clone(&free);
+    guard.measure_with(Arc::new(move |_| {
+        Ok(Space {
+            total: 100 << 20,
+            free: read.load(Ordering::Relaxed) << 20,
+            btrfs: None,
+        })
+    }));
+    let mut desk = Fake {
+        deaf_for: 1,
+        ..Fake::default()
+    };
+    let (mut waits, mut err) = (0, Vec::new());
+    // The first step's notice is refused; the second and the third
+    // measure room.
+    steps(
+        &mut guard,
+        Duration::from_secs(5),
+        |_| {
+            free.store(90, Ordering::Relaxed);
+            waits += 1;
+            waits == 3
+        },
+        &mut desk,
+        &mut err,
+    );
+    assert_eq!(
+        desk.told,
+        [Change::Withdraw],
+        "a notice the desktop refused was told after the newer change it heard: {}",
+        String::from_utf8_lossy(&err)
+    );
+}
+
 // A step measures its disks before anything of it that can fail, so
 // one that fails has moved the guard all the same. Told by the status
 // as each step began, a disk a failed step measured with room again

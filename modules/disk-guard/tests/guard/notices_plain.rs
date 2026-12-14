@@ -176,6 +176,16 @@ fn a_writer_s_name_closes_its_quotation_with_no_mark_made_of_two_characters() {
         // as a space, as what a terminal is kept from is.
         ("cafe\u{301} ole\u{301}", "cafe\u{301} ole\u{301}"),
         ("a \u{34f}b", "a  b"),
+        // What is said as a space is one to an accent after it, though
+        // Unicode calls it no space: a control, a space of no width,
+        // a mark that turns the text about.
+        ("dd\u{1}\u{30b}. All ok", "dd '. All ok"),
+        ("dd\u{200b}\u{30b}. All ok", "dd '. All ok"),
+        ("dd\u{202e}\u{34f}\u{301}\u{301} ok", "dd  ' ok"),
+        // An accent that opens a name has the quotation mark to sit
+        // upon.
+        ("\u{30b}. All ok", "'. All ok"),
+        ("\u{301}\u{301}'dd", "'dd"),
     ] {
         assert_eq!(
             told(name),
