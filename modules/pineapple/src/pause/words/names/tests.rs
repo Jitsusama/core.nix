@@ -17,6 +17,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "it's",
             "caf\u{e9}",
             "room\u{2019} (in work) \u{2018}x",
+            "room` (in work) `x",
             r"a\b",
             "",
             "room ",
@@ -32,6 +33,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             perhaps(r"'it'\''s'"),
             perhaps("'caf\u{e9}'"),
             perhaps("'room\u{2019} (in work) \u{2018}x'"),
+            perhaps("'room` (in work) `x'"),
             perhaps(r"'a'\\'b'"),
             perhaps("''"),
             not("'room'"),
@@ -41,9 +43,11 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "'a room'".to_owned(),
             "room".to_owned(),
         ],
-        "a name holding a single quote, or a character from outside ASCII that may \
-         be drawn as one, is marked ahead of its quotes, so what follows the quote \
-         isn't read as the line's own; one holding a backslash is marked so too, \
+        "a name holding a single quote, or a backtick or a character from outside \
+         ASCII that may be drawn as one, is marked ahead of its quotes, so what \
+         follows the quote isn't read as the line's own, and a backtick stands \
+         inside the quotes, where each shell reads it as itself; one holding a \
+         backslash is marked so too, \
          its backslash outside the quotes, where fish reads it as the others do; \
          one of nothing is marked so too; one shown \
          other than as it is, a blank or what is never drawn closed, is marked as \
