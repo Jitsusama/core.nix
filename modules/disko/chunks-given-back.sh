@@ -1015,7 +1015,8 @@ balance_step() {
 }
 
 # Packs the metadata chunks while they hold empty more than half of what's
-# in them, and more than 8 GiB, and ends the night: well once a quarter
+# in them, and more than 8 GiB, saying what it read where they hold no
+# more than that, and ends the night: well once a quarter
 # of it, 4 GiB at least, is empty (or the percentages and GiB its unit
 # names in their place), the chunks left are 70% full or 06:00
 # came, and failed when no step finished or the last didn't. The
@@ -1043,6 +1044,12 @@ pack_metadata() {
     spare=$((over_gib * gib))
   fi
   if [ "$empty" -le "$spare" ]; then
+    # Said, though nothing is done: a night that says nothing can't be
+    # told from one that never read the disk, and these figures by day
+    # show the next packing coming.
+    echo "metadata chunks hold $((empty / gib)) GiB empty beside $((filled / gib)) GiB" \
+      "of metadata, within the $((spare / gib)) GiB they may, with $((free / gib)) GiB of" \
+      "$mount in no chunk, so nothing is packed"
     exit 0
   fi
   keep=$((filled * to_percent / 100))

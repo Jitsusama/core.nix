@@ -9,7 +9,8 @@
 # but room, or it can't read the usage. With enough in no chunk it packs
 # metadata chunks holding empty more than half of what's in them and more
 # than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
-# chunks left are 70% full, ending and failing as the data steps do;
+# chunks left are 70% full, ending and failing as the data steps do,
+# and where they hold no more it says the figures it judged by;
 # what a unit may name in their place, and what a night of packing
 # says it cost, are chunks-given-back-packing-check.sh's, and the
 # room it may name to pack the fuller chunks under is
@@ -127,6 +128,16 @@ give
 expect "0 5 " 0 "a step something else kills as it runs is passed for the next"
 expect_said "was killed, so the next step is tried" \
   "a step something else killed as it ran says it was killed"
+
+# A night with nothing to balance or pack says the figures it judged
+# by, in one line: one that says nothing can't be told from one that
+# never read them, and the figure by day shows the next packing coming.
+disk 950 50
+give
+expect "" 0 "a night with nothing to balance or pack runs no step"
+quiet="metadata chunks hold 2 GiB empty beside 8 GiB of metadata, within the 8 GiB they may,"
+quiet+=" with 50 GiB of / in no chunk, so nothing is packed"
+expect_said "$quiet" "a night with nothing to balance or pack says the figures it judged by"
 
 # A night with nothing to balance asks for nowhere to keep a step's
 # words, and one with a step to run and nowhere says so in its own.

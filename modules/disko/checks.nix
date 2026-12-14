@@ -44,7 +44,8 @@
   # Data chunks are balanced only while too little of the disk is in no
   # chunk, a step fuller each time, stopping as soon as enough is free,
   # and metadata chunks are packed only with enough in no chunk and while
-  # they hold empty more than half of what's in them. A step moves a
+  # they hold empty more than half of what's in them; a night with
+  # nothing to balance or pack says the figures it judged by. A step moves a
   # few chunks and is gone over again while it gives more. Neither is
   # balanced while someone is at the machine: a step under way is ended
   # as they come, and run again once they have gone. Only data chunks
