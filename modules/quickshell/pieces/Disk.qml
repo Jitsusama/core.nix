@@ -108,7 +108,7 @@ Piece {
     // Only critically full or frozen wants Joel, and then at once.
     wants: criticallyFull || frozen.length > 0
     now: wants
-    value: frozen.length > 0 ? "froze " + frozen.map(writer => named(writer.name)).join(", ")
+    value: frozen.length > 0 ? froze(frozen)
         : short || !silent ? valueItems.map(item => item.said).join(" \u00b7 ")
         : "guard stopped"
     // How the worst disk stands, then its room, "nearly full \u00b7 8.59 GB
@@ -124,9 +124,11 @@ Piece {
     title: "Disks"
     // The piece's own words lead: a line takes its direction from its
     // first letter, and a name that opened it in a script read from the
-    // right would lay the whole hint out from the right.
-    hint: frozen.length > 0
-        ? `A writer was frozen for filling ${frozen[0].path}: ${named(frozen[0].name)}`
+    // right would lay the whole hint out from the right. Only an arrival's
+    // notice says a piece's hint (Arrivals.qml), and this piece sends
+    // none, so no screen draws these words: they are held to the same
+    // reading as the row's for whatever reads a piece's hint.
+    hint: frozen.length > 0 ? frozenFor(frozen[0])
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
         : machineStopped ? "The machine's disk guard stopped, so nothing keeps the disks"
@@ -156,17 +158,55 @@ Piece {
             parts.push(stoppedFor((accountStopped ? account : machine).unit.result));
         return parts.join("; ");
     }
+    // What stands for a writer's name that is no text, or has nothing to
+    // draw.
+    readonly property string nameless: "a writer with no name"
     // A name another process chose, as the piece says it. A writer names
     // itself, and the bar joins its pieces' words with line breaks: a line
     // break, a control or a mark that turns a run of text about would draw
     // a line of the name's own or reverse the piece's words, and one that
     // draws nothing would read as no name. Each is said as a space, by the
-    // one list the shell keeps of them (AwayMark.js), which a list kept
-    // here would fall short of; a name that is no text, or has nothing left
-    // to draw, is said as having none.
+    // list the Marked Away piece keeps of them (AwayMark.js), which a list
+    // kept here would fall short of. The name is said between quotation
+    // marks, since said bare its own words read on as the piece's and a
+    // comma in it as a second writer. A run of marks in it that would
+    // close the quotation to the eye is said as one apostrophe: the plain
+    // mark, those that look like it, and the apostrophe and its like too,
+    // since two of those side by side draw as the mark. Which marks look
+    // so is the face's to say, so the list is a best effort and no proof.
+    // A middle dot is said as a full stop, since a row parts its side at
+    // one between spaces and gives the parts up from the last back. A
+    // name with a letter past the plain ones is set between marks that
+    // keep its direction to itself (U+2068, U+2069): two names of a script
+    // read from the right would else be laid out as one run, the second
+    // drawn first and each inside the other's quotation. A row draws its
+    // words as plain text, so what a name holds of markup is said as
+    // written.
     function named(name) {
-        const said = AwayMark.plain(typeof name === "string" ? name : "");
-        return said === "" ? "a writer with no name" : said;
+        const plain = AwayMark.plain(typeof name === "string" ? name : "");
+        const closes = new RegExp("[\"'`\\u00a8\\u00b4\\u02b9-\\u02bc\\u02c8\\u02dd"
+            + "\\u02ee\\u02f6\\u05f3\\u05f4\\u2018-\\u201f\\u2032-\\u2037\\u2057"
+            + "\\u275b-\\u275e\\u2e42\\u3003\\u301d-\\u301f\\uff02\\uff07]+", "g");
+        const said = plain.replace(closes, "'").replace(/\u00b7/g, ".");
+        return plain === "" ? nameless
+            : /[^\u0020-\u007e]/.test(said) ? `"\u2068${said}\u2069"`
+            : `"${said}"`;
+    }
+    // What the row says of the `writers` frozen: each by its name.
+    function froze(writers) {
+        return "froze " + writers.map(writer => named(writer.name)).join(", ");
+    }
+    // What the hint says of `writer`, frozen: the disk it was filling and
+    // its name. A guard that takes up a scope found frozen, as one stopped
+    // between freezing and saving leaves it, names no disk where the
+    // writer has no file open on a watched one, and a writer with no name
+    // is said so in the sentence, which then ends on no colon.
+    function frozenFor(writer) {
+        const path = AwayMark.plain(typeof writer.path === "string" ? writer.path : "");
+        const disk = path === "" ? "a disk" : path;
+        const name = named(writer.name);
+        return name === nameless ? `A writer with no name was frozen for filling ${disk}`
+            : `A writer was frozen for filling ${disk}: ${name}`;
     }
     // What a pass that reached nothing says of how it ended. One that only
     // gave way is no stop of the guard's own, and says what it gave way to
