@@ -2481,7 +2481,26 @@ said on as it was said, so its network keeps its name and reads as the
 machine says it reached);
 `outlives`, what a session held there outlives (`window_close`,
 `node_restart`, `sleep`, `reboot`; a word a reader doesn't know is left
-out of what it reads); `costs_money`;
+out of what it reads); `costs_money`; and, where said, `costs`, what
+an hour of work there costs, in an offer's own words,
+`{"hourly": "0.47", "currency": "USD"}`, and `called`, a name a person
+can say for the machine, one line of at most 64 characters. Of a
+machine a node made, that node says both, the cost its offer said and
+the name its make gave, and that word stands over the machine's own;
+where its make gave no name the machine's own stands, and of a
+machine it didn't make, reached by a `--via` whose `--via-marks` say a
+cost, that cost stands the same way. Of any other machine its own
+configuration may say them, and a node that neither made a machine
+nor marks it so says of it only what the machine says itself. Of a
+machine whose make a node can't be sure of, that node says neither,
+and a machine that declares nothing is given neither. One nobody says
+is left out, and so is one said in a
+shape a reader doesn't read, a cost that is no decimal written out in
+a three-letter currency or a name that is empty, longer, of more than
+a line or of a character that isn't drawn, with all else the machine
+declares still read, and the reader's log says once, for each way one
+can be unread, which it left out and why: whoever shows a machine
+shows that none is said, never a guess;
 `taints`, what it refuses, each a `key` work tolerates it by, an
 `effect` (`never`, or `prefer_not` while anywhere else will do; a word
 a reader doesn't know reads as `never`, and is said on so) and
@@ -4567,7 +4586,11 @@ from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
 where it is, as `--via` names it, the name its node will say for
-itself, and when its provider ends it whatever else happens. The node
+itself, and when its provider ends it whatever else happens; and, where
+it has one, `"called"`, a name a person can say for the machine, which
+its `declared` then says as its maker's word. A name in a shape that
+isn't read leaves the machine made and kept with none, said in the
+node's log by machine. The node
 dials it as it would `--via PROGRAM:PLACE`, waits up to five minutes
 for it to link, places the work again by the machine's own facts, and
 starts it there. It lets the machine go, with `PROGRAM release PLACE`,
@@ -4587,7 +4610,8 @@ out of reach is no work. A start
 whose needs a shared machine with room meets goes to it before any make.
 Each make and release is kept as a JSON line in `made.jsonl` in
 mycelium's folder, `{"at", "made", "realm"}` with the machine, its
-place, shape, provider, `until`, hourly cost, the `sessions_at_most` its
+place, shape, provider, `until`, hourly cost, what it is `called` where
+its make said, the `sessions_at_most` its
 offer's `declared` promised, where it promised any, and its `marks`, the
 `reach` and `taints` that `declared` named, and
 `{"at", "released", "realm"}` with why, so what was made and for how
