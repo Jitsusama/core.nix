@@ -143,9 +143,11 @@ impl Reading {
         }
     }
 
-    /// A reading nothing counts yet, its own page saying `why`.
+    /// A reading nothing counts yet, its own page saying `why`. It has
+    /// no figure whatever it was given, so it is never out.
     fn uncounted(mut self, why: &str) -> Self {
         self.uncounted = true;
+        self.now = None;
         self.detail = Some(why.to_owned());
         self
     }

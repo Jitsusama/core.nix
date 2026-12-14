@@ -29,7 +29,8 @@
 //! over those rows, so a read that stopped vouches for no row it served.
 //! One whose words say none, as Spec's, keeps its own headline and says
 //! on it, as data alone, that it is unread (`unread`) and why (`why`:
-//! `failed`), and takes off the counts it carried, so none is judged as
+//! `failed`), and keeps on it only who it is, its words and its mark:
+//! every count it carried goes, whatever its name, so none is judged as
 //! a reading of now by what reads no words, as the agents' Health does.
 //! The same is said on a place's headline once nobody watches it and its
 //! rows have gone stale (`why`: `stale`), since nothing makes them again
@@ -38,8 +39,10 @@
 //! launcher does, and pays for its reads while it does: a `get`, and a
 //! watch by key, which counts as no watcher, read an unread one once the
 //! rows are stale. Stale is by the wall's clock, so a night asleep ages
-//! the rows; a `get` in the minutes after waking, before the wake that
-//! was slept through comes, is still answered the headline from before.
+//! the rows, and while any place waits the loop sleeps half a minute at
+//! most, since the clock it sleeps by stands still through a sleep: a
+//! headline from before one is made again, or said unread, within that
+//! of waking, and until then is answered as it was.
 //! The places are read one after the other, Asked For first, so both watched
 //! at once see Asked For's rows before Spec's read begins; Asked For
 //! watched while a Spec read is already going waits out that read, its
@@ -172,13 +175,11 @@ fn serving(socket: &Path, asking: &Asking) -> Result<(), Failure> {
         |place: &Place| shared.watches("row", place.name) || shared.watches("head", place.name);
     let mut stood: [Stood; 2] = Default::default();
     loop {
-        let mut settled = [false; 2];
         for (at, place) in PLACES.iter().enumerate() {
             let now = (watched(place), SystemTime::now());
-            let (did, moved) = looked(&mut stood[at], now, place.fresh, |kept| {
+            let (_, moved) = looked(&mut stood[at], now, place.fresh, |kept| {
                 read(kept, asking, place)
             });
-            settled[at] = did == Look::Unread;
             // Handed as soon as this place moves, before the next
             // place's read, so Asked For isn't held back by Spec's;
             // every place's rows are handed at once, since a record
@@ -193,12 +194,12 @@ fn serving(socket: &Path, asking: &Asking) -> Result<(), Failure> {
         // was before that read began.
         let now = SystemTime::now();
         let wait = soonest([0, 1].map(|at| {
-            let (place, made) = (&PLACES[at], stood[at].made);
-            waiting(watched(place), age(made, now), place.fresh, settled[at])
+            let place = &PLACES[at];
+            wait_of(&stood[at], (watched(place), now), place.fresh)
         }));
         // Woken as a watch begins or ends, else when the soonest rows
-        // go stale: to be made again where watched, and to have their
-        // headline said unread where not.
+        // go stale, or a nap on: to be made again where watched, and to
+        // have their headline said unread where not.
         let ended = match wait {
             Some(wait) => matches!(
                 woken.recv_timeout(wait),
@@ -215,11 +216,20 @@ fn serving(socket: &Path, asking: &Asking) -> Result<(), Failure> {
 /// A place as it stands: what it serves, and when its rows were last
 /// made, by the clock on the wall, which counts the time a machine
 /// sleeps, where the clock a wait runs on stands still through it and a
-/// headline from before a night's sleep would read as minutes old.
+/// headline from before a night's sleep would read as minutes old; and
+/// whether the last look at it said its headline unread (`settled`),
+/// after which nothing of it is waited for until a watch comes.
 #[derive(Default)]
 struct Stood {
     kept: Kept,
     made: Option<SystemTime>,
+    settled: bool,
+}
+
+/// How long to sleep before looking at `stood` again, as [`waiting`]
+/// says, by a moment read after every place was looked at.
+fn wait_of(stood: &Stood, (watched, now): (bool, SystemTime), fresh: Duration) -> Option<Duration> {
+    waiting(watched, age(stood.made, now), fresh, stood.settled)
 }
 
 /// How long ago `made` was at `now`: none where never, and where the
@@ -247,6 +257,7 @@ fn looked(
     read: impl FnOnce(&mut Kept) -> bool,
 ) -> (Look, bool) {
     let did = look(watched, age(stood.made, now), fresh);
+    stood.settled = did == Look::Unread;
     let moved = match did {
         Look::Read => {
             stood.made = Some(now);
@@ -271,36 +282,46 @@ fn look(watched: bool, since: Option<Duration>, fresh: Duration) -> Look {
     }
 }
 
-/// The counts a headline carries as data, which one said unread loses:
-/// left beside the word that it is unread, what forgot to ask that
-/// would take the last count as now.
-const COUNTS: [&str; 5] = ["out", "read", "of", "open", "off"];
+/// What a headline said unread may say: who it is, its words and its
+/// mark. All else it carried goes, a count above all: left beside the
+/// word that it is unread, what forgot to ask that would take the last
+/// count as now. Naming what stays, and not what goes, takes off a
+/// count cadence comes to add without its being named here.
+const UNREAD_SAYS: [&str; 4] = ["key", "place", "said", "glyph"];
 
-/// Says on the headline `kept` holds, as data alone, that it is unread
-/// and `why`, answering whether that moved what's served: not where it
-/// says so already, or where no headline is kept, before anything is
-/// made again. One unread already is told only a read that failed, not
-/// that it went stale after. Its words and its mark are left, so the
+/// Says on `head`, a headline's own fields, as data alone, that it is
+/// unread and `why`, and takes off all an unread one may not say. One
+/// unread already keeps the why it bears where it only went stale
+/// after.
+fn unread_said(head: &mut Value, why: &str) {
+    let bears = head["why"]
+        .as_str()
+        .filter(|_| head["unread"] == true && why == "stale")
+        .map(str::to_owned);
+    if let Some(fields) = head.as_object_mut() {
+        fields.retain(|name, _| UNREAD_SAYS.contains(&name.as_str()));
+    }
+    head["unread"] = json!(true);
+    head["why"] = json!(bears.as_deref().unwrap_or(why));
+}
+
+/// Says on the headline `kept` holds that it is unread and `why`, as
+/// [`unread_said`] does, answering whether that moved what's served:
+/// not where it says so already, or where no headline is kept, before
+/// anything is made again. Its words and its mark are left, so the
 /// launcher's place reads as it did, beside the rows last served.
 fn unread_kept(kept: &mut Kept, why: &str) -> bool {
     let head = kept
         .all()
         .find(|record| record["kind"] == "head" && record["head"].is_object())
         .cloned();
-    head.is_some_and(|mut head| {
-        let said = &mut head["head"];
-        if said["unread"] == true && (said["why"] == why || why == "stale") {
-            return false;
+    head.is_some_and(|before| {
+        let mut head = before.clone();
+        unread_said(&mut head["head"], why);
+        head != before && {
+            let rows = last_rows(kept);
+            !kept.take(rows, vec![head]).is_empty()
         }
-        if let Some(fields) = said.as_object_mut() {
-            for count in COUNTS {
-                fields.remove(count);
-            }
-        }
-        said["unread"] = json!(true);
-        said["why"] = json!(why);
-        let rows = last_rows(kept);
-        !kept.take(rows, vec![head]).is_empty()
     })
 }
 
@@ -310,9 +331,12 @@ fn unread_kept(kept: &mut Kept, why: &str) -> bool {
 /// none to sleep until a watch begins or ends. Rows nobody watches are
 /// woken for until a look has said so: as they go stale, and at once
 /// where they went stale since the look, which read the clock before
-/// this did. Once said they are left: waking for them would find nothing
-/// to do and, with nothing left to wait, wake again at once, spinning a
-/// core until a watch came.
+/// this did, or have no age the look didn't settle, as where the clock
+/// went back behind their making between the two. Once said they are
+/// left: waking for them would find nothing to do and, with nothing
+/// left to wait, wake again at once, spinning a core until a watch
+/// came. A wake at once can't do that: the look it brings says them
+/// unread and settles them.
 fn waiting(
     watched: bool,
     since: Option<Duration>,
@@ -322,16 +346,21 @@ fn waiting(
     if watched {
         return Some(since.map_or(fresh, |since| fresh.saturating_sub(since)));
     }
-    since
-        .filter(|_| !settled)
-        .map(|since| fresh.saturating_sub(since))
+    (!settled).then(|| since.map_or(Duration::ZERO, |since| fresh.saturating_sub(since)))
 }
 
-/// The soonest of each place's waits, so no place's rows go stale
-/// unlooked at while another's longer wait is slept; none where no place
-/// waits on anything.
+/// The longest the loop sleeps while any place waits: the clock a wait
+/// is slept by stands still while the machine sleeps, so a wait slept
+/// whole would leave rows from before a night asleep served as read for
+/// what was left of it after waking, to a watcher too.
+const NAP: Duration = Duration::from_secs(30);
+
+/// The soonest of each place's waits, a nap at most, so no place's rows
+/// go stale unlooked at while another's longer wait is slept; none
+/// where no place waits on anything.
 fn soonest(waits: [Option<Duration>; 2]) -> Option<Duration> {
-    waits.into_iter().flatten().min()
+    let soonest = waits.into_iter().flatten().min();
+    soonest.map(|wait| wait.min(NAP))
 }
 
 /// Reads `place` of cadence into its own `kept`, headed unread in its
@@ -363,9 +392,10 @@ struct Made {
 /// stopped (#6875's eighth round, 147). A place whose words say no unread
 /// headline, as Spec's don't, or whose words can't be read, keeps all it
 /// served and says on its own headline that it is unread, as data, with
-/// why.
+/// why. A headline cadence made that says it is unread is held to what
+/// an unread one may say, as one kept is.
 fn took(kept: &mut Kept, made: Option<Made>, unread: impl FnOnce() -> Option<Value>) -> bool {
-    let Some(Made { rows, head }) = made else {
+    let Some(Made { rows, mut head }) = made else {
         return match unread() {
             Some(head) => {
                 let rows = last_rows(kept);
@@ -374,6 +404,10 @@ fn took(kept: &mut Kept, made: Option<Made>, unread: impl FnOnce() -> Option<Val
             None => unread_kept(kept, "failed"),
         };
     };
+    if head["head"]["unread"] == true {
+        let why = head["head"]["why"].as_str().unwrap_or("failed").to_owned();
+        unread_said(&mut head["head"], &why);
+    }
     let rows = rows.unwrap_or_else(|| last_rows(kept));
     !kept.take(rows, vec![head]).is_empty()
 }
@@ -428,17 +462,14 @@ fn made(asking: &Asking, place: &Place) -> Option<Made> {
     let printed = match within(&mut command, place.deadline) {
         Ok(printed) => printed,
         Err(why) => {
-            eprintln!(
-                "cadence-spec: {why}; {} keeps its last rows, headed unread",
-                place.name
-            );
+            eprintln!("cadence-spec: {why}; {} keeps its last rows", place.name);
             return None;
         }
     };
     let rows = parsed(&printed, place.name);
     if rows.is_none() {
         eprintln!(
-            "cadence-spec: cadence's rows didn't read as rows; {} keeps its last, headed unread",
+            "cadence-spec: cadence's rows didn't read as rows; {} keeps its last",
             place.name
         );
     }

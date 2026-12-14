@@ -160,11 +160,20 @@ fn asked(folder: &Path) -> String {
 fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
     let printed = json!({
         "rows": [{"key": "row:spec:scale", "place": "spec", "name": "Scale"}],
-        "head": {"key": "head:spec", "place": "spec", "said": "1 reading out of spec"},
+        "head": {"key": "head:spec", "place": "spec", "said": "1 reading out of spec",
+            "out": 1, "read": 2, "of": 3, "unread": false},
     });
     let daemon = started("served", &format!("echo '{printed}'"));
     let held = watched(&daemon, "spec");
     assert_eq!(held["head:spec"]["kind"], "head", "{held:?}");
+    // The one case that shows a read headline's counts reach a watcher
+    // whole through the running loop, where a headline said unread
+    // loses its own.
+    assert_eq!(
+        ["out", "read", "of", "unread"].map(|fact| &held["head:spec"]["head"][fact]),
+        [&json!(1), &json!(2), &json!(3), &json!(false)],
+        "a read headline's counts, and that it was read, didn't reach a watcher as data"
+    );
     assert_eq!(
         held["head:spec"]["head"]["said"], "1 reading out of spec",
         "{held:?}"
