@@ -50,9 +50,9 @@ fn node_tells(opened: &mut Opened, heard: Heard) {
     assert_eq!(ended, None, "what the node said ended the window");
 }
 
-/// The node's word that it holds the gate no more.
-fn lets_the_gate_go() -> Heard {
-    Heard::Answer(json!({"gone": ["cell:GATE01"]}))
+/// The node's word that it holds the cell at `address` no more.
+fn lets_go(address: &str) -> Heard {
+    Heard::Answer(json!({"gone": [format!("cell:{address}")]}))
 }
 
 /// Holds the window to having ended as a join that ended with
@@ -177,7 +177,7 @@ fn a_join_lost_as_the_node_goes_is_waited_on_until_the_node_holds_its_cell_again
     // The node answers again and holds no cell of another machine
     // yet: one just back is given the minutes its links take.
     opened.asked();
-    node_tells(&mut opened, lets_the_gate_go());
+    node_tells(&mut opened, lets_go("GATE01"));
     let ended = woken_at(&mut opened, late + Duration::from_secs(1));
     assert_eq!(ended, None, "the wait ran out as the node came back");
     assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
@@ -202,7 +202,7 @@ fn a_join_lost_whose_cell_the_node_holds_no_more_ends_the_window_as_it_did() {
     let mut opened = alone_on_a_gate_that_ends_with(0);
     opened.window.journal = journal;
     its_join_is_lost(&mut opened, "Gate on a Room");
-    node_tells(&mut opened, lets_the_gate_go());
+    node_tells(&mut opened, lets_go("GATE01"));
     let soon = Instant::now() + Duration::from_secs(1);
     went_with(woken_at(&mut opened, soon).as_ref(), 0);
     assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
@@ -217,7 +217,7 @@ fn a_join_lost_whose_cell_the_node_holds_no_more_ends_the_window_as_it_did() {
     let mut opened = alone_on_a_gate_that_ends_with(1);
     node_tells(&mut opened, Heard::Silent);
     its_join_is_lost(&mut opened, "Gate on a Room");
-    node_tells(&mut opened, lets_the_gate_go());
+    node_tells(&mut opened, lets_go("GATE01"));
     let soon = Instant::now() + Duration::from_secs(1);
     let ended = woken_at(&mut opened, soon);
     assert_eq!(ended, None, "the wait ran out as the node came back");
@@ -246,6 +246,15 @@ fn a_session_that_ends_after_a_while_among_buffers_is_waited_for_to_begin_again(
     ran_a_while(&mut opened);
     opened.window.joined.write(b"\n".to_vec());
     until_its_join_ends(&mut opened);
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
+    // A node lets a session's cell go as it ends, and holds it
+    // again as it begins: only a join lost ends by a cell let go.
+    node_tells(&mut opened, lets_go("ROOMS1"));
+    let soon = Instant::now() + Duration::from_secs(1);
+    let ended = woken_at(&mut opened, soon);
+    assert_eq!(ended, None, "a cell let go ended a session's wait");
+    shows_the_cell(&opened, "ROOMS1");
+    assert_eq!(opened.asked(), [""; 0], "a cell let go turned it away");
     notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
 }
 
