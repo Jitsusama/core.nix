@@ -5343,7 +5343,7 @@ mod tests {
         };
         let asked = (quest, "tern");
 
-        session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", quest),
             "a room is served only what it was given, so it is given a seat on the quest \
@@ -5363,7 +5363,7 @@ mod tests {
             worker: true,
             ..named("crane")
         };
-        session_for_asked(&places, asked, &takes_none, &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &takes_none, &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("crane", quest),
             "whether a worker takes carries is the asked node's to judge, by its own \
@@ -5371,7 +5371,7 @@ mod tests {
         );
 
         places.give("heron", quest).expect("given to read");
-        session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("heron", quest),
             "a room given the quest only to read is given the seat too"
@@ -5446,7 +5446,7 @@ mod tests {
         let begun = places.state.join("begun").join("plover");
         fs::create_dir_all(&begun).expect("what a worker began");
         fs::write(begun.join(beacon), "").expect("its mark");
-        session_for_asked(&places, (beacon, "tern"), &made, &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, (beacon, "tern"), &made, &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", beacon) && places.began("osprey", beacon),
             "a quest a worker began is here by a worker's word alone, so the room its \
@@ -5537,7 +5537,7 @@ mod tests {
         shared(harbour);
         places.give("osprey", harbour).expect("given to read");
         let gave = session_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]))
-            .expect("seated");
+            .expect("a session");
         assert!(
             format!("{gave:?}") == "false"
                 && places.given_a_session("osprey", harbour)
