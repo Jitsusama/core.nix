@@ -23,6 +23,14 @@ Scope {
     required property var maker
     // Whether the launcher shows anything, or its catalogue is walked, so the top is watched.
     property bool open: false
+    // Shut, the search is let go, as Quests and Emoji let theirs go: the words last typed
+    // otherwise stand through every later opening, which then watches Cells whole and the
+    // drawers of the cells last found for a search nobody is making (a council,
+    // 2026-12-14).
+    onOpenChanged: {
+        if (!open)
+            searchRests();
+    }
     // Agents' own make of an act, `(ready, key, act, row)` to its row, else null: Go To,
     // Talk and an answer are the shell's to do, which no served act form says.
     property var actMade: null
@@ -181,6 +189,9 @@ Scope {
                 || (one.findsApart && places.searchedLast !== ""))
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
+            // A cell steered is offered the same act until the node has done it, so a
+            // Return more asks nothing until its row is served anew.
+            asksOnce: true
             maker: places.maker
             drawn: places.maker.launcherOpen
             onHeard: {

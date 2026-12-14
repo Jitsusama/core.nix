@@ -309,6 +309,8 @@ ShellRoot {
             health();
         else if (waiting === "the machine's page")
             machine();
+        else if (waiting === "Networks, opened again")
+            openedAgain();
         else if (waiting === "the shut watch")
             shut();
     }
@@ -492,6 +494,11 @@ ShellRoot {
         });
         Expect.same("read as it's asked for, so that row made again is the one stepped into",
             names(repository.verbs()), ["Fetch"]);
+        // Pause on its page, and a Return more while the page still offers it: counted at
+        // the end, once every ask sent has been heard.
+        const pause = named(rows, "Pause");
+        pause.run();
+        pause.run();
         root.network = network;
         root.waiting = "the door's rows";
         network.run();
@@ -742,6 +749,27 @@ ShellRoot {
     function shut() {
         if (watching().join() !== "summary of mycelium, every 10000")
             return;
+        root.waiting = "Networks, opened again";
+        theLauncher.open = true;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Networks") }];
+    }
+
+    // Shutting let the search go and the pages a link offered: opened again and stepped
+    // into Networks, whose watch is asked after any the opening itself asks, Cells is not
+    // watched for the cells typed for before, and Networks offers no page nobody reached.
+    function openedAgain() {
+        if (!watching().includes("row+head of networks")
+                || places.rowsOf("networks").length === 0)
+            return;
+        Expect.same("opened again, only the top, Home's record and the place held are watched",
+            watching(), ["row+head of mycelium", "row+head of networks", "summary of mycelium"]);
+        Expect.same("and a page a link offered before it shut is offered no more",
+            names(places.rowsOf("networks")).includes("repo.kept-behind-a-fold"), false);
+        // Pause was asked from the cell's row in Cells and from its page, and the Return
+        // more on the page, its row served as it was, sent no third.
+        Expect.same("an act asked is asked once while its row stands as it was served",
+            said.filter(one => one.ask === "pause" && one.address === "TIDE01").length, 2);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

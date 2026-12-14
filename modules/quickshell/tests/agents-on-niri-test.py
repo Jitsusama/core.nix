@@ -1580,6 +1580,16 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
         told = [json.loads(one.read_text()) for one in inbox.glob("*.json")]
         assert [(one["act"], one["from"]) for one in told] == [("park", "joel")], told
         assert shell.showing()["held"] == ["agents", "Cells", "Drowsy Quest"], shell.showing()
+        # The page offers Park until the node has parked it, which this one never does, and
+        # each Return more on it steered the cell again (a council, 2026-12-14): two more,
+        # a landing and a send where the line was put away, reach its inbox as nothing.
+        for _ in range(2):
+            shell.send_key("ret")
+            shell.launcher_until(lambda shown: not shown["landedFresh"])
+        time.sleep(1)
+        parks = sorted(one.name for one in inbox.glob("*.json"))
+        assert len(parks) == 1, f"a Return more on Park steered it again: {parks}"
+        assert (shell.showing()["selected"] or {}).get("name") == "Park", shell.showing()
     finally:
         for one in inbox.glob("*.json"):
             one.unlink()
