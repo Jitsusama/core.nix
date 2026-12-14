@@ -39,7 +39,7 @@ on it.
 - **A thermostat opens to its target** (the one temperature in heat
   or cool, both bounds in auto), the humidity and each room's sensor,
   ahead of its address; once quiet, to what it last read and when. A TV
-  opens to its power.
+  opens to its power and, while it answers, the app on its screen.
 - **A device opens inside its floor to its trace**: a line of stops, the
   device, its Wi-Fi point, each storey after it, the modem, the provider.
   How each stop reaches the next is above the link, Wi-Fi dashed and a
