@@ -79,7 +79,10 @@
   with it once and one open as the daemon
   starts isn't, and a search asked on the socket is answered from the loop's realm with
   each found cell's row, by its name before what names it before what it works on, its
-  late answer dropped once its asker gave up; and the top of the mycelium is eight rows
+  late answer dropped once its asker gave up, waking the loop as nobody's doing and
+  answered as the loop weighs what it heard, ahead of the making it owes, at five
+  thousand cells in under half of one making of the rows; and the top
+  of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
   nothing reads yet, which say so and keep their rows, a part's drawer served only
   where it says more than its row, Home's row counting the answers he hasn't read
@@ -117,7 +120,10 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, this machine first with the idle and those out of reach folded, nine checks
+  them, a repository's network naming its repository by the key Code keys it by
+  where its cells' trees name one the mesh spells as the network is named and none
+  where two are spelled alike, this machine first with the idle and those out of
+  reach folded, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own

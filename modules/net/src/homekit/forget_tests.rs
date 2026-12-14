@@ -121,6 +121,12 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         );
         let why = kept.why.expect("a kept pairing says why");
         assert!(why.contains(because), "{row} says why as {why:?}");
+        // A reason given as the accessory's own word opens the why, so
+        // no hedge put before it passes.
+        assert!(
+            !because.starts_with("living-room ") || why.starts_with(because),
+            "{row} says the accessory's word after something: {why:?}"
+        );
         // Offered the same ask again, it's told the way out where the
         // accessory keeps on, which no other offer needs, in words: the
         // only command to type is the try line, which the kit draws
@@ -231,27 +237,30 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             "wouldn't be asked to forget this machine",
             "what answered at living-room's address says it holds as many pairings as it takes",
         ),
-        // Inside the session each is the proven accessory's own word.
+        // Inside the session each is the proven accessory's own word, said
+        // as the code it said, since pair's reading of it can't be true of
+        // one that has just taken this machine's pairing.
         (
             Unverified::Removing(Missed::Said(Missed::MAX_TRIES)),
             Exit::Refused,
             Offer::Here,
             "refused to forget this machine",
-            "living-room takes no more tries: it takes them again once it's reset",
+            "living-room refused, with HomeKit's error 5: HomeKit gives that error when \
+             pairing anew",
         ),
         (
             Unverified::Removing(Missed::Said(Missed::UNAVAILABLE)),
             Exit::Refused,
             Offer::Here,
             "refused to forget this machine",
-            "living-room is paired with another HomeKit home: an accessory takes one",
+            "living-room refused, with HomeKit's error 6: HomeKit gives that error",
         ),
         (
             Unverified::Removing(Missed::Said(Missed::MAX_PEERS)),
             Exit::Refused,
             Offer::Here,
             "refused to forget this machine",
-            "living-room holds as many pairings as it takes: disconnect it",
+            "living-room refused, with HomeKit's error 4: HomeKit gives that error",
         ),
     ]);
 }
@@ -315,6 +324,18 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
             Offer::Again,
             "was asked to forget this machine, but its answer was lost",
             "broke off",
+        ),
+        // A sealed answer that opened yet isn't HTTP came, so it isn't
+        // lost, and may follow a forgetting.
+        (
+            Unverified::Removing(Missed::Unreached(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it doesn't start with an HTTP status",
+            ))),
+            Exit::TryAgain,
+            Offer::Again,
+            "was asked to forget this machine, but its answer can't be read",
+            "it doesn't start with an HTTP status;",
         ),
         (
             Unverified::Removing(Missed::Said(Missed::BUSY)),

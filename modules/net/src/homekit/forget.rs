@@ -1,6 +1,8 @@
 //! `net devices NAME forget [here]`: unpairing an accessory, and what
 //! net forgets here by what the accessory answered.
 
+use std::io;
+
 use serde_json::json;
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
@@ -157,7 +159,17 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
         }
         Unverified::Missed(_) => ("wouldn't be asked to forget this machine", here),
         // The next ask finds out: one that forgot refuses verify's proof,
-        // which forgets it here; one that didn't is asked again.
+        // which forgets it here; one that didn't is asked again. An
+        // answer that came but can't be read may follow a forgetting as
+        // well as not, so it's asked again too.
+        Unverified::Removing(Missed::Unreached(error))
+            if error.kind() == io::ErrorKind::InvalidData =>
+        {
+            (
+                "was asked to forget this machine, but its answer can't be read",
+                again,
+            )
+        }
         Unverified::Removing(Missed::Unreached(_)) => (
             "was asked to forget this machine, but its answer was lost",
             again,
@@ -226,24 +238,28 @@ impl Unverified {
                 format!("{name} won't take remove-pairing from this machine"),
             )
             .because("it takes it only from a controller it holds as its admin"),
-            // Inside the session the accessory has proved itself, so each
-            // of these three is its own word, not what answered at its
-            // address. HAP has remove-pairing answer error 2 alone, so a
-            // true accessory may never say them there.
-            Unverified::Removing(Missed::Said(Missed::MAX_TRIES)) => {
-                Failure::new(Exit::Refused, format!("{name} takes no more tries"))
-                    .because("it takes them again once it's reset on its own screen")
+            // Inside the session the accessory has proved itself, so these
+            // are its own word. HAP gives them for pairing anew, and has
+            // remove-pairing answer error 2 alone, so pair's reading of
+            // them (another home, a full list, too many tries) can't be
+            // true of one that has just taken this machine's pairing:
+            // each is said as the code it said.
+            Unverified::Removing(Missed::Said(
+                code @ (Missed::MAX_TRIES | Missed::UNAVAILABLE | Missed::MAX_PEERS),
+            )) => Failure::new(
+                Exit::Refused,
+                format!("{name} refused, with HomeKit's error {code}"),
+            )
+            .because(
+                "HomeKit gives that error when pairing anew, so it says no more of forgetting",
+            ),
+            // A sealed answer that opened yet isn't HTTP is the proven
+            // accessory's, not a break, so it's said as unreadable.
+            Unverified::Removing(Missed::Unreached(error))
+                if error.kind() == io::ErrorKind::InvalidData =>
+            {
+                Failure::new(Exit::TryAgain, error.to_string())
             }
-            Unverified::Removing(Missed::Said(Missed::UNAVAILABLE)) => Failure::new(
-                Exit::Refused,
-                format!("{name} is paired with another HomeKit home"),
-            )
-            .because("an accessory takes one; disconnect it from HomeKit on its own screen first"),
-            Unverified::Removing(Missed::Said(Missed::MAX_PEERS)) => Failure::new(
-                Exit::Refused,
-                format!("{name} holds as many pairings as it takes"),
-            )
-            .because("disconnect it from HomeKit on its own screen to clear them"),
             Unverified::Missed(why) | Unverified::Removing(why) => missed(name, why),
         }
     }

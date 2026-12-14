@@ -40,7 +40,9 @@ const READ: &str = "rent_read";
 const ANEW: &str = "rent_read_anew";
 const LINE_AT: &str = "rent_read_line_at";
 const LINE: &str = "rent_read_line";
-const UNREAD: &str = "rent_unread";
+/// The count of the samples' lines that didn't read: nothing to do
+/// with rent unread, which is `Rent`'s mark and kept nowhere.
+const LINES_UNREAD: &str = "rent_unread";
 const MET: &str = "rent_ahead_met";
 
 /// How many bytes of the last line's opening are kept, as hex, which
@@ -398,7 +400,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     // later than it.
     let ahead = |last: &Sample| parse(&last.at).is_some_and(|at| is_ahead(at, now));
     let mut marks = last.as_ref().is_some_and(ahead);
-    let mut unread = kept(UNREAD).unwrap_or(0);
+    let mut passed = kept(LINES_UNREAD).unwrap_or(0);
     history.within(|| {
         let (mut counted, mut ends) = (0, read);
         for line in gained[..whole].split(|byte| *byte == b'\n') {
@@ -412,7 +414,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
             let sample = serde_json::from_slice::<Sample>(line).ok();
             let timed = sample.and_then(|sample| Some((parse(&sample.at)?, sample)));
             let Some((at, sample)) = timed.filter(|(at, _)| !is_ahead(*at, now)) else {
-                unread += 1;
+                passed += 1;
                 continue;
             };
             let sample = renting.of_ours(sample);
@@ -433,7 +435,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
             let line = serde_json::to_string(last).map_err(|error| error.to_string())?;
             history.set_meta(LAST, &line)?;
         }
-        history.set_meta(UNREAD, &unread.to_string())?;
+        history.set_meta(LINES_UNREAD, &passed.to_string())?;
         if read == 0 {
             history.set_meta(ANEW, &length.to_string())?;
         }
@@ -469,7 +471,7 @@ fn stopped(history: &History, taken: &[u8], read: u64) -> Result<(), String> {
 /// writes only what isn't so yet, since a file that stays away is met
 /// every pass.
 fn anew(history: &History) -> Result<(), String> {
-    for key in [UNREAD, READ] {
+    for key in [LINES_UNREAD, READ] {
         if history.meta(key).as_deref() != Some("0") {
             history.set_meta(key, "0")?;
         }
@@ -706,13 +708,13 @@ fn notes(
     if found.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
         notes.push("The samples file isn't there, so nothing new is counted.".to_owned());
     }
-    let unread = history
-        .meta(UNREAD)
+    let passed = history
+        .meta(LINES_UNREAD)
         .and_then(|count| count.parse::<u64>().ok());
-    if let Some(unread) = unread.filter(|unread| *unread > 0) {
+    if let Some(passed) = passed.filter(|passed| *passed > 0) {
         notes.push(format!(
             "Lines of the samples as they stand that didn't read, or were stamped ahead of \
-             the clock: {unread}."
+             the clock: {passed}."
         ));
     }
     let Some((seen, last)) = last else {

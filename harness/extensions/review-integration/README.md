@@ -99,9 +99,9 @@ Where the list refuses, one thing is asked before anything else:
 whether the person is behind the session
 (`lib/internal/session/person-behind.ts`). They are where its log
 holds a line of theirs, typed in its window or said to it from
-their launcher, or where its node says they asked its start, at
-their own machine or through a cell they were joined to, or that
-the session which asked its start said they were behind it. A
+their launcher, or where its node says they asked its start at
+their own machine, or that the session which asked its start
+said they were behind it. A
 session that holds a line of theirs, or whose start they asked
 themselves, says so with each start it makes (`mesh_sprout`), so
 one started for their work posts as the one that started it may.
@@ -148,379 +148,23 @@ such act is said so the same way. An approval they took back is not
 posted again by that session until they write a line in it. An
 approval the list lets go says nothing.
 
-What follows, of lines typed, asks kept and drafts shown, is the
-road under that question. A line typed is in the session's log by
-the time a tool runs, so the question has answered first wherever
-the person typed, and this road lets a post go only in a process
-that heard a line its log doesn't hold.
+Until 14 December a road lay under that question, for a process
+that heard a line its log didn't hold: an ask for a review kept by
+the change it named, a word to post a draft once it was shown, the
+ask a seat was started with, and each of them kept while pi started
+again. It is gone. The log holds every line the person typed by the
+time a tool runs, so the question answered first wherever they
+typed, and what the road still let through was a post from a
+session nobody was behind.
 
-The rule is there to stop a session posting with no word from the
-person, so their own ask for a review is that word (`asked.ts`). A
-line they type in the session's window that names a change, by its
-link or as `owner/name#12`, and asks for a review of it ("review",
-"feedback", "take a look at") lets that session publish its review
-of that change when it is ready: any verdict, no showing first and
-no second word. So do words that do nothing but point at it: "see",
-"check" or "check out" and the change, with no other word but
-"this" and a courtesy, on every line typed. Among other words ("see"
-a change "for context"), beside another line of words, or as a
-question, the same verb names a reference and asks nothing; and of
-such an ask the tools say the line pointed, never that a review was
-asked for, since whether one is wanted is the session's reading.
-"Don't check" a change takes its review back. A line that asks the
-same and names no change but
-holds a link, as one to a message that asks them for a review, is
-their ask for each change whose diff the session reads while
-that line stands. Which change a message means is the session's
-reading, so the program bounds when: the read begins after the
-line was typed, and the line stands until a review has gone on
-it and the run that sent it has ended, a day at most, or until
-they say not to review or point at another link. Until 9 December
-it ended with its own run and at whatever arrived first, a peer's
-message among them; that day a review the person asked for took
-several runs, with lines of theirs and a peer's word between
-them, and then waited on "post it" from them, twice. So a
-stack-mate read in a later run is covered, and one first read
-after the run its review went in is not. Until its diff is read
-nothing says they asked for a review of a change, and one they
-said not to review is out of reach until they name it. A read of
-a change the line may yet reach opens with their line and how its
-review posts, under a mark of its own, and says after what
-anything else there is held to: a session that read the refusal
-first took it for the whole answer and never published. It opens
-so only where a read of the diff would be taken in: not on a
-change at no head, nor in a run another's words began unless what
-the line points at names the change. A peer's
-message read into a run their line began is not told apart, so a
-change it speaks of may be read there. Words with no change and
-no link ask for nothing, but for one case: in a session started with
-words that are nobody's ask, as a cell another session started
-for them is, a line they type there that asks for a review and
-names nothing is their ask for what the start named or pointed
-at, since the start's words say which and their line that a
-review is wanted. A start that asked for no review gives such a
-line nothing. The start is taken up once, and they are told in
-their window as it is, with the start's words; a line that thanks
-for a review, asks about one or says one is done takes up
-nothing, and after "stop the review" no line does. A pointing
-line's reach and a start's words live in the process: a pi that
-starts again keeps neither, so the reach is the shorter of a day
-and the time to the next start. A run that another session's
-words began adds less to it: from there until the next line they
-type in the session's window, a change first read is in the
-line's reach only where its host puts it in the stack of a change
-the line had read, or an answer to a read of the link the line
-points at names it. Any other is said to be beyond the line, and
-its review waits on a showing and their word as an unasked one
-does (`begun.ts`). Another's words are a peer's message or steer,
-the machine's steer and a start's words; a hold ending or a wait
-on the person settling is the session's own work going on.
-They are told in their window what is going and, after, the
-verdict, how many remarks and the link. The program holds it to
-the change named and no other; to one review, which settles every
-ask of that change made before it, however the change is spelled
-to the tool, so a remark sent with `review_say` still goes on
-none; and to the head the session read, so a review posts only
-once `review_see diff` has read the change's diff at the head it
-still has, and after a push the session reads again, which asks
-nothing of them. A change whose host says no head can be held to
-no read, so an ask posts nothing on it. A later line that says not
-to review a change ("don't review", "stop the review", "don't
-look at" it) settles
-every ask of it made before, with nothing posted, and one that
-names no change settles every ask there is. A line that says not
-to post ("don't post it yet", "review it, but don't post it")
-settles asks the same way, since the ask is what posts with no
-showing. A line that says not to review asks for nothing it
-names, whatever else it says, and words of several lines ask
-for nothing that any line of them turns down. The ask is one
-the process heard itself, never one read from the session's log,
-and it lapses after a day.
+Gone with it is the claim a session handed on with each start it
+made, its own word that the person had typed a line asking a review
+of a change. A started session posts where its starter said the
+person is behind it, and that word is read from the starter's log
+and its node, never from what the starter says of its window.
 
-Once a review of a change has gone on a word they typed here, an
-ask for it or a word to post one shown, that word reaches the
-session's later reviews of the same change, a day from when they
-typed it (`Went` in `asked.ts`). On 11 December a session whose
-reviews had gone on a "post it" held its follow-up approval of one
-of those changes for a second "post it", the third time that day
-the person was rung for a word they had given. A later review
-says which line it went on; they are told in their window what is
-going, what it follows and what went; and the session is told to
-say why the verdict changed. It is held to the head the session
-read, as an ask is. It reaches what the session says on that
-change with `review_say` too, an answer in a thread or a note on
-what changed since: a review is seldom one post, and until 12
-December such an answer was refused, so a session wrote a second
-review to say one sentence. A remark is held to the head the
-session read as a review is, and the person is told in their
-window as each goes and on which line. The word reaches no other
-change, no other session, nothing once the change is merged or
-closed, no change of the same name on another host, and no remark
-that queues a merge: one that opens with the command, alone or
-before an option or more lines, in a comment, a reply or a line
-note, read as the queue reads it and no narrower. A newer word of theirs for the
-change takes its place, a
-day from that one; a review that goes on the word renews
-nothing. A send that failed ends it, a review's or a remark's,
-since it may have landed. Any line of theirs that holds a post
-back ends it, read broadly (`holds-a-post-back.ts`), since here
-a no that is missed would post: a no to a reply, an answer, a
-resolve or a reaction, and a line that says to leave a change be,
-as much as a no to a review. One typed while a send is under way
-keeps nothing once it lands, and one typed as a batch of remarks
-goes holds back each not yet sent: the word is asked again before
-every send. A review or a remark written in a run another's words
-began goes on it as one written in their own run does, as on
-their ask. A line that says no to what is said on the change, as
-the gate of a remark reads one, ends it as it is typed, not at the
-next remark: it holds once that line is no longer among their last
-twenty, and once pi has started again and holds none of them. One
-typed while the review was still being written keeps the word from
-standing at all.
-The word is kept while pi starts again, where an ask is.
-
-A typed ask outlives pi starting again (`asked-kept.ts`): the hosts
-that hold sessions start again several times a day, and each start
-cost the person a second word for a review already under way. What
-a session was asked is written beside pi's state, and the same
-session takes it back as pi starts. It comes back smaller than it
-was held: the changes a line named or had read in answering it,
-what was settled and turned down, and each ask's own time, never
-renewed. No pointing line's reach comes back, so a change first
-read after the start takes a new word; no head, so the session
-reads the change again before it posts; and no words, so the ask
-is said back as a line typed at its time. A change is written down
-as posted on before anything is sent, so a start in between loses
-a post and never makes one twice. The word a review went on comes
-back with it, as its change, its host, when it was typed and the
-last verdict sent, so an answer in a thread after a start takes no
-second word: said back as a line typed at its time, held to a
-fresh read of the change, and lapsed at its own day. A word that
-was ended stays ended, since each ending is written down as it
-happens. While the session sends a review or a remark, on that word
-or on an ask or a line of theirs, no record holds it, so a start
-in the middle of a send loses the word and sends nothing a second
-time on it.
-
-What holds a record to their word, since whatever could write one
-could ask in their name: it is kept only on Linux, in a folder
-truly beneath the home's `.local/state/pi`, which the fence holds
-read-only for a fenced session's commands. A worker machine keeps
-it as a home does, though a session's commands there mostly run
-with no fence: such a command can already post in their name by
-the machine's own tools, so a record hands it nothing it lacks. A
-Mac keeps nothing, and a start there forgets every ask, as
-before. One process alone holds
-a record: it names the process that wrote it, and while that one
-runs a second pi opening the same session takes nothing and keeps
-nothing, where the second can look the first up. On a worker
-machine it can't: each pi there counts its pids in a namespace of
-its own, so the second takes the record as one a pi that ended
-left. The pi it was taken from then lets go: before it reads or
-writes what it was asked it reads whose the record is, and one in
-another's hold costs it every typed ask and word it held, so two
-don't post on one ask, but for a taking in the instant between
-that reading and a post. A session whose node says no person is
-there keeps none either: what a record brought back is forgotten
-and the record removed, since nobody typed it. Reading one back
-takes it: the
-pi that reads must win the making of a mark beside it, which a pi
-started by a fenced command can't write, and of two that read the
-same record one finds made. Only a start takes one back: a session
-resumed, made new or reloaded writes down what its process holds,
-so a record a run before left is never read by a start after. A
-record is this machine's, so a carried session reads none; one
-holding anything but what a record holds, or an ask typed later
-than now, is dropped whole; and what is written is what is read
-back, an ask the reader would refuse being left out.
-
-Not held, each a choice: a session whose commands run unfenced can
-write a record, as it can drive pi and load what it likes into
-it, so keeping is not held to fenced sessions, which would take
-the mend from every window a person opens themselves; a pi a
-fenced command starts and types into is that command's own, with
-a record or without; under a host a session left for another keeps
-its record and takes it back if opened again within the day, as a
-pi quit and started again does; a record that could be neither
-written nor removed, as on a disk gone read-only, lies stale until
-it can, and no post is held back for it; a session open in two pis
-that both started with no record is kept by whichever wrote last;
-and an ask a session was started with is not kept there: its
-seat's own log keeps it (`seat.ts`).
-
-Rolling this back: remove pi's `review/asked` folder with it. Code
-from before never settles a record, so one left lying would bring
-back, on rolling forward within the day, an ask whose review went
-meanwhile.
-
-The words a session was started with
-are no ask: whoever started pi wrote them, and any session can
-start one. A cell started for a review the person asked for
-elsewhere waits for its node's own record of who asked, and until
-that can be read its review goes by a showing and their word.
-
-Where its node says the person asked the start, those words are
-their ask for the seat's life (`seat.ts`). The seat posts its
-review on it, and each reply and follow-up on a change the ask
-names or the seat read in answering it, by `review_draft` or
-`review_say` alike: they read no window there to ask again in. No
-review sent settles it, and no clock ends it once taken. It ends
-for a change that is merged or closed, for one they say not to
-review, and whole when they say to stop or the session becomes
-another. A remark sent by itself on an ask that points at a link
-ends that ask's reach with its run, as a review does.
-
-A pi that starts on the seat again takes the ask up from the seed
-that start is handed, or the one the session's log kept, and its
-node's word for that seed: the words are the seed's and whose they
-are is the node's, at every start of a process, so a seat that
-took its ask before any of this was kept takes it up too. A seed
-the node refuses leaves words for a typed line to take up only
-where the start was handed it, never where the log gave it. Where
-the node can't be asked as pi starts, it is asked again when the
-seat next posts. The seat's log keeps only what no node knows,
-with the session that wrote it: what a pointing ask had read, what
-they said not to review, whose words the run followed and whether
-they said to stop. It counts only beside the ask it names; their
-stop counts whatever else an entry holds.
-
-A review typed for in one session and done by a seat that session
-started has no start of theirs: the seat's first words are a
-cell's. Joel, 11 December: "I'm still getting agents blocked from
-posting when I told them to review something". So the session he
-types to offers, with each start it makes, a claim of its newest
-typed line (`lib/mesh/typed-claim.ts`): the line's hash, when it
-was typed, and the changes it asks a review of, each as this
-harness read it out of the line and never as a model said it. None
-is offered for a line that asks a review of no change, in a run
-another session's words began, or a day after it was typed. It is
-the claim of the newest line that asked a review, and it rides
-every start the session makes that day, not only the run the line
-began: a seat started an hour on for other work is handed it too,
-and can post on the changes that line named and no other. A line
-typed since that asks for no review ends it, but for one read into
-the run under way, which speaks to the work going; one that takes
-a review back ends it wherever it is read. The
-seat's node says which cell asked its start, how many of the
-person's windows were joined to that cell, and the claim; the seat
-takes the three together, only where one was joined, and only for
-the changes handed on. A lane a session's own start began is
-handed words on pi's command line and no seed, so its node's word
-is held to those words as pi was handed them. Nothing in the
-start's words names a change, points at a link or is said back,
-and a list that holds anything out of the one shape a harness
-writes (`lib/core/review/posting/handed.ts`) reaches none. A post
-on it says whose word it stands on: the cell's reading of its own
-window, and the node's of who asked and who was joined.
-What that is worth is less than a start of theirs: whatever can
-put a line into the cell's window as typed, or change the cell's
-harness, can name changes they typed for no review of. And the
-claim is one argument of the node's own start command, so a cell's
-shell can say one as well as its harness can, wherever the node
-does not tell the two apart: a node takes a claim only from where
-it can, and on a machine whose commands run as the session itself,
-in no fence, the claim is worth what that session is worth, which
-there can already post past this gate from its shell.
-Where the seat's node speaks of a cell's ask and it is not kept
-(the words pi was handed are other than the node hashed, or the
-ask is a day old or stamped at times that can't both be so), or
-the node can't be asked, the refusal that follows says which. A
-start whose mycelium is from before the claim is asked again
-without it, and its answer says the claim went unsaid.
-It reaches reviews and remarks alone, on changes the seat must
-still read at their head, and every one is said to them with whose
-word it went on.
-Not held yet: a seat started on another machine than its asker's,
-one started through a node's own socket, and a pi started again on
-such a seat, each of which waits for their line as before.
-
-Still refused: a change the ask did not name and the seat did not
-read in answering it, a fork of the seat, and a session no start
-of theirs was for. A seat moved to another machine runs in
-another hold, whose node says nothing of that ask, so it takes
-none up there.
-
-Not held: on a machine that keeps a session's files where another
-account can write them, the seat's log is that account's to write
-too. It can't widen an ask that names its change; for one that
-points at a link it can name changes as read, and for any it can
-leave out a stop, since no node knows either. A second pi started
-in the seat's hold takes the same ask up where it is handed the
-seed on a session that restores a quest or has begun, or where its
-session's log keeps the seed, as do two pis on one conversation.
-A rollover ends the seat's ask: the session it becomes is handed
-no seed and reads none another session kept.
-
-For a review they did not ask for by name, one thing more lets it
-go there: the person's own typed word (`typed.ts`). Once
-`review_draft` has rendered a draft in the
-session's window, a line the person then types there that says to
-post, as "post them", "yes post it", "send those" or "go ahead",
-lets that draft be published as it was shown, with the verdict it
-was shown with, once. They name no change and no verdict. One line
-reaches every draft shown before it; and, in the run it was typed
-in or began, each draft that stood when it was typed and had been
-shown in no form, as it is then shown: on 9 December a "post it"
-typed while the batch that rendered two drafts was still running
-was stamped before the showing, and the reviews waited for it a
-second time. A draft they had read in another form, or one begun
-after they typed, takes a line typed since its showing, but for a
-line that itself says to post a review ("land a new review", "post
-a review of it", "review it and post it"): that is their word for
-the review the run that reads it writes, so it reaches a draft
-that run shows of which they had read no form. On 10 December a
-"land a new review" began the run that wrote and showed the
-review, and its publish waited for a second line. A word to post
-and a word for a review that merely share a line are not such a
-line ("go ahead and review it"), nor is one that has them post it
-or see it first ("I'll post the review myself", "post it once
-I've read it"), there or on a line after it, nor one where the
-review only names what is landed ("land the review fixes"). A run
-another's words began is never the run that reads their line. And
-a change keeps one draft for every review of it, so once
-something of it is posted from the session, what it holds next
-is another review, of which they have read no form. A line
-that says not to, as
-"don't post them yet" or "do not send those", opens nothing,
-whatever else it says. As each review goes they are
-told in their window which change it goes on, with which verdict
-and on which line of theirs, and the tool's answer says the same.
-
-What the program holds to is small, so the person types what they
-would say to a person. The draft was rendered by the tool, in a
-window a person has, and its own words have not changed since:
-its remarks, its verdict and its summary
-(`lib/core/review/posting/as-shown.ts`). One changed is shown
-again first. The head of its change is no part of that: until
-11 December a push by the change's author, or a head the showing
-could not read, made a draft "changed" with not a word of it
-different, and Joel typed "post both" three times for two
-approvals. A review that goes on a later head than it was shown
-against says so, to them and in the tool's answer. The render
-says first, above
-the document, what a publish sends that the document leaves out: the
-verdict, and each thread it resolves or reopens and each reaction
-(`renderSends`). The line is the last thing they typed here,
-came after the showing or in the run that showed it, and holds a
-word that says to post (post,
-send, publish, submit, ship, go ahead, or land with a review as
-what is landed), outside a quoted line; or, typed after the
-showing, it is a yes and nothing else ("yes", "do it", "you have
-my word": `lib/core/review/posting/plain-yes.ts`), since the
-showing is the question it answers; or it asks why a review
-was not posted: on 11 December "why the fuck did you not post?"
-was read as a no, and they had to type "post it". That question
-is read whole and narrowly (`why-not-posted.ts`): the line opens
-with it, it is of the session's post and of a review, and nothing
-after it keeps the post for them. A
-later line of theirs without one closes it. Whether a line that
-holds one is a question, or says not to, is the session's to read
-as a person would: no list of words turns a line down. A remark
-sent with `review_say` was shown to nobody, so it goes only on a
-line of theirs that asks for one (below); with none, its refusal
-says to put it in a draft and show that.
-
-Only a line typed into the session's own window counts. A mesh
+Only a line typed into the session's own window is heard as theirs
+for an act (below). A mesh
 message, a steer, a relay and a host's first words are marked by
 pi as not typed; the first input of a pi started with a message
 or a file is what its command line gave it, until a run has
@@ -532,18 +176,13 @@ into the session's terminal, or fills the prompt for the person
 to send, is not told from their hand, and neither is a line they
 paste from someone else.
 
-The word is used for a draft once the call it lets through tries
-a send, since a send that failed may have landed; a call that
-tried none, as a plan, leaves it whole. It lapses after twelve
-hours, and a session that becomes another, or a pi started again,
-has heard and shown nothing. A change that can't be read is
-posted on by nobody.
+A change that can't be read is posted on by nobody.
 
 A review never says `/merge`, the command that queues a change
 to land where a host reads it: the queue reads it from the first
 line of a review's own words and of each line remark and
-reply it carries, and a review goes unshown on the person's ask
-for one. So a `review_draft` publish, or a plan of one, whose
+reply it carries, and a review goes unshown from a session the
+person is behind. So a `review_draft` publish, or a plan of one, whose
 summary, a remark or a reply opens with the command is refused
 before it is asked whose change it is, on any change and for
 each change of a stack. The refusal names every part that does,
@@ -678,8 +317,7 @@ window: a start is theirs on a node's word, and on a machine
 where a command can borrow that word it would otherwise land a
 change on words nobody said. A comment goes where they are behind
 the session, as a review does. Not read at all where a cell
-asked the start for a line it says they typed: the start's words
-are then the cell's.
+asked the start: the start's words are then the cell's.
 
 Not told apart: a thing pasted with no fence or quote mark reads
 as their own words. Heard as an ask where it may be none: a
@@ -693,11 +331,8 @@ Not heard yet: "send it" is no merge; "drop it" is no close; a
 bare "reply" or "respond" is no comment, which takes whom or
 what it answers; a merge the person says they will do ("I want
 to merge it", "I'm going to merge it") is theirs, and so is "it's
-fine if you merge it" until they say "merge it";
-"approve it" is no ask for a review, which goes by
-the ask or the showing above; a line typed before a session
-reloaded onto this is known only where it was the last; and an
-ask typed in one session does not travel to another it hands the
+fine if you merge it" until they say "merge it"; and an ask
+typed in one session does not travel to another it hands the
 work to.
 
 Not asked either question yet: a shell command that posts or

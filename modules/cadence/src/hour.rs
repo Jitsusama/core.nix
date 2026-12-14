@@ -325,7 +325,15 @@ fn hour(
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
-    read_apart(&mut measures, &state_home, counts, to, now, now_ms() / 1000);
+    let told = |name: &str| std::env::var(name).ok();
+    read_apart(
+        &mut measures,
+        &state_home,
+        counts,
+        to,
+        (now, now_ms() / 1000),
+        told,
+    );
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -591,17 +599,24 @@ impl Outcomes {
 /// The landings are counted to `now`, the hour's start,
 /// and the counts' date is held to `read_at`, the clock at this read:
 /// an hour slowed past a minute read a sweep written since it began as
-/// dated ahead.
+/// dated ahead. `told` is what the hour's environment names, where the
+/// landings find their file of named work.
 fn read_apart(
     measures: &mut Vec<Measure>,
     state_home: &Path,
     open_work: &measures::uncarried::Source,
     to: Option<&str>,
-    now: i64,
-    read_at: i64,
+    (now, read_at): (i64, i64),
+    told: impl Fn(&str) -> Option<String>,
 ) {
     let sends = to.is_some();
-    landings_to_see(measures, state_home, now, sends);
+    let mesh = Mesh {
+        root: state_home.join("pi/agentic-harness.pi"),
+    };
+    // None of the landings is a realm's, so they are counted though no
+    // realm is named, as the heavy runs are.
+    let owner = measures::ORCHESTRATOR;
+    measures.extend(measures::to_see::measures(&mesh, now, owner, sends, told));
     if !sends && *open_work == measures::uncarried::Source::Untold {
         eprintln!(
             "cadence: this look was handed no --open-work, so it shows none of the open \
@@ -614,23 +629,6 @@ fn read_apart(
         sends,
         read_at,
         measures::ORCHESTRATOR,
-    ));
-}
-
-/// Counts the landings that gave Joel nothing to see into `measures`, and
-/// those that didn't say what they gave him, from
-/// this machine's mesh under `state_home`. None of it is a realm's, so it
-/// is counted though no realm is named, as the heavy runs are. An hour
-/// that `sends` and was handed no named work leaves his rule unjudged.
-fn landings_to_see(measures: &mut Vec<Measure>, state_home: &Path, now: i64, sends: bool) {
-    let mesh = Mesh {
-        root: state_home.join("pi/agentic-harness.pi"),
-    };
-    measures.extend(measures::to_see::measures(
-        &mesh,
-        now,
-        measures::ORCHESTRATOR,
-        sends,
     ));
 }
 
@@ -2816,7 +2814,14 @@ mod tests {
         let unread = |read_at: i64| {
             let mut measures = Vec::new();
             let kept = measures::uncarried::Source::File(counts.display().to_string());
-            read_apart(&mut measures, scratch.path(), &kept, None, began, read_at);
+            read_apart(
+                &mut measures,
+                scratch.path(),
+                &kept,
+                None,
+                (began, read_at),
+                |_| None,
+            );
             measures
                 .iter()
                 .find(|m| m.key == measures::uncarried::UNREAD)
@@ -2842,7 +2847,7 @@ mod tests {
         let made = |sends: bool| {
             let mut measures = Vec::new();
             let to = sends.then_some("O");
-            read_apart(&mut measures, scratch.path(), &untold, to, 1, 1);
+            read_apart(&mut measures, scratch.path(), &untold, to, (1, 1), |_| None);
             let unread = |m: &&Measure| m.key == measures::uncarried::UNREAD;
             measures.iter().find(unread).map(|m| m.target)
         };

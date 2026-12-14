@@ -219,11 +219,7 @@ describe("who is behind a session", () => {
 		const cells = await personBehind(session(), {
 			branch: [],
 			env: NODE,
-			ask: async () => ({
-				...ASKED,
-				from: "this machine",
-				typed: { cell: "CELL42", line: "b".repeat(64), at: 1, changes: [] },
-			}),
+			ask: async () => ({ cell: "CELL42", at: 1, from: "this machine" }),
 		});
 
 		expect(own).toEqual({ by: "start", from: "home" });

@@ -115,6 +115,7 @@ fn the_internet_comes_first_then_each_node_with_its_devices_then_the_profiles() 
 const CALM: Map = Map {
     page: PAGE,
     worst: None,
+    quiet: false,
 };
 
 #[test]
@@ -164,6 +165,7 @@ fn the_map_says_the_worst_net_finds_and_marks_itself_until_it_goes() {
     let worried = Map {
         page: PAGE,
         worst: Some(says),
+        quiet: false,
     };
     let rows = rows(
         &model(),
@@ -178,6 +180,29 @@ fn the_map_says_the_worst_net_finds_and_marks_itself_until_it_goes() {
         (says.to_owned(), &json!("warning"), &json!(says)),
         "the note says it in net's words, the mark warns, and the foot says it whole \
          (VKCF3Z, 2026-11-15)"
+    );
+}
+
+#[test]
+fn a_quiet_net_reads_on_the_map_as_quiet_not_as_all_clear() {
+    let quiet = Map {
+        page: PAGE,
+        worst: None,
+        quiet: true,
+    };
+    let rows = rows(
+        &model(),
+        &words(),
+        &Numbers::default(),
+        Some(&quiet),
+        &net::Said::NOTHING,
+    );
+    let map = named(&rows, "Map");
+    let quiet = "net has gone quiet, so what it finds isn't shown";
+    assert_eq!(
+        (joined(&map["note"]), &map["hue"], &map["state"]),
+        (quiet.to_owned(), &json!("warning"), &json!(quiet)),
+        "a net that stopped, or can't write its record, isn't one finding nothing wrong"
     );
 }
 
@@ -625,6 +650,7 @@ fn the_rows_the_desktops_tests_serve_are_the_daemons() {
              since the modem started, against at most 18 on any other; if that keeps climbing, \
              Example ISP can check the line",
         ),
+        quiet: false,
     };
     kept.take(
         rows(&model, &words(), &numbers, Some(&map), &told()),

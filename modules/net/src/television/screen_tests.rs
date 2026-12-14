@@ -160,7 +160,9 @@ fn a_first_round_that_takes_the_time_keeps_the_tvs_apps_for_the_next_look() {
         since_swept: 0,
     };
     // The first ask starts well within the bound and answers only once
-    // it has passed, so the second round finds no time left.
+    // it has passed, so the second round finds no time left. Two
+    // seconds is the margin for a builder slow to start that first
+    // ask: one starved past it leaves `a` unasked and fails here.
     let within = Duration::from_secs(2);
     let by = Instant::now() + within;
     let screen = looked_by(&["a", "b", "c"], &last, by, within, |id| {
@@ -217,6 +219,31 @@ fn a_tv_that_said_it_has_no_app_is_swept_again() {
         (screen.map(|screen| screen.installed), taken(&asked)),
         (Ok(Some(its_apps())), ids.to_vec()),
         "a TV that owned to no app wasn't asked after every app net knows"
+    );
+}
+
+#[test]
+fn a_doubling_sweep_starts_the_hour_over_only_where_it_finds_apps() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let last = Screen {
+        installed: Some(Vec::new()),
+        since_swept: 3,
+        ..Screen::default()
+    };
+    let (shown, asked) = (Mutex::new("an input"), Mutex::new(Vec::new()));
+    let found = looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked));
+    // Only `a` answers with no app; the rest leave asks to make again.
+    let unsure = looked(&ids, &last, AMPLE, |id| match id {
+        "a" => Ok(None),
+        _ => Err("an ask broke off".to_owned()),
+    });
+    assert_eq!(
+        (
+            found.map(|screen| screen.since_swept),
+            unsure.map(|screen| screen.since_swept)
+        ),
+        (Ok(0), Ok(4)),
+        "a doubling sweep that found apps didn't start the hour, or one that found none did"
     );
 }
 

@@ -607,7 +607,8 @@ fn rows_are_refused_in_words_from_outside_the_store_or_of_another_kind() {
 /// net's record written with `concerns`, a second later than any write
 /// before, as net writes it each minute.
 fn net_says(record: &Path, concerns: &Value, written: std::time::SystemTime) {
-    fs::write(record, json!({"concerns": concerns}).to_string()).expect("net's record");
+    let whole = json!({"schema": "net.network/1", "concerns": concerns});
+    fs::write(record, whole.to_string()).expect("net's record");
     fs::File::options()
         .write(true)
         .open(record)
@@ -619,39 +620,34 @@ fn net_says(record: &Path, concerns: &Value, written: std::time::SystemTime) {
 fn the_map_row_follows_net_when_the_network_stays_the_same() {
     let record = folder("follows-net").join("network.json");
     let start = std::time::SystemTime::now();
-    let lost = json!([{"kind": "lost", "says": "The modem has lost 878"}]);
-    net_says(&record, &lost, start);
+    let says = "The modem has lost 878";
+    let quiet = "net has gone quiet, so what it finds isn't shown";
+    let lost = json!([{"kind": "lost", "says": says}]);
+    // Found past the bound at the start, net is quiet until written again.
+    net_says(&record, &json!([]), start - Duration::from_secs(200));
     let (listeners, words, mut stream, mut reader) =
         serving_mapped("follows-net", Some(record.clone()));
     listeners.send(&home());
-    ask(
-        &mut stream,
-        &json!({"id": "map", "ask": "watch", "kind": "row", "words": words,
-            "keys": ["row:eero:map"]}),
-    );
-    assert_eq!(
-        read(&mut reader)["records"][0]["row"]["state"],
-        "The modem has lost 878",
-        "the map row warns of what net finds"
-    );
-
-    net_says(&record, &lost, start + Duration::from_secs(1));
-    assert!(
-        !listeners.follow_net(),
-        "net writing the same worst again changes no row"
-    );
-    net_says(&record, &json!([]), start + Duration::from_secs(2));
-    assert!(listeners.follow_net(), "net clearing it is followed");
+    watch_map(&mut stream, &words);
+    let first = read(&mut reader);
+    assert_eq!(first["records"][0]["row"]["state"], quiet, "not quiet");
+    let wrote = |concerns: &Value, at: u64| {
+        net_says(&record, concerns, start + Duration::from_secs(at));
+        listeners.follow_net()
+    };
+    let state = |told: &Value| told["changed"][0]["row"]["state"].clone();
+    let only_map = "the map row alone isn't told, while eero's network stayed the same";
+    assert!(wrote(&json!([]), 0), "net written again isn't followed");
     let told = read(&mut reader);
-    assert_eq!(
-        keys(&told["changed"]),
-        vec!["row:eero:map"],
-        "the map row is told, while eero's network stayed the same"
-    );
-    assert!(
-        told["changed"][0]["row"].get("state").is_none(),
-        "it no longer warns: {told}"
-    );
+    assert_eq!(keys(&told["changed"]), vec!["row:eero:map"], "{only_map}");
+    assert_eq!(state(&told), Value::Null, "still quiet: {told}");
+    assert!(wrote(&lost, 1), "net finding a worst isn't followed");
+    assert_eq!(state(&read(&mut reader)), says, "no warning");
+    assert!(!wrote(&lost, 2), "the same worst again changes a row");
+    assert!(wrote(&json!([]), 3), "net clearing it isn't followed");
+    let told = read(&mut reader);
+    assert_eq!(keys(&told["changed"]), vec!["row:eero:map"], "{only_map}");
+    assert_eq!(state(&told), Value::Null, "it still warns: {told}");
     assert!(!listeners.follow_net(), "nothing more moved");
 }
 

@@ -7,6 +7,7 @@
 //! the rule changes with the kinds of want, not with a session's record.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde_json::Value;
 
@@ -41,7 +42,7 @@ impl JoelCan {
     }
 
     /// Whether the session pi knows by `id` says a to-do now on another
-    /// machine. No sayer is held without an id (`said_in`), so a
+    /// machine. No sayer is held without an id (`sayer_id`), so a
     /// presence that says none is nobody's sayer.
     pub fn said_by(&self, id: &str) -> bool {
         self.sayers.contains(id)
@@ -105,8 +106,12 @@ impl JoelCan {
     /// words. Counted as the folder's, a far session that named another
     /// quest made every session of that quest read as waiting on him
     /// (0AC8C136, 2026-12-14). Such a record counts only for the
-    /// session that said it, by pi's id for it (`said_in`), and for its
-    /// quest where the sayer keeps it (`quest_of`); one nobody can be
+    /// session that said it, by pi's id for it (`sayer_id`), and for its
+    /// quest where the sayer keeps it (`quest_of`). Where it keeps it,
+    /// as a sayer whose address is its quest's does, every session
+    /// with that quest loaded reads as waiting on him, as each does
+    /// for a to-do of the folder's own: only a sayer whose address
+    /// keeps no such quest counts for itself alone. One nobody can be
     /// named for counts for nothing, and so does one whose sayer goes
     /// by no address's shape, a quest's name among them. The sayer is
     /// kept apart from the names (`sayers`): among them, every session
@@ -133,6 +138,32 @@ impl JoelCan {
     /// another session's id counts for that session. Nothing here can
     /// tell: the node takes a presence as said.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
+        static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+        // A lock another thread died holding is taken as it stands, so a
+        // failed write silences nothing after it; the lines are written
+        // once it's let go.
+        let (can, lines) = {
+            let mut said = SAID
+                .get_or_init(Mutex::default)
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            Self::read_to_dos(records, &mut said)
+        };
+        for line in lines {
+            eprintln!("{line}");
+        }
+        can
+    }
+
+    /// What `from_to_dos` reads of the records, and the lines it gives
+    /// the journal for those said elsewhere that name no session
+    /// (`unnamed_line`), given the sayers `said` before: each once
+    /// while this daemon runs.
+    fn read_to_dos<'a>(
+        records: impl IntoIterator<Item = &'a Value>,
+        said: &mut HashSet<String>,
+    ) -> (Self, Vec<String>) {
+        let mut lines = Vec::new();
         let mut names = HashSet::new();
         let mut sayers = HashSet::new();
         let mut kept = HashSet::new();
@@ -142,7 +173,10 @@ impl JoelCan {
             }
             let quest = quest_of(record);
             if far(record) {
-                sayers.extend(said_in(record).map(str::to_owned));
+                match sayer_id(record) {
+                    Some(id) => drop(sayers.insert(id.to_owned())),
+                    None => lines.extend(unnamed_line(said, record)),
+                }
                 kept.extend(quest.map(str::to_owned));
                 continue;
             }
@@ -153,14 +187,15 @@ impl JoelCan {
                 .and_then(Value::as_str);
             names.extend(owner.map(str::to_owned));
         }
-        Self {
+        let can = Self {
             names,
             sayers,
             kept,
             at: 0,
             joined: HashSet::new(),
             reached: HashMap::new(),
-        }
+        };
+        (can, lines)
     }
 }
 
@@ -192,11 +227,42 @@ fn sayer(record: &Value) -> Option<&str> {
 /// `of` holds after its first slash, where an address of an address's
 /// shape stands before it, as the to-do daemon names a sayer only where
 /// it has both (modules/to-do's acts.rs). One written with no slash,
-/// or with nothing after it, names no session.
-fn said_in(record: &Value) -> Option<&str> {
+/// or with nothing after it, names no session. Named apart from
+/// `said_id`, a presence's own id (session.rs), which it is matched
+/// against: the two read opposite sides of one match.
+fn sayer_id(record: &Value) -> Option<&str> {
     let of = record.get("of").and_then(Value::as_str)?;
     let (address, id) = of.split_once('/')?;
     (shaped(address) && !id.is_empty()).then_some(id)
+}
+
+/// The most sayers nobody could name that are said, so records
+/// rewritten over and over can't fill the journal.
+const UNNAMED_MOST: usize = 16;
+
+/// The most of a record's `of` a line shows: an address, a slash and
+/// pi's id for a session, a UUID's 36 characters.
+const OF_MOST: usize = 52;
+
+/// The line the journal is given for a to-do said elsewhere now whose
+/// `of` names no session (`sayer_id`), given those `said` before: once
+/// for each such `of`, the first `UNNAMED_MOST` of them. The to-do
+/// daemon writes an id it finds odd as none, so that session's row
+/// stood as wanting nothing while For You listed its to-do, and
+/// nothing anywhere said so (a council, 2026-12-14). The `of` is spelt
+/// as a quoted string, so a line break in one starts no line of its
+/// own.
+fn unnamed_line(said: &mut HashSet<String>, record: &Value) -> Option<String> {
+    let of = record.get("of").and_then(Value::as_str);
+    let shown: String = of.unwrap_or_default().chars().take(OF_MOST).collect();
+    let sayer = of.map_or_else(|| "no text".to_owned(), |_| format!("{shown:?}"));
+    if said.len() >= UNNAMED_MOST || !said.insert(sayer.clone()) {
+        return None;
+    }
+    Some(format!(
+        "agents: a to-do said on another machine names no session in who says it \
+         ({sayer}), so no session reads as waiting on Joel for saying it"
+    ))
 }
 
 /// The address the harness keeps a quest's file by: its id's last part,

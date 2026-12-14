@@ -97,8 +97,15 @@ export const THREADS = {
 	},
 };
 
-/** A session signed in as joel over morgan's changes, each its own. */
-export const session = (pulls: number[], more: object = {}) => {
+/**
+ * A session signed in as joel over morgan's changes, each its own,
+ * driven from `window` where a call names no other.
+ */
+export const session = (
+	pulls: number[],
+	more: object = {},
+	window: object = WINDOW,
+) => {
 	const stub = activate({
 		...more,
 		...Object.assign({}, ...pulls.map((pull) => answered(pull))),
@@ -106,13 +113,13 @@ export const session = (pulls: number[], more: object = {}) => {
 		// No other change is open beside those a case lists itself.
 		"pr list": { stdout: "[]" },
 	});
-	const hears = (text: string, source = "interactive", ctx: object = WINDOW) =>
+	const hears = (text: string, source = "interactive", ctx: object = window) =>
 		stub.lifecycle.get("input")?.({ type: "input", text, source }, ctx);
 	const call = async (
 		tool: string,
 		pull: number,
 		params: object,
-		ctx: object = WINDOW,
+		ctx: object = window,
 	) => {
 		const answer = (await toolNamed(stub, tool).execute(
 			"x",
@@ -233,7 +240,6 @@ const startAskedAt = (from: string, by: Asker) => {
 		},
 	});
 };
-export const ASKED = "because the person asked for a review of it";
 
 const started = process.argv;
 
@@ -243,8 +249,6 @@ beforeEach(() => {
 	// with no words on its command line.
 	for (const kept of [
 		"pi:review-shown-and-typed",
-		"pi:review-asked:2",
-		"pi:review-begun",
 		"pi:review-started-ask",
 		"pi:person-behind",
 		"pi:held-for-the-persons-word",
