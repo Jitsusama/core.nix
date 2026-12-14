@@ -39,7 +39,10 @@ use crate::wrote;
 
 mod follows;
 mod newest;
+mod talk;
 mod wire;
+
+pub(super) use self::talk::Afar;
 
 /// One session's record as the node says its entries: asked for
 /// from its newest, and after the last entry read from then on.
@@ -282,7 +285,7 @@ pub(super) mod tests {
         }
 
         /// The entry each ask so far named to be answered after.
-        fn after(&self) -> Vec<Option<String>> {
+        pub(in crate::record::far) fn after(&self) -> Vec<Option<String>> {
             let after = |ask: Value| ask["after"].as_str().map(str::to_owned);
             self.asked().into_iter().map(after).collect()
         }

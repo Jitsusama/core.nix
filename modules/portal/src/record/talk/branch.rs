@@ -37,7 +37,7 @@ enum Owed {
 }
 
 /// A branch as far back as it is walked.
-pub(super) struct Branch {
+pub(in crate::record) struct Branch {
     /// The session whose log the one walked says it carried on
     /// from, and the entry that log's talk had come to, once the
     /// walk has come by where it says so.
@@ -66,7 +66,7 @@ impl Branch {
     /// record in the order written that end where the last walked
     /// began, and gives the newest entry they hold and those of
     /// the branch that hold anything, the oldest first.
-    pub(super) fn walk<'line>(
+    pub(in crate::record) fn walk<'line>(
         &mut self,
         lines: impl Iterator<Item = Cow<'line, str>>,
     ) -> (Option<String>, Vec<Entry>) {
@@ -118,7 +118,7 @@ impl Branch {
 
     /// What there is of the talk before the oldest entry given,
     /// where what is walked holds `more` before it or doesn't.
-    pub(super) fn before(&self, more: bool) -> Before {
+    pub(in crate::record) fn before(&self, more: bool) -> Before {
         match self.owed {
             Owed::Nothing => Before::Nothing,
             _ if more => Before::More,

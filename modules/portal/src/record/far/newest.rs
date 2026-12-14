@@ -41,7 +41,7 @@ pub(super) const NEWEST: usize = 300;
 
 /// How many of the entries before those read are asked for at a
 /// time, which is the most a reader answers.
-const BLOCK: usize = 2000;
+pub(super) const BLOCK: usize = 2000;
 
 /// How many times running the node may give no block of the talk
 /// before, ahead of the page saying that it couldn't be read: a

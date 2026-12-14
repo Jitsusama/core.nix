@@ -23,6 +23,8 @@ mod branch;
 mod here;
 mod read;
 
+pub(in crate::record) use branch::Branch;
+pub(in crate::record) use here::Gained;
 pub use here::{Before, Stretch};
 pub use read::{Said, Talk, Why};
 
