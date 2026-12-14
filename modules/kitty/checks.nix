@@ -36,6 +36,22 @@ let
   plain = fonts "";
   featured = fonts "<include>${configFile."fontconfig/conf.d/90-hm-features.conf".source}</include>";
 
+  # What the page check is run with: the page with white let through it as
+  # far as the theme says, the page whole, its text, and the terminal's red
+  # for a cell a program coloured.
+  behind = (import ../theme/behind.nix).lightest.colour;
+  page =
+    let
+      inherit (home.jitsusama) theme;
+      mix = import ../theme/mix.nix { inherit lib; };
+    in
+    lib.escapeShellArgs [
+      (mix (1 - builtins.fromJSON theme.window.opacity) behind theme.terminal.background)
+      theme.terminal.background
+      theme.terminal.foreground
+      theme.terminal.red
+    ];
+
   # shape FONTS STYLE TEXT...: each text's glyphs, a line each, as the
   # account's kitty shapes them in that style with that fontconfig.
   shape = ''
@@ -183,10 +199,6 @@ onLinux {
   # border is the accent.
   kitty-page-lets-the-picture-through =
     let
-      inherit (home.jitsusama) theme;
-      mix = import ../theme/mix.nix { inherit lib; };
-      behind = (import ../theme/behind.nix).lightest.colour;
-      through = mix (1 - builtins.fromJSON theme.window.opacity) behind theme.terminal.background;
       files =
         lib.filterAttrs (
           name: _:
@@ -230,13 +242,23 @@ onLinux {
         )}
         mkdir $out
         ${lib.getExe pkgs.bash} ${../../tests/lib/nested-niri.sh} niri/config.kdl logs \
-          python3 ${./tests/page-lets-the-picture-through.py} ${
-            lib.escapeShellArgs [
-              through
-              theme.terminal.background
-              theme.terminal.foreground
-              theme.terminal.red
-            ]
-          } $out/page.png
+          python3 ${./tests/page-lets-the-picture-through.py} ${page} $out/page.png
+      '';
+
+  # That check pictures the screen while niri fades the window in, and a
+  # kitty that cleared nothing shows its page, partway through the fade, as
+  # the very colour a clear page settles on. Its reading of the screen is
+  # asked at every hundredth of the fade, replayed by arithmetic over the
+  # same four colours with no niri and no clock, so however slowly a
+  # builder draws the fade no step of it passes for the settled page: the
+  # text and the coloured cell are let through then too, and are refused
+  # (tests/page-passes-at-no-step-of-a-fade-test.py).
+  kitty-page-passes-at-no-step-of-a-fade =
+    pkgs.runCommandLocal "kitty-page-passes-at-no-step-of-a-fade"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/page-passes-at-no-step-of-a-fade-test.py} \
+          ${./tests/page-lets-the-picture-through.py} ${page}
+        touch $out
       '';
 }
