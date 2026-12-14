@@ -82,3 +82,58 @@ pub(super) fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     }
     spans
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::shown;
+    use super::*;
+
+    /// A theme with the three counts' marks, or all but the last's.
+    fn theme(stopped: bool) -> Theme {
+        let marks = [("waitsOnJoel", "W"), ("caution", "!"), ("stopped", "#")];
+        Theme::of(&[], &marks[..if stopped { 3 } else { 2 }])
+    }
+
+    /// What the right side tells of three buffers ended.
+    fn tells(says: &Says, stopped: bool, given: Given) -> String {
+        let says = Says { ended: 3, ..*says };
+        let told = told(&says, &theme(stopped), given);
+        told.into_iter().map(|(words, _)| words).collect()
+    }
+
+    #[test]
+    fn the_buffers_that_ended_are_counted_last_and_after_their_mark_alone() {
+        let says = shown(Standing::Quiet);
+        let whole = Given::default();
+        assert_eq!(tells(&says, true, whole), "W 7  ! 2  # 3", "the three counts");
+        assert_eq!(tells(&says, false, whole), "W 7  ! 2", "a count of no mark");
+        let none = Says {
+            wanting: Some((0, 0)),
+            ..says
+        };
+        assert_eq!(tells(&none, true, whole), "# 3", "the one count alone");
+    }
+
+    #[test]
+    fn the_buffers_that_ended_give_way_with_the_stuck_and_to_words() {
+        let says = shown(Standing::Quiet);
+        let narrow = Given {
+            stuck: true,
+            ..Given::default()
+        };
+        assert_eq!(tells(&says, true, narrow), "W 7", "on a bar too narrow");
+        let note = ["E492: Not an editor command: x".to_owned()];
+        let noted = Says {
+            note: Some(&note),
+            ..says
+        };
+        let whole = Given::default();
+        assert_eq!(tells(&noted, true, whole), note[0], "beside a note");
+        let silent = Says {
+            wanting: None,
+            ..says
+        };
+        let said = "! the node isn't answering";
+        assert_eq!(tells(&silent, true, whole), said, "under a node gone silent");
+    }
+}

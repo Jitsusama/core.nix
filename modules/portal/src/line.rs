@@ -772,7 +772,7 @@ mod tests {
 
     /// The line over a cell he is choosing among cells from, under the
     /// finder, the one place it names no mode.
-    fn shown(standing: Standing) -> Says<'static> {
+    pub(super) fn shown(standing: Standing) -> Says<'static> {
         Says {
             mode: Mode::Finder,
             standing,
