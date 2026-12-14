@@ -5,6 +5,7 @@
  * as a pi just started, with nothing heard.
  */
 
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, vi } from "vitest";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
 import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
@@ -143,6 +144,66 @@ export const session = (pulls: number[], more: object = {}) => {
 };
 
 export const REFUSED = /^⊘ morgan wrote this change/;
+
+/** A window on a session of its own, whose log holds `lines` as said to it. */
+export const windowHolding = (...lines: string[]) => {
+	const sessionManager = SessionManager.inMemory(process.cwd());
+	for (const text of lines) {
+		sessionManager.appendMessage({
+			role: "user",
+			content: text,
+			timestamp: Date.now(),
+		});
+	}
+	return { ...WINDOW, sessionManager };
+};
+
+/**
+ * What a case drives the session `made` with over `pull` from the
+ * window `ctx`: a review read, drafted and published under `verdict`,
+ * and a remark.
+ */
+export const drivenFrom = (
+	made: Pick<ReturnType<typeof session>, "call">,
+	pull: number,
+	ctx: object,
+) => ({
+	reviews: async (verdict: string) => {
+		await made.call("review_see", pull, { action: "diff" }, ctx);
+		await made.call(
+			"review_draft",
+			pull,
+			{ action: "verdict", verdict, body: "Looks fine in the shallow end." },
+			ctx,
+		);
+		return made.call("review_draft", pull, { action: "publish" }, ctx);
+	},
+	says: () =>
+		made.call(
+			"review_say",
+			pull,
+			{ action: "comment", body: "Rebased onto main." },
+			ctx,
+		),
+});
+
+/** A node's word of a start the person asked at `from`. */
+export const startAskedAt = (from: string) =>
+	JSON.stringify({
+		Ok: {
+			StartedOwn: {
+				held: "hold-9",
+				by: "unknown",
+				at: Date.now() - 60_000,
+				asked: {
+					by: "person",
+					at: Date.now() - 60_040,
+					words: "c".repeat(64),
+					from,
+				},
+			},
+		},
+	});
 export const ASKED = "because the person asked for a review of it";
 
 const started = process.argv;

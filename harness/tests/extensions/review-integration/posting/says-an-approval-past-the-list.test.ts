@@ -16,28 +16,21 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
-import { link, REFUSED, session, WINDOW } from "../../support/asked-review.ts";
+import {
+	drivenFrom,
+	link,
+	REFUSED,
+	session,
+	startAskedAt,
+	windowHolding,
+} from "../../support/asked-review.ts";
 
 const LANDED = "session:landed:v1";
 const ASKED = "session:approval-withdraw:v1";
-
-/** A window on a session of its own, whose log holds `lines` as said to it. */
-const windowHolding = (...lines: string[]) => {
-	const sessionManager = SessionManager.inMemory(process.cwd());
-	for (const text of lines) {
-		sessionManager.appendMessage({
-			role: "user",
-			content: text,
-			timestamp: Date.now(),
-		});
-	}
-	return { ...WINDOW, sessionManager };
-};
 
 /** What the host answers a review posted on `pull`: its id, where given. */
 const reviewed = (pull: number, id?: number) => ({
@@ -56,24 +49,8 @@ const over = (
 	more: object = reviewed(pull, 77),
 ) => {
 	const made = session([pull], more);
-	/** Read the change, draft a review of it and publish that. */
-	const reviews = async (verdict = "approve") => {
-		await made.call("review_see", pull, { action: "diff" }, ctx);
-		await made.call(
-			"review_draft",
-			pull,
-			{ action: "verdict", verdict, body: "Looks fine in the shallow end." },
-			ctx,
-		);
-		return made.call("review_draft", pull, { action: "publish" }, ctx);
-	};
-	const says = () =>
-		made.call(
-			"review_say",
-			pull,
-			{ action: "comment", body: "Rebased onto main." },
-			ctx,
-		);
+	const { reviews: reviewsAs, says } = drivenFrom(made, pull, ctx);
+	const reviews = (verdict = "approve") => reviewsAs(verdict);
 	/** Each landing the session said on pi's bus, oldest first. */
 	const landings = () =>
 		made.stub.emitted
@@ -230,23 +207,7 @@ describe("an approving review from a session only its node vouches for", () => {
 	useStandInNode();
 
 	it("is said with no line of the person's", async () => {
-		await node(() => [
-			JSON.stringify({
-				Ok: {
-					StartedOwn: {
-						held: "hold-9",
-						by: "unknown",
-						at: Date.now() - 60_000,
-						asked: {
-							by: "person",
-							at: Date.now() - 60_040,
-							words: "c".repeat(64),
-							from: "home",
-						},
-					},
-				},
-			}),
-		]);
+		await node(() => [startAskedAt("home")]);
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
 		const { reviews, landings } = over(3203, windowHolding());
 
