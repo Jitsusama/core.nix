@@ -25,6 +25,23 @@ pub const UNSEEN: f64 = HOUR;
 /// shape; in any other it pays for its disks alone.
 const RUNNING: &str = "RUNNING";
 
+/// The most GB one disk is taken to hold, some fifteen times the
+/// largest the cloud rents: a size past it, below nothing or no number
+/// is a line gone wrong, and counts nothing rather than a month's rent.
+const MOST_GB: f64 = 1_000_000.0;
+
+/// What of a span a thing listed in one or both of its two samples is
+/// there for, with the listing to price it by: the whole span by the
+/// later listing where both list it, and half by the one that does where
+/// one does, since nothing says when it came or went.
+fn there<T>(was: Option<T>, is: Option<T>) -> Option<(T, f64)> {
+    match (was, is) {
+        (Some(_), Some(is)) => Some((is, 1.0)),
+        (Some(one), None) | (None, Some(one)) => Some((one, 0.5)),
+        (None, None) => None,
+    }
+}
+
 /// Where the samples are and what each thing in them costs, as the
 /// config says.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -119,7 +136,10 @@ impl Renting {
     /// numbers would say a zero below nothing.
     fn held_at(&self, disks: &[Disk]) -> f64 {
         let price = |disk: &Disk| self.disks.get(&disk.kind).copied().unwrap_or(0.0);
-        let held: f64 = disks.iter().map(|disk| disk.gb * price(disk) / MONTH).sum();
+        let sized = disks
+            .iter()
+            .filter(|disk| (0.0..=MOST_GB).contains(&disk.gb));
+        let held: f64 = sized.map(|disk| disk.gb * price(disk) / MONTH).sum();
         if held > 0.0 { held } else { 0.0 }
     }
 
@@ -153,8 +173,10 @@ impl Renting {
 
     /// What each thing cost over the `seconds` between two samples. A
     /// machine running in both ran the whole span, and one running in one
-    /// of the two half of it, since nothing says when it changed; every
-    /// disk listed in either pays for the whole.
+    /// of the two half of it, since nothing says when it changed. Its
+    /// disks, and a loose disk by its name, pay the whole where both
+    /// samples list them and half where one does: so a machine deleted
+    /// between the two, its disk left loose, pays for that disk once.
     pub fn between(&self, before: &Sample, after: &Sample, seconds: f64) -> Vec<Cost> {
         let hours = seconds / HOUR;
         let by_name = |sample: &'_ Sample| -> BTreeMap<String, Machine> {
@@ -168,7 +190,7 @@ impl Renting {
         let mut costs: Vec<Cost> = names
             .into_iter()
             .filter_map(|name| {
-                let listed = is.get(name).or_else(|| was.get(name))?;
+                let (listed, part) = there(was.get(name), is.get(name))?;
                 let ran: f64 = [was.get(name), is.get(name)]
                     .into_iter()
                     .flatten()
@@ -177,19 +199,25 @@ impl Renting {
                 Some(Cost {
                     machine: name.clone(),
                     ran: ran * hours,
-                    disks: self.held_at(&listed.disks) * hours,
+                    disks: self.held_at(&listed.disks) * part * hours,
                 })
             })
             .collect();
-        let mut loose: BTreeMap<&str, &Disk> = BTreeMap::new();
-        for disk in before.unattached.iter().chain(&after.unattached) {
-            loose.insert(&disk.name, disk);
-        }
-        let loose: Vec<Disk> = loose.into_values().cloned().collect();
+        let loosed = |sample: &'_ Sample| -> BTreeMap<String, Disk> {
+            let disks = sample.unattached.iter().cloned();
+            disks.map(|disk| (disk.name.clone(), disk)).collect()
+        };
+        let (were, are) = (loosed(before), loosed(after));
+        let names: BTreeSet<&String> = were.keys().chain(are.keys()).collect();
+        let loose: f64 = names
+            .into_iter()
+            .filter_map(|name| there(were.get(name), are.get(name)))
+            .map(|(disk, part)| self.held_at(std::slice::from_ref(disk)) * part)
+            .sum();
         costs.push(Cost {
             machine: String::new(),
             ran: 0.0,
-            disks: self.held_at(&loose) * hours,
+            disks: if loose > 0.0 { loose * hours } else { 0.0 },
         });
         costs
     }
