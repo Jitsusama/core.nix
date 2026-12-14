@@ -123,7 +123,8 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     # Its collection by what it's called, which opens on the agents daemon's top, and
     # typing there finds the session named whole, as its record says it, not as its
     # window's title cuts it. At its right, where its job stands in line, which is how
-    # one that waits its turn stands; under its name, that its job waits, and where.
+    # one that waits its turn stands; under its name, what it works on, as a cell's row
+    # says it, where the session's row before the places said again that its job waits.
     desktop.type_in("agents")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
     machine.send_key("ret")
@@ -141,7 +142,7 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
         return (
             row.get("is") == "cell:TESTQA"
             and str(row["side"]).startswith("2nd in line")
-            and row["note"] == "its job is 2nd in line"
+            and row["note"] == "Tidy the tests"
             and re.fullmatch(spends, facts.get("Spent Today", "")) is not None
         )
 
@@ -331,20 +332,29 @@ def test_an_orchestrators_earlier_talks_say_how_each_went(desktop: Desktop) -> N
     into_lighthouse(desktop)
     desktop.down_to("Talk")
     desktop.step_in("ret")
+
+    # The newest leads them, so one sent since, as the case before this sends one that
+    # no session here delivers, stands above it.
+    def earlier(shown: Json) -> int:
+        lines = [one["line"] for one in shown["talks"] or []]
+        return lines.index("keep watch tonight") if "keep watch tonight" in lines else -1
+
     desktop.launcher_until(
         lambda shown: (
             shown["asking"]
-            and [one["line"] for one in shown["talks"] or []] == ["keep watch tonight"]
-            and "Watching. All quiet." in str(shown["talks"][0]["answers"])
+            and earlier(shown) >= 0
+            and "Watching. All quiet." in str(shown["talks"][earlier(shown)]["answers"])
         )
     )
     # Picked by j in normal, the talk is read whole in its drawer, his words and how it
     # went, which the step into a session's talks was for before its page held them.
+    at = earlier(desktop.showing())
     desktop.normal()
-    desktop.machine.send_chars("j")
+    for _ in range(at + 1):
+        desktop.machine.send_chars("j")
     desktop.launcher_until(
         lambda shown: (
-            shown["talkPicked"] == 0
+            shown["talkPicked"] == at
             and (shown["drawer"] or {}).get("shown")
             and shown["drawer"]["facts"] == ["You Said", "How It Went"]
             and [value for value in shown["drawer"]["values"] if value]

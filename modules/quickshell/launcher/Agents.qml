@@ -113,7 +113,7 @@ Provider {
     // and those the top's rows had before.
     function placeAct(ready, key, one, row) {
         return placeAnswer(one, row) ?? placeWake(one) ?? placeReopen(one, row)
-            ?? placeClosed(key, one, row) ?? placeMachine(one) ?? placePauseAll(one)
+            ?? placeClosed(ready, key, one, row) ?? placeMachine(one) ?? placePauseAll(one)
             ?? topTalk(ready, key, one, row) ?? topGoTo(one)
             ?? topCarryBack(ready, key, one, row) ?? topLetStart(ready, key, one);
     }
@@ -198,11 +198,15 @@ Provider {
         const said = talking(closed.address, row.name ?? "");
         return acts => acts.concat(said.rows());
     }
-    function placeClosed(key, one, row) {
+    function placeClosed(ready, key, one, row) {
         const closed = row?.held?.closed;
         if (!/^verb:orchestrator:(?:reopen|afresh)$/u.test(one.key) || !closed)
             return null;
         const orchestrators = source("orchestrators");
+        // The key its row is made with, which is its thing's wherever it's listed: at rest
+        // under Networks and found by typing alike, so both read as reopening once
+        // either is reopened, and Return on the other starts no second.
+        const drawn = KeysServed.keyMade(row, key, ready.servedBy);
         return thing({
             key: `${one.key}:${closed.address}`,
             verb: Words.verb(one.key),
@@ -214,7 +218,7 @@ Provider {
                 if (afresh !== null)
                     afresh();
                 else if (orchestrators)
-                    provider.reopenNow(closed, orchestrators, key);
+                    provider.reopenNow(closed, orchestrators, drawn);
             }
         });
     }
@@ -1840,16 +1844,16 @@ Provider {
             || Sessions.steered(session.address, answer, id));
     }
 
-    // Reopens a closed orchestrator, its row reading as listening until its
-    // session is up, so Return on it then goes to that session rather than
-    // starting a second while the first is still loading. One with no
-    // session to resume starts afresh on its quest, under a new address;
-    // one up and parked since is up too.
+    // Reopens a closed orchestrator, its row reading as quiet, as a cell
+    // that listens stands, until its session is up, so Return on it then
+    // goes to that session rather than starting a second while the first
+    // is still loading. One with no session to resume starts afresh on its
+    // quest, under a new address; one up and parked since is up too.
     function reopenNow(one, orchestrators, key) {
         const its = session => session.address === one.address
             || (!!one.quest && session.presence?.quest === one.quest);
         const up = () => Sessions.running.find(its);
-        const awake = word("listening");
+        const awake = Words.name("agents:standing:quiet").toLowerCase();
         provider.becomes(key, {
             side: awake,
             sideItems: [{ said: awake, keep: 3 }],
