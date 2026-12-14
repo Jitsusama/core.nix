@@ -122,8 +122,8 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     desktop.launcher_ready()
     # Its collection by what it's called, which opens on the agents daemon's top, and
     # typing there finds the session named whole, as its record says it, not as its
-    # window's title cuts it. At its right, how it stands and for how long; under its
-    # name, that its job waits its turn, and where in line.
+    # window's title cuts it. At its right, where its job stands in line, which is how
+    # one that waits its turn stands; under its name, that its job waits, and where.
     desktop.type_in("agents")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
     machine.send_key("ret")
@@ -140,7 +140,7 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
         facts = dict(zip(shown["drawer"]["facts"], shown["drawer"]["values"], strict=True))
         return (
             row.get("is") == "cell:TESTQA"
-            and str(row["side"]).startswith("moving")
+            and str(row["side"]).startswith("2nd in line")
             and row["note"] == "its job is 2nd in line"
             and re.fullmatch(spends, facts.get("Spent Today", "")) is not None
         )
