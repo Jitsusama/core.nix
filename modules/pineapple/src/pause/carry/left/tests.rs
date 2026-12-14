@@ -367,7 +367,7 @@ fn a_name_that_isnt_whole_is_marked_where_it_is_said_and_its_drop_named_without_
 }
 
 #[test]
-fn a_name_that_reads_as_no_name_is_quoted_where_the_line_opens_and_typed_bare() {
+fn a_name_that_reads_as_no_name_is_quoted_where_the_line_opens_and_in_its_drop() {
     let line = LeftOut {
         realm: Some("all".to_owned()),
         name: "3".to_owned(),
@@ -378,14 +378,14 @@ fn a_name_that_reads_as_no_name_is_quoted_where_the_line_opens_and_typed_bare() 
     assert!(
         line.starts_with("<4>left 'nothing' (in 'all') out of the resume of '3': ")
             && line.ends_with(
-                "a person ends such a copy by mycelium --realm all stops drop -- \
-                 nothing 3, typed on the machine that made it, whose word alone \
+                "a person ends such a copy by mycelium --realm 'all' stops drop -- \
+                 'nothing' '3', typed on the machine that made it, whose word alone \
                  its node takes"
             ),
         "a machine, a realm or a stop called by a word for no name, or by a \
-         count, stands in quotes where the line opens and bare in the drop of \
-         that same line, which spells each word as a shell takes it with the \
-         fewest marks: bare or in quotes it is the same word to a shell: {line}"
+         count, stands in quotes where the line opens and in the drop of that \
+         same line, so the words to type show each name as the eye met it at \
+         the head: bare or in quotes it is the same word to a shell: {line}"
     );
 }
 
