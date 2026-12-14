@@ -336,8 +336,9 @@ pub fn looked<'a>(
     };
     let installed = asking
         .iter()
+        .copied()
         .filter(kept)
-        .map(|id| (*id).to_owned())
+        .map(str::to_owned)
         .collect();
     let mut screen = screen_of(&sweep.apps, Some(installed));
     screen.since_swept = since_swept;
