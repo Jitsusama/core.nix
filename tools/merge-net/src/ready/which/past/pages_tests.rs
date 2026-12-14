@@ -57,10 +57,10 @@ fn list(lowered: usize) -> String {
 /// read by a case.
 fn aside(pages: &str, read: usize) -> String {
     format!(
-        " {pages} aside, which no nearness fails, {read} of them read by a case, so `cargo \
-         test --test written --test mission_written --test sources`, `bash \
-         scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ in the \
-         crate's shell and rumdl are run again on the merge's tree and nothing else for \
+        " {pages} aside, which no nearness fails, {read} of them read by a case, so its \
+         writer runs `cargo test --test written --test mission_written --test sources`, \
+         `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ \
+         in the crate's shell and rumdl again on the merge's tree, and nothing else for \
          them,"
     )
 }
