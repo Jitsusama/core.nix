@@ -6280,8 +6280,8 @@ mod tests {
         let log = said(&state);
         assert!(
             log.contains(
-                "h passed every check it changed in the round; running long, these go on \
-                 behind it: vm-long"
+                "h passed every check it changed in the round, and isn't green until these, \
+                 which run long behind it, pass there too: vm-long"
             ) && log.contains("vm-long passed at h, behind its round"),
             "a round that left a test behind didn't say which, or its pass wasn't said: {log}"
         );
@@ -6405,6 +6405,148 @@ mod tests {
              left one of 795 s behind it"
         );
         settled(&settler);
+    }
+
+    /// The head the net keeps as green, as `green.json` holds it.
+    fn green(state: &State) -> serde_json::Value {
+        fs::read_to_string(state.root.join("green.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .map_or(serde_json::Value::Null, |kept| kept["green"].clone())
+    }
+
+    #[test]
+    fn a_head_is_green_only_once_what_ran_behind_its_round_passed_there() {
+        // 14 December: the round at ddd4b600 passed with tests behind
+        // it, its line was read as the head being green and said so to
+        // those who cut from it, and vm-desktop-looks then failed
+        // there twice.
+        let state = long("green-after-its-tail");
+        let world = long_at("h");
+        let settler = Settler::new(&world, &state);
+        round_beside(&world, &state, "s", &settler).unwrap();
+        assert_eq!(
+            (green(&state), said(&state).contains("is green")),
+            (serde_json::Value::Null, false),
+            "a head was kept or said as green while a test still ran behind its round"
+        );
+        settled(&settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                green(&state),
+                log.contains(
+                    "h is green: its round passed, and what ran long behind it passed there \
+                     too: vm-long"
+                )
+            ),
+            (json!("h"), true),
+            "a head whose round passed, and the test behind it, wasn't kept and said as \
+             green: {log}"
+        );
+    }
+
+    #[test]
+    fn a_head_with_nothing_behind_its_round_is_green_as_the_round_passes() {
+        let state = state("green-at-once");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        round_beside(&world, &state, "s", &settler).unwrap();
+        let log = said(&state);
+        assert_eq!(
+            (
+                green(&state),
+                log.contains("h is green: its round passed, and nothing ran behind it")
+            ),
+            (json!("h"), true),
+            "a head whose round passed with no test behind it wasn't kept and said as \
+             green: {log}"
+        );
+    }
+
+    #[test]
+    fn a_head_isnt_green_where_a_test_behind_its_round_fails_or_stalls_twice() {
+        let state = long("green-failed-behind");
+        let world = long_at("h").exits("h", "vm-long", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        round_beside(&world, &state, "s", &settler).unwrap();
+        settled(&settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                green(&state),
+                log.contains("h isn't green: vm-long failed there twice behind its round")
+            ),
+            (serde_json::Value::Null, true),
+            "a head where a test failed twice behind its round was kept as green, or \
+             wasn't said not to be: {log}"
+        );
+        let state = long("green-stalled-behind");
+        let world = long_at("h").exits("h", "vm-long", &[STALL, STALL]);
+        let settler = Settler::new(&world, &state);
+        round_beside(&world, &state, "s", &settler).unwrap();
+        settled(&settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                green(&state),
+                log.contains("h isn't green: vm-long stalled there twice behind its round")
+            ),
+            (serde_json::Value::Null, true),
+            "a head where a test stalled twice behind its round was kept as green, or \
+             wasn't said not to be: {log}"
+        );
+    }
+
+    #[test]
+    fn a_head_whose_round_failed_isnt_green_though_what_ran_behind_it_passed() {
+        let state = long("green-round-failed");
+        let world = long_at("h").exits("h", "vm-a", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        assert_eq!(
+            round_beside(&world, &state, "s", &settler),
+            Ok(Round::Failed("h".into())),
+            "a round whose quick test failed twice didn't fail"
+        );
+        settled(&settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.contains("vm-long passed at h, behind its round"),
+                green(&state),
+                log.contains("is green")
+            ),
+            (true, serde_json::Value::Null, false),
+            "a head whose round failed was kept or said as green once the test behind it \
+             passed, or that test didn't pass: {log}"
+        );
+    }
+
+    #[test]
+    fn a_test_that_passes_on_its_second_run_behind_its_round_leaves_the_head_green() {
+        // A failure that passes on its second run is a sighting, as in
+        // a round, which it doesn't fail.
+        let state = long("green-flaky-behind");
+        let world = Stand {
+            changed: changed("vm-long"),
+            ..long_at("h")
+        }
+        .exits("h", "vm-long", &[1, 0]);
+        let settler = Settler::new(&world, &state);
+        round_beside(&world, &state, "s", &settler).unwrap();
+        settled(&settler);
+        assert_eq!(
+            green(&state),
+            json!("h"),
+            "a head whose one test behind its round passed on a second run wasn't kept as \
+             green: {}",
+            said(&state)
+        );
     }
 
     #[test]
