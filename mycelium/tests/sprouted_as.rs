@@ -53,6 +53,26 @@ fn said_of(home: &Path, rows: &Path, socket: &Path, answer: serde_json::Value) -
     said.lines().map(str::to_owned).collect()
 }
 
+/// What `mycelium sprout -o json` prints once it has started, asked
+/// of a node at `socket` that answers `answer`: its one line of
+/// JSON, read.
+fn printed_as_json(
+    home: &Path,
+    rows: &Path,
+    socket: &Path,
+    answer: &serde_json::Value,
+) -> serde_json::Value {
+    let _asked = node_answering(socket, vec![always(answer.clone())]);
+    let [named, at] = at(socket);
+    let ran = worker_sprout(home, rows, None, &[named, at, "-o", "json"])
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    let printed = String::from_utf8_lossy(&ran.stdout);
+    serde_json::from_str(printed.trim_end()).expect("one line of JSON")
+}
+
 /// The line before the last of what a sprout `said`. One that said
 /// fewer than two lines fails here in words that show what it said,
 /// where taking the line by its place would name a subtraction alone.
@@ -682,18 +702,74 @@ fn a_sprout_asked_for_json_prints_the_launcher_and_the_tree_as_the_node_said_the
     ] {
         let socket = home.path().join(name);
         let answer = launched_in(cut_from, tree, Some("TEA001"));
-        let _asked = node_answering(&socket, vec![always(answer.clone())]);
-        let [named, at] = at(&socket);
 
-        let ran = worker_sprout(home.path(), &rows, None, &[named, at, "-o", "json"])
-            .output()
-            .expect("mycelium runs");
+        let read = printed_as_json(home.path(), &rows, &socket, &answer);
 
-        let said = String::from_utf8_lossy(&ran.stderr);
-        assert!(ran.status.success(), "it started: {said}");
-        let printed = String::from_utf8_lossy(&ran.stdout);
-        let read: serde_json::Value =
-            serde_json::from_str(printed.trim_end()).expect("one line of JSON");
-        assert_eq!(read, answer, "the answer as the node said it: {printed}");
+        assert_eq!(read, answer, "wanted the answer as the node said it");
     }
+}
+
+/// What a sprout says after where it started, of a start its node
+/// answered as having no starter: why, and who ends it.
+const NO_STARTER: &str = "; no session is proved to have asked for it, so it has no starter: its \
+                          own session, its orchestrator or the person ends it";
+
+/// A program no session's claim proves may ask a sprout, and the
+/// node's book then names no starter of what began: a cell that asks
+/// its end after is refused, with nothing said when it started. The
+/// node says so in its answer, and the command says it where the
+/// start is said, ahead of any words that join it, so whoever asked
+/// knows then who ends it. Of an answer that says it has a starter,
+/// as of one that says nothing, the line stands as it did.
+#[test]
+fn a_sprout_answered_as_having_no_starter_says_who_ends_it_where_it_says_it_started() {
+    let (home, rows) = checkout_on_tern();
+    let joins = "; join it with: mycelium --realm work attach 5e55";
+    for (address, no_starter, name, ends) in [
+        (
+            Some("TEA001"),
+            true,
+            "unstarted.sock",
+            NO_STARTER.to_owned(),
+        ),
+        (
+            None,
+            true,
+            "unstarted-before.sock",
+            format!("{NO_STARTER}{joins}"),
+        ),
+        (Some("TEA001"), false, "started.sock", String::new()),
+    ] {
+        let socket = home.path().join(name);
+        let mut answer = present_as(&rows, address);
+        answer["Ok"]["Started"]["no_starter"] = no_starter.into();
+
+        let said = said_of(home.path(), &rows, &socket, answer);
+
+        assert_eq!(
+            before_last(&said),
+            format!(
+                "mycelium sprout: started on tern in {}{ends}",
+                rows.display()
+            ),
+            "where it started, then that it has no starter only where the node said so: {said:?}"
+        );
+    }
+}
+
+/// As JSON the answer is printed as the node said it, so what reads
+/// it learns the start has no starter by the node's own key.
+#[test]
+fn a_sprout_asked_for_json_prints_that_it_has_no_starter_as_the_node_said_it() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("unstarted.sock");
+    let mut answer = present_as(&rows, Some("TEA001"));
+    answer["Ok"]["Started"]["no_starter"] = true.into();
+
+    let read = printed_as_json(home.path(), &rows, &socket, &answer);
+
+    assert_eq!(
+        read, answer,
+        "wanted the answer as the node said it, its word of no starter with it"
+    );
 }

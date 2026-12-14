@@ -11,7 +11,7 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it
-  started began.
+  started began, and of one its node says has no starter.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.

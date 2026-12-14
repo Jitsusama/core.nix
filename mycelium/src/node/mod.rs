@@ -9497,11 +9497,9 @@ fn run_held_as(command: &[String]) -> Option<String> {
 /// to no name, kept in the book of starts as no hold and waited for
 /// nowhere: its start is kept as one that failed, which counts
 /// toward its asker's hour, and what that machine said goes to this
-/// node's log once, plain and cut ([`stood::plain`]). From 8
-/// December 2026 until this, a cell's sprout alone was refused it,
-/// and only after the ask's name was held to it and the book kept
-/// it: a node started again answered an ask under that name with
-/// it, and a notice of that lane lost or idle repeated it.
+/// node's log once, plain and cut ([`stood::plain`]). One held to a
+/// name says whether the book names no starter of it
+/// ([`starts::Admitted::says_its_starter`]).
 fn held_by_an_id(
     answered: Reply,
     run: Option<&str>,
@@ -9511,7 +9509,7 @@ fn held_by_an_id(
         return Err("it answered with no session".to_owned());
     };
     if hold::is_an_id(&started.held) || run == Some(started.held.as_str()) {
-        return Ok(*started);
+        return Ok(admitted.says_its_starter(*started));
     }
     let room = &started.machine;
     // Who asked is this node's own reading, held to an address's shape.
@@ -27768,6 +27766,8 @@ mod tests {
     mod names_here;
     // And who a room keeps as having asked a start relayed to it.
     mod who_asked;
+    // And a start told it has no starter, as it is answered.
+    mod no_starter;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
     // And a quest's own trees arriving where all the sessions are held.
