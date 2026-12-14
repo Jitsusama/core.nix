@@ -11,6 +11,7 @@ import { sproutFrom } from "../../../extensions/mesh-workflow/tools/sprout.ts";
 import type { Ran, RunProgram } from "../../../lib/mesh/sprout.ts";
 import { offerTypedClaim } from "../../../lib/mesh/typed-claim.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
+import { TYPED_IN } from "../../support/fake-pi.ts";
 import { fixture, startSession } from "./support/mesh.ts";
 
 afterEach(() => {
@@ -71,20 +72,6 @@ const SPROUTED = JSON.stringify({
 const logged = (id: string, entries: readonly unknown[] = []) => ({
 	sessionManager: { getSessionId: () => id, getEntries: () => entries },
 });
-
-/** A log whose start handed it nothing, then a line the person typed. */
-const TYPED_IN = [
-	{
-		type: "custom",
-		customType: "session-start-handed",
-		data: { files: false, later: [] },
-	},
-	{
-		type: "message",
-		timestamp: "2026-12-14T04:19:46.000Z",
-		message: { role: "user", content: "review morgan's change" },
-	},
-];
 
 /** The seat of a session the person is behind. */
 const BEHIND_SEAT = { worker: false, behind: true as const };
