@@ -19,8 +19,11 @@ Any other end of the builder's, a traceback or its usage among them, is the
 machine's own fault, its disk's or its limits' among them (laying.py,
 beside this), and a switch is where that should be seen: this ends as the
 builder did, and the switch ends there. The builder's own line for such a
-fault, said last, reaches the switch as every line of its does, since the
-builder runs here and says it on this program's standard error.
+fault reaches the switch as every line of its does, since the builder runs
+here and says it on this program's standard error. That line names the
+command that builds the home again, which is all it does: run after a
+switch that ended here, it leaves the steps after this one undone. So this
+says one line after it, last, that the switch itself is to be run again.
 
 A builder a signal stops ends this program as the signal does, the builder
 running here, so the switch ends at this step as it does when the signal
@@ -46,6 +49,10 @@ BUILT = "the home was built past what is said above"
 KEPT = "the home wasn't built, so the last one still serves"
 NONE = "the home wasn't built, and no home is built yet"
 AGAIN = f"once what the builder said is mended, {START}, and the switch goes on"
+HALF = (
+    "local-sites: this switch ended at the home's step, half applied; once that is mended,"
+    " switch again, since the command above only builds the home."
+)
 
 if __name__ == "__main__":
     # The program, the builder and its two folders, at the least.
@@ -68,6 +75,12 @@ if __name__ == "__main__":
         # them on as this does.
         kept = KEPT if served(Path(sys.argv[2])) else NONE
         stands = BUILT if said.getvalue().strip() else kept
+    except OSError as fault:
+        # A fault that bears a line is one the builder ended by as the
+        # machine's, and Python says its lines in turn, so this one is last.
+        if getattr(fault, "__notes__", None):
+            fault.add_note(HALF)
+        raise
     finally:
         print(said.getvalue(), end="", flush=True)
     if stands:

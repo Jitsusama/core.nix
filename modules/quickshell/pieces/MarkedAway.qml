@@ -169,10 +169,16 @@ Piece {
     // that failed, spent the one ask, and his keys said nothing more of
     // him all day, with only the journal to say why (a council,
     // 2026-12-13). Each coming back is one a shell sees: a shell started
-    // again has asked for none.
+    // again has asked for none. How long it is left to grows with each
+    // ask in a row that ended so (`keysTries`, and when the last was
+    // asked, `keysAskedAt`; AwayKeys.js's leftTo), and another coming back
+    // starts the count anew: an answer of the door's own ends the asking
+    // for its coming back, so nothing is counted after one.
     property bool byKeys: false
     property real keysAsked: 0
     property real keysAgain: 0
+    property real keysAskedAt: 0
+    property int keysTries: 0
     // Since when his keys have been in use with no second's rest, as
     // the piece heard them come: what the minute's tick counts by.
     property real keysFrom: 0
@@ -255,7 +261,9 @@ Piece {
     // come. Which minute a tick counts, and whether a coming back
     // already asked for asks again, are worked out beside that
     // (AwayKeys.js's counts and asks), where a case reaches each
-    // edge. The door is asked as a press asks it, where
+    // edge. The door is asked as a press asks it, and told besides
+    // the time of the mark they were read over, so it takes off no
+    // mark said since (AwayKeys.js's over), where
     // it is there and the machine keeps a mark, and never while a press
     // or his keys are being asked or have said him back, nor while the
     // node that says the mark is unheard: the time the mark was said at
@@ -280,9 +288,12 @@ Piece {
         const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
         if (!AwayKeys.asks(since, keysAsked, keysAgain, now))
             return;
+        if (since !== keysAsked)
+            keysTries = 0;
         keysAsked = since;
         keysAgain = 0;
-        ask(words, true);
+        keysAskedAt = now;
+        ask(AwayKeys.over(words, Sessions.markedSince), true);
     }
     // Asks the door, for a press or for his keys (`keys`).
     function ask(words, keys) {
@@ -332,14 +343,17 @@ Piece {
     // What his keys asked is kept for the row only where it said him
     // back: he made no press, so a door that refused them leaves the row
     // as it was, and the journal alone says why. A door that was gone
-    // or a program that failed is no answer of the door's, so his keys
-    // may ask again a minute on.
+    // or a program that failed is no answer of the door's, so his
+    // keys may ask again, a minute on and then later each time
+    // (AwayKeys.js's retries and leftTo).
     function concluded(code, out, err, signalled) {
         const became = AwayMark.pressed(code, out, err, signalled);
         if (became.doorless === true)
             there = false;
-        if (byKeys && (became.doorless === true || became.kind === "fault"))
-            keysAgain = keyedAt() + 60000;
+        if (byKeys && AwayKeys.retries(became)) {
+            keysTries += 1;
+            keysAgain = AwayKeys.leftTo(keysAskedAt, keysTries);
+        }
         const says = AwayMark.written(code, became, byKeys);
         if (says.warns)
             console.warn(says.text);

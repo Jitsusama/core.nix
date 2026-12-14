@@ -173,7 +173,8 @@ QtObject {
             return () => chances[i++ % chances.length];
         };
         const long = beats => beats.reduce((all, beat) => all + (beat.ms ?? 0), 0);
-        const chances = [0, 0.2, 0.4, 0.6, 0.8, 0.99];
+        // Enough to draw each of the eight moves, or of the fewer not resting.
+        const chances = [0, 0.13, 0.26, 0.38, 0.51, 0.63, 0.76, 0.99];
         expect("the yarn rests 15 to 30 minutes once it's played",
             [Plays.restsFor("yarn", 0), Plays.restsFor("yarn", 1)], [15 * 60_000, 30 * 60_000]);
         expect("the puppy 20 to 40, and a play that never rests, none",
@@ -182,12 +183,14 @@ QtObject {
         const lately = chances.map(chance => Plays.scene("idle", draws(0.8, chance), "",
             { restsIn: { yarn: 1 } }).name);
         expect("while it rests, its other moves, never the yarn",
-            Array.from(new Set(lately)).sort(), ["hop", "pounce", "puppy", "wander"]);
+            Array.from(new Set(lately)).sort(),
+            ["dash", "hop", "hops", "pounce", "puppy", "string", "wander"]);
         const bothRest = chances.map(chance => Plays.scene("idle", draws(0.8, chance), "",
             { restsIn: { yarn: 1, puppy: 1 } }).name);
         expect("while both rest, neither",
-            Array.from(new Set(bothRest)).sort(), ["hop", "pounce", "wander"]);
-        expect("its rest over, the yarn again", Plays.scene("idle", draws(0.8, 0.5), "",
+            Array.from(new Set(bothRest)).sort(),
+            ["dash", "hop", "hops", "pounce", "string", "wander"]);
+        expect("its rest over, the yarn again", Plays.scene("idle", draws(0.8, 0.7), "",
             { restsIn: { yarn: 0 } }).name, "yarn");
         expect("one's rest begun keeps the other's, and what's left of each runs down by the clock",
             [Plays.restStarted({ yarn: 5 }, "puppy", 10, 0),

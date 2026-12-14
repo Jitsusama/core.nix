@@ -11,23 +11,13 @@
 // (outlining.ts).
 
 import { troublesOf } from "./foot.ts";
-import {
-  flagNames,
-  flagWords,
-  heldFlags,
-  loadWords,
-  type MachineFacts,
-  machineFacts,
-  machineHealth,
-  machineTrouble,
-  type Share,
-  shareWords,
-} from "./health.ts";
+import { type MachineFacts, machineFacts, machineHealth, machineTrouble } from "./health.ts";
+import { type Figure, loadsOf } from "./loads.ts";
 import type { Now } from "./model.ts";
 import { saysOf } from "./opened.ts";
 import { bySpend, cellSpendWords, restWords, shownAndRest } from "./spend.ts";
 import type { Drawn, Mark, Web } from "./web.ts";
-import { age, clock } from "./when.ts";
+import { age } from "./when.ts";
 import {
   AT_LIST,
   builderSays,
@@ -48,7 +38,7 @@ const LISTED = 12;
 const FOUND = 40;
 
 /** What a row of the outline is. */
-type Kind = "cell" | "fold" | "machine" | "builder" | "balance" | "spend" | "share";
+type Kind = "cell" | "fold" | "machine" | "builder" | "balance" | "spend";
 
 /** One row of the outline, and what it holds once open. */
 interface Line {
@@ -71,6 +61,8 @@ interface Line {
   readonly cell: string | null;
   readonly kids: readonly Line[];
   readonly facts: readonly string[];
+  /** What it holds once open that is drawn rather than said: the balance's figure. */
+  readonly figure: Figure | null;
 }
 
 /** What the reader has made of the outline. */
@@ -107,6 +99,7 @@ function line(id: string, kind: Kind, name: string, more: Partial<Line> = {}): L
     cell: null,
     kids: [],
     facts: [],
+    figure: null,
     ...more,
   };
 }
@@ -266,55 +259,28 @@ function machineLines(now: Now, web: Web, shown: Shown): Line[] {
   return [...machines, ...builders];
 }
 
-/** A machine's share of the realm's work, where the balance reads one. */
-function shareOf(machine: MachineFacts): Share | null {
-  const share = (machine as { readonly share?: unknown }).share;
-  return typeof share === "object" && share !== null ? share : null;
-}
-
 /**
- * The realm's balance, one closed row: even, or what it holds wrong, in
- * the words `mycelium balance` says it in; opened, each machine's share of
- * the work. A realm the balance service doesn't read says so.
+ * The realm's balance, one closed row saying one short sentence: even, or
+ * what is uneven in the fewest words; opened, a figure of each machine's
+ * load against its room (loads.ts). A realm the balance service doesn't
+ * read says so.
  */
 function balanceLine(now: Now, shown: Shown): Line {
   const open = shown.path.includes(BALANCE);
-  if (now.balance === null) {
+  const figure = loadsOf(now);
+  if (figure === null) {
     return line(BALANCE, "balance", "Balance", {
       says: "not read",
       open,
       facts: ["The balance service has given no reading in the last three minutes."],
     });
   }
-  const held = heldFlags(now.balance);
-  const shares = machinesOf(now).flatMap((machine) => {
-    const share = shareOf(machine);
-    if (share === null) {
-      return [];
-    }
-    const flags = held.filter((flag) => flagNames(flag).includes(machine.name));
-    const said = [shareWords(share), ...flags.map((flag) => flagWords(flag, machine.name))];
-    return [
-      line(`${BALANCE}/m:${machine.name}`, "share", machine.name, {
-        code: true,
-        says: said.join("; "),
-        tone: flags.length > 0 ? "alert" : "",
-      }),
-    ];
-  });
-  const loads = machinesOf(now)
-    .map((machine) => [machine.name, loadWords(shareOf(machine)?.load)] as const)
-    .filter(([, load]) => load !== "")
-    .map(([name, load]) => `${name} ${load}`);
   return line(BALANCE, "balance", "Balance", {
-    says: held.length > 0 ? held.map((flag) => flagWords(flag)).join("; ") : "even",
-    tone: held.length > 0 ? "alert" : "",
+    says: figure.says,
+    tone: figure.uneven ? "alert" : "",
     open,
-    kids: open ? shares : [],
-    facts: [
-      loads.length > 0 ? `loads ${loads.join(", ")}` : "",
-      `as the balance service read it at ${clock(now.balance.at, false)}`,
-    ].filter(Boolean),
+    figure: open ? figure : null,
+    facts: figure.facts,
   });
 }
 

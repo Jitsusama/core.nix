@@ -109,6 +109,46 @@ const CENTS = new Intl.NumberFormat("en-CA", {
 export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${NUMBER.format(n)} ${n === 1 ? one : many}`;
 
+/** How many cells listen to a receptor, and how many it fed in the last ten minutes. */
+export interface Audience {
+  readonly listens: number;
+  readonly fed: number;
+}
+
+/**
+ * Who a mark is tied to, in the fewest words that are true of it. A cell
+ * talks with the `degree` cells it has a tie to. A receptor talks with no
+ * one: cells listen to it, which is said first, and those it fed are said
+ * as talk is, a feeding being all it says to a cell; where it has neither,
+ * no cell listens.
+ */
+export const tiesOf = (mark: {
+  readonly degree: number;
+  readonly audience?: Audience;
+}): string[] => {
+  const talks = (count: number): string => `talks with ${plural(count, "cell")}`;
+  if (mark.audience === undefined) {
+    return [talks(mark.degree)];
+  }
+  const { listens, fed } = mark.audience;
+  const listen =
+    listens === 0
+      ? "no cell listens"
+      : `${plural(listens, "cell")} listen${listens === 1 ? "s" : ""}`;
+  return [listens > 0 || fed === 0 ? listen : "", fed > 0 ? talks(fed) : ""].filter(Boolean);
+};
+
+/** How many parts the line under a name on the map holds at the most. */
+const UNDER_PARTS = 2;
+
+/**
+ * The line under a name on the map: who its mark is tied to (`tiesOf`),
+ * then what it `says`, the page's dot between them, two parts at the most,
+ * so a receptor that has both listeners and feedings says those and no more.
+ */
+export const underOf = (mark: Parameters<typeof tiesOf>[0], says: string): string =>
+  [...tiesOf(mark), says].slice(0, UNDER_PARTS).join(" · ");
+
 /** Dollars, or nothing where there is no sum. */
 export const money = (usd: number | null | undefined): string =>
   usd === null || usd === undefined ? "" : `$${(usd >= WHOLE_FROM ? WHOLE : CENTS).format(usd)}`;

@@ -18,6 +18,7 @@ const line = (id: string, more: Partial<Line> = {}): Line => ({
   cell: id,
   kids: [],
   facts: [],
+  figure: null,
   ...more,
 });
 

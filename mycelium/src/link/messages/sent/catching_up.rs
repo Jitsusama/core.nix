@@ -73,10 +73,7 @@ impl<S: Store> End<S> {
 
     /// Sends the messages among `ids` the other end doesn't hold yet,
     /// except those that stay on this machine and, when `judged`, those
-    /// it can't use, which are held back until it can, or until an
-    /// answer judges a machine a reach holds
-    /// ([`Self::holds_lines_for_a_hold`]), from which one whose
-    /// sayer it has yet to be told of is held too. None goes to
+    /// it can't use, which are held back until it can. None goes to
     /// the machine that keeps copies ([`Self::lines_that_cross`]).
     pub(in crate::link) async fn send_messages(
         &mut self,
@@ -109,9 +106,6 @@ impl<S: Store> End<S> {
                     .usable(&id, lives, |earlier| store.message(earlier));
                 if usable == Some(false) {
                     self.fared(&id, Fare::Held);
-                    if self.holds_lines_for_a_hold() {
-                        self.held_back.turn_to_a_hold(&id);
-                    }
                     continue;
                 }
             }
@@ -188,22 +182,9 @@ impl<S: Store> End<S> {
                 let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
                 if !usable {
                     self.fared(&id, Fare::Held);
-                    if self.holds_lines_for_a_hold() {
-                        self.held_back.hold_for_a_hold(id, aim);
-                    } else {
-                        self.held_back.hold(id, aim);
-                    }
+                    self.held_back.hold(id, aim);
                     continue;
                 }
-            }
-            // One whose sayer a held machine has yet to be told of
-            // would be let go there for want of that presence, and
-            // the few a hold tells may leave its sayer out.
-            let held = own && self.holds_lines_for_a_hold();
-            if held && self.sayer_is_unsaid(&body) {
-                self.fared(&id, Fare::Held);
-                self.held_back.hold_for_a_hold(id, None);
-                continue;
             }
             self.held_back.release(&id);
             self.has.insert(id.clone());
@@ -228,8 +209,7 @@ impl<S: Store> End<S> {
     /// Where the sessions the other end sent and every machine known
     /// live now, as a message is judged by ([`usable::Lives`]), the
     /// other end a worker or not as this end sends to it
-    /// ([`Self::sends_to_a_worker`]), and a machine a reach holds as
-    /// one ([`Self::holds_lines_for_a_hold`]). The reading is asked of the store
+    /// ([`Self::sends_to_a_worker`]). The reading is asked of the store
     /// at each use and never kept across a wait, so what was built of
     /// it is the one every link on this thread shares
     /// ([`usable::known`]). What comes of it is kept across waits: a
@@ -252,7 +232,7 @@ impl<S: Store> End<S> {
     /// [`HELD_FOR`]: crate::link::messages::sent::held_back::HELD_FOR
     /// [`FarHas::forget`]: crate::link::messages::sent::far_has::FarHas::forget
     fn lives(&self) -> usable::Lives {
-        let worker = self.sends_to_a_worker() || self.holds_lines_for_a_hold();
+        let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
         usable::Lives::among(known, &self.other, worker).hearing(self.spoken.values())
     }

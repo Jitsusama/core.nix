@@ -58,6 +58,7 @@ pub mod records;
 pub mod report;
 pub mod runs;
 pub mod series;
+pub mod share_out;
 pub mod standing;
 pub mod stats;
 pub mod status;

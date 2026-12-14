@@ -163,6 +163,7 @@ mod tests {
             at: None,
             standing: String::new(),
             nearest: near,
+            runs_out: None,
             said,
         }
     }

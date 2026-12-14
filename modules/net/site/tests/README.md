@@ -8,6 +8,7 @@ What proves the network page, each in the cheapest tier that can show it.
 | `storeys.test.ts`            | which storey a device is on, what it carries, the joins | `network-site-holds`      |
 | `worth.test.ts`              | what is worth a look, and the row it is said on         | `network-site-holds`      |
 | `outline.test.ts`            | a row's name, words and one figure, windows, finding    | `network-site-holds`      |
+| `own.test.ts`                | a thermostat's and a TV's own mark, figure and facts    | `network-site-holds`      |
 | `trace.test.ts`              | a trace's stops by Wi-Fi, by wire, no rate, no modem    | `network-site-holds`      |
 | `line.test.ts`               | the channels in use as bars, and the modem's page       | `network-site-holds`      |
 | `marks.test.ts`              | the marks as markup, fifteen windows inside the walls   | `network-site-holds`      |
@@ -56,7 +57,9 @@ reaches the main floor by Wi-Fi, over a link with no rate, and the main
 floor reaches the basement's router by wire; a busy radio, a faintly heard
 printer, a channel losing data, a wide channel down with no number and two
 up the modem has switched off; a client heard on no link, so with no way
-out; and a switch on no link. What net tells only now and then, a read
+out; a switch on no link; and a thermostat heating upstairs and a TV on
+the main floor, each with its own block as net asks it. What net tells
+only now and then, a read
 where eero counted no speed, a source that stopped answering, a modem
 net didn't read, is each case's own change to that house. The node tests
 read its times against its moment, and the live test moves them to its

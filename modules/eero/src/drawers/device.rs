@@ -12,14 +12,25 @@ use ready_rows::time::{self as said_at, Form};
 use serde_json::{Value, json};
 
 use super::node::{BREAK, KEPT, fact, heading, history_spark, stroke, timed, under};
-use super::{DRAWER, joined, timeline};
+use super::{DRAWER, joined, timeline, told};
 use crate::called;
 use crate::model::{Device, HomeNetwork, Rate};
+use crate::net;
 use crate::rows::{Words, fill, node_name};
 use crate::time;
 
 /// The parts a device's drawer names, each by its thing in the vocabulary.
-pub const NAMES: [&str; 31] = [
+pub const NAMES: [&str; 39] = [
+    // What net tells of a device it reads over its own interface
+    // (drawers/told.rs).
+    "eero:device:thermostat",
+    "eero:device:temperature",
+    "eero:device:humidity",
+    "eero:device:running",
+    "eero:device:set",
+    "eero:device:read",
+    "eero:device:television",
+    "eero:device:power",
     "eero:device:signal",
     "eero:device:snr",
     "eero:device:score",
@@ -70,15 +81,21 @@ pub fn key(mac: &str) -> String {
 }
 
 /// Every device's drawer, as a record beside the rows.
-pub fn records(model: &HomeNetwork, words: &Words, numbers: &Numbers) -> Vec<Value> {
+pub fn records(
+    model: &HomeNetwork,
+    net: &net::Said,
+    words: &Words,
+    numbers: &Numbers,
+) -> Vec<Value> {
     model
         .devices
         .iter()
         .map(|device| {
+            let told = told::facts(net.of(&device.mac), words, numbers);
             json!({
                 "key": key(&device.mac),
                 "kind": DRAWER,
-                "drawer": drawer(model, device, words, numbers),
+                "drawer": drawer(model, device, told, words, numbers),
             })
         })
         .collect()
@@ -86,7 +103,14 @@ pub fn records(model: &HomeNetwork, words: &Words, numbers: &Numbers) -> Vec<Val
 
 /// A device's drawer, titled as its row is called. Its eyebrow is the node
 /// it's on and how, "on Den · Wi-Fi", a node's name kept as it's written.
-fn drawer(model: &HomeNetwork, device: &Device, words: &Words, numbers: &Numbers) -> Value {
+/// What net tells of it comes first, as its row says it first.
+fn drawer(
+    model: &HomeNetwork,
+    device: &Device,
+    told: Vec<Value>,
+    words: &Words,
+    numbers: &Numbers,
+) -> Value {
     let say = |word| words.say("eero:device", word);
     let title = called::device(device, say("made"));
     let on = device
@@ -95,7 +119,8 @@ fn drawer(model: &HomeNetwork, device: &Device, words: &Words, numbers: &Numbers
         .and_then(|id| model.nodes.iter().find(|node| node.id == id));
     let how = say(if device.ethernet { "ethernet" } else { "wifi" });
     let at = on.map(|node| fill(say("onNode"), &[("name", node_name(node))]));
-    let mut facts: Vec<Value> = link(device, words, numbers);
+    let mut facts = told;
+    facts.extend(link(device, words, numbers));
     facts.extend(what(model, device, words));
     facts.extend(resent(device, words, numbers));
     facts.extend(where_on(model, device, &title, words));

@@ -38,6 +38,36 @@ fn a_cut_s_row_holds_the_one_thing_it_is_a_row_of() {
     );
 }
 
+// Only a name is held: a line that says nothing, an empty name, or what
+// isn't text under one of the three words holds none.
+#[test]
+fn a_served_row_holds_no_thing_that_isn_t_a_name() {
+    let listed: Vec<Value> = [
+        json!(null),
+        json!(true),
+        json!(["a"]),
+        json!({"id": "a"}),
+        json!(""),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(at, said)| {
+        json!({
+            "key": format!("today/session/{at}"), "name": "a", "side": "$4", "copy": "",
+            "role": "text", "session": said, "machine": said, "repository": said,
+        })
+    })
+    .collect();
+    let listed: Vec<&Value> = listed.iter().collect();
+    let made = rows(PLACE, &listed, &Value::Null, &words());
+    let held: Vec<&Value> = made.iter().map(|row| &row["held"]).collect();
+    assert_eq!(
+        held,
+        [&json!({}); 5],
+        "a served row held nothing, an empty name, or what isn't text as what it's a row of"
+    );
+}
+
 // A line listed in two places of one list keeps both rows, the one
 // behind another keyed by its path.
 #[test]

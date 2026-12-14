@@ -30,6 +30,14 @@ each is while the outline is the devices a find matched. No figure is
 said as now unless it was read now: not while eero is silent, net is
 stopped or the sites' server is gone.
 
+A thermostat or a TV net asks itself carries its own block in net's
+record, and the page draws what it's doing as one mark against its band,
+which stays so a reader hears it as for any device; a thermostat's
+temperature is its figure, and its own facts come first when opened.
+One that stopped answering is said in the page's quiet words, never
+gold, since a device gone quiet asks nothing of the network.
+The page only reads them; acting on them is the launcher's and `net`'s.
+
 The house is what eero tells, so until it has told a Wi-Fi point the
 house isn't known. net can tell a round without it: every kind empty as
 it starts again, and the modem and the switch alone in a round where
@@ -51,12 +59,12 @@ and gives up nothing.
 | `model.ts`    | net's records read back as the network they describe            |
 | `storeys.ts`  | the house: a storey a Wi-Fi point, what it carries, the joins   |
 | `worth.ts`    | what is worth a look, and the row each thing is said on         |
-| `outline.ts`  | each row's few words and one figure, its name, what a find hits |
+| `outline.ts`  | each row's few words and one figure, or what a device is doing  |
 | `trace.ts`    | a device's way out as stops, and how each reaches the next      |
 | `line.ts`     | the line in: the channels as bars, and the modem's page         |
 | `facts.ts`    | the pairs of a label and a value, and the ways out, under a row |
 | `draw.ts`     | the outline drawn, each row opened in place under itself        |
-| `marks.ts`    | the marks: a storey's windows, a signal, a meter, a strip       |
+| `marks.ts`    | the marks: windows, a signal, a meter, a strip, what is doing   |
 | `where.ts`    | how an address names a device, what landing opens or says       |
 | `standing.ts` | the foot's line, a silent source's words, the empty place's     |
 | `hearing.ts`  | what net's watches couldn't read, for the foot                  |

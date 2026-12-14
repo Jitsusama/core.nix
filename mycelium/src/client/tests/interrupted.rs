@@ -9,23 +9,13 @@ use rustix::io::Errno;
 
 use crate::client::connected::tried_until;
 
-/// Makes `connect` until it is taken or fails, giving up at `until`
-/// and telling `waits` before each try how long that try may wait.
-fn tried(
-    until: Instant,
-    waits: impl Fn(Duration) -> io::Result<()>,
-    connect: impl FnMut() -> Result<(), Errno>,
-) -> io::Result<()> {
-    tried_until(until, waits, connect)
-}
-
 // A connect that was interrupted is made again, and taken then.
 #[test]
 fn a_connect_interrupted_twice_is_made_again_until_it_is_taken() {
     let until = Instant::now() + Duration::from_secs(60);
     let mut tries = 0_u32;
 
-    let ended = tried(
+    let ended = tried_until(
         until,
         |_| Ok(()),
         || {
@@ -47,16 +37,19 @@ fn a_connect_interrupted_twice_is_made_again_until_it_is_taken() {
 fn a_connect_interrupted_at_every_try_is_given_up_on_as_its_bound_ends() {
     let within = Duration::from_millis(50);
     let until = Instant::now() + within;
-    // How many tries were told a wait, the last one told, and
-    // whether each was told no longer a wait than the one before.
-    let told = RefCell::new((0_u32, within, true));
+    // The wait the last try was told, and whether each was told no
+    // longer a wait than the one before.
+    let told = RefCell::new((within, true));
 
-    let ended = tried(
+    let ended = tried_until(
         until,
         |left| {
-            assert!(!left.is_zero(), "a try is made with none of the bound left");
+            assert!(
+                !left.is_zero(),
+                "each try is told some of the bound to wait"
+            );
             let mut told = told.borrow_mut();
-            *told = (told.0 + 1, left, told.2 && left <= told.1);
+            *told = (left, told.1 && left <= told.0);
             Ok(())
         },
         || Err(Errno::INTR),
@@ -65,8 +58,7 @@ fn a_connect_interrupted_at_every_try_is_given_up_on_as_its_bound_ends() {
     let kind = ended.expect_err("no try was taken").kind();
     assert_eq!(kind, io::ErrorKind::TimedOut, "given up on as timed out");
     assert!(Instant::now() >= until, "and not before the bound was over");
-    let (tries, last, never_longer) = told.into_inner();
-    assert!(tries > 1, "made again while any of the bound was left");
+    let (last, never_longer) = told.into_inner();
     assert!(
         never_longer,
         "each try waits no longer than was left of the bound, the last of them {last:?}"

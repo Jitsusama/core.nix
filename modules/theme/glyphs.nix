@@ -1180,6 +1180,47 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.walkingD;
   };
+  # The margin's cat at a run, a gallop in four drawings (Joel, 2026-12-14:
+  # "dashing around", "chasing after whichever window is active"): gathered,
+  # its back arched and its feet bunched under it (A); launched, its hind
+  # feet pushing off and its forelegs lifted (B); in flight, stretched out
+  # fore and aft (C); and landed, its forefeet planted and its hind legs
+  # still up behind (D). Its body rises and falls across the four, as a
+  # gallop's does and a walk's must not, so they're its own poses rather
+  # than strides of the walk, each covering a bound of ground.
+  runningA = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.runningA;
+  };
+  runningB = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.runningB;
+  };
+  runningC = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.runningC;
+  };
+  runningD = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.runningD;
+  };
+  # Standing in profile as walking's B, its face turned out to him: the
+  # sitting cat's head on the standing body, for when it has something to
+  # show him rather than somewhere to go.
+  lookingOut = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.lookingOut;
+  };
   # The margin's cat rising into the air across a gap, or onto a window's
   # side: the first of a leap's three drawings, stretched out long, its forelegs reaching ahead and its hind legs
   # thrown back, its tail streaming up behind, so a leap never reads as
@@ -1289,6 +1330,43 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.grooming;
   };
+  # More of the sitting cat's own doings (Joel, 2026-12-14: "licking
+  # herself, scratching"), its body and tail still sitting's: licking, the
+  # paw a little lower and its tongue out on it, which grooming's raised
+  # paw alternates with; washing, the paw drawn up over its cheek and eye;
+  # scratching, a hind leg brought up behind its ear, high (A) and a stroke
+  # lower (B), its head tipped into it and its eyes shut in pleasure; and
+  # yawning, its eyes shut and its mouth wide.
+  licking = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.licking;
+  };
+  washing = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.washing;
+  };
+  scratchingA = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.scratchingA;
+  };
+  scratchingB = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.scratchingB;
+  };
+  yawning = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.yawning;
+  };
   # The margin cat's ball of yarn, a thing of its own rather than the cat:
   # a ball nine pixels high on the ground line, its windings shaded across
   # it, and its loose end leaving its side to lie flat along the ground
@@ -1317,6 +1395,30 @@ in
     console = "o";
     means = "the margin cat's ball of yarn";
     pixels = animals.yarnRollingB;
+  };
+  # The margin cat's string (Joel, 2026-12-14: "chasing string"), a thing
+  # of its own as its yarn is: a thread lying in waves along the ground
+  # line with a tassel at its end, the end that leads as it's drawn away,
+  # to the left as the cat's profiles face. Wriggling, its waves fall one
+  # way and then the other, a drawing for each stretch of ground it
+  # covers. The icon font has no string, so its glyph is the sine wave.
+  string = {
+    glyph = "∿";
+    console = "~";
+    means = "the margin cat's string";
+    pixels = animals.string;
+  };
+  stringWigglingA = {
+    glyph = "∿";
+    console = "~";
+    means = "the margin cat's string";
+    pixels = animals.stringWigglingA;
+  };
+  stringWigglingB = {
+    glyph = "∿";
+    console = "~";
+    means = "the margin cat's string";
+    pixels = animals.stringWigglingB;
   };
   # The margin's puppy, a second animal beside the cat, drawn as it visits
   # the cat (modules/margin-cat/MarginCatPuppy.js); its own answers to the
@@ -1368,6 +1470,21 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyWalkingD;
+  };
+  # The puppy bringing him something: standing as its walk's B, a letter
+  # held in its mouth, light against its coat; and up on its hind legs,
+  # its forepaws out on the edge before it, asking to be looked at.
+  puppyCarrying = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyCarrying;
+  };
+  puppyPawsUp = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPawsUp;
   };
   # The padlock, as locked's is, beside anything typed that stays hidden.
   secret = {
@@ -1473,6 +1590,16 @@ in
       "L7.95 6.65 L7.75 6.4 L7.7 6.1 L7.75 5.8 L7.95 5.55 L8.2 5.35 L8.5 5.3 L8.8 5.35 L9.05"
       "5.55Z"
     ];
+  };
+  thermostat = {
+    glyph = nerd "f0393";
+    console = "t";
+    means = "a thermostat, which heats and cools a home to what it's set to";
+  };
+  television = {
+    glyph = nerd "f0502";
+    console = "v";
+    means = "a television";
   };
   phone = {
     glyph = nerd "f011c";

@@ -1052,9 +1052,9 @@ leans into it, eyes shut, toward the pointer's side, until 600 ms after it
 goes, and a click on it does nothing. It's gone wherever the gap can't
 hold it (fullscreen, the overview) and while a call shares the screen; a
 screenshot shows it, as it shows the marks. At rest it draws no frame.
-Once the keys rest two seconds on another column it walks there, never
-for keys passing through, so h and l tapped along the columns leave it
-sitting. A walk is animated, moved a
+Once the keys rest a third of a second on another column it goes there,
+never for keys passing through, so h and l tapped along the columns leave
+it sitting. A walk is animated, moved a
 whole cell of its own art each frame the screen draws, with character
 (Joel, 2026-11-12: "we need proper smooth animations with character to
 them"): it stands and turns its head the way it's going, stops a moment
@@ -1065,18 +1065,35 @@ a moment as it stops. The walk's own curve eases in as well as out, the
 one exception to the theme's ease-out, since a cat gathers speed from a
 standstill; its crouch and its steps back are on the theme's curve, and
 all of it stretches with `motion.slowdown`. A walk takes about two
-seconds, an amble beside it and a hurry across the screen. Its column
+seconds, an amble beside it and a hurry across the screen. After the
+keys, a level way of five of its lengths or more is run rather than
+walked (Joel, 2026-12-14: "definitely chasing after whichever window is
+active when switching"): a gallop of four drawings turning by the clock,
+25 of its lengths a second, so a window half a screen away is three
+seconds off where it was twelve. A run never eases: it's at its pace from
+its first frame and stops dead in a crouch, so it never slides in a held
+drawing and its paws turn for as long as it moves. A scene's own strolls
+still amble. Its column
 moving under it carries it at once, and a seat moved on the way has it
-walk on there without stopping. Between, it plays a little, gently and at
+go on there without stopping. Between, it plays, gently and at
 random, more the less Joel is engaged (Joel, 2026-11-12: "play a bit more
 and not wait too long. it's play should be a bit random, gentle, but
-playful"): while he types, a single small move about once a minute; once
-he pauses, a play in place every 5 to 12 s, a tail flick, batting at
-nothing, a stretch, looking about or grooming; once he's left the keys a
-minute, every 3 to 8 s, one in four a move: a hop, a short wander and
+playful"; 2026-12-14: "i want her to also be more active"): while he
+types, about twice a minute, a single small move two times in three,
+else a quiet play where it sits, a lick of its paw, a wash of its face,
+a scratch behind its ear or a yawn, never two of those running; once
+he pauses, a play in place every 3 to 8 s, those four or a tail flick,
+batting at nothing, a stretch or looking about; once he's left the keys
+a minute, every 2 to 5 s, half of them a move: a hop, two or three hops
+along its window's top, a dash to the far end of it and back past where
+it sat, a string that slides out, slips away each time it's pounced on
+and is whisked off, a wander of up to 96 cells and
 back, a pounce at nothing, or its ball of yarn rolling up to it, batted
 off, pounced on and sent away (Joel, 2026-11-12: "bat balls of yarn and
-stuff"). A move leaps and lands as its walks do, in whole cells, each
+stuff"; 2026-12-14: "licking herself, scratching, hopping around,
+chasing string, dashing around"). The dash rests one to three minutes
+before it comes again and the string three to six, so the fastest things
+it does stay rare at the edge of his eye. A move leaps and lands as its walks do, in whole cells, each
 drawing held two frames at 60 Hz, and keeps to its window's column and
 off the marks; a pounce or the yarn thinks a moment first and walks back
 after. It bats with the paw on the side it faces, and lands with its
@@ -3496,6 +3513,26 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **The margin's cat runs after the keys, and plays more and further**
+  (2026-12-14, at Joel's word: "i want her to also be more active.
+  generally at list licking herself, scratching, hopping around, chasing
+  string, dashing around or what not. i want her generally on my focused
+  window, and definitely chasing after whichever window is active when
+  switching, but also not so confined and static"). It waited two seconds
+  on a window before following and then walked at 80 cells a second at
+  the most, twelve seconds for half his screen, which read as staying
+  behind. Now it waits a third of a second, still long enough that keys
+  tapped along the columns leave it sitting, and runs any level way of
+  five of its lengths or more. The run breaks the earlier rule that
+  nothing of the cat's goes fast at the edge of his eye; his word asks
+  for it, so the rule now holds only for what it does unasked: the dash
+  and the string rest minutes between, and while he types it still only
+  glances or grooms where it sits. It keeps to its own window's top: a
+  play that crossed to a neighbour would have the shut shell hearing
+  every window's resizing, so "not so confined" is met by the length of
+  its own top, a dash of twenty lengths and a wander of 96 cells where
+  it had 40.
 
 - **The margin's animals are pixel art 24 pixels square, in shades of the
   voice** (2026-12-14, at Joel's word: "i want to have my kitty cat in

@@ -19,6 +19,14 @@
 //! crates that couldn't be fetched, a compiler the machine killed, a
 //! stop at the bound, is a check that couldn't run, which is said
 //! with its why and stays the writer's.
+//!
+//! A check that passed isn't run again on a tree that would compile
+//! the same: one whose crate's folder, flake and lock are those of a
+//! tree it passed on, kept a line each in `fourth/passed`. Main moves
+//! every minute or two in files the crate never reads, each move a
+//! new tree, and a head asked again was checked again for nothing.
+//! What that leans on: nothing outside those three reaches the
+//! crate's shell or its build.
 
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -34,6 +42,12 @@ pub const ASKED: &str = "`cargo check --all-targets --locked`";
 
 /// The folder of the net's state the check keeps its own in.
 const FOLDER: &str = "fourth";
+
+/// The file, in that folder, of the trees the check passed on.
+const PASSED: &str = "passed";
+
+/// How many of them are kept, the newest.
+const KEPT: usize = 200;
 
 /// The seconds the shell, the fetch and the check have between them.
 pub const WITHIN: u64 = 900;
@@ -102,6 +116,9 @@ pub struct Merge<'a> {
 pub enum Checked {
     /// It ended 0, in this many seconds.
     Passed(u64),
+    /// It ended 0 before on this tree, whose crate's folder, flake
+    /// and lock the merge's are, and wasn't run again.
+    Kept(String),
     /// A target didn't compile.
     Failed {
         /// The seconds it took.
@@ -119,12 +136,81 @@ pub type Runs<'a> = &'a dyn Fn(&Merge) -> Checked;
 /// The check of `merge`, run in the net's state by nix and cargo.
 pub fn ran(merge: &Merge) -> Checked {
     let root = State::from_env().root.join(FOLDER);
-    eprintln!(
-        "merge-net: running {ASKED} on the tree {} in {}, within {WITHIN} seconds",
-        crate::state::short(merge.tree),
-        root.display()
-    );
-    over(&root, merge, &shell).unwrap_or_else(Checked::Unrun)
+    once(&root, merge, &|merge| {
+        eprintln!(
+            "merge-net: running {ASKED} on the tree {} in {}, within {WITHIN} seconds",
+            crate::state::short(merge.tree),
+            root.display()
+        );
+        over(&root, merge, &shell).unwrap_or_else(Checked::Unrun)
+    })
+}
+
+/// What tells a tree that compiles as `merge`'s does: the ids git
+/// gives its crate's folder, its flake and its lock, or nothing where
+/// git names one of them no id.
+fn alike(merge: &Merge) -> Option<String> {
+    let within = |path: &str| format!("{}:{path}", merge.tree);
+    let asked = [
+        within(JUDGED.trim_end_matches('/')),
+        within("flake.nix"),
+        within("flake.lock"),
+    ];
+    let ids = crate::git_at(merge.repo, &["rev-parse", &asked[0], &asked[1], &asked[2]]);
+    ids.ok()
+        .map(|ids| ids.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+/// The check of `merge` as `runs` ends it, but for a tree alike one
+/// it passed on by the file under `root`, which isn't run again; a
+/// pass is kept there.
+pub(super) fn once(root: &Path, merge: &Merge, runs: &dyn Fn(&Merge) -> Checked) -> Checked {
+    let file = root.join(PASSED);
+    let alike = alike(merge);
+    // A file that isn't there yet holds no pass, and one that can't
+    // be read is said and holds none: the check is then run, which is
+    // all a pass kept saves.
+    let kept = fs::read_to_string(&file).unwrap_or_else(|error| {
+        if error.kind() != io::ErrorKind::NotFound {
+            eprintln!(
+                "merge-net: {} couldn't be read, so the check is run: {error}",
+                file.display()
+            );
+        }
+        String::new()
+    });
+    // A line that names no tree as git names one is a damaged one,
+    // and is passed over for the next.
+    let names = |on: &&str| on.len() >= 40 && on.bytes().all(|b| b.is_ascii_hexdigit());
+    let on = alike.as_deref().and_then(|alike| {
+        let trees = kept
+            .lines()
+            .filter_map(|line| line.strip_prefix(alike)?.strip_prefix(' '));
+        trees.filter(names).map(str::to_owned).next()
+    });
+    if let Some(on) = on {
+        return Checked::Kept(on);
+    }
+    let checked = runs(merge);
+    if let (Checked::Passed(_), Some(alike)) = (&checked, alike) {
+        let mut lines: Vec<String> = kept.lines().map(str::to_owned).collect();
+        lines.push(format!("{alike} {}", merge.tree));
+        let newest = &lines[lines.len().saturating_sub(KEPT)..];
+        let all = newest.join("\n") + "\n";
+        // Written beside and moved over, so no ask reads half of it.
+        let beside = file.with_extension("new");
+        let wrote = fs::create_dir_all(root)
+            .and_then(|()| fs::write(&beside, all))
+            .and_then(|()| fs::rename(&beside, &file));
+        if let Err(error) = wrote {
+            eprintln!(
+                "merge-net: the pass wasn't kept in {}, so a tree alike this one is \
+                 checked again: {error}",
+                file.display()
+            );
+        }
+    }
+    checked
 }
 
 /// The command that runs [`SCRIPT`] in the shell of the flake `at`,

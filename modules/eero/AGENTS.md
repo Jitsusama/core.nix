@@ -89,6 +89,17 @@ its start. While anyone watches it ahead, as the Home Network and
 a view under `--watch` do while shown, the network is read at the fast pace, and
 an ask `read` asks for it now, at most once every 5 seconds.
 
+The Home Network's rows and drawers it serves beside the model
+([`src/served.rs`][served]) read net's record too, written again each
+time it changes: its worst concern for the map's row, and the devices
+net reads over their own interface ([`src/net/mod.rs`][net]). Such a device
+is called by net's name everywhere the launcher says it, so it reads as
+`net` and the network page say it, and a thermostat's or TV's row and
+drawer lead with what net read of it ([`src/net/told.rs`][told]): its
+temperature and what it's doing, or its power, with how it's heard
+after. One net can't reach says it isn't answering, and when it last
+read, so old figures never pass for now.
+
 After each read the daemon records what moves in
 `$XDG_STATE_HOME/eero/history.sqlite`, beside the sealed session, and
 draws it into each model it writes ([`src/history/`][history]): each
@@ -368,6 +379,9 @@ a view and then a collection's names, and no further.
 [read]: src/read/mod.rs
 [schedule]: src/schedule.rs
 [listeners]: src/listeners.rs
+[served]: src/served.rs
+[net]: src/net/mod.rs
+[told]: src/net/told.rs
 [watch]: src/watch.rs
 [completing]: src/completing.rs
 

@@ -638,7 +638,13 @@ moves, until the client hangs up or sends anything more. A node too old
 to know the request refuses it, and the link says no health.
 
 A session's `state` is `busy`, `idle`, `ended`, or `unreachable` while no
-link reaches its machine. Its `address` is the first its presence lists.
+link reaches its machine. One out of reach says since when under its
+`presence`, as `unreachableSince`, in milliseconds since the epoch:
+the mark The Store tells of, laid in the copy this machine keeps
+of that presence as its link dropped or as the node next started
+or stopped. No key of the record's own says it, so it is said only
+of a session elsewhere, and it may read up to a day ahead of this
+machine's clock. Its `address` is the first its presence lists.
 Another machine's session whose presence lists none, as a worker's kept
 without each name another session holds may, is listed going by its
 `id`, so it is seen where it is kept. An id as the mesh writes one,
@@ -2860,15 +2866,18 @@ program where that reading found it to lead whatever its disk holds
 since. Where it gave nothing yet they are refused, the why
 `its file has given no answer, and no reading of it is kept`, since
 nothing says the file is sealed, though the log's line of that silence
-still says the file is read as declaring nothing. Each walk ends at an
-entry others than its owner may write; past one that only some
-accounts would trust it goes on, looking at what the path names and
-reading no file. So a node's start, and its measuring of its machine
-each minute and at each reading of its realm's machines, which asks of
-each fence the machine was last read to declare whether its launcher
-would be taken, wait 5 seconds at most on a file whose mount has gone
-silent. Not read so, and so still waited on by the thread that asks
-for as long as the file is silent, is a take's judging of this
+still says the file is read as declaring nothing. A sprout asked at the
+node's own socket takes a file that gave nothing yet as not known too,
+and never as declaring nothing: an agent's is refused and the person's
+is said in the log, as told where a `"Sprout"` is judged. Each walk
+ends at an entry others than its owner may write; past one that only
+some accounts would trust it goes on, looking at what the path names
+and reading no file. So a node's start, and its measuring of its
+machine each minute and at each reading of its realm's machines, which
+asks of each fence the machine was last read to declare whether its
+launcher would be taken, wait 5 seconds at most on a file whose mount
+has gone silent. Not read so, and so still waited on by the thread that
+asks for as long as the file is silent, is a take's judging of this
 machine; and a node's start walks the seal of the kit it was given,
 which is another file, on the thread that starts it.
 An end of a link another
@@ -6352,10 +6361,11 @@ the proof of its session ended; one refused as it is judged, before
 any start is asked, is said by one line and no id,
 `a sprout is refused at the node's socket: WHY`. WHY is the
 refusal's own words for the taints it names and for one that failed,
-as an agent's whose folders can't be read. For any other it is a
-clause that stands for the refusal, and no letter of what its asker
-named: `the quest it names isn't a quest's id` for a quest that is no
-id, and else the clause of the refusal's code,
+as an agent's whose folders can't be read or whose machine's declared
+file has given no answer. For any other it is a clause that stands for
+the refusal, and no letter of what its asker named: `the quest it
+names isn't a quest's id` for a quest that is no id, and else the
+clause of the refusal's code,
 `the cell it says its work comes from isn't a cell`,
 `it says no work`, `the folder it names is a home folder`,
 `the folder it names isn't one here`,
@@ -6370,10 +6380,17 @@ refused or one whose answer was lost. As the proof of its session
 ends it says the first line's words, a colon, and
 `a session of it is present` or why none is, in the words its asker
 is answered. Of a session present the line names none and no address
-one is present as; a refusal's words are said as they are. A sprout
-asked at a worker's socket is said by none of them. One a worker
-socket refuses before it reads who asks, for its words, the cell its
-work comes from, the quest it names or its taints, is said by
+one is present as; a refusal's words are said as they are. The
+person's sprout judged while what the node's machine declares wasn't
+known says one line more once it has started, after any of what was
+left out:
+`sprout ID on MACHINE, held as HELD: what HERE declares wasn't known
+as this was judged, the reading of its file having given no answer,
+so no rule it declares moved this work`, HERE the node's own machine;
+one whose start began nowhere says none of it. A sprout asked at a
+worker's socket is said by none of them. One a worker socket refuses
+before it reads who asks, for its words, the cell its work comes from,
+the quest it names or its taints, is said by
 `a sprout is refused at a worker socket: WHY`: WHY is the refusal's
 own words, or, where those say a typed word back,
 `the cell it says its work comes from isn't a cell` or the quest's
@@ -6539,6 +6556,18 @@ that offered the places on `needs_folder` is answered it only for a
 folder named home. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it
 sees it, and <why it can't be read>; the person can start it`.
+An agent's sprout asked while what the node's machine declares isn't
+known, its file having given no answer and no reading of it kept, is
+such an error too, said before anything of it is judged:
+`what MACHINE declares isn't known, the reading of its file having
+given no answer, so a rule it declares for where a sprout's work
+begins can't be applied. Sprout again in a moment; if it goes on,
+MACHINE's node's log names the file that gave none.`, MACHINE the
+node's own. A rule the machine declares says where a sprout's work
+begins, and judged as on a machine that declares nothing the work
+would begin unmoved with nobody told. The person's sprout begins all
+the same, judged as on a machine that declares nothing, and the
+node's log says so by its id once it has started.
 `mycelium sprout` judges the sprout on its own disk first, so it
 refuses what the node would without asking it, printing the same
 `"Refused"` with `-o json`.
@@ -6746,20 +6775,19 @@ machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
 of the person's lasting machines; what a worker's end tells a
-held machine of its own sessions and sends it of their lines,
-unless that machine made the worker: no more of them than it tells
-a worker, each as a worker beside it reads one, and no line a
-worker can't use or whose sayer it is left untold of, until an
-answer judges the machine or it declares what no reach holds,
-which is then told and sent the rest
-where it is judged one of the person's own and no more where it is
-judged a worker, a session it was told before the hold ending
-there for no hold and a line kept from it held by no hour within
-the count the link's page gives, and which saves what is said and
-guards nothing, a machine that says no reach being told whole; and
-in placement its refusal of work that names no worker and the pin
-of work asked on it. Not held by it is what an end keeps of a
-machine that is itself held: each
+held machine of its own sessions, unless that machine made the
+worker: no more of them than it tells a worker, each as a worker
+beside it reads one, until an answer judges the machine, which is
+then told the rest, a session it was told before the hold ending
+there for no hold, and which saves what is said and guards
+nothing, a machine that says no reach being told whole; and in
+placement its refusal of work that names no worker and the pin of
+work asked on it. Not held by
+it is what a worker's end sends a held machine of its sessions'
+lines: each goes to it as it went before a reach held any
+machine, since a line kept from it would have to outlast its
+hour, its link and that end to cost it nothing once the hold
+lifts. Nor is what an end keeps of a machine that is itself held: each
 session that machine says is kept as told until an answer judges
 it, since nothing asks it again for one left out. Nor is what an
 end whose own machine is held tells and keeps: it tells every

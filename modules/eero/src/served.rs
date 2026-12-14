@@ -2,8 +2,8 @@
 //! (ready-rows' wire): made once in each vocabulary a listener asks for,
 //! the launcher's words.json and its number settings, both read only from
 //! the Nix store, and made again with each read of the network, and when
-//! net's record says a different worst, so a watch is told only the rows
-//! that changed.
+//! net's record says a different worst or tells of its devices anew, so a
+//! watch is told only the rows that changed.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::drawers;
 use crate::model::HomeNetwork;
+use crate::net;
 use crate::place;
 use crate::rows::{self, Words};
 
@@ -30,14 +31,14 @@ pub type Made = BTreeMap<String, Value>;
 /// Where a vocabulary's words and number settings are read from.
 pub type Said = (PathBuf, Option<PathBuf>);
 
-/// The rows made in one vocabulary, and the worst of net's they were
-/// made with, so each is known to be behind net on its own.
+/// The rows made in one vocabulary, and what of net's they were made
+/// with, so each is known to be behind net on its own.
 struct Vocabulary {
     words: Words,
     numbers: Numbers,
     kept: Kept,
     made: Made,
-    made_with: Option<String>,
+    made_with: Net,
 }
 
 impl Vocabulary {
@@ -45,12 +46,17 @@ impl Vocabulary {
     /// order where it can, and the place's own drawer beside them; none
     /// while there's no network yet. The map is offered where there's a
     /// `map` page to open.
-    fn make(&mut self, network: Option<&HomeNetwork>, map: Option<&rows::Map>) {
+    fn make(&mut self, network: Option<&HomeNetwork>, map: Option<&rows::Map>, net: &Net) {
         let (rows, beside) = network.map_or_else(Default::default, |network| {
             (
-                rows::rows(network, &self.words, &self.numbers, map),
+                rows::rows(network, &self.words, &self.numbers, map, &net.devices),
                 std::iter::once(place::record(network, &self.words, &self.numbers))
-                    .chain(drawers::records(network, &self.words, &self.numbers))
+                    .chain(drawers::records(
+                        network,
+                        &net.devices,
+                        &self.words,
+                        &self.numbers,
+                    ))
                     .collect(),
             )
         });
@@ -60,7 +66,7 @@ impl Vocabulary {
             .all()
             .filter_map(|record| Some((record["key"].as_str()?.to_owned(), record.clone())))
             .collect();
-        self.made_with = map.and_then(|map| map.worst).map(str::to_owned);
+        self.made_with = net.clone();
     }
 }
 
@@ -72,11 +78,20 @@ pub struct Mapped {
     pub record: PathBuf,
 }
 
-/// What net's record said worst, as of when it was written; none written
-/// while there's no record.
+/// What net's record said, as of when it was written; none written while
+/// there's no record.
 struct Heard {
     written: Option<SystemTime>,
+    net: Net,
+}
+
+/// What the rows draw of net's record: the worst it finds, which the map
+/// says, and what it tells of the devices it reads over their own
+/// interfaces. Nothing while net doesn't run or there's no map.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Net {
     worst: Option<String>,
+    devices: net::Said,
 }
 
 /// Every vocabulary asked for, where they may be read from, the map of
@@ -136,10 +151,10 @@ impl Vocabularies {
             numbers,
             kept: Kept::default(),
             made: Made::new(),
-            made_with: None,
+            made_with: Net::default(),
         };
         self.hear();
-        vocabulary.make(network, self.map_now().as_ref());
+        vocabulary.make(network, self.map_now().as_ref(), self.net());
         self.held.insert(said.clone(), vocabulary);
         Ok(said)
     }
@@ -156,13 +171,20 @@ impl Vocabularies {
         // Heard once for every vocabulary, so each says the same.
         let map = self.map.as_ref().map(|map| rows::Map {
             page: &map.page,
-            worst: self.heard.as_ref().and_then(|heard| heard.worst.as_deref()),
+            worst: self
+                .heard
+                .as_ref()
+                .and_then(|heard| heard.net.worst.as_deref()),
         });
+        let net = self
+            .heard
+            .as_ref()
+            .map_or(&NOTHING_HEARD, |heard| &heard.net);
         self.held
             .iter_mut()
             .map(|(said, vocabulary)| {
                 let before = std::mem::take(&mut vocabulary.made);
-                vocabulary.make(Some(network), map.as_ref());
+                vocabulary.make(Some(network), map.as_ref(), net);
                 (said.clone(), before)
             })
             .collect()
@@ -187,20 +209,28 @@ impl Vocabularies {
 }
 
 impl Vocabularies {
-    /// Whether net's record says a different worst than any vocabulary's
-    /// rows were last made with, as `make` would read it now. net writes
+    /// Whether net's record says a different worst, or tells of its
+    /// devices otherwise, than any vocabulary's rows were last made with,
+    /// as `make` would read it now. net writes
     /// its record each minute, and it's read again only once it's written
     /// anew, a look at its time costing far less than reading it whole.
     /// It's held against what each vocabulary was made with rather than
     /// what was last heard, since a vocabulary asked for between looks
     /// hears too, and may hear a worst net has since dropped. With no map
-    /// nothing is heard and every vocabulary was made with none.
+    /// nothing is heard and every vocabulary was made with nothing.
     pub fn net_moved(&mut self) -> bool {
         self.hear();
-        let now = self.heard.as_ref().and_then(|heard| heard.worst.as_deref());
+        let now = self.net();
         self.held
             .values()
-            .any(|vocabulary| vocabulary.made_with.as_deref() != now)
+            .any(|vocabulary| &vocabulary.made_with != now)
+    }
+
+    /// What net was last heard to say, or nothing.
+    fn net(&self) -> &Net {
+        self.heard
+            .as_ref()
+            .map_or(&NOTHING_HEARD, |heard| &heard.net)
     }
 
     /// Hears net's record again, if it's been written since it was last
@@ -220,7 +250,7 @@ impl Vocabularies {
         }
         self.heard = Some(Heard {
             written,
-            worst: worst(&map.record),
+            net: heard(&map.record),
         });
     }
 
@@ -228,19 +258,38 @@ impl Vocabularies {
     fn map_now(&self) -> Option<rows::Map<'_>> {
         self.map.as_ref().map(|map| rows::Map {
             page: &map.page,
-            worst: self.heard.as_ref().and_then(|heard| heard.worst.as_deref()),
+            worst: self.net().worst.as_deref(),
         })
     }
 }
 
-/// The worst of what net finds worth a look in its record at `record`,
-/// in net's words: the first of its concerns, which net lists worst
-/// first, but the internet's ceilings, which are the line's speed rather
-/// than a fault (net's own view says them apart). None while there's
-/// none, or no record to read, since net may not run here.
-fn worst(record: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(record).ok()?;
-    let record: Value = serde_json::from_str(&text).ok()?;
+/// What's drawn while net is heard saying nothing.
+static NOTHING_HEARD: Net = Net {
+    worst: None,
+    devices: net::Said::NOTHING,
+};
+
+/// What net's record at `record` says, read once for both the worst and
+/// the devices; nothing while there's no record to read, since net may
+/// not run here.
+fn heard(record: &Path) -> Net {
+    let Some(record) = std::fs::read_to_string(record)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+        return Net::default();
+    };
+    Net {
+        worst: worst(&record),
+        devices: net::Said::read(&record),
+    }
+}
+
+/// The worst of what net finds worth a look in its record, in net's
+/// words: the first of its concerns, which net lists worst first, but
+/// the internet's ceilings, which are the line's speed rather than a
+/// fault (net's own view says them apart). None while there's none.
+fn worst(record: &Value) -> Option<String> {
     record["concerns"]
         .as_array()?
         .iter()
@@ -340,7 +389,7 @@ mod tests {
             ]),
         );
         assert_eq!(
-            worst(&path).as_deref(),
+            heard(&path).worst.as_deref(),
             Some("The modem's downstream channel 16 has lost 878"),
             "a ceiling is the line's speed, not a fault, as net's own view says it apart"
         );
@@ -353,13 +402,13 @@ mod tests {
             &json!([{"kind": "ceiling", "says": "The internet is the narrowest point up"}]),
         );
         assert_eq!(
-            worst(&path),
+            heard(&path).worst,
             None,
             "the line's speed alone is nothing to look at"
         );
         assert_eq!(
-            worst(Path::new("/nonexistent/net/network.json")),
-            None,
+            heard(Path::new("/nonexistent/net/network.json")),
+            Net::default(),
             "with net not running, the map says what it is"
         );
     }

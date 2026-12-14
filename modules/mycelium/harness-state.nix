@@ -25,10 +25,11 @@ in
   # The name and the one folder are mycelium's own to choose
   # (`mycelium/src/place/harness.rs`); the value is each machine's own,
   # and no machine's folder is written here beyond the example's
-  # made-up one. How many records a node reads under a folder told is
-  # bounded by nothing yet (`mycelium/RETRIES.md`), so the account
-  # that writes them can slow or end the node: no machine sets this
-  # while that stands.
+  # made-up one. What this tree's node reads under a folder told is
+  # bounded a run (`mycelium/protocol/the-socket.md`); how many runs
+  # it judges at once is the asking machines' to choose and bounded
+  # by nothing (`mycelium/RETRIES.md`), so runs enough at once hold
+  # the node's threads for reads and can end it.
   options.harnessState = lib.mkOption {
     # A whole path of plain words, as `viasTaints` is: none a unit
     # would rewrite (`%`) or read as more than one word, and none a
@@ -60,10 +61,22 @@ in
       are another account's to write, so by them a run is refused
       and none is spared, and they are no boundary against the
       account that writes them (`mycelium/protocol/the-socket.md`).
-      How many records a node reads under a folder told is bounded
-      by nothing yet, so the account that writes them can slow each
-      such run and, by enough of them, end the node: no machine sets
-      this while `mycelium/RETRIES.md` says so of that reading.
+      What a node built from this tree reads under a folder told
+      is bounded a run; a node built from another source bounds
+      what that source does. The records' folder may list 16384
+      names and hold 8192 records, each read no further than 1 MiB
+      and all of them 16 MiB together, and a record names 64
+      sessions at most. Pi's records are read of the sessions
+      holding one tree, 64 at most and each to 1 MiB, which the
+      16 MiB don't count. Past the names, the records or the
+      16 MiB no record names anything for that run: a run in a
+      tree the node finds under the root is refused, and any other
+      is judged as in no work tree. Nothing bounds how many runs
+      are judged at once, which is the asking machines' to choose,
+      nor the time the reads take: the account that writes the
+      records can slow each such run, and runs enough at once hold
+      the node's threads for reads and can end the node
+      (`mycelium/RETRIES.md`).
       Left unset, a unit names the variable
       nowhere, and a node told nothing by its service manager's own
       environment either reads its own account's state home, which

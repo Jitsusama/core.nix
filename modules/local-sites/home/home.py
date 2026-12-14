@@ -47,10 +47,12 @@ does one that passes over a file of its own the folder won't take, or that would
 a folder the account may not write (laying.py, beside this, says both). It fails by a code of
 its own, RECORD, since what is wrong is what sessions write and nothing of the machine's, which
 is how a switch tells the two apart (at-a-switch.py, beside this). Only a fault the machine is
-shown to have made, met writing under the folder, its disk's or its limits', ends the build as
+shown to have made, met writing under the folder and on its own filesystem, its disk's or its
+limits' and never a refusal, ends the build as
 any other fault of its own does, after one line of the home's naming the file; any other met
 there, reading or writing, is said and passed over, since a session can make it (laying.py).
-A build a signal stops takes its copy away and ends as the signal ends a program.
+A build a signal stops takes its copy away, says so in one line and ends as the signal ends a
+program.
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -80,6 +82,7 @@ from laying import (
     founded,
     lay_all,
     met,
+    opened,
     read,
     restrip,
     served,
@@ -632,11 +635,12 @@ def folder(path: str) -> str:
     return "/".join(part for part in path.split("/") if part not in {"", "."}) + "/"
 
 
-def strips(root: Path, sites: list[Site]) -> int:
+def strips(root: Path, sites: list[Site], folder: int) -> int:
     """Write the strip of each page whose site asks for one, and count those pages.
 
     A page that can't take its strip is said and passed over: the home is
-    written by now, and every page after it still wants its own.
+    written by now, and every page after it still wants its own. The sites'
+    folder, held open, is what each page's own folder is told from.
     """
     pages: dict[str, tuple[Site, str]] = {}
     for site in (site for site in sites if site.strip):
@@ -644,7 +648,7 @@ def strips(root: Path, sites: list[Site]) -> int:
         pages.update({lands(site.path, page): (site, kind) for page, kind in site.pages.items()})
     for page, (site, kind) in pages.items():
         path = inside(root, page)
-        if path and (why := restrip(path, page, strip(site, page, kind))):
+        if path and (why := restrip(path, page, strip(site, page, kind), folder)):
             print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
     return len(pages)
 
@@ -719,10 +723,12 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # the web-design skill's reader names each claim in "taken".
     listed = {"sites": [site.row for site in sites], "taken": taken}
     files["rows.json"] = json.dumps(listed, indent=2) + "\n"
-    passed = lay_all(root, files)
+    # The sites' folder is held open from before the first file is laid to
+    # after the last strip, so every act is on the folder that was there then.
+    with opened(root) as folder:
+        passed = lay_all(root, files, folder)
+        pages = strips(root, sites, folder)
     whole = whole and not passed
-
-    pages = strips(root, sites)
     stay(passed)
     kept = sum(site.kept for site in sites)
     said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {pages} pages"

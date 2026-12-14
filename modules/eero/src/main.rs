@@ -57,6 +57,7 @@ mod history;
 mod listeners;
 mod live;
 mod model;
+mod net;
 mod notices;
 mod place;
 mod probe;

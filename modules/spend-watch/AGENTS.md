@@ -56,13 +56,21 @@ feed speaks.
   estimated, and the two said, for Agents to cut by session, network and
   machine. Spend is kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
-  into, as though that hour were spent evenly, and is said as about. A
+  into, as though that hour were spent evenly, and is said as about. It
+  is no part of today: just after midnight it reaches into yesterday,
+  and can be more than today. A
   row of a period cut by session, machine or repository says the one it
   is a row of, as `session` (its whole id), `machine` (the name the watch
   knows it by) or `repository` (as the watch names one from where a
-  session ran), kept on its line and served in the row's `held`, so
-  Agents opens the thing from its row; a row two sessions share, spend no
-  log here knows, another tool's bill and work in no repository say none.
+  session ran), kept on its line and served in the row's `held`, for the
+  rebuilt Agents to open the thing from its row; on 14 December nothing
+  reads these or `sessionsOver` yet. A session's id begins with its time,
+  so sessions begun in the same minute or so are alike in the first
+  eight characters a row names one by: where two would share a row, each
+  is named by its id's last four too and has its own. A row two sessions
+  still share, spend no log here knows, another tool's bill, work in no
+  repository and work in a directory that's no checkout and no tree,
+  which is named by the directory, say none.
   A bill that doesn't say which session spent it is shared by its budget's
   pieces on its model, by their list prices, since models are priced
   apart; a metered hour keeps what other tools spent on each model as
@@ -184,8 +192,16 @@ feed speaks.
   counts only its budget's spend, and so do its outlook, its warnings and
   the tokens warning. A share of a window is never turned into dollars,
   so the whole across budgets is billed dollars only: metered spend and
-  each plan's price over the days it covers. `src/budgets.rs`
-  attributes, `src/standing.rs` says how each stands.
+  each plan's price over the days it covers. A share's own forecast is
+  its climb: `budgets.json` says beside a plan's window when it runs out
+  (`runsOut`: `at`, `level` as the tokens warning's, and `said`), at the
+  rate what's used rose over the last fifth of the window, an hour at the
+  least, and only where that comes before the window resets. A window
+  read once since it began, one not rising, one last read over two and a
+  half hours ago and one that says no reset say none; one its feed says
+  is refusing ran out when it was read so. `src/budgets.rs` attributes,
+  `src/standing.rs` says how each stands, `src/share_out.rs` when a
+  share runs out.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

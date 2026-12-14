@@ -363,9 +363,16 @@ same on hover and on focus:
   read a group as the drawing it is.
 - **The line under the drawing is room kept**, a line tall at every width,
   so filling it moves nothing. Script copies the resting or focused
-  number's title into it and leaves it there until another is chosen;
-  nothing opens over the drawing, which he turned down as hover cards
-  (2026-11-04).
+  number's title into it and leaves it there until another is chosen.
+  The two drawings he has liked for this, "i do like the selection
+  hovering parts of the first image" (2026-12-11) and "like how they
+  work and show up" (2026-12-12), say it nearer: one small caption just
+  under the part pointed at, above it where there's no room below, its
+  name in the strong ink and a sentence under, taking no pointer and
+  moving nothing. Either is one caption at a time, never over the part
+  it names, and never a card with controls in it, which he turned down
+  as hover cards (2026-11-04). A site picks one and every drawing on it
+  does the same.
 - **A press goes to the part that says more**, by its id. On a phone, where
   nothing hovers, the press is the whole of it, so the part it lands on
   opens with that number and its name.
@@ -379,6 +386,83 @@ same on hover and on focus:
 - **Numbers that are the drawing's own data**, a scale's ticks or counts
   that happen to run 1, 2, 3, say so on the drawing or a group in it:
   `data-numbers="a scale of days"`.
+
+### What Lights Together
+
+A number on a drawing and its line in the words beside it light both
+ways: point at either and both wear the halo. He compares the two, so
+they are one size on screen (`rulings.md`, A Page to Read). A halo sized
+in the drawing's own units grows and shrinks with each drawing's scale,
+which is how one page showed 14 px beside 4. Two custom properties hold
+it, used at both ends:
+
+```css
+:root { --halo: 8px;
+  --halo-tint: color-mix(in oklab, var(--tint) 22%, transparent); }
+/* On the drawing: a ring at the number's own edge whose width is in
+   screen pixels, whatever the drawing's scale. */
+svg a .hit { fill: none; stroke: transparent;
+  stroke-width: calc(var(--halo) * 2); vector-effect: non-scaling-stroke; }
+svg a:is(:hover, .lit) .hit { stroke: var(--halo-tint); }
+/* What a finger lands on is a larger circle, never seen. */
+svg a .reach { fill: transparent; }
+/* On the words: a shadow of the same reach round the line's number. */
+.said:is(.lit, :target) .n { box-shadow: 0 0 0 var(--halo) var(--halo-tint); }
+```
+
+```js
+// Both ends of a pair wear one class, from a pointer or from visible focus.
+const together = (ends) => {
+  const light = (on) => () => ends.forEach((end) => end.classList.toggle("lit", on));
+  for (const end of ends) {
+    end.addEventListener("pointerenter", light(true));
+    end.addEventListener("pointerleave", light(false));
+    end.addEventListener("focus", () => {
+      if (end.matches(":focus-visible")) light(true)();
+    });
+    end.addEventListener("blur", light(false));
+  }
+};
+for (const mark of document.querySelectorAll("svg a[href^='#']")) {
+  const line = document.getElementById(mark.getAttribute("href").slice(1));
+  if (line) together([mark, line]);
+}
+```
+
+- **Every pair on the site is tied**, the first drawing and its key as
+  much as a part's drawing and its sentences. A shape that lights in one
+  place and not in another is the fault he named.
+- **Links beside their sentences stay out of the Tab order**
+  (`tabindex="-1"`) when the sentences follow straight after: nine
+  drawings would otherwise add thirty stops, and the keyboard reader
+  loses nothing.
+- **A halo round a part that is words**, a named region and not a
+  numbered disc, is built from the part's measured box: read each
+  label's rendered box in a browser at a wide and a narrow width, keep
+  the boxes in a file, and draw the halo from them with one padding.
+  Placed by eye, every one is off somewhere. Check at each width that a
+  halo encloses its part, crosses no neighbour and stays inside its
+  drawing.
+
+### Drawn Twice, Wide and Narrow
+
+A drawing shrunk to a phone puts its labels under the floor of 12 px, so
+it is drawn again for a narrow column from the same data, and the two
+are switched by the room there is:
+
+```css
+.plate { container-type: inline-size; }
+.plate .wide { display: none; }
+@container (min-width: 600px) {
+  .plate .wide { display: block; }
+  .plate .narrow { display: none; }
+}
+```
+
+Set `container-type` on a wrapper of the drawing's own: on a figure that
+is also a subgrid item it ends the subgrid. Each form is a `role="group"`
+with the same label, and the one not shown is `display: none`, so a
+screen reader meets the drawing once.
 
 ## Disclosure That Looks Like a Door
 

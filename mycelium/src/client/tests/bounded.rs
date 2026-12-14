@@ -8,7 +8,7 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
 
@@ -17,6 +17,12 @@ use crate::wire::Request;
 
 /// How long a case waits on what must end.
 const ENDS_WITHIN: Duration = Duration::from_secs(10);
+
+/// How long a connect bounded by 200 ms may take to be given up on:
+/// fifteen times its bound, so that only an asker kept off its
+/// processor for near three seconds is misjudged, and well under any
+/// wait of seconds a socket might be left with in the bound's place.
+const GIVEN_UP_WITHIN: Duration = Duration::from_secs(3);
 
 /// The most bytes an asker here reads of an answer.
 const MOST: u64 = 64;
@@ -43,10 +49,11 @@ fn taking_none(dir: &Path) -> (PathBuf, OwnedFd, UnixStream) {
 }
 
 // On Linux a connect to a listener whose queue is full waits for as
-// long as it stays full, and nothing bounded an asker's connect: so
-// one put to a node that stood and took no connection never ended.
-// A bounded one gives up as timed out, and says so as no node
-// answering. Elsewhere such a connect is refused at once.
+// long as it stays full: unbounded, an asker's connect to a node
+// that stands and takes no connection never ends. A bounded one
+// gives up as timed out, near its bound and not at some longer wait
+// of the socket's, and says so as no node answering. Elsewhere such
+// a connect is refused at once.
 #[test]
 fn a_bounded_connect_gives_up_on_a_listener_that_takes_no_connection() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -54,16 +61,25 @@ fn a_bounded_connect_gives_up_on_a_listener_that_takes_no_connection() {
     let (says, ended) = mpsc::channel();
     let asked_at = socket.clone();
     std::thread::spawn(move || {
+        let began = Instant::now();
         let connected = bounded(&asked_at, Duration::from_millis(200));
+        let took = began.elapsed();
         let told = connected.map(|_| ());
-        let _ = says.send(told.map_err(|error| (error.kind(), error.to_string())));
+        let _ = says.send((
+            took,
+            told.map_err(|error| (error.kind(), error.to_string())),
+        ));
     });
 
-    let ended = ended
+    let (took, ended) = ended
         .recv_timeout(ENDS_WITHIN)
         .expect("the connect ends, though nothing takes it");
 
     let (kind, said) = ended.expect_err("nothing took the connection");
+    assert!(
+        took < GIVEN_UP_WITHIN,
+        "given up on near its bound of 200 ms, not after a longer wait: {took:?}"
+    );
     let refused = !cfg!(target_os = "linux") && kind == io::ErrorKind::ConnectionRefused;
     assert!(
         kind == io::ErrorKind::TimedOut || refused,
@@ -111,6 +127,10 @@ fn a_connect_long_in_being_taken_leaves_the_ask_what_it_didnt_spend() {
         left + SPENT_AT_LEAST <= within,
         "the ask has what the connect left of the bound, not the bound anew: {left:?}"
     );
+    assert!(
+        left >= within / 2,
+        "and all of what it left, the connect having spent near two seconds of sixty: {left:?}"
+    );
     assert_eq!(
         (most, bounds),
         (MOST, Bounds::Whole),
@@ -121,18 +141,21 @@ fn a_connect_long_in_being_taken_leaves_the_ask_what_it_didnt_spend() {
 
 /// A far end at a socket under `dir` that takes one asker, reads
 /// the line it asks and answers nothing, holding the connection for
-/// as long as what this gives with the socket is kept.
-fn answering_nothing(dir: &Path) -> (PathBuf, mpsc::Sender<()>) {
+/// as long as what this gives with the socket is kept. The line it
+/// read is given too, once read.
+fn answering_nothing(dir: &Path) -> (PathBuf, mpsc::Sender<()>, mpsc::Receiver<String>) {
     let socket = dir.join("node.sock");
     let listening = UnixListener::bind(&socket).expect("it binds");
     let (kept, until) = mpsc::channel::<()>();
+    let (tells, written) = mpsc::channel();
     std::thread::spawn(move || {
         let (asker, _) = listening.accept().expect("an asker");
         let mut line = String::new();
         let _ = BufReader::new(&asker).read_line(&mut line);
+        let _ = tells.send(line);
         let _ = until.recv();
     });
-    (socket, kept)
+    (socket, kept, written)
 }
 
 // An asker whose connect is bounded is still one that a far end
@@ -141,7 +164,7 @@ fn answering_nothing(dir: &Path) -> (PathBuf, mpsc::Sender<()>) {
 #[test]
 fn an_asker_past_its_connect_gives_up_on_an_answer_that_never_comes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (socket, _kept) = answering_nothing(dir.path());
+    let (socket, _kept, written) = answering_nothing(dir.path());
     let (says, ended) = mpsc::channel();
     std::thread::spawn(move || {
         let answered = bounded(&socket, Duration::from_millis(200))
@@ -157,5 +180,12 @@ fn an_asker_past_its_connect_gives_up_on_an_answer_that_never_comes() {
     assert!(
         matches!(kind, io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut),
         "given up on as a wait that ran out: {kind:?}"
+    );
+    let line = written
+        .recv_timeout(ENDS_WITHIN)
+        .expect("the far end read a line");
+    assert!(
+        line.ends_with('\n') && line.len() > 1,
+        "what was given up on is the answer, the ask having been written whole: {line:?}"
     );
 }

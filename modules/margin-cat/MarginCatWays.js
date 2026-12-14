@@ -1,9 +1,9 @@
-// The beats the margin cat's ways are made of (MarginCatPaths.js), and how
-// long each lasts: the legs a way adds as it goes (a walk, a hold, a leap
-// or a climb), their timing as beats, and where a way has it at each
-// moment of one. MarginCatPaths.js says where its ways go.
+// The beats the margin cat's ways are made of (MarginCatPaths.js), and how long each lasts: the
+// legs a way adds as it goes (a walk, a run, a hold, a leap or a climb), their timing as beats,
+// and where a way has it at each moment of one. MarginCatPaths.js says where its ways go.
 .pragma library
 .import "MarginCat.js" as MarginCat
+.import "MarginCatRuns.js" as Runs
 
 // How fast it falls, in its cells a second each second: a hop of a cell and a half over a gap lasts
 // about a sixth of a second, a drop between workspaces about two thirds.
@@ -18,14 +18,12 @@ const LEAPS_AT_LEAST = 160;
 const ACROSS = { rises: 2, ms: [120, 160] };
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
-// It climbs in bounds, as a cat goes up a tree rather than a lift up a
-// shaft: one each `BOUNDS` of its heights, surging and gripping by
-// `SURGES` either side of the pace it walks, so a climb reads as quick
-// as a walk along a top and no quicker (Joel, 2026-11-13 17:22, by
-// WCJQSG fc3f716a: "Going up the side of a window should be at the same
-// speed roughly as walking on top"). Its paws step by the ground, as on
-// a top, so the surge is slight: at the hurry's stride a drawing at its
-// peak still holds SHOWN.
+// It climbs in bounds, as a cat goes up a tree rather than a lift up a shaft: one each `BOUNDS`
+// of its heights, surging and gripping by `SURGES` either side of the pace it walks, so a climb
+// reads as quick as a walk along a top and no quicker (Joel, 2026-11-13 17:22, by WCJQSG
+// fc3f716a: "Going up the side of a window should be at the same speed roughly as walking on
+// top"). Its paws step by the ground, as on a top, so the surge is slight: at the hurry's
+// stride a drawing at its peak still holds SHOWN.
 const BOUNDS = 6;
 const SURGES = 0.1;
 // The longest all the beats nobody can see may take together, in ms: off the screen, on a workspace
@@ -78,12 +76,14 @@ function holds(way, name, ms, to) {
     leg(way, "holds", to ?? way, { name, pose: HOLDS[name], ms, ease: to ? "out" : null });
 }
 
-// Walking to `x` on the ground there.
+// Walking to `x` on the ground there; or, on a way that runs, running there where the ground
+// is level and far enough (MarginCatRuns.js), a beat of the same name with a gallop's drawings
+// rather than a walk's strides.
 function goes(way, x, y) {
     if (Math.abs(x - way.x) < 1e-6 && Math.abs(y - way.y) < 1e-6) {
         return;
     }
-    leg(way, "goes", { x, y });
+    leg(way, "goes", { x, y }, Runs.over(way, x, y));
 }
 
 // A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and

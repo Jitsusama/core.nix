@@ -172,7 +172,17 @@ it("a fresh balance reading gives each machine its share and the map what's held
   const now = nowOf(toldBalance([skiff], [reading(60_000)]), AT);
   assert.deepEqual(
     now.machines.map((machine) => machine.share),
-    [{ busy: 30, idle: 42, busy_per_core: 1.88, load: 0.85, over: false, room: false }],
+    [
+      {
+        busy: 30,
+        idle: 42,
+        busy_per_core: 1.88,
+        load: 0.85,
+        over: false,
+        room: false,
+        ready: true,
+      },
+    ],
   );
   assert.deepEqual(now.balance, {
     measures: "balance/2",
