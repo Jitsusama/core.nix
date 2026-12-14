@@ -144,8 +144,10 @@ the service to look at, and eero's devices stay as last read.
 
 Every box net and the switch's reader ask is on the home network, so
 none is asked through a proxy, whatever `HTTP_PROXY` and the like name:
-each ureq agent begins at `sources::unproxied`, and a test fails on one
-begun at ureq's own default. A proxy would answer in the box's place,
+each ureq agent begins at `sources::unproxied`, and a test fails on a
+line elsewhere in net, comments aside, that begins an agent, names a
+proxy, or names from ureq anything but a type, an error or `http`. A
+proxy would answer in the box's place,
 while the checks judged the box at the address: the switch's status
 pages, and the TV's proof, its apps and an act sent to one. The
 switch's password, the TV's remote and HomeKit go over sockets net
