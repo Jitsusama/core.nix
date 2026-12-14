@@ -3554,34 +3554,13 @@ def test_a_fold_of_many_lists_twelve_and_one_row_for_the_rest(
         expect(cells, "a second press didn't fold the rest away").to_have_count(LISTED)
 
 
-def test_balance_opens_in_place_to_each_machines_share(page: Page) -> None:
-    outlined(page)
-    balance_read(page)
-    row(page, "balance").locator(".line").click()
-    held = row(page, "balance").locator(":scope > [role=group]")
-    shares = [
-        " ".join(each.locator(":scope > span:not(.g)").all_inner_texts())
-        for each in held.locator(":scope > .kid.share").all()
-    ]
-    assert shares == [
-        "kestrel 40% loaded, with room for more; 3 cells busy and 1 idle",
-        "osprey 80% loaded, with no room for more; 2 cells busy and 1 idle",
-    ], f"the shares read {shares}"
-    # A share only says, so it is no row: the keys step past it, and a press opens nothing.
-    expect(held.get_by_role("treeitem"), "a share was drawn as a row").to_have_count(0)
-    page.keyboard.press("j")
-    assert on_row(page) == "spend", f"j from Balance, open, went to {on_row(page)}"
-    fact = row(page, "balance").locator(".fact").inner_text()
-    assert re.fullmatch(
-        r"loads kestrel 40%, osprey 80% · as the balance service read it at \d\d:\d\d", fact
-    ), f"the balance's facts read {fact}"
-
-
 def test_a_realm_the_balance_service_doesnt_read_says_so(page: Page, node: StandIn) -> None:
     outlined(page)
     balance_read(page)
     node.tell("balance", gone=["balance:kestrel"])
     balance_read(page, "not read")
+    row(page, "balance").locator(".line").click()
+    expect(row(page, "balance").locator(".loads"), "it draws a figure unread").to_have_count(0)
 
 
 # What node.json's cells spent today, most first, as Spent today lists them.
@@ -3859,7 +3838,7 @@ def test_the_foot_says_unbalanced_only_while_the_realm_is_out_of_balance(
     )
     word.click()
     expect(row(page, "balance"), "the word didn't open the outline at Balance").to_have_class(OPEN)
-    balance_read(page, "the machines' loads are uneven, so new work leans to the least loaded")
+    balance_read(page, "loads uneven")
     node.tell("balance", changed=[balance()])
     balance_read(page)
     expect(word, "a realm back in balance was still said out of it").to_have_count(0)
@@ -4531,4 +4510,19 @@ def test_the_outline_passes_the_skills_page_checks(
         tab.first(lambda page: drawn_whole(page, MARKS))
         outlined(tab.page)
         balance_read(tab.page)
+        passes_the_skills_checks(tab, walked=False)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_balances_figure_passes_the_skills_page_checks(
+    browser: Browser, served: Served, node: StandIn, size: tuple[int, int], look: str
+) -> None:
+    hot: Record = {"flag": "hot_while_cool", "hot": "osprey", "cool": "kestrel"}
+    node.tell("balance", changed=[balance(hot, {"flag": "imbalanced"})])
+    with visiting(browser, home(served, "#balance"), size, look) as tab:
+        tab.first(lambda page: balance_read(page, "1 machine over its share, loads uneven"))
+        figure = row(tab.page, "balance").locator(".loads")
+        expect(figure.locator(".load"), "the balance drew no line a machine").to_have_count(2)
+        expect(figure.locator(".why, .note"), "what it holds isn't said").to_have_count(2)
         passes_the_skills_checks(tab, walked=False)

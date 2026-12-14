@@ -38,7 +38,7 @@ const ids = (lines: readonly Line[]): string[] => lines.map((each) => each.id);
 /** What the rows that count say, whatever the realm's counts come to. */
 const MORE_CELLS = /^And \d+ more cells$/u;
 const MORE_NAMED = /^And \d+ more cells named like it$/u;
-const READ_AT = /^as the balance service read it at \d\d:\d\d$/u;
+const READ_AT = /^read at \d\d:\d\d$/u;
 
 it("opens on what needs him, then what is stuck, then the rest folded, then the two closed rows", () => {
   const lines = outline();
@@ -194,13 +194,14 @@ it("draws a builder only while it didn't answer or a link names it, saying how i
 it("ends on the balance, closed: not read where no service reads it", () => {
   const row = outline().at(-2);
   assert.deepEqual(
-    [row?.id, row?.name, row?.says, row?.open, row?.kids, row?.facts],
+    [row?.id, row?.name, row?.says, row?.open, row?.kids, row?.figure, row?.facts],
     [
       BALANCE,
       "Balance",
       "not read",
       false,
       [],
+      null,
       ["The balance service has given no reading in the last three minutes."],
     ],
   );
@@ -225,44 +226,37 @@ const machines = [
 ];
 const balance = { measures: "", at: "2026-12-12T00:11:00Z", imbalance: 0.4, held: [] as unknown[] };
 
-it("says the balance even, or what it holds wrong, in the words mycelium balance says it in", () => {
+it("says the balance closed in one short sentence: even, or what is uneven in the fewest words", () => {
   const even = outline({}, { machines, balance }).at(-2);
-  assert.deepEqual([even?.says, even?.tone], ["even", ""]);
-  const held = { ...balance, held: [{ flag: "hot_while_cool", hot: "osprey", cool: "kestrel" }] };
+  assert.deepEqual([even?.says, even?.tone, even?.figure], ["even", "", null]);
+  const held = {
+    ...balance,
+    held: [
+      { flag: "hot_while_cool", hot: "osprey", cool: "kestrel" },
+      { flag: "stale", machine: "kestrel" },
+    ],
+  };
   const uneven = outline({}, { machines, balance: held }).at(-2);
   assert.deepEqual(
-    [uneven?.says, uneven?.tone],
-    ["osprey is over while kestrel has room, so new work should go to kestrel", "alert"],
+    [uneven?.says, uneven?.tone, uneven?.figure],
+    ["1 machine over its share, 1 stale", "alert", null],
+    "never the flags joined, and no figure until it is opened",
   );
 });
 
-it("opens the balance in place to each machine's share of the work", () => {
+it("opens the balance in place to a figure of each machine's load, and to no row", () => {
   const held = { ...balance, held: [{ flag: "hot_while_cool", hot: "osprey", cool: "kestrel" }] };
   const row = outline({ path: [BALANCE] }, { machines, balance: held }).at(-2);
-  assert.equal(row?.open, true);
+  assert.deepEqual([row?.open, row?.says, row?.kids], [true, "1 machine over its share", []]);
   assert.deepEqual(
-    row?.kids.map((each) => [each.id, each.kind, each.name, each.code, each.says, each.open]),
+    row?.figure?.loads.map((each) => [each.name, each.percent, each.busy, each.over, each.held]),
     [
-      [
-        "balance/m:kestrel",
-        "share",
-        "kestrel",
-        true,
-        "40% loaded, with room for more; 40 cells busy and 120 idle, 2.5 busy a core; osprey is over while this has room, so new work should come here",
-        null,
-      ],
-      [
-        "balance/m:osprey",
-        "share",
-        "osprey",
-        true,
-        "110% loaded, over its limits; 30 cells busy and 53 idle, 5 busy a core; it is over while kestrel has room, so new work should go to kestrel",
-        null,
-      ],
+      ["osprey", 110, 30, true, ["over while kestrel has room"]],
+      ["kestrel", 40, 40, false, []],
     ],
   );
-  assert.equal(row?.facts[0], "loads kestrel 40%, osprey 110%");
-  assert.match(row?.facts[1] ?? "", READ_AT);
+  assert.equal(row?.facts.length, 1, "when it was read is said once, the last of it");
+  assert.match(row?.facts[0] ?? "", READ_AT);
 });
 
 it("ends on what was spent today, closed, the sessions' own sum at list prices", () => {

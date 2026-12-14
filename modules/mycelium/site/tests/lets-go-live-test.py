@@ -1,4 +1,4 @@
-"""The map lets go of a cell, and hides its names at a key.
+"""The map lets go of a cell, hides its names at a key, and draws the balance.
 
 The page built by Nix, live in headless Chromium beside a stand-in node, as
 map-reads-live-test.py reads it, on node.json's small realm and on the made-up fleet.
@@ -13,25 +13,45 @@ walks from it.
 Of the map's names: that m hides every one and brings them back, says which, keeps the
 choice between visits, adds no button, and does nothing in the outline, the mark he is on
 still saying its one name.
+
+Of the balance: that the foot's word for a realm out of it opens a figure, one short
+sentence on the closed row, a line a machine with a bar of its load on one scale, its
+figures in columns, the one that is over marked by its bar's ink and one word, each flag a
+quiet sentence under its machine, when it was read said once, a phone's name on a line of
+its own, every line said in words to a screen reader, and a stranger's words as text.
 """
 
 import re
 from typing import TYPE_CHECKING
 
+import pytest
 from map_live import (
     FLEET_MARKS,
+    MARKS,
+    PHONE_SIZE,
     SOON_MS,
     at_rest,
+    fleet,
     foot,
     here,
+    home,
     mark,
     placed,
+    said_now,
+    serve_realm,
+    visiting,
     visiting_the_fleet,
 )
 from playwright.sync_api import Browser, Locator, Page, expect
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
+
+    from fleet_live import Reading
     from live_page import Served
+    from map_live import Record
+    from stand_in_daemon import StandIn
 
 # node.json's realm: the cell that needs him, which the page rests on, and the busiest.
 NEEDS = "TERN02"
@@ -365,3 +385,332 @@ def test_with_names_hidden_the_foot_still_counts_who_needs_him(
         expect(page.locator("#web"), "the marks went").to_have_attribute(
             "data-marks", str(FLEET_MARKS)
         )
+
+
+# The three sizes a figure is judged at, as he reads the page, each in both looks.
+SIZES = [(1280, 800), (1260, 790), PHONE_SIZE]
+LOOKS = ["light", "dark"]
+# A machine named as a lent one is, long.
+LONG = "kestrel-long-name-0123456789"
+# How far a measure read off the page may be out, in px.
+NEAR = 1.5
+# How loaded a machine is at the most while the balance says it has room, of its room.
+ROOMY = 0.5
+
+
+def reading(
+    loads: dict[str, tuple[float, int, int]], *flags: Record, gone: tuple[str, ...] = ()
+) -> Record:
+    """Give the balance service's reading, read now, of `loads`, holding `flags`.
+
+    Each machine by its name: its load of its room, its cells busy and idle; one loaded past
+    its room is over, and one under half has room. Each of `gone` takes no work.
+    """
+    taking: list[Record] = [
+        {
+            "machine": name,
+            "ready": True,
+            "busy": busy,
+            "idle": idle,
+            "load": load,
+            "over": load > 1,
+            "room": load < ROOMY,
+        }
+        for name, (load, busy, idle) in loads.items()
+    ]
+    idle: list[Record] = [
+        {"machine": name, "ready": False, "busy": 0, "idle": 0, "over": False, "room": False}
+        for name in gone
+    ]
+    return {
+        "key": "balance:kestrel",
+        "at": said_now(),
+        "held": list(flags),
+        "machines": taking + idle,
+    }
+
+
+def machine(name: str) -> Record:
+    """Give a machine's record as the node tells one that is ready and says no more."""
+    return {"key": f"machine:{name}", "name": name, "state": "ready"}
+
+
+# Three machines, one of a long name, and what the balance holds of them: one over while
+# another has room, and one whose memory is spent.
+THREE = {"kestrel": (0.4, 3, 1), "osprey": (1.04, 9, 4), LONG: (0.62, 1, 12)}
+OVER: Record = {"flag": "hot_while_cool", "hot": "osprey", "cool": "kestrel"}
+STRANDED: Record = {"flag": "stranded", "machine": LONG, "spent": "memory"}
+UNEVEN = "1 machine over its share, 1 stranded"
+
+
+def out_of_balance(node: StandIn) -> None:
+    """Tell the node of a third machine and a reading of the three that holds two flags."""
+    node.tell("machine", changed=[machine(LONG)])
+    node.tell("balance", changed=[reading(THREE, OVER, STRANDED)])
+
+
+def balance_row(page: Page) -> Locator:
+    """Find the outline's Balance row."""
+    return page.locator('#outline [role=treeitem][data-id="balance"]')
+
+
+def says(page: Page, words: str) -> None:
+    """Wait until the Balance row says `words`: it is watched apart, so it comes after the map."""
+    line = balance_row(page).locator(":scope > .line .says")
+    expect(line, f"the balance never said {words}").to_have_text(words, timeout=SOON_MS)
+
+
+# The figure as it is laid out: each machine's line, its name, its bar, the rule of its
+# load, its figures and its word as boxes and inks, each sentence under it, and the inks
+# the page sets what is wrong and what is quiet in.
+FIGURE = """() => {
+  const box = (each) => {
+    const { left, top, right, bottom, width } = each.getBoundingClientRect();
+    return { left, top, right, bottom, width };
+  };
+  const ink = (role) => {
+    const probe = document.createElement("i");
+    probe.style.color = `var(--${role})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  };
+  const style = (each) => getComputedStyle(each);
+  const figure = document.querySelector("#outline .loads");
+  return {
+    figure: box(figure),
+    wide: document.documentElement.clientWidth,
+    scrolls: document.documentElement.scrollWidth,
+    alert: ink("alert"),
+    alertWords: ink("alert-words"),
+    muted: ink("muted"),
+    mono: style(document.querySelector(".foot .said")).fontFamily,
+    red: [...figure.querySelectorAll("*")]
+      .filter((each) => each.childElementCount === 0 && each.textContent !== "")
+      .filter((each) => [ink("alert"), ink("alert-words")].includes(style(each).color))
+      .map((each) => each.textContent),
+    notes: [...figure.querySelectorAll(".note")].map((each) => each.textContent),
+    loads: [...figure.querySelectorAll(".load")].map((line) => ({
+      over: line.classList.contains("over"),
+      line: box(line),
+      name: { ...box(line.querySelector(".name")), words: line.querySelector(".name").textContent,
+              face: style(line.querySelector(".name")).fontFamily },
+      bar: box(line.querySelector(".bar")),
+      held: { ...box(line.querySelector(".held")), ink: style(line.querySelector(".held")).stroke },
+      figures: [...line.querySelectorAll(".n")].map((each) => ({
+        ...box(each), words: each.textContent, face: style(each).fontFamily,
+      })),
+      word: { words: line.querySelector(".word").textContent,
+              ink: style(line.querySelector(".word")).color },
+      why: [...line.querySelectorAll(".why")].map((each) => ({
+        ...box(each), words: each.textContent, ink: style(each).color,
+      })),
+    })),
+  };
+}"""
+
+
+def scale_faults(each: Reading, first: Reading, read: Reading) -> list[str]:
+    """Say how a machine's line is off the one column and the one scale the first line sets."""
+    name, bar, held = each["name"], each["bar"], each["held"]
+    who = name["words"]
+    faults = []
+    if abs(name["left"] - first["name"]["left"]) > NEAR:
+        faults.append(f"{who} starts at {name['left']}, off the names' one column")
+    if name["face"] != read["mono"]:
+        faults.append(f"{who} is set in {name['face']}, not the mono")
+    if (
+        abs(bar["left"] - first["bar"]["left"]) > NEAR
+        or abs(bar["width"] - first["bar"]["width"]) > NEAR
+    ):
+        faults.append(f"{who}'s bar is {bar}, off the scale the first line's is on")
+    load = min(THREE[who][0], 1)
+    if abs(held["width"] - load * bar["width"]) > 2 * NEAR:
+        faults.append(f"{who}'s load is drawn {held['width']} px of {bar['width']}, not {load}")
+    for nth, figure in enumerate(each["figures"]):
+        if abs(figure["right"] - first["figures"][nth]["right"]) > NEAR:
+            faults.append(f"{who}'s figure {figure['words']} ends off its column")
+        if figure["face"] != read["mono"]:
+            faults.append(f"{who}'s figure {figure['words']} is not in the mono's even numerals")
+    if each["line"]["right"] > read["wide"] + NEAR or each["line"]["left"] < 0:
+        faults.append(f"{who}'s line runs off the page")
+    return faults
+
+
+def mark_faults(each: Reading, read: Reading, *, phone: bool) -> list[str]:
+    """Say how a machine's line marks it wrongly, or sets what is held of it wrongly."""
+    name, bar, held = each["name"], each["bar"], each["held"]
+    who = name["words"]
+    over = who == "osprey"
+    faults = []
+    if (each["word"]["words"], each["over"]) != ("over" if over else "", over):
+        faults.append(f"{who} wears the word {each['word']['words']!r}")
+    if (held["ink"] == read["alert"]) != over:
+        faults.append(f"{who}'s load is drawn in {held['ink']}")
+    if phone and name["bottom"] > bar["top"] + NEAR:
+        faults.append(f"{who} stands beside its bar on a phone, not on a line of its own")
+    if not phone and not name["top"] < (bar["top"] + bar["bottom"]) / 2 < name["bottom"]:
+        faults.append(f"{who}'s bar is off its name's line at a desk")
+    for why in each["why"]:
+        if why["top"] < max(name["bottom"], bar["bottom"]) - NEAR:
+            faults.append(f"{why['words']!r} isn't under its machine's line")
+        if why["ink"] != read["muted"] or ";" in why["words"]:
+            faults.append(f"{why['words']!r} isn't one flag in the quiet ink")
+        if why["right"] > read["figure"]["right"] + NEAR:
+            faults.append(f"{why['words']!r} runs past the figure")
+    return faults
+
+
+def figure_faults(read: Reading, *, phone: bool) -> list[str]:
+    """Say each way the figure `read` off the page is not the one the balance is drawn as."""
+    loads = read["loads"]
+    said = [each["name"]["words"] for each in loads]
+    if said != ["osprey", LONG, "kestrel"]:
+        return [f"its lines are {said}: the one over first, then the most loaded"]
+    faults = [
+        fault
+        for each in loads
+        for fault in [*scale_faults(each, loads[0], read), *mark_faults(each, read, phone=phone)]
+    ]
+    if read["red"] != ["over"]:
+        faults.append(f"the alert ink is on {read['red']}, not on the one word alone")
+    if read["scrolls"] > read["wide"]:
+        faults.append(f"the page scrolls sideways: {read['scrolls']} px in {read['wide']}")
+    return faults
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_unbalanced_opens_the_balance_as_a_figure_a_line_a_machine(
+    browser: Browser, served: Served, node: StandIn, size: tuple[int, int], look: str
+) -> None:
+    out_of_balance(node)
+    with visiting(browser, home(served), size, look) as tab:
+        page = tab.page
+        tab.first(lambda page: at_rest(page, MARKS))
+        word = foot(page).locator('a.trouble[href="#balance"]')
+        expect(word, "a realm out of balance wasn't said so").to_have_text(
+            "unbalanced", timeout=SOON_MS
+        )
+        # A phone's foot may hold the word past its room, so there it is followed as a link is.
+        word.evaluate("(link) => link.click()")
+        says(page, UNEVEN)
+        row = balance_row(page)
+        expect(row.locator(".loads .load"), "the figure has no line a machine").to_have_count(3)
+        read = page.evaluate(FIGURE)
+        faults = figure_faults(read, phone=size == PHONE_SIZE)
+        assert faults == [], f"at {size} in the {look} look the figure is drawn wrong: {faults}"
+        whys = [[why["words"] for why in each["why"]] for each in read["loads"]]
+        assert whys == [
+            ["over while kestrel has room"],
+            ["its memory is nearly all used while its processors idle"],
+            [],
+        ], f"what is held of each machine reads {whys}"
+        figures = [[figure["words"] for figure in each["figures"]] for each in read["loads"]]
+        assert figures == [
+            ["104%", "9 busy", "4 idle"],
+            ["62%", "1 busy", "12 idle"],
+            ["40%", "3 busy", "1 idle"],
+        ], f"the figures read {figures}"
+        fact = row.locator(".fact")
+        expect(fact, "when it was read isn't said once, at the figure's foot").to_have_count(1)
+        expect(fact).to_have_text(re.compile(r"^read at \d\d:\d\d$"))
+        assert read["notes"] == [], f"the realm holds nothing, yet the figure notes {read['notes']}"
+        expect(
+            row.get_by_role("treeitem"), "a machine's line is a row a key steps on"
+        ).to_have_count(0)
+
+
+def test_the_balances_closed_row_says_one_short_sentence(page: Page, node: StandIn) -> None:
+    page.keyboard.press(".")
+    says(page, "even")
+    out_of_balance(node)
+    says(page, UNEVEN)
+    line = balance_row(page).locator(":scope > .line .says")
+    expect(line, "what is uneven isn't said as trouble").to_have_class(re.compile(r"\balert\b"))
+    expect(balance_row(page).locator(".loads"), "a closed row draws its figure").to_have_count(0)
+    node.tell("balance", changed=[reading(THREE, {"flag": "imbalanced"})])
+    says(page, "loads uneven")
+    balance_row(page).locator(".line").click()
+    expect(
+        balance_row(page).locator(".loads .note"), "what the realm holds isn't said"
+    ).to_have_text("the machines' loads are uneven, so new work leans to the least loaded")
+
+
+def test_a_screen_reader_hears_each_machines_line_as_words(page: Page, node: StandIn) -> None:
+    out_of_balance(node)
+    page.keyboard.press(".")
+    says(page, UNEVEN)
+    balance_row(page).locator(".line").click()
+    heard = balance_row(page).locator(".loads").aria_snapshot()
+    for words in (
+        "osprey, 104 of 100, over its share, 9 cells busy and 4 idle",
+        f"{LONG}, 62 of 100, 1 cell busy and 12 idle",
+        "kestrel, 40 of 100, 3 cells busy and 1 idle",
+        "over while kestrel has room",
+    ):
+        assert words in heard, f"a screen reader isn't told {words!r}: {heard}"
+    assert "104%" not in heard, f"what is drawn of a line is read out beside its words: {heard}"
+    assert heard.count("listitem") >= len(THREE), f"the lines aren't a list's items: {heard}"
+
+
+def test_a_machines_name_and_a_flags_words_are_set_as_text(page: Page, node: StandIn) -> None:
+    odd = "<b>wren</b>"
+    node.tell("machine", changed=[machine(odd)])
+    flags: list[Record] = [
+        {"flag": "hot_while_cool", "hot": "osprey", "cool": odd},
+        {"flag": "<i>new</i>", "machine": odd},
+        {"flag": "<u>realm</u>"},
+    ]
+    node.tell("balance", changed=[reading({"osprey": (1.2, 1, 1), odd: (0.2, 0, 1)}, *flags)])
+    page.keyboard.press(".")
+    says(page, "1 machine over its share, 1 <i>new</i>, <u>realm</u>")
+    balance_row(page).locator(".line").click()
+    figure = balance_row(page).locator(".loads")
+    expect(figure.locator(".load"), "the figure has no line a machine").to_have_count(2)
+    expect(figure.locator("b, u, .why i, .note i"), "a stranger's words were markup").to_have_count(
+        0
+    )
+    expect(figure.locator(".name").nth(1), "its name isn't as written").to_have_text(odd)
+    expect(figure.locator(".why").first).to_have_text(f"over while {odd} has room")
+    expect(figure.locator(".note")).to_have_text("<u>realm</u>")
+
+
+@pytest.fixture
+def fleet_out_of_balance(tmp_path: Path) -> Iterator[Served]:
+    """Serve the map beside the fleet's node, its home machine over while every other has room."""
+    kinds = fleet()
+    named = {str(each["name"]): each["state"] == "ready" for each in kinds["machine"]}
+    lent = [name for name, ready in named.items() if ready and name != "kestrel"]
+    gone = tuple(name for name, ready in named.items() if not ready)
+    loads = {name: (round(nth / 100, 2), nth % 3, nth % 4) for nth, name in enumerate(lent)}
+    flags: list[Record] = [
+        {"flag": "hot_while_cool", "hot": "kestrel", "cool": name} for name in lent
+    ]
+    told = reading({"kestrel": (1.1, 14, 60), **loads}, *flags, gone=gone)
+    yield from serve_realm(tmp_path, {**kinds, "balance": [told]})
+
+
+@pytest.mark.parametrize("size", [(1280, 800), PHONE_SIZE])
+def test_a_fleets_balance_is_twelve_lines_and_the_rest_counted(
+    browser: Browser, fleet_out_of_balance: Served, size: tuple[int, int]
+) -> None:
+    with visiting(browser, home(fleet_out_of_balance, "#balance"), size) as tab:
+        page = tab.page
+        tab.first(lambda page: says(page, "1 machine over its share"))
+        row = balance_row(page)
+        expect(row.locator(".loads .load"), "a fleet's figure isn't twelve lines").to_have_count(12)
+        expect(row.locator(".why")).to_have_text(re.compile(r"^over while \d+ machines have room$"))
+        expect(row.locator(".fact")).to_have_text(
+            re.compile(r"^37 more machines, none past 36% · 1 machine takes no work · read at ")
+        )
+        read = page.evaluate(FIGURE)
+        assert read["scrolls"] <= read["wide"], (
+            f"a fleet's figure scrolls the page sideways: {read}"
+        )
+        assert read["red"] == ["over"], f"the alert ink is on {read['red']}"
+        past = [
+            each["name"]["words"] for each in read["loads"] if each["line"]["right"] > read["wide"]
+        ]
+        assert past == [], f"these machines' lines run off the page at {size}: {past}"
