@@ -124,16 +124,7 @@ pub fn run() -> Result<(), String> {
     let (agent, at_home) = agents();
     // Each TV's last answer, so a minute it's silent keeps its name, kept
     // between runs so a TV asleep through an update keeps it too.
-    let mut tv_file = Record::named(
-        state.join("televisions.json"),
-        "the TVs heard",
-        "a TV asleep at the next start waits to wake for its name",
-    );
-    // No file holds no TV: none heard yet. One that can't be read costs
-    // only the names of TVs asleep at this start, and is written anew,
-    // or said as failing, at the next TV heard.
-    let mut tvs_kept = fs::read_to_string(tv_file.file()).unwrap_or_default();
-    let mut tvs = samsung::recalled(&tvs_kept);
+    let (mut tv_file, mut tvs) = KeptTvs::recalled(&state);
     // What each TV's screen showed at the last look, and the agent its
     // apps are asked through.
     let mut screens = apps::Screens::default();
@@ -164,7 +155,7 @@ pub fn run() -> Result<(), String> {
         let mut televisions = samsung::ask(&mut tvs, &heard, |address| {
             read_television(&at_home, address)
         });
-        keep_tvs(&mut tv_file, &mut tvs_kept, &tvs);
+        tv_file.keep(&tvs);
         let looks = screens.look(&mut televisions, away, |address, last| {
             apps::look(&screen_agent, address, last)
         });
@@ -331,22 +322,46 @@ fn read_printer(agent: &Agent, address: &str) -> Result<hp::Answers, String> {
     Ok(answers)
 }
 
-/// Keeps the TVs heard at `file` where they've changed since `kept`, the
-/// last written, so the file is written only when a TV says something
-/// new, and again each minute while a write fails.
-fn keep_tvs(file: &mut Record, kept: &mut String, tvs: &samsung::Heard) {
-    let Ok(text) = serde_json::to_string(tvs) else {
-        return;
-    };
-    if text == *kept {
-        return;
+/// The TVs heard, kept in the state folder between runs, and what was
+/// last written there.
+struct KeptTvs {
+    file: Record,
+    kept: String,
+}
+
+impl KeptTvs {
+    /// The file in `state`, and the TVs a daemon before this one kept.
+    fn recalled(state: &Path) -> (KeptTvs, samsung::Heard) {
+        let file = Record::named(
+            state.join("televisions.json"),
+            "the TVs heard",
+            "a TV asleep at the next start waits to wake for its name",
+        );
+        // No file holds no TV: none heard yet. One that can't be read
+        // costs only the names of TVs asleep at this start, and is
+        // written anew, or said as failing, at the next TV heard.
+        let kept = fs::read_to_string(file.file()).unwrap_or_default();
+        let tvs = samsung::recalled(&kept);
+        (KeptTvs { file, kept }, tvs)
     }
-    let written = record::write(file.file(), &text);
-    if written.is_ok() {
-        *kept = text;
-    }
-    if let Some(said) = file.heard(&written) {
-        eprintln!("{said}");
+
+    /// Keeps `tvs` where they've changed since last written, so the file
+    /// is written only when a TV says something new, and again each
+    /// minute while a write fails.
+    fn keep(&mut self, tvs: &samsung::Heard) {
+        let Ok(text) = serde_json::to_string(tvs) else {
+            return;
+        };
+        if text == self.kept {
+            return;
+        }
+        let written = record::write(self.file.file(), &text);
+        if written.is_ok() {
+            self.kept = text;
+        }
+        if let Some(said) = self.file.heard(&written) {
+            eprintln!("{said}");
+        }
     }
 }
 

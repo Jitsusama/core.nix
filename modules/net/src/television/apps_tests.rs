@@ -177,8 +177,8 @@ fn taken(asked: &Mutex<Vec<&'static str>>) -> Vec<&'static str> {
 }
 
 /// The ids `a` to `d`, the apps the made-up TV has.
-fn its_apps() -> Option<Vec<String>> {
-    Some(["a", "b", "c", "d"].map(str::to_owned).to_vec())
+fn its_apps() -> Vec<String> {
+    ["a", "b", "c", "d"].map(str::to_owned).to_vec()
 }
 
 #[test]
@@ -189,18 +189,18 @@ fn a_screen_is_asked_of_the_last_looks_apps_first_then_of_the_tvs_own() {
     let first = looked(&ids, &Screen::default(), AMPLE, &ask).expect("the TV answered");
     assert_eq!(
         (
-            first.on_screen.as_ref().map(|app| app.id.as_str()),
+            first.showing.as_ref().map(|app| app.id.as_str()),
             taken(&asked),
             first.installed.clone()
         ),
-        (Some("c"), ids.to_vec(), its_apps()),
+        (Some("c"), ids.to_vec(), Some(its_apps())),
         "a first look doesn't ask after every app net knows, keeping those it has"
     );
     assert_eq!(first.running, ["b", "c"], "the apps behind aren't kept");
     let second = looked(&ids, &first, AMPLE, &ask).expect("the TV answered");
     assert_eq!(
         (
-            second.on_screen.as_ref().map(|app| app.id.as_str()),
+            second.showing.as_ref().map(|app| app.id.as_str()),
             taken(&asked)
         ),
         (Some("c"), vec!["b", "c"]),
@@ -210,7 +210,7 @@ fn a_screen_is_asked_of_the_last_looks_apps_first_then_of_the_tvs_own() {
     let third = looked(&ids, &second, AMPLE, &ask).expect("the TV answered");
     assert_eq!(
         (
-            third.on_screen.as_ref().map(|app| app.id.as_str()),
+            third.showing.as_ref().map(|app| app.id.as_str()),
             taken(&asked),
             third.running.clone()
         ),
@@ -228,14 +228,14 @@ fn the_app_on_screen_at_the_last_look_is_asked_first_though_it_wasnt_running() {
     let ids = ["a", "b", "c", "d"];
     let (shown, asked) = (Mutex::new("c"), Mutex::new(Vec::new()));
     let last = Screen {
-        on_screen: Some(app("c", "C", false, true)),
+        showing: Some(app("c", "C", false, true)),
         running: Vec::new(),
-        installed: its_apps(),
+        installed: Some(its_apps()),
     };
     let screen = looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked));
     assert_eq!(
         (
-            screen.map(|screen| screen.on_screen.map(|app| app.id)),
+            screen.map(|screen| screen.showing.map(|app| app.id)),
             taken(&asked)
         ),
         (Ok(Some("c".to_owned())), vec!["c"]),
@@ -250,9 +250,9 @@ fn a_screen_showing_no_app_net_knows_shows_none_and_asks_after_the_tvs_own_apps(
     let ask = screen_of_a_tv(&shown, &asked);
     let first = looked(&ids, &Screen::default(), AMPLE, &ask);
     let want = Screen {
-        on_screen: None,
+        showing: None,
         running: vec!["b".to_owned()],
-        installed: its_apps(),
+        installed: Some(its_apps()),
     };
     assert_eq!(
         (first.clone(), taken(&asked)),
@@ -296,7 +296,7 @@ fn netflix(looks: &Mutex<usize>) -> impl Fn(IpAddr, &Screen) -> Result<Screen, S
     move |_: IpAddr, _: &Screen| {
         *looks.lock().expect("held") += 1;
         Ok(Screen {
-            on_screen: Some(app("3201907018807", "Netflix", true, true)),
+            showing: Some(app("3201907018807", "Netflix", true, true)),
             running: vec!["3201907018807".to_owned()],
             installed: Some(vec!["3201907018807".to_owned()]),
         })

@@ -65,7 +65,7 @@ pub struct App {
 /// of the apps it has.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Screen {
-    pub on_screen: Option<App>,
+    pub showing: Option<App>,
     pub running: Vec<String>,
     /// The ids the TV said it has at the look that asked after every app
     /// net knows, which each look after asks in their place; none until
@@ -234,13 +234,13 @@ pub fn looked<'a>(
     let by = Instant::now() + within;
     let left = || by.saturating_duration_since(Instant::now());
     let seen = |id: &&str| {
-        last.on_screen.as_ref().is_some_and(|app| app.id == *id)
+        last.showing.as_ref().is_some_and(|app| app.id == *id)
             || last.running.iter().any(|running| running == id)
     };
     let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
     if !likeliest.is_empty() {
         let screen = screen_of(found(&likeliest, left(), &ask)?, last.installed.clone());
-        if screen.on_screen.is_some() {
+        if screen.showing.is_some() {
             return Ok(screen);
         }
     }
@@ -266,7 +266,7 @@ fn screen_of(apps: Vec<App>, installed: Option<Vec<String>>) -> Screen {
         .map(|app| app.id.clone())
         .collect();
     Screen {
-        on_screen: apps.into_iter().find(|app| app.on_screen),
+        showing: apps.into_iter().find(|app| app.on_screen),
         running,
         installed,
     }
@@ -325,7 +325,7 @@ impl Screens {
             let last = self.shown.get(&tv.mac).cloned().unwrap_or_default();
             match look(address, &last) {
                 Ok(screen) => {
-                    tv.app = screen.on_screen.as_ref().map(|app| ScreenApp {
+                    tv.app = screen.showing.as_ref().map(|app| ScreenApp {
                         id: app.id.clone(),
                         name: app.name.clone(),
                     });
