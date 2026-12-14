@@ -1380,9 +1380,12 @@ fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i
     (!owed_already).then_some(heard)
 }
 
-/// Whether `one` is the ask of the open work's counts gone unread.
+/// Whether `one` is the ask of the open work's counts gone unread, or
+/// of the named work's file gone unread, which is owed and asked of as
+/// the sweep's is: at each stop, and so often in a day.
 fn of_the_sweep(one: &Filed) -> bool {
-    one.key.strip_prefix("hour:") == Some(uncarried::UNREAD)
+    let key = one.key.strip_prefix("hour:");
+    key == Some(uncarried::UNREAD) || key == Some(to_see::named::FILE_UNREAD)
 }
 
 /// How long before a day is out an ask of the sweep's leaves its count:

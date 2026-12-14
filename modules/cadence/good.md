@@ -244,11 +244,14 @@ holding a space, as one broken across two lines does, is counted too.
 ## The Named Work Read
 
 - Measures: `landings-named-work-unread`
-- Target: 0 hours whose file of named work couldn't be read: told of no path, or of a file
-  gone, torn, or holding anything but each session's address and the words for its work.
-  Shown each hour told of a file. Such an hour leaves the landings rule unjudged, and an
-  unjudged line asks nobody, so this line asks cadence's keeper; the hour's journal says the
-  path and what went wrong. It comes back in the hour the file reads again.
+- Target: 0 hours whose file of named work couldn't be read: told of no path, of a path that
+  is no Unicode, or of a file gone, torn, or holding anything but each session's address and
+  the words for its work. Shown each hour told of a file. Such an hour leaves the landings
+  rule unjudged, and an unjudged line asks nobody, so this line asks cadence's keeper; the
+  hour's journal says the path and what went wrong. It never leads the hour or takes a place
+  among its first work: a file gone unread would lead every hour over what he ships. Its ask
+  closes by itself in the hour the file reads again, with no fix to name, and each stop after
+  is asked of anew, three times a day at most.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: no session is steered off a run of changes that give him nothing, since
