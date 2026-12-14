@@ -38,7 +38,11 @@ with `wake` naming the wake file of the one hold the kernel shows the
 connection's process below here, where it shows one, so the session
 is listed as held there and a node that relayed its start finds its
 starter. A presence's own `wake` is never taken, since the presence
-proves nothing. It lets the presence go as the connection closes,
+proves nothing. It says `byNode`, `true`, of each presence it keeps
+so, and of one it kept for a parked hold as a node started since
+takes it up, whatever the presence said of that: this machine's
+node presents the session itself, so the presence goes when that
+node's process does. It lets the presence go as the connection closes,
 unless the connection's process ran below a hold the node still
 keeps, as found when it last presented: a hold starts its program
 again in place, as the same session on a new connection, so there the
