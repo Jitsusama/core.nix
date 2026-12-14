@@ -86,11 +86,11 @@ onLinux {
   # page, or to a control apart by one field (tag, id, link, form name,
   # input type, value, label or words), is asked for, and the answer names
   # where focus went and that field. A list left to the browser, a popover
-  # or a dialog, alone, one within another or with another shown after it,
-  # is first sent a real Escape,
-  # and the probe must say it stays just where that key left it up, with
-  # what keeps it, by the rule the keys probe shares (seen.js). Its form
-  # fields need the fontconfig.
+  # or a dialog, alone, one within another, slotted into one or with
+  # another up beside it, at rest or shown after it, is first sent a real
+  # Escape, and the probe must say it stays just where that key left it up,
+  # with what keeps it, by the rule the keys probe shares (seen.js). Its
+  # form fields need the fontconfig.
   gate-probe-finds-focus-come-back = probed "gate-probe-finds-focus-come-back" ./gate-escape-test.py {
     FONTCONFIG_FILE = noFonts;
   };

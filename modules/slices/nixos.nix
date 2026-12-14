@@ -1149,6 +1149,19 @@ in
             # never waits behind builds.
             "--keep"
             "git-engine"
+            # A portal typed at a prompt is the person's own program, not
+            # work to queue behind builds: moved into jobs it would draw
+            # behind them, and would no longer be in the window it was
+            # typed in. It runs by two names, the package's own list of
+            # them (a check holds these to it), and the kernel names a
+            # program by the one it was started by. A kept name is also
+            # one a session's holder found in jobs may run by, where its
+            # command line says `holder` and an id; a portal's never does.
+            # What a portal starts that is busy and not kept still goes.
+            "--keep"
+            "portal"
+            "--keep"
+            "ostiole"
             "--jobs"
             "jobs.slice/jobs-awaited.slice/awaited.service"
             "--split"

@@ -600,7 +600,11 @@ or launchd, and [`home.nix`][2] the account's.
   beside them which kind of thing it was in a word (`way`: `short`,
   `thaw`, `mark` or `call`), which the bar says in a few words of its
   own, since the phrase is as long as a sentence and for a thaw holds
-  a name its writer chose; so
+  a name its writer chose. The two are one thing kept once, so
+  neither is ever there without the other; a thaw keeps its writer's
+  name as it is, and each that tells it quotes it its own way, the
+  journal's line escaped and a notice as it names any writer. Only a
+  pass that ended `stopped` holds one. So
   `disk-guard status` says them after how it ended, and the notice
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
@@ -609,9 +613,21 @@ or launchd, and [`home.nix`][2] the account's.
   the band a forecast aimed the pass in. That is the worse of the
   step's measure, which the status holds and a hold is judged by,
   and the worst the pass's own measures found, which the status
-  keeps with its last pass (`measured`), since the step's is from
-  before the pass and a disk can fill under one. The notice's
-  summary and urgency go by the same band. It
+  keeps with its last pass (`measured`) and the journal with the
+  pass's row, since the step's is from before the pass and a disk
+  can fill under one. A pass counts among its measures the one it
+  begins by and the one after its last batch, so a pass that takes
+  nothing still says what it found; a pass that is stopped, as one
+  that gives way is, makes no measure after its last batch, since a
+  stop waits for nothing, and says the worst of those before it. The
+  pass's stands only until a
+  step measures that disk again (`remeasured` in the status), since
+  from then it is the older and a disk that eased under a hold was
+  told for hours as the pass had found it. The notice's
+  summary and urgency go by the same band, and so does whether the
+  desktop is told of the pass at all: a reach a forecast aimed at
+  nearly full on a disk that measures filling is the launcher's to
+  show and is sent to no desktop. It
   asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
@@ -3135,7 +3151,18 @@ or launchd, and [`home.nix`][2] the account's.
   marks in it that would close the quotation to the eye (the plain
   one, the apostrophe, and the look-alikes `closes_a_quotation`
   lists) as one apostrophe, since two apostrophes draw as the mark;
-  nothing in it is escaped, since a person reads it. In a name a bare
+  a run is one across what is drawn in no room between its marks (a
+  joiner, a variation selector, a soft hyphen) and across a space
+  narrower than a letter, since those leave them side by side. An
+  accent that sits upon a space is drawn as a mark by itself, which
+  is how Unicode spells the acute and the double acute, and one upon
+  a mark is drawn with it, so each is of the run it stands in.
+  The list holds each character Unicode says is the same as one
+  listed, or as one with a mark upon it, since a server that makes
+  its text of one form turns it into the mark after the guard let it
+  by, and the one letter it spells as an apostrophe and an n is said
+  as those two; what only a font draws alike is known and left.
+  Nothing in it is escaped, since a person reads it. In a name a bare
   address is broken, so
   the desktop's own server, which links an address begun `http://`
   or `https://`, links none; a server that links a bare host is not

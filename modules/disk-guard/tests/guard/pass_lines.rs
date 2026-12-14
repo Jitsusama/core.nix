@@ -5,7 +5,7 @@
 
 use disk_guard::band::Band;
 use disk_guard::daemon::LastPass;
-use disk_guard::giving_way::Way;
+use disk_guard::giving_way::{Way, Writer};
 use disk_guard::pace::Paced;
 use disk_guard::pass::{
     Acted, End, Failing, Outcome, Report, Spent, failed_line, failing, told, unheard_line,
@@ -134,7 +134,7 @@ fn the_status_keeps_what_a_pass_freed_and_what_it_never_measured_apart() {
         "the status said a giving way of a pass that gave way to nothing: {said}"
     );
     let call = Way::Call(PathBuf::from("/run/user/1000/calls-heard"));
-    let said = serde_json::to_value(last.gave_way(Some(&call))).unwrap();
+    let said = serde_json::to_value(last.clone().gave_way(Some(&call))).unwrap();
     assert_eq!(
         (said["gave_way"].as_str(), said["way"].as_str()),
         (
@@ -142,6 +142,28 @@ fn the_status_keeps_what_a_pass_freed_and_what_it_never_measured_apart() {
             Some("call")
         ),
         "the status of a pass that gave way to a call: {said}"
+    );
+    // A writer's name is another process's to choose, and `disk-guard
+    // status` prints this key as it stands: quoted and escaped, as a
+    // line of the guard's says one, it stays on its line.
+    let thaw = Way::Thaw {
+        path: PathBuf::from("/home"),
+        writer: Writer {
+            name: "it's\na".to_owned(),
+            unit: "app.scope".to_owned(),
+        },
+    };
+    let said = serde_json::to_value(last.gave_way(Some(&thaw))).unwrap();
+    assert_eq!(
+        (said["gave_way"].as_str(), said["way"].as_str()),
+        (
+            Some(
+                "the thaw of \"it\\'s\\na\" (app.scope), frozen for /home, which has room \
+                 again"
+            ),
+            Some("thaw")
+        ),
+        "the status of a pass that gave way to a thaw said its writer's name as written: {said}"
     );
 }
 

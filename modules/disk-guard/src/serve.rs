@@ -344,12 +344,18 @@ pub fn steps(
     // as the notification server at a boot or a switch, and a notice lost
     // then was never told.
     let mut untold: Option<crate::notices::Change> = None;
+    // The status the desktop was last told by. A step that fails has
+    // moved the guard all the same, and one taken afresh at the next
+    // step held that move already: a disk a failed step measured with
+    // room again kept its notice of being full for good.
+    let mut told_by: Option<crate::daemon::Status> = None;
     loop {
         let stepped = crate::sys::tick().and_then(|tick| {
-            let before = guard.status(tick.wall);
+            let before = told_by.get_or_insert_with(|| guard.status(tick.wall));
             guard.step(&tick, &desk.senses())?;
-            let change =
-                crate::notices::change(&before, &guard.status(tick.wall)).or_else(|| untold.take());
+            let after = guard.status(tick.wall);
+            let change = crate::notices::change(before, &after).or_else(|| untold.take());
+            told_by = Some(after);
             if let Some(change) = change {
                 let told = desk.tell(&change);
                 if told.is_err() {

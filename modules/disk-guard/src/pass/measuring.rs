@@ -3,7 +3,7 @@
 //! stalled. Apart from the pass itself so neither file passes 800 lines.
 
 use super::{Disk, Learned, Report, STALL_BATCHES, STALL_FLOOR, STALL_SHARE};
-use crate::band::Space;
+use crate::band::{Space, Thresholds};
 use crate::plan::{Candidate, Group};
 use crate::units::float;
 use std::collections::{BTreeMap, BTreeSet};
@@ -103,6 +103,7 @@ impl Unmeasured {
     pub(super) fn measure(
         &mut self,
         disk: &mut impl Disk,
+        thresholds: &Thresholds,
         report: &mut Report,
         learned: &mut Learned,
         stalls: &mut Stalls,
@@ -118,6 +119,9 @@ impl Unmeasured {
                 return Err(error);
             }
         };
+        // A disk can fill under what a pass takes, and this is the
+        // last measure of one that ends waiting.
+        report.found(thresholds, &after);
         let freed = after.free.saturating_sub(whole.before);
         report.freed += freed;
         let stalling = float(freed) < float(whole.predicted) * STALL_SHARE;

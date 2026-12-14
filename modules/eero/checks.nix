@@ -54,6 +54,12 @@ onLinux {
     in
     (pkgs.callPackage ./package.nix { golden = true; }).overrideAttrs {
       pname = "eero-hears-nets-own-record";
+      # The case lives in the daemon's own binary, so the integration
+      # binaries, which hold none of it, aren't built or run.
+      cargoTestFlags = [
+        "--bin"
+        "eero"
+      ];
       checkFlags = [
         "--ignored"
         "--exact"

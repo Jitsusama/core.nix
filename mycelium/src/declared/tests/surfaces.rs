@@ -81,6 +81,19 @@ fn a_unit_and_a_program_of_255_bytes_each_are_read_as_declared() {
     );
 }
 
+// A name of no byte declares none, so the bound's low end is one
+// byte: the shortest unit and the shortest whole path are still
+// names a machine may declare.
+#[test]
+fn a_unit_and_a_program_of_one_byte_each_are_read_as_declared() {
+    let proves = json!({"unit": "a", "program": "/"});
+    assert_eq!(
+        said_with(Some(proves.clone())).get("proves_surfaces"),
+        Some(&proves),
+        "wanted a unit and a program of one byte each read as declared"
+    );
+}
+
 // What a machine declares rides in what it tells its realm, and a
 // node's log says the unit and the program whole: one longer than
 // 255 bytes, or holding a character a log line writes as an escape,
@@ -117,6 +130,30 @@ fn a_unit_or_a_program_past_255_bytes_or_holding_what_a_log_escapes_declares_non
         (
             "a program holding a letter that draws nothing",
             json!({"unit": unit, "program": format!("{program}\u{feff}")}),
+        ),
+        (
+            "a unit holding a line separator",
+            json!({"unit": format!("{unit}\u{2028}"), "program": program}),
+        ),
+        (
+            "a unit holding a paragraph separator",
+            json!({"unit": format!("{unit}\u{2029}"), "program": program}),
+        ),
+        (
+            "a program holding a line separator",
+            json!({"unit": unit, "program": format!("{program}\u{2028}")}),
+        ),
+        (
+            "a program holding a paragraph separator",
+            json!({"unit": unit, "program": format!("{program}\u{2029}")}),
+        ),
+        (
+            "a unit of 255 bytes, the last a line break",
+            json!({"unit": format!("{}\n", "a".repeat(254)), "program": program}),
+        ),
+        (
+            "a program of 255 bytes, the last a line break",
+            json!({"unit": unit, "program": format!("/{}\n", "a".repeat(253))}),
         ),
     ] {
         let said = said_with(Some(proves));
