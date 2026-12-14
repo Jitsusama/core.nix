@@ -28,7 +28,9 @@ describe("the quest tool's declaration", () => {
 		};
 
 		expect(said("command")).toContain("past every guard");
-		expect(said("force")).toContain("confirm with the person first");
+		expect(said("force")).toContain(
+			"tree-release: override its refusals, losing uncommitted work: the refusal says whose word it needs.",
+		);
 		expect(said("force")).toContain(
 			"reopen-sessions: reopen, not list, when the person asks.",
 		);
