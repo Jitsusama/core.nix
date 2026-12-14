@@ -4387,7 +4387,10 @@ Provider {
             name: Words.name("agents:spec"),
             side: String(head.said ?? ""),
             glyph: head.glyph || Words.glyph("agents:spec"),
-            hue: head.hue || "agent"
+            hue: head.hue || "agent",
+            // Unread, it's served no axis, and a step in says the head's
+            // words where it was refused under a path of names alone.
+            empty: head.unread ? String(head.said ?? "") : ""
         }, () => place.axes());
     }
 
