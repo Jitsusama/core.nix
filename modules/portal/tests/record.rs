@@ -424,6 +424,26 @@ fn what_comes_of_a_log_s_record_is_told_the_journal_with_its_session() {
     assert!(entries[1].contains(of), "its page: {entries:?}");
 }
 
+#[test]
+fn a_log_here_that_holds_no_line_yet_is_a_page_that_gains_and_no_node_s_to_say_none_of() {
+    let folder = Folder::of("nothing-here");
+    let heard = journal(&folder);
+    let log = logged(
+        &folder,
+        &[json!({"type": "session", "version": 3, "cwd": "/src"})],
+    );
+    // Into a pipe, which a talk a node said none of would end.
+    let mut running = Running::start(asked(&folder, "s1"));
+    let (entries, words) = recorded(&heard, 3);
+    assert_eq!(words, ["asked", "page", "whole"], "said: {entries:?}");
+    let typed = json!({"role": "user", "content": "Run the gate"});
+    added(
+        &log,
+        &json!({"type": "message", "id": "e1", "message": typed}),
+    );
+    running.until("Run the gate");
+}
+
 /// The program given `notes` in a file under `folder`, as the window
 /// hands them over, each word ended by a NUL, with nothing in its
 /// environment but the zone its clock reads the time in.
