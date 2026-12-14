@@ -202,6 +202,32 @@ def test_nothing_behind_the_card_moves_as_it_comes(served: str) -> None:
         assert not moved, f"{len(moved)} of {len(before)} boxes moved as the list came: {moved[:3]}"
 
 
+def test_nothing_behind_the_card_moves_as_a_look_is_first_worn(served: str) -> None:
+    """Wearing a look restyles the root, and a root first restyled read the window's width anew.
+
+    Only the first wear of a visit could move the page, so it is taken once and never again.
+    """
+    with (
+        drawing_its_scrollbars() as browser,
+        opened_at(browser, served, (700, 400), first=stands_live) as page,
+    ):
+        wide, inner = page.evaluate("() => [document.documentElement.clientWidth, innerWidth]")
+        assert wide < inner, "no scrollbar takes room, so a page laid out again wouldn't show"
+        page.keyboard.press("?")
+        is_open(page, "? didn't show the list of keys")
+        page.keyboard.press("Tab")
+        before = page.evaluate(BEHIND)
+        page.keyboard.press("ArrowRight")
+        expect(page.locator("html"), "an arrow on the look wore none").to_have_attribute(
+            "data-theme", "dark"
+        )
+        after = page.evaluate(BEHIND)
+        moved = [was for was, now in zip(before, after, strict=True) if was != now]
+        assert not moved, (
+            f"{len(moved)} of {len(before)} boxes moved as a look was worn: {moved[:3]}"
+        )
+
+
 @pytest.mark.parametrize("way", WAYS_IN)
 def test_the_list_leaves_focus_where_it_was_and_rings_nothing(
     browser: Browser, served: str, way: str
