@@ -90,14 +90,13 @@
       "EERO_ROWS=${../../eero/tests/rows.json}"
     ];
     shell.launcher.providers.eero.enable = true;
-    # Ask is answered by the desktop tests' stand-in, which leaves a question
-    # holding "never" asked until it's stopped, so a run is made while Ask
-    # still answers.
+    # Ask is served by a stand-in that never answers, so a question stays
+    # asked until it's stopped and a run is made while Ask still answers.
     shell.launcher.providers.ask = {
       enable = true;
-      command = "${pkgs.writers.writePython3 "stand-in-ask" {
+      command = "${pkgs.writers.writePython3 "stand-in-held-ask" {
         doCheck = false;
-      } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py)}";
+      } (builtins.readFile ../tests/stand-in-held-ask.py)}";
     };
   };
 

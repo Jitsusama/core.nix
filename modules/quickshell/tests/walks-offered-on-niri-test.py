@@ -4,7 +4,7 @@ modules/quickshell/checks/terminal.nix runs this through pytest inside tests/lib
 the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/stand-in-eero.py),
 which says each act it is asked in its log. A catalogue run, as pi-ask's tool asks one, offers
 such an act and never does it, and offers nothing over a launcher he is in save while his
-own Ask answers (tests/desktop/stand-ins/stand-in-ask.py), and a terminal's `launcher do`
+own Ask answers (served by tests/stand-in-held-ask.py), and a terminal's `launcher do`
 asks before it. The rule is held
 case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
 named by the words its daemon's key has.
@@ -43,7 +43,7 @@ STEP = " \u203a "
 RETURNS = 4
 # How a run refused over a launcher in use ends: the call that works.
 SHUT_FIRST = "the same run offers it once the launcher is shut"
-# A question Ask's stand-in leaves unanswered until it's stopped, by its "never", and that
+# A question for Ask, whose stand-in leaves every one unanswered until it's stopped, that
 # nothing else the launcher finds answers.
 HELD_QUESTION = "would zzyx never end?"
 # What Ask's row is named while its question is asked and nothing is said yet (Ask.qml).
