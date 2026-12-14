@@ -129,8 +129,13 @@ POP = 'at("outer").showPopover(); '
 THEN_A_TIP = ' at("tip").showPopover();'
 # A layer a component keeps in its shadow root, made and shown once the list is up.
 IN_A_SHADOW = (
-    ' const kept = at("host").shadowRoot ?? at("host").attachShadow({{ mode: "open" }});'
+    ' const kept = {}.attachShadow({{ mode: "open" }});'
     ' kept.innerHTML = "{}"; kept.firstChild.{}();'
+)
+HOST = 'at("host")'
+# A component within a component: the host of that layer, itself in a shadow root.
+DEEPER = (
+    ' const outer = at("host").attachShadow({ mode: "open" }); outer.innerHTML = "<div></div>";'
 )
 REFUSED = "event.preventDefault();"
 BY_THE_PAGE = "the page's own keydown refused the key"
@@ -295,13 +300,23 @@ LEFT = {
     ),
     "a popover and a tip in a shadow root shown after it": (
         '<div id="keys" popover><h2>Keys</h2><div id="host"></div></div>',
-        AS_A_CARD + IN_A_SHADOW.format("<div popover><p>A tip</p></div>", "showPopover"),
+        AS_A_CARD + IN_A_SHADOW.format(HOST, "<div popover><p>A tip</p></div>", "showPopover"),
         "",
         ANOTHER,
     ),
     "a modal dialog and a sheet in a shadow root shown after it": (
         DIALOG.format("") + '<div id="host"></div>',
-        AS_A_SHEET + IN_A_SHADOW.format("<dialog><p>Another sheet</p></dialog>", "showModal"),
+        AS_A_SHEET + IN_A_SHADOW.format(HOST, "<dialog><p>Another sheet</p></dialog>", "showModal"),
+        "",
+        ANOTHER,
+    ),
+    "a modal dialog and a sheet two shadow roots down shown after it": (
+        DIALOG.format("") + '<div id="host"></div>',
+        AS_A_SHEET
+        + DEEPER
+        + IN_A_SHADOW.format(
+            "outer.firstChild", "<dialog><p>Another sheet</p></dialog>", "showModal"
+        ),
         "",
         ANOTHER,
     ),
