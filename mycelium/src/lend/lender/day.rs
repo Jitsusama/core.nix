@@ -285,3 +285,47 @@ impl Lender {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A lock on a file is the open file's, so a process the node starts
+    // while a count is kept holds a copy of that lock until it runs its
+    // own program, which under load is longer than a lend waits. A
+    // count kept is let go through every copy, so the next lend is
+    // counted and not refused as if another node held the day's counts.
+    #[test]
+    fn a_lend_is_counted_while_a_copy_of_the_lock_a_count_before_it_held_is_open() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Lender::new(
+            dir.path().join("lend.json"),
+            Vec::new(),
+            dir.path().join("lend"),
+            None,
+        );
+        let held = lender.locked().expect("the day's counts are locked");
+        let copy = held
+            .try_clone()
+            .expect("a copy of the open lock, as a process started meanwhile holds");
+        drop(held);
+
+        let counted = lender.counted("wren", "2026-12-14", |tally| {
+            tally.requests += 1;
+            Ok(())
+        });
+
+        assert_eq!(
+            counted.map_err(|refusal| refusal.why),
+            Ok(()),
+            "a lend is counted while a copy of the lock before it is open"
+        );
+        let kept = kept(&dir.path().join("lend").join("counts-2026-12-14.json"));
+        assert_eq!(
+            kept.map_err(|refusal| refusal.why),
+            Ok(BTreeMap::from([("wren".to_owned(), 1)])),
+            "wren's one request is kept"
+        );
+        drop(copy);
+    }
+}
