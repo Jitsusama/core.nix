@@ -8,27 +8,24 @@
 // cursor, what is open and every mark stay put through each reading.
 
 import { Address } from "./address.ts";
-import { bare, turnNames } from "./bare.ts";
+import { turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
 import { footOf } from "./foot.ts";
 import { Finder } from "./finder.ts";
-import { atClosest, Owed, stayed, walkedOn } from "./follow.ts";
-import { writeFoot, writeNear } from "./footing.ts";
-import { Gestures } from "./gestures.ts";
-import { Glide } from "./glide.ts";
-import { actedOn, LET_GO, Pointer } from "./held.ts";
+import { atClosest, stayed, walkedOn } from "./follow.ts";
+import { writeFoot } from "./footing.ts";
+import { LET_GO, Pointer } from "./held.ts";
 import { hearKeys } from "./keymap.ts";
 import type { Now } from "./model.ts";
 import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, untoldWords } from "./network.ts";
 import { Outlining } from "./outlining.ts";
 import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
-import { asked, reachOf } from "./reach.ts";
 import { busiest } from "./said.ts";
-import { Scale, stepBy } from "./scale.ts";
+import { stepBy } from "./scale.ts";
+import { Seeing } from "./seeing.ts";
 import { Stage } from "./stage.ts";
-import { type View, viewOf } from "./view.ts";
-import { type Reached, type Step, walked, wayOf } from "./walk.ts";
+import { type Step, walked, wayOf } from "./walk.ts";
 import { needing, type Web, webOf } from "./web.ts";
 import { Work } from "./work.ts";
 
@@ -76,18 +73,14 @@ const outlined = (): boolean => root.dataset["view"] === "outline";
 const back = (): void => (outlined() ? tree : map).focus({ preventScroll: true });
 
 const placing = new Placing(() => draw());
-// A reading or a resized window that lands in a glide moves no view; the follow it would
-// have had is owed, where the keys' mark was in sight as the glide began (follow.ts), and
-// taken up as the glide comes to rest.
-const owed = new Owed();
-const glide = new Glide((settled) => {
-  drawWeb(settled);
-  if (settled && owed.taken()) {
-    hands.hold(cursor);
-  }
-});
-// The view he has of the web with nothing open: the whole of it until his hands go closer.
-const hands = new Gestures(map, () => (open === null ? placing : undefined), show);
+// How the map is seen (seeing.ts). The scale of the view's steps goes where a press or a
+// key on it says, as plus and minus do.
+const seeing = new Seeing(
+  { map, ways: [nearWay, farWay], scale: element("#scale", HTMLElement), stage, placing, pointer },
+  () => ({ now, web, open, cursor, found: foundOf(), outlined: outlined() }),
+  (by) => nearer(by > 1, true, by),
+);
+const { hands } = seeing;
 
 /** Says how the page stands at its foot, and in the tab's title how many need him. */
 function sayFoot(): void {
@@ -117,39 +110,6 @@ function say(words: string): void {
 const foundOf = (): ReadonlySet<string> | null =>
   web === undefined ? null : (finder.found(web) ?? ownNow());
 
-/** The mark `id`, else the one a key acts on, as last drawn, where a person can see it there. */
-const inSight = (id = actedOn(pointer.on, cursor, web)): Reached | undefined =>
-  stage.walked.find((each) => each.id === id && each.unseen !== true);
-
-/** Draws the map as it stands, `settled` once the view has come to rest. */
-function drawWeb(settled: boolean): void {
-  const { places, frame } = placing;
-  if (web === undefined || places === undefined || frame === undefined) {
-    return;
-  }
-  const scene = { web, places, frame, view: glide.view, open, found: foundOf(), settled };
-  stage.draw({ ...scene, cursor: pointer.shown(cursor), bare: bare() });
-  map.dataset["state"] = settled ? "settled" : "gliding";
-  map.dataset["marks"] = String(stage.shown.size);
-  sayNear();
-  if (asked(location.search) && now !== undefined) {
-    root.dataset["reach"] = JSON.stringify(
-      reachOf(now, { web, placed: new Set(stage.shown.keys()) }),
-    );
-  }
-}
-
-/**
- * Says how near the map is seen: the foot's words for the view, and the scale of its steps
- * at the map's edge, which a cell that is open hides, the view being in on that cell until
- * it is stepped out of. The outline has no view, so there none of them shows.
- */
-function sayNear(): void {
-  const seen = { open: open !== null, closer: hands.closer, last: hands.closest };
-  writeNear([nearWay, farWay], { ...seen, outline: outlined() });
-  scale.say(seen.open || outlined() ? undefined : hands.view.z);
-}
-
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
 function draw(arrived = false): void {
   // A network the node tells of no more, or never did, is let go and said to be none.
@@ -173,38 +133,8 @@ function draw(arrived = false): void {
     outlining.draw({ now, web, query: finder.query, own: ownNow() });
     return;
   }
-  // The view follows the keys (follow.ts) where they have just `arrived` out of sight, and
-  // where a reading or a resized window took their mark out of it: never where his hands
-  // did, nor while it glides, when a reading would aim again a view a hand has since moved.
-  const seen = arrived || !(glide.moving || inSight(cursor) === undefined);
-  if (glide.moving && !arrived) {
-    owed.lands();
-  }
-  const followed = seen && hands.hold(cursor);
-  if (!(followed || glide.moving)) {
-    show(false);
-  }
+  seeing.follow(arrived);
   land();
-}
-
-/** The view of what is open now: in on the open cell, or the view he has of the web. */
-function viewNow(): View {
-  const { places, frame } = placing;
-  const at = open === null ? undefined : places?.get(open);
-  return at === undefined || frame === undefined ? hands.view : viewOf(frame, at);
-}
-
-/** Draws the map in the view it now has: glided there where `glided`, else at once. */
-function show(glided: boolean): void {
-  if (glided) {
-    owed.begins(inSight(cursor) !== undefined);
-    glide.to(viewNow());
-  } else {
-    // A view set at once, as his hands set it, owes the keys no follow.
-    owed.taken();
-    glide.set(viewNow());
-    drawWeb(true);
-  }
 }
 
 /** Opens the cell `id` on the map, the cursor on it, or shuts what is open for none. */
@@ -222,7 +152,7 @@ function openCell(id: string | null): void {
   addressing.says(open, network);
   // Stepping out comes back to the view he had, moved to hold the cell where it is out of it.
   hands.hold(cursor);
-  show(true);
+  seeing.show(true);
 }
 
 /**
@@ -282,7 +212,7 @@ function showOutline(shown: boolean): void {
   // An opened cell's outline hangs from the map, so it goes with it, and is drawn again with it.
   hung.hidden = true;
   outlineWay.firstChild?.replaceWith(shown ? "As a map " : "As an outline ");
-  sayNear();
+  seeing.sayNear();
   draw();
   (shown ? tree : map).focus({ preventScroll: true });
 }
@@ -342,19 +272,11 @@ function nearer(closer = true, kept = false, by = stepBy(hands.view.z, closer)):
   // A step lets go of what the foot last said; one the closest view, or an opened cell,
   // refuses is said instead.
   const refused = open !== null || hands.closest;
-  say(hands.step(by, inSight()) || !refused ? "" : atClosest(note, open !== null));
+  say(hands.step(by, seeing.inSight()) || !refused ? "" : atClosest(note, open !== null));
   if (!kept) {
     map.focus({ preventScroll: true });
   }
 }
-
-// The scale of the view's steps goes where a press or a key on it says, as plus and minus
-// do, and a press on it leaves the keys with the map.
-const scale = new Scale(
-  element("#scale", HTMLElement),
-  (by) => nearer(by > 1, true, by),
-  () => map.focus({ preventScroll: true }),
-);
 
 /** Shows the whole web again, stepping out of the cell that is open: in one glide. */
 function whole(): void {
