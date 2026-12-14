@@ -141,9 +141,11 @@ fn undone(entry: &Value) -> String {
     }
 }
 
-/// Which disk the pass `entry` ran on, said before all else of it: a
-/// night's passes on two disks were told apart only by their bands. A
-/// journal from before passes said so names none.
+/// Which disk the pass `entry` ran on, said before how it ended: a
+/// night's passes on two disks were told apart only by their bands.
+/// Only what it took unmeasured is said ahead of it, which a narrow
+/// terminal would cut after a disk's path. A journal from before
+/// passes said so names none.
 fn on_disk(entry: &Value) -> String {
     entry["disk"]
         .as_str()
@@ -199,8 +201,8 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
                 "{}{}{}{}{}{}{}{}",
-                on_disk(entry),
                 taken_unmeasured(entry),
+                on_disk(entry),
                 entry["end"].as_str().unwrap_or("?"),
                 gave_way(entry),
                 undone(entry),

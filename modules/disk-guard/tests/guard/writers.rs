@@ -1,5 +1,5 @@
 use crate::procs::text;
-use disk_guard::writers::{Writers, descendants, sample};
+use disk_guard::writers::{Writers, descendants, described, sample};
 use std::path::Path;
 
 /// A process in a fake `/proc`: its parent, start, cgroup and what it has
@@ -96,4 +96,22 @@ fn a_writers_descendants_are_its_children_and_theirs() {
     let mut found = descendants(&sample(proc), 10);
     found.sort_unstable();
     assert_eq!(found, [10, 11, 12]);
+}
+
+// A process names itself, and the scope it is frozen in is described
+// by that name: one holding a line break and an escape wrote, in what
+// `systemctl status` draws of the scope, a line that read as systemd's
+// own.
+#[test]
+fn a_frozen_writer_s_scope_is_described_by_its_name_quoted() {
+    assert_eq!(
+        described("dd", 700, Path::new("/builds")),
+        "\"dd\" (pid 700), frozen by disk-guard for filling /builds",
+        "a frozen writer's scope was described otherwise"
+    );
+    assert_eq!(
+        described("dd\nActive: \u{1b}[2J", 700, Path::new("/")),
+        "\"dd\\nActive: \\u{1b}[2J\" (pid 700), frozen by disk-guard for filling /",
+        "a frozen writer's name broke the line its scope is described in"
+    );
 }

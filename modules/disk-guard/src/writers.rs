@@ -202,3 +202,16 @@ pub fn descendants(samples: &[Sample], pid: u32) -> Vec<u32> {
     }
     found
 }
+
+/// What the scope a writer named `name` is frozen in is described as,
+/// for filling `path`. The name is the writer's own to choose, and a
+/// unit's description is drawn in a terminal by whoever asks after the
+/// unit, so it is quoted, as a line says any name another process chose.
+#[must_use]
+pub fn described(name: &str, pid: u32, path: &Path) -> String {
+    format!(
+        "{} (pid {pid}), frozen by disk-guard for filling {}",
+        crate::quoted(Path::new(name)),
+        path.display()
+    )
+}
