@@ -76,8 +76,8 @@ pub struct Passed {
 /// sorted by and its start's line carries too; when it truly `began`,
 /// its survey where its step's survey was told as its start, which a
 /// step's second disk does only once the first one's pass is over; and
-/// the watched `disk` it ran on, by the mount the guard's settings
-/// name.
+/// the watched `disk` it ran on, by where it is mounted, as its
+/// start's `path` and the status name it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ran {
     pub at: f64,

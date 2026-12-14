@@ -1301,8 +1301,10 @@ fn the_journal_says_what_a_guards_first_survey_sized_again_since_the_sizes_were_
 
 #[test]
 fn the_journal_says_a_pass_started_and_on_which_disk() {
-    // As the guard writes them: a step's second disk, whose pass began two
-    // hours into a step three hours ago, both lines stamped with the step.
+    // A step's second disk, whose pass began two hours into a step three
+    // hours ago: its start as the guard writes it, and its pass's row as
+    // a guard from before rows said when they began wrote one, both
+    // stamped with the step.
     let machine = Machine::new();
     let (step, began) = (wall() - 10_800.0, wall() - 7200.0);
     let start = serde_json::json!({
@@ -1350,7 +1352,8 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
             passed.map(|at| when(rows[at]))
         ),
         (Some("2 h".to_owned()), Some("3 h".to_owned())),
-        "a start should say when it began, and its pass its step's time: {out}"
+        "a start should say when it began, and a pass's row from before rows said so \
+         its step's time: {out}"
     );
     assert!(
         started < passed,
@@ -1378,8 +1381,16 @@ fn the_journal_says_when_a_pass_began_where_its_row_says() {
     assert_eq!(code, 0, "{out}");
     let row = (out.lines()).find(|row| row.split_whitespace().any(|word| word == "pass"));
     assert!(
-        row.is_some_and(|row| row.starts_with("2 h")),
-        "a pass that says when it began should be told from then: {out}"
+        row.is_some_and(|row| row.starts_with("2 h") && row.contains("/home: reached")),
+        "a pass that says its disk and when it began should be told from then, on that \
+         disk: {out}"
+    );
+    // Asked since a time between its step and its start, the row is
+    // kept: a cut is by what a row is told from.
+    let (_, since, _) = machine.run("journal --since 150m");
+    assert!(
+        since.lines().any(|row| row.contains("/home: reached")),
+        "a pass begun since the time asked should be kept, though its step wasn't: {since}"
     );
 }
 

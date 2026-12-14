@@ -751,15 +751,14 @@ impl Guard {
     /// that can't be written is told of as the pass goes on. Answers
     /// when and where the pass runs, for its row.
     pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) -> Ran {
-        let since = self
-            .passing
-            .as_ref()
-            .filter(|passing| passing.path == path)
-            .map_or_else(wall_now, |passing| passing.since);
-        // Known apart from the telling, which a status unwritten ends, as
+        // Kept apart from the telling, which a status unwritten ends, as
         // does another disk's pass run between this one's survey and its
-        // judging, and either journalled its start twice.
-        if self.started.insert(path.to_owned()) {
+        // judging: either journalled its start twice, and gave the
+        // pass's row a later start than its start line says.
+        let told = self.started.get(path).copied();
+        let since = told.unwrap_or_else(wall_now);
+        if told.is_none() {
+            self.started.insert(path.to_owned(), since);
             let line = Line::Start {
                 // As its own line is, so the journal, sorted by time,
                 // keeps the start before it.

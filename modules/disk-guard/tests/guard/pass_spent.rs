@@ -172,7 +172,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         ran: Ran {
             at: 1_760_000_000.0,
             began: 1_760_000_700.0,
-            disk: PathBuf::from("/srv/data"),
+            disk: crate::odd(b"/srv/d\xe9"),
         },
         end: "stopped".to_owned(),
         why: "upkeep",
@@ -226,17 +226,21 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         Some("/other grown short of room"),
         "a pass's row didn't say what the pass gave way to: {row}"
     );
+    // A mount that isn't text is said as its text with its bytes
+    // beside it, as each line naming a path says one.
     assert_eq!(
         (
             row["at"].as_f64(),
             row["began"].as_f64(),
-            row["disk"].as_str()
+            row["disk"].as_str(),
+            row["disk_raw"].clone()
         ),
         (
             Some(1_760_000_000.0),
             Some(1_760_000_700.0),
-            Some("/srv/data")
+            Some("/srv/d\u{fffd}"),
+            serde_json::json!(b"/srv/d\xe9".to_vec())
         ),
-        "a pass's row didn't say its step's time, when it began and its disk: {row}"
+        "a pass's row didn't say its step's time, when it began or its disk and bytes: {row}"
     );
 }

@@ -493,7 +493,27 @@ fn a_guard_s_pass_row_names_its_own_disk_and_when_it_began() {
         passes.iter().all(|(_, began)| began.is_f64()) && passes == starts,
         "a pass's row didn't say it began when its disk's start says: {lines:?}"
     );
+    assert_ne!(
+        passes[0].1, passes[1].1,
+        "a step's two passes said one start between them: {lines:?}"
+    );
+    assert!(
+        lines.iter().all(|line| line["disk_raw"].is_null()),
+        "a mount that is text was said in bytes too: {lines:?}"
+    );
+    // The status dates its last pass from the same moment, so `status`
+    // and `journal` say one age for it.
+    let last = home.status()["last"].clone();
+    assert_eq!(
+        (last["path"].clone(), last["at"].clone()),
+        passes[1],
+        "the status's last pass wasn't the step's second, dated from when it began: {last}"
+    );
 }
+
+/// What the case below, run again, says before each pass row's start
+/// as the log stamps a moment.
+const BEGAN: &str = "a pass row began at ";
 
 /// Set where the case below runs again as a process of its own, since
 /// a guard says its log's lines on its process's standard error.
@@ -507,28 +527,52 @@ const STEP: f64 = 4_102_444_800.0;
 // second disk's pass that began hours into the step read as begun with
 // it. The step here is in the year 2100 by the guard's tick and its
 // passes begin now by the machine's clock, so a line stamped with the
-// step says the step's date.
+// step says the step's date. The second step's first pass is the
+// second disk's reach, which takes its cold scratch and so says a line
+// of its own.
 #[test]
 fn a_guard_s_log_tells_a_pass_from_when_it_began_not_from_its_step() {
     if std::env::var_os(SAYING).is_some() {
         let (first, second) = two_disks();
         let (home, beside) = (Home::within(first), second.path().join("scratch"));
         cold_in(&beside);
-        let (mut guard, _) = beside_a_disk_that_fills(&home, &beside);
+        let (mut guard, entries) = beside_a_disk_that_fills(&home, &beside);
         guard.step(&after(STEP, 0.0), &CALM).unwrap();
+        for entry in &entries {
+            fs::remove_dir_all(entry).ok();
+        }
+        guard.step(&after(STEP, 5.0), &CALM).unwrap();
+        let rows = home.journal();
+        let passes = rows.iter().filter(|line| line["event"] == "pass");
+        for began in passes.filter_map(|line| line["began"].as_f64()) {
+            // As the guard says its lines, past the harness's capture.
+            let line = format!("{BEGAN}{}", disk_guard::clock::stamp(began));
+            disk_guard::tell(&mut std::io::stderr(), format_args!("{line}"));
+        }
         return;
     }
     let case = "giving_way_steps::\
                 a_guard_s_log_tells_a_pass_from_when_it_began_not_from_its_step";
     let said = crate::quests_unread::said_in(case, SAYING, "all");
-    let step = format!("disk-guard: at {} ", disk_guard::clock::stamp(STEP));
+    let steps = [STEP, STEP + 5.0].map(disk_guard::clock::stamp);
+    let began: Vec<_> = (said.lines())
+        .filter_map(|line| line.strip_prefix(BEGAN))
+        .collect();
     let passes: Vec<_> = (said.lines())
         .filter(|line| line.contains(" a pass while "))
         .collect();
-    let stamped = |line: &&str| line.starts_with("disk-guard: at ") && !line.starts_with(&step);
     assert!(
-        !passes.is_empty() && passes.iter().all(stamped),
-        "the log told no pass of the step, or one from its step's time: {passes:?}"
+        !began.is_empty() && began.iter().all(|at| !steps.iter().any(|step| step == at)),
+        "a pass's row said no start, or its step's time as its start: {began:?}"
+    );
+    let stamped = |line: &&str| {
+        let from = |at: &&str| line.starts_with(&format!("disk-guard: at {at} "));
+        began.iter().any(from)
+    };
+    assert!(
+        passes.len() >= 2 && passes.iter().all(stamped),
+        "the log didn't tell each disk's pass from when its row says it began: \
+         {passes:?}, rows began {began:?}"
     );
 }
 
