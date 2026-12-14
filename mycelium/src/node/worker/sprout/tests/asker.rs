@@ -143,7 +143,11 @@ async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
 /// `01b2` asks and that session answers to `cell`: neither how a hold
 /// stood nor a surface, as an agent's sprout from no hold it reads.
 fn proved_of(cell: &str) -> Asking {
-    todo!("no reading of a sprout's asking holds which session asks: one of {cell}'s")
+    Asking {
+        stood: None,
+        surface: None,
+        session: Some(("01b2".to_owned(), cell.to_owned())),
+    }
 }
 
 // The cell a start counts toward is read of the sessions' claims, and
