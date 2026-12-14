@@ -230,7 +230,8 @@ your name and a go to production are as they were. It is taught,
 not refused, for the draft's reason: a wait that names a push is
 told from one that does not only by reading prose.
 
-What counts as asking you, away or not (`here.ts`):
+What counts as asking you, away or not (`here.ts`; your words
+from the launcher are heard on the bus by `from-away.ts`):
 
 - **A line marked `Needs you:`,** which the model is taught to end
   on when a reply needs your go, choice or answer. It is read for

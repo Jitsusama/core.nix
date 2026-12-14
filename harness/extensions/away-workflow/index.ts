@@ -97,7 +97,6 @@ import {
 	takeStoppedFromOutside,
 	typedSince,
 } from "../../lib/internal/away/state.ts";
-import { PERSON_TALKED, talkedAt } from "../../lib/internal/priority/typed.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { isPersonsOwnText } from "../../lib/internal/session/driven.ts";
 import { endingOf, restingLine } from "../../lib/internal/session/ending.ts";
@@ -134,6 +133,7 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
 	HELD_LOOK_MS,
@@ -797,28 +797,15 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 	});
 
-	// The person's own words from the launcher arrive as an extension's
-	// message, not typed input, so the mesh says them on the bus; they are
-	// a line typed here, which lets the model pass on that they are back.
-	// On 1 December Joel's "i'm back", said to the void from the launcher,
-	// was refused as untyped, though his leaving said the same way took.
-	// Like a typed line in the void, they end no absence by themselves.
-	// They count from when they were written, not taken: a session parked
-	// or restarting takes words written before the person left. They
-	// answer what the session asked, as a typed line does.
-	const unlistenTalk = pi.events.on(PERSON_TALKED, (said) => {
-		const at = talkedAt(said);
-		if (!(latest && at)) return;
-		withSession(sessionKeyOf(latest), () => {
+	// Their own words from the launcher, said on the bus (from-away.ts).
+	const unlistenTalk = hearFromAway(pi.events, {
+		session: () => latest,
+		typed: (at) => {
 			sawTyping(at);
 			spoke();
-			// Only what their words answered: a notice for a want that
-			// first stood after they were written stays with it.
-			const ended = here.wrote(at.getTime());
-			void withdrawNotices(
-				ended.map((kind) => (kind === "question" ? "asked" : "blocked")),
-			);
-		});
+		},
+		here,
+		withdraw: (kinds) => void withdrawNotices(kinds),
 	});
 
 	// A run can end more than once before it settles (a retry, a queued
