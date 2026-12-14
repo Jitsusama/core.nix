@@ -214,7 +214,7 @@ impl Places {
     /// Holds this machine's gifts, the marks in `given`, for writing
     /// or taking one, under a lock on `given.lock` in its state: each
     /// word of a person's that gives a quest or takes it back holds
-    /// them, as does a carry's seat as it is given
+    /// them, as does a carry's session as it is given
     /// ([`Self::session_for_a_carry`]) and as it is taken back
     /// ([`Self::take_back_a_carrys`]), so none of them comes between
     /// another's look at a mark and what it then does with it.
@@ -316,8 +316,8 @@ impl Places {
 
     /// Whether worker `worker` holds quest `id` by a person's word:
     /// its mark reads as a gift to read ([`Self::give`]), with its
-    /// attachments whole or not, to write, or as a seat given by
-    /// hand. A carry's own seat ([`Self::session_for_a_carry`]) doesn't,
+    /// attachments whole or not, to write, or as a session given by
+    /// hand. A carry's own session ([`Self::session_for_a_carry`]) doesn't,
     /// nor does a mark that can't be read or reads as none of those,
     /// so what only a person's gift is sent stays home from each.
     #[must_use]
@@ -336,7 +336,7 @@ impl Places {
     /// not its handover was taken from that machine for a carry, so
     /// a carry ordered before then makes that mark no more: this is
     /// a person's word, and the newer. It holds against that
-    /// machine's own seats too, until a person gives it the quest
+    /// machine's own sessions too, until a person gives it the quest
     /// here by hand again ([`Self::given_by_hand_since`]), and what
     /// kept an earlier such gift answers the time before this one,
     /// so it lifts nothing from here, and goes before the marks.
@@ -394,14 +394,14 @@ impl Places {
         put
     }
 
-    /// Takes back from worker `worker` the seat on quest `id` a carry
+    /// Takes back from worker `worker` the session on quest `id` a carry
     /// gave it ([`Self::session_for_a_carry`]), as [`Self::take_back`]
     /// takes a gift, only where its mark still reads as the carry's
     /// own ([`Self::given_a_session_for_a_carry`]): the look and the taking
     /// are made holding this machine's gifts, as a person's word
     /// that gives the quest holds them, so a gift made as the carry
     /// is refused either stands before the look, and is left, or
-    /// waits until the seat is gone. Answers whether it was taken.
+    /// waits until the session is gone. Answers whether it was taken.
     ///
     /// # Errors
     ///
@@ -417,7 +417,7 @@ impl Places {
     /// Takes the marks of quest `id` away from worker `worker` as
     /// [`Self::take_back`] does, for one that holds this machine's
     /// gifts already. It keeps no time: a carry's own taking back of
-    /// its seat is no person's word that the quest was taken back.
+    /// its session is no person's word that the quest was taken back.
     fn take_back_held(&self, worker: &str, id: &str) -> io::Result<()> {
         if !is_quest(id) || !may_be_machine(worker) {
             return Err(io::Error::new(
@@ -448,7 +448,7 @@ impl Places {
         // taken the quest back, none given after is that carry's.
         let noted = fs::remove_file(carry.join(CARRYS_GIFT));
         // And which quests stood above it as it was given to write
-        // or as a seat ([`Self::keep_above`]), served no longer.
+        // or as a session ([`Self::keep_above`]), served no longer.
         let above = fs::remove_file(carry.join(ABOVE));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
@@ -785,7 +785,7 @@ impl Places {
     }
 
     /// Marks quest `id`'s handover as taken from `from` as
-    /// [`Self::take_for_a_carry_as_judged`] does, for a seat's own
+    /// [`Self::take_for_a_carry_as_judged`] does, for a session's own
     /// arrival, which a taking back holds against until a person
     /// gives `from` the quest by hand again
     /// ([`Self::given_by_hand_since`]): where the quest was ever
@@ -798,7 +798,7 @@ impl Places {
     ///
     /// As [`Self::take_for_a_carry_as_judged`]; or when the quest
     /// was taken back and no person's gift of it by hand stands
-    /// since. Carrying it again mends neither for a seat's own, so
+    /// since. Carrying it again mends neither for a session's own, so
     /// each of the two says when the quest was taken back and the
     /// command of a person's that gives it again.
     pub fn take_for_a_sessions_own_as_judged(
@@ -812,7 +812,7 @@ impl Places {
 
     /// Marks quest `id`'s handover as taken from `from` for one
     /// judged against `judged` ([`Self::take_for_a_carry_as_judged`]),
-    /// a seat's `own` arrival or a told carry.
+    /// a session's `own` arrival or a told carry.
     fn take_as_judged(
         &self,
         from: &str,
@@ -832,7 +832,7 @@ impl Places {
             _ => error,
         })?;
         let now = self.taken_back(from, id)?;
-        // What a seat's own is told of a taking back that holds
+        // What a session's own is told of a taking back that holds
         // against it: when, and the person's command that lifts it.
         let held = |at: jiff::Timestamp, when: &str| {
             io::Error::other(format!(
@@ -860,7 +860,7 @@ impl Places {
     }
 
     /// The mark of quest `id`'s handover as taken from `from`, for
-    /// an arrival judged against `judged`, a seat's `own` or a told
+    /// an arrival judged against `judged`, a session's `own` or a told
     /// carry's, to be made later and elsewhere ([`Marking::make`]):
     /// a link's end judges on the thread its node serves every link
     /// and client on, and the gifts the mark is made holding may be
@@ -885,7 +885,7 @@ impl Places {
 
     /// Keeps that a person gave quest `id` to `to` by hand on this
     /// machine since it was last taken back from it
-    /// ([`Self::taken_back`]), which lets that machine's seats
+    /// ([`Self::taken_back`]), which lets that machine's sessions
     /// arrive of themselves again ([`Self::given_by_hand_since`]):
     /// a file beside that time holding the time it answers, written
     /// holding this machine's gifts. Only a person's own command
@@ -995,7 +995,7 @@ impl Places {
     /// for a carry or the quest given again, since a carry ordered
     /// before it is still the older word, and until the quest is
     /// next taken back so. Nothing removes it. While it stands, a
-    /// seat arriving from `from` of itself starts none of the quest
+    /// session arriving from `from` of itself starts none of the quest
     /// unless a person gave it by hand since
     /// ([`Self::given_by_hand_since`]).
     ///
@@ -1144,7 +1144,7 @@ impl Places {
     /// machine's copy and otherwise put beside it, never its harness log
     /// and never a deletion. It is given whole: the worker is sent the
     /// quest's scratch and each attachment as well, which a carry's
-    /// session starts from, and a worker given a seat
+    /// session starts from, and a worker given a session
     /// ([`Self::give_a_session`]) is given the rest so, which the log
     /// says. Giving it again with
     /// [`Self::give`] takes the writing back; sharing it again with
@@ -1172,7 +1172,7 @@ impl Places {
         if may_be_machine(worker) && self.given_to_write(worker, id) {
             return Ok(());
         }
-        // A seat's mark is written over where it stands, for the same
+        // A session's mark is written over where it stands, for the same
         // reason, and never without a word of it.
         if self.given_a_session(worker, id) {
             fs::write(self.given_to(worker).join(id), WRITES)?;
@@ -1189,14 +1189,14 @@ impl Places {
     }
 
     /// Keeps which quests stand above quest `id` as worker `worker`
-    /// is newly given it to write or as a seat, for one that holds
+    /// is newly given it to write or as a session, for one that holds
     /// this machine's gifts: the README alone of each is served that
     /// worker while the gift stands ([`Self::above_given`]). They
     /// are this machine's own word and never the worker's: a worker
     /// that writes a quest writes its README, so a walk upward from
     /// the README once the gift stood would let it name any quest
     /// as the one above. So where another worker writes the quest
-    /// now, as the room a seat is moved from does, what was kept as
+    /// now, as the room a session is moved from does, what was kept as
     /// one of them was given it is kept for this one
     /// ([`Self::kept_for`]), and nothing where none kept any; where
     /// none does, the READMEs here are
@@ -1236,7 +1236,7 @@ impl Places {
     /// The quests above quest `id` by this machine's own word: its
     /// READMEs are walked up their `parent` ([`Self::above`]) as far
     /// as the first quest that a worker is given to write or as a
-    /// seat, or began, whose README is that worker's to write. That
+    /// session, or began, whose README is that worker's to write. That
     /// quest is kept, being named by a README that is none, and past
     /// it only what was kept above it as its writer was given it
     /// ([`Self::above_given`]): nothing where nothing was, where a
@@ -1257,7 +1257,7 @@ impl Places {
     }
 
     /// What was kept above quest `id` as one of `writers`, workers
-    /// given it to write or as a seat, was given it
+    /// given it to write or as a session, was given it
     /// ([`Self::above_given`]): the first of them, in the order
     /// given, that kept any, each being this machine's own word, so
     /// one whose gift kept nothing, as a mark from before this rule
@@ -1269,7 +1269,7 @@ impl Places {
             .unwrap_or_default()
     }
 
-    /// The workers but `but` given quest `id` to write or as a seat,
+    /// The workers but `but` given quest `id` to write or as a session,
     /// in the order of their names: those whose marks can be read,
     /// under names a machine may have.
     fn writers_of(&self, id: &str, but: &str) -> Vec<String> {
@@ -1308,7 +1308,7 @@ impl Places {
     }
 
     /// Every quest kept above one that worker `worker` is given to
-    /// write or as a seat ([`Self::above_given`]), while the quest
+    /// write or as a session ([`Self::above_given`]), while the quest
     /// given is shared here still: one a person stopped sharing
     /// serves nothing above it, whatever mark stands. They are
     /// found from the folders of what stands between this machine
@@ -1352,7 +1352,7 @@ impl Places {
 
     /// The quests above quest `id` whose README alone worker
     /// `worker` is served, nearest first: those kept as it was given
-    /// the quest to write or as a seat ([`Self::keep_above`]), while
+    /// the quest to write or as a session ([`Self::keep_above`]), while
     /// that gift stands, each a quest's id, and none where the gift
     /// stands no longer or nothing was kept.
     #[must_use]
@@ -1372,7 +1372,7 @@ impl Places {
     }
 
     /// Whether quest `id` was given to worker `worker` to write, whole
-    /// ([`Self::give_to_write`]): never of one given a seat on it
+    /// ([`Self::give_to_write`]): never of one given a session on it
     /// ([`Self::given_a_session`]), which writes its record all the same.
     #[must_use]
     pub fn given_to_write(&self, worker: &str, id: &str) -> bool {
@@ -1424,7 +1424,7 @@ impl Places {
         self.gift_folder(worker, id)?;
         let pair = self.carry_from(worker, id);
         fs::create_dir_all(&pair)?;
-        // Aside and renamed, as a carry's seat is marked
+        // Aside and renamed, as a carry's session is marked
         // ([`Self::session_for_a_carry`]), so no stop finds the note
         // half written: it would name no carry, and its gift would
         // be nobody's to take back.
@@ -1553,7 +1553,7 @@ impl Places {
         Ok(true)
     }
 
-    /// Gives worker `worker` a seat on quest `id`: what it writes of the
+    /// Gives worker `worker` a session on quest `id`: what it writes of the
     /// quest's record comes home as from one given it to write
     /// ([`Self::give_to_write`]), and it is sent what a worker given the
     /// quest only to read is, so nothing of its scratch unasked, its
@@ -1561,10 +1561,10 @@ impl Places {
     /// ([`home_from_a_reader`]). A session seated on a room to work a
     /// quest writes its record and needs no carry's handover, which
     /// held 133 MB on 5 December. One given the quest to write whole
-    /// stays given so, since a seat is less: only [`Self::give`]
+    /// stays given so, since a session is less: only [`Self::give`]
     /// takes that writing back. Giving it again with [`Self::give`]
-    /// takes the seat's writing back too; sharing it again with
-    /// [`Self::offer_to`] doesn't. A seat that stood for a carry
+    /// takes the session's writing back too; sharing it again with
+    /// [`Self::offer_to`] doesn't. A session that stood for a carry
     /// ([`Self::session_for_a_carry`]) is the person's from this, which
     /// the log says.
     ///
@@ -1585,7 +1585,7 @@ impl Places {
         fs::write(self.given_to(worker).join(id), SEATED)
     }
 
-    /// Whether worker `worker` was given a seat on quest `id`, by hand
+    /// Whether worker `worker` was given a session on quest `id`, by hand
     /// ([`Self::give_a_session`]) or for a carry
     /// ([`Self::session_for_a_carry`]), the two serving it alike: never
     /// where `worker` can't be a machine's name, so no mark is read
@@ -1597,13 +1597,13 @@ impl Places {
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
 
-    /// Gives worker `worker`, given nothing of quest `id`, a seat on
+    /// Gives worker `worker`, given nothing of quest `id`, a session on
     /// it as [`Self::give_a_session`] does, marked as given for a carry
     /// this node asks another to make there and not by a person's
     /// word, so the carry, landing nowhere, can tell it is its own to
     /// take back ([`Self::given_a_session_for_a_carry`]). It is served as any
-    /// seat is. A mark that stands is left as it is, a person's gift
-    /// or an earlier carry's seat. The mark is written aside, as
+    /// session is. A mark that stands is left as it is, a person's gift
+    /// or an earlier carry's session. The mark is written aside, as
     /// `given.new` in this machine's state, and renamed into place,
     /// so no look and no stop of the node finds it half made: an
     /// empty one would read as a gift to read that nobody made.
@@ -1626,7 +1626,7 @@ impl Places {
         marked
     }
 
-    /// Whether the seat worker `worker` holds on quest `id` is one
+    /// Whether the session worker `worker` holds on quest `id` is one
     /// given for a carry ([`Self::session_for_a_carry`]) that no person
     /// has given it since: by hand ([`Self::give_a_session`]), to write
     /// whole ([`Self::give_to_write`]), to read ([`Self::give`]), or
@@ -1637,10 +1637,10 @@ impl Places {
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ASKED)
     }
 
-    /// Marks the seat worker `worker` holds on quest `id` for a carry
+    /// Marks the session worker `worker` holds on quest `id` for a carry
     /// ([`Self::session_for_a_carry`]) as one a person gave, where a
-    /// person's word gives it the seat or shares the quest with it
-    /// again, and says so: the seat is served as it was, and the
+    /// person's word gives it the session or shares the quest with it
+    /// again, and says so: the session is served as it was, and the
     /// carry it was given for, landing nowhere, takes it back no
     /// more. Any other mark, or none, is left.
     fn session_by_hand(&self, worker: &str, id: &str) -> io::Result<()> {
@@ -1661,10 +1661,10 @@ impl Places {
     /// `asking/<to>/<id>` of this machine's state, holding `from` on
     /// one line, and on the next, where `began` says the ask marks
     /// `to` as beginning the quest too ([`Self::begun_beside`]), that
-    /// it does ([`Self::carry_began`]). The ask that gives the carry's seat
-    /// ([`Self::session_for_a_carry`]) makes it first, so a seat given so
-    /// never stands without it while an ask is out, and a node that
-    /// starts on one knows it has no answer to that carry
+    /// it does ([`Self::carry_began`]). The ask that gives the carry's
+    /// session ([`Self::session_for_a_carry`]) makes it first, so a session
+    /// given so never stands without it while an ask is out, and a node
+    /// that starts on one knows it has no answer to that carry
     /// ([`Self::carries_asking`]). One that stands is written over.
     ///
     /// # Errors
@@ -1690,7 +1690,7 @@ impl Places {
     /// and has no answer to ([`Self::asking_a_carry`]) is the one
     /// that marked `to` as beginning the quest too
     /// ([`Self::begun_beside`]), so that mark is the carry's to take
-    /// away with its seat ([`Self::began_no_more`]): never where the
+    /// away with its session ([`Self::began_no_more`]): never where the
     /// mark stood before the ask, or the carry's can't be read.
     #[must_use]
     pub fn carry_began(&self, to: &str, id: &str) -> bool {
@@ -1705,7 +1705,7 @@ impl Places {
 
     /// Takes away the mark of worker `worker` as beginning quest `id`
     /// too, which a carry's ask made ([`Self::begun_beside`]) and
-    /// takes back with the seat it gave. None there is none to take.
+    /// takes back with the session it gave. None there is none to take.
     ///
     /// # Errors
     ///
@@ -1901,7 +1901,7 @@ impl Places {
     /// ([`crate::carry::through::session_for_asked`]). The mark is kept
     /// as each worker's own is, and counts among the [`MOST_BEGUN`]
     /// of that worker's that stand here while the quest is shared;
-    /// only the carry that made it takes it away, with the seat it
+    /// only the carry that made it takes it away, with the session it
     /// takes back where it landed nowhere ([`Self::began_no_more`]).
     /// One that stands is left as it is.
     ///
@@ -2773,19 +2773,19 @@ impl Places {
         Ok((with, some))
     }
 
-    /// Shares quest `id` for a seat of this room that asked its own
+    /// Shares quest `id` for a session of this room that asked its own
     /// node to (the worker socket's `ShareOwn`): a quest a session
     /// made here is a folder nobody shared, of which the machine
     /// `maker` that made this room never hears. It is shared as
     /// [`Self::offer`] shares one that names none of its scratch,
     /// its handover alone going with it, and given to no machine.
-    /// The room is trusted as one: any seat of it may ask this of
+    /// The room is trusted as one: any session of it may ask this of
     /// any quest whose record is a folder of this machine's own
-    /// quests, read here by its id and never by a path a seat
+    /// quests, read here by its id and never by a path a session
     /// words. One shared already, whole or as a quest above
     /// another, is left as it is. It shares that one quest: where
     /// a quest above it here isn't shared the ask is refused, since
-    /// the README that names one is the seat's to write, and a
+    /// the README that names one is the session's to write, and a
     /// link there, or a person's stop of that one, is judged by no
     /// ask of the quest under it. Its handover is judged before
     /// anything is kept ([`Self::handover_for_a_session`]), and the asks one
@@ -2821,7 +2821,7 @@ impl Places {
             )));
         }
         // Not followed: a link laid among the quests is no quest of
-        // this room's for a seat's ask to share.
+        // this room's for a session's ask to share.
         let folder = fs::symlink_metadata(self.record(id)).is_ok_and(|held| held.is_dir());
         if !folder {
             return Ok(Err(format!(
@@ -2850,7 +2850,7 @@ impl Places {
             let above = ledger.above;
             return Ok(Ok(SessionShared::Already { above, held }));
         }
-        // What a seat's asks grow in this node's state ends where the
+        // What a session's asks grow in this node's state ends where the
         // machine that made it would hear no more of them.
         if ledgers.quests()?.len() >= MOST_NAMED {
             return Ok(Err(format!(
@@ -2879,7 +2879,7 @@ impl Places {
     }
 
     /// The quest the README of quest `at` names above it, read for a
-    /// seat's ask ([`Self::offer_for_a_session`]) as
+    /// session's ask ([`Self::offer_for_a_session`]) as
     /// [`Self::named_above`] reads it for any other, and for a
     /// link's walk of the quests made here. Each README, and the
     /// record that holds it, is a session's to lay, and may change
@@ -2902,10 +2902,10 @@ impl Places {
         Ok(readme.as_deref().and_then(parent))
     }
 
-    /// Whether quest `id`'s handover may go with it at a seat's ask
+    /// Whether quest `id`'s handover may go with it at a session's ask
     /// ([`Self::offer_for_a_session`]), and else why not: none is
     /// there, or it is a folder of the quest's scratch and no link
-    /// to one, which may be named ([`Self::scratch_fits`]). A seat
+    /// to one, which may be named ([`Self::scratch_fits`]). A session
     /// lays what it likes there: a link would lead this node to a
     /// folder only it may list, so neither the quest's scratch
     /// folder nor its handover is followed where it is one. The
@@ -2978,15 +2978,15 @@ impl Places {
     /// and gives it to `to`, so a worker there is served it; nothing
     /// above it is given, so a worker is served the quest alone, but
     /// for the README of each quest kept above one it is given to
-    /// write or as a seat ([`Self::above_given`]). One
+    /// write or as a session ([`Self::above_given`]). One
     /// given it to write already ([`Self::give_to_write`]) stays given
     /// so: a share that says nothing of writing takes none back, as a
     /// room's start shares the quests above its lanes' with no word of
-    /// it, to a room where a seat may write one. So does one given its
+    /// it, to a room where a session may write one. So does one given its
     /// attachments whole ([`Self::give_attachments`]), which a share
     /// that says nothing of them takes back no more than it does
-    /// writing, and one given a seat on it ([`Self::give_a_session`]).
-    /// A seat that stood for a carry ([`Self::session_for_a_carry`]) is
+    /// writing, and one given a session on it ([`Self::give_a_session`]).
+    /// A session that stood for a carry ([`Self::session_for_a_carry`]) is
     /// the person's from this, the quest having been shared with the
     /// machine by name, which the log says.
     ///
@@ -3225,11 +3225,11 @@ const WRITES: &[u8] = b"write\n";
 const ATTACHED: &[u8] = b"attachments\n";
 
 /// What a quest's mark under `given` holds when its worker was given
-/// a seat on it ([`Places::give_a_session`]).
+/// a session on it ([`Places::give_a_session`]).
 const SEATED: &[u8] = b"seat\n";
 
 /// What a quest's mark under `given` holds when its worker was given
-/// a seat on it for a carry this node asked another to make there
+/// a session on it for a carry this node asked another to make there
 /// ([`Places::session_for_a_carry`]), until a person gives it the quest.
 const ASKED: &[u8] = b"seat for a carry\n";
 
@@ -3243,7 +3243,7 @@ const CARRYS_GIFT: &str = "carrys-gift";
 /// The name, beside what else stands between this machine and a
 /// worker of a quest ([`Places::carry_from`]), of what keeps the
 /// quests above that quest as this machine named them when it gave
-/// the worker the quest to write or as a seat
+/// the worker the quest to write or as a session
 /// ([`Places::keep_above`]), nearest first, one id a line.
 const ABOVE: &str = "above";
 
@@ -3298,7 +3298,7 @@ pub struct Marking {
     /// When that quest was last taken back from that machine, as
     /// the judging read it.
     judged: Option<jiff::Timestamp>,
-    /// Whether the arrival is a seat's own.
+    /// Whether the arrival is a session's own.
     own: bool,
     /// How long the thread that judged waits for the gifts.
     #[cfg(test)]
@@ -3306,7 +3306,7 @@ pub struct Marking {
 }
 
 impl Marking {
-    /// Whether the mark is for a seat's own arrival, which a person's
+    /// Whether the mark is for a session's own arrival, which a person's
     /// gift mends where it is refused, and not for a told carry,
     /// which is carried again.
     #[must_use]
@@ -3384,8 +3384,8 @@ const MOST_BEGUN: usize = 64;
 const TAKEN_UP: &[u8] = b"taken\n";
 
 /// The most that is read of a README, in bytes: a session writes
-/// it, and the turn every seat's ask waits in, or its quest's
-/// ledger, is held while it is read. A seat's ask refuses one that
+/// it, and the turn every session's ask waits in, or its quest's
+/// ledger, is held while it is read. A session's ask refuses one that
 /// holds more ([`Places::session_named_above`]); a look reads one that
 /// holds more by these first bytes ([`readme_at`]), as the node's
 /// other readers of a README's front matter do.
@@ -4778,7 +4778,7 @@ fn waits_after(tries: u32) -> Duration {
 }
 
 /// How long after a look first passes over a path the quest is looked at
-/// again: a seat that made a file for itself alone may give it its bits
+/// again: a session that made a file for itself alone may give it its bits
 /// at once, and nothing is heard of bits changing.
 const UNREAD_AGAIN: Duration = Duration::from_secs(2);
 
@@ -5260,7 +5260,7 @@ impl Exchange {
     /// it, as from a worker, or carries them again. A worker isn't one of
     /// the person's own machines, so nothing travels there but the work:
     /// none of what orchestrates it, but the README alone of each
-    /// quest kept above one it is given to write or as a seat
+    /// quest kept above one it is given to write or as a session
     /// ([`Self::serves_above`]). A worker's ([`Self::for_worker`]) are
     /// withheld for good, whatever its machine says of itself.
     pub fn withhold_above(&mut self, withheld: bool) {
@@ -5285,7 +5285,7 @@ impl Exchange {
     }
 
     /// Whether quest `id` stands above one the other end, a worker,
-    /// is given to write or as a seat, by this machine's own word
+    /// is given to write or as a session, by this machine's own word
     /// kept as that gift was made ([`Places::above_given`]), as the
     /// link's last look found it ([`Self::finds_above`]): it is said
     /// and served to the worker as a quest given it only to read
@@ -5313,7 +5313,7 @@ impl Exchange {
     /// this quest's journal stays on the worker, and its sessions
     /// are told as a reader's are ([`Self::reader_wrote`]), in words
     /// true of a quest the worker was never given, that name no
-    /// gift of a seat on it.
+    /// gift of a session on it.
     fn above_wrote(&mut self, id: &str, wrote: usize, how: &str) {
         let (other, here) = (self.other.clone(), self.machine.clone());
         let says = format!(
@@ -5355,7 +5355,7 @@ impl Exchange {
 
     /// Finds anew the quests above those the other end, a worker
     /// by its way in or one that said it is one, is given to write
-    /// or as a seat
+    /// or as a session
     /// ([`Places::above_kept_for`]), at each look: so a gift made is
     /// served what stands above it within a look, and one taken
     /// back, or of a quest shared here no longer, is served it no
@@ -6131,7 +6131,7 @@ impl Exchange {
     }
 
     /// Whether quest `id` was given to the other end, a worker, to write
-    /// ([`Places::give_to_write`]) or as a seat
+    /// ([`Places::give_to_write`]) or as a session
     /// ([`Places::give_a_session`]), so what it writes of the quest's
     /// record is asked for ([`Self::written_by_worker`]) and taken
     /// ([`Self::take_whole`]).
@@ -6143,7 +6143,7 @@ impl Exchange {
     /// Whether quest `id` was given to the other end, a worker, whole
     /// ([`Places::give_to_write`]), so nothing of it stays home from
     /// that worker as from one given it only to read
-    /// ([`Self::stays_home`]): a worker given a seat on it
+    /// ([`Self::stays_home`]): a worker given a session on it
     /// ([`Places::give_a_session`]) writes it and is sent what a reader is.
     fn sent_whole(&self, id: &str) -> bool {
         self.lent() && self.places.given_to_write(&self.other, id)
@@ -8171,7 +8171,7 @@ impl Exchange {
     }
 
     /// Keeps what a look's scan of quest `id` passed over, `unread`,
-    /// since this machine may not read it, as a file or folder a seat
+    /// since this machine may not read it, as a file or folder a session
     /// made for itself alone: the look goes on past it, so it costs the
     /// sharing of nothing else, in this quest or another. The log names
     /// the quest and each path once for as long as the same ones are
@@ -8635,8 +8635,8 @@ impl Exchange {
     /// before its next look begins, so a worker's words cost a link
     /// the wait for the gifts once a look. It asks nothing again.
     ///
-    /// On 7 December 2026 the mark that gave a room its seat's quest
-    /// to write was written again empty, and three days of the seat's
+    /// On 7 December 2026 the mark that gave a room its session's quest
+    /// to write was written again empty, and three days of the session's
     /// journal stayed on the room under the one line this machine's
     /// log says of every reader ([`Self::takes`]). Heard only of a
     /// quest this end serves a worker that declared itself one and
@@ -8717,8 +8717,8 @@ impl Exchange {
     /// link of what the other end, a worker given the quest only to
     /// read, changed there ([`Self::reader_wrote`]), where this look
     /// finds it given the quest to write, or given it no longer: a
-    /// seat given and taken back with no word of the worker's
-    /// between, as a seat that sits idle has none, is then told of
+    /// session given and taken back with no word of the worker's
+    /// between, as a session that sits idle has none, is then told of
     /// anew, as is a gift taken back whole and given again. A gift
     /// changed and changed back between two looks is not found.
     fn tells_anew(&mut self) {
@@ -9180,7 +9180,7 @@ impl Exchange {
     /// Looks at file `key` of quest `id`, which the other end holds as
     /// `theirs`, as [`Ledger::scan_one`] does, or answers none where
     /// this machine may not read it or reach it, as one under a folder
-    /// a seat made for itself alone: it is passed over, so it costs the
+    /// a session made for itself alone: it is passed over, so it costs the
     /// Holds that named it only itself, and `theirs` is kept to be
     /// heard again ([`Self::hears_again`]) by the quest's look again,
     /// which is due at once where nothing was passed over of it yet.
@@ -9275,7 +9275,7 @@ impl Exchange {
         // attachments once it is given those whole.
         // They are let go only once the look that says them stands
         // ([`Self::look_quests`]), so a look that fails says them again.
-        // A worker given a seat is left what a reader is.
+        // A worker given a session is left what a reader is.
         let reads = self.worker && !self.sent_whole(id);
         let attached = reads && self.lent() && self.places.given_attachments(&self.other, id);
         let given = self.home.get_mut(id).map(|home| {
@@ -9480,7 +9480,7 @@ impl Exchange {
     /// ([`Places::given_by_a_person`]), as one seated for a carry
     /// alone doesn't. The mark is read each time, so a name asked
     /// under a person's gift stays home once that gift is taken back
-    /// and a carry's seat stands in its place.
+    /// and a carry's session stands in its place.
     fn names_a_secret_kept(&self, id: &str, key: &str) -> bool {
         key.split('/').any(crate::carry::secrets::names_a_secret)
             && !self.places.given_by_a_person(&self.other, id)
@@ -9599,7 +9599,7 @@ impl Exchange {
     /// same, as a deletion sends nothing. The log says how many stay
     /// and their bytes at the first look that leaves one home, and of
     /// those that join them nothing, for as long as this link says the
-    /// quest so, so a seat that lacks one can see why. It says so
+    /// quest so, so a session that lacks one can see why. It says so
     /// again at the first look that leaves one home once the quest's
     /// attachments are given the worker whole, as `attached` says, or
     /// taken back, since the line names which kinds stay.
@@ -10049,13 +10049,13 @@ impl Exchange {
     /// folder's above it, says it holds a secret
     /// ([`crate::carry::secrets::names_a_secret`]), asked by a machine
     /// that doesn't hold the quest by a person's word
-    /// ([`Self::names_a_secret_kept`]), as one whose seat was given
+    /// ([`Self::names_a_secret_kept`]), as one whose session was given
     /// for a carry ([`Places::given_a_session_for_a_carry`]) doesn't: no
     /// person gave that machine the quest, and the look made as it
     /// was seated read the handover alone, once, so each name is
     /// judged as it is asked, and again at each look and each send
     /// ([`Self::stays_home`]), whenever the file was written and
-    /// whatever gift stood when it was first named; a seat a person
+    /// whatever gift stood when it was first named; a session a person
     /// gave is sent what they shared, which the refusal says. One
     /// named already is said again at the next look and nothing more,
     /// so a worker that never heard of it asks again. An end that is no
@@ -14718,15 +14718,15 @@ fn carries_folder(path: &str) -> Option<&str> {
 
 /// Whether file `key` of `quest` is one a worker given the quest only
 /// to read has no use for, so a wait for it counts none: anything of its
-/// scratch, which holds the carries of the seats that write it and the
+/// scratch, which holds the carries of the sessions that write it and the
 /// folders they work in, and an attachment larger than
 /// [`READER_LARGEST`], as `ledger` last saw it or as it stands now.
 /// Such a worker reads the quest by its README, its journey, its
 /// documents and what they cite in words; on 5 December
-/// QEST-20261023-Y2YBTS, shared so a seat on a quest under it could
+/// QEST-20261023-Y2YBTS, shared so a session on a quest under it could
 /// read its README, had a room's start wait on 115 MB of a gallery's
 /// images, and each of five rooms that only read QEST-20261120-M6HZ8T
-/// was sent 52 MB of two scratch folders named for the seats that
+/// was sent 52 MB of two scratch folders named for the sessions that
 /// write it.
 pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
     let Some(shared) = shared_of(key) else {
@@ -14778,7 +14778,7 @@ pub(super) fn least_sent(key: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Where the file can't be read now, as one a seat made for itself
+/// Where the file can't be read now, as one a session made for itself
 /// alone: it stays home ([`Exchange::home_from_keeper`]).
 fn a_view_says(quest: &Quest, key: &str) -> io::Result<bool> {
     let Some(shared) = shared_of(key) else {
@@ -15953,7 +15953,7 @@ struct Untaken {
     /// be asked for only as each file next changed.
     read_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest above one the worker is given to write or as a
-    /// seat, by this machine's word kept as that gift was made, as
+    /// session, by this machine's word kept as that gift was made, as
     /// the link's last look found them ([`Exchange::finds_above`]):
     /// its README alone is served the worker
     /// ([`Exchange::serves_above`]).

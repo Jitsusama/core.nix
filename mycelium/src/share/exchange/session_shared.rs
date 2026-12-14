@@ -1,11 +1,11 @@
-//! How a quest stands once a seat of its room asked the room's node
-//! to share it, and what that seat is told of it.
+//! How a quest stands once a session of its room asked the room's node
+//! to share it, and what that session is told of it.
 
 use serde::Serialize;
 
 use super::MOST_BEGUN;
 
-/// How a quest stands once a seat of this room asked its node to
+/// How a quest stands once a session of this room asked its node to
 /// share it ([`Places::offer_for_a_session`]).
 ///
 /// [`Places::offer_for_a_session`]: super::Places::offer_for_a_session
@@ -58,11 +58,11 @@ impl SessionShared {
         }
     }
 
-    /// What a seat that asked its node to share a quest is told where
+    /// What a session that asked its node to share a quest is told where
     /// that node was started before it took such an ask and answered
     /// `why`: that nothing is shared, the build that node wants, and
-    /// who to tell of it, since a seat starts no node. The word the
-    /// seat asked with is said back nowhere: nothing has judged it.
+    /// who to tell of it, since a session starts no node. The word the
+    /// session asked with is said back nowhere: nothing has judged it.
     #[must_use]
     pub fn untaken(why: &str) -> String {
         format!(
@@ -75,7 +75,7 @@ impl SessionShared {
         )
     }
 
-    /// What the seat that asked is told of `quest`, where `maker`
+    /// What the session that asked is told of `quest`, where `maker`
     /// made this room: never that that machine holds it, which this
     /// one can't know, nor that every link carries it.
     #[must_use]

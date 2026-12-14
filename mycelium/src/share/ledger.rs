@@ -370,7 +370,7 @@ impl Ledger {
 
     /// Looks at every file of `quest` as [`Self::scan`] does, for a
     /// link's look, which goes on past what it may not read: a file or
-    /// folder this machine may not read, as one a seat made for itself
+    /// folder this machine may not read, as one a session made for itself
     /// alone, is passed over and told of ([`Scan::unread`]), so it costs
     /// the scan only itself. What was last held of such a file stands,
     /// one never held is not entered, and no file under a folder that
