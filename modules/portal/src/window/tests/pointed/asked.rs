@@ -363,10 +363,10 @@ fn return_goes_in_only_on_what_the_node_said_since_he_came_to_those_that_need_hi
     opened.until("ready");
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     let went = Instant::now();
-    // The list of every cell is listed what the mirror asks, and
-    // he goes out to the list of lists, which asks the node
-    // nothing: what it said there may be minutes old by the time
-    // he comes to the cells that need him.
+    // What the mirror asks is said to the list of every cell,
+    // which the node isn't asked it for, so it may be minutes old
+    // by the time he comes to the cells that need him; and the
+    // node says nothing more as he goes out and in to those.
     opened.finds();
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     opened
@@ -517,4 +517,36 @@ fn with_two_that_need_him_each_question_is_answered_to_the_cell_that_asks_it() {
     let asked = opened.asked();
     assert_eq!(asked, ["join KELP01"], "not to its cell");
     assert_eq!(told(&opened), [], "going to its cell answered it");
+}
+
+#[test]
+fn a_question_whose_answer_its_session_refused_is_gone_in_to_again() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let at = answers_the_mirror(&mut opened);
+    // The node hands his answer on, and then its session refuses
+    // it: the question stands as it did, and is his again.
+    let handed = answer::Lowered {
+        by: "The Mirror Builds".to_owned(),
+        went: Ok("t-1".to_owned()),
+        picked: Some("Yes".to_owned()),
+    };
+    let heard = Told::Opened(Pointed::Seen(handed));
+    opened.window.hear(heard).expect("it hears");
+    let failed = json!({"at": "2026-12-08T11:00:01Z", "why": "it still waits"});
+    let refused = json!({"key": "said:t-1", "kind": "said", "id": "t-1",
+        "address": "MIRROR", "act": "answer", "at": "2026-12-08T11:00:00Z",
+        "failed": failed});
+    let heard = Told::Node(Heard::Said(json!({"changed": [refused]})));
+    opened.window.hear(heard).expect("it hears");
+    let said = "The Mirror Builds didn't take that you picked \"Yes\": it still waits";
+    notes(&opened, &[said]);
+    opened.returns(at + Duration::from_secs(2));
+    let titled = opened.starting("Run it now?");
+    assert!(
+        !titled.is_empty(),
+        "refused, unlisted: {:#?}",
+        opened.rows()
+    );
 }
