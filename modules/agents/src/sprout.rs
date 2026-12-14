@@ -346,20 +346,36 @@ mod tests {
 
     /// A node at a socket of its own, answering one line with `reply`,
     /// and what it was asked.
-    fn node(name: &str, reply: &'static str) -> (std::path::PathBuf, thread::JoinHandle<String>) {
+    /// A node standing in at a socket named for `name`, which answers
+    /// each ask it is sent with the next of `replies`, hangs up once
+    /// they are spent and gives back the lines it was sent.
+    fn nodes(
+        name: &str,
+        replies: Vec<&'static str>,
+    ) -> (std::path::PathBuf, thread::JoinHandle<Vec<String>>) {
         let socket =
             std::env::temp_dir().join(format!("agents-sprout-{name}-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket).expect("a socket to stand in for the node");
         let asked = thread::spawn(move || {
-            let (stream, _) = listener.accept().expect("the sprout asks the node");
-            let mut answering = stream.try_clone().expect("a stream to answer on");
-            let mut line = String::new();
-            BufReader::new(stream).read_line(&mut line).expect("a line");
-            writeln!(answering, "{reply}").expect("the sprout answered");
-            line
+            let sent = replies.into_iter().map(|reply| {
+                let (stream, _) = listener.accept().expect("the sprout asks the node");
+                let mut answering = stream.try_clone().expect("a stream to answer on");
+                let mut line = String::new();
+                BufReader::new(stream).read_line(&mut line).expect("a line");
+                writeln!(answering, "{reply}").expect("the sprout answered");
+                line
+            });
+            sent.collect()
         });
         (socket, asked)
+    }
+
+    /// A node that answers one ask with `reply` and gives back its line.
+    fn node(name: &str, reply: &'static str) -> (std::path::PathBuf, thread::JoinHandle<String>) {
+        let (socket, asked) = nodes(name, vec![reply]);
+        let first = thread::spawn(move || asked.join().expect("the node stood in").remove(0));
+        (socket, first)
     }
 
     #[test]
@@ -390,8 +406,40 @@ mod tests {
         assert_eq!(
             line,
             json!({"Sprout": {"words": ["https://github.com/o/r/issues/7"],
-                "folder": "/home/j/src/r"}}),
-            "one Sprout line, with no hello"
+                "folder": "/home/j/src/r", "surface": "launcher"}}),
+            "one Sprout line, with no hello, saying the surface the shell is"
+        );
+    }
+
+    #[test]
+    fn a_node_from_before_surfaces_is_asked_again_without_one() {
+        let before = concat!(
+            r#"{"Err": "not a request: unknown field `surface`, "#,
+            r#"expected one of `words`, `folder`"}"#,
+        );
+        let started = r#"{"Ok": {"Started": {"machine": "osprey", "held": "h1"}}}"#;
+        let (socket, asked) = nodes("before", vec![before, started]);
+        let answer = answer(&ask(&json!({})), Ok(()), Some(&socket));
+        // Held to first, as above: one that asked once never joins below.
+        assert_eq!(
+            answer,
+            json!({"sprouted": {"machine": "osprey", "held": "h1"}}),
+            "the same sprout starts once the word is left out"
+        );
+        let lines = asked.join().expect("the node stood in");
+        let _ = std::fs::remove_file(&socket);
+        let lines: Vec<Value> = lines
+            .iter()
+            .map(|line| serde_json::from_str(line).expect("a line of JSON"))
+            .collect();
+        let words = json!(["https://github.com/o/r/issues/7"]);
+        assert_eq!(
+            lines,
+            [
+                json!({"Sprout": {"words": words, "surface": "launcher"}}),
+                json!({"Sprout": {"words": words}})
+            ],
+            "first with the surface, then the same without it, and nothing more"
         );
     }
 
