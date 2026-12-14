@@ -1098,6 +1098,16 @@ ShellRoot {
             ["carried", false]);
         Expect.same("a check not lent yet stands as served, without the step that leads nowhere",
             named(rows, "Spec").key, "row:health:spec");
+        // Starts as the seam serves it, starting, with no act and nothing under it: every
+        // case above draws it stopped, with its step in. It reads as a line and its Return
+        // holds still with why, as any served row with no act does.
+        const starting = JSON.parse(seam.text()).find(one => one.key === "row:health:starts").row;
+        const still = places.made(places.watched[root.healthRow.watches], starting,
+            "row:health:starts:starting");
+        Expect.same("Starts served with no act is a line whose Return holds still",
+            [still.name, typeof still.verbs === "function", still.watches, still.still,
+                still.stillWhy, typeof still.run],
+            ["Starts", false, undefined, true, "nothing more here", "undefined"]);
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);
