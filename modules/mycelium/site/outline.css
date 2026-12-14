@@ -300,66 +300,6 @@
   }
 }
 
-/* A mark's own shape: a ring, in the strong ink. */
-.ol .cells a::before {
-  content: "";
-  box-sizing: border-box;
-  inline-size: 7px;
-  block-size: 7px;
-  border: 1.25px solid var(--strong);
-  border-radius: 50%;
-}
-
-/* At work it is filled: the ink cut to a disc by a mask, as the cursor's
-   sprig is cut, so it is a mark drawn and no fill a link wears. */
-.ol .cells .moving::before {
-  background: var(--strong);
-}
-
-@supports (mask: none) {
-  .ol .cells .moving::before {
-    border: 0;
-    border-radius: 0;
-    mask: radial-gradient(circle closest-side, black calc(100% - 0.5px), transparent);
-  }
-}
-
-.ol .cells .silent::before {
-  border: 1px solid var(--muted);
-  opacity: 0.55;
-}
-
-.ol .cells .receptor::before {
-  border-color: var(--gold);
-  border-radius: 1.2px;
-}
-
-/* The ring round a mark: of who must act, where its cell needs him or is
-   stuck; and round the one the pointer or the keys are on, as the map
-   rings the mark it is on, in the page's colour under the pointer and in
-   the focus' own where the keys hold it. */
-.ol .cells :is(.asks, .alert, a:hover, a:focus-visible)::after {
-  content: "";
-  position: absolute;
-  box-sizing: border-box;
-  inline-size: var(--pitch);
-  block-size: var(--pitch);
-  border: 1.5px solid var(--person);
-  border-radius: 50%;
-}
-
-.ol .cells .alert::after {
-  border-color: var(--alert);
-}
-
-.ol .cells a:hover::after {
-  border-color: var(--tint);
-}
-
-.ol .cells a:focus-visible::after {
-  border-color: var(--accent);
-}
-
 /* How many more the group stands for than its line has room to draw: a
    figure, small, in the mono. */
 .ol .cells .rest {
