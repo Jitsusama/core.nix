@@ -62,6 +62,8 @@ pub(super) struct Gathered {
     aside: SetAside,
     /// When the last line was said, by the link's clock.
     said: Option<Instant>,
+    /// Whether any line was said, at a keep or as the link ends.
+    any: bool,
 }
 
 impl Gathered {
@@ -96,8 +98,9 @@ impl Gathered {
     /// where none was. It reads no clock of the link's, so a link
     /// dropped off its runtime says it too.
     pub(super) fn left(&mut self, other: &str, past: Duration, now: i64) -> Option<String> {
-        let line = self.aside.said(other, past, now)?;
+        let line = self.aside.said(other, past, now, !self.any)?;
         self.aside = SetAside::default();
+        self.any = true;
         Some(line)
     }
 }
@@ -142,8 +145,10 @@ impl SetAside {
     }
 
     /// What the log says of these at `now`, set aside from `other`
-    /// once sent over `past` ago: nothing where none was.
-    fn said(&self, other: &str, past: Duration, now: i64) -> Option<String> {
+    /// once sent over `past` ago: nothing where none was. The link's
+    /// `first` such line counts from no line before it, and says so
+    /// by leaving that out.
+    fn said(&self, other: &str, past: Duration, now: i64, first: bool) -> Option<String> {
         if self.count == 0 {
             return None;
         }
@@ -175,8 +180,13 @@ impl SetAside {
             };
             format!("the peers they name most: {}{rest}", named.join(", "))
         };
+        let since = if first {
+            ""
+        } else {
+            " since this was last said"
+        };
         Some(format!(
-            "set aside {} of the messages held back from {other} since this was last said, \
+            "set aside {} of the messages held back from {other}{since}, \
              each sent over {} min ago: {sent}; {peers}",
             self.count,
             past.as_secs() / 60

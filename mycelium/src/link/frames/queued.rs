@@ -109,10 +109,16 @@ impl Held {
         if !most || self.said.is_some_and(|at| at.elapsed() < KEEP_EVERY) {
             return;
         }
+        // The first such line counts from no line before it.
+        let since = if self.said.is_some() {
+            ", since this was last said"
+        } else {
+            ""
+        };
         said!(
             "{} was held past its turn for an ask or an answer in view: {} of its shares \
              and facts waited out all {HELD_AHEAD_MOST} frames the hold lasts, and {} were \
-             heard sooner, {} frames past their turns in all, since this was last said",
+             heard sooner, {} frames past their turns in all{since}",
             self.whose.as_deref().unwrap_or("the other end"),
             self.most,
             self.sooner,

@@ -41,6 +41,10 @@ pub(super) struct Late {
     /// The most frames the other end said that waited here unheard at
     /// once, since the link's last keep.
     waited: usize,
+    /// Whether a line was said of any before.
+    said: bool,
+    /// Whether what is owed was asked before: each keep asks.
+    asked: bool,
 }
 
 impl Late {
@@ -81,15 +85,31 @@ impl Late {
     /// none was. The most frames that waited here unheard is counted
     /// anew from here, whether or not a line is said: a backlog that
     /// drained before a late message came is none of that message's.
+    ///
+    /// The first line counts from no line before it, and one said
+    /// where this was never asked before, as at a link's first keep
+    /// or as a link ends before one, counts its frames from no keep:
+    /// each says so by leaving the clause out.
     pub(super) fn owed(&mut self, other: &str) -> Option<String> {
         let waited = std::mem::take(&mut self.waited);
+        let kept_before = std::mem::replace(&mut self.asked, true);
         let (most, id) = self.latest.take()?;
         let (count, soonest) = (std::mem::take(&mut self.count), self.soonest);
+        let since_said = if std::mem::replace(&mut self.said, true) {
+            ", since this was last said"
+        } else {
+            ""
+        };
+        let since_kept = if kept_before {
+            " since the last keep"
+        } else {
+            ""
+        };
         Some(format!(
-            "kept here more than a minute after their sending, since this was last said: \
+            "kept here more than a minute after their sending{since_said}: \
              {count} of the messages {other} said, the soonest {} min after and the latest \
              {} min after, {}, with as many as {waited} frames it said waiting here unheard \
-             at once since the last keep",
+             at once{since_kept}",
             soonest / 60_000,
             most / 60_000,
             quoted(&id)
