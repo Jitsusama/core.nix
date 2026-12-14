@@ -13,9 +13,10 @@
  * approval past the list keeps its own landing beside it.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
 import {
@@ -56,14 +57,23 @@ const over = (
 	return { ...made, said, kept, logs };
 };
 
-/** Keep `authors` as the person's list in the package config. */
-const listing = (authors: unknown) => {
+/** Keep `posting` as the person's posting settings in the package config. */
+const keeping = (posting: object) => {
 	mkdirSync(dirname(packageConfigPath()), { recursive: true });
 	writeFileSync(
 		packageConfigPath(),
-		JSON.stringify({ sections: { review: { posting: { authors } } } }),
+		JSON.stringify({ sections: { review: { posting } } }),
 	);
 };
+
+/** Keep `authors` as the person's list in the package config. */
+const listing = (authors: unknown) => keeping({ authors });
+
+/** What the machine's record says the newest post went on. */
+const recordedOn = () =>
+	JSON.parse(
+		readFileSync(postedFile(), "utf8").trimEnd().split("\n").at(-1) ?? "{}",
+	).on;
 
 afterEach(() => rmSync(packageConfigPath(), { force: true }));
 
@@ -145,6 +155,18 @@ describe("a post a session makes in the person's name", () => {
 		expect(said()).toEqual([
 			postsOn(3304, "Remarked on", { kind: "remark", on: "list", posts: 1 }),
 		]);
+	});
+
+	it("says what let it go: the change being their own, as the record does", async () => {
+		keeping({ own: ["morgan"] });
+		const { says, said } = over(3309, windowHolding());
+
+		await says();
+
+		expect(said()).toEqual([
+			postsOn(3309, "Remarked on", { kind: "remark", on: "own", posts: 1 }),
+		]);
+		expect(recordedOn()).toEqual({ by: "own" });
 	});
 
 	it("says an approval past the list beside the approval's own landing", async () => {
