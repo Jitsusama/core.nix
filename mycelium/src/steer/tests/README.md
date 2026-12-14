@@ -2,6 +2,10 @@
 
 The cases of `../../steer.rs` kept apart from its own, by subject:
 
+- `asleep.rs`: which steers waiting unread in an inbox count. Of the
+  acts a node delivers only a park goes uncounted. Words count, and
+  so does a file that can't be read, holds no JSON object or whose
+  act is no word.
 - `unread.rs`: the wake of a park whose presence names a hold in a
   folder of holds that nothing can be read of. One that isn't there
   holds no holder, so nothing wakes the park. One that is there and

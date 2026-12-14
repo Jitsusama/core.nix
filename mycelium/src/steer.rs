@@ -865,6 +865,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 
 #[cfg(test)]
 mod tests {
+    mod asleep;
     mod unread;
     use super::*;
     use serde_json::json;
