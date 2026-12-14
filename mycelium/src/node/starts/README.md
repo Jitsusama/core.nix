@@ -2,6 +2,8 @@
 
 What `../starts.rs` keeps apart from itself, each a module of it:
 
+- `asked.rs`: a start's line as it is first written, of what its
+  ask says and nothing the node judged of it.
 - `lives.rs`: the starts held past the book's bound. The newest start
   of each hold says who asked for its cell, what it is called, who may
   end it and what it sprouted from, and nothing else keeps those, so

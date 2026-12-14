@@ -35,6 +35,7 @@ use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::By;
 
+mod asked;
 mod lives;
 mod named;
 mod new_pi;
@@ -415,46 +416,6 @@ fn is_none_joined(joined: &u32) -> bool {
 }
 
 impl Kept {
-    /// A line for `asked`, asked by `by` at `at`, keeping what its ask
-    /// says of itself and nothing of what the node judged of it: no
-    /// starter, quest, session it brings back or outcome yet, and
-    /// nothing of who a relaying node says asked it, which only the
-    /// node that judged that relay may keep.
-    #[must_use]
-    pub fn asked(at: i64, by: By, asked: &crate::wire::Start) -> Self {
-        Self {
-            at,
-            by,
-            started_by: None,
-            folder: asked.folder.clone(),
-            program: asked.command.first().cloned(),
-            resumes: None,
-            reopens: None,
-            carried: None,
-            left_started_by: None,
-            left_with_no_starter: None,
-            arrival_matched_no_carry: None,
-            arrives: crate::carry::arrives(&asked.command).is_some(),
-            machine: None,
-            held: None,
-            failed: None,
-            refused: None,
-            once: None,
-            joined: 0,
-            again: false,
-            declared: asked.work.fence,
-            relayed_from: None,
-            relay_proven: false,
-            title: asked.title.clone(),
-            owner: asked.owner.clone(),
-            quest: None,
-            sprouted_from: None,
-            made_by: asked.made_by.clone(),
-            asked: None,
-            unattended: asked.unattended,
-        }
-    }
-
     /// The machine whose relays it is counted beside, apart from each
     /// other start no cell is charged for: the one that relayed it,
     /// where no cell started it and a link's key proved the relay
