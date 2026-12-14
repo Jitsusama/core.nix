@@ -86,6 +86,27 @@ fn an_ask_of_small_words_is_cut_at_the_last_word_with_room() {
     assert_eq!(said, row, "an ask of small words in a narrow window");
 }
 
+/// The first ask he lost letters at was of 56 squares in a window
+/// of 74: one that fits the row alone and not beside the key.
+#[test]
+fn an_ask_that_fits_the_row_alone_and_not_beside_the_key_is_cut_for_it() {
+    let asks = "Shall I land the change that renames the three old ones?";
+    let cut = "Shall I land the change that renames the three old\u{2026}";
+    let row = format!("{cut} \u{b7} i types to the cell");
+    let said = under(&come_to_one_that_asks(74, asks));
+    assert_eq!(said, row, "an ask of 56 squares in a window of 74");
+}
+
+/// A row the cut ask and the key fill to its last square says both.
+#[test]
+fn an_ask_cut_to_fill_the_row_to_its_last_square_still_names_the_key() {
+    let said = asked_at_length(73);
+    let cut = "Shall I land the change that renames the three old\u{2026}";
+    let row = format!("{cut} \u{b7} i types to the cell");
+    assert_eq!(said.chars().count(), 73, "the row isn't filled: {said}");
+    assert_eq!(said, row, "a row filled to its last square");
+}
+
 /// What the row under the line says once the terminal is made
 /// `columns` wide.
 fn at_width(opened: &mut Opened, columns: u16) -> String {
