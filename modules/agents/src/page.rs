@@ -288,9 +288,10 @@ pub fn moment(place: &str, id: &str, name: &str, time: &Value) -> Row {
 }
 
 /// What a page's AI Spend says with no figure to say: none where
-/// spend-watch was read and says none, unread where it wasn't read at
-/// all, as the top's AI Spend and a cell's say it, and nothing while the
-/// screen is shared, where the row keeps its place with an empty side.
+/// spend-watch read a day and says none, unread where it read none
+/// (`SpendSeen::Unread`), as the top's AI Spend says it, and nothing
+/// while the screen is shared, whatever was read, where the row keeps
+/// its place with an empty side.
 #[must_use]
 pub fn unspent(spoken: &Spoken, seen: SpendSeen) -> Vec<Value> {
     match seen {
