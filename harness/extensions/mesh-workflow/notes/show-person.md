@@ -210,11 +210,13 @@ never that it is on his list.
 No look is laid to hold back a review the person asked for. A
 session confident in one publishes it (`review_draft`), and the
 posting rule alone holds what must wait, in a refusal that says
-what to do; a look laid by a session's own caution or a peer's word
+what to do; a look laid by a session's own caution or a peer's wish
 would be a thing waiting on him for what he already asked.
-Only his own line to the session asking to see it before it is
-posted (as "show me first" or "give me an overview before posting")
-makes a review wait, and the tool's description says so.
+Only his own line asking to see it before it is posted (as "show
+me first" or "give me an overview before posting") makes a review
+wait, said to the session or passed on to it word for word, with
+its time, by the session he said it to, as the tool's description
+says; a peer's own wish to see it first holds nothing.
 
 A look of kind `file` names a path only its own machine holds, so
 the want carries the file's text beside it, as `text` in its look

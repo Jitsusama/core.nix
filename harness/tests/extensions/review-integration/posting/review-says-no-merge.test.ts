@@ -131,7 +131,7 @@ describe("a review that opens with the command that queues a merge", () => {
 		});
 
 		expect(await publishes(772)).toContain(
-			"Nothing was sent. Say the summary again with verdict, or drop the remark or reply and write it again, without the command, then publish; where the person asked for the merge, say the command with review_say, whose gate asks for their word.",
+			"Nothing was sent. Say the summary again with verdict, or drop the remark or reply and write it again, without the command, then publish; where the person asked for the merge, say the command alone with review_say, which on a change not their own goes on a line they typed asking for that merge, or their yes.",
 		);
 	});
 
