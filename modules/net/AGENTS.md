@@ -453,7 +453,10 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   it runs by the one refused. A word not found exits `TryAgain` only
   while an id it may be went unsaid, as on a TV just woken. An id net
   knows, or a name `apps.txt` lists, may be only its own ids, and waits
-  on any the TV didn't say of, for any reason. Any other word may be the
+  on any the TV didn't say of, for any reason, as a TV just woken may
+  refuse one; a TV without the app that refuses one of its ids at each
+  ask leaves it at `TryAgain` at each try, which `net devices ... apps`
+  staying short of it across tries tells. Any other word may be the
   TV's own name for any id, as the TV names its apps itself, so it
   waits only on one unheard: its ask timed out, failed or was put off
   by a 5xx, a 408, a 425 or a 429, or was left unasked; not where the
