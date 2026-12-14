@@ -16,9 +16,10 @@
 //!   ([`crate::carry::secrets::names_a_secret`], as a carry judges a
 //!   handover's files), or whose text holds one of the shapes
 //!   [`shape_of`] lists;
-//! - only a document the quest's hypha names is ever opened, so its
-//!   attachments, its scratch, its sessions and its memory are never
-//!   sent, nor is anything reached through a link: the quest's folder,
+//! - only a document the quest's hypha names is ever opened, or a
+//!   file of its attachments asked by the name their list gives
+//!   ([`attached`]), so its scratch, its sessions and its memory are
+//!   never sent, nor is anything reached through a link: the quest's folder,
 //!   the document's folder and the document are each opened from the
 //!   folder holding them, as what they are, so none swapped for a link
 //!   meanwhile leads anywhere else;
@@ -37,7 +38,8 @@
 //!
 //! Every term a document is sent on is judged here; the shapes of a
 //! token are in [`shapes`], the README's mark in [`front`], how a name
-//! is opened in [`folders`], and who is answered in [`asks`].
+//! is opened in [`folders`], who is answered in [`asks`], and a quest's
+//! attachments, listed and read by name, in [`attached`].
 
 use std::collections::VecDeque;
 use std::fs;
@@ -55,6 +57,7 @@ use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Piece, View};
 use crate::{daemon, forage};
 
 mod asks;
+mod attached;
 pub(super) mod cells;
 mod folders;
 mod front;
@@ -63,7 +66,8 @@ mod open;
 mod pieces;
 mod shapes;
 
-use folders::{file_in, folder_in, root_at};
+pub(in crate::node) use attached::names_attached;
+use folders::{file_in, folder_below, folder_in, root_at};
 #[cfg(test)]
 use front::lines_taken;
 use front::marked_home;
@@ -306,7 +310,9 @@ impl Documents {
             Err(Missing::Index) if alone => "the record of a quest its index doesn't hold",
             Err(Missing::Index) => "a document of a quest its index doesn't hold",
             Err(Missing::Document) => &format!("a document {quest} doesn't name"),
-            Err(Missing::Text) => &format!("{quest}'s {name}, which isn't text"),
+            Err(Missing::Text | Missing::Attached) => {
+                &format!("{quest}'s {name}, which isn't text")
+            }
             Err(Missing::Store(error)) => {
                 &format!("{what} while the quest store can't be read: {error}")
             }
@@ -486,8 +492,7 @@ fn sent(
     if marked_home(readme)? {
         return Ok(Sent::Home(record));
     }
-    named_in(&record, name)?;
-    Ok(match text_of(&folder, name)? {
+    Ok(match text_asked(&folder, &record, name, MOST_SENT)? {
         Text::Said(text) => Sent::Whole(record, text),
         Text::Long => Sent::Long(record),
         Text::Token(shape) => Sent::Token(record, shape),
@@ -517,6 +522,26 @@ enum Text {
     Token(&'static str),
 }
 
+/// What an ask for `name` of the quest in `folder` is read as, to
+/// `most` bytes at the most: the list of the quest's attachments where
+/// it is that list's name, a file of them where it names one as their
+/// list does, and else a document, which the quest's hypha `record`
+/// must name. An attachment is read on a document's terms; one that
+/// isn't text says so of itself.
+fn text_asked(folder: &fs::File, record: &Value, name: &str, most: u64) -> Result<Text, Missing> {
+    if name == attached::LISTED {
+        return attached::listed(folder, most);
+    }
+    if !attached::names_one(name) {
+        named_in(record, name)?;
+        return text_within(folder, name, most);
+    }
+    text_within(folder, name, most).map_err(|missing| match missing {
+        Missing::Text => Missing::Attached,
+        other => other,
+    })
+}
+
 /// What the document `name`, which its quest's hypha names, holds in
 /// the quest's `folder`: opened from the folder holding it and never
 /// through a link, read to [`MOST_SENT`] at most, and kept where its
@@ -526,16 +551,18 @@ fn text_of(folder: &fs::File, name: &str) -> Result<Text, Missing> {
 }
 
 /// [`text_of`], read to `most` bytes at the most: every term but the
-/// length is judged of the text whole, however long it may be.
+/// length is judged of the text whole, however long it may be. Each
+/// folder the name passes through is opened from the one holding it,
+/// and a name any part of which says a secret is kept unopened.
 fn text_within(folder: &fs::File, name: &str, most: u64) -> Result<Text, Missing> {
     let (within, file) = name
         .rsplit_once('/')
         .map_or((None, name), |(within, file)| (Some(within), file));
-    if crate::carry::secrets::names_a_secret(file) {
+    if name.split('/').any(crate::carry::secrets::names_a_secret) {
         return Ok(Text::Token("its name says it holds a secret"));
     }
     let within = match within {
-        Some(within) => &folder_in(folder, within)?.ok_or(Missing::Document)?,
+        Some(within) => &folder_below(folder, within)?.ok_or(Missing::Document)?,
         None => folder,
     };
     let document = file_in(within, file)?.ok_or(Missing::Document)?;
@@ -599,6 +626,9 @@ enum Missing {
     Document,
     /// Its text: it isn't text.
     Text,
+    /// An attachment's text: it isn't text, and none that isn't is
+    /// sent.
+    Attached,
     /// The store: it is there and can't be read now.
     Store(Errno),
     /// The piece asked for: the document is there and no piece of it
@@ -614,6 +644,10 @@ impl Missing {
             Self::Index => "this node's store holds that quest and its index doesn't; ask again",
             Self::Document => "the quest's hypha names no such document",
             Self::Text => "the document isn't text",
+            Self::Attached => {
+                "the attachment isn't text, and no ask sends one that isn't: tell your \
+                 orchestrator, as a finding"
+            }
             Self::Store(_) => "the quest store can't be read now; ask again",
             // Said after why, which names the document ([`Unsent::of`]).
             Self::Piece(_) => crate::wire::FROM_ITS_START,
