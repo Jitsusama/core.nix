@@ -219,15 +219,17 @@ Scope {
     }
 
     // One said again in place that tells something new comes back on screen, as one arriving
-    // would, unless notices are held and it isn't urgent, when it keeps resting. Arrivals
-    // asks for it through Notices, and the daemon says it was raised.
+    // would, unless notices are held and it isn't urgent, when it keeps resting, or the
+    // machine draws no card, when it's unread again where it rests and what it tells lies
+    // as a letter (Margin.qml). Arrivals asks for it through Notices, and the daemon says it
+    // was raised.
     Connections {
         target: Notices
 
         function onRaisedChanged() {
             const id = Notices.raised?.id;
             const notification = root.tracked.find(one => one.id === id);
-            if (!notification
+            if (!notification || !Options.notices.cards
                 || Quiet.on && notification.urgency !== NotificationUrgency.Critical)
                 return;
             Notices.wake(id);

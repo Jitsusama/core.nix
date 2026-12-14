@@ -166,10 +166,9 @@ Scope {
             at,
             linger: root.linger
         });
-        root.waits = !Options.notices.cards ? [] : Marks.awaited(root.waits, root.before, root.lit, {
-            at,
-            wait: root.wait
-        });
+        const moment = { at, wait: root.wait };
+        root.waits = !Options.notices.cards ? []
+            : Marks.awaited(root.waits, root.before, root.lit, moment);
         root.before = root.lit;
         const times = root.kept.concat(root.waits).map(one => one.until);
         if (times.length === 0) {
