@@ -22,7 +22,9 @@ use super::{Keys, Maker, OrNone, Typed, is_a_hash, once, text};
 /// node's own socket, it says beside them how that session's hold
 /// stood ([`Asker`]). Where the person's sprout named the surface
 /// that asked it and that node proved the word, it says
-/// `"surface": WORD` ([`super::Sprout::surface`]).
+/// `"surface": WORD` ([`super::Sprout::surface`]). Where a cell's
+/// session asked it and that node proved which session that is, it
+/// says `"asker": ID`, that session's id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.
@@ -37,6 +39,10 @@ pub struct Asked {
     /// counted the start proved the word its sprout said.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
+    /// The asking session's id, as the node that counted the start
+    /// proved it, where it proved one: on the wire, `asker`.
+    #[serde(rename = "asker", skip_serializing_if = "Option::is_none")]
+    pub asking_session: Option<String>,
     /// How the asking session's hold stood as that node counted it,
     /// written among the words above, where that node read it.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -91,13 +97,27 @@ impl Asker {
 }
 
 impl Asked {
+    /// The longest id a session is said by on the wire, in characters.
+    pub const SESSION_LONGEST: usize = 64;
+
+    /// Whether `id` is one a session is said by on the wire: lowercase
+    /// letters, digits and `-`, [`Self::SESSION_LONGEST`] at most and
+    /// never none. Whether a session goes by it is a node's to judge.
+    #[must_use]
+    pub fn is_a_session(id: &str) -> bool {
+        let plain = |each: u8| matches!(each, b'a'..=b'z' | b'0'..=b'9' | b'-');
+        (1..=Self::SESSION_LONGEST).contains(&id.len()) && id.bytes().all(plain)
+    }
+
     /// It where it could be so: asked by a cell whose address could be
     /// one or by the person ([`Maker::fit`]), at no time before the
     /// epoch, of words hashed to 64 lowercase hex digits where it
     /// says any, and of none only where its asker said the person is
     /// behind it. A surface is kept only of the person's ask and as
     /// a word one is named by ([`super::Sprout::is_a_surface`]),
-    /// which costs it that word alone.
+    /// which costs it that word alone; so does an asking session,
+    /// kept only of a cell's ask and as an id one is said by
+    /// ([`Self::is_a_session`]).
     #[must_use]
     pub fn fit(self) -> Option<Self> {
         let Self {
@@ -105,6 +125,7 @@ impl Asked {
             at,
             words,
             surface,
+            asking_session,
             asker,
         } = self;
         let by = by.fit()?;
@@ -114,6 +135,7 @@ impl Asked {
         let asker = asker.and_then(|asker| asker.fit()).map(Box::new);
         let persons = matches!(by, Maker::Person);
         let surface = surface.filter(|word| persons && super::Sprout::is_a_surface(word));
+        let asking_session = asking_session.filter(|id| !persons && Self::is_a_session(id));
         let hashed = match &words {
             Some(words) => is_a_hash(words),
             None => asker.as_ref().is_some_and(|asker| asker.behind),
@@ -123,6 +145,7 @@ impl Asked {
             at,
             words,
             surface,
+            asking_session,
             asker,
         })
     }
@@ -170,14 +193,16 @@ impl<'de> Deserialize<'de> for SaidBy {
 /// What is said of who asked a start ([`Asked::or_none`]): one where
 /// `by` and `at` are each said once, as who asks and a whole number,
 /// and `words` once, as text, or not at all; with them which
-/// surface asked where `surface` is said once, as text; and how the
-/// asker's hold stood where `joined` is said once, as a count.
+/// surface asked where `surface` is said once, as text; which session
+/// asked where `asker` is said once, as text; and how the asker's hold
+/// stood where `joined` is said once, as a count.
 #[derive(Default)]
 struct AskedSaid {
     by: Vec<Option<Maker>>,
     at: Vec<Option<i64>>,
     words: Vec<Option<String>>,
     surface: Vec<Option<String>>,
+    asking_session: Vec<Option<String>>,
     joined: Vec<Option<u32>>,
     unjoined_since: Vec<Option<String>>,
     typed: Vec<Option<Typed>>,
@@ -199,6 +224,7 @@ impl Keys for AskedSaid {
             "at" => self.at.push(value(said)?.as_i64()),
             "words" => self.words.push(text(value(said)?)),
             "surface" => self.surface.push(text(value(said)?)),
+            "asker" => self.asking_session.push(text(value(said)?)),
             "joined" => {
                 let count = value(said)?.as_u64();
                 self.joined
@@ -241,8 +267,9 @@ impl Keys for AskedSaid {
             by: once(self.by)?,
             at: once(self.at)?,
             words,
-            // Said twice or as no text, it is none and the rest stands.
+            // Either said twice or as no text is none and the rest stands.
             surface: once(self.surface),
+            asking_session: once(self.asking_session),
             asker: asker(),
         })
     }
