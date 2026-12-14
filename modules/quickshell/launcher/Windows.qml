@@ -728,7 +728,9 @@ Provider {
             act("verb:title", "", Object.assign({ now: true }, titling(window, title))),
             act("verb:close", "", closing(window))
         );
-        return all;
+        // An agent's window is one cell's, as the agents daemon pairs them.
+        const agent = agentsFold.agents[`window:${id}`];
+        return provider.withItsCell(all, agent?.address, agent?.title ?? "");
     }
 
     // What d and y take of a window: its Close and its Copy the Title, as plain

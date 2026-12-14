@@ -10,7 +10,8 @@
 // first, each opened by Return in its default program. The daemon lists
 // them only while that row is ahead (`filesAhead`), and finds among them
 // what's typed there (`finds`). Its drawer says its
-// trunk, checkout and branch.
+// trunk, checkout and branch. Last inside one in which cells work is Cells,
+// the door to them in Agents, saying how they stand (Doors.qml).
 import qs
 import Quickshell
 import QtQuick
@@ -40,12 +41,40 @@ Provider {
         // follows them.
         insideAfterActs: true
         ahead: provider.filesAhead !== "" ? [provider.filesAhead] : []
-        make: (row, key) => ready.thing(row, key, Object.assign({
+        make: (row, key) => provider.doored(ready.thing(row, key, Object.assign({
             what: provider.what,
             hue: row.hue || "program",
             // The key it's served by, so a step into it says which.
             servedKey: key
-        }, key.endsWith(provider.files) ? { finds: provider.findsIn(key) } : {}))
+        }, key.endsWith(provider.files) ? { finds: provider.findsIn(key) } : {})), row)
+    }
+
+    // The doors into Agents (Doors.qml), which make a repository's Cells.
+    readonly property var doors: (provider.launcher?.sources ?? [])
+        .find(one => one.settings.name === "doors") ?? null
+
+    // A repository's row holding, after what the daemon serves inside it,
+    // the door to the cells at work in it, where any are: asked for as the
+    // step is listed, so it says how they stand then. Any other row, and a
+    // repository's that holds nothing to step into, is as made.
+    function doored(made, row) {
+        const key = String(row.held?.key ?? "");
+        const own = made?.verbs;
+        if (row.kind !== "repository" || key === "" || typeof own !== "function")
+            return made;
+        const inside = () => provider.doors?.withRepositoryDoor(own(), key) ?? own();
+        return Object.assign(made, { verbs: inside, targets: inside });
+    }
+
+    // The repository he's in is listed again as its cells move, so its
+    // door says how they stand now, and joins once Agents has answered.
+    Connections {
+        target: provider.doors
+
+        function onRepositoriesMoved() {
+            if (provider.filesAhead !== "")
+                provider.changed();
+        }
     }
 
     // What's typed in Open a File by Name, found among the files inside it

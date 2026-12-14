@@ -659,6 +659,17 @@ ShellRoot {
             places.rowsOf("networks").some(row => row === network[1])
                 && places.rowsOf("cells").some(row => row.key === "cell:TIDE01"),
             names(places.rowsOf("networks")));
+        // A walk goes on into one part of a page, keyed as the daemon keys that part's
+        // row, so the page offers it before its own rows are read and never twice.
+        const part = places.partWalk("network/repo.kept-behind-a-fold",
+            "lens/network/repo.kept-behind-a-fold",
+            { key: "row:network/repo.kept-behind-a-fold:cells", name: "Cells" });
+        Expect.same("a walk into a page's part is that part's row, stepping to its place",
+            [part.key, part.name, part.watches, part.stays],
+            ["row:network/repo.kept-behind-a-fold:cells", "Cells",
+                "lens/network/repo.kept-behind-a-fold", true]);
+        Expect.same("the page offers it while none of its rows is read",
+            places.rowsOf("network/repo.kept-behind-a-fold").map(row => row.key), [part.key]);
         // Whether a name is a network's is the daemon's to say, asked on the link to it.
         for (const name of ["ties.reef02", "repo.gone", "too.soon"])
             places.networkNamed(name, place => root.networksNamed.push([name, place]));

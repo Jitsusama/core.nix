@@ -661,6 +661,7 @@ let
     spend = ./launcher/Spend.qml;
     agents = ./launcher/Agents.qml;
     code = ./launcher/Code.qml;
+    doors = ./launcher/Doors.qml;
     orchestrators = ./launcher/Orchestrators.qml;
     quests = ./launcher/Quests.qml;
     queue = ./launcher/Queue.qml;
@@ -1796,6 +1797,14 @@ in
       code = {
         order = 109;
         source = "code";
+        weight = 0.9;
+      };
+      # The doors into Agents from the launcher's other places, no place of
+      # its own: Machine's Cells, a repository's Cells in Code, and Its
+      # Cell on a row elsewhere that is one cell's.
+      doors = {
+        order = 110;
+        source = "doors";
         weight = 0.9;
       };
       # What Agents knows of the orchestrators: who they are, the talks

@@ -27,7 +27,9 @@ session working in it, by its title and how it stands, and what Joel tells it re
 with the folder and its size. A look's choice, stepped into from For You, reaches the session
 that left it as an answer, and its row says so until the session writes it resolved. A look a
 link names before For You has heard its looks is walked to once they're heard, the foot keeping
-what was told while shut, and nowhere once a key took the cursor. Shut, a
+what was told while shut, and nowhere once a key took the cursor. Machine holds Cells, a door
+to this machine's page in Agents found by its place alone, and a landing holds Its Cell second,
+a door to its session's page; Ctrl+O comes back from either. Shut, a
 session arriving with a landing makes none of Agents' rows,
 which show both once it opens, and a change to its rows isn't told the shell at once, but told it
 at once as it opens.
@@ -2877,6 +2879,97 @@ def test_machine_opens_on_its_row_in_machines_selected_and_on_nothing_none_has(
             and "none has answered since the desktop last started"
             in " ".join(shown["saying"]).replace("\xa0", " ")
             and "skiff" not in " ".join(shown["saying"])
+        )
+    )
+    shell.close_launcher()
+
+
+def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) -> None:
+    """Machine holds Cells, a door to this machine's page in Agents that loses no place.
+
+    The agents' places weren't reached from where he works in the launcher (Joel, 2026-12-14:
+    "not well enough integrated with what i am doing"), so Machine holds the cells on this
+    machine as a row of its own, beside Machines, saying what its row in Agents' Machines
+    says. The first time a shell is in Machine it joins last, once the agents daemon answers,
+    as anything new in a list does; from then on it stands before Machines from the first
+    frame, since the shell keeps that this machine holds cells and offers the row wherever
+    the launcher is. It's found by its place alone, so typed at home "cells" doesn't find
+    it: the shell is asked what those letters find as `launcher find` asks, which is the
+    top's own search and answers at once. Return and Ctrl+] both go through to the page,
+    under Machines, by the name the node calls this machine; Ctrl+O and Ctrl+T come back to
+    Machine on the row that was pressed.
+    """
+    name = here()
+
+    def in_machine(shown: Json) -> bool:
+        return bool(shown["path"][-1:] == ["Machine"] and "Cells" in shown["rows"])
+
+    def placed(shown: Json) -> bool:
+        rows = shown["rows"]
+        return in_machine(shown) and rows[rows.index("Cells") + 1 :][:1] == ["Machines"]
+
+    def back_on_cells(shown: Json) -> bool:
+        return in_machine(shown) and (shown["selected"] or {}).get("name") == "Cells"
+
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.send_chars("machine ")
+    shell.launcher_until(in_machine)
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: not shown["open"])
+    told = json.loads(shell.as_account(shell.ipc("found", "cells")))
+    found = [row["name"] for row in told["rows"]]
+    assert not told.get("open"), f"the launcher was still open, so nothing was searched: {told}"
+    assert "Cells" not in found, f"home found Machine's Cells, a row of its place alone: {found}"
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.send_chars("machine ")
+    shell.launcher_until(placed)
+    shell.normal()
+    shell.down_to("Cells")
+    assert "cell" in shell.showing()["selected"]["side"], shell.showing()["selected"]
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Machines", name])
+    shell.normal()
+    jumped_back(shell)
+    shell.launcher_until(back_on_cells)
+    shell.send_key("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Machines", name])
+    shell.normal()
+    shell.send_key("ctrl-t")
+    shell.launcher_until(back_on_cells)
+    shell.close_launcher()
+
+
+def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place(
+    shell: Shell,
+) -> None:
+    """A landing's acts hold Its Cell second, which opens its session's page in Agents.
+
+    Agents' places weren't reached from the rows that are one cell's (Joel, 2026-12-14: he
+    wants "drilling in/out and cross linking"). The act comes after what Return does, never
+    in its place, does nothing to the cell, and is followed as a door is: Ctrl+O comes back
+    to the landing with the act still selected.
+    """
+    inside = ["agents", "Landed", TRY_FIRST]
+    opened(shell)
+    shell.down_to("Landed")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"][:2] == [STOPPED, TRY_FIRST])
+    shell.normal()
+    shell.down_to(TRY_FIRST)
+    shell.step_in("tab")
+    shell.launcher_until(lambda shown: shown["held"] == inside and "Its Cell" in shown["rows"])
+    rows = shell.showing()["rows"]
+    assert rows.index("Its Cell") == 1, rows
+    shell.down_to("Its Cell")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Paused Quest"])
+    shell.normal()
+    jumped_back(shell)
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == inside and (shown["selected"] or {}).get("name") == "Its Cell"
         )
     )
     shell.close_launcher()
