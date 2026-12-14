@@ -337,7 +337,7 @@ const UNFED_BESIDE: &str = " and wasn't seen to be";
 const WAITED_IN_ALL: &str = "s in all";
 
 /// What a refusal goes on to say of a wait beside the start `machine`
-/// linked for that `ended` it `after` seconds on, where the room's
+/// linked for that `ended` it `after` seconds on, where the machine's
 /// time didn't run out: a start refused late is told what it waited
 /// for and how long, which only the node's log said (our council,
 /// 8 Dec: such a refusal read as one judged at once).
@@ -2243,10 +2243,10 @@ fn held_here_already(why: &str, machine: &str, named: &[String]) -> bool {
 
 /// What refused a start, `why` without the words that follow it where
 /// the start first waited beside another ([`WAITED_BESIDE`]), whether
-/// that room's time ran out or anything else ended the wait: they say
+/// that machine's time ran out or anything else ended the wait: they say
 /// nothing of whether anything began, and are taken off only where
 /// they end `why` whole, and before anything else of it is read, since
-/// the room names what it lacks in its own words.
+/// the machine names what it lacks in its own words.
 fn before_its_wait(why: &str) -> &str {
     why.rsplit_once(WAITED_BESIDE)
         .filter(|(_, waited)| waited.ends_with(UNFED_BESIDE) || waited.ends_with(WAITED_IN_ALL))
@@ -2856,45 +2856,45 @@ pub struct Given {
 /// seconds, and its node in a few more.
 const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
-/// How long a room made or started again has, once its node links,
+/// How long a machine made or started again has, once its node links,
 /// to be handed what a session there would lack
 /// ([`crate::room::Room::lacks`]) before the start it linked for
-/// is judged on what it says: a room's tokens come to it from
+/// is judged on what it says: a worker machine's tokens come to it from
 /// elsewhere, minutes after it is up, so its first word is that a
 /// session there would lack them, and a start judged on that word is
-/// refused with the room it paid to wake standing empty. A quarter
+/// refused with the machine woken for it standing empty. A quarter
 /// of an hour covers a feed that comes each ten minutes
 /// ([`FEED_COMES_EACH`]). A test that sees the wait run out says a
 /// shorter time for its own node ([`Inner::fed_within`]).
 const FED_WITHIN: Duration = Duration::from_secs(15 * 60);
 
-/// How often what a room's sessions need is carried to it, at the
-/// slowest: the tokens of a room in the cloud come from the person's
+/// How often what a worker machine's sessions need is carried to it, at
+/// the slowest: the tokens of one in the cloud come from the person's
 /// own machine by a timer of ten minutes.
 const FEED_COMES_EACH: Duration = Duration::from_secs(10 * 60);
 const _: () = assert!(
     FED_WITHIN.as_secs() >= FEED_COMES_EACH.as_secs() + 5 * 60,
-    "a room is given a whole turn of its feed, and five minutes over, to be fed"
+    "a machine is given a whole turn of its feed, and five minutes over, to be fed"
 );
 
-/// How long a room that was given [`FED_WITHIN`] and stayed unfed is
-/// not given it again while it lacks all it lacked then, whatever it
-/// lacks beside ([`Inner::unfed`], [`Shared::unfed_still`]): a room
-/// whose account will never hold the thing says so at every link, and
-/// each start it links for would else wait a quarter of an hour for
-/// the refusal it had at once before. It ends sooner where the room
-/// is seen to say no longer a thing it lacked then
-/// ([`Shared::watch_unfed`]): handed any of it, its feed works and
-/// was late, and its first word at the next link, which is always
-/// that it lacks what it has not yet been handed, says nothing
-/// against it.
+/// How long a machine given [`FED_WITHIN`] that stayed unfed is not
+/// given it again, for a start that minds a thing it lacked then,
+/// while it lacks all it lacked then, whatever it lacks beside
+/// ([`Inner::unfed`], [`Shared::unfed_still`]): a machine whose account
+/// will never hold the thing says so at every link, and each start it
+/// links for would else wait a quarter of an hour for the refusal it
+/// had at once before. It ends sooner where the machine is seen to say
+/// no longer a thing it lacked then ([`Shared::watch_unfed`]): handed
+/// any of it, its feed works and was late, and its first word at the
+/// next link, which is always that it lacks what it has not yet been
+/// handed, says nothing against it.
 const UNFED_STANDS: Duration = Duration::from_secs(60 * 60);
 
-/// A machine a start waited for whose room wasn't handed what it
+/// A machine a start waited for that wasn't handed what it
 /// lacks ([`Inner::unfed`]).
 struct Unfed {
-    /// What its room said a session there would lack as the wait ran
-    /// out.
+    /// What its own record said a session there would lack as the wait
+    /// ran out.
     lacks: Vec<String>,
     /// How long it was given.
     given: Duration,
@@ -2902,16 +2902,16 @@ struct Unfed {
     at: tokio::time::Instant,
 }
 
-/// How a start's wait for a room to be fed ended, where it didn't run
-/// out ([`Shared::once_fed`]).
+/// How a start's wait for a machine to be fed ended, where it didn't
+/// run out ([`Shared::once_fed`]).
 enum Waited {
-    /// The room no longer says it lacks a thing the work minds.
+    /// The machine no longer says it lacks anything the work minds.
     Fed,
     /// The machine went where no feed reaches it.
     Away(Away),
 }
 
-/// What a start goes on with once its wait beside the start a room
+/// What a start goes on with once its wait beside the start a machine
 /// linked for is over ([`Shared::waits_beside`]).
 enum WaitedBeside {
     /// Nothing: it didn't wait.
@@ -2922,18 +2922,18 @@ enum WaitedBeside {
     Taken((placement::Decision, jiff::Timestamp), String),
     /// What a refusal goes on to say of a wait that is over with no
     /// place taken: from [`WAITED_BESIDE`] to [`UNFED_BESIDE`] where
-    /// the room's time ran out, and to [`WAITED_IN_ALL`] where the
-    /// room was fed or its machine went where no feed reaches it.
+    /// the machine's time ran out, and to [`WAITED_IN_ALL`] where the
+    /// machine was fed or went where no feed reaches it.
     Over(String),
 }
 
-/// Where a machine went as a start waited for its room to be fed, that
+/// Where a machine went as a start waited for it to be fed, that
 /// no feed reaches it there.
 #[derive(Clone, Copy)]
 enum Away {
     /// Its provider stopped it.
     Stopped,
-    /// Its own record says it left the realm.
+    /// It reads as having left the realm ([`Shared::has_left`]).
     Left,
 }
 
@@ -2947,7 +2947,7 @@ impl Away {
     }
 }
 
-/// Whether a room that says a session there would lack `says` lacks
+/// Whether a machine that says a session there would lack `says` lacks
 /// just what `lacked` names, in whatever order: the names are kept as
 /// its harness wrote them, and none is said twice.
 fn lacks_the_same(says: &[String], lacked: &[String]) -> bool {
