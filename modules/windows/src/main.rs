@@ -570,7 +570,7 @@ fn follow_light(shared: &Shared, socket: &Path) {
         let looked = shared
             .looked
             .wait_while(lock(&shared.daemon), |daemon| !daemon.light.looking);
-        let mut looked = looked.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let looked = looked.unwrap_or_else(std::sync::PoisonError::into_inner);
         let awaited = looked.light.awaited();
         drop(looked);
         let look = match UnixStream::connect(socket) {

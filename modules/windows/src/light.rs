@@ -77,9 +77,6 @@ pub struct Held {
     /// daemon for one tells its own connection's end from the next
     /// look's.
     looks: u64,
-    /// Stands in until the mend: the count as the thread's wait ended,
-    /// which is what it numbered a connection by.
-    ahead: u64,
     pub reading: Reading,
     /// The connection to the machine daemon while it's watched, hung up
     /// on once nothing looks.
@@ -92,7 +89,6 @@ impl Default for Held {
             records: BTreeMap::new(),
             looking: false,
             looks: 0,
-            ahead: 0,
             reading: Reading::Waiting,
             stream: None,
         }
@@ -118,8 +114,10 @@ impl Held {
     /// as read again, as it is before the first look: a look ended
     /// before its light was read left the Room Light saying so, with no
     /// act, to whatever read the rows without looking, the launcher's
-    /// walk of every row among them (goes-places, 2026-12-14). Whether
-    /// that changed anything.
+    /// walk of every row among them (goes-places, 2026-12-14). That is
+    /// so whatever ended the look, the machine daemon hanging up among
+    /// them: nothing is heard with nothing looking, so what's held is
+    /// as it was last heard either way. Whether that changed anything.
     pub fn look(&mut self, looking: bool) -> bool {
         if self.looking == looking {
             return false;
@@ -132,46 +130,48 @@ impl Held {
             if let Some(stream) = self.stream.take() {
                 let _ = stream.shutdown(Shutdown::Both);
             }
-            if !self.records.is_empty() {
-                self.reading = Reading::Read;
-            }
+            self.reading = Reading::Read;
         }
         true
     }
 
     /// The look that stands as the thread's wait for one ends: what a
     /// connection refused is said of, there being none to attach.
-    pub fn awaited(&mut self) -> Look {
-        self.ahead = self.looks;
+    #[must_use]
+    pub fn awaited(&self) -> Look {
         Look(self.looks)
     }
 
     /// A connection to the machine daemon is attached to the look that
     /// stands, to be hung up on as that look ends, and the look is
     /// answered; with nothing looking any more it is let go and none is.
-    /// Stands in until the mend: it answers the number read as the wait
-    /// ended, as the thread did.
+    /// Numbered here, as it is attached: read ahead of the connection,
+    /// the number was the look before's where one had turned over while
+    /// the thread connected (a review, 2026-12-14).
     pub fn attached(&mut self, stream: UnixStream) -> Option<Look> {
         if !self.looking {
             return None;
         }
         self.stream = Some(stream);
-        Some(Look(self.ahead))
+        Some(Look(self.looks))
     }
 
     /// The first second of the connection made for `look` passed with
-    /// nothing heard on it. Stands in until the mend: it is said of
-    /// whichever look stands, as the thread said it.
-    pub fn late(&mut self, _look: Look) {
-        self.lapsed(false);
+    /// nothing heard on it: the light is said not read yet while that
+    /// look still stands, and nothing is said of a newer one, whose own
+    /// first second has only begun.
+    pub fn late(&mut self, look: Look) {
+        if self.looking && self.looks == look.0 {
+            self.lapsed(false);
+        }
     }
 
     /// Whether the thread, resting after the connection made for `look`
-    /// ended, rests on. Stands in until the mend: it rests its whole
-    /// time whatever begins, as the thread slept.
+    /// ended, rests on: until a newer look begins, which is asked about
+    /// at once where the thread once slept through its beginning.
     #[must_use]
     pub fn rests(&self, look: Look) -> bool {
-        self.looks >= look.0
+        self.looks == look.0
     }
 
     /// A wait lapsed, or the connection `ended` while a screen is looked
