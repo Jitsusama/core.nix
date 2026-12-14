@@ -27887,6 +27887,8 @@ mod tests {
     mod business;
     // And which networks it says it was started to guard.
     mod guards;
+    // And whether it says a hold on another machine reads as here.
+    mod reads_as_here;
     // And which of those links it says it would let rest.
     mod rests;
     mod rests_asked;
