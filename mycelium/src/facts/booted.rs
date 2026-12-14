@@ -29,6 +29,8 @@ impl Booted {
     /// What the kernel whose folder is `procs` says, or none where it
     /// says no boot time, as a Mac does, which has no such folder.
     pub(super) fn read(procs: &Path) -> Option<Self> {
+        // A file not there holds nothing: a Mac has no such folder,
+        // and a count that is not read is left out, never said as 0.
         let said = |name: &str| std::fs::read_to_string(procs.join(name)).ok();
         let at = at(&said("stat")?)?;
         let routes = said("net/route").unwrap_or_default();
