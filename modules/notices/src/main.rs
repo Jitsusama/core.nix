@@ -170,8 +170,13 @@ fn read(file: &Path) -> Result<String, String> {
 /// Each sender's level and the senders' own words, or why they can't be
 /// read.
 fn judge(args: &Args) -> Result<Judge, String> {
-    let judge =
-        Judge::read(&read(&args.levels)?, &read(&args.senders)?).map_err(|why| why.to_string())?;
+    let levels = read(&args.levels)?;
+    let judge = Judge::read(&levels, &read(&args.senders)?).map_err(|why| why.to_string())?;
+    // Said, since a mistyped word there otherwise reads in the journal as
+    // a machine that set none.
+    if judge.most.is_none() && levels.contains("\"*\"") {
+        eprintln!("notices: the level under `*` is none it knows, so it holds no notice back");
+    }
     match &args.addressed {
         Some(file) => judge
             .addressing(&read(file)?)
