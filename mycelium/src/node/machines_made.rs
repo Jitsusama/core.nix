@@ -132,7 +132,7 @@ impl<S: Store> Shared<S> {
     pub(super) async fn made_standing(&self) -> (Vec<String>, Option<Short>, BTreeSet<String>) {
         let about = self.about_book();
         let names = "the answer to the person's stop of agents' starts names";
-        let last = || self.rooms.reads.last();
+        let last = || self.machines_stopped.reads.last();
         match self.book_read().await {
             Read::Out => {
                 self.said_once(
@@ -207,7 +207,7 @@ impl<S: Store> Shared<S> {
     /// none and answers at once, so the person's asks never gather
     /// reads behind a disk that answers none.
     async fn book_read(&self) -> Read {
-        let reads = &self.rooms.reads;
+        let reads = &self.machines_stopped.reads;
         let Some(out) = Out::begun(&reads.out) else {
             return Read::Out;
         };

@@ -42,14 +42,15 @@ const UNHEARD = { since: 0, keyed: [] };
 
 // The tally of his keys once one more is heard at `at`: the coming back
 // it counts (`since`, as `back` reads it of `still`) and the minutes a
-// key came in (`keyed`, each a count of minutes since 1970), those of
+// key came in (`keyed`, each a count of minutes of his keys' own
+// reading, MarkedAway.qml's `read`), those of
 // the ten up to this one, none older and none after it, so a key is
 // counted once for the minute it comes in, however many come. A
-// minute after this one is one a clock since set back left: kept, it
-// counted again with no key once the clock reached it (a council,
-// 2026-12-14), so a clock set back forgets minutes and replays none.
-// `before` is the tally until now, and one of another coming back
-// starts anew. A key while his keys are said still, with a coming
+// minute after this one is one a clock set back under a second left,
+// which `stepped` lets by: kept, it counted again with no key once
+// the clock reached it (a council, 2026-12-14), so such a step
+// forgets the one minute and replays none. `before` is the tally
+// until now, and one of another coming back starts anew. A key while his keys are said still, with a coming
 // back that bears no time, as a shell holds until it has read what
 // the one before it kept, or at a time that is none counts for no
 // coming back.
@@ -67,53 +68,63 @@ function heard(before, still, at) {
     return { since, keyed: among.concat([minute]) };
 }
 
-// The tally as it stands once the clock reads `now`, having last been
-// read at `last`: none where the clock reads behind that, by however
-// little. The minutes kept are the clock's own names for them, so a
-// clock set back left them reading nearer than they were: nine
-// minutes of his keys, the clock set back five, and one touch minutes
-// after he left followed them as the next minute (a council,
-// 2026-12-14). `heard` sees a clock set back only where the next key
-// lands on a kept minute or before one. Dropped so, five minutes of
-// keys that follow one another are asked for anew. A time that is
-// none drops it too, as `heard` and `back` refuse one: kept through
-// one, a clock set back across that reading went unseen (a council,
-// 2026-12-14). The piece's own clock gives no such time; a case
-// does.
-function clocked(tally, last, now) {
-    return [last, now].every(Number.isFinite) && now >= last ? tally : null;
+// How far the clock was set back between two readings of it, each the
+// clock's own time (`wall`) beside the shell's steady one (`steady`,
+// KeyTimes' now, which no setting of the clock moves): what the
+// steady time ran on by that the clock's did not, and 0 with no
+// reading before, with a time that is none, or under a second. The
+// two are read one after the other and may be a few milliseconds
+// apart, which summed at every key would wander; a step under a
+// second is left to `heard`, which forgets a minute by it at most.
+// A clock set on, and a sleep, which the steady time doesn't run
+// through, read as time gone by, as his keys always took them. So a
+// clock set back while the machine slept is seen only by as far as
+// it went back further than the sleep was long.
+//
+// His keys are read at the clock's time with every such step added
+// back (MarkedAway.qml's `read`), so the time they are read at never
+// goes back by one. Read at the clock's own, a clock set back left
+// the minutes kept reading nearer than they were: nine minutes of
+// his keys, the clock set back five, and one touch minutes after he
+// left followed them as the next minute. The tally was dropped for
+// that at any step back, by however little, with a line in the
+// journal, and a time left to ask again at was left anew, each with
+// rules of its own that three councils found wrong in turn
+// (2026-12-14).
+const STEP = 1000;
+function stepped(last, now) {
+    const times = [last?.wall, last?.steady, now?.wall, now?.steady];
+    if (!times.every(Number.isFinite)) {
+        return 0;
+    }
+    const behind = now.steady - last.steady - (now.wall - last.wall);
+    return behind >= STEP ? behind : 0;
 }
 
-// What the journal is told where a tally that holds minutes is
-// dropped for a clock read behind, and "" where none is, or where
-// a time is none and so read behind nothing: the mark then stands
-// longer than his keys would have had it, and nothing said why, where
-// every other place his keys are held back writes a line (a council,
-// 2026-12-14). Whether it is dropped is `clocked`'s own answer, so
-// the two can't move apart. It names no count of minutes: the coming
-// back's own time stays under the old reading, so his keys wait for
-// the clock to pass ten minutes after it again, an hour and more
-// where it was set back an hour, and "five more" was untrue of that
-// (a council, 2026-12-14). It ends on what does take the mark off.
-const BEHIND_SO = ", so the minutes his keys were heard in count for nothing and are asked "
-    + "for anew, the longer the further it was set back: Say You're Back takes the mark off";
-const BEHIND_NOW = "reads behind where it was last read";
-const BEHIND_LATE = "read behind where it was last read, some time before this line";
-function behind(tally, last, now) {
-    const holds = Array.isArray(tally?.keyed) && tally.keyed.length > 0;
-    const read = [last, now].every(Number.isFinite);
-    return holds && read && clocked(tally, last, now) === null ? behindSaid(false) : "";
+// What is kept of a time the clock gave (`stamp`, a coming back's or
+// a mark's) as his keys first read it: the time, and how far the
+// clock had been set back by then in all (`behind`). Kept as it was
+// (`seen`) while the time is the same one, so a step that comes
+// after moves the reading of his keys and never the time.
+function sighted(seen, stamp, behind) {
+    return seen?.stamp === stamp ? seen : { stamp, behind };
 }
 
-// The line for a drop the piece tells: as `behind` says it where the
-// drop is told as it happens, and for one told after (`late`, by
-// `settled`) in words that say the clock read behind before the line
-// was written. Said late in the first's words, the journal dated the
-// clock's step to a moment it read on, where whoever lines the mark's
-// delay up with the clock's own record finds none (a council,
-// 2026-12-14).
-function behindSaid(late) {
-    return `launcher: the clock ${late ? BEHIND_LATE : BEHIND_NOW}${BEHIND_SO}`;
+// A time so kept (`seen`) as his keys read it: with the steps before
+// its sighting added, as their own reading has them. Read bare, a
+// coming back first seen an hour's step after the shell started read
+// an hour old to keys read an hour on, and a mark said after a step,
+// by keys in use since before it, read as said before they came. A
+// time that is none, or 0 for no time, stays as it is.
+function slid(seen) {
+    const real = Number.isFinite(seen?.stamp) && seen.stamp > 0;
+    return real ? seen.stamp + seen.behind : seen?.stamp ?? 0;
+}
+
+// What the shell keeps of his keys (`still`) with the coming back's
+// time as his keys read it (`since`, `slid` of it).
+function came(still, since) {
+    return still?.word === "here" ? Object.assign({}, still, { since }) : still;
 }
 
 // The coming back that stands over a mark said at `marked`, and 0
@@ -130,84 +141,11 @@ function standing(still, marked) {
 // `marked`, and 0 where none is: the one that stands after the mark
 // (`standing`), and a shell's own start that found no line kept
 // (`stillFrom` 0, Stillness.js's `started`) only where it came ten
-// minutes or more after the mark, as `back` says why. `back` and
-// `counting` both ask this: with the start's rule in `back` alone,
-// the journal's line for minutes dropped was written for a start
-// whose minutes never count (a council, 2026-12-14).
+// minutes or more after the mark, as `back` says why.
 function begun(still, marked) {
     const since = standing(still, marked);
     const unseen = !(still?.stillFrom > 0) && since - marked < IN_USE;
     return unseen ? 0 : since;
-}
-
-// The coming back a tally's minutes could still say him back by, and 0
-// where there is none: the one his keys could say him back by
-// (`begun`), where the tally is of it. The journal's line for minutes
-// dropped is for these alone. Keys in use from before the mark, a
-// mark with no time and a tally of an older coming back say nothing
-// of him whatever the clock reads (`back`), so of those the line said
-// minutes were asked for anew where none ever counted (a council,
-// 2026-12-14).
-function counting(tally, still, marked) {
-    const since = begun(still, marked);
-    return since !== 0 && tally?.since === since ? since : 0;
-}
-
-// Whether his keys, back in use since `since`, may yet ask the door
-// for that coming back: one not asked for (`asked`), or one left to
-// ask again (`again`, none while 0). One the door answered waits on
-// no minutes of theirs.
-function yet(since, asked, again) {
-    return since !== 0 && (since !== asked || again > 0);
-}
-
-// What becomes of minutes dropped that the journal is owed a line
-// for: `owed` is the coming back they were of (0 for none), `since`
-// the one his keys could say him back by now (`begun`), and `door`
-// whether they may ask the door (`may`), may yet ask it for that
-// coming back (`yet`) and are asking it (`asking`). Still owed while
-// any ask is in flight, theirs or a press's, or the door may not be
-// asked: either may turn into a wait, by an ask that fails or a door
-// found. Told where they may yet ask and nothing is in flight, since
-// his keys then wait on those minutes. Owed no more once the door
-// answered, or once another coming back or none stands. Judged only
-// as the drop happened, one in either state went unsaid and his keys
-// then waited; and weighed for an ask in flight only after `yet`, one
-// under a press was told while the press ran, which the door's
-// answer then made a wait that never was (councils, 2026-12-14).
-// Nothing the piece shows turns on the last line's `yet` today: once
-// the door answered for a coming back its `yet` stays false, so a
-// drop kept owed there would be told nowhere either. It is let go all
-// the same, so a later change to `yet` can't tell it.
-function settled(owed, since, door) {
-    if (owed === 0 || owed !== since) {
-        return { owed: 0, tell: false };
-    }
-    if (door.asking) {
-        return { owed, tell: false };
-    }
-    if (door.may && door.yet) {
-        return { owed: 0, tell: true };
-    }
-    return { owed: door.yet ? owed : 0, tell: false };
-}
-
-// The coming back a drop was last told of (`told`), which withholds
-// the line from a further read behind: let go, as 0, once the tally
-// of that coming back is hands at the keys again (`hands`), so the
-// line is said once for a drop and not once for a coming back. Kept
-// for good, it withheld the line at every later clock set back in a
-// coming back, which may be a working day (a council, 2026-12-14).
-// Short of five minutes heard anew it stays: little was gathered,
-// and the line told already says the minutes are asked for anew. A
-// drop still owed its line is let go by the same rule: its minutes
-// heard anew, his keys wait on none of them, and told all the same
-// the line was written in the very call that asked the door by them
-// (a later council, that day).
-function latched(told, tally, now) {
-    const again = told !== 0 && tally?.since === told && Array.isArray(tally.keyed)
-        && hands(tally, now);
-    return again ? 0 : told;
 }
 
 // Whether the tally is hands at the keys at `now`: the five newest
@@ -336,21 +274,6 @@ const AGAIN_AT_MOST = 60 * MINUTE;
 function leftTo(ended, tries) {
     const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
     return Math.round(ended / MINUTE) * MINUTE + Math.min(AGAIN_AT_MOST, doubled);
-}
-
-// The time a coming back is left to ask again at (`again`, none
-// while 0) once the clock reads `now`, having last been read at
-// `last`: as it was, and where the clock reads behind that, as long
-// again from the new reading as its count of asks that failed
-// (`tries`) leaves it, where that is the sooner. Kept under the old
-// reading, his keys asked later by as far as the clock was set back,
-// with no ceiling (a council, 2026-12-14). Left anew whichever was
-// sooner, a clock stepped back two seconds a minute before an ask
-// was due left his keys the whole wait again, up to an hour (a
-// later council, that day): a set back never makes the ask later.
-function releft(again, tries, last, now) {
-    const setBack = [last, now].every(Number.isFinite) && now < last;
-    return setBack ? Math.min(again, leftTo(now, tries)) : again;
 }
 
 // How many asks in a row ended so (`tries`) as his keys, back in use
