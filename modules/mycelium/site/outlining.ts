@@ -29,6 +29,9 @@ interface Drawn {
 /** A drawing that moves nothing under the reader, as a reading's is. */
 const AS_IT_STANDS: Marking = { arriving: false, scroll: false };
 
+/** The fold a pick names while no group lists its cell: none, so no group's line takes it. */
+const UNLISTED = "";
+
 /** The outline view: its rows, the folds opened in it, and the walk of them. */
 class Outlining {
   /** Where the reader is and what they have open, and the keys that step them. */
@@ -122,8 +125,9 @@ class Outlining {
   /**
    * The picked cell in the group `drawn` lists it in, which a reading may have moved it to,
    * so what lets it go follows it there. A cell that asks or is stuck is a row of its own
-   * and in no group: it stays picked while that row is open, so the row doesn't shut under
-   * the reader once the cell is back in a group, and is picked no more once it is shut.
+   * and in no group: it stays picked while that row is open, naming no group, so the row
+   * doesn't shut under the reader once the cell is back in one, whatever group was opened
+   * or shut meanwhile.
    */
   #followed(drawn: Drawn): { readonly id: string; readonly fold: string } | null {
     const picked = this.#picked;
@@ -132,7 +136,7 @@ class Outlining {
     }
     const at = foldOf(drawn.web, picked.id.slice(2));
     if (at === undefined) {
-      return this.walk.path.includes(picked.id) ? picked : null;
+      return this.walk.path.includes(picked.id) ? { id: picked.id, fold: UNLISTED } : null;
     }
     return { id: picked.id, fold: at.fold };
   }
@@ -203,6 +207,11 @@ class Outlining {
       return false;
     }
     const { path } = this.walk;
+    // A pick no group lists is held by its open row alone: shut, it is let go here, at the
+    // press, and not by whichever reading comes next.
+    if (this.#picked?.fold === UNLISTED && !path.includes(this.#picked.id)) {
+      this.#picked = null;
+    }
     this.#lines = outlineOf(drawn.now, drawn.web, {
       path,
       unfolded: this.#unfolded,
