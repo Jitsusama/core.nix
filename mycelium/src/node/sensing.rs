@@ -118,7 +118,7 @@ use crate::daemon;
 use crate::declared::Kind;
 use crate::receptor;
 use crate::record::{Session, State};
-use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes};
+use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes, kept};
 use crate::store::{self, Store};
 use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
@@ -541,8 +541,8 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
 /// table `open` says.
 fn unanswered(wanted: &Wanted, open: &Open) -> Option<String> {
     let sense = &wanted.sense;
-    if sense.unit().source() == changes::SOURCE {
-        return changes::answers(sense).err();
+    if let Some(answer) = kept::node_answers(sense) {
+        return answer.err();
     }
     open.sources().answers(sense)?.err()
 }
@@ -584,7 +584,7 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
             fence: Kind::Strict,
             untold: None,
         };
-        for wanted in asked.taken {
+        for wanted in kept::open_where_shut(asked.taken, &mut cell.taken, &mut cell.refused) {
             let unit = wanted.sense.unit();
             let why = format!(
                 "{unit} isn't open on this machine, where no unit is open: {}",

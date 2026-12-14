@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use super::record::Record;
-use super::source::Reads;
+use super::source::{Reads, counted};
 use super::{Held, Kept, Tray, at, let_go, rooms};
 use crate::sense::changes;
 use crate::sense::{Event, Unit};
@@ -74,10 +74,7 @@ fn no_room(
     units: &BTreeMap<Unit, Kept>,
     records: &BTreeMap<(String, String), Record>,
 ) -> String {
-    let own = matches!(reads, Reads::Changes);
-    let beside = units
-        .keys()
-        .filter(|unit| (unit.source() == changes::SOURCE) == own);
+    let beside = units.keys().filter(|unit| counted(unit) == reads.counts());
     let unsensed = |unit: &&Unit| !records.values().any(|record| record.senses(unit));
     match beside.filter(unsensed).count() {
         0 => reads.full(),
