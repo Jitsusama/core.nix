@@ -11,6 +11,10 @@ use serde_json::Value;
 use crate::declared::Kind;
 use crate::group::Group;
 
+mod landing;
+
+pub use landing::Landing;
+
 /// Something said to one or more groups. Written once and never changed:
 /// a correction is a new message that names the one it supersedes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -477,22 +481,6 @@ pub struct Want {
     /// question whole. A harness too old to say it leaves it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked: Option<String>,
-}
-
-/// Something a session landed: a change merged, or an item of its plan done.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Landing {
-    /// When, as an RFC 3339 instant.
-    pub at: String,
-    /// What landed, by the name its own place gives it, such as
-    /// `mycelium#81` or a plan's item.
-    #[serde(rename = "ref")]
-    pub reference: String,
-    /// What it is, in one plain line.
-    pub what: String,
-    /// What it means to the person, when it means something to them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub person: Option<String>,
 }
 
 /// What a session's plan does next, and what it chose last.
