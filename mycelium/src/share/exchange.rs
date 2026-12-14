@@ -213,7 +213,7 @@ impl Places {
     /// or taking one, under a lock on `given.lock` in its state: each
     /// word of a person's that gives a quest or takes it back holds
     /// them, as does a carry's seat as it is given
-    /// ([`Self::seat_for_a_carry`]) and as it is taken back
+    /// ([`Self::session_for_a_carry`]) and as it is taken back
     /// ([`Self::take_back_a_carrys`]), so none of them comes between
     /// another's look at a mark and what it then does with it.
     /// Whoever holds a quest's ledger too takes that first. Reading a
@@ -315,7 +315,7 @@ impl Places {
     /// Whether worker `worker` holds quest `id` by a person's word:
     /// its mark reads as a gift to read ([`Self::give`]), with its
     /// attachments whole or not, to write, or as a seat given by
-    /// hand. A carry's own seat ([`Self::seat_for_a_carry`]) doesn't,
+    /// hand. A carry's own seat ([`Self::session_for_a_carry`]) doesn't,
     /// nor does a mark that can't be read or reads as none of those,
     /// so what only a person's gift is sent stays home from each.
     #[must_use]
@@ -393,9 +393,9 @@ impl Places {
     }
 
     /// Takes back from worker `worker` the seat on quest `id` a carry
-    /// gave it ([`Self::seat_for_a_carry`]), as [`Self::take_back`]
+    /// gave it ([`Self::session_for_a_carry`]), as [`Self::take_back`]
     /// takes a gift, only where its mark still reads as the carry's
-    /// own ([`Self::seated_for_a_carry`]): the look and the taking
+    /// own ([`Self::given_a_session_for_a_carry`]): the look and the taking
     /// are made holding this machine's gifts, as a person's word
     /// that gives the quest holds them, so a gift made as the carry
     /// is refused either stands before the look, and is left, or
@@ -406,7 +406,7 @@ impl Places {
     /// As [`Self::take_back`].
     pub fn take_back_a_carrys(&self, worker: &str, id: &str) -> io::Result<bool> {
         let _gifts = self.holds_gifts()?;
-        if !self.seated_for_a_carry(worker, id) {
+        if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(false);
         }
         self.take_back_held(worker, id).map(|()| true)
@@ -1143,7 +1143,7 @@ impl Places {
     /// and never a deletion. It is given whole: the worker is sent the
     /// quest's scratch and each attachment as well, which a carry's
     /// session starts from, and a worker given a seat
-    /// ([`Self::give_a_seat`]) is given the rest so, which the log
+    /// ([`Self::give_a_session`]) is given the rest so, which the log
     /// says. Giving it again with
     /// [`Self::give`] takes the writing back; sharing it again with
     /// [`Self::offer_to`] doesn't. One a carry made and has yet to
@@ -1172,7 +1172,7 @@ impl Places {
         }
         // A seat's mark is written over where it stands, for the same
         // reason, and never without a word of it.
-        if self.given_a_seat(worker, id) {
+        if self.given_a_session(worker, id) {
             fs::write(self.given_to(worker).join(id), WRITES)?;
             said!(
                 "{id} is given to {worker} whole from now, where it was given a seat on \
@@ -1278,7 +1278,7 @@ impl Places {
         let holds = |name: &String| {
             name != but
                 && may_be_machine(name)
-                && (self.given_to_write(name, id) || self.given_a_seat(name, id))
+                && (self.given_to_write(name, id) || self.given_a_session(name, id))
         };
         let mut writers: Vec<String> = names.filter(holds).collect();
         writers.sort();
@@ -1361,7 +1361,7 @@ impl Places {
         let kept = fs::read_to_string(self.carry_from(worker, id).join(ABOVE));
         let kept = kept.unwrap_or_default();
         // The mark is read only where something was kept.
-        let stands = || self.given_to_write(worker, id) || self.given_a_seat(worker, id);
+        let stands = || self.given_to_write(worker, id) || self.given_a_session(worker, id);
         if kept.is_empty() || !stands() {
             return Vec::new();
         }
@@ -1371,7 +1371,7 @@ impl Places {
 
     /// Whether quest `id` was given to worker `worker` to write, whole
     /// ([`Self::give_to_write`]): never of one given a seat on it
-    /// ([`Self::given_a_seat`]), which writes its record all the same.
+    /// ([`Self::given_a_session`]), which writes its record all the same.
     #[must_use]
     pub fn given_to_write(&self, worker: &str, id: &str) -> bool {
         is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
@@ -1423,7 +1423,7 @@ impl Places {
         let pair = self.carry_from(worker, id);
         fs::create_dir_all(&pair)?;
         // Aside and renamed, as a carry's seat is marked
-        // ([`Self::seat_for_a_carry`]), so no stop finds the note
+        // ([`Self::session_for_a_carry`]), so no stop finds the note
         // half written: it would name no carry, and its gift would
         // be nobody's to take back.
         let aside = self.state.join("given.new");
@@ -1563,18 +1563,18 @@ impl Places {
     /// takes that writing back. Giving it again with [`Self::give`]
     /// takes the seat's writing back too; sharing it again with
     /// [`Self::offer_to`] doesn't. A seat that stood for a carry
-    /// ([`Self::seat_for_a_carry`]) is the person's from this, which
+    /// ([`Self::session_for_a_carry`]) is the person's from this, which
     /// the log says.
     ///
     /// # Errors
     ///
     /// As [`Self::give`], or when the mark can't be written.
-    pub fn give_a_seat(&self, worker: &str, id: &str) -> io::Result<()> {
+    pub fn give_a_session(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
         self.seat_by_hand(worker, id)?;
         self.stands_held(worker, id)?;
         // Either mark is left as it stands, as a writer's is.
-        let stands = self.given_a_seat(worker, id) || self.given_to_write(worker, id);
+        let stands = self.given_a_session(worker, id) || self.given_to_write(worker, id);
         if may_be_machine(worker) && stands {
             return Ok(());
         }
@@ -1584,22 +1584,22 @@ impl Places {
     }
 
     /// Whether worker `worker` was given a seat on quest `id`, by hand
-    /// ([`Self::give_a_seat`]) or for a carry
-    /// ([`Self::seat_for_a_carry`]), the two serving it alike: never
+    /// ([`Self::give_a_session`]) or for a carry
+    /// ([`Self::session_for_a_carry`]), the two serving it alike: never
     /// where `worker` can't be a machine's name, so no mark is read
     /// outside the gifts' folder.
     #[must_use]
-    pub fn given_a_seat(&self, worker: &str, id: &str) -> bool {
+    pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
         let mark = || fs::read(self.given_to(worker).join(id));
         let seat = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(seat)
     }
 
     /// Gives worker `worker`, given nothing of quest `id`, a seat on
-    /// it as [`Self::give_a_seat`] does, marked as given for a carry
+    /// it as [`Self::give_a_session`] does, marked as given for a carry
     /// this node asks another to make there and not by a person's
     /// word, so the carry, landing nowhere, can tell it is its own to
-    /// take back ([`Self::seated_for_a_carry`]). It is served as any
+    /// take back ([`Self::given_a_session_for_a_carry`]). It is served as any
     /// seat is. A mark that stands is left as it is, a person's gift
     /// or an earlier carry's seat. The mark is written aside, as
     /// `given.new` in this machine's state, and renamed into place,
@@ -1609,7 +1609,7 @@ impl Places {
     /// # Errors
     ///
     /// As [`Self::give`], or when the mark can't be written.
-    pub fn seat_for_a_carry(&self, worker: &str, id: &str) -> io::Result<()> {
+    pub fn session_for_a_carry(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
         if may_be_machine(worker) && self.given(worker, id) {
             return Ok(());
@@ -1625,24 +1625,24 @@ impl Places {
     }
 
     /// Whether the seat worker `worker` holds on quest `id` is one
-    /// given for a carry ([`Self::seat_for_a_carry`]) that no person
-    /// has given it since: by hand ([`Self::give_a_seat`]), to write
+    /// given for a carry ([`Self::session_for_a_carry`]) that no person
+    /// has given it since: by hand ([`Self::give_a_session`]), to write
     /// whole ([`Self::give_to_write`]), to read ([`Self::give`]), or
     /// by sharing the quest with it again ([`Self::offer_to`]).
     #[must_use]
-    pub fn seated_for_a_carry(&self, worker: &str, id: &str) -> bool {
+    pub fn given_a_session_for_a_carry(&self, worker: &str, id: &str) -> bool {
         let mark = || fs::read(self.given_to(worker).join(id));
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ASKED)
     }
 
     /// Marks the seat worker `worker` holds on quest `id` for a carry
-    /// ([`Self::seat_for_a_carry`]) as one a person gave, where a
+    /// ([`Self::session_for_a_carry`]) as one a person gave, where a
     /// person's word gives it the seat or shares the quest with it
     /// again, and says so: the seat is served as it was, and the
     /// carry it was given for, landing nowhere, takes it back no
     /// more. Any other mark, or none, is left.
     fn seat_by_hand(&self, worker: &str, id: &str) -> io::Result<()> {
-        if !self.seated_for_a_carry(worker, id) {
+        if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(());
         }
         fs::write(self.given_to(worker).join(id), SEATED)?;
@@ -1660,7 +1660,7 @@ impl Places {
     /// one line, and on the next, where `began` says the ask marks
     /// `to` as beginning the quest too ([`Self::begun_beside`]), that
     /// it does ([`Self::carry_began`]). The ask that gives the carry's seat
-    /// ([`Self::seat_for_a_carry`]) makes it first, so a seat given so
+    /// ([`Self::session_for_a_carry`]) makes it first, so a seat given so
     /// never stands without it while an ask is out, and a node that
     /// starts on one knows it has no answer to that carry
     /// ([`Self::carries_asking`]). One that stands is written over.
@@ -1896,7 +1896,7 @@ impl Places {
     /// ([`Exchange::gives`]), the quest being here by a worker's word
     /// alone. A node that asks another machine's node to carry such a
     /// quest marks the machine it goes to so before it seats it
-    /// ([`crate::carry::through::seat_for_asked`]). The mark is kept
+    /// ([`crate::carry::through::session_for_asked`]). The mark is kept
     /// as each worker's own is, and counts among the [`MOST_BEGUN`]
     /// of that worker's that stand here while the quest is shared;
     /// only the carry that made it takes it away, with the seat it
@@ -2985,8 +2985,8 @@ impl Places {
     /// it, to a room where a seat may write one. So does one given its
     /// attachments whole ([`Self::give_attachments`]), which a share
     /// that says nothing of them takes back no more than it does
-    /// writing, and one given a seat on it ([`Self::give_a_seat`]).
-    /// A seat that stood for a carry ([`Self::seat_for_a_carry`]) is
+    /// writing, and one given a seat on it ([`Self::give_a_session`]).
+    /// A seat that stood for a carry ([`Self::session_for_a_carry`]) is
     /// the person's from this, the quest having been shared with the
     /// machine by name, which the log says.
     ///
@@ -3025,7 +3025,7 @@ impl Places {
                 ),
             )
         })?;
-        let writes = |to: &str| self.given_to_write(to, quest) || self.given_a_seat(to, quest);
+        let writes = |to: &str| self.given_to_write(to, quest) || self.given_a_session(to, quest);
         let stands = |to: &str| writes(to) || self.given_attachments(to, quest);
         if may_be_machine(to) && stands(to) {
             return Ok(said);
@@ -3225,12 +3225,12 @@ const WRITES: &[u8] = b"write\n";
 const ATTACHED: &[u8] = b"attachments\n";
 
 /// What a quest's mark under `given` holds when its worker was given
-/// a seat on it ([`Places::give_a_seat`]).
+/// a seat on it ([`Places::give_a_session`]).
 const SEATED: &[u8] = b"seat\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a seat on it for a carry this node asked another to make there
-/// ([`Places::seat_for_a_carry`]), until a person gives it the quest.
+/// ([`Places::session_for_a_carry`]), until a person gives it the quest.
 const ASKED: &[u8] = b"seat for a carry\n";
 
 /// The name, beside what else stands between this machine and a
@@ -3310,7 +3310,7 @@ impl Marking {
     /// gift mends where it is refused, and not for a told carry,
     /// which is carried again.
     #[must_use]
-    pub const fn is_a_seats_own(&self) -> bool {
+    pub const fn is_a_sessions_own(&self) -> bool {
         self.own
     }
 
@@ -6132,19 +6132,19 @@ impl Exchange {
 
     /// Whether quest `id` was given to the other end, a worker, to write
     /// ([`Places::give_to_write`]) or as a seat
-    /// ([`Places::give_a_seat`]), so what it writes of the quest's
+    /// ([`Places::give_a_session`]), so what it writes of the quest's
     /// record is asked for ([`Self::written_by_worker`]) and taken
     /// ([`Self::take_whole`]).
     fn writes(&self, id: &str) -> bool {
         let to = &self.other;
-        self.lent() && (self.places.given_to_write(to, id) || self.places.given_a_seat(to, id))
+        self.lent() && (self.places.given_to_write(to, id) || self.places.given_a_session(to, id))
     }
 
     /// Whether quest `id` was given to the other end, a worker, whole
     /// ([`Places::give_to_write`]), so nothing of it stays home from
     /// that worker as from one given it only to read
     /// ([`Self::stays_home`]): a worker given a seat on it
-    /// ([`Places::give_a_seat`]) writes it and is sent what a reader is.
+    /// ([`Places::give_a_session`]) writes it and is sent what a reader is.
     fn sent_whole(&self, id: &str) -> bool {
         self.lent() && self.places.given_to_write(&self.other, id)
     }
@@ -10050,7 +10050,7 @@ impl Exchange {
     /// ([`crate::carry::secrets::names_a_secret`]), asked by a machine
     /// that doesn't hold the quest by a person's word
     /// ([`Self::names_a_secret_kept`]), as one whose seat was given
-    /// for a carry ([`Places::seated_for_a_carry`]) doesn't: no
+    /// for a carry ([`Places::given_a_session_for_a_carry`]) doesn't: no
     /// person gave that machine the quest, and the look made as it
     /// was seated read the handover alone, once, so each name is
     /// judged as it is asked, and again at each look and each send
@@ -26394,7 +26394,7 @@ mod tests {
 
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("given a seat");
         let asks = near.hear(says()).expect("what it wrote is heard");
         assert!(
@@ -26419,7 +26419,7 @@ mod tests {
         // as a seat that sits idle has none: the link's look finds it.
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("given a seat again");
         near.look().expect("the link looks");
         skiff
@@ -26612,7 +26612,7 @@ mod tests {
         holds_said(&mut near);
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("given a seat");
         let line = b"a line\n";
         let made = said_at(line, Version::default().changed_on("tern"));
@@ -26828,7 +26828,7 @@ mod tests {
 
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("given a seat");
         for _ in 0..4 {
             talk(&mut near, &mut far);
@@ -27098,7 +27098,7 @@ mod tests {
         for _ in 0..1_000_000 {
             skiff
                 .places
-                .give_a_seat("tern", QUEST)
+                .give_a_session("tern", QUEST)
                 .expect("given a seat");
             skiff
                 .places
@@ -27441,7 +27441,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -27645,7 +27645,7 @@ mod tests {
             .expect("taken back to read");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given again");
         talk(&mut near, &mut far);
         talk(&mut near, &mut far);
@@ -27672,7 +27672,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -27699,7 +27699,7 @@ mod tests {
             let (skiff, wren) = (Machine::new("skiff"), Machine::new("wren"));
             under_top(&skiff, TWO_ABOVE, QUEST);
             let given = if carried {
-                skiff.places.seat_for_a_carry("wren", QUEST).map(drop)
+                skiff.places.session_for_a_carry("wren", QUEST).map(drop)
             } else {
                 skiff.places.give_to_write("wren", QUEST)
             };
@@ -27812,7 +27812,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -27850,7 +27850,7 @@ mod tests {
             .stop(QUEST)
             .expect("shared no longer");
         assert!(
-            skiff.places.given_a_seat("tern", QUEST),
+            skiff.places.given_a_session("tern", QUEST),
             "the seat's mark stands"
         );
         let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
@@ -27913,7 +27913,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -27969,7 +27969,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -27996,7 +27996,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker_undeclared();
         let mut far = tern.exchange(&skiff);
@@ -28025,7 +28025,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -28092,7 +28092,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         near.made = Made::ByThisEnd;
@@ -28130,7 +28130,7 @@ mod tests {
             .expect("shared with tern");
         skiff
             .places
-            .give_a_seat("tern", QUEST)
+            .give_a_session("tern", QUEST)
             .expect("a seat given");
         let mut near = skiff.exchange(&tern).for_worker();
         let mut far = tern.exchange(&skiff);
@@ -28159,7 +28159,7 @@ mod tests {
         fs::create_dir_all(&marks).expect("a folder of marks");
         fs::write(marks.join(QUEST), "seat\n").expect("a mark that kept nothing");
         assert!(
-            skiff.places.given_a_seat("osprey", QUEST),
+            skiff.places.given_a_session("osprey", QUEST),
             "read as a seat's"
         );
         let wren = Machine::new("wren");
@@ -29127,7 +29127,7 @@ mod tests {
         skiff.places.name_scratch(QUEST, "notes").expect("named");
         skiff
             .places
-            .seat_for_a_carry("tern", QUEST)
+            .session_for_a_carry("tern", QUEST)
             .expect("seated for a carry");
         let mut near = skiff.exchange(&tern).for_worker();
         let named = |near: &mut Exchange, key: &str| {
@@ -29160,7 +29160,7 @@ mod tests {
 
         // By hand: with a seat a person gave judged as the carry's
         // own, this leg fails.
-        skiff.places.give_a_seat("tern", QUEST).expect("by hand");
+        skiff.places.give_a_session("tern", QUEST).expect("by hand");
         assert!(
             named(&mut near, LOGIN),
             "a seat a person gave is sent what they shared, as it was before"
@@ -29174,7 +29174,7 @@ mod tests {
         skiff.places.begun_beside("osprey", QUEST).expect("marked");
         skiff
             .places
-            .seat_for_a_carry("osprey", QUEST)
+            .session_for_a_carry("osprey", QUEST)
             .expect("seated");
         let beside = skiff.exchange(&osprey).for_worker();
         assert!(
@@ -29224,7 +29224,7 @@ mod tests {
         skiff.places.take_back("tern", QUEST).expect("taken back");
         skiff
             .places
-            .seat_for_a_carry("tern", QUEST)
+            .session_for_a_carry("tern", QUEST)
             .expect("seated for a carry");
         let refusals = || {
             let said = crate::lines::said().into_iter();
@@ -29246,7 +29246,7 @@ mod tests {
 
         // By hand: with a mark that can't be read judged as a
         // person's, this leg fails.
-        skiff.places.give_a_seat("tern", QUEST).expect("by hand");
+        skiff.places.give_a_session("tern", QUEST).expect("by hand");
         assert!(named(&mut near), "a person's seat is sent it again");
         let mark = skiff.places.state.join("given/tern").join(QUEST);
         let mode = |mode| {
@@ -29281,7 +29281,7 @@ mod tests {
         skiff.places.name_scratch(QUEST, "notes").expect("named");
         skiff
             .places
-            .seat_for_a_carry("tern", QUEST)
+            .session_for_a_carry("tern", QUEST)
             .expect("seated for a carry");
         let mut near = skiff.exchange(&tern).for_worker();
         let before = crate::lines::said().len();
@@ -29306,7 +29306,7 @@ mod tests {
         shared(&skiff, QUEST, "# Given\n");
         let aside = skiff.places.state.join("given.new");
         fs::create_dir_all(&aside).expect("a folder where the mark is written aside");
-        let seated = skiff.places.seat_for_a_carry("tern", QUEST);
+        let seated = skiff.places.session_for_a_carry("tern", QUEST);
         assert!(
             seated.is_err() && !skiff.places.given("tern", QUEST),
             "a mark that can't be written aside whole is made nowhere: {seated:?}"
@@ -29314,10 +29314,10 @@ mod tests {
         fs::remove_dir(&aside).expect("taken away");
         skiff
             .places
-            .seat_for_a_carry("tern", QUEST)
+            .session_for_a_carry("tern", QUEST)
             .expect("seated for a carry");
         assert!(
-            skiff.places.seated_for_a_carry("tern", QUEST) && !aside.exists(),
+            skiff.places.given_a_session_for_a_carry("tern", QUEST) && !aside.exists(),
             "one written whole is moved into place, and nothing is left aside"
         );
     }
@@ -36710,7 +36710,7 @@ mod tests {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
-        places.seat_for_a_carry("wren", QUEST).expect("seated");
+        places.session_for_a_carry("wren", QUEST).expect("seated");
         places.take_for_a_carry("wren", QUEST).expect("marked");
         assert!(
             places.take_back_a_carrys("wren", QUEST).expect("looked at"),
@@ -37020,7 +37020,7 @@ mod tests {
             refused.is_err() && !marked(),
             "with no gift, none: {refused:?}"
         );
-        (places.seat_for_a_carry("tern", QUEST)).expect("seated for a carry");
+        (places.session_for_a_carry("tern", QUEST)).expect("seated for a carry");
         let refused = own(kept);
         assert!(
             refused.is_err() && !marked(),
@@ -48545,7 +48545,7 @@ mod tests {
                 places.give_to_write("wren", QUEST).expect("given to write");
             }),
             ("a person gave it a seat", |places| {
-                places.give_a_seat("wren", QUEST).expect("given a seat");
+                places.give_a_session("wren", QUEST).expect("given a seat");
             }),
             ("a person shared the quest with it again", |places| {
                 places.offer_to("wren", QUEST, &[]).expect("shared again");

@@ -13000,7 +13000,7 @@ mod tests {
     async fn a_carrys_seat_opens_no_session_on_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places_keeping_home(dir.path());
-        (places.seat_for_a_carry("tern", KEPT_HOME)).expect("a seat for a carry");
+        (places.session_for_a_carry("tern", KEPT_HOME)).expect("a seat for a carry");
         let skiff = Memory::default();
         let mut row = row_on("kept", KEPT_HOME, "A Title Kept Home");
         row["doing"] = json!("work kept home");
@@ -49403,7 +49403,7 @@ mod tests {
             }
             Took::Seated => {
                 back();
-                (shares.seat_for_a_carry("tern", CARRIED)).expect("seated for a carry");
+                (shares.session_for_a_carry("tern", CARRIED)).expect("seated for a carry");
             }
             Took::GivenBackCarried => {
                 given();
@@ -49417,7 +49417,7 @@ mod tests {
             }
             Took::GivenASession => {
                 back();
-                shares.give_a_seat("tern", CARRIED).expect("given a seat");
+                shares.give_a_session("tern", CARRIED).expect("given one");
                 kept();
             }
             Took::GivenCarried => {

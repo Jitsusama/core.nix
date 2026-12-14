@@ -158,7 +158,7 @@ async fn a_programs_carry_is_asked_only_to_a_machine_given_the_quest_to_write() 
         message(&answered).contains(&ungiven),
         "nor is a room that only reads it carried to: {answered}"
     );
-    shares.give_a_seat("wren", QUEST).expect("given a seat");
+    shares.give_a_session("wren", QUEST).expect("given a seat");
     tern.client.ask(carry(4, "wren", WHY)).await;
     let frame = tern.asked().await;
     assert!(
