@@ -422,14 +422,16 @@ fn names(name: &str) -> bool {
 
 /// Whether `name` is one an index could list a document under: a
 /// quest's README or journey, or a plainly named `.md` file in one of
-/// its folders of documents. Anything else no record names, so no
-/// machine is asked for it.
+/// its folders of documents; or one a quest's attachments are asked
+/// by, their list or a file of it ([`document::names_attached`]).
+/// Anything else no node answers for, so no machine is asked for it.
 fn names_a_document(name: &str) -> bool {
     let plain = |file: &str| file.strip_suffix(".md").is_some_and(names);
     matches!(name, "README.md" | "JOURNEY.md")
         || name
             .split_once('/')
             .is_some_and(|(kind, file)| forage::DOCUMENTS.contains(&kind) && plain(file))
+        || document::names_attached(name)
 }
 
 /// What `lender`, the machine this node hangs from, answers for the

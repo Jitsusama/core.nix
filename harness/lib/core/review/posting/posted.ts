@@ -28,7 +28,9 @@ import { sessionAddress } from "../../../mesh/address.ts";
 
 /** What a post went on, as the record says it. */
 export type PostedOn =
-	/** The change is the person's own, or its author is on their list. */
+	/** The change is the person's own. */
+	| { readonly by: "own" }
+	/** Its author is on their list, or nothing was kept of what let it go. */
 	| { readonly by: "list" }
 	/** A line of theirs in the session's log. */
 	| { readonly by: "line" }
@@ -55,7 +57,7 @@ export interface Posted {
 	readonly on: PostedOn;
 	/** Who wrote the change, as its host names them, where it was read. */
 	readonly author?: string;
-	/** A review's verdict, as its draft said it, where it gave one. */
+	/** The verdict a review was sent under, where its host takes one. */
 	readonly verdict?: string;
 }
 

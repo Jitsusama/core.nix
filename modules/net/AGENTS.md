@@ -11,8 +11,9 @@ derived from what's read.
 ## The Words
 
 A device is one box, and its roles are what it does: modem, router,
-access point, switch, receiver, printer, television, thermostat or
-client (docs/glossary.md's Network words). One eero is one device with the
+access point, switch, receiver, printer, television, thermostat, game
+console or client (docs/glossary.md's Network words); not console, which
+the glossary keeps for the text screen. One eero is one device with the
 router and access point roles, listed once. Each vendor is a source
 behind those roles: eero's record (the eero daemon's), the cable modem's
 status pages, the switch's web page, a Sony receiver's UPnP answers, an
@@ -216,12 +217,13 @@ the service to look at, and eero's devices stay as last read.
   sweeps an hour, the hourly one among them; a doubling sweep that
   finds apps starts the hour over, as does a list of apps it owned to
   coming back empty, but not asks a sweep left to make again answered
-  later. A failed look at a TV keeping apps
-  as its own counts toward the hour, so one that says nothing of those
-  few is swept within it; at a TV owning to none it isn't counted,
-  since that count is when it's next swept, so one whose sweeps keep
-  failing is swept each minute until one answers, at most a second or
-  two of asks, as a TV never looked at is. Each look between asks
+  later. A failed look at a TV keeping apps as its own, or asks a
+  sweep left to make again, counts toward the hour, so one that says
+  nothing of those few is swept whole within it; at a TV owning to
+  none and holding none it isn't counted, since that count is when
+  it's next swept, so one whose sweeps keep failing is swept each
+  minute until one answers, at most a second or two of asks, as a TV
+  never looked at is. Each look between asks
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
@@ -242,8 +244,8 @@ the service to look at, and eero's devices stay as last read.
   fails, rather than reading as an input, only where the TV said
   nothing of any app asked after in either round. Its block then
   carries `app`, the app's id and name; none while it shows an input or
-  its home screen, while it's silent or in standby, while the last
-  record took this machine as away, or in a minute its look failed,
+  its home screen, while it's silent or in standby, in a round met as
+  away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
@@ -264,15 +266,33 @@ the service to look at, and eero's devices stay as last read.
   while no other TV answers as itself. While the last record took this
   machine as away (at its start, the record a daemon before it left,
   as far as its sources carry an outage: five minutes, past a restart
-  after a failed round), or while neither the modem nor the switch
-  answers this round, as at a boot away before any record says so,
-  such a page is refused whether the TV was heard as itself or not,
-  said as met away, so a cabled TV is taken as it answers only at
-  home, and nothing such a round hears is kept. Away is judged by the
-  modem and the switch, so a network elsewhere that answers JSON at
-  the modem's address, or a switch report still saying it answers,
-  reads as home. A record dated ahead of the clock says nothing at
-  the start, as it carries nothing.
+  after a failed round), or while two rounds running have heard
+  neither the modem nor the switch, or none has in the last three
+  minutes by the wall clock, as at a boot away before any record says
+  so or a lid closed at home opened elsewhere, such a page is refused
+  whether the TV was heard as itself or not, said as met away, so a
+  cabled TV is taken as it answers only at home, and nothing such a
+  round hears is kept. The journal says once each time rounds turn to
+  meeting TVs as away, and back. The switch is heard only from a
+  report of its schema stamped in the last five minutes, its reader
+  stamping a round as it begins, so one left in /run before a longer
+  suspend says nothing; a start takes its record's hearing of the
+  switch by the report's own stamp the same way. One missed modem read
+  after a round heard home is a hiccup and stays home, however long
+  the round's reads took, so a home whose switch doesn't answer keeps
+  its TVs; a round met away costs every screen's app and memory and a
+  cabled TV for the round, so at home it comes only after two rounds
+  hearing neither, or a first round after a wake, or after a start
+  whose record heard neither in the last three minutes, that misses
+  the modem. A move to another network with the lid open is met as
+  home for that one round. Away is judged by the modem and the switch,
+  so a network elsewhere that answers JSON at the modem's address
+  reads as home. A record dated ahead of the clock says nothing at the
+  start, as it carries nothing. The commands judge by the record alone,
+  so in a boot away's first minutes, and for the few after a wake
+  elsewhere until the record's sources say both unheard, `press` and
+  `apps` still take the TV's address as home, a first press trusting
+  whatever answers there.
   The address is the answer's own word for itself, so this stops a
   bystander, not a box that copies the TV's address, which is kept as
   the TV for as long as it answers. A TV
@@ -453,14 +473,15 @@ the key net keeps won't open, which pairing anew mends. Nothing is
 offered where verify's answer is HTTP but unlike HAP, at any step, or
 a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-An answer in the clear that isn't HTTP (an `HTTP/` version, then a
-status of three digits from 100, spaced by any blanks) reads as a
-broken connection; one inside the session that opened under its key
-yet isn't HTTP came from the proven accessory, which may have
-forgotten before answering, so it's said as unreadable, naming the
-accessory, and asked again. A frame there that didn't open, or that
-says it's longer than HAP allows, proved nothing, so it's a lost
-answer: HTTP marks its own refusal with a type of its own
+An answer in the clear that isn't HTTP (a line opening `HTTP/` and a
+version's number, then a status of three digits from 100, spaced by
+spaces or tabs) reads as a broken connection; one inside the session
+that opened under its key yet won't read as HTTP net holds came from
+the proven accessory, which may have forgotten before answering, so
+it's said as unreadable, naming the accessory, and asked again. A
+frame there that didn't open, or that says it's longer than HAP
+allows, proved nothing, so it's a lost answer whose reason names no
+sender: HTTP marks its own refusal with a type of its own
 (`http::is_unlike`), which the session's refusals don't share.
 HAP's too many tries, another home's pairing and a full list of
 pairings, each steering Joel to clear the accessory on its own
@@ -475,10 +496,10 @@ status flags, a number whose lowest bit says it's paired with nothing,
 so `sf=1` and `sf=5` (a fault found) are open; one whose bit is clear
 says it takes none now and that one paired already, with a home or
 with this machine before, is disconnected on its own screen first. A
-TXT without flags, or with flags that aren't a number, says so at
-every ask and is refused; one whose TXT didn't come in the ask's two
-seconds is asked again, with restarting the accessory as the way out,
-since the ask waits out its time for a TXT sent apart from its SRV.
+TXT without flags, or with flags that aren't a byte in decimal digits
+(a sign, a blank or 256 isn't), says so at every ask and is refused;
+one whose TXT didn't come though pair's ask asked for it by name is
+asked again, with restarting the accessory as the way out.
 An HTTP status other than 200 is read for HAP's error in its body
 first, and said with the path it answered. A refusal at
 remove-pairing comes after the accessory proved itself, and is said
@@ -495,7 +516,19 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   a port of net's, with the unicast-answer bit set, rather than asking
   224.0.0.251, whose answers a firewall may drop (`discover.rs`). Its
   TXT says whether it's open to pairing (`sf`'s lowest bit), and may
-  come in a datagram apart from the SRV, so the two are joined.
+  come in a datagram apart from the SRV, so the two are joined by
+  their instance's name, the instance whose SRV came first being the
+  accessory's, and nothing else being kept once it is. Only pair reads
+  the TXT (`advert`), so only pair waits for it, asking that instance's
+  TXT by its name as written beside every instance at each round
+  after, two rounds at least; verify, and every act after it, ends its
+  ask at the port (`listening`). An ask is four rounds of half a
+  second, or up to six where the SRV comes late, each read waiting
+  only what's left of its round. A datagram is taken as the
+  accessory's by its source address alone, so a sender on the link
+  forging that address and answering before the accessory's SRV or its
+  TXT is taken for it: it can refuse a pair or miss a read, but never
+  pairs, as pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -564,8 +597,17 @@ and the same way away from home. `src/views/` draws each as a function
 of the record, the time, a pen and the room, so its tests set every
 width without a terminal; tables and facts come from the terminal kit.
 A device's page is `device.rs`, what its sources say in their own
-words is `said.rs`, and what the line carried over the last day is
-`carried.rs`.
+words is `said.rs`, what the line carried over the last day is
+`carried.rs`, and the game consoles off the network are `offline.rs`.
+
+A client is a game console where eero's kind says `game_console`, or
+where its host name starts `steamdeck`, SteamOS's own, which an eero
+not knowing the Deck calls generic. One eero lists as off the network
+is kept beside the devices in the record's `offline`, with `since`,
+when eero last saw it on, and left out while there are none: it has
+no address, link or radio to draw, so the page draws no device for it.
+A device off that only joins, as a phone gone out, isn't kept, and one
+eero lists both on and off between two reads is on.
 
 - `net`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
@@ -573,9 +615,16 @@ words is `said.rs`, and what the line carried over the last day is
   line's speed rather than a fault, then what the line carried over the
   last day each way: its bytes, average, share of the line's speed and
   busiest hour, and the commands that go further.
+- `net` also names each game console off the network, with how long
+  ago it was last on.
 - `net devices`: one line per device, its roles, address, time up and
   model; a narrow terminal drops the model, then the time, then the
-  address.
+  address. Below it, a game console off the network is a line of its
+  own, with when it was last on, its roles and model, the model then
+  the roles giving way. `--json` lists them as `offline`.
+- A game console off the network asked for by name, address or id is
+  refused (69) as off, saying how long ago eero last saw it on, since
+  it has nothing more to show.
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a

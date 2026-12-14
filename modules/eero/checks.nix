@@ -39,6 +39,43 @@ onLinux {
   # character; each view's JSON is the record's own slice of it; and a
   # watch draws its view again from each model the socket writes.
   eero-reads-what-eero-says = pkgs.callPackage ./package.nix { };
+  # net's own golden record (../net/tests/network.json) is heard as net's:
+  # read whole, not quiet, its worst the first concern net lists that isn't
+  # a ceiling, each device net reads heard by its address as net reads it,
+  # and its all-clear read as net's too (src/net/heard_tests.rs). Run here
+  # and not as eero's package builds, by the one test the package leaves
+  # unrun, so net blessing its record builds this and no new eero
+  # (package.nix). The test is asked for by its whole name, and what the
+  # tests print is read once they're done: unless that one test passed,
+  # this fails, as where it was renamed or cut.
+  eero-hears-nets-own-record =
+    let
+      test = "net::heard::tests::nets_own_golden_record_is_heard_as_nets";
+    in
+    (pkgs.callPackage ./package.nix { golden = true; }).overrideAttrs {
+      pname = "eero-hears-nets-own-record";
+      # The case lives in the daemon's own binary, so the integration
+      # binaries, which hold none of it, aren't built or run.
+      cargoTestFlags = [
+        "--bin"
+        "eero"
+      ];
+      checkFlags = [
+        "--ignored"
+        "--exact"
+        test
+      ];
+      checkPhase = ''
+        cargoCheckHook | tee "$NIX_BUILD_TOP/tests-ran"
+        if [ "$(grep -cxF "test ${test} ... ok" "$NIX_BUILD_TOP/tests-ran")" != 1 ]; then
+          echo "no test named ${test} passed: net's record was held to nothing" >&2
+          exit 1
+        fi
+      '';
+      installPhase = ''
+        touch $out
+      '';
+    };
   # clippy finds nothing in eero, its tests included.
   eero-passes-clippy = passesClippy "eero-passes-clippy" (pkgs.callPackage ./package.nix { });
   # eero completes in zsh, typed in a real line editor with the real eero

@@ -14,6 +14,7 @@ use super::{Documents, MOST_SENT, file_in, folder_in, root_at, sent, shape_of};
 use crate::node::hyphae::Hyphae;
 use crate::wire::{Document, Kept};
 
+mod attached;
 mod below;
 mod closed;
 mod open;
@@ -118,17 +119,11 @@ fn a_document_its_hypha_names_is_sent_whole_with_the_quests_record() {
 #[test]
 fn only_a_document_its_hypha_names_is_ever_opened() {
     let (dir, documents) = hovering();
-    write(
-        dir.path(),
-        &format!("{KESTRL}/attachments/notes.md"),
-        "a note",
-    );
     write(dir.path(), &format!("{KESTRL}/sessions/rower.md"), "a log");
     write(dir.path(), &format!("{KESTRL}/memory/facts.md"), "a fact");
     write(dir.path(), &format!("{KESTRL}/scratch/tmp.md"), "a draft");
     write(dir.path(), "outside.md", "outside the quest");
     for name in [
-        "attachments/notes.md",
         "sessions/rower.md",
         "memory/facts.md",
         "scratch/tmp.md",

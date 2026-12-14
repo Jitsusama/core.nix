@@ -9,9 +9,11 @@ each a module of it:
   surface and the unit; one said from another unit, from below no
   manager, by another program, by an agent's process, by a process
   that took the asker's number, where the declared program leads
-  nowhere or the asker's unit or program can't be read, on a machine
-  that declares none, where the kernel names no unit or nothing
-  names the asker, is dropped, each saying why;
+  nowhere or the asker's program can't be read, on a machine that
+  declares none, where the kernel names no unit or nothing names
+  the asker, is dropped, each saying why, whole, the kernel's own
+  words of a failed reading with it; where neither the asker's unit
+  nor its program can be read, the unit is said unread;
   one named in no word of lowercase letters is dropped and never
   said back; and a sprout that names none says nothing of one. What
   the kernel tells of a dropped asker, its unit and its program's

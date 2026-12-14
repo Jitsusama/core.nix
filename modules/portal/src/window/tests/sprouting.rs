@@ -429,6 +429,27 @@ fn a_sprout_s_cell_is_said_and_not_opened_once_he_is_elsewhere_or_typing() {
 }
 
 #[test]
+fn a_sprout_the_command_was_asked_for_says_so_and_one_agents_was_says_no_road() {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "Sprout mend it");
+    let by_command = Started {
+        by: Road::Command,
+        ..started(Some("nearby"))
+    };
+    hears_sprouted(&mut opened, Ok(by_command));
+    let opens = "its cell opens once it's here";
+    let by = "by the command, not through agents";
+    notes(&opened, &["sprouted on kestrel", by, opens]);
+    // The daemon is the road it goes by where one listens, and
+    // that says nothing more than where it started.
+    runs(&mut opened, "Sprout mend it");
+    hears_sprouted(&mut opened, Ok(started(Some("lanes2"))));
+    notes(&opened, &["sprouted on kestrel", opens]);
+}
+
+#[test]
 fn a_sprout_s_cell_opens_under_no_selection_or_list_nor_where_he_is_in_it() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));
     opened.until("ready");

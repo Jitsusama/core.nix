@@ -68,6 +68,73 @@ QtObject {
         if (onNow !== "a | a | b |  |  | ")
             failures.push(`the landing he's on, by its drawer or its step: "${onNow}"`);
         approvals(failures, Object.assign({}, landedSaid, { approval: launchersWords() }));
+        posts(failures);
+    }
+
+    // The words for what a post made in his name went on, as its record
+    // says it: a phrase of its own for each word a record has held, saying
+    // that word whole and, where the bare word stands for a second ground,
+    // that ground too, so one dropped, copied over its neighbour or put
+    // back as it read before fails here. Held by the word's letters alone,
+    // the phrase for a typed word and the one for a word that can't be
+    // shown passed swapped (a council, 2026-12-14).
+    //
+    // The five are the record's history, tied to no writer here: the
+    // harness's record gives list, line and start today, own is a word it
+    // is to give, and word is what an older road wrote, which nothing
+    // prunes. A sixth reads as unknown, which is the way it's meant to
+    // fail. A start folds one he asked and one a cell vouched for, since
+    // the landing a reader gets keeps the bare word.
+    //
+    // Nothing in the launcher reads them yet. What reads them picks among
+    // the five by a list of its own, never by a key made of the record's
+    // word, and cleans the word it quotes as Landed.named cleans a name,
+    // since a quote mark in it would end the quotation early.
+    function posts(failures) {
+        const said = launchersWords();
+        const phrase = key => String(said[key] ?? "");
+        const keyOf = word => `posted${word[0].toUpperCase()}${word.slice(1)}`;
+        const grounds = [["own", ""], ["list", "no reason kept"], ["line", "came from"],
+            ["start", "cell"], ["word", ""]];
+        for (const [word, also] of grounds) {
+            const found = phrase(keyOf(word));
+            if (found === "")
+                failures.push(`a word a post's record says has no phrase: ${keyOf(word)}`);
+            else if (!new RegExp(`\\b${word}\\b`).test(found) || !found.includes(also)
+                || found.includes("{"))
+                failures.push(`${keyOf(word)} says "${word}" whole, "${also}" beside it, and has`
+                    + ` no place to fill: "${found}"`);
+        }
+        const keys = grounds.map(([word]) => keyOf(word))
+            .concat(["postedUnknown", "postedUnshown"]);
+        const twice = keys.filter((key, at) =>
+            keys.findIndex(other => phrase(other) === phrase(key)) !== at);
+        if (twice.length > 0)
+            failures.push(`each of a post's phrases is its own: ${twice} say what another does`);
+        // A word with no phrase is quoted last and once, after words of the
+        // launcher's own, and one that can't be shown opens with those same
+        // words and has no place to fill: cut to the bare quoted word, the
+        // record's text stood alone as the reason and the case passed.
+        const unknown = phrase("postedUnknown");
+        const lead = unknown.endsWith("\"{word}\"")
+            ? unknown.slice(0, -8).replace(/[:\s]+$/, "") : "";
+        if (lead === "" || unknown.indexOf("{") !== unknown.lastIndexOf("{"))
+            failures.push("a record's word with no phrase is quoted last, and once, after the"
+                + ` launcher's own words: "${unknown}"`);
+        const unshown = phrase("postedUnshown");
+        if (lead === "" || !unshown.startsWith(lead) || unshown.includes("{"))
+            failures.push("a word that can't be shown opens as an unknown one does, with no"
+                + ` place to fill: "${unshown}"`);
+        // The reason's name says it is the record's, which is all that
+        // marks a known word as a claim: any name passed, the one that
+        // read as where the post landed among them.
+        const things = Beside.json(Qt.resolvedUrl("words.json")).things;
+        const nameOf = id => String(things.find(thing => thing.id === id)?.name ?? "");
+        if (!nameOf("agents:posted-on").includes("Recorded"))
+            failures.push("a post's reason is named as the record's: "
+                + `"${nameOf("agents:posted-on")}"`);
+        if (nameOf("agents:posted-count") === "")
+            failures.push("the count a post's drawer leads with has a name: it has none");
     }
 
     // Landed's words as the launcher's vocabulary holds them, so a word a

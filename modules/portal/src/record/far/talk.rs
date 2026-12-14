@@ -665,7 +665,7 @@ mod tests {
         // No node is no session without a log: its words say so.
         let (_talk, said) = read(node.socket().with_file_name("no-node"));
         let absent = said.recv_timeout(WAITS.0).expect("the talk says a thing");
-        let Said::Failed(Why::Unread(why)) = absent else {
+        let Said::Stopped(Why::Unread(why)) = absent else {
             panic!("a node that isn't there is said in words, not {absent:?}");
         };
         assert!(why.contains("couldn't be asked"), "why: {why}");

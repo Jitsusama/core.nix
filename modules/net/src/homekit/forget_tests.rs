@@ -110,8 +110,10 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         let row = format!("{unasked:?}");
         let again = matches!(offer, Offer::Again);
         // Inside the session the accessory has proved itself, so every
-        // reason is its own word, opening with its name; before it, what
-        // only it could say is hedged as what answered at its address.
+        // reason opens with its name, a break included; a frame lost in
+        // the session is held apart, in its own case. Before the session,
+        // what only it could say is hedged as what answered at its
+        // address.
         let own = matches!(unasked, Unverified::Removing(_));
         let hedged = matches!(
             unasked,
@@ -351,7 +353,8 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
             Exit::TryAgain,
             Offer::Again,
             "was asked to forget this machine, but its answer can't be read",
-            "living-room answered with what isn't HTTP: it doesn't start with an HTTP status;",
+            "living-room answered with what net can't read as HTTP: \
+             it doesn't start with an HTTP status;",
         ),
         (
             Unverified::Removing(Missed::Said(Missed::BUSY)),
@@ -425,23 +428,40 @@ fn only_a_sealed_answer_that_opened_and_isnt_http_is_said_as_unreadable() {
         "a proven accessory's answer that isn't HTTP is said otherwise: {unread}"
     );
     // One flipped bit on the wire, from anyone on the path, fails the
-    // frame's tag: nothing proved those bytes the accessory's.
-    let mut wire = sealed(&[b"HTTP/1.1 200 OK\r\n\r\n".to_vec()]);
-    wire.get_mut()[4] ^= 1;
-    let lost = kept_because(&device, removing(over(wire)));
-    assert_eq!(
-        lost.what,
-        "living-room was asked to forget this machine, but its answer was lost, \
-         so its pairing is kept",
-        "a frame that didn't open is said as the accessory's answer: {lost}"
-    );
+    // frame's tag, and a length past HAP's is refused before any tag is
+    // read: nothing proved those bytes the accessory's, so neither names
+    // it as their sender.
+    let mut flipped = sealed(&[b"HTTP/1.1 200 OK\r\n\r\n".to_vec()]);
+    flipped.get_mut()[4] ^= 1;
+    let mut long = sealed(&[b"HTTP/1.1 200 OK\r\n\r\n".to_vec()]);
+    long.get_mut()[..2].copy_from_slice(&1025u16.to_le_bytes());
+    for (wire, because) in [
+        (flipped, "a frame didn't open under the session's key"),
+        (long, "a frame said it was longer than HAP allows"),
+    ] {
+        let lost = kept_because(&device, removing(over(wire)));
+        assert_eq!(
+            (lost.what.as_str(), lost.why.as_deref().unwrap_or_default()),
+            (
+                "living-room was asked to forget this machine, but its answer was lost, \
+                 so its pairing is kept",
+                format!(
+                    "the session with living-room lost an answer: {because}; if it keeps on, \
+                     the same ask with the word \"here\" added forgets it here alone"
+                )
+                .as_str()
+            ),
+            "a frame that proved nothing is said as the accessory's answer: {lost}"
+        );
+    }
     // Forgotten here at Joel's word, its reason still names the
     // accessory, as the record's why_not is read alone.
     let here = forgetting(&device, Err(not_http()), true).expect("forgotten here");
     assert_eq!(
         here,
         Forgot::Here(
-            "living-room answered with what isn't HTTP: it doesn't start with an HTTP status"
+            "living-room answered with what net can't read as HTTP: \
+             it doesn't start with an HTTP status"
                 .to_owned()
         ),
         "forget here says an unreadable answer without the accessory"

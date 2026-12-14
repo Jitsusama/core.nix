@@ -33,7 +33,10 @@ Every page Joel opens from this machine comes from one server,
   another reason tells every tab again, the new reason since the same
   time; one that ends for the same reason tells nobody, so a page's line
   moves only when its words do; and a tab that joins is told the reason
-  as it then stands. A reason that changes again within ten seconds of
+  as it then stands, with what the watch holds before it only where its
+  daemon has answered, since records told whole of a daemon that never
+  said would read as its holding none. A reason that changes again
+  within ten seconds of
   the last change told is held back, so a daemon failing two ways in
   turn moves the line at most that often, and is told once the ten
   seconds have passed if a try still ends for it. A daemon that answers

@@ -10,7 +10,10 @@
 //! While it stays broken, a try that ends for another reason than the one
 //! told tells each page `broken` again with that reason, still since the
 //! watch first broke, and one that ends for the same reason tells nobody.
-//! A page that joins meanwhile is told the reason as it then stands.
+//! A page that joins meanwhile is told the reason as it then stands, and
+//! before it what the watch holds only where the daemon has answered:
+//! records whole stand for all a daemon holds, so none are told of one
+//! that never said.
 //!
 //! A daemon can hold a try for ever and end none, as a socket systemd
 //! holds does while the unit behind it fails or hangs: one whose backlog
@@ -181,6 +184,9 @@ impl Waits {
 #[derive(Debug)]
 struct Followed {
     held: Held,
+    /// Whether the daemon has answered the watch, so what it holds is the
+    /// daemon's word: held with none, it says the daemon has none.
+    answered: bool,
     state: State,
     readers: BTreeMap<u64, Reader>,
     /// The try that waits, by its number, and what for, so a timer set
@@ -286,8 +292,8 @@ impl Upstreams {
 
     /// Adds `reader` to the watch of `kind` on the feed named `feed`, as
     /// `declared` says it, opening that watch where none is open, and
-    /// tells the reader what it holds now; answers the number that takes
-    /// it off.
+    /// tells the reader what it holds now, where its daemon has answered,
+    /// and how it stands; answers the number that takes it off.
     pub fn watch(
         self: &Arc<Self>,
         feed: &str,
@@ -301,6 +307,7 @@ impl Upstreams {
         let followed = all.entry(name.clone()).or_insert_with(|| {
             let followed = Arc::new(Mutex::new(Followed {
                 held: Held::default(),
+                answered: false,
                 state: State::Connecting,
                 readers: BTreeMap::new(),
                 waiting: None,
@@ -323,7 +330,9 @@ impl Upstreams {
             .records()
             .map(|(_, record)| record.clone())
             .collect();
-        if followed.state != State::Connecting
+        // A watch its daemon never answered holds nothing of the daemon's:
+        // told whole, and none, that would say the daemon has none.
+        if followed.answered
             && let Some(now) = reader.told(&json!({"records": records}))
         {
             reader.tell(now);
@@ -467,6 +476,7 @@ impl Following {
                                 clock.stop(*number);
                             }
                             now.held.took(&answer);
+                            now.answered = true;
                             if let Some(live) = now.state.answered(self::now()) {
                                 now.state = live;
                                 let state = now.state.clone();
@@ -590,6 +600,7 @@ mod tests {
         let (reader, heard) = reader(None, None);
         let followed = Arc::new(Mutex::new(Followed {
             held: Held::default(),
+            answered: false,
             state: State::Connecting,
             readers: BTreeMap::from([(1, reader)]),
             waiting: None,

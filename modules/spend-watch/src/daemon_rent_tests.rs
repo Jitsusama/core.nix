@@ -3,11 +3,12 @@
 
 use super::{Steps, Told, pass};
 use crate::config::Config;
-use crate::history::History;
+use crate::history::{History, SCHEMA};
 use crate::interface::Hub;
 use crate::notices::Desk;
 use crate::status::Writer;
 use serde_json::{Value, json};
+use std::os::unix::fs::MetadataExt;
 
 const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
 
@@ -41,7 +42,7 @@ fn config_at(dir: &std::path::Path, rent: Value) -> Config {
 }
 
 /// What the file `name` written under `dir`'s runtime folder holds.
-fn written(dir: &std::path::Path, name: &str) -> Value {
+fn file_written(dir: &std::path::Path, name: &str) -> Value {
     let text =
         std::fs::read_to_string(dir.join("runtime").join(name)).expect("the file is written");
     serde_json::from_str(&text).expect("the file is JSON")
@@ -51,7 +52,7 @@ fn written(dir: &std::path::Path, name: &str) -> Value {
 /// it holds no such key: a key written as null is some, since no rent
 /// at all is what tells an account that rents nothing.
 fn rent_written(dir: &std::path::Path) -> Option<Value> {
-    written(dir, "collection.json").get("rent").cloned()
+    file_written(dir, "collection.json").get("rent").cloned()
 }
 
 // Two samples a quarter of an hour apart, of one machine running at two
@@ -73,7 +74,7 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
         listed("2026-10-14T14:20:00Z"),
     ];
     std::fs::write(&samples, lines.join("\n") + "\n").expect("the samples are written");
-    let written = |rent: Value| -> Option<Value> {
+    let passed = |rent: Value| -> Option<Value> {
         let config = config_at(dir.path(), rent);
         let (mut writer, mut desk, hub) = (Writer::new(), Quiet, Hub::new(0));
         let told = Told {
@@ -87,11 +88,11 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
         rent_written(dir.path())
     };
     assert_eq!(
-        written(Value::Null),
+        passed(Value::Null),
         None,
         "a config naming no samples wrote rent, or a key of it that holds nothing"
     );
-    let rent = written(json!({"samples": samples, "shapes": {"big": 2.0}}))
+    let rent = passed(json!({"samples": samples, "shapes": {"big": 2.0}}))
         .expect("a config that rents writes rent");
     assert_eq!(
         (
@@ -119,17 +120,33 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
 // what tells its zeros from ones counted, and its hours are none. The
 // turn writes the hold's own row beside it, with the history's shape,
 // and the status of a watch on hold at the turn's clock, as the hold
-// wrote them before it had a turn of its own.
+// wrote them before it had a turn of its own. Each turn's files are
+// read before the next turn writes over them, and each turn has a
+// shape and a clock of its own, so a row read from the other turn
+// doesn't pass for this one's; the shapes are ones past this build's
+// own, as a newer watch's are, and the row's copy is held whole, so a
+// failure shows the words written.
 #[test]
 fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
     let dir = tempfile::tempdir().expect("a folder is made");
-    let rent = |rent: Value| {
+    let turn = |rent: Value, shape: i64, now: f64| {
         let config = config_at(dir.path(), rent);
-        super::turn_on_hold(&config, &mut Writer::new(), 9, NOW).expect("the turn writes");
-        rent_written(dir.path())
+        super::turn_on_hold(&config, &mut Writer::new(), shape, now).expect("the turn writes");
+        let (held, status) = (
+            file_written(dir.path(), "collection.json"),
+            file_written(dir.path(), "status.json"),
+        );
+        let row = (
+            held["findings"][0]["name"].clone(),
+            held["findings"][0]["copy"].clone(),
+            status["heartbeat"].clone(),
+            status["open"]["value"].clone(),
+        );
+        (held.get("rent").cloned(), row)
     };
     let samples = dir.path().join("samples.jsonl");
-    let renting = rent(json!({"samples": samples, "shapes": {}}));
+    let renting = turn(json!({"samples": samples, "shapes": {}}), SCHEMA + 1, NOW);
+    let renting_nothing = turn(Value::Null, SCHEMA + 2, NOW + 300.0);
     let why = "spend-watch is on hold while a newer one keeps its history, so the machines' \
                rent isn't read.";
     let unread = json!({
@@ -137,32 +154,28 @@ fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
         "machines": {}, "loose": 0.0, "seen": "", "from": "",
         "said": {"rate": "", "today": "", "month": ""}, "notes": [why],
     });
+    let row = |shape: i64, now: f64| {
+        let copy = format!(
+            "spend-watch is on hold: a newer one keeps its history, at shape {shape} where \
+             this one reads up to {SCHEMA}"
+        );
+        (
+            json!("Watch on hold"),
+            json!(copy),
+            json!(now),
+            json!("on hold"),
+        )
+    };
     assert_eq!(
-        (renting, rent(Value::Null)),
-        (Some(unread), None),
+        (renting, renting_nothing),
+        (
+            (Some(unread), row(SCHEMA + 1, NOW)),
+            (None, row(SCHEMA + 2, NOW + 300.0))
+        ),
         "a watch on hold wrote no rent where the config rents, rent that isn't marked \
-         unread and whole, or rent where the config rents nothing"
-    );
-    let (held, status) = (
-        written(dir.path(), "collection.json"),
-        written(dir.path(), "status.json"),
-    );
-    let copy = held["findings"][0]["copy"].as_str().unwrap_or_default();
-    assert_eq!(
-        (
-            &held["findings"][0]["name"],
-            copy.contains("at shape 9 where"),
-            &status["heartbeat"],
-            &status["open"]["value"]
-        ),
-        (
-            &json!("Watch on hold"),
-            true,
-            &json!(NOW),
-            &json!("on hold")
-        ),
-        "the hold's turn didn't write the hold's own row with the history's shape, or \
-         the status of a watch on hold at the turn's clock: {copy}"
+         unread and whole, or rent where the config rents nothing; or a turn didn't \
+         write, beside its rent, the hold's own row with the history's shape and the \
+         status of a watch on hold at the turn's clock"
     );
 }
 
@@ -171,7 +184,10 @@ fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
 // a clock ten hours fast and the next two five minutes apart under the
 // true one, and the last finds the collection's text as it stands, so
 // it writes none. Said with each pass's clock, the note differed and
-// every idle pass wrote the file again and woke what follows it.
+// every idle pass wrote the file again and woke what follows it. The
+// file is read by its bytes, as the writer compares them, and by its
+// inode, which a write changes whatever it writes: a file written
+// again with the same bytes wakes its followers as much.
 #[test]
 fn a_sample_kept_ahead_does_not_write_the_collection_each_pass() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -182,24 +198,28 @@ fn a_sample_kept_ahead_does_not_write_the_collection_each_pass() {
     let (mut writer, mut desk, hub) = (Writer::new(), Quiet, Hub::new(0));
     let history = History::memory();
     let mut kept = crate::picture::Kept::default();
-    let mut written = |now: f64| {
+    let mut passed = |now: f64| {
         let told = Told {
             writer: &mut writer,
             desk: &mut desk,
             hub: &hub,
         };
         pass(&history, &config, told, &mut kept, now, &mut Steps::begun()).expect("the pass ends");
-        std::fs::read_to_string(dir.path().join("runtime/collection.json"))
-            .expect("the collection is written")
+        let written = dir.path().join("runtime").join("collection.json");
+        let text = std::fs::read_to_string(&written).expect("the collection is written");
+        let file = std::fs::metadata(&written).expect("the collection is there");
+        (text, file.ino())
     };
-    let (early, met, idle) = (written(NOW + 36_000.0), written(NOW), written(NOW + 300.0));
+    let (early, met, idle) = (passed(NOW + 36_000.0), passed(NOW), passed(NOW + 300.0));
     assert_eq!(
         (
-            early != met,
-            met.contains("ahead of the clock"),
-            met == idle
+            early.0 != met.0,
+            met.0.contains("ahead of the clock"),
+            met.0 == idle.0,
+            met.1 == idle.1
         ),
-        (true, true, true),
-        "a sample kept ahead made the collection differ from one idle pass to the next"
+        (true, true, true, true),
+        "a sample kept ahead made the collection's bytes differ from one idle pass to the \
+         next, or the idle pass wrote the file again"
     );
 }

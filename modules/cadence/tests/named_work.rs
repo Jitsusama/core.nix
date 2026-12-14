@@ -54,49 +54,83 @@ fn sent(folder: &Path) -> Vec<String> {
     said
 }
 
-/// The card of an hour that sends, over the account at `home`, its
-/// environment naming `named` as its file of named work, or no file,
-/// whatever the tests' own environment names; and what it sent.
-fn hour(home: &Path, named: Option<&OsStr>) -> (String, Vec<String>) {
+/// What an hour that sends left behind it.
+struct Ran {
+    /// Its card.
+    card: String,
+    /// What it told its journal.
+    journal: String,
+    /// How many questions to cadence's keeper hold the words of the
+    /// line saying the file of named work went unread.
+    asked: usize,
+    /// How many hours it keeps for the red lines' fall.
+    kept: usize,
+}
+
+/// An hour that sends, over the account at `home`, its environment
+/// naming `named` as its file of named work, or no file, and nothing
+/// else of the tests' own environment; its programs are looked for in
+/// a folder that holds none.
+fn hour(home: &Path, named: Option<&OsStr>) -> Ran {
+    let programs = home.join("no-programs");
+    fs::create_dir_all(&programs).expect("a folder of no programs");
     let mut run = Command::new(env!("CARGO_BIN_EXE_cadence"));
     run.args(["hour", "--to", "WCJQSG"])
+        .env_clear()
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_DATA_HOME", home.join("data"))
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_RUNTIME_DIR", home.join("run"))
-        .env("PATH", "")
-        .env_remove("CADENCE_NAMED_WORK");
+        .env("PATH", &programs);
     if let Some(named) = named {
         run.env("CADENCE_NAMED_WORK", named);
     }
     let ran = run.output().expect("cadence runs");
-    let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(ran.status.success(), "cadence failed: {said}");
-    let card = String::from_utf8_lossy(&ran.stdout).into_owned();
-    (card, sent(&messages(home)))
+    let journal = String::from_utf8_lossy(&ran.stderr).into_owned();
+    assert!(ran.status.success(), "cadence failed: {journal}");
+    let unread = "files of named work the hour was told of and couldn't read";
+    let asks = |text: &&String| {
+        text.contains("\"@CGFUHT\"") && text.contains("cadence hour: ") && text.contains(unread)
+    };
+    let kept = fs::read_to_string(home.join("state/cadence/hour.json")).unwrap_or_default();
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap_or_default();
+    Ran {
+        card: String::from_utf8_lossy(&ran.stdout).into_owned(),
+        journal,
+        asked: sent(&messages(home)).iter().filter(asks).count(),
+        kept: kept["red"].as_array().map_or(0, Vec::len),
+    }
 }
 
 /// Told of a file naming the session, the card says its run on the
-/// named work. Told of none, it says it was handed none. Told of a path
-/// that is no Unicode, which names no file that reads, it says its file
-/// couldn't be read and asks cadence's keeper, where it read as an hour
-/// handed none.
+/// named work. Told of none, it says it was handed none, and the hour
+/// isn't kept for the red lines' fall, where each other is. Told of a
+/// path that is no Unicode, or of a folder, it says its file couldn't
+/// be read and asks cadence's keeper, once however many hours find it
+/// so, and its journal says why: that no file is opened at a path that
+/// is no Unicode, where it read as an hour handed none, and the path
+/// with the system's words where one was opened.
 #[test]
 fn the_hour_reads_the_named_work_its_own_environment_names() {
-    let unread = "files of named work the hour was told of and couldn't read";
     let read = |named: &dyn Fn(&Path) -> Option<OsString>| {
         let account = account();
         let named = named(account.path());
-        let (card, sent) = hour(account.path(), named.as_deref());
+        let first = hour(account.path(), named.as_deref());
+        let again = hour(account.path(), named.as_deref());
         let says = [
             "3 in a row by WRITER1, on a page of rooms",
             "(unread: this hour was handed no named work)",
             "(unread: this hour's file of named work couldn't be read)",
         ];
-        let asks = |text: &String| text.contains("cadence hour: ") && text.contains(unread);
-        let asked = sent.iter().any(asks);
-        (says.map(|words| card.contains(words)), asked)
+        let why = [
+            first
+                .journal
+                .contains("names a path that is no Unicode, so no file is opened"),
+            first.journal.contains("the named work at ") && first.journal.contains(" is unread: "),
+        ];
+        let says = says.map(|words| first.card.contains(words));
+        (says, (first.asked, again.asked), first.kept, why)
     };
     let file = |home: &Path| {
         let file = home.join("named.json");
@@ -108,15 +142,22 @@ fn the_hour_reads_the_named_work_its_own_environment_names() {
         path.push(0xff);
         Some(OsString::from_vec(path))
     };
+    let folder = |home: &Path| Some(home.join("state").into_os_string());
     assert_eq!(
-        [read(&file), read(&|_| None), read(&no_unicode)],
         [
-            ([true, false, false], false),
-            ([false, true, false], false),
-            ([false, false, true], true)
+            read(&file),
+            read(&|_| None),
+            read(&no_unicode),
+            read(&folder)
+        ],
+        [
+            ([true, false, false], (0, 0), 1, [false, false]),
+            ([false, true, false], (0, 0), 0, [false, false]),
+            ([false, false, true], (1, 1), 1, [true, false]),
+            ([false, false, true], (1, 1), 1, [false, true])
         ],
         "the hour didn't read the named work its environment names: a file's run on its \
-         card, none handed said so, or a path no file reads at said unread and asked of \
-         cadence's keeper"
+         card, none handed said so and the hour unkept, or a path no file is read at \
+         said unread, asked of cadence's keeper once, kept, and its journal saying why"
     );
 }

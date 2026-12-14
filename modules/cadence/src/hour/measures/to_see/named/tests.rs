@@ -361,12 +361,14 @@ fn a_mesh_unread_is_said_once_on_each_line_whatever_named_work_was_handed() {
 fn a_line_is_the_hands_by_the_reason_at_its_end_not_by_words_within_it() {
     let rule = || super::super::in_a_row(&[], "OWNER");
     let forged = "1-this hour was handed no named work.json can't be read: no";
-    let lines = [UNTOLD, forged, UNREAD].map(|why| crate::hour::measures::unread(rule(), why));
+    let ends = "x can't be read: this hour was handed no named work";
+    let whys = [UNTOLD, forged, UNREAD, ends];
+    let lines = whys.map(|why| crate::hour::measures::unread(rule(), why));
     assert_eq!(
         lines.each_ref().map(|m| (untold(m), unread_alone(m))),
-        [(true, true), (false, false), (false, true)],
+        [(true, true), (false, false), (false, true), (false, false)],
         "a line wasn't the hand's by its closing reason alone, or a mesh's reason \
-         holding the same words was"
+         holding the same words, within it or at its end, was"
     );
 }
 
@@ -469,5 +471,13 @@ fn a_file_of_named_work_unread_says_why_and_never_reads_as_naming_none() {
         Named::read(""),
         Err("CADENCE_NAMED_WORK is set and names no file".to_owned()),
         "an hour told of an empty path read a file"
+    );
+    // A path that was no Unicode reaches here turned, the mark of what
+    // couldn't be turned in it, and names another file than the one the
+    // hour was told of: a file that reads there is not that one.
+    assert_eq!(
+        Named::read(&at("turned\u{fffd}.json", "{}")),
+        Err("CADENCE_NAMED_WORK names a path that is no Unicode, so no file is opened".to_owned()),
+        "a path turned from one that is no Unicode was opened, as a file nobody named"
     );
 }

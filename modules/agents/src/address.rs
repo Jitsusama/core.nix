@@ -61,8 +61,10 @@ const SESSION_MOST: usize = 40;
 /// long name costs no more than a short one, each outside printable
 /// ASCII spelt out (the long s as `\u{17f}`, a line break as `\n`, a
 /// letter no face draws by its number), and said to go on where it was
-/// cut.
-fn spelt_to(name: &str, most: usize) -> String {
+/// cut. The journal's lines for a to-do's sayer spell by it too
+/// (joels/unnamed.rs), so the two spell a session's own word by one
+/// rule.
+pub(crate) fn spelt_to(name: &str, most: usize) -> String {
     let cut: String = name.chars().take(most).collect();
     let on = if name.chars().nth(most).is_some() {
         " and on"

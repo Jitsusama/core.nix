@@ -9,6 +9,7 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	handsOn,
 	personBehind,
@@ -46,7 +47,10 @@ export interface Seat {
 	 * The person is behind the session as it calls, by a line of
 	 * theirs or a start they asked themselves
 	 * (lib/internal/session/person-behind.ts), so each start it makes
-	 * says so. One they are behind by its starter's word says nothing.
+	 * says so. One they are behind by its starter's word says nothing,
+	 * and neither does a strict session, the kind that reads a
+	 * stranger's text, as a spawn's start says nothing for one
+	 * (extensions/quest-workflow/verbs/spawn-behind.ts).
 	 */
 	readonly behind?: true;
 }
@@ -59,13 +63,12 @@ export interface Seat {
 export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
 ): Promise<Seat> {
+	const worker = workerSocket() !== undefined;
+	if (sandboxName() === STRICT) return { worker };
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	return {
-		worker: workerSocket() !== undefined,
-		...(handsOn(behind) ? { behind: true } : {}),
-	};
+	return { worker, ...(handsOn(behind) ? { behind: true } : {}) };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */

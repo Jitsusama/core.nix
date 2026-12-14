@@ -193,7 +193,11 @@ export interface PostingFacts {
 
 /** Whether a session may post on a change, and why not. */
 export type Posting =
-	| { readonly may: true }
+	| {
+			readonly may: true;
+			/** The change is the person's own, so no list was read for it. */
+			readonly own?: true;
+	  }
 	| { readonly may: false; readonly why: string };
 
 /** What a session may still do on a change it may not post on. */
@@ -329,7 +333,7 @@ export async function postingOn(
 	listed: readonly ListedAuthor[],
 ): Promise<Posting> {
 	const is = whose(facts);
-	if (is === "own") return { may: true };
+	if (is === "own") return { may: true, own: true };
 	if (is !== "another's") {
 		return {
 			may: false,

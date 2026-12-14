@@ -236,8 +236,9 @@ impl Vocabularies {
     /// heard on the next look rather than missed. Answers with what the
     /// journal says of it: once each way it comes to stand otherwise, so a
     /// net that stopped is found there beside the time its rows went
-    /// quiet, and why it can't be read once while that reason holds, so a
-    /// later net writing each minute says it once, not each write.
+    /// quiet, and why it can't be read once while that kind of reason
+    /// holds (`net::heard::standing`), so a later net writing each minute
+    /// says it once, not each write.
     fn hear(&mut self, now: SystemTime, awake: Instant) -> Vec<String> {
         let Some(map) = &self.map else {
             return Vec::new();
@@ -263,7 +264,7 @@ impl Vocabularies {
         let unwritten = stood(aged, seen, awake);
         let was = self.heard.as_ref().map(|before| before.standing);
         let old = written.is_some() && unwritten > net::STALE_AFTER;
-        let mut lost = written.is_none()
+        let lost = written.is_none()
             && self
                 .heard
                 .as_ref()
@@ -277,24 +278,15 @@ impl Vocabularies {
             return Vec::new();
         }
         let (net, read) = heard(&map.record, old || lost, written.is_some());
-        // One gone between this look's glance and its read is gone, so
-        // the standing says what the map draws.
-        lost |= written.is_some() && read == Read::Absent;
+        let before = self
+            .heard
+            .as_ref()
+            .map(|before| (before.standing, before.unread.as_deref()));
+        let (standing, why) = net::heard::standing(before, old, lost, written.is_some(), &read);
         let unread = match read {
             Read::Unread(why) => Some(why),
             Read::Whole | Read::Absent => None,
         };
-        let standing = Standing {
-            old,
-            lost,
-            unread: unread.is_some(),
-        };
-        // Why it can't be read is said once while that reason holds.
-        let said_before = self
-            .heard
-            .as_ref()
-            .and_then(|before| before.unread.as_ref());
-        let why = unread.clone().filter(|why| said_before != Some(why));
         let record = map.record.display();
         let mut said: Vec<String> = flip(was.unwrap_or_default(), standing)
             .map(|flip| match flip {
@@ -712,6 +704,8 @@ mod tests {
 
     #[test]
     fn the_journal_is_told_once_each_way_net_comes_to_stand() {
+        const LATER: &str = "it names its schema \"net.network/2\", where this eero reads \
+                             net.network/1; restart eero if net was updated";
         let path = written("journal", 0);
         let mut ears = hearing(path.clone());
         let started = Instant::now();
@@ -732,17 +726,29 @@ mod tests {
         looks.push(look(403));
         written("journal", 35);
         looks.push(look(404));
-        // Torn again, it says why again; torn the same way at its next
-        // write, it says nothing more, and as it goes old only that.
+        // Torn again, it says why again; torn at its next write at
+        // another column, it says nothing more. A later net's record is a
+        // reason of another kind, said once while it holds; as it goes
+        // old only that is said, and its next write says why afresh.
+        let stamped = |text: &str, seconds| {
+            std::fs::write(&path, text).expect("the record is written");
+            let file = std::fs::File::options().write(true).open(&path);
+            file.and_then(|file| file.set_modified(wall(seconds)))
+                .expect("the record's time is set");
+        };
         std::fs::write(&path, "{").expect("a torn record is written");
         looks.push(look(405));
-        std::fs::write(&path, "{").expect("a torn record is written again");
-        let torn = std::fs::File::options().write(true).open(&path);
-        torn.and_then(|file| file.set_modified(wall(36)))
-            .expect("the torn record's time is set");
-        looks.extend([look(406), look(587)]);
-        written("journal", 40);
+        stamped("{\"a", 36);
+        looks.push(look(406));
+        let later = r#"{"schema": "net.network/2", "concerns": []}"#;
+        stamped(later, 37);
+        looks.push(look(407));
+        stamped(later, 38);
+        looks.extend([look(408), look(589)]);
+        stamped(later, 39);
         looks.push(look(590));
+        written("journal", 40);
+        looks.push(look(591));
         let quiet = |says: &str| (says.to_owned(), true);
         let clear = |says: &str| (says.to_owned(), false);
         assert_eq!(
@@ -761,7 +767,10 @@ mod tests {
                 clear("is written"),
                 quiet("can't be it isn't JSON"),
                 quiet(""),
+                quiet(&format!("can't be {LATER}")),
+                quiet(""),
                 quiet("stood unwritten"),
+                quiet(&format!("can't be {LATER}")),
                 clear("is written"),
             ],
             "each way net came to stand wasn't said once, or the map didn't follow"

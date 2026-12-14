@@ -2651,8 +2651,8 @@ def test_a_net_that_never_answers_says_so_where_the_house_would_be(
             says_it_stands(first.page, "broken")
             # With nothing feeding it the page still breaks none of the look's rules.
             first.passes_the_skills_checks(fed=False)
-            # A page joining the watch the server holds as broken is told every kind empty,
-            # which mustn't read as a calm, empty house.
+            # A page joining the watch the server holds as broken is told that alone, no
+            # record of a net that never answered: it mustn't read as a calm, empty house.
             later = Opened(browser, f"{root}network/", SIZES[0], "dark")
             expect(
                 later.page.locator("#outline .empty"), "a later page didn't say so"

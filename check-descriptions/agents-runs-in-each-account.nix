@@ -5,6 +5,7 @@
   of the realm's map only where the account serves one, declared for its node to prove by
   its unit and the system's link to its program, the package its unit starts being among
   the account's, as a machine that declares itself writes them and never where the account
-  knows of no system that keeps such a link,
+  knows of no system that keeps such a link, the units its asker asks systemd of, for the
+  shell and for the sessions' terminal, being ones the account runs,
   and on a machine in no realm follows no node but still serves the sessions to reopen
 ''

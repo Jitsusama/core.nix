@@ -17,6 +17,10 @@
 //! last, where it gives way first, and Idle says what its machines that
 //! still run cost an hour: the most that stopping them could save,
 //! since a stopped machine's disks are paid for still.
+//!
+//! Long because the list, its two folds and each row's rent are one
+//! order and one row, and their cases stand beside them: two fifths of
+//! the file is the cases.
 
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
@@ -405,7 +409,7 @@ fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
         "agents:machines/what",
         &[("first", &first), ("second", &second)],
     );
-    let mut held = json!({"name": name, "here": stood.here()});
+    let mut held = json!({"name": name, "here": stood.here(), "cells": stood.holds()});
     let hue = if reached {
         page::MACHINE
     } else {
@@ -495,6 +499,11 @@ mod tests {
         };
         let idle = idle(&survey);
         assert_eq!(names(&idle), ["lighthouse"], "ready and holding no cell");
+        assert_eq!(
+            idle.rows[0]["held"],
+            json!({"name": "lighthouse", "here": false, "cells": 0}),
+            "it says it holds none as a number, which no reader need word"
+        );
         assert_eq!(idle.rows[0]["place"], json!("machines/idle"));
         assert_eq!(
             idle.rows[0]["key"],
