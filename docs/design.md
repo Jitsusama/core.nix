@@ -1220,7 +1220,13 @@ minutes with no keys (`jitsusama.quickshell.cat.dozes`), when Joel is
 away, it curls up asleep
 in a pose of its own, a z above it, one frame and then none; a key wakes
 it at once, with no animation in the way. As the lock lets the screens go
-it stretches, one pose held half a second, then sits.
+it stretches, then sits. A stretch, there, after a yawn or by itself while
+he reads, is gone into and come out of, never one pose snapped to (Joel,
+2026-12-14: "the current cat will sometimes go into a cat stretch and it
+looks very unnatural"): she stands, her fore paws step out, her chest sinks
+as her arms reach, and she's down in a bow, chin on her fore legs, rump
+high, tail curled forward; she rises the way she came, each drawing
+between held an eighth of a second, about a second in all.
 
 **The letters and the puppy on duty** lie on the cat's ledge (Joel,
 2026-12-14: "I love the idea of integrating the kitty into this, maybe

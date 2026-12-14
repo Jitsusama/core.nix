@@ -74,8 +74,14 @@ Scope {
         }
     }
     // Stretching for a moment as the lock lets the screens go ("when you
-    // unlock, it stretches"), one pose held and then sitting, no tween.
+    // unlock, it stretches"): she stands, bows into it, holds it and rises
+    // the way she came, a drawing at a time (Plays.UNLOCKS; Joel,
+    // 2026-12-14: "the current cat will sometimes go into a cat stretch and
+    // it looks very unnatural"), then sits. `stretches` is what of it is
+    // still to come, and `stretched` the drawing it's at.
     property bool stretching: false
+    property var stretches: []
+    property string stretched: "stretching"
     // What the lock last said it was, so only a lock let go stretches it,
     // never the shell starting unlocked.
     property string lockSaid: ""
@@ -83,7 +89,7 @@ Scope {
     // above it, or stretching: the theme's own poses, never copies of them.
     // Not For You's empty tray, which means nothing's for him (VKCF3Z
     // [a3b1144a]).
-    readonly property var drawing: (stretching ? Theme.pixels.stretching
+    readonly property var drawing: (stretching ? Theme.pixels[stretched] ?? Theme.pixels.stretching
         : asleep ? Theme.pixels.curled
         : posed !== "" ? Theme.pixels[posed] ?? Theme.pixels.sitting
         : Theme.pixels.sitting) ?? []
@@ -358,8 +364,9 @@ Scope {
     function heardLock(word: string): void {
         const heard = Plays.lockHeard(root.lockSaid, word);
         if (heard.stretches) {
+            root.stretches = Plays.UNLOCKS;
             root.stretching = true;
-            stretched.restart();
+            root.stretchesOn();
         }
         root.lockSaid = heard.said;
         root.lockRead = word;
@@ -380,12 +387,26 @@ Scope {
         }
     }
 
-    // About half a second, long enough to be seen as a stretch and short of
-    // the keys he'll press next (XY9H5C's pose: "held about half a second").
+    // The next drawing of its stretch, held as long as it's given, or its
+    // sitting again once none is left.
+    function stretchesOn(): void {
+        if (root.stretches.length === 0) {
+            root.stretching = false;
+            return;
+        }
+        const [pose, ms] = root.stretches[0];
+        root.stretches = root.stretches.slice(1);
+        root.stretched = pose;
+        stretchHeld.interval = ms;
+        stretchHeld.restart();
+    }
+
+    // About a second in all, long enough to be seen as a stretch and short
+    // of his first words after the lock (XY9H5C's pose: "held about half a
+    // second", which the stretch itself still is, between its way in and out).
     Timer {
-        id: stretched
-        interval: 500
-        onTriggered: root.stretching = false
+        id: stretchHeld
+        onTriggered: root.stretchesOn()
     }
 
     Connections {
