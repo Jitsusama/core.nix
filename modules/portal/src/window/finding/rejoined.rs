@@ -70,14 +70,14 @@ struct Waited {
     since: Instant,
     /// When the window next looks at it.
     next: Instant,
-    /// Since when a join made again has run, while one does.
-    joined: Option<Instant>,
+    /// Whether a join made again runs.
+    joined: bool,
 }
 
 /// The wait for the session shown to begin again, while there is one,
 /// the cells he last said to close, and the buffers whose joins ended
 /// by themselves under this window.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(in crate::window) struct Rejoins {
     /// Those buffers, by their cells' addresses. None is turned to
     /// as another ends, or two that the node still lists would be
@@ -88,9 +88,29 @@ pub(in crate::window) struct Rejoins {
     closed: Option<(Vec<String>, Instant)>,
     /// The waits that began lately, each by its cell's address.
     begun: Vec<(String, Instant)>,
+    /// Since when the join shown has run.
+    made: Instant,
+}
+
+impl Default for Rejoins {
+    /// What a window opens with, its first join just made.
+    fn default() -> Self {
+        Self {
+            lapsed: Vec::new(),
+            waited: None,
+            closed: None,
+            begun: Vec::new(),
+            made: Instant::now(),
+        }
+    }
 }
 
 impl Rejoins {
+    /// Notes that the join shown was made at `at`.
+    pub(in crate::window) fn made(&mut self, at: Instant) {
+        self.made = at;
+    }
+
     /// Notes that he said to close `cells`, whose joins then end by
     /// his own word.
     pub(super) fn closes(&mut self, cells: &[Cell]) {
@@ -147,7 +167,7 @@ impl<Out: Write> Window<Out> {
         if let Some(waited) = &mut self.rejoins.waited
             && waited.address == address
         {
-            waited.joined = None;
+            waited.joined = false;
             return None;
         }
         let ends = |code: i32| code == 0 || code == 3;
@@ -182,7 +202,7 @@ impl<Out: Write> Window<Out> {
             went,
             since: now,
             next: now + APART,
-            joined: None,
+            joined: false,
         });
         None
     }
@@ -203,31 +223,29 @@ impl<Out: Write> Window<Out> {
         }
         waited.next = at + APART;
         let took = at.saturating_duration_since(waited.since);
-        let lasted = |since: Instant| at.saturating_duration_since(since) >= LASTS;
-        match waited.joined {
-            Some(since) if lasted(since) => {
+        let lasted = at.saturating_duration_since(self.rejoins.made) >= LASTS;
+        if waited.joined {
+            if lasted {
                 self.rejoins.waited = None;
                 let began = format!("{} began again", cut(&self.cell.name, NAMED));
                 self.notes(&[&began]);
                 self.journal
                     .rejoined(&self.cell, &after("began again", took));
             }
-            Some(_) => {}
-            None if took >= WITHIN => {
-                let waited = self.rejoins.waited.take()?;
-                let how = after("didn't begin again", took);
-                self.journal.rejoined(&self.cell, &how);
-                return self.outlives(waited.went);
-            }
-            None => {
-                // A cell the node holds no more has nothing to be
-                // joined by now, and may have once it's held again.
-                if let Some(cell) = cells::at(&self.held, &self.cell.address) {
-                    // A thread that has gone answers nothing, and the
-                    // while then passes as with a node that is silent.
-                    let _ = self.asks.send(Asked::Join(cell));
-                }
-            }
+            return None;
+        }
+        if took >= WITHIN {
+            let waited = self.rejoins.waited.take()?;
+            let how = after("didn't begin again", took);
+            self.journal.rejoined(&self.cell, &how);
+            return self.outlives(waited.went);
+        }
+        // A cell the node holds no more has nothing to be joined by
+        // now, and may have once it's held again.
+        if let Some(cell) = cells::at(&self.held, &self.cell.address) {
+            // A thread that has gone answers nothing, and the while
+            // then passes as with a node that is silent.
+            let _ = self.asks.send(Asked::Join(cell));
         }
         None
     }
@@ -248,7 +266,7 @@ impl<Out: Write> Window<Out> {
         words: Result<Vec<String>, Failure>,
     ) -> io::Result<()> {
         let shown = cell.address == self.cell.address;
-        let waits = |waited: &Waited| waited.address == cell.address && waited.joined.is_none();
+        let waits = |waited: &Waited| waited.address == cell.address && !waited.joined;
         let waited = self.rejoins.waited.as_mut().filter(|waited| waits(waited));
         let (Some(waited), true, Ok(words)) = (waited, shown, words) else {
             return Ok(());
@@ -257,7 +275,8 @@ impl<Out: Write> Window<Out> {
         let Ok(joined) = Joined::start(&words, self.joined.size(), hears(&self.tell, join)) else {
             return Ok(());
         };
-        waited.joined = Some(Instant::now());
+        waited.joined = true;
+        self.rejoins.made(Instant::now());
         self.join = join;
         joined.seeks_as(&self.joined);
         self.joined = joined;
