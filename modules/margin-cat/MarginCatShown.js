@@ -28,15 +28,18 @@ function heard(frame, from, last) {
     return { counts: frame <= last, ends: frame >= last };
 }
 
-// The beats a walk, a move or a play has gone through `t` ms in, by name in order, from its
-// `beats` (Ways.timed): each its clock has entered, drawn or not, legs of one name on end said
-// once; none with no walk. Its clock runs on while the screen draws nothing, so a short beat
-// can pass with no frame of its own, and a check reading only the beats its frames caught
-// then says it never happened (2026-12-14: a puppy's visit on a loaded machine, half a second
-// between two frames, drew none of the cat's hop or its landing). This is the walk's own
-// word of what it went through, beside what the screen showed of it.
-function entered(beats, t) {
-    const names = (beats ?? []).filter(beat => beat.begins <= t).map(beat => beat.name);
+// The beats a walk, a move or a play (`route`, as Ways.timed gives one) has gone through `t`
+// ms in, by name in order: each its clock has entered, drawn or not, legs of one name on end
+// said once; none with no route. Its clock is as far `ahead` as it was told of late, as its
+// frames are (Paths.frame). That clock runs on while the screen draws nothing, so a short
+// beat can pass with no frame of its own, and a check reading only the beats its frames
+// caught then says it never happened (2026-12-14: a puppy's visit on a loaded machine, half
+// a second between two frames, drew none of the cat's hop or its landing). This is the
+// walk's own word of what it went through, beside what the screen showed of it. A walk
+// planned again on its way says its last plan's beats, the ones it was on as it ended.
+function entered(route, t) {
+    const now = t + (route?.ahead ?? 0);
+    const names = (route?.beats ?? []).filter(beat => beat.begins <= now).map(beat => beat.name);
     return names.filter((name, at) => at === 0 || name !== names[at - 1]);
 }
 

@@ -1103,8 +1103,8 @@ PanelWindow {
             releasedAt = releasedAt.concat([KeyTimes.now()]);
         }
         tellsStepped = steps;
-        const [way, clock] = what === "move" ? [moving, mover] : [going, walker];
-        tellsPassed = Shown.entered(way?.beats, clock.elapsedTime * 1000 + (way?.ahead ?? 0));
+        tellsPassed = what === "move" ? Shown.entered(moving, mover.elapsedTime * 1000)
+            : Shown.entered(going, walker.elapsedTime * 1000);
         answering.restart();
     }
     // The walk waiting to be told, told with the frames heard of so

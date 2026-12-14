@@ -54,15 +54,20 @@ QtObject {
         const visit = [["waits", 0], ["crouches", 900], ["hops", 1120], ["lands", 1300],
             ["watches", 1460]].map(([name, begins], at, all) =>
             ({ name, begins, ends: all[at + 1]?.[1] ?? 2400 }));
+        const visiting = { beats: visit };
         const whole = ["waits", "crouches", "hops", "lands", "watches"];
         expect("it says each beat its clock has entered, drawn or not",
-            [0, 1000, 1500, 2400].map(t => Shown.entered(visit, t)),
+            [0, 1000, 1500, 2400].map(t => Shown.entered(visiting, t)),
             [["waits"], ["waits", "crouches"], whole, whole]);
-        expect("legs of one name on end are one beat",
-            Shown.entered([{ name: "goes", begins: 0 }, { name: "goes", begins: 50 },
-                { name: "climbs", begins: 90 }, { name: "goes", begins: 400 }], 100),
-            ["goes", "climbs"]);
-        expect("with no walk, it went through none", Shown.entered(undefined, 100), []);
+        expect("its clock is as far ahead as it was told of late, as its frames are",
+            Shown.entered({ beats: visit, ahead: 150 }, 1000),
+            ["waits", "crouches", "hops"]);
+        expect("legs of one name on end are one beat, and one come back to is said again",
+            Shown.entered({ beats: [{ name: "goes", begins: 0 }, { name: "goes", begins: 50 },
+                { name: "climbs", begins: 90 }, { name: "goes", begins: 400 }] }, 500),
+            ["goes", "climbs", "goes"]);
+        expect("with no walk, it went through none",
+            [Shown.entered(null, 100), Shown.entered(undefined, 100)], [[], []]);
         expect("a play tells the beats it went through beside its frames",
             Shown.walked([100, 116.7], [1], 0, { begun: 2, what: "puppy", passed: whole })
                 .said.passed, whole);
