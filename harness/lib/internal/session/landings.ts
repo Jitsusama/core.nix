@@ -74,6 +74,55 @@ export interface Landing {
 	 * says, so nothing that waits on a change's merge reads it as one.
 	 */
 	readonly approval?: Approval;
+	/**
+	 * What makes it the session's posts on a change, and no merge: the
+	 * reviews and remarks it posted there in the person's name. It says
+	 * no `url` and no `person` either, so nothing reads it as a merge
+	 * or as something for them to try.
+	 */
+	readonly posted?: Post;
+}
+
+/**
+ * What a session posted on one change in the person's name: the
+ * newest post, and how many it stands for. Each post is said again
+ * under the one name its change has in the session, so a session
+ * that reviews, replies and reacts holds one of a presence's few
+ * landings a change, never one a post.
+ */
+export interface Post {
+	/** The newest post: a review, or a remark outside one. */
+	readonly kind: "review" | "remark";
+	/** The change: its page, or its label where its host gives none. */
+	readonly change: string;
+	/** Who wrote the change, as its host names them, where it was read. */
+	readonly author?: string;
+	/** A review's verdict, where its draft gave one. */
+	readonly verdict?: "comment" | "request-changes" | "approve";
+	/** What let it go: a line of theirs, their ask of the start, or their list. */
+	readonly on: "line" | "start" | "list";
+	/** How many posts the session has made on the change, this one counted. */
+	readonly posts: number;
+}
+
+/** Whether a landing's `posted` is one, as this version says it. */
+function isPost(data: unknown): data is Post {
+	if (!isRecord(data)) return false;
+	const { kind, change, author, verdict, on, posts } = data;
+	return (
+		(kind === "review" || kind === "remark") &&
+		typeof change === "string" &&
+		change !== "" &&
+		(author === undefined || typeof author === "string") &&
+		(verdict === undefined ||
+			verdict === "comment" ||
+			verdict === "request-changes" ||
+			verdict === "approve") &&
+		(on === "line" || on === "start" || on === "list") &&
+		typeof posts === "number" &&
+		Number.isInteger(posts) &&
+		posts >= 1
+	);
 }
 
 /**
@@ -127,7 +176,7 @@ const COMMIT = /^[0-9a-f]{7,64}$/;
 /** Whether a payload is a landing, as this version says one. */
 export function isLanding(data: unknown): data is Landing {
 	if (typeof data !== "object" || data === null) return false;
-	const { at, ref, what, person, url, commit, onto, areas, approval } =
+	const { at, ref, what, person, url, commit, onto, areas, approval, posted } =
 		data as Record<string, unknown>;
 	return (
 		typeof at === "string" &&
@@ -142,7 +191,8 @@ export function isLanding(data: unknown): data is Landing {
 		(areas === undefined ||
 			(Array.isArray(areas) &&
 				areas.every((area) => typeof area === "string"))) &&
-		(approval === undefined || isApproval(approval))
+		(approval === undefined || isApproval(approval)) &&
+		(posted === undefined || isPost(posted))
 	);
 }
 
@@ -162,6 +212,7 @@ export function sayLanded(
 		onto?: string;
 		areas?: readonly string[];
 		approval?: Approval;
+		posted?: Post;
 	},
 	now: number = Date.now(),
 ): Landing {
@@ -184,6 +235,7 @@ export function sayLanded(
 			? { areas: [...landed.areas] }
 			: {}),
 		...(landed.approval ? { approval: landed.approval } : {}),
+		...(landed.posted ? { posted: landed.posted } : {}),
 	};
 	try {
 		bus.emit(SESSION_LANDED, landing);

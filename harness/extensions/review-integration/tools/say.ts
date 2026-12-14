@@ -24,7 +24,10 @@ import type {
 	ExtensionToolContext,
 } from "@earendil-works/pi-coding-agent";
 import type { BoundTarget } from "../../../lib/core/review/index.ts";
-import { keepPosted } from "../../../lib/core/review/posting/posted.ts";
+import {
+	keepPosted,
+	type Posted,
+} from "../../../lib/core/review/posting/posted.ts";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import {
@@ -37,6 +40,7 @@ import {
 import { noteQueued, queuesMerge } from "../queued.ts";
 import { toldOfLine } from "../typed.ts";
 import { batchRefusal, runBatch, type SayItem } from "./batch.ts";
+import { sayPosted } from "./posted-said.ts";
 import type { SayParams } from "./say-tool.ts";
 import {
 	type Answer,
@@ -131,13 +135,16 @@ export async function saySomething(
 			threads,
 			items,
 			// What lands is written down for the person, whatever let it go.
-			(landed) =>
-				keepPosted(ctx.sessionManager.getSessionId(), {
+			(landed) => {
+				const post: Posted = {
 					change: change.label,
 					what: "remark",
 					landed,
 					...postedFacts(remarks),
-				}),
+				};
+				keepPosted(ctx.sessionManager.getSessionId(), post);
+				sayPosted(pi, ctx.sessionManager.getEntries(), post);
+			},
 		);
 		// A `/merge` comment sends the change to World's queue, which
 		// merges it later, so it is watched until it lands (queued.ts).

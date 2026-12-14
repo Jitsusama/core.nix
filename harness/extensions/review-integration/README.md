@@ -148,6 +148,14 @@ such act is said so the same way. An approval they took back is not
 posted again by that session until they write a line in it. An
 approval the list lets go says nothing.
 
+Every post is said as a landing as well (`tools/posted-said.ts`), so
+the person is shown what was posted in their name where they read
+what their sessions landed: one landing a change a session, named by
+the change with «posts» after it, said again at each post with the
+newest post, what let it go and how many it stands for, and kept in
+the session's log (`review-posted`) so a later post counts on. It
+bears no line for them and no link, so nothing reads it as a merge.
+
 Until 14 December a road lay under that question, for a process
 that heard a line its log didn't hold: an ask for a review kept by
 the change it named, a word to post a draft once it was shown, the

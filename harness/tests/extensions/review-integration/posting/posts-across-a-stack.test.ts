@@ -220,7 +220,9 @@ describe("publishing across a stack", () => {
 
 		const said = stub.emitted
 			.filter((one) => one.event === "session:landed:v1")
-			.map((one) => (one.data as { at: string }).at);
+			.map((one) => one.data as { at: string; approval?: unknown })
+			.filter((one) => one.approval !== undefined)
+			.map((one) => one.at);
 		expect(posted).toEqual(["12", "14"]);
 		expect(said).toHaveLength(2);
 		expect(new Set(said).size, "no two share a time").toBe(2);

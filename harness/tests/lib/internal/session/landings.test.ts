@@ -313,3 +313,61 @@ describe("an approval said as a landing", () => {
 		).toBe(false);
 	});
 });
+
+describe("a session's posts on a change said as a landing", () => {
+	/** A review posted on a colleague's change, as the review tools say one. */
+	const posted = {
+		kind: "review",
+		change: "https://github.com/Harbour/world/pull/3101",
+		author: "morgan",
+		verdict: "comment",
+		on: "start",
+		posts: 2,
+	} as const;
+
+	it("is heard whole, with no line for the person and no link", () => {
+		const events = bus();
+		const heard: unknown[] = [];
+		onLanded(events, (one) => heard.push(one));
+		const said = { ref: "world#3101 posts", what: "Reviewed it", posted };
+
+		sayLanded(events, said, noon);
+
+		expect(heard).toEqual([{ at: "2026-11-01T12:00:00.000Z", ...said }]);
+	});
+
+	it("takes the place of the one said before it under the same name", () => {
+		const first: Landing = {
+			...landing("world#3101 posts", 10),
+			posted: { ...posted, posts: 1 },
+		};
+		const second: Landing = { ...landing("world#3101 posts", 1), posted };
+
+		expect(withLanding([first], second, noon)).toEqual([second]);
+	});
+
+	it("is a landing with no verdict and no author", () => {
+		const { verdict: _verdict, author: _author, ...bare } = posted;
+
+		expect(
+			isLanding({ ...landing("world#3101 posts"), posted: bare }),
+			"a remark read as no landing",
+		).toBe(true);
+	});
+
+	it.each([
+		["no record", "yes"],
+		["one of no kind", { ...posted, kind: "merge" }],
+		["one that names no change", { ...posted, change: "" }],
+		["one whose verdict is a word of its own", { ...posted, verdict: "lgtm" }],
+		["one whose verdict is said as none", { ...posted, verdict: null }],
+		["one that went on nothing named", { ...posted, on: "typed" }],
+		["one that counts no post", { ...posted, posts: 0 }],
+		["one that counts part of a post", { ...posted, posts: 1.5 }],
+	])("is no landing where its posts are %s", (name, said) => {
+		expect(
+			isLanding({ ...landing("world#3101 posts"), posted: said }),
+			`${name} read as a landing`,
+		).toBe(false);
+	});
+});

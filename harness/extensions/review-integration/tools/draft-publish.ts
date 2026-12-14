@@ -53,6 +53,7 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
+import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
 
@@ -103,13 +104,15 @@ export async function planOrPublish(
 		ctx.sessionManager.getEntries(),
 	);
 	const went = (count: number, outcomes: readonly OpOutcome[]) => {
-		keepPosted(ctx.sessionManager.getSessionId(), {
+		const post: Posted = {
 			change: label,
 			what: "review",
 			landed: count,
 			...postedFacts(posting),
 			...verdict,
-		});
+		};
+		keepPosted(ctx.sessionManager.getSessionId(), post);
+		sayPosted(pi, ctx.sessionManager.getEntries(), post);
 		// An approval past the list is said where the person reads it.
 		sayApproved(pi, approved, outcomes);
 	};
@@ -117,7 +120,7 @@ export async function planOrPublish(
 }
 
 /** What the record keeps of a review beside its change and count. */
-type Kept = Pick<Posted, "on" | "author" | "verdict">;
+type Kept = Pick<Posted, "on" | "author" | "url" | "verdict">;
 
 /** A draft's verdict, as the record keeps it, where it gives one. */
 function verdictOf(draft: DraftState): Pick<Posted, "verdict"> {
@@ -477,12 +480,14 @@ async function sendAcross(
 			...outcome.changes.flatMap((one) => {
 				const landed = one.outcome.outcomes.filter((entry) => entry.ok).length;
 				const sent = sending.find((entry) => entry.ref === one.ref);
-				keepPosted(ctx.sessionManager.getSessionId(), {
+				const post: Posted = {
 					change: sent?.change.label ?? one.ref,
 					what: "review",
 					landed,
 					...(on.get(one.ref) ?? { on: { by: "list" } }),
-				});
+				};
+				keepPosted(ctx.sessionManager.getSessionId(), post);
+				sayPosted(pi, ctx.sessionManager.getEntries(), post);
 				said = sayApproved(
 					pi,
 					approved.get(one.ref),
