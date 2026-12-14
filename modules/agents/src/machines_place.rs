@@ -617,7 +617,7 @@ mod tests {
         let read = Read::new();
         let machine = json!({
             "name": "skiff", "state": "unreachable",
-            "unreachable_since": "2026-12-14T09:00:00Z",
+            "unreachable_since": "2026-12-14T20:00:00Z",
         });
         let survey = Survey {
             machines: vec![&machine],

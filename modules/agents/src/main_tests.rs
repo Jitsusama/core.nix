@@ -21,10 +21,13 @@ fn the_loop_wakes_for_a_making_the_floor_holds() {
         &inputs,
         start,
     );
-    assert_eq!(
-        places,
-        Duration::from_secs(7),
-        "woken when the places' rest from the machines' measures is up"
+    // The day's turn is waited for too: in its last seconds it is nearer
+    // than the places' rest, and each wait reads the clock for itself.
+    let rest = Duration::from_secs(7);
+    assert!(
+        places == rest || (places < rest && idle < rest),
+        "woken when the places' rest from the machines' measures is up, or sooner only \
+         where the loop was owed sooner without it: {places:?}, idle {idle:?}"
     );
     floor.makes(true, Lift::None, start);
     let held = floor.makes(true, Lift::None, start + Duration::from_millis(100));
