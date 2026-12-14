@@ -1586,7 +1586,8 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
         for _ in range(2):
             shell.send_key("ret")
             shell.launcher_until(lambda shown: not shown["landedFresh"])
-        time.sleep(1)
+        # Room for a steer a Return sent to reach the inbox, since nothing says none was sent.
+        time.sleep(PAST_A_ROUND_TRIP)
         parks = sorted(one.name for one in inbox.glob("*.json"))
         assert len(parks) == 1, f"a Return more on Park steered it again: {parks}"
         assert (shell.showing()["selected"] or {}).get("name") == "Park", shell.showing()
