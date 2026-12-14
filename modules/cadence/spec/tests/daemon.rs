@@ -1,7 +1,8 @@
 //! cadence-spec over its own socket, as the launcher's Spec asks it, with
 //! a stand-in for cadence: one printing a row and a headline, which a
-//! watch of Spec is served, and one failing, which leaves Spec no row
-//! and the daemon answering. Asked For is watched and served the same.
+//! watch of Spec is served, and one failing, which heads Spec unread
+//! with no row and leaves the daemon answering. Asked For is watched and
+//! served the same.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -289,9 +290,21 @@ fn a_failed_read_serves_no_row_and_the_daemon_keeps_answering() {
         watch["records"].as_array().is_none_or(Vec::is_empty),
         "nothing to serve yet: {watch}"
     );
-    daemon_client::until("cadence was never asked", || {
-        !asked(daemon.folder()).is_empty()
-    });
+    // What the failed read moved is told to the watch: the headline and
+    // no row. The daemon is asked again only after, so it answers past
+    // the taking of a read that failed and not beside it.
+    let told = client.heard();
+    let keys: Vec<&str> = told["changed"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| record["key"].as_str())
+        .collect();
+    assert_eq!(
+        (keys, asked(daemon.folder()).is_empty()),
+        (vec!["head:spec"], false),
+        "a failed read told the watch other than its headline: {told}"
+    );
     let again = client.ask(&json!({"id": 3, "ask": "hello"}));
     assert!(again.is_object(), "the daemon still answers: {again}");
 }

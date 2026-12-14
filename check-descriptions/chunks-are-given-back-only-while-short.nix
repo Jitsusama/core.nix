@@ -9,6 +9,10 @@
   failing when no step finished, the half-full one was killed by day or failed for anything
   but room, or its usage can't be read; and with enough in no chunk its metadata chunks are
   packed only while they hold empty more than half of what's in them and more than 8 GiB,
+  a night that packs saying what they hold empty, the metadata beside it and what they may
+  hold, and a night with nothing to balance or pack saying those, the room in no chunk and
+  the room wanted, once, on standard output, each to a tenth of a GiB, where half of the
+  metadata or the 8 GiB is what they may hold, and a start by day why it balances nothing,
   stopping at the first step that leaves a quarter of it, 4 GiB at least, or at chunks 70%
   full, ending well there or at 06:00, and failing when no step finished, the last one
   didn't or the usage says nothing of them, or over and down to the percentage and GiB its

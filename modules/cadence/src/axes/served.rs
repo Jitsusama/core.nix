@@ -136,7 +136,7 @@ fn titled(name: &str) -> String {
 /// How many of `readings` are out, of how many are read and shown.
 fn tally<'a>(readings: impl Iterator<Item = &'a Reading>) -> (usize, usize) {
     readings.fold((0, 0), |(out, of), reading| {
-        let read = reading.now.is_some() && reading.held.is_none();
+        let read = reading.figure().is_some();
         (out + usize::from(reading.out()), of + usize::from(read))
     })
 }
@@ -153,7 +153,7 @@ fn axis_row(axis: &Axis, words: &Words) -> Value {
         )
     } else if unread {
         (words.said("spec:axis", "unread", &[]), "")
-    } else if axis.readings.iter().all(|r| r.his && r.now.is_some()) {
+    } else if axis.readings.iter().all(Reading::judges) {
         (words.said("spec:axis", "in", &[]), "")
     } else {
         (words.said("spec:axis", "stand-ins", &[]), "pending")
@@ -456,6 +456,24 @@ mod tests {
             uncounted[3].readings[0].detail.as_deref(),
             Some("nothing counts this yet"),
             "a reading nothing counts yet didn't say so on its own page"
+        );
+        // Its rows go by the same: its axis isn't read by it, and its
+        // own row shows no figure.
+        let made = made(&uncounted, &titles(), &words());
+        let own = row(&made, "row:spec:polish:0");
+        let figures = own["drawer"]["nerd"].as_array().map(|nerd| {
+            let figure = |fact: &&Value| fact["label"] == "figure";
+            nerd.iter().filter(figure).count()
+        });
+        assert_eq!(
+            (
+                &row(&made, "row:spec:polish")["side"][0]["said"],
+                figures,
+                &own["glyph"]
+            ),
+            (&json!("not read yet"), Some(0), &Value::Null),
+            "a reading nothing counts yet, given a figure, read its axis as in spec or \
+             showed the figure on its own row"
         );
     }
 

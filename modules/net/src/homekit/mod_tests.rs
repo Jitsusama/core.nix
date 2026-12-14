@@ -33,7 +33,9 @@ fn a_read_that_ran_out_is_said_as_the_wait_it_was() {
     );
 }
 
-fn device(id: &str, name: &str) -> Device {
+/// A made-up accessory, which forget's tests (`forget_tests.rs`) name
+/// too.
+pub(super) fn device(id: &str, name: &str) -> Device {
     serde_json::from_value(json!({
         "id": id,
         "name": name,
@@ -70,131 +72,6 @@ fn only_a_pairing_that_wont_open_as_one_is_offered_forgetting() {
     );
 }
 
-fn unreached() -> Unverified {
-    Unverified::Unreached(Failure::new(
-        Exit::Unavailable,
-        "living-room can't be reached",
-    ))
-}
-
-fn broke_off() -> Missed {
-    Missed::Unreached(io::Error::from(io::ErrorKind::ConnectionReset))
-}
-
-#[test]
-fn forget_takes_here_alone_after_it() {
-    assert_eq!(here(&[]), Some(false), "plain forget asks the accessory");
-    assert_eq!(
-        here(&["here"]),
-        Some(true),
-        "forget here forgets here alone"
-    );
-    for words in [&["there"][..], &["here", "now"]] {
-        assert_eq!(here(words), None, "forget took {words:?}");
-    }
-}
-
-#[test]
-fn forget_forgets_here_only_where_the_accessory_cant_still_hold_the_pairing() {
-    let device = device("mac:02:00:00:00:a0:00", "living-room");
-    let forgets = |asked, here| forgetting(&device, asked, here);
-    assert_eq!(
-        forgets(Ok(()), false).expect("it forgets"),
-        Forgot::Both,
-        "an accessory that forgot this machine isn't said to have kept it"
-    );
-    assert_eq!(
-        forgets(Err(Unverified::Missed(Missed::Forgotten)), false).expect("it forgets here"),
-        Forgot::Before,
-        "one that proved itself and refused this machine holds nothing net can use"
-    );
-    for (unasked, what) in [
-        (unreached(), "one that can't be reached"),
-        (Unverified::Missed(broke_off()), "one that broke off"),
-        (
-            Unverified::Missed(Missed::Forged),
-            "an impostor signing as another",
-        ),
-        (
-            Unverified::Missed(Missed::Said(Missed::AUTHENTICATION)),
-            "an impostor refusing before it proves itself",
-        ),
-        (
-            Unverified::Removing(Missed::Said(Missed::AUTHENTICATION)),
-            "one that proved itself and refused to forget",
-        ),
-        (
-            Unverified::Removing(broke_off()),
-            "one whose answer to forgetting was lost",
-        ),
-    ] {
-        let kept = forgets(Err(unasked), false);
-        assert!(kept.is_err(), "{what} made net forget: {kept:?}");
-    }
-    let here = forgets(Err(unreached()), true).expect("told to forget here");
-    assert!(
-        matches!(&here, Forgot::Here(why) if why.contains("can't be reached")),
-        "forget here says why the accessory didn't forget: {here:?}"
-    );
-}
-
-#[test]
-fn a_kept_pairing_says_by_its_exit_and_its_offer_what_kept_it() {
-    let device = device("mac:02:00:00:00:a0:00", "living-room");
-    let here = Some("net devices mac:02:00:00:00:a0:00 forget here");
-    let again = Some("net devices mac:02:00:00:00:a0:00 forget");
-    for (unasked, exit, offered, what) in [
-        (unreached(), Exit::Unavailable, here, "unreached"),
-        (
-            Unverified::Missed(broke_off()),
-            Exit::TryAgain,
-            here,
-            "broke off",
-        ),
-        (
-            Unverified::Missed(Missed::Forged),
-            Exit::Refused,
-            None,
-            "forged",
-        ),
-        (
-            Unverified::Missed(Missed::Unlike("its answer isn't TLV8")),
-            Exit::Refused,
-            None,
-            "unlike HAP",
-        ),
-        (
-            Unverified::Missed(Missed::Said(Missed::BUSY)),
-            Exit::TryAgain,
-            again,
-            "busy",
-        ),
-        (
-            Unverified::Removing(broke_off()),
-            Exit::TryAgain,
-            again,
-            "answer lost",
-        ),
-        (
-            Unverified::Removing(Missed::Said(Missed::AUTHENTICATION)),
-            Exit::Refused,
-            here,
-            "refused to forget",
-        ),
-    ] {
-        let kept = kept_because(&device, unasked);
-        assert_eq!(
-            (kept.exit, kept.then.as_deref()),
-            (exit, offered),
-            "{what} exits or offers otherwise: {kept}"
-        );
-        assert!(
-            kept.to_string().contains("so its pairing is kept"),
-            "{what} doesn't say the pairing is kept: {kept}"
-        );
-    }
-}
-
 #[test]
 fn a_pairing_is_removed_inside_the_session() {
     let removed = tlv::Items::new().with(tlv::kind::STATE, &[2]).bytes();
@@ -216,6 +93,71 @@ fn a_pairing_is_removed_inside_the_session() {
     assert!(
         heard.contains(&controller.id),
         "it named this machine to forget: {heard}"
+    );
+}
+
+#[test]
+fn an_http_refusal_inside_the_session_is_the_accessorys_own_answer() {
+    let mut session = scripted(&[http("470 Connection Authorization Required", "")]);
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let refused = pairing::remove(&mut session, &controller);
+    assert!(
+        matches!(&refused, Err(Missed::Answered { path, status: 470 }) if path == "/pairings"),
+        "a sealed refusal isn't read as the accessory's: {refused:?}"
+    );
+}
+
+#[test]
+fn an_http_refusal_in_the_clear_is_the_accessorys_answer() {
+    let mut stream = Scripted {
+        answers: Cursor::new(http("429 Too Many Requests", "")),
+        sent: Vec::new(),
+    };
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    let refused = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+    assert!(
+        matches!(&refused, Err(why @ Missed::Answered { status: 429, .. }) if why.passing()),
+        "a refusal in the clear isn't read as the accessory putting it off: {refused:?}"
+    );
+}
+
+#[test]
+fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_land() {
+    let refused = |status| format!("hall refused /pair-verify, answering HTTP {status}");
+    let put_off = |status| format!("hall put off answering /pair-verify, with HTTP {status}");
+    for (status, exit, what) in [
+        (404, Exit::Refused, refused(404)),
+        (470, Exit::Refused, refused(470)),
+        (429, Exit::TryAgain, put_off(429)),
+        (500, Exit::TryAgain, put_off(500)),
+        (503, Exit::TryAgain, put_off(503)),
+    ] {
+        let answered = Missed::Answered {
+            path: "/pair-verify".to_owned(),
+            status,
+        };
+        let said = missed("hall", answered);
+        assert_eq!((said.exit, said.what), (exit, what), "HTTP {status}");
+    }
+}
+
+#[test]
+fn pair_says_a_refused_code_as_one_and_any_other_miss_as_every_step_does() {
+    let wrong = unpaired("hall", Missed::Said(Missed::AUTHENTICATION));
+    assert_eq!(
+        (wrong.exit, wrong.what.as_str()),
+        (
+            Exit::Refused,
+            "hall refused the code: it isn't the one on its screen"
+        ),
+        "a wrong code isn't said as one"
+    );
+    let busy = unpaired("hall", Missed::Said(Missed::BUSY));
+    let said = missed("hall", Missed::Said(Missed::BUSY));
+    assert_eq!(
+        (busy.exit, busy.what),
+        (said.exit, said.what),
+        "pair says busy otherwise than every other step"
     );
 }
 

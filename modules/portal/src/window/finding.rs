@@ -670,8 +670,7 @@ impl<Out: Write> Window<Out> {
                 // Another cell is where his eyes are about to type.
                 self.names_the_cell(Instant::now());
                 self.sees();
-                self.went = None;
-                self.last = None;
+                (self.went, self.cut, self.last) = (None, None, None);
                 self.passed.clear();
                 self.shut.retain(|shut| *shut != self.cell.address);
                 // Every cell opens with the keys the window's, as a

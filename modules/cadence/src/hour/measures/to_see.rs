@@ -68,6 +68,9 @@
 //! him that. One read as nothing by how it was worded is said again by
 //! whoever landed it, and those words are taken.
 //!
+//! A session with work named for it leaves the count of landings in a
+//! row, and its run is said apart with the work's name, as `named` says.
+//!
 //! Notes are folded in the order they were sent, by the stamp each
 //! message's id opens with, whatever order the folder lists them in. They
 //! are read a day further back than a landing counts, so a change landed
@@ -76,8 +79,10 @@
 
 use std::collections::BTreeMap;
 
+pub mod named;
 mod words;
 
+use named::Named;
 use words::gave;
 
 use super::causes::repo_named;
@@ -539,26 +544,42 @@ pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
     }
 }
 
-/// Whether `m` is the count of landings that didn't say, gone unread,
-/// which the card says in words alone: never judged, a count read ends
-/// in "unjudged" too, and a nought beside it would read as none passed
-/// over.
+/// Whether `m` is the count of landings that didn't say, or the run on
+/// named work, gone unread, which the card says in words alone: never
+/// judged, a count read ends in "unjudged" too, and a nought beside it
+/// would read as none passed over, or no run.
 #[must_use]
 pub fn unread_alone(m: &Measure) -> bool {
-    m.key == UNSAID && m.says.contains(" (unread: ")
+    [UNSAID, named::KEY].contains(&m.key.as_str()) && m.says.contains(" (unread: ")
 }
 
-/// The two measures as the hour reads them from the mesh at `now`: his
-/// rule, and the landings it passed over. Each is unjudged and says why
-/// where the mesh couldn't be read, so an hour that read nothing closes
-/// no ask as back in.
+/// The three measures as the hour reads them from the mesh at `now`: his
+/// rule, the landings it passed over, and the run of a session on work
+/// named for it in the file the hour's unit is told of. Each is unjudged
+/// and says why where the mesh couldn't be read, so an hour that read
+/// nothing closes no ask as back in.
 #[must_use]
-pub fn measures(mesh: &Mesh, now: i64, owner: &str) -> [Measure; 2] {
+pub fn measures(mesh: &Mesh, now: i64, owner: &str) -> [Measure; 3] {
+    let told = std::env::var(named::FILE).ok();
+    measured(mesh, now, owner, &Named::read(told.as_deref()))
+}
+
+/// The three measures with the work `named`: a session it names leaves
+/// his rule's count, whose run is said apart.
+fn measured(mesh: &Mesh, now: i64, owner: &str, named: &Named) -> [Measure; 3] {
     match read(mesh, now) {
-        Ok(landed) => [in_a_row(&landed, owner), didnt_say(&landed, owner)],
+        Ok(landed) => {
+            let (on_named, rest) = named.split(&landed);
+            [
+                in_a_row(&rest, owner),
+                didnt_say(&landed, owner),
+                named::in_a_row(&on_named, owner, named),
+            ]
+        }
         Err(why) => [
             unread(in_a_row(&[], owner), &why),
             unread(didnt_say(&[], owner), &why),
+            unread(named::in_a_row(&[], owner, named), &why),
         ],
     }
 }
