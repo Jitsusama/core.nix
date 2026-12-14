@@ -104,13 +104,18 @@ stopped asking, and the map then says net has gone quiet rather than
 its all-clear, its mark warning and its foot saying so too. So does a
 record that was there and is gone, as when its folder is cleared under
 a live net, which writes it again within the minute; and one there that
-can't be read, isn't JSON or doesn't name net's schema, `net.network/1`,
-since what net finds is then unknown ([`src/net/heard.rs`][heard]). The
-journal says once when it went quiet, when it's gone, and when it's
-written again after any of these; why one can't be read it says once a
-write, and as that write goes old only that it stood unwritten, which
-says net may have stopped or can't write it, its own journal saying
-which. That age is counted while the machine is awake, as net counts
+can't be read, isn't JSON, doesn't name net's schema, `net.network/1`,
+or holds concerns that aren't a list of kinds and what each says, since
+what net finds is then unknown ([`src/net/heard.rs`][heard]). net's own
+golden record is read in eero's tests, so the two can't drift apart. An
+update that moves net's schema reads quiet, its journal naming the
+schema found, until eero is restarted onto the same update and net has
+written again. The journal says once when it went quiet, when it's
+gone, and when it's written again after any of these; why one can't be
+read it says once while that reason holds, so a net writing another
+schema each minute says it once, and as that write goes old only that
+it stood unwritten, which says net may have stopped or can't write it,
+its own journal saying which. That age is counted while the machine is awake, as net counts
 eero's own record's (`src/served.rs`): net asks nothing in a
 suspend, so after a night's sleep its record is hours old by the wall
 clock yet written again within the minute, and a live net never reads

@@ -34,11 +34,27 @@ pub static NOTHING_HEARD: Net = Net {
 /// read as finding nothing wrong.
 const SCHEMA: &str = "net.network/1";
 
+/// How many characters of a schema not net's the journal quotes, so a
+/// record can't write a line of any length under eero's name.
+const QUOTED: usize = 40;
+
+/// How a look's read of net's record went: `Whole`, read as net's;
+/// `Absent`, not there, as where net doesn't run or its record went
+/// between the look's glance and its read; or `Unread`, there but not to
+/// be read as net's, and why.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Read {
+    Whole,
+    Absent,
+    Unread(String),
+}
+
 /// How net's record stands: `old`, past `super::STALE_AFTER` unwritten;
 /// `lost`, gone after it was there, as when its folder is cleared under
 /// a live net, which writes it again within the minute (a stopped net
-/// leaves its record, which goes old); or `unread`, there but not to be
-/// read as net's. Each way net is quiet.
+/// leaves its record, which goes old), or between a look's glance and
+/// its read; or `unread`, there but not to be read as net's. Each way
+/// net is quiet.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Standing {
     pub old: bool,
@@ -87,14 +103,13 @@ pub fn stood(aged: u64, seen: Instant, awake: Instant) -> u64 {
 }
 
 /// What net's record at `record` says, read once for both the worst and
-/// the devices, and why it can't be read where it's there but can't be,
-/// or isn't net's; nothing while there's no record to read, since net may
-/// not run here, quiet where it was there before, or `there` at this
-/// look's own glance, so one gone between the two reads as gone. A
-/// `quiet` record says its devices as not answering and no worst, since
-/// what net found worst before it stopped isn't what's worst now, and
-/// says net quiet, so the map doesn't read as all clear.
-pub fn heard(record: &Path, quiet: bool, there: bool) -> (Net, Option<String>) {
+/// the devices, and how the read went; nothing while there's no record
+/// to read, since net may not run here, quiet where it was there before,
+/// or `there` at this look's own glance, so one gone between the two
+/// reads as gone. A `quiet` record says its devices as not answering and
+/// no worst, since what net found worst before it stopped isn't what's
+/// worst now, and says net quiet, so the map doesn't read as all clear.
+pub fn heard(record: &Path, quiet: bool, there: bool) -> (Net, Read) {
     let unknown = Net {
         quiet: true,
         ..Net::default()
@@ -110,17 +125,17 @@ pub fn heard(record: &Path, quiet: bool, there: bool) -> (Net, Option<String>) {
                     quiet: quiet || there,
                     ..Net::default()
                 },
-                None,
+                Read::Absent,
             );
         }
-        Err(error) => return (unknown, Some(error.to_string())),
+        Err(error) => return (unknown, Read::Unread(error.to_string())),
     };
     let record = match serde_json::from_str::<Value>(&text) {
         Ok(record) => record,
-        Err(error) => return (unknown, Some(format!("it isn't JSON: {error}"))),
+        Err(error) => return (unknown, Read::Unread(format!("it isn't JSON: {error}"))),
     };
-    if record["schema"] != SCHEMA {
-        return (unknown, Some(format!("it isn't a {SCHEMA} record")));
+    if let Some(why) = not_nets(&record) {
+        return (unknown, Read::Unread(why));
     }
     let devices = Said::read(&record);
     let net = if quiet {
@@ -136,7 +151,32 @@ pub fn heard(record: &Path, quiet: bool, there: bool) -> (Net, Option<String>) {
             quiet: false,
         }
     };
-    (net, None)
+    (net, Read::Whole)
+}
+
+/// Why `record` isn't to be read as net's, or nothing where it is: it
+/// names another schema, quoted and cut to `QUOTED` characters, so a
+/// later net is told from a stray file and a schema holding a newline
+/// writes no line of its own; or its concerns aren't net's list of kinds
+/// and words, which would otherwise read as nothing worth a look.
+fn not_nets(record: &Value) -> Option<String> {
+    let schema = &record["schema"];
+    if schema != SCHEMA {
+        return Some(match schema.as_str() {
+            Some(named) if named.chars().count() > QUOTED => format!(
+                "it names its schema {:?}, cut short, where net's is {SCHEMA}",
+                named.chars().take(QUOTED).collect::<String>()
+            ),
+            Some(named) => format!("it names its schema {named:?}, where net's is {SCHEMA}"),
+            None => format!("it names no schema, where net's is {SCHEMA}"),
+        });
+    }
+    let listed = record["concerns"].as_array().is_some_and(|concerns| {
+        concerns
+            .iter()
+            .all(|concern| concern["kind"].is_string() && concern["says"].is_string())
+    });
+    (!listed).then(|| "its concerns aren't a list of kinds and what each says".to_owned())
 }
 
 /// The worst of what net finds worth a look in its record, in net's
