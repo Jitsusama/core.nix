@@ -3,7 +3,7 @@
 //! its cell and makes the join again.
 
 use super::super::*;
-use super::{WAITING, journalled, until_its_join_ends};
+use super::{WAITING, journalled, types_on_with_its_wait_over, until_its_join_ends};
 
 /// What the line says while a join lost is made again.
 const AGAIN: &str = "joining it again";
@@ -106,14 +106,7 @@ fn a_join_that_had_run_and_ends_under_a_lone_buffer_is_made_again_where_it_was()
         "a join made again was journalled as {made:?}"
     );
     shows_the_cell(&opened, "GATE01");
-    assert!(!in_normal(&opened), "the keys were taken from the cell");
-    opened.type_in("on");
-    opened.press(KeyCode::Enter, KeyModifiers::NONE);
-    opened.until("heard on");
-    // The wait is over: the while passing turns to nothing.
-    let long = Instant::now() + Duration::from_secs(60);
-    assert_eq!(woken_at(&mut opened, long), None, "it ended once joined");
-    assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+    types_on_with_its_wait_over(&mut opened);
     crate::journal::tests::gone(&folder);
 }
 
