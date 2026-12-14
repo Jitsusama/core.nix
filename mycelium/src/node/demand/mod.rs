@@ -267,8 +267,8 @@ impl Demand {
 /// though its work has handed over: a room made for agents (`room`) is,
 /// while cells may still come to it, so till it is near its end, when it
 /// is let go as any machine made is.
-pub fn kept_past_handover(room: bool, now: jiff::Timestamp, until: jiff::Timestamp) -> bool {
-    room && now < until - handover::HANDOVER
+pub fn kept_past_handover(for_agents: bool, now: jiff::Timestamp, until: jiff::Timestamp) -> bool {
+    for_agents && now < until - handover::HANDOVER
 }
 
 /// How a machine made is used, as [`emptied`] looks at it.
