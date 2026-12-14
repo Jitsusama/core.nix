@@ -112,9 +112,9 @@ pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
     done_by(steer, node, None)
 }
 
-/// [`done`] for an act asked on `surface`, the surface of the person's
-/// a key of his was proved to press it on (peered.rs), none where none
-/// was proved.
+/// [`done`] for an act asked on `surface`: the surface the shell,
+/// proved the sender, says a key of the person's pressed it on
+/// (peered.rs), none where it says none or wasn't proved the sender.
 /// One that names a surface is asked as the node's own socket says a
 /// steer, since its interface reads no surface, and is answered in the
 /// interface's shape: `steered` says the `surface` too where the node

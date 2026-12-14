@@ -61,6 +61,11 @@ fn a_pressed_answer_and_a_pressed_act_each_name_their_surface_to_the_node() {
             "{what} names its surface to the node: {ask}"
         );
         assert_eq!(
+            ask["Steer"]["steer"].get("keyed"),
+            None,
+            "{what} says nothing of a key to its session: {ask}"
+        );
+        assert_eq!(
             said["steered"],
             json!({"machine": "skiff", "surface": "launcher"}),
             "{what} says back the surface the node laid: {said}"
@@ -196,8 +201,13 @@ fn a_talk_pressed_on_the_daemons_socket_keeps_whom_he_spoke_to() {
     BufReader::new(&asking)
         .read_line(&mut line)
         .expect("an answer");
-    let _ = standing_in.join().expect("the node stood in");
+    let ask = standing_in.join().expect("the node stood in");
     let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        ask["Steer"]["steer"].get("keyed"),
+        None,
+        "the word of his key is the daemon's to read, and no session's: {ask}"
+    );
     let desk = asks.desk();
     let now = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
     let with: Vec<&str> = desk.lately(now).map(|(address, _)| address).collect();
@@ -208,7 +218,7 @@ fn a_talk_pressed_on_the_daemons_socket_keeps_whom_he_spoke_to() {
     );
 }
 
-/// The same act from the same connection, which a stand-in says is the
+/// A talk from the same connection, which a stand-in says is the
 /// shell's, with no word that a key of his made it, as the shell sends
 /// one a walk from outside or a terminal's `launcher do` asked for: it
 /// is steered through the node's interface, naming no surface.
@@ -225,13 +235,18 @@ fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
         let mut answering = stream.try_clone().expect("a stream to answer on");
         let mut asks = BufReader::new(stream).lines();
         let first = asks.next().expect("a first line").expect("a line");
-        // Whatever it was asked by, it answers both ways, so the case
-        // ends on what it asserts and not on a wait.
+        // One line answers the steer on either road, the interface's by
+        // its id and the socket's own by its shape, so the case ends on
+        // what it asserts and not on a wait: a talk marked is asked in
+        // one line, and no second comes.
         let both =
             r#"{"id": 2, "steered": {"machine": "here"}, "Ok": {"Steered": {"machine": "here"}}}"#;
-        writeln!(answering, r#"{{"id": 1, "hello": {{}}}}"#).expect("the hello answered");
         writeln!(answering, "{both}").expect("the steer answered");
-        first
+        let steer = asks.next().and_then(Result::ok).unwrap_or_default();
+        (
+            first,
+            serde_json::from_str::<Value>(&steer).unwrap_or(Value::Null),
+        )
     });
     let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
     let ask = json!({"id": 1, "ask": "talk", "address": "P9R1KI", "text": "go on"});
@@ -240,11 +255,23 @@ fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
     BufReader::new(&asking)
         .read_line(&mut line)
         .expect("an answer");
-    let first = standing_in.join().expect("the node stood in");
+    let answer: Value = serde_json::from_str(&line).expect("one line of JSON");
+    let (first, steer) = standing_in.join().expect("the node stood in");
     let _ = std::fs::remove_dir_all(&folder);
     assert!(
         first.contains(r#""hello""#),
         "a talk no key of his made goes through the interface, unmarked: {first}"
+    );
+    assert_eq!(
+        (&steer["ask"], &steer["address"], &steer["steer"]["text"]),
+        (&json!("steer"), &json!("P9R1KI"), &json!("go on")),
+        "the talk is what the node is asked to steer: {steer}"
+    );
+    assert_eq!(steer.get("surface"), None, "naming no surface: {steer}");
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "here"}),
+        "steered, and refused nothing: {answer}"
     );
 }
 

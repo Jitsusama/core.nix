@@ -245,9 +245,9 @@ fn by_address(said: &Value, now: i64, told: &mpsc::Sender<Heard>) -> Option<Valu
 /// asking the node at `node`, refused where there's none, and a line Joel
 /// tells whoever `routes` says hears it. Joel's feedback on one of
 /// `landings` is kept in the file at `kept`. An answer goes to the one
-/// of `wants` its session asks. `pressed` is the surface the connection
-/// an ask came on was proved to be made on (peered.rs), which an act
-/// steered says the node.
+/// of `wants` its session asks. `pressed` is the surface the shell,
+/// proved the sender of an ask, says a key pressed it on (peered.rs),
+/// which an act steered says the node.
 fn own(
     told: mpsc::Sender<Heard>,
     node: Option<PathBuf>,

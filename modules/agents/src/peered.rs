@@ -24,8 +24,8 @@ use crate::starts::{self, Keeping, Starts};
 use crate::starts_stopped;
 
 /// What answers the daemon's own asks that no connection is asked of:
-/// the ask, and the surface a press of a row's was proved to be made
-/// on, none where none was or the ask is no press.
+/// the ask, and the surface a press of a row's is said to the node as
+/// made on ([`pressed_on`]), none where none is or the ask is no press.
 pub type Answers = Arc<dyn Fn(&Value, Option<&'static str>) -> Option<Value> + Send + Sync>;
 
 /// What says whether a connection is the shell's, and why it isn't.

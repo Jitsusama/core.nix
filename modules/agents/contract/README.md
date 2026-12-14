@@ -311,10 +311,17 @@ and its folder's name), the door finds no row of Code's.
   Wake leaves it paused, and then Resume is offered.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
   back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
-  the link it opens as `open`. Go To carries its ask too, which the shell
-  reads the address from and never sends. Peek, a step and the ask it
-  answers are the shell's to do and carry neither. Close says what stays as
-  `leaves`, whom it names as `askedAs`, and whether it is `costly`.
+  the link it opens as `open`. One word is the shell's alone to add as
+  it sends a press (a session's act, a talk, an answer, Withdraw):
+  `"keyed": true`, where a key of the person's made the press in the
+  launcher, and never for an act a walk from outside or a terminal asked
+  it for. No served `ask` bears it. The daemon tells the node the
+  launcher pressed a steer only where the ask says so and the shell's
+  main process sent it, and passes the word to no session. Go To
+  carries its ask too, which the shell reads the address from and never
+  sends. Peek, a step and the ask it answers are the shell's to do and
+  carry neither. Close says what stays as `leaves`, whom it names as
+  `askedAs`, and whether it is `costly`.
 
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the

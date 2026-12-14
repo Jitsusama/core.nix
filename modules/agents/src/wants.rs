@@ -84,8 +84,8 @@ impl Wants {
     }
 
     /// [`Self::answer`] for an answer pressed on `surface`, the surface
-    /// its connection was proved to come from, none where none was, which
-    /// the node is told with the steer (acts.rs's `done_by`).
+    /// the shell, proved the sender, says a key pressed it on, none where
+    /// none, which the node is told with the steer (acts.rs's `done_by`).
     pub fn answer_by(
         &self,
         said: &Value,
