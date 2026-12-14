@@ -55,7 +55,7 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// isn't there read no day, and neither did the one a watch on hold
 /// writes, which parses and holds no session: none said of either
 /// would be a figure made up, where the top's AI Spend says "…".
-fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
+pub(crate) fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
     match spend {
         _ if sharing => SpendSeen::Hidden,
         Some(spend) if !rent::on_hold(spend) => SpendSeen::Read,

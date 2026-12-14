@@ -668,8 +668,13 @@ On a cell's page as the daemon makes it today:
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
-  words alone, so Its Own says "…" until it serves the figure. Nothing
-  is said while the screen is shared.
+  words alone, so Its Own says "…" until it serves the figure. Its
+  amounts stand as a network's and a machine's do: while the screen is
+  shared nothing is said, the row and each amount under it (Today, This
+  Hour, This Week, This Month, Its Runs) keeping its place with an empty
+  side; of a day spend-watch didn't read, or one a watch on hold wrote,
+  each says "…"; and of a day it read, a cell it says nothing of spent
+  "none". The row says what its Today does.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.

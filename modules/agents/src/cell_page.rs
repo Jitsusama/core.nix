@@ -13,8 +13,9 @@
 //! `cell/<ADDRESS>/networks`, which list them as every list is bound.
 //!
 //! A row holds its place whatever it has to say: a figure with nothing
-//! to say says "none", and one nothing reads yet says "…", so the page
-//! never reflows as a source comes or goes. A time is served as the
+//! to say says "none", one nothing reads yet says "…", and an amount
+//! says nothing at all while the screen is shared, so the page never
+//! reflows as a source comes or goes. A time is served as the
 //! time itself, which the shell words by its own clock.
 //!
 //! Beside the rows it makes the cell's drawer (`drawer:cell:<ADDRESS>`)
@@ -33,6 +34,8 @@ use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
+use crate::survey::SpendSeen;
+use crate::surveyed::spend_seen;
 use crate::tally::Tally;
 use crate::{
     answered, cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed,
@@ -74,12 +77,13 @@ fn started<'r, 'a>(realm: &'r Realm<'a>, address: &str) -> Vec<&'r Cell<'a>> {
 /// only step about the page itself.
 const NOT_ROWS: [&str; 3] = ["verb:agent:answer", "verb:details", "verb:more"];
 
-/// What a figure says: words, a time, nothing, or that nothing reads it
-/// yet.
+/// What a figure says: words, a time, nothing, that nothing reads it
+/// yet, or no word at all, as an amount does on a shared screen.
 enum Says {
     Words(String),
     At(i64, Form),
     Unread,
+    Unsaid,
 }
 
 impl Says {
@@ -136,11 +140,12 @@ impl<'a> Page<'_, 'a> {
         let (side, copy) = match says {
             Says::Words(said) if said.is_empty() => {
                 let none = words.agents.word("none");
-                (json!({ "said": none }), Some(json!(none)))
+                (Some(json!({ "said": none })), Some(json!(none)))
             }
-            Says::Words(said) => (json!({ "said": said }), Some(json!(said))),
-            Says::At(at, form) => (time::at(at, form), Some(time::at(at, form))),
-            Says::Unread => (json!({"said": words.agents.word("unread")}), None),
+            Says::Words(said) => (Some(json!({ "said": said })), Some(json!(said))),
+            Says::At(at, form) => (Some(time::at(at, form)), Some(time::at(at, form))),
+            Says::Unread => (Some(json!({"said": words.agents.word("unread")})), None),
+            Says::Unsaid => (None, None),
         };
         let acts: Vec<Value> = copy
             .into_iter()
@@ -152,7 +157,7 @@ impl<'a> Page<'_, 'a> {
             "kind": "figure",
             "name": words.names.word(word),
             "depth": u8::from(parent.is_some()),
-            "side": [side],
+            "side": side.into_iter().collect::<Vec<Value>>(),
             "acts": acts,
         });
         if let Some(parent) = parent {
@@ -645,37 +650,44 @@ impl<'a> Page<'_, 'a> {
 
     /// AI Spend: what spend-watch says this session spent, by the hour,
     /// the day, the week and the month, its own and its runs', and the
-    /// budget it draws on. Nothing is said while the screen is shared.
+    /// budget it draws on. Its amounts stand as a network's and a
+    /// machine's do (`surveyed.rs`'s `spend_seen`): nothing is said
+    /// while the screen is shared, a day spend-watch didn't read is
+    /// unread, and of a day it read a cell it says nothing of spent none.
     fn spend(&self) -> Vec<Value> {
         const PART: &str = "spend";
         let words = self.words();
         let id = self.session().id();
         let inputs = self.realm.inputs;
-        let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing);
-        let over = |period: &str| -> Says {
-            match watch {
-                None => Says::Unread,
-                Some(watch) => {
-                    let said = watch["sessionsOver"][id][period]["said"].as_str();
-                    let today = watch["sessions"][id].as_str().filter(|_| period == "today");
-                    // The watch says a span under a cent as no words,
-                    // which the figure then says as none.
-                    said.or(today).map_or(Says::Unread, Says::words)
-                }
-            }
+        let seen = spend_seen(inputs.spend.as_ref(), inputs.sharing);
+        let watch = inputs.spend.as_ref().filter(|_| seen == SpendSeen::Read);
+        let unseen = || match seen {
+            SpendSeen::Hidden => Says::Unsaid,
+            _ => Says::Unread,
         };
-        let said = |says: &Says| match says {
-            Says::Words(said) => Some(said.clone()),
-            _ => None,
+        let over = |period: &str| -> Says {
+            let Some(watch) = watch else { return unseen() };
+            let said = watch["sessionsOver"][id][period]["said"].as_str();
+            let today = watch["sessions"][id].as_str().filter(|_| period == "today");
+            // The watch says a span under a cent as no words, and a
+            // session that spent nothing not at all: none, where it
+            // keeps the book that span would be in. A collection with
+            // no such book says nothing of this one, read or not.
+            let days = period == "today" && watch["sessions"].is_object();
+            let none = (days || watch["sessionsOver"].is_object()).then_some("");
+            said.or(today).or(none).map_or(Says::Unread, Says::words)
         };
         let (today, hour) = (over("today"), over("hour"));
-        let mut side = Vec::new();
-        if let Some(today) = said(&today).filter(|today| !today.is_empty()) {
-            side.push(json!({"said": words.agents.fill("today", &[("spent", &today)]), "keep": 2}));
-        }
-        if side.is_empty() {
-            side.push(json!({"said": words.agents.word("unread")}));
-        }
+        // The row says what its Today under it does, never one unread
+        // over the other read.
+        let side = match &today {
+            Says::Words(today) if !today.is_empty() => {
+                vec![json!({"said": words.agents.fill("today", &[("spent", today)]), "keep": 2})]
+            }
+            Says::Words(_) => page::unspent(&words.places, SpendSeen::Read),
+            Says::Unsaid => page::unspent(&words.places, SpendSeen::Hidden),
+            _ => page::unspent(&words.places, SpendSeen::Unread),
+        };
         // Spend-watch says what went on its councils and fleets in words
         // alone ("councils $4.00"), so its runs are said as it says
         // them, and what is left as its own is no figure it gives:
@@ -702,7 +714,7 @@ impl<'a> Page<'_, 'a> {
             figure(
                 "spend:runs",
                 "spend:runs",
-                runs.map_or(Says::Unread, Says::words),
+                runs.map_or_else(unseen, Says::words),
             ),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
@@ -1024,3 +1036,7 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
 #[cfg(test)]
 #[path = "cell_page_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "cell_page_spend_tests.rs"]
+mod spend_tests;
