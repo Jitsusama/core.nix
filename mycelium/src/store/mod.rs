@@ -29,6 +29,7 @@ pub mod memory;
 mod presences;
 mod reading;
 mod revived;
+pub mod stuck;
 mod tidy;
 mod waited;
 
@@ -834,7 +835,34 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// what `machine` said, though the node's own folders leave a word
     /// that moved only its `at`, by under five minutes, out of the
     /// session's file.
-    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()>;
+    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
+        self.put_presence_stuck(session, machine, body, None)
+    }
+
+    /// Keeps a presence as [`Self::put_presence`] does, and with it
+    /// what `machine` says the session is stuck on, whole, in memory
+    /// alone ([`stuck`]), in place of what any machine said of it
+    /// before: none where it says none, and none where the word is
+    /// past [`stuck::MOST`], which the log says. Where the presence
+    /// is refused, what was kept of the session stands. The word is
+    /// kept once the presence passes and before it is written, so no
+    /// reading holds the presence as written without it; where the
+    /// write then fails the word stands all the same, as its machine
+    /// said it, beside the presence that stood.
+    fn put_presence_stuck(
+        &self,
+        session: &str,
+        machine: &str,
+        body: &Value,
+        stuck: Option<&Value>,
+    ) -> io::Result<()>;
+
+    /// Keeps, in memory alone, what this machine's node says its own
+    /// `session` is stuck on, or that it says nothing of it, and
+    /// tells whoever watches presence only where that differs from
+    /// what it said before. A node says it while it holds its own
+    /// lock, so a store neither waits here nor asks the node anything.
+    fn say_stuck(&self, session: &str, stuck: Option<&Value>);
 
     /// Says again that a session `machine` carries still stands, so a copy
     /// no node keeps saying so can be judged gone.

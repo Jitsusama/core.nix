@@ -54,6 +54,8 @@ enum Readings {
 struct Held {
     messages: BTreeMap<String, Value>,
     presences: BTreeMap<String, Presence>,
+    /// What sessions are said to be stuck on, as the folders keep it.
+    stuck: super::stuck::Kept,
     /// The sessions the node holds a presence of, whatever is written
     /// over one since: kept for the node's leases alone, where the
     /// folders keep what it wrote of each and stand it in a reading
@@ -974,7 +976,7 @@ impl Store for Memory {
         let read = |session: &String| !unread(session) && !given_up(session);
         let whole = !held.presences.keys().any(unread);
         let left_out = held.presences.keys().any(given_up);
-        let presences = held
+        let presences: Vec<Presence> = held
             .presences
             .iter()
             .filter(|(session, _)| read(session))
@@ -989,6 +991,7 @@ impl Store for Memory {
                 presence
             })
             .collect();
+        let stuck = held.stuck.among(&presences);
         let reading = if whole {
             Reading::new(presences)
         } else {
@@ -996,6 +999,7 @@ impl Store for Memory {
         };
         Arc::new(Reading {
             left_out,
+            stuck,
             ..reading
         })
     }
@@ -1254,7 +1258,13 @@ impl Store for Memory {
         self.held().tallies.get(machine).cloned()
     }
 
-    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
+    fn put_presence_stuck(
+        &self,
+        session: &str,
+        machine: &str,
+        body: &Value,
+        stuck: Option<&Value>,
+    ) -> io::Result<()> {
         let mut held = self.held();
         if body.get("session").and_then(Value::as_str) != Some(session) {
             return Err(io::Error::new(
@@ -1308,8 +1318,16 @@ impl Store for Memory {
                 unreachable_since: None,
             },
         );
+        held.stuck.say_far(session, machine, stuck);
         held.tell(&Change::Presence);
         Ok(())
+    }
+
+    fn say_stuck(&self, session: &str, stuck: Option<&Value>) {
+        let mut held = self.held();
+        if held.stuck.say_own(session, stuck) {
+            held.tell(&Change::Presence);
+        }
     }
 
     fn keep_presence(&self, _session: &str, _machine: &str) -> io::Result<()> {
@@ -1443,6 +1461,7 @@ impl Store for Memory {
         }
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
+                held.stuck.forget_far(session);
                 // The latest of each session a machine ran, as Folders
                 // keeps it.
                 held.gone.retain(|one| {

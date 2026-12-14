@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::Presence;
+use super::stuck::Said;
 
 /// Every presence a store held at one reading of it, shared by whoever
 /// reads the store until presence changes, so the links told of one change
@@ -39,6 +40,14 @@ pub struct Reading {
     /// It is for whoever would let go, end or leave out something for
     /// want of a session to heed, beside `whole`.
     pub left_out: bool,
+    /// What each session held here is stuck on, as its machine's
+    /// node said it ([`super::stuck`]): of a session whose presence
+    /// this reading holds and of no other, so one that came up short
+    /// says nothing of the sessions it leaves out. A reader of
+    /// `presences` alone meets none of it. A session's `lives` may
+    /// still read true for a moment beside a word that it is gone,
+    /// as its process is judged again only so often.
+    pub stuck: Said,
 }
 
 impl Reading {
@@ -52,6 +61,7 @@ impl Reading {
             presences,
             whole: true,
             left_out: false,
+            stuck: Said::new(),
         }
     }
 

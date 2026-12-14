@@ -26,23 +26,21 @@ fn put_with(
     body: &Value,
     stuck: Option<&Value>,
 ) -> io::Result<()> {
-    // A stand-in until a store keeps such a word: the presence alone.
-    let _ = stuck;
-    store.put_presence(session, machine, body)
+    store.put_presence_stuck(session, machine, body, stuck)
 }
 
 /// Says to `store` what this machine's node finds its own `session`
 /// stuck on, or that it finds it so no more.
 fn says_own(store: &impl Store, session: &str, stuck: Option<&Value>) {
-    // A stand-in until a store keeps such a word: nothing is said.
-    let _ = (store, session, stuck);
+    store.say_stuck(session, stuck);
 }
 
 /// What `store`'s reading says each of its sessions is stuck on.
 fn read_stuck(store: &impl Store) -> BTreeMap<String, Value> {
-    // A stand-in until a reading holds such words: none is read.
-    let _ = store;
-    BTreeMap::new()
+    let reading = store.reading();
+    (reading.stuck.iter())
+        .map(|(session, stuck)| (session.clone(), Value::clone(stuck)))
+        .collect()
 }
 
 /// What one session alone is read stuck on.
