@@ -44,6 +44,7 @@ from map_live import (
     home,
     mark,
     placed,
+    rested_on,
     serve_realm,
     visiting,
 )
@@ -259,6 +260,7 @@ def test_a_name_starts_by_no_mark_but_its_own_and_keeps_a_lines_room_from_every_
     browser: Browser, quiet_served: Served, size: tuple[int, int]
 ) -> None:
     with watching(browser, quiet_served, size) as page:
+        rested_on(page)
         faults: list[str] = []
         named = 0
         for times in (None, *TWO_STEPS):
@@ -426,6 +428,7 @@ def test_a_step_out_is_one_glide_though_a_reading_lands_in_it(
         page = tab.page
         at_rest(page)
         page.locator("#web").focus()
+        rested_on(page)
         for times in TWO_STEPS:
             page.keyboard.press("+")
             closer(page, times)

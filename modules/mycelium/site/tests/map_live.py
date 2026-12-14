@@ -509,6 +509,29 @@ def here(page: Page) -> str:
     return key.removeprefix("c:")
 
 
+def rested_on(page: Page) -> str:
+    """Have the keys take the cell the page rests on, and give that cell.
+
+    A page at rest holds no cell, so a case that walks from the one it rests on, or reads
+    the keys' own name, has the keys take it as a reader does who goes in to it and steps
+    back out: Return opens the cell the page rests on and Return again shuts it, the keys
+    left holding it and the view where it was.
+    """
+    web = page.locator("#web")
+    page.keyboard.press("Enter")
+    expect(web, "Return went in to no cell").to_have_attribute(
+        "data-within", re.compile("^c:"), timeout=SOON_MS
+    )
+    page.keyboard.press("Enter")
+    expect(web, "Return again didn't step back out").not_to_have_attribute(
+        "data-within", re.compile("."), timeout=SOON_MS
+    )
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+    return here(page)
+
+
 # Where each mark stands, by its cell: the middle stage.ts writes it at, to the tenth of a px.
 PLACED = """() => Object.fromEntries(
   [...document.querySelectorAll("#cells [data-key]")].map((each) =>

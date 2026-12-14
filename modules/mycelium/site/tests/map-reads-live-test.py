@@ -76,6 +76,7 @@ from map_live import (
     now_ms,
     own_of,
     placed,
+    rested_on,
     stands,
     visiting,
     visiting_the_fleet,
@@ -127,11 +128,11 @@ PHONE_FOOT = "7 cells · 1 needs you n · 1 wants tending"
 REACHING = "Reaching this machine's node."
 
 
-# Where each name stands, by its cell, with the cell the keys rest on.
+# Where each name stands, by its cell, with the cell the keys hold, or none.
 NAMES_PLACED = """() => ({
   names: Object.fromEntries([...document.querySelectorAll("#names [data-name]")].map((each) =>
     [each.dataset.name, [each.getAttribute("x"), each.getAttribute("y")]])),
-  here: document.querySelector("#cells [data-here]").dataset.key,
+  here: document.querySelector("#cells [data-here]")?.dataset.key ?? null,
 })"""
 
 
@@ -204,9 +205,7 @@ def test_the_map_is_a_list_of_named_marks_with_the_keys_on_the_one_that_needs_hi
     expect(web, "the map is no list").to_have_attribute("role", "listbox")
     expect(web, "the map has no name").to_have_attribute("aria-label", re.compile("Your cells"))
     expect(page.get_by_role("option"), "a mark is no option").to_have_count(MARKS)
-    expect(mark(page, NEEDS), "the keys didn't rest on the cell that needs him").to_have_attribute(
-        "data-here", ""
-    )
+    assert rested_on(page) == NEEDS, "the keys didn't take the cell that needs him"
     resting = mark(page, NEEDS).get_attribute("id") or ""
     expect(web, "the map didn't say where the keys are").to_have_attribute(
         "aria-activedescendant", resting
@@ -355,8 +354,8 @@ def test_a_days_names_lie_over_no_other_name_and_no_line(
 ) -> None:
     with visiting(browser, home(day_served), size) as tab:
         tab.first(lambda page: drawn_whole(page, DAY_MARKS))
+        cursor = rested_on(tab.page)
         found = tab.page.evaluate(NAMES_AND_LINES)
-        cursor = here(tab.page)
         assert cursor in found["said"], f"the cell the keys are on, {cursor}, wasn't named"
         names = [each for each in found["said"] if each.startswith("C")]
         fewest, most = FEWEST_NAMES[size[0]], MOST_NAMES[size[0]]
@@ -597,9 +596,9 @@ def test_a_fleets_names_are_short_and_lie_over_no_heavy_line_no_mark_and_no_othe
     browser: Browser, fleet_served: Served, size: tuple[int, int]
 ) -> None:
     with visiting_the_fleet(browser, fleet_served, size) as tab:
+        cursor = rested_on(tab.page)
         found, astray = names_astray(tab.page)
         assert astray == [], f"at {size} names lie where none may: {astray}"
-        cursor = here(tab.page)
         own = [each for each in found.names if each.here]
         assert [each.cell for each in own] == [cursor], f"the keys' own name: {own}"
         rest = [each for each in found.names if not each.here]
@@ -726,6 +725,7 @@ def test_a_fleets_names_at_rest_are_light_and_say_no_note_and_only_the_keys_own_
 ) -> None:
     with visiting_the_fleet(browser, fleet_served, size) as tab:
         page = tab.page
+        rested_on(page)
         names, faults = names_set_faults(page)
         assert faults == [], f"at the whole web: {faults} ({fleet_picture(page)})"
         needing = fleet_needs()
@@ -990,7 +990,7 @@ def test_a_cell_that_goes_while_it_is_open_shuts_and_frees_the_address(
             "data-within", re.compile(".")
         )
         expect(page, "the address still named the gone cell").to_have_url(re.compile("/mycelium/$"))
-        assert here(page) == NEEDS, "the keys didn't go back to the cell that needs him"
+        expect(page.locator("#cells [data-here]"), "the keys held a gone cell").to_have_count(0)
 
 
 # A window a desk's is narrowed to, still wider than a phone's.
@@ -1165,7 +1165,7 @@ def stays(page: Page, key: str, name: str) -> None:
 def test_an_arrow_walks_to_the_nearest_mark_its_way_and_the_opposite_comes_back(
     page: Page, key: str, back: str
 ) -> None:
-    trail = [here(page), *walks(page, key)]
+    trail = [rested_on(page), *walks(page, key)]
     assert len(trail) > 1, f"{key} had nowhere to go from {trail[0]}, so no walk was proved"
     stays(page, key, NAMED[trail[-1]])
     page.keyboard.press(back)
@@ -1178,6 +1178,7 @@ def test_an_arrow_walks_to_the_nearest_mark_its_way_and_the_opposite_comes_back(
 
 def test_the_names_that_stand_never_move_as_the_keys_walk(page: Page) -> None:
     page.evaluate("() => document.fonts.ready.then(() => true)")
+    rested_on(page)
     stood: dict[str, list[str]] = page.evaluate(NAMES_PLACED)["names"]
     # Up the web and across it, two ways that are no opposites, so no step is one coming back.
     for key in ("ArrowUp", "ArrowLeft"):
@@ -1324,8 +1325,8 @@ def test_n_says_so_when_no_cell_needs_him(page: Page, node: StandIn) -> None:
     expect(foot(page).locator(".needs"), "the need outlived its cell's").to_have_count(
         0, timeout=SOON_MS
     )
-    # With none in need the keys, which no hand has put anywhere, rest on the cell that is stuck.
-    assert here(page) == STUCK, f"the keys rested on {here(page)}"
+    # With none in need the page rests on the cell that is stuck, where a key first takes one.
+    assert rested_on(page) == STUCK, f"the keys took {here(page)}"
     page.keyboard.press("n")
     expect(foot(page), "n with no cell in need said nothing").to_contain_text(
         "No cell needs you now."
@@ -1508,20 +1509,6 @@ def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(page: Page)
     expect(page.locator("#outline"), "a tap on . didn't show the outline").to_be_focused()
 
 
-def test_a_pointer_moved_onto_a_mark_gives_it_the_cursor_and_moves_nothing(page: Page) -> None:
-    marks = placed(page)
-    mark(page, BUSIEST).hover()
-    expect(mark(page, BUSIEST), "the pointer didn't take the cursor").to_have_attribute(
-        "data-here", ""
-    )
-    expect(
-        page.locator(f'#names [data-name="{BUSIEST}"]'), "its name didn't take the page's ink"
-    ).to_have_class(re.compile(r"\bhere\b"))
-    expect(page.locator("#cells [data-here]"), "two marks held the cursor").to_have_count(1)
-    assert moved(marks, placed(page)) == {}, "a pointer over a mark moved the map"
-    is_shut(page)
-
-
 def test_minus_steps_out_of_a_cell_then_a_name_and_then_goes_up_to_your_sites(page: Page) -> None:
     """Minus shuts new work's line, comes out of the cell, lets go of a name, then goes up."""
     page.locator("#web").focus()
@@ -1553,9 +1540,10 @@ UNDER_PX = 0.75
 
 
 def fleet_at_rest(browser: Browser, served: Served) -> Iterator[Page]:
-    """Open the map on the fleet's realm at a desk, drawn whole, the keys on the map."""
+    """Open the map on the fleet's realm at a desk, drawn whole, the keys on its resting cell."""
     with visiting_the_fleet(browser, served) as tab:
         tab.page.locator("#web").focus()
+        rested_on(tab.page)
         yield tab.page
 
 
@@ -1738,6 +1726,19 @@ def test_plus_goes_closer_about_the_keys_mark_and_as_many_minus_show_the_whole_w
     page.reload()
     at_rest(page, FLEET_MARKS)
     closer(page, None)
+
+
+def test_plus_with_no_cell_held_goes_closer_about_the_resting_cell_and_holds_none(
+    browser: Browser, fleet_served: Served
+) -> None:
+    with visiting_the_fleet(browser, fleet_served) as tab:
+        before = placed(tab.page)
+        tab.page.keyboard.press("+")
+        closer(tab.page, STEPS[0])
+        near = placed(tab.page)
+        expect(tab.page.locator("#cells [data-here]"), "plus took a cell").to_have_count(0)
+        _, off = about(before, near, before[rested_on(tab.page)])
+        assert off == {}, f"plus moved marks off the view about the resting cell: {off}"
 
 
 def test_minus_steps_out_of_a_closer_view_and_goes_up_only_by_a_press_of_its_own(
@@ -2380,8 +2381,11 @@ def test_a_window_made_shorter_under_a_closer_view_keeps_the_keys_mark_in_sight(
     # the ground, lifts it out of the top of a view left where it was.
     plain = [cell for cell in near if in_plain_sight(near[cell], found)]
     top = min(plain, key=lambda cell: near[cell][1])
-    mark(page, top).hover()
-    expect(mark(page, top), "the pointer didn't put the keys on the mark").to_have_attribute(
+    # A press takes the mark and minus steps back out of it, to the view he had: it was in sight.
+    mark(page, top).click()
+    page.keyboard.press("-")
+    closer(page, STEPS[-1])
+    expect(mark(page, top), "a press didn't put the keys on the mark").to_have_attribute(
         "data-here", ""
     )
     was = mark(page, top).get_attribute("transform")
@@ -3149,9 +3153,10 @@ def test_the_lit_ties_stay_the_opened_cells_own_while_the_keys_walk_its_neighbou
     with visiting(browser, home(day_served)) as tab:
         tab.first(lambda page: drawn_whole(page, DAY_MARKS))
         page = tab.page
-        # At rest the lit ties are the cursor's, so none is lit once it is on a cell with none,
-        # which a find takes it to.
-        assert page.evaluate(TINTED) > 0, "the ties of the cell the keys rest on weren't lit"
+        # The lit ties are the cursor's, so none is lit once it is on a cell with none, which a
+        # find takes it to.
+        rested_on(page)
+        assert page.evaluate(TINTED) > 0, "the ties of the cell the keys took weren't lit"
         page.keyboard.press("/")
         page.keyboard.type(f"Hand {DAY_CELLS - 1} Of The Crew")
         page.keyboard.press("Enter")
@@ -3795,7 +3800,7 @@ def test_an_address_naming_a_network_lands_nowhere(browser: Browser, served: Ser
             "data-within", re.compile(".")
         )
         expect(page.locator("#outline"), "the outline was shown").to_be_hidden()
-        assert here(page) == NEEDS, "the keys were moved off where they rest"
+        expect(page.locator("#cells [data-here]"), "the keys were put on a cell").to_have_count(0)
 
 
 def test_the_foots_count_of_who_needs_him_goes_in_to_the_next_at_a_press(page: Page) -> None:

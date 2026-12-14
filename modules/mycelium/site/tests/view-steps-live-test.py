@@ -37,6 +37,7 @@ from map_live import (
     here,
     home,
     mark,
+    rested_on,
     visiting,
 )
 from playwright.sync_api import Browser, Page, expect
@@ -118,14 +119,20 @@ def walking(browser: Browser, served: Served, size: tuple[int, int] = DESKS[0]) 
 
 
 def keys_on(page: Page, cell: str) -> None:
-    """Put the keys on `cell` as the pointer does, by moving onto its mark."""
+    """Have the keys take `cell`: the pointer moved onto its mark, then Return in and out.
+
+    The pointer holds no cell: a mark it is on is drawn as the keys' own only while it is
+    there, so the keys take the one pointed at as `rested_on` takes the resting one.
+    """
     box = mark(page, cell).locator(".cell").bounding_box()
     assert box is not None, f"{cell} has no mark"
     page.mouse.move(box["x"] + box["width"] / 2 + 3, box["y"] + box["height"] / 2 + 3)
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    expect(mark(page, cell), f"the pointer never put the keys on {cell}").to_have_attribute(
+    expect(mark(page, cell), f"the pointer never pointed at {cell}").to_have_attribute(
         "data-here", "", timeout=SOON_MS
     )
+    took = rested_on(page)
+    assert took == cell, f"Return with the pointer on {cell} had the keys take {took}"
 
 
 def in_view(read: Reading) -> set[str]:
@@ -281,7 +288,7 @@ def test_the_scale_says_the_views_step_and_goes_where_it_is_pressed_and_by_a_sli
         ends = [each.strip() for each in scale.locator("[data-by]").all_text_contents()]
         assert ends == ["+", "-"], f"its ends say {ends}, not what the keys do"
         assert scale.locator("[data-step]").count() == STOPS, "it holds no tick for each step"
-        began = here(page)
+        began = rested_on(page)
         # A press on a tick goes to its view, and on an end a step that way.
         scale.locator('[data-step="3"]').click()
         closer(page, STEPS[1])
