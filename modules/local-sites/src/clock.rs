@@ -137,7 +137,7 @@ fn after(wait: Duration) -> Instant {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::{self, Receiver};
+    use std::sync::mpsc::{self, Receiver, Sender};
 
     use super::*;
 
@@ -255,19 +255,100 @@ mod tests {
     }
 
     #[test]
-    fn a_timer_is_rung_again_for_as_long_as_it_asks() {
+    fn a_timer_is_rung_again_for_as_long_as_it_asks_and_no_sooner_than_it_asks() {
         let clock = clock();
         let (rang, heard) = mpsc::channel();
         let mut rings = 0;
+        // Set for one wait and asking a longer one, so a ring that came
+        // again after the first, or after none, is told from one that
+        // waited what it was asked.
         clock.set(1, SOON, move || {
             rings += 1;
-            let _ = rang.send(rings);
+            let _ = rang.send(Instant::now());
+            (rings < 3).then_some(LATER)
+        });
+        let rang = all(&heard);
+        assert_eq!(
+            rang.len(),
+            3,
+            "a timer that asked twice to be rung again, then no more, rang at {rang:?}"
+        );
+        for pair in rang.windows(2) {
+            let waited = pair[1].duration_since(pair[0]);
+            assert!(
+                waited >= LATER,
+                "a timer that asked to be rung again {LATER:?} on was rung {waited:?} on"
+            );
+        }
+    }
+
+    /// Sets the timer 1 to ring at once, saying "the older" as each ring
+    /// begins and asking twice to be rung again, its first ring held
+    /// until the case lets it go by what this answers. What a case does
+    /// between hearing that ring begin and letting it go, it does while
+    /// the timer rings, as a follower does from a thread of its own.
+    fn held_in_its_ring(clock: &Clock, rang: Sender<&'static str>) -> Sender<()> {
+        let (go, held) = mpsc::channel::<()>();
+        let mut rings = 0;
+        clock.set(1, Duration::ZERO, move || {
+            rings += 1;
+            let _ = rang.send("the older");
+            if rings == 1 {
+                let _ = held.recv();
+            }
             (rings < 3).then_some(SOON)
+        });
+        go
+    }
+
+    #[test]
+    fn a_timer_stopped_while_it_rings_is_not_rung_again() {
+        let clock = clock();
+        let (rang, heard) = mpsc::channel();
+        let go = held_in_its_ring(&clock, rang);
+        let began = heard.recv_timeout(PATIENCE);
+        assert_eq!(began, Ok("the older"), "the timer's first ring");
+        clock.stop(1);
+        go.send(()).expect("the clock is held in the timer's ring");
+        assert_eq!(
+            all(&heard),
+            [""; 0],
+            "a timer stopped while it rang was put back by what its ring asked, and rang on"
+        );
+    }
+
+    #[test]
+    fn a_timer_set_anew_while_it_rings_stands() {
+        let clock = clock();
+        let (rang, heard) = mpsc::channel();
+        let go = held_in_its_ring(&clock, rang.clone());
+        let began = heard.recv_timeout(PATIENCE);
+        assert_eq!(began, Ok("the older"), "the timer's first ring");
+        clock.set(1, SOON, move || {
+            let _ = rang.send("the newer");
+            None
+        });
+        go.send(()).expect("the clock is held in the timer's ring");
+        assert_eq!(
+            all(&heard),
+            ["the newer"],
+            "a timer set anew while it rang was written over by what its ring asked"
+        );
+    }
+
+    #[test]
+    fn a_ring_that_panics_ends_no_clock() {
+        let clock = clock();
+        let (rang, heard) = mpsc::channel();
+        clock.set(1, SOON, || panic!("its own words"));
+        clock.set(2, LATER, move || {
+            let _ = rang.send("the other");
+            None
         });
         assert_eq!(
             all(&heard),
-            [1, 2, 3],
-            "a timer that asked twice to be rung again, then no more, rang otherwise"
+            ["the other"],
+            "a ring that panicked ended the clock, and a timer due after it never rang"
         );
     }
 }

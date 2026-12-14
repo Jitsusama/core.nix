@@ -235,8 +235,8 @@ mod tests {
     fn a_break_soon_after_a_moment_live_is_told_at_once_since_the_outages_first() {
         // A daemon that answers each try and then fails it: each break is
         // told as it comes, whatever its reason, and since the first, for
-        // as long as one follows inside ten seconds of the last told. A
-        // reason that then changes with no answer between is the first
+        // as long as it comes inside ten seconds of the watch coming live.
+        // A reason that then changes with no answer between is the first
         // change since that break, so it is told at once too.
         let (live, hung_up, refused) = (None, Some("hung up"), Some("refused"));
         let tries = [
@@ -258,25 +258,81 @@ mod tests {
                 "13999: hung up since 0",
                 "14500: refused since 0"
             ],
-            "a break inside ten seconds of the last one told wasn't told since the first"
+            "a break inside ten seconds of the watch coming live wasn't told since the first"
+        );
+    }
+
+    #[test]
+    fn a_long_outage_a_moment_live_and_a_relapse_are_one_outage() {
+        // Away half a minute for one reason, which its pages are told
+        // once, at the first break: the relapse comes long after that
+        // telling, and two seconds after the watch came live.
+        let (live, hung_up) = (None, Some("hung up"));
+        let mut tries: Vec<(u128, Option<&str>)> = (0_u8..15)
+            .map(|tried| (u128::from(tried) * 2000, hung_up))
+            .collect();
+        tries.extend([(30_000, live), (32_000, hung_up)]);
+        assert_eq!(
+            said(&tries),
+            ["0: hung up since 0", "32000: hung up since 0"],
+            "a relapse two seconds after a long outage mended was an outage of its own"
+        );
+    }
+
+    #[test]
+    fn a_daemon_slower_than_ten_seconds_a_cycle_stays_in_its_outage() {
+        // A daemon that takes thirteen seconds to come back, answers, and
+        // dies a second on, over and over: hung up on, refused while it
+        // is down, live, hung up on. Each break comes more than ten
+        // seconds after its pages were last told anything, and one second
+        // after the watch came live.
+        let (live, hung_up, refused) = (None, Some("hung up"), Some("refused"));
+        let mut tries = vec![(0, hung_up)];
+        for cycle in [0, 14_000, 28_000] {
+            let down = (2000..=10_000).step_by(2000);
+            tries.extend(down.map(|at| (cycle + at, refused)));
+            tries.extend([(cycle + 13_000, live), (cycle + 14_000, hung_up)]);
+        }
+        assert_eq!(
+            said(&tries),
+            [
+                "0: hung up since 0",
+                "2000: refused since 0",
+                "14000: hung up since 0",
+                "16000: refused since 0",
+                "28000: hung up since 0",
+                "30000: refused since 0",
+                "42000: hung up since 0"
+            ],
+            "a daemon failing on a cycle longer than ten seconds was said broken since each"
         );
     }
 
     #[test]
     fn a_second_outage_is_since_its_own_break_and_its_first_change_told_at_once() {
-        // Its break comes ten seconds after the first outage's pages were
-        // last told of it, no sooner, so it is no part of that one.
+        // Its break comes ten seconds after the watch came live from the
+        // first outage, no sooner, so it is no part of that one; a
+        // millisecond sooner and it would be.
         let first = [(5, Some("hung up")), (2005, Some("refused")), (3000, None)];
-        let second = [(12_005, Some("refused")), (12_505, Some("hung up"))];
+        let second = [(13_000, Some("refused")), (13_500, Some("hung up"))];
         assert_eq!(
             said(&[first[0], first[1], first[2], second[0], second[1]]),
             [
                 "5: hung up since 5",
                 "2005: refused since 5",
-                "12005: refused since 12005",
-                "12505: hung up since 12005"
+                "13000: refused since 13000",
+                "13500: hung up since 13000"
             ],
-            "an outage after a live one kept the last one's time or its last change"
+            "an outage after ten seconds live kept the last one's time or its last change"
+        );
+        assert_eq!(
+            said(&[first[0], first[1], first[2], (12_999, Some("refused"))]),
+            [
+                "5: hung up since 5",
+                "2005: refused since 5",
+                "12999: refused since 5"
+            ],
+            "a break a millisecond inside ten seconds of coming live was an outage of its own"
         );
     }
 }
