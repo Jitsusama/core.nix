@@ -84,8 +84,6 @@ pub struct Made {
     /// records (landed.rs), shared with the making they were made in, so
     /// one that made none afresh serves the same (inputs.rs's landed).
     landed: Rc<Vec<Value>>,
-    /// Each closed orchestrator, a whole record (closed.rs).
-    closed: Vec<Value>,
     /// Which window each session here is in, a whole record (windows.rs).
     windows: Vec<Value>,
     /// Which live session each cell is now, a whole record (cells.rs).
@@ -122,12 +120,6 @@ impl Made {
     #[must_use]
     pub fn with_landed(self, landed: Rc<Vec<Value>>) -> Self {
         Self { landed, ..self }
-    }
-
-    /// The same, with every closed orchestrator beside its rows.
-    #[must_use]
-    pub fn with_closed(self, closed: Vec<Value>) -> Self {
-        Self { closed, ..self }
     }
 
     /// The same, with which window each session here is in.
@@ -243,7 +235,6 @@ pub fn made(shown: &[Shown]) -> Made {
         reopens: Vec::new(),
         recent: Vec::new(),
         landed: Rc::default(),
-        closed: Vec::new(),
         windows: Vec::new(),
         cells: Vec::new(),
         wants: Vec::new(),
@@ -318,7 +309,6 @@ impl Served {
             .into_iter()
             .chain(made.reopens)
             .chain(made.recent)
-            .chain(made.closed)
             .chain(made.windows)
             .chain(made.cells)
             .chain(made.wants)
