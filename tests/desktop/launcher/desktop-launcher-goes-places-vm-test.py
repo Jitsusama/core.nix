@@ -800,10 +800,15 @@ def test_lag_stands_in_its_place_until_its_first_ten_seconds_then_says_them(
         desktop.as_account("systemctl --user start lag-watch.service")
 
 
-def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_something(
+def test_the_launchers_catalogue_opens_places_does_actions_and_never_what_ends_something(
     desktop: Desktop,
 ) -> None:
-    """The launcher's catalogue opens places, does actions and offers what ends something."""
+    """The launcher's catalogue opens places and does actions, and never what ends something.
+
+    Such an act is his own Return's alone, offered only while a question of his to Ask waits
+    on it. Here none does, so a run of it is refused and the launcher stays shut: offered
+    from shut, it opened by itself on a row a program chose (a council, 2026-12-14).
+    """
     machine = desktop.machine
     closed = desktop.in_session(LAUNCHER_OPEN)
     held = "systemd-inhibit --list --no-pager | grep -F 'Keep Awake'"
@@ -858,18 +863,14 @@ def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_
     }
     desktop.launcher_until(lambda shown: shown["open"] and shown["path"] == ["Machine", "Power"])
     desktop.close_launcher()
-    # One that ends something is shown ready, never done.
+    # One that ends something is neither done nor shown: the run answers once the launcher
+    # has done all it does of it, so one read says it stayed shut.
     reboot = one(entries, "Reboot", "Machine \u203a Power")
     assert reboot["disruptive"], reboot
-    assert (outcome := ran(reboot))["offered"], outcome
-    desktop.launcher_until(
-        lambda shown: (
-            shown["path"] == ["Machine", "Power"]
-            and (shown["selected"] or {}).get("name") == "Reboot"
-        )
-    )
-    desktop.close_launcher()
-    # A harmless one is done at once, and once it ends something, offered.
+    outcome = ran(reboot)
+    assert (outcome.get("done"), outcome.get("offered")) == (False, None), outcome
+    assert not desktop.showing()["open"], f"the run opened his launcher by itself: {outcome}"
+    # A harmless one is done at once, and once it ends something, refused the same way.
     awake = one(entries, "Keep Awake", "Machine")
     assert not awake["disruptive"], awake
     # Its outcome settles here, so the release's wait below can't be met by this one's. Either
@@ -881,14 +882,15 @@ def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_
     # On, it keeps its name (VKCF3Z, 99c7bc98), and letting it sleep ends something.
     sleep = one(listed(), "Keep Awake", "Machine")
     assert sleep["id"] == awake["id"], "its id changed with its state"
-    assert (outcome := ran(sleep))["offered"], outcome
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Keep Awake")
-    desktop.land()
-    # The last act here, so it settles before the close, where a word it's told is spent.
+    outcome = ran(sleep)
+    assert (outcome.get("done"), outcome.get("offered")) == (False, None), outcome
+    assert not desktop.showing()["open"], f"the run opened his launcher by itself: {outcome}"
+    machine.succeed(f"{held} | grep -qw idle")
+    # A terminal's do, sure, lets it sleep, so the steps after find nothing held awake.
+    walked = json.dumps({"steps": ["Machine", "Keep Awake"], "sure": True})
     with settled(desktop, "session:awake", dt.timedelta(seconds=30)):
-        machine.send_key("ret")
+        desktop.as_account(f"qs ipc call launcher doing {shlex.quote(walked)}")
         machine.wait_until_fails(held, timeout=dt.timedelta(seconds=10))
-    desktop.close_launcher()
     # One not there says so.
     assert "error" in ran({"id": "nothing:here"})
 

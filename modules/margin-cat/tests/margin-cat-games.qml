@@ -187,13 +187,15 @@ QtObject {
         expect("the puppy 20 to 40, and a play that never rests, none",
             [Plays.restsFor("puppy", 0), Plays.restsFor("puppy", 1), Plays.restsFor("hop", 1)],
             [20 * 60_000, 40 * 60_000, 0]);
-        const lately = chances.map(chance => Plays.scene("idle", draws(0.8, chance), "",
-            { restsIn: { yarn: 1 } }).name);
+        // A wander drawn may go next door (margin-cat.qml), a wander still.
+        const move = played => played.name === "across" ? "wander" : played.name;
+        const lately = chances.map(chance => move(Plays.scene("idle", draws(0.8, chance), "",
+            { restsIn: { yarn: 1 } })));
         expect("while it rests, its other moves, never the yarn",
             Array.from(new Set(lately)).sort(),
             ["dash", "hop", "hops", "pounce", "puppy", "string", "wander"]);
-        const bothRest = chances.map(chance => Plays.scene("idle", draws(0.8, chance), "",
-            { restsIn: { yarn: 1, puppy: 1 } }).name);
+        const bothRest = chances.map(chance => move(Plays.scene("idle", draws(0.8, chance), "",
+            { restsIn: { yarn: 1, puppy: 1 } })));
         expect("while both rest, neither",
             Array.from(new Set(bothRest)).sort(),
             ["dash", "hop", "hops", "pounce", "string", "wander"]);
@@ -303,8 +305,17 @@ QtObject {
         const facings = [1, -1, 0, -0, undefined];
         const posed = Object.keys(Drawings.pixels).reduce((all, pose) =>
             all.concat(facings.map(facing => ({ pose, facing }))), []);
-        const differ = [...rolled, ...posed].filter(yarn => [1, 2].some(cell =>
-            lit(afresh(yarn), cell) !== lit(once(yarn), cell)));
+        // Told once for each pose and facing, -0 apart from 0, since tens of thousands of
+        // frames share a handful and a drawing is 32 pixels square.
+        const told = new Map();
+        const differs = yarn => {
+            const look = `${yarn.pose} ${yarn.facing} ${1 / yarn.facing}`;
+            if (!told.has(look))
+                told.set(look, [1, 2].some(cell =>
+                    lit(afresh(yarn), cell) !== lit(once(yarn), cell)));
+            return told.get(look);
+        };
+        const differ = [...rolled, ...posed].filter(differs);
         expect("the yarn drawn once a look lights the pixels it lit drawn each frame",
             [rolled.length > 30_000, differ.slice(0, 3)], [true, []]);
         expect("and it lights some, each way it faces",

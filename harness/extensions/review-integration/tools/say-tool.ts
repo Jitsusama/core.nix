@@ -28,7 +28,7 @@ const SAY_PARAMETERS = Type.Object({
 			],
 			{
 				description:
-					"What to say. reply: answer one thread. comment: a top-level remark on the change. annotate: start a thread on a line. resolve and unresolve: close or reopen a thread. react: put a reaction on one comment. Omit it when using items, where every entry names its own.",
+					"What to say. reply: answer one thread. comment: a top-level remark, on the person's own change only, since on another's it is refused and such words go as a review (review_draft). annotate: start a thread on a line. resolve and unresolve: close or reopen a thread. react: put a reaction on one comment. Omit it when using items, where every entry names its own.",
 			},
 		),
 	),
@@ -125,7 +125,7 @@ export function registerSayTool(pi: ExtensionAPI): void {
 		exposure: "deferred",
 		label: "Review Say",
 		description:
-			"Say something on a change, straight away: reply into a thread, resolve or reopen one, react to a comment, start a thread on a line, or post a top-level message. Several at once through items, behind one gate. Reading the conversation is review_see.",
+			"Say something on a change, straight away: reply into a thread, resolve or reopen one, react to a comment, start a thread on a line, or post a top-level message on the person's own change. Several at once through items, behind one gate. Reading the conversation is review_see.",
 		promptSnippet:
 			"Say something on a change now: reply, comment, annotate, resolve, unresolve, react, or several at once.",
 		promptGuidelines: [
@@ -134,6 +134,7 @@ export function registerSayTool(pi: ExtensionAPI): void {
 			"Answering several threads is one call: put them in items, which opens one gate with a tab each rather than one gate per reply.",
 			"Set settleThread to resolve when the reply answers what the thread asked for, so answering and closing cost one call rather than two. The gate prints the decision either way, so say it rather than leaving it to be guessed.",
 			"Use this to answer remarks. To compose several remarks and a verdict as one review, use review_draft.",
+			"On a change the person did not write, never post findings or a summary as a comment: it is refused. What is said of another's change goes as one review through review_draft, its remarks as findings on their lines and its other words as the verdict's body.",
 		],
 		parameters: SAY_PARAMETERS,
 

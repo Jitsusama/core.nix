@@ -311,10 +311,17 @@ and its folder's name), the door finds no row of Code's.
   Wake leaves it paused, and then Resume is offered.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
   back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
-  the link it opens as `open`. Go To carries its ask too, which the shell
-  reads the address from and never sends. Peek, a step and the ask it
-  answers are the shell's to do and carry neither. Close says what stays as
-  `leaves`, whom it names as `askedAs`, and whether it is `costly`.
+  the link it opens as `open`. One word is the shell's alone to add as
+  it sends a press (a session's act, a talk, an answer, Withdraw):
+  `"keyed": true`, where a key of the person's made the press in the
+  launcher, and never for an act a walk from outside or a terminal asked
+  it for. No served `ask` bears it. The daemon tells the node the
+  launcher pressed a steer only where the ask says so and the shell's
+  main process sent it, and passes the word to no session. Go To
+  carries its ask too, which the shell reads the address from and never
+  sends. Peek, a step and the ask it answers are the shell's to do and
+  carry neither. Close says what stays as `leaves`, whom it names as
+  `askedAs`, and whether it is `costly`.
 
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the
@@ -1066,15 +1073,22 @@ nowhere here. A cadence-spec from before it served that kind refuses a watch
 that names it; its headlines alone are then watched, and each is read
 as it stands for as long as the watch is held, which the journal is
 told once. A clock set back past a reading's making leaves both
-seconds ahead, so the headline is unread until cadence-spec reads
-again or the clock reaches that second; set back by less, the reading
-stands that much longer than cadence meant. A reading that lapses
-while the watch is held is said nowhere in the journal.
+seconds ahead, so the headline is unread until the clock reaches
+that second; set back by less, the reading stands that much longer
+than cadence meant. A place whose reading the daemon has found past
+its last second, which it judges each five seconds too while the
+watch is held, has no reading until cadence-spec serves it another
+that stands, so a clock that then comes back into the old one's
+span brings no old count back. A reading that ran out while no
+watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
 each cause and once as it answers again: cadence not there, its
 refusal in its own words, or a cadence-spec that took the watch and
-hasn't answered it two waits on. Its socket and open work's file are
+hasn't answered it two waits on. A place cadence-spec says it has
+read whose reading ran out on a watch that is answered, or came
+with none, is said there too, once, with the two seconds, and once
+as cadence-spec reads it again. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one
@@ -1214,7 +1228,7 @@ on the left, a test presses it from its new home.
 | A session's drawer | the cell's drawer; what it folded stays behind the fold |
 | An answer unread: Home's count, the row's word, the drawer | the same three, and Lately leads with its cell |
 | The Void's Talk on Return | unchanged; The Void is the first favourite |
-| Starts Stopped, Let Them Start | Health › Starts; it still leads For You while starts are stopped |
+| Starts Stopped, Let Them Start | reached under Health › Starts |
 | Closed, and its Reopen or Start Afresh | Cells › Ended, and Networks › Orchestrations › At Rest |
 | Recent, Reopen | Cells › Ended |
 | Sessions to Reopen and its four acts | Cells › Ended, leading it; its For You row unchanged |

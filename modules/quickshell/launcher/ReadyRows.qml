@@ -1792,9 +1792,28 @@ Scope {
         case "ask":
             if (Ready.closes(one))
                 shut(key, one);
-            else
+            else if (asksAgain(key, one))
                 asked(key, one);
         }
+    }
+
+    // Whether Return on a row's act is asked once for the row as it's served: a Return more
+    // sends nothing until the daemon serves that row anew, which says the act stands to be
+    // done again, or the ask is refused, or goes unanswered as long as a hold waits. For a
+    // place whose acts take a moment to show: a cell parked is offered Park until its page
+    // is told again, and each Return until then steered it once more (a council,
+    // 2026-12-14). Off elsewhere, where a level stepped by a held key is asked each time.
+    // An ask the place makes itself, as its Talk does with his words, is never held back.
+    property bool asksOnce: false
+    readonly property var askedOnce: ({})
+    // How long an ask is waited on where no launcher says how long it holds a row becoming.
+    readonly property int answeredWithin: 5000
+    function asksAgain(key, one) {
+        const was = askedOnce[`${key}\n${one.key}`];
+        if (!asksOnce || was === undefined || was.row !== served(key))
+            return true;
+        const waits = maker?.launcher?.becomingWithin ?? answeredWithin;
+        return !was.answered && Date.now() - was.at >= waits;
     }
 
     // An act as its lines in the journal say it: by its key with reports on, and
@@ -2014,17 +2033,26 @@ Scope {
         const becomesKey = into?.key ?? key;
         const shown = into ? KeysServed.keyMade(into, becomesKey, ready.servedBy)
             : KeysServed.keyMade(row, key, ready.servedBy);
-        let answered = false;
+        // The row as it was served when asked, which says whether a Return more asks again
+        // (asksAgain), and whether the ask was answered.
+        const once = { row: row, at: Date.now(), answered: false };
+        const act = `${key}\n${one.key}`;
+        askedOnce[act] = once;
+        const notDone = why => {
+            if (askedOnce[act] === once)
+                delete askedOnce[act];
+            maker?.refused(shown, why);
+        };
         const becomes = into ? ready.make(into, becomesKey) : rowAt(key);
-        const how = one.becomes ? undefined : { done: () => answered };
+        const how = one.becomes ? undefined : { done: () => once.answered };
         maker?.becomes(shown, becomes, toldName(key), one.ask.act ?? verbOf(one), how);
         const words = Words.field.becoming ?? {};
         const send = ask => link.ask(ask, answer => {
             const why = Ready.refusal(answer, words);
             if (why === "")
-                answered = true;
+                once.answered = true;
             else
-                maker?.refused(shown, why);
+                notDone(why);
         });
         if (one.token !== true) {
             send(ask);
@@ -2036,7 +2064,7 @@ Scope {
         Quickshell.activationToken(token => {
             const tokened = Forms.tokened(Object.assign({}, one, { ask: ask }), token);
             if (tokened === null)
-                maker?.refused(shown, words.couldNot ?? "");
+                notDone(words.couldNot ?? "");
             else
                 send(tokened);
         });

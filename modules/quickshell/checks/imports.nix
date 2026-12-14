@@ -321,6 +321,7 @@
     "Fuzzy.js"
     "launcher/Mycelium.js"
     "launcher/ReadyRows.js"
+    "launcher/StartsStopped.js"
   ];
   "launcher/NameOrWords.js" = [ "Fuzzy.js" ];
   "launcher/Nearby.js" = [ "launcher/Order.js" ];

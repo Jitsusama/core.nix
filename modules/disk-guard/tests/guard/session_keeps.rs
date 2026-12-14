@@ -292,6 +292,7 @@ fn only_a_whole_pass_that_ran_its_course_says_what_it_left_for_sessions() {
             unmeasured_for: None,
             actions: Vec::new(),
             measured: None,
+            space: None,
         };
         left_for_sessions(&candidates, &report, (goal, whole)).map(|kept| kept.builds)
     };

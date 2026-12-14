@@ -88,6 +88,15 @@ struct Watched {
     /// what that pass's own measures found is the newer. A step that
     /// can't measure it after one that did takes this back from none.
     measured_since: bool,
+    /// Its room and its band as the last measure a pass of this step
+    /// made left them, where one measured: the newest known of it,
+    /// which the status says. `band` and `space` stay the step's:
+    /// every pass of a step is judged, rested and gives way by the
+    /// one measure, so none takes another's leavings for where the
+    /// step began. The next step to measure it moves from this band
+    /// and spends it; one that can't measure it keeps it, the newest
+    /// known, so a writer that pass spared stays spared.
+    left: Option<(Space, Band)>,
 }
 
 #[derive(Clone, Copy, Debug)]

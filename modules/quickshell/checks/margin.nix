@@ -436,7 +436,10 @@
   # timers and columns reaching its scenes, which Qt's engine holds beside its
   # module. Paused after 3 s, away after 8 s, and its scenes fifteen times
   # sooner than the laptop's, so each is seen in seconds; asleep only long after
-  # the cases end.
+  # the cases end. Away, a trip next door leaps the gap between two real
+  # columns and walks back. It strolls none while keys come, since its cases press a key
+  # and count on a cat that keeps its seat until the play they ask for; a
+  # stroll's own choices are held in Qt's engine (margin-cat-scenes.qml).
   the-margin-cat-plays-more-the-less-he-types-on-niri = launcherOnNiri {
     name = "the-margin-cat-plays-more-the-less-he-types-on-niri";
     tests = ../tests/margin-cat-plays-on-niri-test.py;
@@ -445,6 +448,7 @@
       pauses = 3;
       idles = 8;
       pace = 15;
+      strolls = false;
       rests = 2000;
     };
   };

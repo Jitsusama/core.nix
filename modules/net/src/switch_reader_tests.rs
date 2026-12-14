@@ -199,16 +199,22 @@ pub(super) fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
         .count()
 }
 
-/// The sign-ins the stand-in heard, once it has answered one more page:
-/// it takes one connection at a time, so a sign-in sent before is logged
-/// by then, where its log read at once could be read before its thread
-/// logged it, and a password sent would pass for one withheld.
+/// The sign-ins the stand-in heard, whole, cut short or hung up on, once
+/// it has answered one more page: it takes one connection at a time, so a
+/// sign-in sent before is logged by then, where its log read at once
+/// could be read before its thread logged it, and a password sent would
+/// pass for one withheld. A stand-in that doesn't answer fails the test.
 pub(super) fn signed_in_by_now(address: &str, heard: &Arc<Mutex<Vec<String>>>) -> usize {
-    // Only that the stand-in has come to it matters, not what it answers.
-    let _ = agent()
+    let _page = agent()
         .get(format!("http://{address}/SystemInfoRpm.htm"))
-        .call();
-    signed_in(heard)
+        .call()
+        .expect("the stand-in answers one more page");
+    heard
+        .lock()
+        .expect("the log")
+        .iter()
+        .filter(|request| request.contains("POST /logon.cgi"))
+        .count()
 }
 
 /// A round with the reader's own patience, as most tests read one.
@@ -369,7 +375,11 @@ fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
              reply"
         )
     );
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
@@ -378,7 +388,11 @@ fn a_switch_that_hangs_up_past_five_tries_is_asked_until_it_answers() {
     let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &HOME);
     assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
     assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
@@ -404,7 +418,11 @@ fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
         report.reason.as_deref(),
         Some("its Port Setting page didn't answer: it closed the connection without a reply")
     );
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]

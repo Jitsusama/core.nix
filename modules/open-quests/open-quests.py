@@ -44,29 +44,54 @@ from another machine, or a restore, writes it again and changes no word. A file 
 ahead of the clock. Where somebody set its date, it was written no later than the system
 last changed it, a time nobody sets. Where that is ahead too, the clock is wrong now or was
 as the file was written, so the pass's own time stands for that pass, is kept by none and
-is said. With `--seen`, the earliest write an earlier pass found bounds the end for as long
-as the README names the same `updated` day, so a write that changed no word moves no quest
-back into the three weeks. The harness stamps that day at every change it makes to a quest
-but to its budget: as it ends, as it is opened again, as a session writes in its Journey or
-ticks a line after, and at home as a session sits down on the quest or leaves it, which
-closing a window does. So an end kept under another day stands where the README says what
-it said then, but for the day and who sits on the quest, and no document of the quest was
-written since the pass that kept it: the quest was sat on, left or noted in, and ended no
-second time. It stands too where the README names no day that reads. Any other README that
-names another day lets go of the end kept under the day before. Kept or let go, the day a
-README names bounds the end, to that day's last hour anywhere, unless the last pass saw the
-quest open, which then ended since whatever day it names: a copy laid back that a pass read
-as open on its way ended when it was laid as ended. A quest whose end was let go under a
-later day ended anew as far as a pass can say, since no file tells a second end from a line
+is said once a pass. With `--seen`, the earliest write an earlier pass found bounds the end
+while the README stands as that pass found it, so a quest leaves the three weeks in its
+turn. A README written again is weighed for whether the end still stands. The harness
+writes one at every change it makes to a quest but to its budget, and stamps its `updated`
+day: as the quest ends, as it is opened again, as a session writes in its Journey or ticks
+a line after, as the quest is put under another, and at home as a session sits down on the
+quest or leaves it, which closing a window does. A copy laid again from another machine
+writes it too. So an end kept stands through a README written again where it says what it
+said then, which is its status, its title and the lines it leaves, whoever sits on the
+quest and wherever it stands among the others, and where no document of the quest was
+written since the pass that first kept that end. The quest was sat on, left, noted in or
+moved, or its README laid again, and ended no second time as far as a file tells. The
+harness writes no README that would say what it says already, as a second stamp of a day
+is, so a plan a session writes after it sat down moves the plan's file and no other: an
+end held from before its README's last write is weighed for a document written since at
+every pass, and not only as the README is written, while that write is inside the three
+weeks. Past them a pass could show nothing for it, so the end stands unweighed until the
+README is next written, and what was written is found then. A document is written when
+the system last changed it, whatever date it was given. A folder that holds documents
+counts where the system changed it since and nothing was put in it or taken out, as one
+moved in whole is, which moves no file's time; a file put beside the documents under no
+document's name moves no end. A folder whose own mode or date was set counts as one moved
+does, since nothing tells the two apart, and its quest is shown once more. A folder that
+can't be listed counts where it changed since. A quest let go so, with its README as it
+was, is said once a pass with the file that told. One opened and ended again between
+two passes, with no line and no document changed, is held so too: that second end is
+given up, and what the quest left is what it left before. Any
+other README written again lets go of the end, on the same day as on another: a line ticked
+or added, a document written, or an end a pass kept under a clock ahead of this one's. The
+day a README names bounds an end let go, one never kept and one kept under another day, to
+that day's last hour anywhere, unless the last pass saw the quest open, which then ended
+since whatever day it names: a copy laid back that a pass read as open on its way ended
+when it was laid as ended. A day that doesn't read bounds nothing. A quest whose end was
+let go ended anew as far as a pass can say, since no file tells a second end from a line
 ticked after the first, and what it left goes out again: showing what an old quest left
 once more costs a reader a look, and taking a quest that ended again for the one that ended
 before would hide what it left. One that names an earlier day, as an older copy laid back
 does, ended by that day. Were a line of every ended quest's README changed in one hour,
 each would go out again that hour, the first of them to end counted past the parts and
-said. An end the program before this one kept, as a time and no day, is read as nothing
-kept, and one kept with no word of what the README said stands only under its own day. A
-README written by hand as ended, under a day long gone and between no two passes, is put at
-that day, and goes by its id alone.
+said. A document written by hand in a quest nobody sat on since it ended, whose README is
+as old as its end, moves no end until the README is next written, which then ends the
+quest anew. An end an earlier program kept as a time and no day is read as nothing kept,
+and one kept with no word of what the README said stands only while the README names the
+day it was kept under. One kept with such a word and none of the README's times, as one
+earlier program kept, is weighed as any is at its README's next reading: that program's
+word is no mark a README has now, so the end is let go once. A README written by hand as
+ended, under a day long gone and between no two passes, is put at that day, and goes by
+its id alone.
 
 With `--lines`, it also lists what the person said to sessions on this machine these last
 three days by its clock, from the record the harness keeps of it in that folder, a file a
@@ -370,8 +395,15 @@ NAMED_AS_ONE = "its name holds something shaped like a secret"
 TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
 NO_TIME = "this pass had gone on too long to read it afresh, so the next takes it up"
 AHEAD_TWICE = (
-    "its README is dated ahead of the clock, by the system too, so it is put at this pass's "
-    "time and that is not kept: the clock is wrong now, or was as the file was written"
+    "an ended quest whose README is dated ahead of the clock, by the system too, is put no "
+    "later than this pass's time, and that is not kept, since the clock is wrong now or was "
+    "as the file was written; one written again under a right clock is kept as any is"
+)
+# How many of them a pass names: one fact about the clock, told once.
+MOST_AHEAD_NAMED = 3
+ANEW = (
+    "an ended quest is shown as ended when its README was last written, which no write "
+    "of it since told, since a document of it changed after a pass first kept its end"
 )
 TOO_DEAR = "it alone takes over half the time a pass reads in, so none reads it until it changes"
 LINES_LEFT = "this pass went on too long to weigh every line said: those not got to are left out"
@@ -911,10 +943,14 @@ class Seen:
         self.was: Json = {}
         self.now: Json = {}
         # When each ended quest ended, by its folder, with the day its README named then,
-        # what it said and when that pass ran: a time and a day at the least, whatever
-        # program kept them.
+        # what it said, its times and when the pass that first kept it ran: a time and a
+        # day at the least, whatever program kept them.
         self.ended_was: dict[str, Json] = {}
         self.ended_now: dict[str, Json] = {}
+        # The ended quests whose README the system dates ahead of this pass's clock too.
+        self.ahead: list[tuple[str, float]] = []
+        # Those whose end this pass let go with their README as it was, each with what told.
+        self.anew: list[str] = []
         self.read_now = 0
         self.unkept = ""
         # What it kept is what this program made of each file, so another program's is no use.
@@ -990,30 +1026,75 @@ class Seen:
 
         It is the earliest of what bounds its end: its README's last write, or where that
         is dated ahead of the clock, when the system last changed the file; and what an
-        earlier pass put it at, while the README names the day it named then. Where it
-        names another, or no pass kept an end, the day it names bounds it too, unless the
-        last pass saw the quest open, and so does an end kept under another day that
-        stands. Where the system's time is ahead of the clock as well, the pass's own time
-        stands for this pass, is kept by none and is said.
+        earlier pass put it at, where that stands. The day the README names bounds it too
+        where no kept end stands, unless the last pass saw the quest open, and where one
+        stands that was kept under another day. Where the system's time is ahead of the
+        clock as well, the pass's own time stands for this pass and is kept by none. When
+        the pass that first kept an end ran is kept with it. Where a clock set ahead put
+        that later than now, it is brought down to when the system last changed the
+        README, which that pass ran no earlier than: what was written since is weighed.
         """
         day = readme["fields"].get("updated", "")
+        times = [readme["moved"], readme["changed"]]
         wrote: float = readme["moved"]
         if wrote > now:
             wrote = readme["changed"]
         at = min(wrote, now)
-        said = spoken(readme)
+        end = {"day": day, "said": spoken(readme), "seen": now, "wrote": times}
         kept = self.ended_was.get(str(folder))
-        if kept is not None and kept["day"] == day:
-            at = min(at, kept["at"])
+        if kept is not None and self.stands(folder, kept, end, min(at, day_over(day))):
+            first = kept["seen"] if kept["seen"] <= now else min(now, readme["changed"])
+            at, end["seen"] = min(at, kept["at"]), first
+            if kept["day"] != day:
+                at = min(at, day_over(day))
         elif not self.was_open(folder):
             at = min(at, day_over(day))
-            if kept is not None and stands(folder, kept, said, day):
-                at = min(at, kept["at"])
         if wrote <= now:
-            self.ended_now[str(folder)] = {"at": at, "day": day, "said": said, "seen": now}
+            self.ended_now[str(folder)] = {"at": at} | end
         else:
-            print(f"open-quests: {folder.name}: {AHEAD_TWICE}", file=sys.stderr)
+            self.ahead.append((folder.name, wrote))
         return at
+
+    def stands(self, folder: pathlib.Path, kept: Json, end: Json, unkept: float) -> bool:
+        """Say whether an end a pass kept stands for the README as a pass finds it now.
+
+        It does where the README says what it said as the end was kept, and no document
+        of the quest was written since the pass that first kept the end, which must have
+        run before this one by the clock. A README that is the file it was says what it
+        said, whatever the clock reads. Such an end stands unweighed where weighing
+        could show nothing: where it is no earlier than the end the README would be
+        given with nothing kept, and where that end is past the three weeks. An end kept
+        with no word of what the README said stands only while the README names the day
+        it was kept under.
+        """
+        same = kept["wrote"] == end["wrote"]
+        if same:
+            if kept["at"] >= unkept or unkept < end["seen"] - LEFT_FOR:
+                return True
+        elif not kept["said"]:
+            return bool(kept["day"] == end["day"])
+        elif kept["said"] != end["said"] or kept["seen"] > end["seen"]:
+            return False
+        written = written_since(folder, kept["seen"])
+        if same and written is not None:
+            self.anew.append(f"{folder.name} for {written}")
+        return written is None
+
+    def tell(self) -> None:
+        """Say once what a pass found of ended quests that a reader of its list can't tell.
+
+        Which READMEs the system dates ahead of the clock too. One written while the pass
+        ran is ahead of when it began and of nothing else, so the clock is read again: such
+        a quest is kept by the next pass, and nothing is wrong. And which ends were let go
+        with their README as it was, each with the file that told.
+        """
+        late = dt.datetime.now(dt.UTC).timestamp()
+        ahead = [name for name, wrote in self.ahead if wrote > late]
+        for why, names in ((AHEAD_TWICE, ahead), (ANEW, self.anew)):
+            if names:
+                more = " and others" if len(names) > MOST_AHEAD_NAMED else ""
+                first = ", ".join(names[:MOST_AHEAD_NAMED]) + more
+                print(f"open-quests: {why}: {len(names)} of them, {first}", file=sys.stderr)
 
     def goes_on(self, folder: pathlib.Path) -> None:
         """Let go of when a quest ended, as it is open: one that ends again ends then."""
@@ -1022,8 +1103,9 @@ class Seen:
     def keep(self) -> None:
         """Write down what this pass read, for the next, where the account alone reads it.
 
-        A pass doesn't ask after every file: not after the documents of a quest whose
-        README it couldn't read or that ended long ago, nor after a file settled as it stands.
+        A pass doesn't read every file: not the documents of a quest whose README it
+        couldn't read or that ended long ago, of which it asks at most when each was last
+        changed, nor a file settled as it stands.
         What the last pass kept of one stays kept while the file is there, and is used
         only where the file stands as it did; when a quest ended stays kept the same way,
         while its folder is there and no pass reads it as open. A pass that asked after no
@@ -1124,52 +1206,76 @@ def moment(kept: object) -> float | None:
 def kept_end(kept: object) -> Json | None:
     """Give what a record holds of a quest's end where it is a time and a day, or nothing.
 
-    With them go what its README said then and when the pass that kept it ran. A record
-    that holds neither gives words no README says and a time before any document's.
+    With them go what its README said then, its times, and when the pass that first kept
+    the end ran. A record that holds none of them gives words no README says, times no
+    file has, and the end itself for when it was kept.
     """
     if not isinstance(kept, dict):
         return None
     at, day, said = moment(kept.get("at")), kept.get("day"), kept.get("said")
     if at is None or not isinstance(day, str):
         return None
-    seen = moment(kept.get("seen")) or 0.0
-    return {"at": at, "day": day, "said": said if isinstance(said, str) else "", "seen": seen}
+    seen = moment(kept.get("seen"))
+    return {
+        "at": at,
+        "day": day,
+        "said": said if isinstance(said, str) else "",
+        "seen": at if seen is None else seen,
+        "wrote": kept_times(kept.get("wrote")),
+    }
+
+
+def kept_times(wrote: object) -> list[float]:
+    """Give the two times a record holds of a README where it holds two, or none."""
+    match wrote:
+        case [moved, changed]:
+            first, second = moment(moved), moment(changed)
+            if first is not None and second is not None:
+                return [first, second]
+    return []
 
 
 def spoken(readme: Json) -> str:
-    """Give a mark of what a README says, apart from its day and who sits on its quest.
+    """Give a mark of what a README says of what its quest left: how it ended and its lines.
 
-    A line it leaves is told by its words and not by where it stands: those who sit on a
-    quest are named above its lines, each on lines of its own.
+    Its day, who sits on the quest and where it stands among the others are no word of
+    that. A line is told by its words and not by where it stands: those who sit on a quest
+    are named above its lines, each on lines of its own.
     """
-    named = {name: value for name, value in readme["fields"].items() if name != "updated"}
     rest = [readme[name] for name in ("home", "torn", "title", "title_withheld")]
     left = [
         {name: told for name, told in item.items() if name != "line"} for item in readme["items"]
     ]
-    return hashlib.sha256(json.dumps([named, *rest, left], sort_keys=True).encode()).hexdigest()
+    says = [readme["fields"].get("status"), *rest, left]
+    return hashlib.sha256(json.dumps(says, sort_keys=True).encode()).hexdigest()
 
 
-def written_since(folder: pathlib.Path, since: float) -> bool:
-    """Say whether a document of a quest was written since a time, or may have been."""
-    found, astray = documents(folder)
-    try:
-        times = [path.lstat() for path in found]
-    except OSError:
-        return True
-    return bool(astray) or any(max(at.st_mtime, at.st_ctime) > since for at in times)
+def written_since(folder: pathlib.Path, since: float) -> str | None:
+    """Give a document of a quest written since a time, or that may have been, or none.
 
-
-def stands(folder: pathlib.Path, kept: Json, said: str, day: str) -> bool:
-    """Say whether an end kept under another day than a README names now stands.
-
-    It does where the README names no day that reads, which the harness writes none of. And
-    it does where the README says what it said then and no document of the quest was
-    written since: a session sat down on the quest or left it, or wrote in its Journey.
+    Only one a pass would list: what it turns away by its name or its kind it lists no
+    line of, written or not. A document is written when the system last changed it, a
+    time nobody sets, whatever date it was given. A folder that holds one tells of
+    documents where the system changed it since and nothing was put in it or taken out:
+    one moved in whole moves its own time so, and no file's. A folder that can't be
+    listed tells of them where it changed since. What can't be asked after may have been.
     """
-    if day_over(day) == math.inf:
-        return True
-    return bool(kept["said"] == said) and not written_since(folder, kept["seen"])
+    found, _, unlisted = documents(folder)
+    try:
+        for path in found:
+            if path.lstat().st_ctime > since:
+                return str(path.relative_to(folder))
+        for path in sorted({path.parent for path in found}):
+            at = path.lstat()
+            if at.st_ctime > since >= at.st_mtime:
+                return path.name
+        for path in unlisted:
+            at = path.lstat()
+            if max(at.st_mtime, at.st_ctime) > since:
+                return path.name
+    except OSError:
+        return "a document that can't be asked after"
+    return None
 
 
 def day_over(day: str) -> float:
@@ -1195,15 +1301,17 @@ def journeyed(folder: pathlib.Path) -> float:
     return moved
 
 
-def documents(folder: pathlib.Path) -> tuple[list[pathlib.Path], int]:
+def documents(folder: pathlib.Path) -> tuple[list[pathlib.Path], int, list[pathlib.Path]]:
     """Give a quest's documents: the files of its plans, research, briefs and reports.
 
     With them goes how many it turned away: a folder of them that is a link (another quest's
     documents, or anything else it can read) or can't be listed, and each `.md` there that is
     no plain file or goes by no document's name. Each may leave work open that isn't listed.
+    Last go the folders of them that couldn't be listed, which may yet hold any.
     """
     found: list[pathlib.Path] = []
     astray = 0
+    unlisted: list[pathlib.Path] = []
     for name in FOLDERS:
         if not os.path.lexists(folder / name):
             continue
@@ -1214,13 +1322,14 @@ def documents(folder: pathlib.Path) -> tuple[list[pathlib.Path], int]:
             entries = list(os.scandir(folder / name))
         except OSError:
             astray += 1
+            unlisted.append(folder / name)
             continue
         for entry in entries:
             if DOCUMENT.fullmatch(entry.name) and entry.is_file(follow_symlinks=False):
                 found.append(pathlib.Path(entry.path))
             elif entry.name.lower().endswith(".md"):
                 astray += 1
-    return sorted(found), astray
+    return sorted(found), astray, unlisted
 
 
 def left_open(
@@ -1235,7 +1344,7 @@ def left_open(
     listed: list[Json] = []
     ended = 0
     moved = 0.0
-    found, unread = documents(folder)
+    found, unread, _ = documents(folder)
     if unread:
         said = f"{unread} of its documents are no plain file under a document's name"
         print(f"open-quests: {folder.name}: {said}, and are not counted", file=sys.stderr)
@@ -1396,6 +1505,7 @@ def every(quests: pathlib.Path, seen: Seen) -> Read:
             # One quest that can't be read costs the list that quest, and says so.
             print(f"open-quests: {name} is not listed: {why}", file=sys.stderr)
             unread.append(name)
+    seen.tell()
     # A time to the minute orders as it reads, and two of one minute go by their ids.
     lately.sort(key=lambda one: one[:2], reverse=True)
     for moved, name, readme in lately:

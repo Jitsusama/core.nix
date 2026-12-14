@@ -1382,24 +1382,23 @@ impl Modes {
     /// Whether a key begins typing, as one of Vim's does on a line:
     /// `i`, `a` and Return, `I` and `A` as the two (his portal's
     /// journal of 11 December 2026 holds `I` twice and `g i` once
-    /// said not to be here as he went to type), and `i` or `I` after
-    /// a `g`, Vim's pairs to type on where he last typed and at a
-    /// line's first column, which over a cell are both its one
-    /// prompt. Either pair types nothing while he selects, as his
-    /// editor's doesn't, and is spent there as one of no work.
-    /// Insert is his editor's `i`, after a count too; while he
-    /// selects, or held with Shift, it begins nothing there.
+    /// said not to be here as he went to type), `o` and `O`, which
+    /// open a line to type on (that of 14 December holds `o` said
+    /// to change nothing as he went to), and `i` or `I` after a
+    /// `g`, Vim's pairs to type on where he last typed and at a
+    /// line's first column: over a cell each is its one prompt.
+    /// Either pair types nothing while he selects, as his
+    /// editor's doesn't, and is spent there as one of no work;
+    /// `O` there says what it said. Insert is his editor's `i`,
+    /// after a count too; while he selects, or held with Shift,
+    /// it begins nothing there.
     fn types(&self, first: Option<char>, key: &KeyEvent) -> bool {
-        let begins = match first {
-            Some('g') => matches!(key.code, KeyCode::Char('i' | 'I')) && self.selects.is_none(),
-            Some(_) => false,
-            None if key.code == KeyCode::Insert => {
-                key.modifiers.is_empty() && self.selects.is_none()
-            }
-            None => matches!(
-                key.code,
-                KeyCode::Char('i' | 'a' | 'I' | 'A') | KeyCode::Enter
-            ),
+        let free = self.selects.is_none();
+        let begins = match (first, key.code) {
+            (Some('g'), KeyCode::Char('i' | 'I')) | (None, KeyCode::Char('o' | 'O')) => free,
+            (None, KeyCode::Insert) => key.modifiers.is_empty() && free,
+            (None, KeyCode::Char('i' | 'a' | 'I' | 'A') | KeyCode::Enter) => true,
+            _ => false,
         };
         begins && key.modifiers.difference(KeyModifiers::SHIFT).is_empty()
     }

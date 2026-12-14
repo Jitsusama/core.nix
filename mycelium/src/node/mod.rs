@@ -125,6 +125,7 @@ pub mod entries_bounds {
         LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST, unasked,
     };
 }
+mod bidding;
 mod entries_shape;
 mod feeding;
 mod fences;
@@ -151,6 +152,7 @@ mod link_end;
 mod maker_reads;
 mod missions;
 mod network;
+mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
@@ -3017,7 +3019,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 23] = [
+pub const HOLDS: [&str; 24] = [
     "session",
     "machine",
     "message",
@@ -3034,6 +3036,7 @@ pub const HOLDS: [&str; 23] = [
     murmur::KIND,
     tie::KIND,
     formed::KIND,
+    bidding::KIND,
     ended::KIND,
     feed::KIND,
     hub::KIND,
@@ -4704,14 +4707,14 @@ struct Keeping {
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
-/// programs it was given. Answers the place of each it told of,
+/// programs it was given. Answers the mark of each it told of,
 /// which the node takes as on its way until it is booked.
 fn redial_standing(
     book: &Book,
     providers: &[String],
     store: &impl Store,
     to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
-) -> Vec<String> {
+) -> Vec<made_said::Mark> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
@@ -4762,7 +4765,7 @@ fn redial_standing(
             // Nothing is told on this Notify: no start waits on a machine
             // made before the node did, so none finds it unwanted, and it is
             // let go at its time or once its work hands over.
-            sent.push(made.place.clone());
+            sent.push(made_said::mark(&made));
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
             said!(
@@ -7161,6 +7164,8 @@ struct Shared<S> {
     holders: Arc<fences::Holds>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
+    /// What the person bid on each change, kept across restarts.
+    biddings: Arc<bidding::Biddings>,
     /// The networks of ties as last woven, and how often a weaving
     /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
@@ -7653,6 +7658,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             murmurs,
             ties,
             formed,
+            biddings,
             ended,
             fed,
             hubs,
@@ -7708,6 +7714,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
             (ties, tie::LIVE.to_vec()),
             (formed, vec!["left"]),
+            (biddings, vec!["mode", "by", "surface", "at"]),
             (ended, ended::LIVE.to_vec()),
             // A cell fed again is fed later, and of another kind maybe.
             (fed, vec!["at", "kind"]),
@@ -7790,6 +7797,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 let now = jiff::Timestamp::now().as_millisecond();
                 return Some(self.formed.records(now));
             }
+            bidding::KIND => return Some(self.biddings.records(jiff::Timestamp::now())),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
@@ -7840,6 +7848,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // which the minute's pass makes too, so one fading on time
             // alone is told.
             formed::KIND => Some(self.formed.told()),
+            bidding::KIND => Some(self.biddings.told()),
             "machine" => Some(self.said.machines.subscribe()),
             // A cell is a session's, a machine's or a receptor's, so is
             // told as any of them changes, and a machine's shows at once.
@@ -10638,6 +10647,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
+            biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
                 carries.with_file_name(crate::timings::FOLDER),
@@ -13725,41 +13735,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The records `making` makes of what the node holds, as the networks
-    /// view reads it, with the networks of ties `woven`, each session
-    /// standing as it does here, made anew: for the making the networks
-    /// formed are kept up by, which weaves none and keeps nothing.
-    fn made_records(
-        &self,
-        making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
-        woven: &[crate::networks::woven::Woven],
-    ) -> BTreeMap<String, daemon::Record> {
-        let teams = self.team_records();
-        let machines = self.machine_records();
-        let receptors = self.receptor_records();
-        let builders = self.builder_records();
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let mut sessions = self.lock().state.sessions();
-        self.arrivals.named(&mut sessions);
-        let standing = |session: &Session| {
-            let here = session.machine == self.machine;
-            standing::standing(session, here, &parked, &self.boot)
-        };
-        let holding = Holding {
-            machine: &self.machine,
-            teams: &teams,
-            sessions: &sessions,
-            machines: &machines,
-            receptors: &receptors,
-            builders: &builders,
-            formed: &self.formed,
-            woven,
-        };
-        #[cfg(test)]
-        MODELS_MADE.set(MODELS_MADE.get() + 1);
-        making(&holding, &standing)
-    }
-
     /// This machine's receptors as the daemon interface holds them:
     /// those the node serves ([`Sensing::keeps`]), each saying how many
     /// units are wanted of it where the node knows
@@ -15381,9 +15356,7 @@ impl<S: Store> Shared<S> {
             Request::Recall(_) => {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
             }
-            Request::Entries(_) => {
-                Err("a session's entries are answered by `entries::hand_on`".to_owned())
-            }
+            Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
             Request::EntriesFor(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
             ),
@@ -15413,6 +15386,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
+            Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -25057,7 +25031,7 @@ impl<S: Store> Shared<S> {
         let (looking, machine) = (self.clone(), made.machine.clone());
         let (leaving, left) = (self.clone(), made.clone());
         let (stopping, stopped) = (self.clone(), made.clone());
-        let (ending, place) = (self.clone(), left.place.clone());
+        let (ending, its) = (self.clone(), made_said::mark(&left));
         Keeping {
             book: self.book.clone(),
             leaves: Box::new(move |at, ends| {
@@ -25065,7 +25039,7 @@ impl<S: Store> Shared<S> {
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
-            ended: made_said::AtEnd::of(move || ending.keeper_ended(&place)),
+            ended: made_said::AtEnd::of(move || ending.keeper_ended(&its)),
             used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
     }
@@ -25175,7 +25149,7 @@ impl<S: Store> Shared<S> {
             None => inner.promised.remove(&made.machine),
         };
         inner.ends.insert(made.machine.clone(), made.until);
-        inner.makers.dialling.remove(&made.place);
+        inner.makers.dialling.remove(&made_said::mark(made));
         drop(inner);
         self.demand.booked(made);
         // A machine made again under a left one's name is a new machine,
@@ -26044,6 +26018,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
+        Ok(Request::Bid(bid)) => shared.bid_asked(bid).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
@@ -27763,6 +27738,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And a bid a surface asks, kept only where the surface is proved.
+    mod bid_asked;
     // And what a steer bears of the surface that asks it.
     mod steer_asked;
     // And a sprout asked again under its asker's name for it.

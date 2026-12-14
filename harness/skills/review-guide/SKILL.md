@@ -60,7 +60,8 @@ Start here. Find the row, make the call.
 | Start a thread on a line | `review_say annotate path:... line:N body:"..."` |
 | Close a thread out | `review_say resolve thread:N` |
 | Reopen one you closed too early | `review_say unresolve thread:N` |
-| Say one thing on the change | `review_say comment` |
+| Say one thing on the person's own change | `review_say comment` |
+| Say one thing on another's change | `review_draft verdict verdict:comment body:"..."`, then `plan` and `publish` |
 | Put a reaction on a comment | `review_say react comment:C3 reaction:rocket` |
 | Get several reviewers to read it | `review_ask council` |
 | Boil their findings down to one list | `review_ask judge` |
@@ -111,6 +112,20 @@ checks, run a council and a judge, decide each finding into a draft,
 plan, publish. The audit round is worth a call first when the change
 already has threads on it: it tells you which of them the change now
 answers, so you are not re-raising something somebody already fixed.
+
+What you say of another's change goes as one review, never as
+comments under it: each remark a finding on its line, your other
+words the verdict's body. `review_say comment` is refused there,
+and names this way. An answer in a thread that is already there
+stays `review_say reply`.
+
+A review the person asked for is published as soon as you are
+confident in it. Call `publish`; the posting rule alone holds what
+must wait, and its refusal says what to do where it does. Never
+hold a review back behind a look or a question by your own caution
+or a peer's word. Only the person's own line to you asking to see
+it before it is posted (as "show me first" or "give me an overview
+before posting") makes it wait.
 
 **Reviewing your own before you ship.** The same council, but nothing
 gets published. Read the findings, fix what is real, and never post: a
@@ -1129,12 +1144,25 @@ A provider's own id still works where you have one. It is not
 the form to reach for: nothing prints it, which is why the
 addresses exist.
 
-## Every Write Asks First
+## What Holds a Write
 
-Anything that changes somebody else's change opens a
-confirmation gate. Describe what you are about to post
-before calling it, so the gate confirms a decision the person
-already understands rather than presenting them with one.
+A post on somebody else's change is held by one thing, the
+posting rule: it goes where the person is behind your session,
+or where they keep the change's author on their list, and is
+refused otherwise in words that say what to do. Nothing else
+waits on the person. So a review they asked for is published as
+soon as you are confident in it; you never hold one for a word
+of theirs unless their own line to you asked to see it before
+it is posted (as "show me first" or "give me an overview before
+posting").
+
+Describe what you are about to post before calling it. A
+confirmation gate opens only where the person has set the
+review guards to ask (`/guards review block`); by default the
+call goes as you make it, and your words are what they read
+of it. Where a gate does open, it confirms a decision the
+person already understands rather than presenting them with
+one.
 
 Without a UI the gate approves, so a tool running inside a
 subagent has nobody to ask. Do not rely on the gate as the

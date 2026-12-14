@@ -87,20 +87,34 @@ const NEIGHBOURS: &str = "/proc/self/net/arp";
 
 /// The file in the service's state folder keeping the hardware address the
 /// switch first served its status from, so a restart or a boot elsewhere
-/// still knows it. It's read again each round, so removing it learns the
-/// switch anew without a restart.
+/// still knows it. It's read again each round, so removing it at home
+/// learns the switch anew without a restart; removed elsewhere, the
+/// password goes to whatever answers at the switch's address there.
 const KNOWN: &str = "hardware-address";
 
-/// The way out where the box at the address isn't the one kept, said after
-/// why the password wasn't sent or its status read, with where it's safe:
-/// the box there is most often another network's, not a new switch.
-const RELEARN: &str = "; a switch replaced at home is learned anew once its kept hardware \
-     address is removed there: removed elsewhere, its password goes to whatever answers at its \
-     address";
+/// What a way out of removing the kept file costs away from home, said
+/// after why the password wasn't sent or its status read and before the
+/// way out itself, so a terminal cutting the reason short cuts the way
+/// out before the warning.
+const AWAY: &str = "; removing the file that keeps its hardware address anywhere but at home \
+     sends its password to whatever answers there, so ";
 
-/// Why no box at the address is known to be the switch where one is kept
-/// and the table lists none: an address off this network, which a gateway
-/// may answer, is never listed, and at home the switch just answered.
+/// The way out where the box at the address isn't the one kept: the box
+/// there is most often another network's, not a new switch.
+const RELEARN: &str = "a switch replaced is learned anew by removing it at home";
+
+/// The way out where what's kept is lost.
+const LOST: &str = "remove it only at home, which learns the switch anew";
+
+/// What the journal says of the kept file, before naming it: removing
+/// it costs and does what `AWAY` and the way out say, warning first, so
+/// a line cut short drops the file's name before the warning.
+const REMOVING: &str = "removing the file that keeps it anywhere but at home sends its password \
+     to whatever answers there, and removing it at home learns the switch anew";
+
+/// Why no box at the address is known to be the switch: an address off
+/// this network, which a gateway may answer, is never listed, and at home
+/// the switch just answered.
 const UNLISTED: &str = "no hardware address is listed for its address";
 
 /// Whether the box at the switch's address is one a round may send the
@@ -109,11 +123,12 @@ const UNLISTED: &str = "no hardware address is listed for its address";
 /// serve a page; the sign-in, plain HTTP, would hand it the password, for
 /// anyone on that network to read. So a round signs in only where the
 /// neighbour table lists, for the address, the hardware address the switch
-/// first served its status from. Before it ever has, every box at the
-/// address is sent it each round until one serves a status, so the reader
+/// first served its status from. Before it ever has, every box the table
+/// lists at the address is sent it each round until one serves a status, so the reader
 /// must first run at home, as a machine is set up, and its kept file be
 /// removed only there; and where the kept address is lost, no box is. A
-/// status is read only from the box kept, as the table lists it now. The
+/// status is read only from the box kept, as the table lists it now, or
+/// before one is, from whatever box the table lists. The
 /// hardware address is no secret on the network the switch is on, so a
 /// box there claiming it is still sent the password, which goes in the
 /// clear for as long as the switch signs in by HTTP.
@@ -172,31 +187,32 @@ impl Here<'_> {
         let there = (self.there)(address);
         if let Kept::Lost(why) = self.known {
             return Some(format!(
-                "the hardware address kept for it {why}, so its password wasn't sent until that \
-                 file is removed"
+                "the hardware address kept for it {why}, so its password wasn't sent{AWAY}{LOST}"
             ));
         }
         let Some(there) = there else {
             return Some(format!("{UNLISTED}, so its password wasn't sent"));
         };
         self.other(&there)
-            .map(|other| format!("{other}, so its password wasn't sent{RELEARN}"))
+            .map(|other| format!("{other}, so its password wasn't sent{AWAY}{RELEARN}"))
     }
 
     /// Why what the box at `address` serves isn't the switch's, where it
-    /// isn't known to be: the table lists another than the one kept, or
-    /// none while one is kept, or what's kept is lost; with what to say
-    /// after. Only before the switch is learned is a status read from any
-    /// box, as it must be to learn it.
-    fn stranger(&self, address: &str) -> Option<(String, &'static str)> {
+    /// isn't known to be: the table lists none, or another than the one
+    /// kept, or what's kept is lost; with what to say after. Only before
+    /// the switch is learned is a status read from any box the table
+    /// lists, as it must be to learn it: one listed nowhere can't be.
+    fn stranger(&self, address: &str) -> Option<(String, String)> {
         match (self.known, (self.there)(address)) {
-            (Kept::Unlearned, _) => None,
             (Kept::Lost(why), _) => Some((
                 format!("the hardware address kept for it {why}"),
-                " until that file is removed",
+                format!("{AWAY}{LOST}"),
             )),
-            (Kept::Is(_), None) => Some((UNLISTED.to_owned(), "")),
-            (Kept::Is(_), Some(there)) => self.other(&there).map(|other| (other, RELEARN)),
+            (_, None) => Some((UNLISTED.to_owned(), String::new())),
+            (Kept::Unlearned, Some(_)) => None,
+            (Kept::Is(_), Some(there)) => self
+                .other(&there)
+                .map(|other| (other, format!("{AWAY}{RELEARN}"))),
         }
     }
 
@@ -241,7 +257,8 @@ fn neighbour(table: &str, address: &str) -> Option<String> {
 /// where none is kept. Only the first: serving a status takes no secret,
 /// so a box elsewhere may serve one, and keeping its address in the
 /// switch's place would send it the password the round after. A switch
-/// that truly changed is learned anew once the kept file is removed.
+/// that truly changed is learned anew once the kept file is removed at
+/// home: removed elsewhere, the box there is learned in its place.
 fn learned(said: &Report, known: Kept<&str>, there: Option<String>) -> Option<String> {
     there.filter(|_| known == Kept::Unlearned && said.status.is_some())
 }
@@ -278,18 +295,16 @@ impl Keeping {
         let file = self.file.as_ref().map(|file| file.file().display());
         match (&self.known, file) {
             (Kept::Unlearned, _) => Some(format!(
-                "no hardware address is kept for the switch yet: the first box at {address} to \
-                 serve its status is kept as it, and until one does every box there is sent its \
-                 password"
+                "no hardware address is kept for the switch yet: the first box the neighbour \
+                 table lists at {address} to serve its status is kept as it, and until one does \
+                 every box listed there is sent its password"
             )),
             (Kept::Is(known), Some(file)) => Some(format!(
-                "the switch is kept as the box answering from {known}, at {file}: removing that \
-                 file at home learns it anew, and removing it elsewhere sends its password to \
-                 whatever answers there"
+                "the switch is kept as the box answering from {known}; {REMOVING}: {file}"
             )),
             (Kept::Lost(why), Some(file)) => Some(format!(
-                "the switch's hardware address at {file} {why}: no box is sent its password until \
-                 that file is removed"
+                "the switch's kept hardware address {why}, so no box is sent its password; \
+                 {REMOVING}: {file}"
             )),
             (_, None) => None,
         }
@@ -357,6 +372,9 @@ pub fn run(address: &str) -> Result<(), String> {
     if let Some(said) = keeping.told(address) {
         eprintln!("{said}");
     }
+    if let Some(said) = unread(fs::read_to_string(NEIGHBOURS)) {
+        eprintln!("{said}");
+    }
     loop {
         if let Some(said) = keeping.reread(address) {
             eprintln!("{said}");
@@ -392,6 +410,20 @@ pub fn run(address: &str) -> Result<(), String> {
         }
         thread::sleep(EVERY);
     }
+}
+
+/// What the journal says of the neighbour `table` as it's read at the
+/// start, where it can't be: a table that can't be read lists nothing, so
+/// the report says only that none is listed, and the journal says why
+/// once, since the sandbox is the likelier cause than the network.
+fn unread(table: io::Result<String>) -> Option<String> {
+    table.err().map(|error| {
+        format!(
+            "the neighbour table can't be read ({}), so no box is sent the switch's password \
+             and no status is read as its, and the report says only that none is listed",
+            error.kind()
+        )
+    })
 }
 
 /// The journal's line for what a round read: its state, and why.

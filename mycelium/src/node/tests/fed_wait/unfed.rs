@@ -588,7 +588,7 @@ async fn starts_that_waited_together_leave_one_watch_of_the_worker_machine() {
 // again", which had never been stopped. It says what happened and what
 // becomes of the machine, no more.
 #[tokio::test]
-async fn a_start_of_a_machine_just_made_says_it_was_stopped_as_its_room_waited() {
+async fn a_start_of_a_machine_just_made_says_it_was_stopped_as_it_waited() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     osprey_links_lacking(&skiff, &["delta"]);

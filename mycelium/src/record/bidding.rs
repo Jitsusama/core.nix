@@ -41,19 +41,20 @@ pub struct Bidding {
     pub mode: Mode,
     /// What made it, in its writer's word, such as `press` for a press
     /// of theirs.
-    #[serde(deserialize_with = "word")]
+    #[serde(deserialize_with = "by")]
     pub by: String,
     /// The surface of theirs it was made at, as the node that took it
     /// proved. A bidding that names none is none: the person's own
     /// login proves nothing, since each of their sessions runs under it.
-    #[serde(deserialize_with = "word")]
+    #[serde(deserialize_with = "surface")]
     pub surface: String,
     /// When they bid it.
     pub at: Timestamp,
 }
 
-/// What a person bids of a post in their name on a change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// What a person bids of a post in their name on a change, in order
+/// of how much each holds back, the least first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     /// It goes.
@@ -73,12 +74,15 @@ impl Bidding {
     }
 
     /// Whether this one takes the place of `held`, a bidding by the same
-    /// key: only where it was bid later. One bid at the same instant or
-    /// earlier writes over nothing, so copies that reach a node in any
-    /// order leave it holding the same one.
+    /// key: where it was bid later, and of two bid at the same instant,
+    /// where it holds more back, a decline over a show over a post, or
+    /// with the same mode says the greater `by`, then `surface`, by
+    /// their bytes. One that is neither writes over nothing, so whatever
+    /// order biddings reach a node in, it ends holding the same one.
     #[must_use]
     pub fn replaces(&self, held: &Self) -> bool {
-        self.at > held.at
+        let order = |bid: &Self| (bid.at, bid.mode);
+        (order(self), &self.by, &self.surface) > (order(held), &held.by, &held.surface)
     }
 }
 
@@ -92,19 +96,21 @@ fn person<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
     within(String::deserialize(said)?, PERSON_MOST, "person")
 }
 
-/// A word of how a bidding was made, where it is 1 to [`WORD_MOST`]
-/// letters.
-fn word<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "word")
+/// How it was bid, where it is 1 to [`WORD_MOST`] letters.
+fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, WORD_MOST, "by")
 }
 
-/// `said`, where it is 1 to `most` letters; refused, as a bidding's
-/// `what`, where it is empty or longer.
+/// The surface it was bid at, where it is 1 to [`WORD_MOST`] letters.
+fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, WORD_MOST, "surface")
+}
+
+/// `said`, where it is 1 to `most` letters; refused, naming the field
+/// `what` and its bound, where it is empty or longer.
 fn within<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E> {
     if said.is_empty() || said.chars().count() > most {
-        return Err(E::custom(format_args!(
-            "a bidding's {what} is 1 to {most} letters"
-        )));
+        return Err(E::custom(format_args!("`{what}` is 1 to {most} letters")));
     }
     Ok(said)
 }

@@ -1,24 +1,117 @@
-//! Opening and closing a TV's app as net names, sends, waits on and says
-//! it, with no TV reached.
+//! Opening and closing a TV's app as net names, proves, sends and waits
+//! on it, with no TV reached.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 
-use serde_json::json;
-
-use super::super::super::tests::device;
 use super::super::tests::app;
 use super::*;
+use crate::sources::samsung::tests as tv;
 
 /// Time enough for any made-up TV's answers.
 const AMPLE: Duration = Duration::from_secs(60);
 
+/// Netflix's ids, as the TV lists them, the later year's first.
+const NETFLIX: &str = "3201907018807";
+const OLD_NETFLIX: &str = "11101200001";
+
+/// One of Disney+'s, as the TV lists it.
+const DISNEY: &str = "3201901017640";
+
 /// A TV with three of the apps net knows, none running.
 fn apps() -> Vec<App> {
     vec![
-        app("3201907018807", "Netflix", false, false),
+        app(NETFLIX, "Netflix", false, false),
         app("111299001912", "YouTube", false, false),
         app("3201512006785", "Prime Video", false, false),
     ]
+}
+
+/// A sweep that heard of `apps` alone.
+fn sweep_of(apps: Vec<App>) -> Sweep {
+    Sweep {
+        apps,
+        ..Sweep::default()
+    }
+}
+
+/// The page the contract's TV gives, on and itself.
+fn the_tv() -> Paged {
+    Paged::Page(tv::answer())
+}
+
+/// `act` on the app Joel calls `app`, of the TV the contract's page is
+/// from, at home.
+fn asking(act: Act, app: &str) -> Asking<'_> {
+    Asking {
+        act,
+        app,
+        mac: tv::MAC,
+        away: false,
+    }
+}
+
+/// What `acted` did with the TV's `pages`, said in turn and its own
+/// after them, its `sweep`, and the answers to the act and to the reads
+/// after it: how it ended, what it asked before acting, each act it sent
+/// and each app it read after.
+struct Acting {
+    ended: Result<(App, Ended), Unacted>,
+    asked: Vec<&'static str>,
+    sends: Vec<(String, Act)>,
+    settles: Vec<String>,
+}
+
+fn acting(
+    asking: &Asking,
+    pages: Vec<Paged>,
+    sweep: Sweep,
+    send: Result<(), Missed>,
+    stood: Stood,
+) -> Acting {
+    let asked = RefCell::new(Vec::new());
+    let pages = RefCell::new(VecDeque::from(pages));
+    let mut sends = Vec::new();
+    let mut settles = Vec::new();
+    let ended = acted(
+        asking,
+        || {
+            asked.borrow_mut().push("page");
+            pages.borrow_mut().pop_front().unwrap_or_else(the_tv)
+        },
+        || {
+            asked.borrow_mut().push("sweep");
+            sweep
+        },
+        |app, act| {
+            sends.push((app.id.clone(), act));
+            send
+        },
+        |id| {
+            settles.push(id.to_owned());
+            stood
+        },
+    );
+    Acting {
+        ended,
+        asked: asked.into_inner(),
+        sends,
+        settles,
+    }
+}
+
+/// What a TV of `apps` did with an open of `word`, the act taken and the
+/// app standing after: how it ended and the ids it was sent.
+fn opening(word: &str, apps: Vec<App>) -> (Result<(App, Ended), Unacted>, Vec<String>) {
+    let acted = acting(
+        &asking(Act::Open, word),
+        vec![],
+        sweep_of(apps),
+        Ok(()),
+        Stood::Yes,
+    );
+    let sent = acted.sends.into_iter().map(|(id, _)| id).collect();
+    (acted.ended, sent)
 }
 
 #[test]
@@ -38,24 +131,25 @@ fn an_act_is_named_by_its_word_in_any_case() {
 fn an_app_is_named_by_its_id_or_by_its_name_in_any_case() {
     let apps = apps();
     for (word, want) in [
-        ("netflix", Some("3201907018807")),
-        ("3201907018807", Some("3201907018807")),
-        ("YOUTUBE", Some("111299001912")),
-        ("prime  video", Some("3201512006785")),
-        (" Prime Video ", Some("3201512006785")),
-        ("Netfli", None),
-        ("", None),
+        ("netflix", vec![NETFLIX]),
+        (NETFLIX, vec![NETFLIX]),
+        ("YOUTUBE", vec!["111299001912"]),
+        ("prime  video", vec!["3201512006785"]),
+        (" Prime Video ", vec!["3201512006785"]),
+        ("Netfli", vec![]),
+        ("../../ws/api", vec![]),
+        ("", vec![]),
     ] {
-        assert_eq!(
-            named(&apps, word).map(|app| app.id.as_str()),
-            want,
-            "{word:?} names another app"
-        );
+        let named: Vec<&str> = named(&apps, word)
+            .into_iter()
+            .map(|app| app.id.as_str())
+            .collect();
+        assert_eq!(named, want, "{word:?} names other apps");
     }
 }
 
 #[test]
-fn an_app_opened_is_on_screen_and_one_closed_isnt_running() {
+fn an_app_opened_is_on_screen_and_one_closed_is_neither_running_nor_on_screen() {
     for (act, running, on_screen, done) in [
         (Act::Open, true, true, true),
         (Act::Open, true, false, false),
@@ -63,8 +157,9 @@ fn an_app_opened_is_on_screen_and_one_closed_isnt_running() {
         (Act::Close, false, false, true),
         (Act::Close, true, false, false),
         (Act::Close, true, true, false),
+        (Act::Close, false, true, false),
     ] {
-        let it = app("3201907018807", "Netflix", running, on_screen);
+        let it = app(NETFLIX, "Netflix", running, on_screen);
         assert_eq!(
             act.done(&it),
             done,
@@ -74,37 +169,439 @@ fn an_app_opened_is_on_screen_and_one_closed_isnt_running() {
 }
 
 #[test]
-fn only_a_status_the_tv_gives_or_none_says_it_didnt_take_an_act() {
-    assert_eq!(missed_by(Ok(())), Ok(()), "a 2xx isn't the TV taking it");
-    assert_eq!(
-        missed_by::<()>(Err(ureq::Error::StatusCode(404))),
-        Err(Missed::Gone),
-        "a 404 isn't the app gone"
+fn away_from_home_or_naming_no_app_an_act_asks_the_tv_nothing() {
+    let away = Asking {
+        away: true,
+        ..asking(Act::Open, "Netflix")
+    };
+    for (case, asking, want) in [
+        ("away", away, Unacted::Away),
+        ("no app named", asking(Act::Close, " "), Unacted::Unsaid),
+    ] {
+        let acted = acting(&asking, vec![], sweep_of(apps()), Ok(()), Stood::Yes);
+        assert_eq!(
+            (acted.ended, acted.asked, acted.sends),
+            (Err(want), vec![], vec![]),
+            "{case}: the TV was asked something, or it ended otherwise"
+        );
+    }
+}
+
+#[test]
+fn an_act_goes_on_only_where_the_tvs_own_page_gives_its_hardware_address_and_says_on() {
+    let page = |from: &str, to: &str| Paged::Page(tv::answer().replace(from, to));
+    let silent = |why: &str| Paged::Silent(why.to_owned());
+    for (case, pages, want, asked) in [
+        (
+            "a page unanswered twice",
+            vec![silent("timed out"), silent("timed out again")],
+            Unacted::Silent("timed out again".to_owned()),
+            vec!["page", "page"],
+        ),
+        (
+            "a page answered with a status",
+            vec![Paged::Otherwise("it answered 404".to_owned())],
+            Unacted::Stranger(Some("it answered 404".to_owned())),
+            vec!["page"],
+        ),
+        (
+            "another box's page",
+            vec![page(tv::MAC, "02:00:00:00:00:91")],
+            Unacted::Stranger(None),
+            vec!["page"],
+        ),
+        (
+            "a cabled TV's page",
+            vec![page("wifiMac", "wiredMac")],
+            Unacted::Stranger(None),
+            vec!["page"],
+        ),
+        (
+            "a page in standby",
+            vec![page(
+                "\"PowerState\": \"on\"",
+                "\"PowerState\": \"standby\"",
+            )],
+            Unacted::Standby,
+            vec!["page"],
+        ),
+        (
+            "a page saying no power",
+            vec![page("\"PowerState\": \"on\",", "")],
+            Unacted::Unpowered,
+            vec!["page"],
+        ),
+        (
+            "a page saying another power",
+            vec![page("\"PowerState\": \"on\"", "\"PowerState\": \"off\"")],
+            Unacted::Unpowered,
+            vec!["page"],
+        ),
+        (
+            "a page itself, then unanswered twice before the act",
+            vec![the_tv(), silent("timed out"), silent("timed out again")],
+            Unacted::Silent("timed out again".to_owned()),
+            vec!["page", "sweep", "page", "page"],
+        ),
+        (
+            "a page itself, then another box's before the act",
+            vec![the_tv(), page(tv::MAC, "02:00:00:00:00:91")],
+            Unacted::Stranger(None),
+            vec!["page", "sweep", "page"],
+        ),
+    ] {
+        let acted = acting(
+            &asking(Act::Open, "Netflix"),
+            pages,
+            sweep_of(apps()),
+            Ok(()),
+            Stood::Yes,
+        );
+        assert_eq!(
+            (acted.ended, acted.asked, acted.sends),
+            (Err(want), asked, vec![]),
+            "{case}: the TV was asked otherwise, sent the act, or it ended otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_page_unanswered_once_is_asked_again_and_the_act_goes_on() {
+    let acted = acting(
+        &asking(Act::Open, "Netflix"),
+        vec![Paged::Silent("timed out".to_owned())],
+        sweep_of(apps()),
+        Ok(()),
+        Stood::Yes,
     );
     assert_eq!(
-        missed_by::<()>(Err(ureq::Error::StatusCode(401))),
-        Err(Missed::Refused(401)),
-        "a 401 isn't a refusal"
+        (
+            acted.ended.map(|(_, ended)| ended),
+            acted.asked,
+            acted.sends.len()
+        ),
+        (Ok(Ended::Settled), vec!["page", "page", "sweep", "page"], 1),
+        "a page lost once stopped the act, or was asked otherwise"
     );
-    let unreached = missed_by::<()>(Err(ureq::Error::ConnectionFailed));
-    assert!(
-        matches!(unreached, Err(Missed::Unreachable(_))),
-        "a failed connection isn't the TV unreached: {unreached:?}"
-    );
+}
+
+#[test]
+fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_if_unheard() {
+    let unsure = || Sweep {
+        unsure: vec![(DISNEY.to_owned(), "timed out".to_owned())],
+        missing: 1,
+        ..sweep_of(apps())
+    };
+    for (case, word, sweep, want) in [
+        (
+            "an app it hasn't",
+            "Disney+",
+            sweep_of(apps()),
+            Unacted::Unnamed(0),
+        ),
+        (
+            "a path for a name",
+            "../../ws/api",
+            sweep_of(apps()),
+            Unacted::Unnamed(0),
+        ),
+        (
+            "an app unanswered",
+            "disney+",
+            unsure(),
+            Unacted::Unnamed(1),
+        ),
+        (
+            "an app's id unanswered",
+            DISNEY,
+            unsure(),
+            Unacted::Unnamed(1),
+        ),
+        (
+            "another app beside one unanswered",
+            "Hulu",
+            unsure(),
+            Unacted::Unnamed(0),
+        ),
+        (
+            "an id it said it hasn't beside one unanswered",
+            "3201601007625",
+            unsure(),
+            Unacted::Unnamed(0),
+        ),
+        (
+            "a name net doesn't list, as the TV's own may be, beside one unanswered",
+            "Tubi",
+            unsure(),
+            Unacted::Unnamed(1),
+        ),
+        (
+            "an app's id left unasked",
+            DISNEY,
+            Sweep {
+                unasked: vec![DISNEY.to_owned()],
+                ..sweep_of(apps())
+            },
+            Unacted::Unnamed(1),
+        ),
+        (
+            "a list unanswered",
+            "Netflix",
+            Sweep {
+                unasked: vec![NETFLIX.to_owned()],
+                ..Sweep::default()
+            },
+            Unacted::Silent("it didn't say its apps within 10 seconds".to_owned()),
+        ),
+    ] {
+        let acted = acting(&asking(Act::Open, word), vec![], sweep, Ok(()), Stood::Yes);
+        assert_eq!(
+            (acted.ended, acted.sends),
+            (Err(want), vec![]),
+            "{case}: an act was sent, or ended otherwise"
+        );
+    }
+}
+
+#[test]
+fn one_apps_ids_of_one_name_are_one_app_and_the_one_standing_is_taken() {
+    let netflix = |id: &str, running: bool, on_screen: bool| app(id, "Netflix", running, on_screen);
+    for (case, apps, sent, ended) in [
+        (
+            "neither running",
+            vec![
+                netflix(OLD_NETFLIX, false, false),
+                netflix(NETFLIX, false, false),
+            ],
+            vec![OLD_NETFLIX],
+            Ended::Settled,
+        ),
+        (
+            "the later one running",
+            vec![
+                netflix(OLD_NETFLIX, false, false),
+                netflix(NETFLIX, true, false),
+            ],
+            vec![NETFLIX],
+            Ended::Settled,
+        ),
+        (
+            "the later one on screen",
+            vec![
+                netflix(OLD_NETFLIX, true, false),
+                netflix(NETFLIX, true, true),
+            ],
+            vec![],
+            Ended::Already,
+        ),
+    ] {
+        let (acted, sends) = opening("netflix", apps);
+        assert_eq!(
+            (acted.map(|(_, ended)| ended), sends),
+            (Ok(ended), sent.into_iter().map(str::to_owned).collect()),
+            "{case}: Netflix's two ids weren't taken as one app, or the wrong one was sent"
+        );
+    }
+}
+
+#[test]
+fn an_app_found_idle_while_another_of_its_ids_went_unanswered_is_sent_nothing() {
+    let unsure = |running: bool| Sweep {
+        unsure: vec![(NETFLIX.to_owned(), "timed out".to_owned())],
+        missing: 1,
+        ..sweep_of(vec![app(OLD_NETFLIX, "Netflix", running, false)])
+    };
+    let untold = || Err(Unacted::Unsure("Netflix".to_owned(), 1));
+    for (case, act, running, want, sent) in [
+        ("a close of one idle", Act::Close, false, untold(), 0),
+        ("an open of one idle", Act::Open, false, untold(), 0),
+        (
+            "a close of one running",
+            Act::Close,
+            true,
+            Ok(Ended::Settled),
+            1,
+        ),
+    ] {
+        let acted = acting(
+            &asking(act, "netflix"),
+            vec![],
+            unsure(running),
+            Ok(()),
+            Stood::Yes,
+        );
+        assert_eq!(
+            (acted.ended.map(|(_, ended)| ended), acted.sends.len()),
+            (want, sent),
+            "{case}: an act was sent otherwise, or ended otherwise"
+        );
+    }
+}
+
+#[test]
+fn two_apps_of_one_name_are_sent_nothing_and_said_by_their_ids() {
+    for (case, other) in [
+        ("an app listed under another name", "111299001912"),
+        ("an id net doesn't list", "3201907018808"),
+    ] {
+        let apps = vec![
+            app(NETFLIX, "Netflix", false, false),
+            app(other, "Netflix", false, false),
+        ];
+        let (acted, sends) = opening("netflix", apps);
+        assert_eq!(
+            (acted, sends),
+            (
+                Err(Unacted::Several(vec![NETFLIX.to_owned(), other.to_owned()])),
+                vec![]
+            ),
+            "{case}: two apps of one name were taken as one"
+        );
+    }
+}
+
+#[test]
+fn an_app_already_as_asked_is_sent_nothing() {
+    for (act, running, on_screen) in [(Act::Open, true, true), (Act::Close, false, false)] {
+        let it = app(NETFLIX, "Netflix", running, on_screen);
+        let acted = acting(
+            &asking(act, "Netflix"),
+            vec![],
+            sweep_of(vec![it.clone()]),
+            Ok(()),
+            Stood::Yes,
+        );
+        assert_eq!(
+            (acted.ended, acted.asked, acted.sends, acted.settles),
+            (
+                Ok((it, Ended::Already)),
+                vec!["page", "sweep"],
+                vec![],
+                vec![]
+            ),
+            "{act:?} on an app already so was sent, or ended otherwise"
+        );
+    }
+}
+
+#[test]
+fn an_act_is_sent_once_by_the_listed_id_and_settled_on_by_how_the_tv_answers() {
+    let unsettled = |unanswered: Option<&str>, heard: bool| {
+        Ok(Ended::Unsettled {
+            unanswered: unanswered.map(str::to_owned),
+            heard,
+        })
+    };
+    let unanswered = || Err(Missed::Unanswered("timed out".to_owned()));
+    for (case, act, word, send, stood, want) in [
+        (
+            "an open taken and settled",
+            Act::Open,
+            "netflix",
+            Ok(()),
+            Stood::Yes,
+            Ok(Ended::Settled),
+        ),
+        (
+            "a close taken and settled",
+            Act::Close,
+            "disney+",
+            Ok(()),
+            Stood::Yes,
+            Ok(Ended::Settled),
+        ),
+        (
+            "an open taken, never on screen",
+            Act::Open,
+            "netflix",
+            Ok(()),
+            Stood::No,
+            unsettled(None, true),
+        ),
+        (
+            "an open taken, then unheard",
+            Act::Open,
+            "netflix",
+            Ok(()),
+            Stood::Unheard,
+            unsettled(None, false),
+        ),
+        (
+            "an open unanswered, then settled",
+            Act::Open,
+            "netflix",
+            unanswered(),
+            Stood::Yes,
+            Ok(Ended::Settled),
+        ),
+        (
+            "an open unanswered, then never on screen",
+            Act::Open,
+            "netflix",
+            unanswered(),
+            Stood::No,
+            unsettled(Some("timed out"), true),
+        ),
+        (
+            "an open unanswered, then unheard",
+            Act::Open,
+            "netflix",
+            unanswered(),
+            Stood::Unheard,
+            unsettled(Some("timed out"), false),
+        ),
+        (
+            "an open refused",
+            Act::Open,
+            "netflix",
+            Err(Missed::Refused(401)),
+            Stood::Yes,
+            Err(Unacted::Missed("Netflix".to_owned(), Missed::Refused(401))),
+        ),
+    ] {
+        let mut listed = apps();
+        listed.push(app(DISNEY, "Disney+", true, true));
+        let acted = acting(&asking(act, word), vec![], sweep_of(listed), send, stood);
+        let id = if act == Act::Open { NETFLIX } else { DISNEY };
+        let settles = if want.is_err() {
+            vec![]
+        } else {
+            vec![id.to_owned()]
+        };
+        assert_eq!(
+            (
+                acted.ended.map(|(_, ended)| ended),
+                acted.asked,
+                acted.sends,
+                acted.settles
+            ),
+            (
+                want,
+                vec!["page", "sweep", "page"],
+                vec![(id.to_owned(), act)],
+                settles
+            ),
+            "{case}: the act was sent otherwise, or ended otherwise"
+        );
+    }
 }
 
 #[test]
 fn an_app_is_asked_after_until_it_stands_as_asked() {
     let answers = RefCell::new(vec![
-        Ok(Some(app("3201907018807", "Netflix", true, true))),
-        Ok(Some(app("3201907018807", "Netflix", true, false))),
+        Ok(Some(app(NETFLIX, "Netflix", true, true))),
+        Ok(Some(app(NETFLIX, "Netflix", true, false))),
         Ok(None),
         Err("timed out".to_owned()),
     ]);
     let stood = settled(Act::Open, Instant::now() + AMPLE, Duration::ZERO, || {
         answers.borrow_mut().pop().unwrap_or(Ok(None))
     });
-    assert!(stood, "an app that came on screen wasn't said to");
+    assert_eq!(
+        stood,
+        Stood::Yes,
+        "an app that came on screen wasn't said to"
+    );
     assert!(
         answers.borrow().is_empty(),
         "the asks stopped before the app came on screen"
@@ -113,147 +610,44 @@ fn an_app_is_asked_after_until_it_stands_as_asked() {
 
 #[test]
 fn an_app_not_standing_as_asked_in_time_is_said_so_after_one_last_ask() {
-    let asks = RefCell::new(0);
-    let stood = settled(Act::Close, Instant::now(), Duration::ZERO, || {
-        *asks.borrow_mut() += 1;
-        Ok(Some(app("3201907018807", "Netflix", true, false)))
-    });
-    assert!(!stood, "an app still running was said closed");
-    assert_eq!(
-        *asks.borrow(),
-        1,
-        "an act past its time was asked after again"
-    );
-}
-
-#[test]
-fn each_end_of_an_act_is_said_in_its_own_words() {
-    for (act, ended, want) in [
-        (
-            Act::Open,
-            Ended::Already,
-            "Netflix is already on screen on Living.\n",
-        ),
-        (
-            Act::Close,
-            Ended::Already,
-            "Netflix isn't running on Living.\n",
-        ),
-        (Act::Open, Ended::Settled, "Opened Netflix on Living.\n"),
-        (Act::Close, Ended::Settled, "Closed Netflix on Living.\n"),
-        (
-            Act::Open,
-            Ended::Unsettled,
-            "Living took it, but Netflix isn't on screen after 10 s.\n",
-        ),
-        (
-            Act::Close,
-            Ended::Unsettled,
-            "Living took it, but Netflix is still running after 10 s.\n",
-        ),
+    for (answer, want) in [
+        (Ok(Some(app(NETFLIX, "Netflix", true, false))), Stood::No),
+        (Err("timed out".to_owned()), Stood::Unheard),
     ] {
+        let asks = RefCell::new(0);
+        let stood = settled(Act::Close, Instant::now(), Duration::ZERO, || {
+            *asks.borrow_mut() += 1;
+            answer.clone()
+        });
         assert_eq!(
-            line(act, ended, "Living", "Netflix"),
-            want,
-            "{act:?} ending {ended:?} is said otherwise"
+            (stood, *asks.borrow()),
+            (want, 1),
+            "an act past its time was said otherwise, or asked after again"
         );
     }
 }
 
 #[test]
-fn the_answer_says_which_app_whether_anything_was_sent_and_whether_it_stands() {
-    let tv = device("Living", &["television"], &["10.0.0.90"]);
-    let netflix = app("3201907018807", "Netflix", true, true);
-    for (act, ended, schema, already, stands) in [
-        (Act::Open, Ended::Already, "net.opened/1", true, true),
-        (Act::Open, Ended::Settled, "net.opened/1", false, true),
-        (Act::Close, Ended::Unsettled, "net.closed/1", false, false),
+fn any_ask_answered_while_an_app_settles_is_the_tv_heard_though_later_ones_fail() {
+    for (case, first) in [
+        ("its page", Ok(Some(app(NETFLIX, "Netflix", true, false)))),
+        ("no such app", Ok(None)),
     ] {
+        let asks = RefCell::new(0);
+        // A second leaves room for a second ask on a loaded builder.
+        let until = Instant::now() + Duration::from_secs(1);
+        let stood = settled(Act::Open, until, Duration::from_millis(5), || {
+            *asks.borrow_mut() += 1;
+            if *asks.borrow() == 1 {
+                first.clone()
+            } else {
+                Err("timed out".to_owned())
+            }
+        });
         assert_eq!(
-            answer(&tv, act, &netflix, ended),
-            json!({
-                "schema": schema,
-                "device": tv.id,
-                "app": "3201907018807",
-                "name": "Netflix",
-                "already": already,
-                "settled": stands,
-            }),
-            "{act:?} ending {ended:?} is answered otherwise"
+            (stood, *asks.borrow() > 1),
+            (Stood::No, true),
+            "a TV answering {case} first, then nothing, was said unheard, or asked once"
         );
     }
-}
-
-#[test]
-fn each_way_an_act_misses_is_said_with_its_exit_and_way_on() {
-    let tv = device("Living", &["television"], &["10.0.0.90"]);
-    let netflix = app("3201907018807", "Netflix", false, false);
-    let apps = "net devices mac:02:00:00:00:00:90 apps";
-    let wake = "net devices mac:02:00:00:00:00:90 wake";
-    for (missed, exit, why, then) in [
-        (
-            Missed::Gone,
-            Exit::NotFound,
-            json!("it said so when asked to open it"),
-            json!(apps),
-        ),
-        (
-            Missed::Refused(401),
-            Exit::Refused,
-            json!("it answered 401"),
-            json!(null),
-        ),
-        (
-            Missed::Unreachable("timed out".to_owned()),
-            Exit::Unavailable,
-            json!("it's asleep or off (timed out)"),
-            json!(wake),
-        ),
-    ] {
-        let said = format!("{missed:?}");
-        let failure = missed_as(&tv, Act::Open, &netflix, missed).json(false);
-        assert_eq!(
-            (&failure["exit"], &failure["why"], &failure["try"]),
-            (&json!(exit.code()), &why, &then),
-            "{said} is said otherwise: {failure}"
-        );
-    }
-}
-
-#[test]
-fn an_app_the_tv_doesnt_say_it_has_is_not_found_saying_how_many_went_unanswered() {
-    let tv = device("Living", &["television"], &["10.0.0.90"]);
-    let looked = "net looks among the apps the TV says it has, by name or id";
-    for (unsaid, why) in [
-        (0, looked.to_owned()),
-        (
-            3,
-            format!("{looked}, and 3 of those net knows went unanswered"),
-        ),
-    ] {
-        let failure = unnamed(&tv, "Disney", unsaid).json(false);
-        assert_eq!(
-            (&failure["exit"], &failure["what"], &failure["why"]),
-            (
-                &json!(Exit::NotFound.code()),
-                &json!("Living has no app net calls Disney"),
-                &json!(why)
-            ),
-            "an app unfound with {unsaid} unsaid is said otherwise: {failure}"
-        );
-    }
-}
-
-#[test]
-fn an_act_net_doesnt_know_is_refused_before_the_tv_is_asked() {
-    let tv = device("Living", &["television"], &["10.0.0.90"]);
-    let failure = unknown(&tv, "install").json(false);
-    assert_eq!(
-        (&failure["exit"], &failure["try"]),
-        (
-            &json!(Exit::Usage.code()),
-            &json!("net devices mac:02:00:00:00:00:90 apps")
-        ),
-        "an unknown act is refused otherwise: {failure}"
-    );
 }

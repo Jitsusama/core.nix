@@ -293,7 +293,33 @@ fn a_doubling_look_that_finds_an_app_holds_what_it_didnt_hear_in_the_tvs_order()
         "a doubling look that found apps dropped a failed ask, held them out of the TV's \
          order, started the hour though one went unheard, or didn't ask it again"
     );
-    assert!(next.owned, "a TV owning to apps stopped owning to them");
+    assert!(
+        found.owned && next.owned,
+        "a TV owning to apps wasn't taken to, so its next look swept every app"
+    );
+}
+
+#[test]
+fn a_doubling_look_that_finds_no_app_still_holds_a_failed_ask() {
+    // Held `h` and `a` are said not to be there and `b` fails: `b` is
+    // held to ask again, though the TV didn't hold it before.
+    let ids = ["a", "b", "h"];
+    let ask = |id: &'static str| -> Result<Option<App>, String> {
+        match id {
+            "b" => Err("timed out".to_owned()),
+            _ => Ok(None),
+        }
+    };
+    let last = Screen {
+        installed: Some(vec!["h".to_owned()]),
+        ..Screen::default()
+    };
+    let found = looked(&ids, &last, AMPLE, ask).expect("the TV answered");
+    assert_eq!(
+        (found.installed, found.since_swept),
+        (Some(vec!["b".to_owned()]), 1),
+        "a doubling look finding no app dropped its failed ask, or started the hour"
+    );
 }
 
 /// The looks, of `looks` from `last`, at which a TV saying it hasn't

@@ -469,6 +469,7 @@ async fn a_line_of_another_way_that_reads_as_the_path_a_way_ran_holds_up_no_move
 
 #[tokio::test]
 async fn a_last_line_not_yet_whole_that_names_the_path_a_way_runs_holds_the_way_to_it() {
+    tokio::time::pause();
     let dir = tempfile::tempdir().expect("a temporary folder");
     written(dir.path(), "/opt/first/moorage-link:tern\n");
     let mut found = followed(dir.path(), Vec::new());
@@ -482,6 +483,9 @@ async fn a_last_line_not_yet_whole_that_names_the_path_a_way_runs_holds_the_way_
         "/opt/second/moorage-link:tern\nmoorage-link:skiff\n/opt/first/moorage-link:tern",
     );
     let before_it_is_taken = next_described(&mut found).await;
+    // The clock is paused, so the follower's next tick comes only
+    // once this case waits: it takes no read between that dial
+    // and this line.
     let between = tern.dial.describe();
     written(
         dir.path(),
@@ -572,6 +576,7 @@ async fn a_line_passed_over_before_a_move_is_said_passed_over_anew_after_it() {
 
 #[tokio::test]
 async fn a_last_line_not_yet_whole_moves_no_way_to_its_path_until_it_is_taken() {
+    tokio::time::pause();
     let dir = tempfile::tempdir().expect("a temporary folder");
     written(dir.path(), "/opt/first/moorage-link:tern\n");
     let mut found = followed(dir.path(), Vec::new());
@@ -586,6 +591,9 @@ async fn a_last_line_not_yet_whole_moves_no_way_to_its_path_until_it_is_taken() 
         "moorage-link:skiff\n/opt/second/moorage-link:tern",
     );
     let before_it_is_taken = next_described(&mut found).await;
+    // The clock is paused, so the follower's next tick comes only
+    // once this case waits: it takes no read between that dial
+    // and this line.
     let between = tern.dial.describe();
     written(
         dir.path(),

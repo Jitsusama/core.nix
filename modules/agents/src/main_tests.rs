@@ -4,6 +4,9 @@ use std::sync::Mutex;
 use std::thread;
 
 use agents::floor::{Lift, Whose};
+use agents::places;
+use agents::said::Said;
+use agents::sprout;
 
 use super::*;
 
@@ -89,6 +92,11 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
         "nothing heard as the shut launcher's watch began, then the opening, his, once"
     );
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Presses answered nothing, for a case that makes none.
+fn no_presses() -> Presses {
+    Presses::by_the_shell(Arc::new(|_, _| None))
 }
 
 /// How many times `said` holds his ask, where it holds nothing else.
@@ -192,7 +200,7 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     let heard_as: Vec<(Option<usize>, Option<usize>)> = asks
         .iter()
         .map(|(own, ask)| {
-            let _ = own(ask);
+            let _ = own(ask, None);
             let said: Vec<Heard> = heard.lock().expect("what's heard").try_iter().collect();
             (seen.try_recv().unwrap_or(Some(0)), his_asks(&said))
         })
@@ -251,6 +259,7 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
         keeping,
         told,
         (stood, Said::default()),
+        no_presses(),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -327,7 +336,14 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let words = Words::from_vocabulary(include_str!("../tests/words.json"))
         .expect("the launcher's words read");
-    sprouts_for_the_shell(&shared, Some(at_node), keeping, told, (stood, words.starts));
+    sprouts_for_the_shell(
+        &shared,
+        Some(at_node),
+        keeping,
+        told,
+        (stood, words.starts),
+        no_presses(),
+    );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
     serve::accept(shared, listener);
@@ -378,6 +394,7 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
         keeping,
         told,
         (stood, Said::default()),
+        no_presses(),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -467,8 +484,10 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
         (Landings::default(), wanted),
         std::env::temp_dir().join("agents-not-now-feedback"),
     );
-    let answer = own(&json!({"ask": "not-now", "address": "SKIFF1",
-        "known": "SKIFF1 question-1"}));
+    let answer = own(
+        &json!({"ask": "not-now", "address": "SKIFF1", "known": "SKIFF1 question-1"}),
+        None,
+    );
     let said: Vec<(String, String)> = heard
         .try_iter()
         .filter_map(|one| match one {

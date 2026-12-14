@@ -77,7 +77,7 @@ def test_without_a_credential_it_reads_signed_out(
 def test_with_the_credential_it_signs_in_once_and_reads_every_port(
     reader: BaseMachine, machines: dict[str, BaseMachine], values: dict[str, Any]
 ) -> None:
-    """Once the credential is written, a start signs in once and reads the switch's ports."""
+    """With the credential, a start signs in once and reads the ports, even from no neighbour."""
     reader.succeed(
         "install -d -m 0700 /etc/credstore.encrypted",
         f"printf %s {shlex.quote(values['password'])}"
@@ -86,11 +86,17 @@ def test_with_the_credential_it_signs_in_once_and_reads_every_port(
         "systemctl restart net-switch.service",
     )
     read = report(reader, "answering")
-    ports = read["status"]["ports"]
-    assert [port["port"] for port in ports] == list(range(1, 9)), read
+    assert [port["port"] for port in read["status"]["ports"]] == list(range(1, 9)), read
     assert sign_ins(machines, values) == 1
     kept = reader.succeed(f"cat {KEPT}").strip()
     assert kept == hardware_address(machines["switch"]), kept
+    # Started again with its address kept and no neighbour heard, as after a boot at home, its
+    # first round reads the session's status from the box the table lists once its pages are
+    # read: the first report written, renamed into place whole, says so, not a later round's.
+    reader.succeed("ip neigh flush dev eth1", f"rm -f {REPORT}", "systemctl restart net-switch")
+    reader.wait_for_file(REPORT, timeout=READING)
+    assert '"answering"' in reader.succeed(f"cat {REPORT}"), "its first round read nothing"
+    assert sign_ins(machines, values) == 1
 
 
 def test_joels_account_reads_the_report_but_not_the_password(reader: BaseMachine) -> None:
@@ -133,8 +139,9 @@ def test_another_box_at_the_switchs_address_is_never_sent_the_password(
     read = report(reader, "unreachable")
     assert read["reason"] == (
         f"its address answers from {ANOTHER}, not the switch's {kept}, so its password wasn't"
-        " sent; a switch replaced at home is learned anew once its kept hardware address is"
-        " removed there: removed elsewhere, its password goes to whatever answers at its address"
+        " sent; removing the file that keeps its hardware address anywhere but at home sends its"
+        " password to whatever answers there, so a switch replaced is learned anew by removing it"
+        " at home"
     ), read
     assert sign_ins(machines, values) == 0
 

@@ -611,11 +611,20 @@ or launchd, and [`home.nix`][2] the account's.
   from nearly full taking the disk up at its next pass, since no
   hold keeps a reach off there; by the disk as measured, and not
   the band a forecast aimed the pass in. That is the worse of the
-  step's measure, which the status holds and a hold is judged by,
-  and the worst the pass's own measures found, which the status
-  keeps with its last pass (`measured`) and the journal with the
-  pass's row, since the step's is from before the pass and a disk
-  can fill under one. A pass counts among its measures the one it
+  band the status holds the disk in and the worst the pass's own
+  measures found, which the status keeps with its last pass
+  (`measured`) and the journal with the pass's row. A step measures
+  its disk before any pass of it, and every pass of the step is
+  judged, rested and gives way by that one measure, as a hold is.
+  Once a pass ends the status says its disk as the last measure the
+  pass made found it, since a disk can fill or be cleared under
+  one: said as the step found it, a disk had the room it had before
+  its pass cleared it, and a writer was frozen at the step whose
+  pass had brought its disk out of critically full, which that
+  measure now spares it. The next step's measure moves from the
+  band the pass left, and a step that can't measure the disk keeps
+  what the pass left until one can, so the writer stays spared. A
+  pass counts among its measures the one it
   begins by and the one after its last batch, so a pass that takes
   nothing still says what it found; a pass that is stopped, as one
   that gives way is, makes no measure after its last batch, since a

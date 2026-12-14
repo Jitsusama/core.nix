@@ -158,6 +158,8 @@ mod snapshots;
 mod socket;
 mod state;
 #[cfg(target_os = "linux")]
+mod status_after_pass;
+#[cfg(target_os = "linux")]
 mod steps;
 mod store_counted;
 #[cfg(target_os = "linux")]

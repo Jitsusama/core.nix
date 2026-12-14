@@ -318,7 +318,10 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
 // reads each piece that end hands it and starts no command. Its
 // asker gives a second piece only once the first was handed on, so
 // a count made once for a run and not for each piece would say
-// four: the record its asker's hang-up ends counts eight.
+// four: the record its asker's hang-up ends counts eight. The case
+// that feeds a run across the link whole fails by such a count as
+// well, among all it holds; this one holds the count alone, so its
+// name says what broke.
 #[tokio::test]
 async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_link() {
     use tokio::io::AsyncWriteExt as _;
@@ -328,11 +331,15 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
     let ask = json!({"Run": fed_run_of("kestrel", "cat", 10)});
     let (handed, hands) = std::sync::mpsc::channel::<()>();
     let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
-        for piece in [b"four", b"more"] {
+        for (which, piece) in [("first", b"four"), ("second", b"more")] {
             asker.feeds(piece);
             // Only once kestrel's node was handed the piece, so it had
             // gone on from skiff's node to the link.
-            (hands.recv_timeout(PATIENCE)).expect("kestrel's node is handed the piece");
+            let handed = hands.recv_timeout(PATIENCE);
+            assert!(
+                handed.is_ok(),
+                "wanted kestrel's node handed the {which} piece: {handed:?}"
+            );
         }
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
@@ -345,17 +352,16 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
             answered.is_ok(),
             "wanted the run answered as running: {answered:?}"
         );
-        for given in [b"four", b"more"] {
+        for (which, given) in [("first", b"four"), ("second", b"more")] {
             let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
-            let line = line
-                .expect("kestrel's end hands a piece on in time")
-                .expect("a line is read")
-                .unwrap_or_default();
+            let Ok(Ok(Some(line))) = line else {
+                panic!("wanted kestrel's end to hand the {which} piece on in time: {line:?}")
+            };
             let piece: Value = serde_json::from_str(&line).expect("a piece in JSON");
             assert_eq!(
                 piece,
                 json!({"Piece": STANDARD.encode(given)}),
-                "wanted each piece its asker gave handed to kestrel's node, in its turn"
+                "wanted the {which} piece its asker gave handed to kestrel's node, in its turn"
             );
             handed.send(()).expect("the asker waits on this");
         }
