@@ -96,6 +96,20 @@ impl Watched {
         }
     }
 
+    /// What its going says of a measure of it that failed, where
+    /// nothing has said that over: the last said of it was that it is
+    /// held, and its row is gone. Unmeasured still only where the last
+    /// measure failed: one that read since left its room new, though
+    /// not yet for the minute that ends the telling.
+    pub(super) fn went_unmeasured(&mut self) -> Option<String> {
+        let over = self.unmeasured.outage.ends()?;
+        let how = match self.unmeasured.said {
+            Some(_) => "unmeasured still",
+            None => "measuring it",
+        };
+        Some(format!("{how}, {}", lasted(&over, "step")))
+    }
+
     /// The room and the band the status says it has, and that no step
     /// can measure it where the last couldn't: they are then as last
     /// measured. None where nothing ever measured it, which leaves no
