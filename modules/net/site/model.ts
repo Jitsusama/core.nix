@@ -56,6 +56,39 @@ interface Modem {
   readonly upstream: readonly Channel[];
 }
 
+/** One of a thermostat's room sensors, and whether it feels someone there. */
+interface Sensor {
+  readonly name: string;
+  readonly temperatureC: number | undefined;
+  readonly occupied: boolean | undefined;
+}
+
+/**
+ * A thermostat as net last asked it itself (modules/net's src/model/thermostat.rs),
+ * its temperatures in degrees Celsius. One that didn't answer the last ask
+ * keeps what it said before, read at `readAt`.
+ */
+interface Thermostat {
+  readonly answering: boolean;
+  readonly readAt: number | undefined;
+  readonly temperatureC: number | undefined;
+  readonly humidity: number | undefined;
+  /** What it's doing now, in net's words: heating, cooling or idle. */
+  readonly running: string | undefined;
+  /** What it's set to: heat, cool, auto or off. */
+  readonly mode: string | undefined;
+  readonly targetC: number | undefined;
+  readonly heatBelowC: number | undefined;
+  readonly coolAboveC: number | undefined;
+  readonly sensors: readonly Sensor[];
+}
+
+/** A TV as net last asked it itself: on, standby, or no word. */
+interface Television {
+  readonly power: string | undefined;
+  readonly answering: boolean;
+}
+
 /** One device on the network, by net's id for it. */
 interface Device {
   readonly id: string;
@@ -73,6 +106,8 @@ interface Device {
   readonly radios: readonly Radio[];
   readonly speed: Speed | undefined;
   readonly modem: Modem | undefined;
+  readonly thermostat: Thermostat | undefined;
+  readonly television: Television | undefined;
 }
 
 /** One end of a link: its device, and the radio or port it uses there. */
@@ -197,6 +232,41 @@ function modemOf(value: Fields | undefined): Modem | undefined {
       };
 }
 
+function sensorOf(value: Fields): Sensor | undefined {
+  const name = text(value, "name");
+  const occupied = value["occupied"];
+  return name === undefined
+    ? undefined
+    : {
+        name,
+        temperatureC: number(value, "temperature_c"),
+        occupied: typeof occupied === "boolean" ? occupied : undefined,
+      };
+}
+
+function thermostatOf(value: Fields | undefined): Thermostat | undefined {
+  return value === undefined
+    ? undefined
+    : {
+        answering: value["answering"] === true,
+        readAt: number(value, "read_at"),
+        temperatureC: number(value, "temperature_c"),
+        humidity: number(value, "humidity"),
+        running: text(value, "running"),
+        mode: text(value, "mode"),
+        targetC: number(value, "target_c"),
+        heatBelowC: number(value, "heat_below_c"),
+        coolAboveC: number(value, "cool_above_c"),
+        sensors: read(objects(value, "sensors"), sensorOf),
+      };
+}
+
+function televisionOf(value: Fields | undefined): Television | undefined {
+  return value === undefined
+    ? undefined
+    : { power: text(value, "power"), answering: value["answering"] === true };
+}
+
 const MILLISECONDS = 1000;
 
 /** The moment `field` of `value` names, as eero writes one, in seconds since the epoch. */
@@ -234,6 +304,8 @@ function deviceOf(record: Record): Device | undefined {
     radios: read(objects(record, "radios"), radioOf),
     speed: speedOf(object(record, "speed")),
     modem: modemOf(object(record, "modem")),
+    thermostat: thermostatOf(object(record, "thermostat")),
+    television: televisionOf(object(record, "television")),
   };
 }
 
@@ -337,5 +409,17 @@ function networkOf(watched: Watched, told: ReadonlySet<string>): Network | undef
   };
 }
 
-export type { Channel, Concern, Device, End, Link, Network, Source, Watched };
+export type {
+  Channel,
+  Concern,
+  Device,
+  End,
+  Link,
+  Network,
+  Sensor,
+  Source,
+  Television,
+  Thermostat,
+  Watched,
+};
 export { KINDS, networkOf };

@@ -135,7 +135,7 @@ QtObject {
             expect(`${name}, its head over the edge, it looks about for 400 ms`,
                 [looking.length > 0 && looking[looking.length - 1].t - looking[0].t >= 390,
                     [...new Set(looking.map(one => one.pose))]],
-                [true, ["nothingHere", "earFlick"]]);
+                [true, ["sitting", "earFlick"]]);
             expect(`${name}, its head comes over the edge with its paws moving`,
                 peeking.filter(one => one.beat === "peeks" && !walks.includes(one.pose))
                     .map(one => [Math.round(one.t), one.pose]), []);
@@ -381,7 +381,7 @@ QtObject {
             expect(`${side}, its head over the edge, it looks about for 400 ms`,
                 [looking.length > 0 && looking[looking.length - 1].t - looking[0].t >= 390,
                     [...new Set(looking.map(one => one.pose))]],
-                [true, ["nothingHere", "earFlick"]]);
+                [true, ["sitting", "earFlick"]]);
             expect(`${side}, its head comes over the edge with its paws moving`,
                 peeking.filter(one => one.beat === "peeks" && !walks.includes(one.pose))
                     .map(one => [Math.round(one.t), one.pose]), []);

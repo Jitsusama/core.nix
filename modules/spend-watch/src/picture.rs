@@ -66,6 +66,8 @@ pub struct CapView {
     pub ends_at: Option<f64>,
     /// When a period's cap next resets.
     pub resets: Option<f64>,
+    /// When a share runs out before it resets, at the rate it climbed.
+    pub runs_out: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -846,7 +848,7 @@ fn cap_views(
         let owner = caps::owner(&cap, &budgets.default);
         let hours = budget_hours.get(&budget).unwrap_or(&none);
         let view = match cap.unit {
-            caps::Unit::Share => share_view(cap, now),
+            caps::Unit::Share => crate::share_out::view(history, cap, now)?,
             caps::Unit::Dollars => {
                 let earlier = caps::earlier(history, &cap, EARLIER_PERIODS)?;
                 let now_hour = crate::time::hour_of(now);
@@ -862,28 +864,6 @@ fn cap_views(
         });
     }
     Ok(out)
-}
-
-/// A share of a plan's window as its feed read it, or none used
-/// once it has reset since. A share is never turned into dollars, so it
-/// has no forecast of its own.
-fn share_view(cap: Cap, now: f64) -> CapView {
-    let resets = next_reset(&cap, now);
-    let window = f64::from(cap.window_hours) * HOUR;
-    let used = match resets {
-        Some(next) if cap.at < next - window => Some(0.0),
-        _ => cap.used,
-    };
-    CapView {
-        budget: String::new(),
-        owner: String::new(),
-        spent: 0.0,
-        used,
-        clock: None,
-        ends_at: None,
-        resets,
-        cap,
-    }
 }
 
 /// A cap's spend now, at its `share` of what its budget bills. Read in a
@@ -987,6 +967,7 @@ fn dollars_view(
         clock,
         ends_at,
         resets,
+        runs_out: None,
         cap,
     }
 }

@@ -287,8 +287,20 @@ apart() {
   [[ ${more} != @ ]] || more=
   [[ ${past} != @ ]] || past=
 }
+# A value said here holds its one line: one with a newline in it
+# would lay a line after it that reads as this run's own, and a
+# byte that is no plain letter, digit, mark or space can show as a
+# line's end or turn what follows it, so a value that holds one is
+# said as bash writes one. It is read byte by byte, whatever tongue
+# the shell that asked this speaks, so a log reads the same from each.
+one_line() {
+  local LC_ALL=C
+  said=${1:0:200}
+  [[ ${said} != *[![:print:]]* ]] || printf -v said '%q' "${said}"
+}
 apart "${from}"
-named=${bare:0:200}
+one_line "${bare}"
+named=${said}
 key_named=${key}
 plain_named=${plain}
 more_named=${more}
@@ -357,7 +369,8 @@ if [[ -z ${reads} ]]; then
   reads="an address git couldn't say"
 else
   apart "${reads}"
-  reads=${bare:0:200}
+  one_line "${bare}"
+  reads=${said}
   key_read=${key}
   plain_read=${plain}
   more_read=${more}
@@ -368,13 +381,6 @@ fi
 sieved
 echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
   "and this account's settings" >> "${L}"
-# A value said here holds its one line: one with a newline in it, or
-# another character that writes no letter, would lay a line after it
-# that reads as this run's own, so it is said as bash writes one.
-one_line() {
-  said=${1:0:200}
-  [[ ${said} != *[[:cntrl:]]* ]] || printf -v said '%q' "${said}"
-}
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   one_line "${RED_FIRST_CARGO}"
   echo "RED_FIRST_CARGO names ${said}: red-first runs that as cargo" >> "${L}"

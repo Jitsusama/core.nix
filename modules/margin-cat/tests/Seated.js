@@ -2,8 +2,9 @@
 // files' cats can't drift apart: the-margin-cat-sits-above-its-column copies it beside them.
 .pragma library
 
-// A cat 8 cells of 1 across, sitting at 100, 20 on a window across the whole of a screen 1,000 by
-// 600 with no marks lit, thinking 200 ms, with `more` over any of that.
+// A small cat, 8 cells of 1 across where the theme's is 12, sitting at 100, 20 on a window
+// across the whole of a screen 1,000 by 600 with no marks lit, thinking 200 ms, with `more` over
+// any of that.
 function sat(more) {
     return Object.assign({
         seat: { x: 100, y: 20 }, column: { left: 0, top: 30, width: 1000 }, across: 1000,

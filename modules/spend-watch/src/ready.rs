@@ -342,6 +342,12 @@ fn ready(
     if !standing.is_empty() {
         held["report"] = json!(standing);
     }
+    // What a cut's row is a row of, so the launcher opens the thing itself.
+    for word in ["session", "machine", "repository"] {
+        if line[word].as_str().is_some_and(|name| !name.is_empty()) {
+            held[word] = line[word].clone();
+        }
+    }
     let mut row = json!({
         "key": key_of(place, id), "thing": format!("spend:{of}"), "place": place,
         "kind": of.split_once(':').map_or(of, |(kind, _)| kind),
@@ -447,7 +453,7 @@ fn drawer(drawn: &Value, name: &str, words: &Words) -> Value {
 mod tests {
     use super::*;
 
-    fn words() -> Words {
+    pub(super) fn words() -> Words {
         Words::from_vocabulary(
             r#"{"things": [
                 {"id": "spend:copy", "name": "Copy What It Found"},
@@ -470,7 +476,7 @@ mod tests {
         })
     }
 
-    fn keys(rows: &[Value]) -> Vec<&str> {
+    pub(super) fn keys(rows: &[Value]) -> Vec<&str> {
         rows.iter().map(|row| text(row, "key")).collect()
     }
 
@@ -605,25 +611,6 @@ mod tests {
                 {"name": "spend:unnamed", "said": "said", "words": true},
             ]})
         );
-    }
-
-    // A line listed in two places of one list keeps both rows, the one
-    // behind another keyed by its path.
-    #[test]
-    fn a_line_standing_twice_keeps_both_rows() {
-        let cap = json!({"key": "cap:day", "name": "Day", "side": "", "copy": "", "role": ""});
-        let today = json!({"key": "today", "name": "Today", "side": "", "copy": "",
-            "role": "", "rows": [cap.clone()]});
-        let made = rows(PLACE, &[&cap, &today], &Value::Null, &words());
-        assert_eq!(
-            keys(&made),
-            [
-                "row:spend:cap:day",
-                "row:spend:today",
-                "row:spend:today/cap:day"
-            ]
-        );
-        assert_eq!(made[2]["thing"], "spend:cap:day");
     }
 
     // The collection is served as each place's rows, wrapped as every
@@ -797,3 +784,7 @@ mod tests {
         assert_eq!(told[SUMMARY]["summary"]["headline"], "Today: about $4");
     }
 }
+
+#[cfg(test)]
+#[path = "ready_rows_tests.rs"]
+mod rows_tests;

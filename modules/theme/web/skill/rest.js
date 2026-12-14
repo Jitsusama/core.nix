@@ -13,6 +13,8 @@
 //   caption standing free on the page, outside a row, a drawer, the head
 //   and the page's close, that holds no figure and links to nothing, is a
 //   legend or help, whatever it says. What a mark means shows on approach.
+//   A paragraph that only wraps such a thing, as a foot round its status,
+//   says nothing of its own and is none.
 // - A window says each thing once: the same words, three or more, aren't
 //   drawn twice within one window's height, but in two of a kind (two rows
 //   of a list, two machines' parts), which say alike things of different
@@ -185,9 +187,29 @@
   const APART =
     `${ROW}, dd, dt, td, th, a, button, label, summary, aside, dialog, details, footer, ` +
     'header, nav, form, search, blockquote, svg, .empty, [role="status"], [aria-live]';
+  // Whether every word `said` draws stands in something it holds that is
+  // off the working surface, so it only wraps what is: a foot whose one
+  // status says why its daemon isn't answering explains nothing itself.
+  // Asked only of what stands in nothing such, so what is found above a
+  // word is inside `said`.
+  const wraps = (said) => {
+    let any = false;
+    const walker = page.createTreeWalker(said, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const holder = node.parentElement;
+      if (wordsOf(node.textContent).length === 0 || !drawn(holder)) {
+        continue;
+      }
+      if (holder.closest(APART) === null) {
+        return false;
+      }
+      any = true;
+    }
+    return any;
+  };
   let named = 0;
   for (const said of page.body.querySelectorAll("p, figcaption")) {
-    if (!drawn(said) || said.closest(APART) !== null) {
+    if (!drawn(said) || said.closest(APART) !== null || wraps(said)) {
       continue;
     }
     const text = said.textContent;

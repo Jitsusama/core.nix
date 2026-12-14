@@ -1,16 +1,19 @@
-//! A TV's own acts: pressing one of its remote's keys, and waking it from
-//! standby. Each is asked of a device the record holds as a television,
+//! A TV's own acts: pressing one of its remote's keys, listing its apps,
+//! and waking it from standby. Each is asked of a device the record holds as a television,
 //! at the address eero gives it, so net reaches only a TV its own answer
 //! named one (sources/samsung.rs), or one that has allowed this machine.
 //!
 //! - `remote`: its keys, over the TV's own channel, after one Allow.
+//! - `apps`: which apps it has, which are running and which is on screen,
+//!   each asked after on its open page.
 //! - `kept`: what the TV allowed, sealed for this account.
 //! - `wake`: Wake-on-LAN to its hardware address.
 //!
 //! Only the keys below are sent; any other word is refused before the TV
-//! is reached, so nothing else of the TV's (its apps, its settings, its
-//! text input) goes through this door.
+//! is reached, so nothing else of the TV's (its settings, its text input)
+//! goes through this door, and its apps are only read.
 
+pub mod apps;
 pub mod kept;
 pub mod remote;
 pub mod wake;

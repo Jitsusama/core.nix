@@ -9,7 +9,10 @@
 //! presses Stop over it once resumed. A stop standing goes to each
 //! machine mycelium lists a session on, and to the
 //! machines the plan names, so a machine that starts a session while it
-//! stands is given it too. Whatever follows (a resume, a narrowing, a
+//! stands is given it too, each in the realm it was found in: a name
+//! two realms list is given the stop in each, and what it holds is
+//! noted for each apart (`note.rs`).
+//! Whatever follows (a resume, a narrowing, a
 //! widening) goes to each machine that may hold the stop, one whose give
 //! failed included, since a run can fail after its script wrote the stop
 //! there; one that never held it is given nothing. A stop no longer kept
@@ -65,7 +68,11 @@
 //! failures, a minute apart, don't grow the wait for a resume. Nothing is
 //! given within the minute after such a failure, so a stop whose run was killed
 //! here but may still land there is never followed by its own resume or
-//! end sooner than it would have been before. A run that couldn't start
+//! end sooner than it would have been before, in the realm it failed
+//! in: where one machine has a node in each of two realms, the resume
+//! its other realm takes within that minute may be followed by the
+//! stop's late copy, which stands there until the realm that failed
+//! takes the resume in its turn. A run that couldn't start
 //! here holds only that stop back from each machine, for the minute,
 //! since nothing was sent and nothing can land: a stop whose record is
 //! too long to pass to `sh -c` fails so for every machine that takes
@@ -151,7 +158,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::reach::{self, Reached};
-use super::{Plan, Runs, quoted};
+use super::{Plan, Runs, file_of, quoted};
 
 mod every;
 mod failed;
@@ -293,9 +300,10 @@ pub struct Carrier {
     /// carrier asks its node for no copy of the stop for the hour
     /// after, and the stop's press, where it was pressed here, is had
     /// to ask it by its own road instead, its node first at each ask
-    /// (`every.rs`). Kept in memory only,
-    /// since a restart asking each once more costs an ask a machine.
-    unasked: BTreeMap<(String, String), u64>,
+    /// (`every.rs`), each in the realm its node answered in. Kept
+    /// in memory only, since a restart asking each once more costs
+    /// an ask a machine.
+    unasked: BTreeMap<(waits::Key, String), u64>,
     /// Each machine left out so since the journal was last told
     /// ([`Carrier::take_left_out`]).
     left_out: Vec<LeftOut>,
@@ -433,7 +441,7 @@ impl Carrier {
         }
         let lacks = note::lacking();
         for target in lacking {
-            let named = |(one, _): &&mut (Reached, Value)| one.machine == target.machine;
+            let named = |(one, _): &&mut (Reached, Value)| one.place() == target.place();
             match note.machines.iter_mut().find(named) {
                 None => note.machines.push((target.clone(), note::asking())),
                 Some((_, holds)) if *holds == lacks => *holds = Value::Null,
@@ -496,7 +504,7 @@ impl Carrier {
         let unheld: Vec<Reached> = one_each(&targets)
             .into_iter()
             .filter(|target| {
-                note.holds(&target.machine) != Some(record)
+                note.holds(target.place()) != Some(record)
                     && !self.waits(target.place(), here.at, gift, name)
             })
             .collect();
@@ -504,10 +512,10 @@ impl Carrier {
         // the stop for certain: nothing was put there before, which
         // only what this daemon holds in mind says (`Begun`).
         let lacks = note::lacking();
-        let fresh: BTreeSet<String> = unheld
+        let fresh: BTreeSet<waits::Key> = unheld
             .iter()
-            .filter(|target| self.begun.unput(name, &target.machine))
-            .map(|target| target.machine.clone())
+            .filter(|target| self.begun.unput(name, target.place()))
+            .map(|target| waits::keyed(target.place()))
             .collect();
         let asked = note::asking();
         for target in one_each(&targets) {
@@ -521,14 +529,14 @@ impl Carrier {
             // for certain, where this daemon saw the stop begin, and
             // one a give that was cut off left noted as asked, of
             // which no more is known, as holding it or not.
-            let named = &target.machine;
+            let named = target.place();
             let unasked = if self.begun.unput(name, named) {
                 lacks.clone()
             } else {
                 Value::Null
             };
             let mut noted = note.machines.iter_mut();
-            match noted.find(|(one, _)| one.machine == *named) {
+            match noted.find(|(one, _)| one.place() == named) {
                 None => note.machines.push((target.clone(), unasked)),
                 Some((_, holds)) if *holds == asked => *holds = Value::Null,
                 Some(_) => continue,
@@ -558,20 +566,21 @@ impl Carrier {
             // a stop that can't have landed where nothing was put before,
             // which leaves its machine lacking it for certain, owed the
             // stop and nothing after it.
+            let place = waits::keyed(target.place());
             let holds = match &failed {
                 None => record.clone(),
-                Some(failed) if failed.left_nothing() && fresh.contains(&target.machine) => {
-                    self.begun.unmade(name, &target.machine);
+                Some(failed) if failed.left_nothing() && fresh.contains(&place) => {
+                    self.begun.unmade(name, target.place());
                     lacks.clone()
                 }
-                Some(_) => note::after_failing(note.holds(&target.machine)),
+                Some(_) => note::after_failing(note.holds(target.place())),
             };
             let by_hand = failed
                 .as_ref()
                 .and_then(|failed| node::by_hand(failed, gift, &target, name));
             let failed = failed.map(|failed| failed.why);
             note.machines
-                .retain(|(reached, _)| reached.machine != target.machine);
+                .retain(|(reached, _)| reached.place() != target.place());
             note.machines.push((target.clone(), holds));
             carried.push(Carried {
                 name: name.to_owned(),
@@ -617,7 +626,7 @@ impl Carrier {
         // stop or its end: the same record kept here again is then
         // given there anew, where the note took its write.
         for (target, holds) in &mut note.machines {
-            if targets.iter().any(|one| one.machine == target.machine) {
+            if targets.iter().any(|one| one.place() == target.place()) {
                 *holds = note::asking();
             }
         }
@@ -693,22 +702,38 @@ impl Carrier {
 /// The script a machine runs to hold the stop `record` under `name`, given
 /// it from the machine `from`: the record written whole beside its stops
 /// and renamed into place, so its guard never reads half of one, naming
-/// in `carried_from` the machine whose reader heard it. It and its
-/// folder are synced behind the script once it is in place, as
-/// `stop.sh` syncs its own, for its reasons and within its limits:
-/// waited for by nothing, and kept all the same, unsaid, where there
-/// is no sync or it fails.
+/// in `carried_from` the machine whose reader heard it. It is written
+/// under a name of the run's own, since a machine two realms list is run
+/// the script in each at once and keeps one folder: each run then puts a
+/// whole record in place, where two sharing a name would have one rename
+/// the other's half and the other fail. The name holds the `realm` the
+/// run is asked in, as a file's name takes it, which the two differ by,
+/// ahead of its shell's number, which runs fenced apart may share and
+/// which alone parts a run sent again from one still going. What a run
+/// that fails wrote is taken away as it ends, as is that of one told to
+/// stop or hung up on, which says so, where it is read still, once the
+/// command it waits on ends; one killed outright leaves its copy, which
+/// nothing reads as a stop. It and its folder are synced behind the script
+/// once it is in place, as `stop.sh` syncs its own, for its reasons and
+/// within its limits: waited for by nothing, and kept all the same,
+/// unsaid, where there is no sync or it fails.
 #[must_use]
-pub fn script(name: &str, record: &Value, from: &str) -> String {
+pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> String {
     let mut copy = record.clone();
     copy["carried_from"] = json!(from);
+    let place = realm.map_or_else(String::new, |realm| format!(".{}", file_of(realm)));
     format!(
         "set -e\n\
          echo '{begun}' >&2\n\
          d=\"${{XDG_STATE_HOME:-$HOME/.local/state}}/pineapple/stops\"\n\
          mkdir -p \"$d\"\n\
-         printf '%s\\n' {record} > \"$d/{name}.new\"\n\
-         mv \"$d/{name}.new\" \"$d/{name}.json\"\n\
+         t=\"$d/{name}.new{place}.$$\"\n\
+         trap 'rm -f \"$t\"' EXIT\n\
+         trap 'trap \"\" PIPE; echo \"pineapple: stopped by a signal\" >&2; exit 1' \
+         HUP PIPE TERM\n\
+         printf '%s\\n' {record} > \"$t\"\n\
+         mv \"$t\" \"$d/{name}.json\"\n\
+         trap - EXIT\n\
          sync \"$d/{name}.json\" \"$d\" >/dev/null 2>&1 </dev/null &\n",
         begun = reach::BEGUN,
         record = quoted(&copy.to_string()),
@@ -748,12 +773,13 @@ fn answered_at(here: Here<'_>, runs: &dyn Runs) -> u64 {
     runs.now_ms().unwrap_or(here.at).max(here.at)
 }
 
-/// Each machine once, as first found, since a machine keeps one stops
-/// folder however many realms it joins.
+/// Each machine once in each realm, as first found: a name two
+/// realms list is one machine with a node in each or two machines,
+/// and nothing here tells which, so each is asked where it was found.
 fn one_each(machines: &[Reached]) -> Vec<Reached> {
     let mut each: Vec<Reached> = Vec::new();
     for machine in machines {
-        if !each.iter().any(|one| one.machine == machine.machine) {
+        if !each.iter().any(|one| one.place() == machine.place()) {
             each.push(machine.clone());
         }
     }

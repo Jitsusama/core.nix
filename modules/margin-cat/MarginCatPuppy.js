@@ -54,7 +54,7 @@ function visit(at) {
     const c = at.cell;
     const dir = spare.right >= spare.left ? 1 : -1;
     const ahead = dir > 0 ? spare.right : spare.left;
-    if (ahead < (NEAR + MarginCat.CELLS) * c) {
+    if (ahead < NEAR * c + at.wide) {
         return null;
     }
     const x = at.seat.x;

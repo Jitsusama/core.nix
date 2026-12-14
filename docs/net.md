@@ -81,12 +81,19 @@ A yes is said, printed and kept where origin's main, read again, still
 stands where the head was weighed against it, or moved and left the head
 alone: it moved nothing that reaches the head's change, as a kept weighing
 is asked, and git merges the two with no conflict. A head that moves a file
-under `mycelium/` or `harness/`, a main that moved merge-net's own files, and
-a main that doesn't come after the one weighed are never read so. Such a yes
+under `harness/`, a main that moved merge-net's own files, and
+a main that doesn't come after the one weighed are never read so. A head
+that moves a file under `mycelium/` is read so only where main moved no file
+of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
+nothing of the head: the crate's folder then lands as it was
+weighed, and the yes says which main its gates were read on. What that
+gives up is whether a VM test's pass
+carries to the merge, asked at the main weighed and not of what main moved
+since. Such a yes
 is said with both mains and kept as a line of `through.jsonl`, and what the
 two make together is the net's to judge after the merge
 (`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
-the head is weighed again at the main that is, three times at most, and then
+the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).
 
 A yes is also written on the head at GitHub, as the commit status
@@ -286,7 +293,12 @@ first check took 241 seconds on a machine of 96 cores, the same tree
 again 43, and one with its `lib.rs` changed 195. A lock file beside
 them lets one ask at a time in. The shell, the fetch of the crates and
 the check have 900 seconds between them. A check that passed is said with its
-seconds, and a run that stands then lands on it. One that ran and
+seconds, and a run that stands then lands on it. It isn't run again on a
+tree whose `mycelium/`, `flake.nix` and `flake.lock` are those of a tree it
+passed on, kept a line each in `fourth/passed`, and is then said as passed
+on that tree; what that leans on is that nothing else reaches the crate's
+shell or its build. A kept pass that is doubted is forgotten by taking its
+line, or the file, away: the tree is then checked again. One that ran and
 failed, cargo ending 101 as a target that doesn't compile or a manifest
 cargo can't read does, withholds the yes: a merge that doesn't compile
 is a red at main the minute it lands. Cargo ends 101 for a machine's

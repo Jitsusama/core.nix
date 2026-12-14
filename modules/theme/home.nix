@@ -80,11 +80,14 @@ let
         type = lib.types.listOf lib.types.str;
         default = [ ];
         description = ''
-          The mark as a pixel drawing, for a still character where a list
-          has nothing to show: its rows top to bottom, each as many cells
-          as there are rows, # for ink. Every one touches its top and bottom
-          rows and is centred across, so it stands as level as a glyph.
-          Empty for none.
+          The mark as a pixel drawing: its rows top to bottom, each as
+          many cells as there are rows, . for clear and # for ink. A still
+          character where a list has nothing to show touches its top and
+          bottom rows and is centred across, so it stands as level as a
+          glyph. The margin's animals stand on their bottom row instead,
+          and are drawn in shades of the voice: = its shade, @ the outline,
+          + its light, ' its highlight and o the eyes and nose. Empty for
+          none.
         '';
       };
     };

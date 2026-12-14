@@ -13,9 +13,9 @@
 # of the same name in another folder is another tree's. A program
 # named to cargo as its compiler, or as what runs one, can have cargo
 # say that line over an earlier build's programs, so each such name
-# is left set and said in the log, and a value said there holds its
-# one line. The rest of the gate's cases are in writers-gate-test.sh,
-# which is long.
+# is left set and said in the log, and a value or an address said
+# there holds its one line, read byte by byte. The rest of the gate's
+# cases are in writers-gate-test.sh, which is long.
 #
 #   writers-gate-stale-test.sh RUN
 set -euo pipefail
@@ -230,4 +230,27 @@ logged holds "RED_FIRST_CARGO names \$'cargo\\rcargo-rc=7': red-first runs that 
   "a cargo named with a carriage return in it is said with none"
 shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\nwrap-rc=7'», and is left"
 logged holds "${shown} set: cargo compiles by it" "a wrapper named over two lines is said on one"
+# A value is read byte by byte, whatever tongue the shell that asked
+# speaks: a mark past ASCII that turns the letters after it, which
+# one such tongue reads as a letter, is said as its bytes from each.
+shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\342\\200\\2567=cr-parw'»"
+for tongue in C C.UTF-8; do
+  orders
+  LC_ALL=${tongue} RUSTC_WRAPPER=$'/a/wrap\xe2\x80\xae7=cr-parw' ran
+  logged holds "${shown}, and is left set: cargo compiles by it" \
+    "a wrapper named with a mark that turns its letters is said as its bytes under ${tongue}"
+done
+
+# So with the address main is fetched from, a folder here whose name
+# holds a newline: it is said so as named and as git reads it.
+far=${work}/far$'\n'from-rc=7
+git clone -q --bare "${work}/origin" "${far}"
+orders
+WRITERS_GATE_FROM=${far} ran
+ends 0 "${every}" "a run that fetches main from a folder named over two lines says no step of its"
+shown="\$'${work}/far\\nfrom-rc=7'"
+logged holds "WRITERS_GATE_FROM names ${shown}: main is fetched from there" \
+  "a place named over two lines is said on one"
+line="main is fetched from ${shown}, as git reads ${shown} by this checkout's"
+logged holds "${line} and this account's settings" "and so as git reads it"
 finish

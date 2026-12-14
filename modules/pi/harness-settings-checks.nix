@@ -36,6 +36,7 @@
           inherit pkgs;
           settings.sections.workplace.hidden = [ ];
           forgets = false;
+          leavesLinks = true;
         }
       );
       home = account (
@@ -47,6 +48,7 @@
         import ./settings.nix {
           inherit pkgs settings;
           forgets = false;
+          leavesLinks = true;
         }
       );
       activated = lib.getExe (
@@ -54,6 +56,7 @@
           inherit (workstation) pkgs;
           inherit settings;
           forgets = false;
+          leavesLinks = true;
         }
       );
       entries = home.home.activation;
@@ -210,6 +213,22 @@
         {
           settings.sections.workplace = [ ];
           mend = "Declare sections.workplace as a set of its keys.";
+        }
+        # Two slips at once are said by the mend of the one `unshaped`
+        # asks after first, so a person mends them in its order.
+        {
+          settings = {
+            version = "one";
+            sections.Workplace.hidden = [ ];
+          };
+          mend = "Declare version as a number, or leave it out.";
+        }
+        {
+          settings = {
+            sections.workplace.Hidden = [ ];
+            workplace.hidden = [ { home = ".local/state/tideline/"; } ];
+          };
+          mend = "Name the list hidden, spelt so, in sections.workplace.";
         }
       ];
       mismended = lib.filter (case: hidden.mend case.settings != case.mend) mends;

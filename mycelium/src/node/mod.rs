@@ -30760,7 +30760,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_room_rests_on_a_room_beside_it_though_nothing_says_which_machine_made_it() {
+    async fn a_worker_rests_on_a_worker_beside_it_though_nothing_says_which_machine_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut machine = room_beside(dir.path(), "wrentit", Wren::NoMaker);
         assert_eq!(
@@ -38370,7 +38370,7 @@ esac
     // start, which is placed as the address that line names; and the
     // carry ends with nothing failed.
     #[tokio::test]
-    async fn a_sessions_own_carry_lands_it_in_the_room_its_own_make_booked() {
+    async fn a_sessions_own_carry_lands_it_in_the_worker_machine_its_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38419,7 +38419,7 @@ esac
     // it holds each file: the mark names tern and the done file the
     // carry read.
     #[tokio::test]
-    async fn a_carry_marks_its_done_file_as_going_to_the_room_it_is_shared_for() {
+    async fn a_carry_marks_its_done_file_as_going_to_the_worker_machine_it_is_shared_for() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38476,7 +38476,7 @@ esac
     // where its move off a loaded machine should go: the look
     // chooses such a room.
     #[tokio::test]
-    async fn a_node_easing_itself_chooses_the_room_its_sessions_own_make_booked() {
+    async fn a_node_easing_itself_chooses_the_worker_machine_its_sessions_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38505,7 +38505,7 @@ esac
     // there. Its start, asked by the node with no client, is placed
     // as the address its line names.
     #[tokio::test]
-    async fn a_nodes_own_carry_lands_a_session_in_the_room_its_own_make_booked() {
+    async fn a_nodes_own_carry_lands_a_session_in_the_worker_machine_its_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38641,7 +38641,7 @@ esac
     // placement reader asked for: the session would else land and its
     // trees be refused.
     #[tokio::test]
-    async fn a_carry_carried_on_starts_its_session_in_the_room_its_own_make_booked() {
+    async fn a_carry_carried_on_starts_its_session_in_the_worker_machine_its_own_make_booked() {
         let agent = By::Agent(crate::declared::Kind::Fence);
         let now = jiff::SignedDuration::ZERO;
         let carries = [
@@ -38678,7 +38678,7 @@ esac
     // room an agent's session made for itself refused the arrival of
     // that very session.
     #[tokio::test]
-    async fn a_carry_the_person_asked_starts_a_session_in_the_room_its_own_make_booked() {
+    async fn a_carry_the_person_asked_starts_a_session_in_the_worker_machine_its_own_make_booked() {
         for arriving in ["s-harbour", HARBOURS_QUEST] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
@@ -38877,7 +38877,7 @@ esac
     // carry's arrival is placed by its line only on a machine booked
     // for the address that line names.
     #[tokio::test]
-    async fn the_persons_arrival_opens_no_room_for_agents_that_another_booked() {
+    async fn the_persons_arrival_opens_no_worker_machine_for_agents_that_another_booked() {
         for arriving in ["s-harbour", HARBOURS_QUEST] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("QUAY")).await;
@@ -38928,7 +38928,7 @@ esac
     // must still place, the person's arrival in a room its line's
     // own address booked that agent-rooms names too.
     #[tokio::test]
-    async fn the_persons_arrival_starts_in_its_sessions_own_room_named_for_agents_too() {
+    async fn the_persons_arrival_starts_in_its_sessions_own_worker_machine_named_for_agents_too() {
         for arriving in ["s-harbour", HARBOURS_QUEST] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
@@ -49638,7 +49638,7 @@ exec sleep 30 >/dev/null 2>&1
     // node that asked every machine it reaches passed every test. A
     // node that is no room says so in its log and asks none.
     #[tokio::test]
-    async fn a_node_that_is_no_room_passes_the_build_it_proved_to_none() {
+    async fn a_node_that_is_no_worker_machine_passes_the_build_it_proved_to_none() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         fs::DirBuilder::new()
@@ -49675,7 +49675,7 @@ exec sleep 30 >/dev/null 2>&1
     // reads again, and the closing line says what a look couldn't
     // read.
     #[tokio::test(start_paused = true)]
-    async fn a_room_that_cant_read_which_machine_made_it_asks_nobody_until_a_look_reads_it() {
+    async fn a_worker_that_cant_read_which_machine_made_it_asks_nobody_until_a_look_reads_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), Some("kestrel"), &["tern"]);
         let record = dir.path().join("places").join("state").join("made-by");
@@ -59362,7 +59362,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn only_a_machine_this_node_made_for_an_agent_is_named_a_room() {
+    async fn only_a_machine_this_node_made_for_an_agent_is_named_a_worker_machine() {
         use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
@@ -59441,7 +59441,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[test]
-    fn a_machine_made_for_a_proven_agent_is_named_every_agents_room() {
+    fn a_machine_made_for_a_proven_agent_is_named_every_agents_worker_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
         for (name, asker) in [
@@ -59831,7 +59831,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_room_made_for_agents_takes_every_agent_and_the_persons_own_only_what_names_them() {
+    async fn a_worker_made_for_agents_takes_every_agent_and_the_persons_own_only_what_names_them() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Both made for the person, as a granted session's makes are.
         let shared = made_for(
@@ -60978,7 +60978,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn the_persons_run_naming_an_agents_room_runs_there_fenced_as_an_agents() {
+    async fn the_persons_run_naming_an_agents_worker_machine_runs_there_fenced_as_an_agents() {
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON), ("reef", "P9R1KI")]);
@@ -61558,7 +61558,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_room_made_for_agents_is_its_nodes_to_name_and_never_the_machines() {
+    async fn a_worker_machine_made_for_agents_is_its_nodes_to_name_and_never_the_machines() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON), ("reef", "P9R1KI")]);
         // Lent, booked for no one here, and saying it is a room itself.
@@ -61647,7 +61647,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_carry_takes_a_room_as_its_node_names_it_and_never_as_the_machine_says() {
+    async fn a_carry_takes_a_worker_machine_as_its_node_names_it_and_never_as_the_machine_says() {
         use crate::carry::Lent;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
@@ -73487,7 +73487,7 @@ esac
     // time. It is weighed again each time the realm's machines move,
     // and goes where placement then puts it.
     #[tokio::test]
-    async fn a_start_beside_a_room_goes_to_a_machine_that_comes_to_take_it() {
+    async fn a_start_beside_a_worker_machine_goes_to_a_machine_that_comes_to_take_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73775,7 +73775,7 @@ esac
     // there once the room is fed. Woken by the drop, it went on to a
     // make beside a room minutes from being fed.
     #[tokio::test]
-    async fn a_start_beside_waits_on_once_the_start_the_room_linked_for_was_dropped() {
+    async fn a_start_beside_waits_on_once_the_start_the_worker_machine_linked_for_was_dropped() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -74167,7 +74167,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_machine_made_under_the_name_of_a_room_left_unfed_is_not_given_its_time() {
+    async fn a_machine_made_under_the_name_of_a_worker_machine_left_unfed_is_not_given_its_time() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74482,7 +74482,7 @@ esac
     // stands for a room, whatever number of starts waited. Counted by
     // the tasks the node's runtime holds, the one thing that shows it.
     #[tokio::test]
-    async fn starts_that_waited_together_leave_one_watch_of_the_room() {
+    async fn starts_that_waited_together_leave_one_watch_of_the_worker_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -78173,7 +78173,7 @@ esac
     // mycelium and names that machine among the rooms it goes onward
     // to, and refuses any other as before, saying this way on too.
     #[tokio::test]
-    async fn a_room_asks_a_room_beside_it_a_take_at_its_socket_where_the_take_names_that_room() {
+    async fn a_worker_asks_a_sibling_a_take_at_its_socket_where_the_take_names_that_sibling() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (socket, _builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -78244,7 +78244,7 @@ esac
     // machine that lasts, the asker hears the end's refusal, which
     // only a take its node said was asked by name is given.
     #[tokio::test]
-    async fn a_take_a_room_lets_by_for_naming_a_machine_is_held_by_the_end_of_its_link() {
+    async fn a_take_a_worker_machine_lets_by_for_naming_a_machine_is_held_by_the_end_of_its_link() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let lasting = crate::declared::Declared::default();
@@ -78288,7 +78288,7 @@ esac
     // the record names is asked none, nor is any while the record
     // stands and can't be read.
     #[tokio::test]
-    async fn a_room_asks_the_machine_its_record_says_made_it_no_build_by_name() {
+    async fn a_worker_machine_asks_the_machine_its_record_says_made_it_no_build_by_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), Some("tern"), &["tern", "wren"]);
         let naming = |machine: &str| -> crate::take::Take {
@@ -78335,7 +78335,7 @@ esac
     // to judge, which reads a file it can't read as declaring
     // nothing.
     #[tokio::test]
-    async fn a_room_that_cant_read_what_it_declares_asks_no_machine_a_take_that_names_it() {
+    async fn a_worker_that_cant_read_what_it_declares_asks_no_machine_a_take_that_names_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), None, &["tern"]);
         let declaration = dir.path().join("declared.json");

@@ -17,7 +17,9 @@ again, since the same time, and one that ends for the same reason tells
 nobody. A daemon whose socket takes no connection for five seconds, or
 that takes it and is silent as long, is said broken too, until it
 answers, and a reason that changes again within ten seconds of the last
-is held back. A page reads and never acts; it
+is held back. Where the machine gives the server no thread for a
+connection, a watch or an ask, it says so in words and serves on.
+A page reads and never acts; it
 sees only the kinds and fields its feed declares in
 `jitsusama.local-sites.feeds`. The server answers only its own names on
 loopback, and opens a feed only to its own pages.
@@ -224,7 +226,8 @@ would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
 (`stand_in_daemon.py`) and the server, the browser, a tab and the
 web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
-for its `browser`). The system page's is `system-site-reads-live`, and the
+for its `browser`), and what a test of a redrawn page's list of keys reads
+the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
 map's `mycelium-site-reads-live`. `live-page-test.py` holds the budget
 `live_page.py` keeps a page to, on a tab standing in for the browser's, as
 `live-page-says-its-budget`, and `live-page-rests-test.py` the hold on what

@@ -134,5 +134,13 @@ replace, and is held as it stands at rest besides (`rest.js`;
 - **Readers before Joel.** Cold readers who weren't there say in a sentence
   what each section means and where they stumbled (`checks.md`). They find
   words; they don't find space or craft, so they never replace looking.
+- **No gate asks whether it's the right kind of page.** Three pages sent
+  back on 13 December 2026 passed every one of these, and one of them
+  three rounds of cold readers. What was wrong was the form: a plan built
+  as a diagnosis, a decision built as an essay, a sketch built as a menu
+  (`examples/what-went-wrong.md`). The form is settled before the design,
+  from the situation (SKILL.md, The Situation First), and tested by one
+  reader answering the situation's question after a single pass
+  (`checks.md`, Words and Facts).
 - **Don't polish for an empty room.** Ship small and often while the concept
   holds; stop and rethink when it doesn't.

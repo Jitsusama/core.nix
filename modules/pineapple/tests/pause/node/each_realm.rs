@@ -20,7 +20,7 @@ use super::{look, naming};
 
 /// A plan that names `builder`, so it is asked in the first realm,
 /// with a session of its own listing it in the other.
-fn in_two_realms() -> Plan {
+pub(super) fn in_two_realms() -> Plan {
     Plan {
         machines: vec!["builder".to_owned()],
         realms: vec!["work".to_owned(), "personal".to_owned()],
@@ -37,13 +37,13 @@ fn in_work() -> Plan {
 }
 
 /// How many runs `here` was asked on `builder` in `realm`.
-fn runs_in(here: &Machine, realm: &str) -> usize {
+pub(super) fn runs_in(here: &Machine, realm: &str) -> usize {
     let run = format!("mycelium run --realm {realm} --need machine=builder --");
     asked_with(here, &run).len()
 }
 
 /// How many acts `here` was asked of `builder`'s node in `realm`.
-fn acts_in(here: &Machine, realm: &str) -> usize {
+pub(super) fn acts_in(here: &Machine, realm: &str) -> usize {
     let act = format!("mycelium stops keep --realm {realm} -- builder ");
     asked_with(here, &act).len()
 }
@@ -209,16 +209,20 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
     let again = of_builder(journalled(&mut looking, &realms, &state, due, &mut here));
 
     assert!(
-        first.len() == 3
+        first.len() == 4
             && first[0].starts_with(&format!("left builder (in work) out of the stop {ALL}: "))
             && first[1].starts_with(&format!(
+                "left builder (in personal) out of the stop {ALL}: "
+            ))
+            && first[2].starts_with(&format!(
                 "<4>couldn't give builder (in work) the stop {ALL}, tried again in a minute"
             ))
-            && !first[1].contains("in work: ")
-            && first[2] == format!("gave builder (in personal) the stop {ALL}"),
+            && !first[2].contains("in work: ")
+            && first[3] == format!("gave builder (in personal) the stop {ALL}"),
         "one machine the press's road asks in two realms is journalled in each: \
-         where its node left it out and its run failed says that realm beside its \
-         name and not in why, and where it took the stop says the other: {first:#?}"
+         its node, asked in each, left it out in each, and where its run then \
+         failed says that realm beside its name and not in why, and where it took \
+         the stop says the other: {first:#?}"
     );
     assert_eq!(
         (again, runs_in(&here, "work")),

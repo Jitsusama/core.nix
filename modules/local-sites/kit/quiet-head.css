@@ -208,8 +208,12 @@
 
    Open, the sheet holds focus itself (keys.ts), so that nothing in it is
    ringed before Tab goes in, and draws no ring of its own: it is modal,
-   and its edge says where focus is. */
+   and its edge says where focus is. A key Tab then reaches is scrolled
+   to below the band its name stands on, never under it: the sheet keeps
+   the band's height clear of whatever it brings into sight. */
 .keypanel[open] {
+  --band: calc(var(--target) + var(--items) + var(--mark));
+
   display: grid;
   grid-template-columns: 0 fit-content(6.5rem) 1fr 0;
   max-inline-size: min(36rem, calc(100% - 2 * var(--inset)));
@@ -221,6 +225,7 @@
   color: var(--text);
   outline: none;
   overscroll-behavior: contain;
+  scroll-padding-block-start: var(--band);
 }
 
 .keypanel::backdrop {
@@ -322,7 +327,7 @@
 }
 
 .keypanel > h2 + h3 {
-  margin-block-start: calc(var(--target) + var(--items) + var(--mark));
+  margin-block-start: var(--band);
 }
 
 /* A key and what it does are one row: the key in the first column, its

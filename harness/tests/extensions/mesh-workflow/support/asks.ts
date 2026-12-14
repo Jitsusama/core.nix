@@ -90,10 +90,10 @@ export function asksKept(): string[] {
  * A session with somewhere to keep looks and to-dos, its two tools,
  * and its looks clock in the test's hands: `pass` is a minute gone.
  */
-export async function telling() {
+export async function telling(env = noNode()) {
 	fixture.paths = { ...fixture.paths, looks: looks(), waiting: waiting() };
 	vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-	const { tools } = await startSession(noNode());
+	const { tools } = await startSession(env);
 	const call = (tool: string) => async (params: Record<string, unknown>) => {
 		const answer = await tools.get(tool)?.execute("call-1", params);
 		return answer?.content[0]?.text ?? "";

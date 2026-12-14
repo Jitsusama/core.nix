@@ -674,7 +674,7 @@
         "kind": "device",
         "macs": ["00:00:5e:00:53:11"],
         "model": null,
-        "name": "Office display",
+        "name": "Office",
         "path": {
           "down": {
             "a": "mac:00:00:5e:00:53:11",
@@ -702,9 +702,24 @@
           }
         ],
         "read_at": 1700000000,
-        "roles": ["client"],
+        "roles": ["thermostat"],
         "serial": null,
         "source": "eero",
+        "thermostat": {
+          "answering": true,
+          "cool_above_c": 25.0,
+          "heat_below_c": 20.0,
+          "humidity": 47.0,
+          "mode": "heat",
+          "read_at": 1700000000,
+          "running": "heating",
+          "sensors": [
+            { "name": "Bedroom", "occupied": false, "temperature_c": 20.5 },
+            { "name": "Kitchen", "occupied": true, "temperature_c": 22.4 }
+          ],
+          "target_c": 22.0,
+          "temperature_c": 21.9
+        },
         "speed": {
           "busiest_down_at": 1699998500,
           "busiest_down_mbps": 2.6,
@@ -809,9 +824,10 @@
           }
         ],
         "read_at": 1700000000,
-        "roles": ["client"],
+        "roles": ["television"],
         "serial": null,
         "source": "eero",
+        "television": { "answering": true, "power": "on" },
         "up_s": null,
         "vendor": null
       },

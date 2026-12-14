@@ -129,7 +129,8 @@
   # a press that says he is back became, by the door's exit and the one
   # line its kind and its words are both read from, what the journal says
   # of it, and what the row's note says through one. When his keys back
-  # in use say him back is pieces/AwayKeys.js's, held by the same cases.
+  # in use say him back is pieces/AwayKeys.js's, held by the same cases,
+  # with which minute a tick counts and whether a coming back asks again.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -427,10 +428,14 @@
     # Its doze in 45 s rather than the laptop's three minutes, so a case
     # sees it fall asleep; the tests wake it with a key before each case.
     # Its scenes come a hundred times later than its own rests, so none
-    # lands in a case counting its frames; the next check sees them.
+    # lands in a case counting its frames; the next check sees them. The
+    # keys rest two seconds before it sets off, which its cases race and
+    # wait out (launcher_on_niri.py's RESTS), where the laptop's rest a
+    # third of one.
     shell.cat = {
       dozes = 45;
       pace = 1.0e-2;
+      rests = 2000;
     };
     # Five parts side by side, of 92 to 155 s of cases each by their
     # times on 9 December (--durations): in one run its 25 cases took
@@ -464,6 +469,7 @@
       pauses = 3;
       idles = 8;
       pace = 15;
+      rests = 2000;
     };
   };
 }

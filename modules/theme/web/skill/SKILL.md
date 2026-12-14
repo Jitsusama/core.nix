@@ -2,9 +2,10 @@
 name: web-design
 description: >
   How to design any website Joel sees or shares so it's as good as the ones
-  he's proud of: a way of thinking and a process, drawn from five of them
-  (a proposal, a tour, a site of several pages, a tracker and a diagnosis
-  with its plan), with a design language,
+  he's proud of: a way of thinking and a process that start from the
+  page's situation, drawn from six of them (a proposal, a tour, a site of
+  several pages, a tracker, a diagnosis with its plan and a proposal for
+  buy-in), with a design language,
   worked examples, his rulings, the kit and the gates beside it, each
   loaded when the task needs it. Use before designing, building,
   restyling or writing any web page, site, web app, dashboard, status
@@ -14,14 +15,16 @@ description: >
 
 # Designing Joel's Websites
 
-Joel is proud of five sites, studied here under made-up names: a proposal
+Joel is proud of six sites, studied here under made-up names: a proposal
 (the Ledger), a tour (the Crossing), a site of several pages (the Spring),
-a tracker (Slack Water) and a diagnosis with its plan (the Forest Floor).
+a tracker (Slack Water), a diagnosis with its plan (the Forest Floor) and
+a proposal for buy-in (the Rehearsal).
 Each was designed. Each has a world of its own (a book with a seal, a
 harbour at night, water under stone, slack water where rivers meet, a
-forest floor at night), a first screen that carries the whole idea in type and one drawing,
-and a voice. On 15 November 2026 five newer pages, built from a long list
-of rules on one shared kit, all came out the same: left-aligned, a tiny
+forest floor at night, a rehearsal room), a first screen that carries the
+whole idea in type and one drawing, and a voice. On 15 November 2026 five
+newer pages, built from a long list of rules on one shared kit, all came
+out the same: left-aligned, a tiny
 mark, the key line as a bar of chrome, mono labels everywhere, rows in
 filled boxes. He said they looked designed by an engineer, and asked
 for this instead: a way of thinking first, and resources pulled in as
@@ -29,6 +32,41 @@ needed rather than a rulebook to drown in.
 
 So this file teaches how to think about a page. Everything else is a file
 beside it, loaded when the step below names it.
+
+## The Situation First
+
+A page's form comes from its situation, never from its subject or from the
+study that looks nearest. On the evening of 13 December 2026, his time, three pages
+built with care to this skill were sent back for being the wrong kind of
+thing: a plan built as a diagnosis ("it feels like a call to arms rather
+than an actual plan"), a change he was to decide on built as an essay, and
+a sketch built as three options. Each had passed every probe. So before
+anything else, write five lines:
+
+1. Who opens it, and in what moment.
+2. What they do when they close it: go back to work knowing, say where
+   it's wrong, work differently, decide, try the thing, or work in it.
+3. Whether it's his alone, on his machine, or shared with other people.
+4. How long it may be, in screens and in words a part.
+5. The question it must not leave open, in the reader's words.
+
+Line two picks the form:
+
+| They will | So it is | Which opens with |
+| --- | --- | --- |
+| go back to work knowing | an answer to something he asked | the answer as its title, and what waits on him |
+| say where it's wrong | a proposal other people will weigh | the whole case in short, each part leading deeper |
+| work differently | a plan to change how people work | the whole plan drawn, each problem with its fix |
+| decide how we work | a change put to him | what's wrong, what's good, what exactly changes |
+| try it | a sketch of something he'd see or use | the thing at true size, against today |
+| decide from where things stand | a readiness or status page | the drawing of now, and who decides |
+| decide what to repair first | a diagnosis and its plan | the counts, drawn, then the changes in order |
+| follow a new design through | a tour, or a site of several pages | a walk in stepped drawings |
+| work in it | an interface | a sentence over the work |
+
+`situations.md` has each: his words that made it, its shape, its length,
+the study to open, and what a cold reader must be able to say after one
+pass. Read that situation's part before any study.
 
 ## Think First
 
@@ -65,17 +103,23 @@ answers: every later choice is judged against them.
    before it starts. A
    page arguing that something should change draws it twice, how it
    stands today beside what it becomes, so that what differs is the first
-   thing seen, and a page proposing something he
-   would look at or use sketches that thing (`examples/diagnosis.md`).
+   thing seen; where most of a large drawing stays the same it's drawn
+   once, what exists quiet and what's added in the second hue. A page
+   proposing something he would look at or use sketches that thing
+   (`examples/diagnosis.md`).
 
 ## The Process
 
-1. **Open a model and study it.** Pick the loved site closest to the job
-   and read its worked example in `examples/` in full, then look at its
-   pictures: a proposal or an essay starts from `proposal.md`, a guided
-   walk from `tour.md`, a site of several pages with a live proof from
+1. **Open a model and study it.** Pick the loved site the situation
+   names (The Situation First), never the one whose subject looks
+   nearest, and read its worked example in `examples/` in full, then look
+   at its pictures: a one-page proposal or an essay starts from
+   `proposal.md`, a proposal other people will weigh or a plan that asks
+   them to change from `buy-in.md`, a guided walk from `tour.md`, a site
+   of several pages with a live proof from
    `site-of-pages.md`, an interface or anything worked in all day from
-   `tracker.md`, a diagnosis, a plan or any case made of counts and
+   `tracker.md`, a diagnosis, the order of a repair or any case made of
+   counts and
    changes in order from `diagnosis.md`, and a home, an index or a list of places from the
    Your Sites home itself (`modules/local-sites/home/`, in `rulings.md`'s
    What He's Loved). Where another skill layers the real sites' studies over
@@ -171,7 +215,9 @@ Load each when its step needs it, not before.
 
 | File | Load it when |
 | --- | --- |
-| `examples/proposal.md` | modelling a proposal, an essay or any page to read |
+| `situations.md` | first, once the five lines are written: the one situation's part |
+| `examples/proposal.md` | modelling a one-page proposal, an essay or any page to read |
+| `examples/buy-in.md` | modelling a proposal other people will weigh, or a plan that asks them to change |
 | `examples/tour.md` | modelling a guided tour, a walk with stepped diagrams |
 | `examples/site-of-pages.md` | modelling a site of several pages, a replay as the hero |
 | `examples/tracker.md` | modelling an interface, a tracker, a live dashboard |
@@ -201,6 +247,11 @@ design says so.
 - **Gates aren't taste.** All five pages he turned down on 15 November
   passed the probes. The only judge of the design is the model beside it
   and the aesthetic skill's questions.
+- **A page can pass, read well and be the wrong thing.** The three sent
+  back on 13 December passed the probes, and one passed three rounds of
+  cold readers, who were asked what each part meant and never what the
+  page was for. Ask a cold reader the situation's own question
+  (`situations.md`), and believe a "no".
 - **Fix the concept before the pixels.** When polish doesn't register, the
   fault is the world, the first screen or the type's roles. Redesign
   those, however much it undoes.
