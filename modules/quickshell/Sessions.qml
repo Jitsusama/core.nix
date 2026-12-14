@@ -4833,13 +4833,21 @@ Singleton {
     // and answers (ostioleTurned), which went as it was asked; else, where
     // this desk holds the cell, its own window opened; and for a cell that
     // runs on another machine a new ostiole on it (portalOn).
+    //
+    // An ostiole is asked only for a cell the last two could open
+    // (Ostioles.opensOwn). A press on one they can't is refused as it's
+    // made, while what pressed still listens: asked first, it went, and
+    // its refusal came once the ostiole had answered, to a thread's line
+    // already put away, so the launcher opened over him to say it (a
+    // council, 2026-12-14).
     function goTo(session, pressed) {
         root.goneTo = pressed ?? { address: String(session.address ?? ""), at: Date.now() };
         visit(session.address);
         readKittyPid();
+        const viewer = session.presence?.hosted ? viewerOf(session.presence) : "";
         if (session.presence?.hosted)
-            raisedOwn(viewerOf(session.presence));
-        if (!windowHere(session) && ostioleTurned(session))
+            raisedOwn(viewer);
+        if (!windowHere(session) && Ostioles.opensOwn(session, viewer) && ostioleTurned(session))
             return true;
         return openedOwn(session);
     }
@@ -5318,14 +5326,16 @@ Singleton {
         };
         asksOstiole(ostiolesListed, (listed, text) => {
             const one = Ostioles.chosen(Ostioles.open(text), windows, address);
-            if (one === null)
+            if (one === null) {
                 otherwise("");
-            else if (one.shows)
-                raised(one, "already on");
-            else
-                asksOstiole([runs[0], "--to", one.pid, address], ended => ended === 0
-                    ? raised(one, "turned to")
-                    : otherwise(`the ostiole of process ${one.pid} ended ${ended}`));
+                return;
+            }
+            // One its file says is on the cell already is asked too, never
+            // raised on the file's word: an ostiole killed outright leaves
+            // its file, and a terminal raised for it shows no cell.
+            asksOstiole([runs[0], "--to", one.pid, address], ended => ended === 0
+                ? raised(one, one.shows ? "already on" : "turned to")
+                : otherwise(`the ostiole of process ${one.pid} ended ${ended}`));
         });
         return true;
     }

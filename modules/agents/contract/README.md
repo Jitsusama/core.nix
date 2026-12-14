@@ -1175,13 +1175,16 @@ finds itself doing one of those asks for the row instead.
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is raised
-  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  answered, 64 asked wrongly), and one already on the cell is asked the
+  same ahead of it, never raised on its file's word, since an ostiole
+  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
   host's viewer), its own window opens as before, which the next Go To
   raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. A press the
-  ostiole is asked for went; what (3) or (4) then can't open is told as it
-  comes.
+  ostiole, or its bare join where no Ostiole is installed. An ostiole is
+  asked only for a cell (3) or (4) has a way to open: one with no hold
+  here, or no words to view or join it by, is refused as it's pressed. A
+  press the ostiole is asked for went; what (3) or (4) then can't open
+  all the same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

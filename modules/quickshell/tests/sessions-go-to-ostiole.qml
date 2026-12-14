@@ -5,13 +5,15 @@ pragma ComponentBehavior: Bound
 // as two that run would lay them, and a program standing in for `ostiole
 // --to PID ADDRESS` (tests/stand-ins/ostiole-asked.sh), which ends as the
 // cell's name says: 0 for one it shows, 69 where none answered, 77 where
-// it refused, and 64 for any ask but one of the ostiole used last. A cell
-// with a window of its own on this desk is raised there; else the ostiole
-// already on it is raised unasked, or the one used last is turned to it
-// and raised; else a cell this desk holds opens its own window, and one
-// that runs on another machine a new ostiole, or its bare join where no
-// Ostiole is installed. It exits 0 once that holds, and otherwise 1,
-// saying what didn't.
+// it refused, and 64 for any ask but one of the ostiole used last or of
+// one whose file says it is on that cell. A cell with a window of its own
+// on this desk is raised there; else the ostiole already on it, asked as
+// any is since a file outlives an ostiole killed outright, or the one used
+// last is turned to it and raised; else a cell this desk holds opens its
+// own window, and one that runs on another machine a new ostiole, or its
+// bare join where no Ostiole is installed. A cell with no window to open
+// is refused as it's pressed, no ostiole asked. It exits 0 once that
+// holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -28,13 +30,15 @@ ShellRoot {
     readonly property var entry: [Quickshell.env("OSTIOLE_STANDS_IN"), "--hold"]
 
     // The desk's windows as the windows daemon tells of them: two terminals
-    // of his with an ostiole in each, 51's used after 50's, and a third
-    // used after both that no ostiole says it runs in.
+    // of his with an ostiole in each, 51's used after 50's, a third used
+    // after both that no ostiole says it runs in, and a fourth used before
+    // them all, which the file of an ostiole killed outright still names.
     function desk(id, pid, order) {
         return { key: `window:${id}`, id, pid, opened: "kitty", workspace: 40, column: id,
             down: 1, order };
     }
-    readonly property var terminals: [desk(50, 500, 5), desk(51, 600, 9), desk(52, 700, 20)]
+    readonly property var terminals: [desk(50, 500, 5), desk(51, 600, 9), desk(52, 700, 20),
+        desk(53, 650, 3)]
     function keep(windows) {
         const kept = Object.create(null);
         for (const window of windows)
@@ -56,12 +60,29 @@ ShellRoot {
     readonly property var sessions: {
         const here = Sessions.machine;
         return [GoToCases.held(here, "s-turned", "TURNSHOWN"),
-            GoToCases.away(here, "s-lately", "LATELY"),
+            GoToCases.away(here, "s-lately", "LATELYSHOWN"),
+            GoToCases.held(here, "s-stale", "STALENONE"),
             GoToCases.held(here, "s-held", "HELDNONE"),
             GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
             GoToCases.away(here, "s-away", "AWAYNONE"),
             GoToCases.held(here, "s-untied", "UNTIEDSHOWN"),
-            GoToCases.away(here, "s-bare", "BARESHOWN")];
+            GoToCases.away(here, "s-bare", "BARESHOWN"),
+            Object.assign(GoToCases.away(here, "s-wordless", "WORDLESS"), { attach: [] }),
+            Object.assign(GoToCases.held(here, "s-unheld", "UNHELD"), { held: null }),
+            Object.assign(GoToCases.hosted(here, "s-unviewed", "UNVIEWED"), { attach: [] })];
+    }
+
+    // What Sessions said it couldn't open, each as its signal and the
+    // cell's address.
+    property var told: []
+    // Each program an ostiole's ask ran, by its words.
+    property var asked: []
+    function listen() {
+        const ask = Sessions.asksOstiole;
+        Sessions.asksOstiole = (command, then) => {
+            root.asked.push(command);
+            return ask(command, then);
+        };
     }
 
     function raises(since) {
@@ -77,9 +98,21 @@ ShellRoot {
     // whether its end has come, given what niri was asked since the press.
     readonly property var steps: [
         { address: "TURNSHOWN", path: "a cell held here, with the ostiole used last showing it",
+            twice: true,
             ends: (raised, spawned) => raised.join() === "51" && spawned.length === 0 },
-        { address: "LATELY", path: "a cell an ostiole is on already, though not the one used last",
-            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
+        { address: "LATELYSHOWN",
+            path: "a cell an ostiole is on already, though not the one used last",
+            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0
+                && root.asked.some(one => one.slice(1).join(" ") === "--to 9001 LATELYSHOWN") },
+        { address: "STALENONE", path: "a cell the file of an ostiole killed outright still names",
+            ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
+                && spawned[0].includes(`/pi-sessions/kitty.sock ${opened[0]} `)
+                && raised.length === 0 },
+        { address: "WORDLESS", path: "a cell on another machine with no words to join it by",
+            refused: "unjoined WORDLESS" },
+        { address: "UNHELD", path: "a cell here that nothing holds", refused: "unopened UNHELD" },
+        { address: "UNVIEWED", path: "a cell pi's host runs with no words to view it by",
+            refused: "unhosted UNVIEWED hosted" },
         { address: "HELDNONE", path: "a cell held here that no ostiole answered for",
             ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
                 && spawned[0].includes(`/pi-sessions/kitty.sock ${opened[0]} `)
@@ -169,14 +202,35 @@ ShellRoot {
 
     function press(one) {
         (one.sets ?? (() => {}))();
-        pressed = { acts: Niri.acts.length, spawns: Niri.spawns.length, at: Date.now() };
+        pressed = { acts: Niri.acts.length, spawns: Niri.spawns.length, at: Date.now(),
+            asked: asked.length, told: told.length };
         const went = Sessions.goTo(find(one.address));
+        if (one.refused !== undefined) {
+            // Refused inside the press, while what pressed still listens:
+            // an ostiole asked first answered that it went, and the
+            // refusal came after, to nobody.
+            Expect.expect(`Go To on ${one.path} is refused as it's pressed, no ostiole asked`,
+                went === false && told.slice(pressed.told).join() === one.refused
+                && asked.length === pressed.asked && Sessions.ostioleTurning === "",
+                JSON.stringify([went, told.slice(pressed.told), asked.slice(pressed.asked)]));
+            return;
+        }
         Expect.expect(`Go To on ${one.path} went`, went === true, String(went));
+        if (one.twice === true) {
+            // A second press while the ostiole is asked went too, and asks
+            // nothing again.
+            const again = Sessions.goTo(find(one.address));
+            Expect.expect(`a second Go To on ${one.path} went, asking nothing again`,
+                again === true && asked.length === pressed.asked + 1,
+                JSON.stringify([again, asked.slice(pressed.asked)]));
+        }
         if (one.atOnce === true)
             Expect.expect(`${one.path} is answered at once, no ostiole asked`, ended(one),
                 said());
     }
     function ended(one) {
+        if (one.refused !== undefined)
+            return raises(pressed.acts).length + Niri.spawns.length - pressed.spawns === 0;
         return one.ends(raises(pressed.acts), Niri.spawns.slice(pressed.spawns),
             opens(pressed.acts)) === true;
     }
@@ -190,6 +244,7 @@ ShellRoot {
                 if (!sessions.every(one => find(one.presence.addresses[0])))
                     return;
                 chosen();
+                listen();
                 Sessions.portalWords = entry;
                 keep(terminals);
                 step = 0;
@@ -212,6 +267,20 @@ ShellRoot {
             press(steps[step]);
         } catch (error) {
             Expect.fail(error.message);
+        }
+    }
+
+    Connections {
+        target: Sessions
+
+        function onUnjoined(session) {
+            root.told.push(`unjoined ${session.address}`);
+        }
+        function onUnopened(session) {
+            root.told.push(`unopened ${session.address}`);
+        }
+        function onUnhosted(session, why) {
+            root.told.push(`unhosted ${session.address} ${why}`);
         }
     }
 
