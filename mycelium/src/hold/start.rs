@@ -7,6 +7,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+pub use super::kit::Kit;
+
 /// How long a holder has to say it holds before it is given up on.
 const HOLDS_WITHIN: Duration = Duration::from_secs(10);
 
@@ -58,51 +60,6 @@ pub struct Starter {
     /// the starter's own environment, since no socket there would answer
     /// them. The node says it, so a worker machine's image need not.
     pub worker_socket: Option<PathBuf>,
-}
-
-/// The realm's kit as a node was given it, once checked
-/// ([`crate::declared::kit_checked`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Kit {
-    /// Carried: its folder, resolved as it was checked, goes first on
-    /// each path, so a link repointed since changes nothing.
-    Carried(PathBuf),
-    /// On the path of nothing the node starts, since an account but its
-    /// declarers could change which kit it is or what its tools are, or it
-    /// couldn't be read: what it was given as, and why.
-    Refused {
-        /// The folder as it was given.
-        given: PathBuf,
-        /// Why it is left off.
-        why: String,
-    },
-}
-
-impl Kit {
-    /// The folder that goes first on each path, where it is carried.
-    #[must_use]
-    pub fn carried(&self) -> Option<&Path> {
-        match self {
-            Self::Carried(folder) => Some(folder),
-            Self::Refused { .. } => None,
-        }
-    }
-
-    /// The kit as the machine record says it: its tools where it is
-    /// carried, and none, with why, where it is refused, so no need for a
-    /// tool is met by a kit no session is given.
-    #[must_use]
-    pub fn said(&self) -> Option<crate::facts::Kit> {
-        match self {
-            Self::Carried(folder) => crate::facts::kit(folder),
-            Self::Refused { given, why } => Some(crate::facts::Kit {
-                path: given.display().to_string(),
-                tools: Vec::new(),
-                refused: Some(why.clone()),
-                made: None,
-            }),
-        }
-    }
 }
 
 /// Where a holder starts. A scope of its own is what a stop reaches: when
@@ -516,7 +473,7 @@ impl Starter {
         if login {
             holder.arg("--login");
             // A terminal's hold has the person's own path already.
-            if let Some(kit) = self.kit.as_ref().and_then(Kit::carried) {
+            if let Some(kit) = self.kit.as_ref().and_then(Kit::for_a_hold) {
                 holder.arg("--kit").arg(kit);
             }
         }
