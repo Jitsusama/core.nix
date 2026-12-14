@@ -16,7 +16,9 @@ opened cell gone as the cell is stepped out of; a window resized in a glide leav
 keys' mark in sight, and a reading that lands in a step he made by hand, the keys' mark out
 of sight, leaving the view where his step put it; a press on the scale leaving the keys
 with the map; the foot's words for the view staying hidden under the outline while a glide
-still draws; and an opened cell's name on two lines of a phone at the most.
+still draws; the foot's line one line at a desk with a realm out of balance and the names'
+hiding or the keys' letting go said; and an opened cell's name on two lines of a phone at
+the most.
 """
 
 import re
@@ -32,9 +34,11 @@ from map_live import (
     SOON_MS,
     at_rest,
     at_the_fleets_moment,
+    balance,
     closer,
     drawn_whole,
     fleet,
+    fleet_moment,
     fleet_needs,
     fleet_picture,
     foot,
@@ -42,15 +46,19 @@ from map_live import (
     home,
     mark,
     rested_on,
+    said_now,
+    serve_realm,
     visiting,
 )
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
     from fleet_live import Reading
     from live_page import Served
+    from map_live import Record
     from stand_in_daemon import StandIn
 
 # The desks a view is judged at: a laptop's window and the narrowest the page calls a desk.
@@ -455,6 +463,47 @@ def test_the_foots_line_is_quiet_whole_what_wants_tending_a_count_in_its_own_ink
         expect(opened.first, "nor open the row of what wants tending").to_have_attribute(
             "data-id", re.compile("^m:")
         )
+
+
+@pytest.fixture
+def fleet_unbalanced(tmp_path: Path) -> Iterator[Served]:
+    """Serve the map beside the fleet's node and a balance that holds a flag, read at its moment."""
+    flag: Record = {"flag": "hot_while_cool", "hot": "kestrel", "cool": "osprey"}
+    told = {**balance(flag), "at": said_now(fleet_moment() / 1000)}
+    yield from serve_realm(tmp_path, {**fleet(), "balance": [told]})
+
+
+# How many lines the foot's line takes, and what it says.
+FOOT_LINES = """() => {
+  const line = document.querySelector("#asof");
+  const tall = Number.parseFloat(getComputedStyle(line).lineHeight);
+  const lines = Math.round(line.getBoundingClientRect().height / tall);
+  return [lines, line.textContent.replace(/\\s+/g, " ").trim()];
+}"""
+
+
+# With what wants tending counted and the realm out of balance said, "Names hidden." after
+# them ran the foot to a second line at his desk, and so did the keys letting go.
+@pytest.mark.parametrize("size", [DESKS[0], (1260, 790)])
+def test_the_foot_is_one_line_at_a_desk_with_the_names_hidden_and_the_keys_let_go(
+    browser: Browser, fleet_unbalanced: Served, size: tuple[int, int]
+) -> None:
+    with walking(browser, fleet_unbalanced, size) as page:
+        expect(foot(page), "the realm never read as out of balance").to_contain_text(
+            "unbalanced", timeout=SOON_MS
+        )
+        rested_on(page)
+        said = {"m": "Names hidden.", "Escape": "No cell held."}
+        for times in (None, STEPS[0]):
+            if times is not None:
+                page.keyboard.press("m")
+                page.keyboard.press("+")
+                closer(page, times)
+            for key, words in said.items():
+                page.keyboard.press(key)
+                expect(foot(page), f"{key} said nothing at the foot").to_contain_text(words)
+                lines, line = page.evaluate(FOOT_LINES)
+                assert lines == 1, f"{times or 'whole'}: the foot takes {lines} lines: {line}"
 
 
 # Where a phone's foot says what wants tending: its link's box and the room the foot's
