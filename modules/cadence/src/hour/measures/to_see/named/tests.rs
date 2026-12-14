@@ -5,7 +5,7 @@
 use std::fs;
 
 use super::super::tests::{HOUR, TEN, all, landing, mesh, note, put};
-use super::super::{UNSAID, told, unread_alone};
+use super::super::{UNSAID, measures, unread_alone, untold};
 use super::*;
 use crate::mesh::Mesh;
 
@@ -158,8 +158,7 @@ fn three_in_a_row(root: &std::path::Path) -> (Mesh, i64) {
 // no other name: told of it there, the session named leaves his rule.
 // An hour told of none is one run by hand, which names no work: a look
 // counts every session and says, on the line of named work, that it was
-// handed none; one that sends leaves his rule unjudged too, since it
-// would file the ask the timer's hour passes over.
+// handed none.
 #[test]
 fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
@@ -169,7 +168,7 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         .expect("the file of named work couldn't be written");
     let file = file.to_string_lossy().into_owned();
     let named = |name: &str| (name == "CADENCE_NAMED_WORK").then(|| file.clone());
-    let [ruled, _, on_named] = told(&there, now, "OWNER", true, named);
+    let [ruled, _, on_named] = measures(&there, now, "OWNER", true, named);
     assert_eq!(
         (ruled.now, ruled.target, on_named.now, on_named.behind),
         (
@@ -187,7 +186,7 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         m.says
             .ends_with(" (unread: this hour was handed no named work)")
     };
-    let [looked, passed, on_named] = told(&there, now, "OWNER", false, |_| None);
+    let [looked, passed, on_named] = measures(&there, now, "OWNER", false, |_| None);
     assert_eq!(
         (looked.now, looked.target, unread(&looked)),
         (3.0, Some(2.0), false),
@@ -202,49 +201,206 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         passed.key == UNSAID && !unread(&passed),
         "the landings that didn't say were left unread by an hour handed no named work"
     );
-    let [sent, _, _] = told(&there, now, "OWNER", true, |_| None);
+}
+
+/// What each of `lines` says, without the words before its «(unread: ».
+fn whys(lines: &[Measure; 3]) -> [&str; 3] {
+    lines
+        .each_ref()
+        .map(|m| m.says.split_once(" (unread: ").map_or("", |(_, why)| why))
+}
+
+// An hour that sends and was handed no named work can't tell work named
+// from churn: it leaves his rule unjudged, since it would file the ask
+// the timer's hour passes over, and says why in words alone on his rule
+// and on the line of named work. The landings that didn't say are read
+// as ever. Only this line of his rule is the hand's own.
+#[test]
+fn an_hour_that_sends_handed_no_named_work_leaves_his_rule_unjudged() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let (there, now) = three_in_a_row(dir.path());
+    let sent = measures(&there, now, "OWNER", true, |_| None);
     assert_eq!(
-        (sent.now, sent.target, unread(&sent)),
-        (3.0, None, true),
+        whys(&sent),
+        [
+            "this hour was handed no named work)",
+            "",
+            "this hour was handed no named work)"
+        ],
+        "an hour that sends, handed no named work, didn't say so on his rule and the \
+         named work alone"
+    );
+    let [ruled, passed, on_named] = &sent;
+    assert_eq!(
+        (ruled.now, ruled.target, unread_alone(ruled), untold(ruled)),
+        (3.0, None, true, true),
         "an hour that sends, handed no named work, judged his rule: it would ask the \
          orchestrator to steer a session the timer's hour passes over"
     );
+    assert_eq!(
+        (passed.key.as_str(), passed.now, unread_alone(passed)),
+        (UNSAID, 0.0, false),
+        "the landings that didn't say weren't read by an hour handed no named work"
+    );
+    assert_eq!(
+        (on_named.target, &on_named.behind, unread_alone(on_named)),
+        (None, &Vec::new(), true),
+        "the line of named work said a run in an hour handed none"
+    );
 }
 
-// A file that names the work is read as the account's config writes it,
-// and one that can't be read names none, so no torn file lets every
-// session out of the count.
+// The timer's hour is told of a file. Where that is no path, or a file
+// that isn't there, the hour can no more tell work named from churn
+// than a hand's: it says its file couldn't be read, and one that sends
+// leaves his rule unjudged, where it used to count every session and
+// ask the orchestrator to steer one on work asked of it. It isn't the
+// hand's line, so the red lines' fall counts it as one gone unread.
 #[test]
-fn the_named_work_is_read_from_its_file_and_a_file_unread_names_none() {
+fn an_hour_whose_file_of_named_work_is_unread_says_so_and_judges_no_run() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let (there, now) = three_in_a_row(dir.path());
+    let gone = dir.path().join("nowhere.json");
+    let gone = gone.to_string_lossy().into_owned();
+    let why = "this hour's file of named work couldn't be read)";
+    for path in [String::new(), gone] {
+        let told = |_: &str| Some(path.clone());
+        let sent = measures(&there, now, "OWNER", true, told);
+        assert_eq!(
+            (whys(&sent), sent[0].now, sent[0].target),
+            ([why, "", why], 3.0, None),
+            "an hour that sends judged his rule with its file of named work at {path:?} \
+             unread"
+        );
+        assert!(
+            unread_alone(&sent[0]) && !untold(&sent[0]),
+            "a file unread at {path:?} read as a figure, or as the hand's hour's line"
+        );
+        let looked = measures(&there, now, "OWNER", false, told);
+        assert_eq!(
+            (whys(&looked), looked[0].now, looked[0].target),
+            (["", "", why], 3.0, Some(2.0)),
+            "a look with its file of named work at {path:?} unread didn't count every \
+             session and say so on the line of named work"
+        );
+    }
+}
+
+// Where the mesh itself can't be read, each line says that once and
+// nothing of named work after it, whatever the hour was handed.
+#[test]
+fn a_mesh_unread_is_said_once_on_each_line_whatever_named_work_was_handed() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let nowhere = Mesh {
+        root: dir.path().join("nowhere"),
+    };
+    let sent = measures(&nowhere, 4 * HOUR / 1000, "OWNER", true, |_| None);
+    let [first, ..] = whys(&sent);
+    assert!(
+        !first.is_empty() && !first.contains("named work") && !first.contains("(unread: "),
+        "a mesh unread wasn't said once, alone, on his rule: {}",
+        sent[0].says
+    );
+    assert_eq!(
+        (whys(&sent), sent.each_ref().map(|m| m.target)),
+        ([first; 3], [None; 3]),
+        "a mesh unread wasn't said the same, unjudged, on each of the three lines"
+    );
+    assert!(
+        !untold(&sent[0]),
+        "a mesh unread read as the line of a hand's hour handed no named work"
+    );
+}
+
+// The hour hands its landings what its environment names, through the
+// one door every reader of the hour goes by: an hour that sends, with
+// none named there, leaves his rule unjudged, and a look judges it;
+// one that sends, told there of a file, leaves the session it names
+// out of his rule.
+#[test]
+fn the_hour_hands_its_landings_what_its_environment_names() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let (_, now) = three_in_a_row(&dir.path().join("pi/agentic-harness.pi"));
+    let file = dir.path().join("named.json");
+    fs::write(&file, r#"{"WRITER1": "a page of rooms"}"#)
+        .expect("the file of named work couldn't be written");
+    let file = file.to_string_lossy().into_owned();
+    let untold = crate::hour::measures::uncarried::Source::Untold;
+    let ruled = |to: Option<&str>, told: Option<&str>| {
+        let mut lines = Vec::new();
+        let told = |name: &str| told.filter(|_| name == FILE).map(str::to_owned);
+        crate::hour::read_apart(&mut lines, dir.path(), &untold, to, (now, now), told);
+        let found = lines.iter().find(|m| m.key == super::super::KEY);
+        found.map(|m| (m.now, m.target))
+    };
+    assert_eq!(
+        [
+            ruled(Some("O"), None),
+            ruled(None, None),
+            ruled(Some("O"), Some(&file))
+        ],
+        [
+            Some((3.0, None)),
+            Some((3.0, Some(2.0))),
+            Some((0.0, Some(2.0)))
+        ],
+        "the hour didn't hand its landings what its environment names, or whether it \
+         sends"
+    );
+}
+
+// A file that names the work is read as the account's config writes it.
+// A line names nothing whose name is no session's address, since the
+// card says every name, or whose words no card's line can hold.
+#[test]
+fn the_named_work_is_read_from_its_file_and_a_line_no_card_can_say_names_none() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let written = dir.path().join("named.json");
+    let text = r#"{"NAMED01": "  the words split ", "BLANK01": "  ", "LINES01": "a\nb",
+        "abc123": "a name in small letters", "TWO\nLINES": "a name of two lines",
+        "FIVE5": "a name too short"}"#;
+    fs::write(&written, text).expect("the file of named work couldn't be written");
+    assert_eq!(
+        Named::read(&written.to_string_lossy()),
+        Ok(work(&[("NAMED01", "the words split")])),
+        "the work wasn't read from its file without the blanks round its words, or a \
+         line named a piece whose name is no address or whose words no line can hold"
+    );
+}
+
+// A file that can't be read, or holds anything else, is said unread
+// with where it is, and so is a path that names none: no torn file
+// reads as a file naming nothing, which would count every session.
+#[test]
+fn a_file_of_named_work_unread_says_why_and_never_reads_as_naming_none() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
     let at = |name: &str, text: &str| {
         let path = dir.path().join(name);
         fs::write(&path, text).expect("the file of named work couldn't be written");
         path.to_string_lossy().into_owned()
     };
-    let written = at(
-        "named.json",
-        r#"{"NAMED01": "  the words split ", "BLANK01": "  ", "LINES01": "a\nb"}"#,
-    );
     assert_eq!(
-        Named::read(Some(&written)),
-        work(&[("NAMED01", "the words split")]),
-        "the work wasn't read from its file without the blanks round its words, or \
-         words that are blank or hold a line's end named a piece"
+        Named::read(&at("none.json", "{}")),
+        Ok(Named::default()),
+        "a file that names no work, as the timer's is where none is named, was unread"
     );
-    let gone = dir
-        .path()
-        .join("nowhere.json")
-        .to_string_lossy()
-        .into_owned();
+    let gone = dir.path().join("nowhere.json");
+    let gone = gone.to_string_lossy().into_owned();
     let (list, torn) = (at("list.json", "[]"), at("torn.json", r#"{"NAMED01": "#));
-    for (told, why) in [
-        (None, "an hour told of no file"),
-        (Some(""), "an hour told of an empty path"),
-        (Some(gone.as_str()), "a file that isn't there"),
-        (Some(list.as_str()), "a file that holds a list"),
-        (Some(torn.as_str()), "a torn file"),
+    for (path, why) in [
+        (gone, "a file that isn't there"),
+        (list, "a file that holds a list"),
+        (torn, "a torn file"),
     ] {
-        assert_eq!(Named::read(told), Named::default(), "{why} named some work");
+        let opens = format!("the named work at {path} is unread: ");
+        let read = Named::read(&path);
+        assert!(
+            read.as_ref().is_err_and(|said| said.starts_with(&opens)),
+            "{why} named some work, or didn't say where it is: {read:?}"
+        );
     }
+    assert_eq!(
+        Named::read(""),
+        Err("CADENCE_NAMED_WORK is set and names no file".to_owned()),
+        "an hour told of an empty path read a file"
+    );
 }
