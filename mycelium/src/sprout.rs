@@ -5509,8 +5509,9 @@ pub(crate) mod tests {
     // The guard a sprout's command stands behind, in a file of its own.
     mod guard;
 
-    // A sprout that names the quest its session works, and one that
-    // names none, in a file of their own for this one's length.
+    // A place no manifest names, the quest a sprout's session works,
+    // and what it tolerates, in files of their own for this one's length.
+    mod named;
     mod quest;
     mod tolerated;
 }

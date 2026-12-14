@@ -30,3 +30,8 @@ area, each a module of its `tests` that shares its helpers:
   it hands on tolerates each key it said and needs no more than the
   machine it named, its keys go on the wire, and one that says none
   holds no such key there.
+- `named.rs`: a sprout into a place by a name no manifest says. What
+  stays refused as naming no place: a path from the top of a checkout
+  that names no zone, one that stands in two checkouts naming zones,
+  and a last step cut short; and that a name past the bound from
+  every place's last step is told no place.
