@@ -86,8 +86,10 @@ asked refs/library/main refs/library/next
 [ "$ended" -eq 0 ] || fail "a read of two standing branches ended $ended"
 [ "$called" = "ls-remote --heads -- $url refs/heads/main refs/heads/next" ] ||
 	fail "the repository wasn't asked once for both: $called"
-want="{\"unit\":\"refs/library/main\",\"fields\":{\"head\":\"$one\"},\"ends\":false}
-{\"unit\":\"refs/library/next\",\"fields\":{\"head\":\"$two\"},\"ends\":false}"
+# The node holds a line of a source its table says to its unit and
+# fields alone, so a line saying more is refused whole.
+want="{\"unit\":\"refs/library/main\",\"fields\":{\"head\":\"$one\"}}
+{\"unit\":\"refs/library/next\",\"fields\":{\"head\":\"$two\"}}"
 [ "$said" = "$want" ] || fail "the heads weren't said: $said"
 
 # git is asked with no way to ask anybody for a sign-in, whatever the

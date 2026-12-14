@@ -18,8 +18,21 @@
 // minute's tick says it, which unweighed would close the gap a sleep is
 // read from; for `lock` it is the lock asked for, which weighed before
 // the sleep would have the stillness begin at the lock's asking; for
-// `key` it is a key, told as the compositor tells one, which weighed
-// before the sleep found him here from before it and changed nothing.
+// `key` it is a key, which weighed before the sleep found him here from
+// before it and changed nothing; for `ten` it is ten still minutes,
+// which weighed before the sleep began the stillness ten minutes before
+// the waking. For `used` a key comes before the sleep and the tick
+// after it, and for `unlock` the lock is asked for and a key comes at
+// it before the sleep, and the lock is let go after: keys in use from
+// before a sleep say nothing of who is there after it. For `pressed` the
+// lock, a key at it and ten still minutes all come before the sleep, and
+// after it a key at the lock and then the lock let go: a gap is found
+// once, so the unlocking his own keys make says him here. A key and the
+// ten minutes enter at the functions Still's own monitors call
+// (`stilled`, `tenStill`), not at the compositor, which nothing here
+// can have tell of one. It says too each time Still's word on keys in
+// use moves, with the line's word and times as they stand then, so the
+// check holds that a key is weighed before keys are said in use.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -35,6 +48,12 @@ ShellRoot {
     // returned, so the file is read here with nothing between the two.
     readonly property real written: Still.said
     onWrittenChanged: wrote()
+    readonly property bool used: Still.inUse
+    onUsedChanged: {
+        const state = Still.all.state;
+        console.info(`still check: keys in use ${root.used ? "yes" : "no"}, the word `
+            + `${state.word} since ${state.since} with a stillness from ${state.stillFrom}`);
+    }
     Component.onCompleted: {
         say();
         wrote();
@@ -45,14 +64,29 @@ ShellRoot {
     // that wasn't one, which the check reads past: it judges the last
     // write before Still's own word.
     function slept(heard: string): void {
+        const locks = ["unlock", "pressed"].includes(heard);
+        if (locks) {
+            Still.locked = true;
+        }
+        if (locks || heard === "used") {
+            Still.stilled(false);
+        }
+        if (heard === "pressed") {
+            Still.tenStill();
+        }
         Still.said -= 660000;
         console.info(`still check: asleep, the line last said at ${Still.said}`);
         if (heard === "lock") {
             Still.locked = true;
-        } else if (heard === "key") {
+        } else if (heard === "key" || heard === "pressed") {
             Still.stilled(false);
-        } else {
+        } else if (heard === "ten") {
+            Still.tenStill();
+        } else if (heard !== "unlock") {
             Still.say();
+        }
+        if (locks) {
+            Still.locked = false;
         }
     }
 
@@ -86,7 +120,7 @@ ShellRoot {
             if (isIdle) {
                 console.info("still check: two seconds with no key");
                 const heard = Quickshell.env("STILL_CHECK_SLEPT");
-                if (["tick", "lock", "key"].includes(heard)) {
+                if (["tick", "lock", "key", "ten", "used", "unlock", "pressed"].includes(heard)) {
                     root.slept(heard);
                 }
             }

@@ -1,0 +1,461 @@
+//! What a far record gains, heard as it is written. Once the whole
+//! record was read the node was asked every other second what it
+//! had gained, and each ask ran a reader on the machine that holds
+//! the log: the page stood up to two seconds behind its session,
+//! and a session at rest cost a reader at each look.
+//!
+//! So the node is asked to follow (mycelium's PROTOCOL.md, Entries,
+//! `follow`): the same ask for what the record gained, with the
+//! word beside it, on a connection that is kept. The node answers
+//! it as any ask and then says each entry as the log gains it, and
+//! `"Quiet"` each quarter of a minute in which it gains none, so a
+//! node that says nothing for longer than that has stopped. What it
+//! says is read a little at a time between looks at the terminal,
+//! for a quarter of a second where nothing comes, which is as
+//! often as a log here is read.
+//!
+//! A follow doesn't always stand. A node cuts one at a bound of
+//! its own, as it does every follow made over a link at five
+//! minutes and one whose session moved to another machine, and
+//! says where to ask again: that is asked at once, where the
+//! follow brought an entry or stood a quarter of a minute, so a
+//! node that cuts each ask as it comes isn't asked over and over.
+//! Every other end is a node that follows nothing now: one that
+//! refuses, as it does past eight follows at once; one from before
+//! the word, or with such a reader, which says the answer ended;
+//! one that failed or went quiet. Each but the last hangs up
+//! after what it said, which is what is heard. The record is then
+//! asked what it gained every other second as it was, and asked
+//! to follow again after a minute, by which a node that was
+//! started again or a follow that another gave up is found.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use super::newest::Wants;
+use super::{Asked, Far, HELD, LINE, bytes};
+use crate::node::waited::{line, waits_on};
+
+/// How long a follow is waited on for the node to say anything,
+/// each time it is heard: as long as a log here is left between
+/// reads, so the terminal is looked at as often beside either.
+const BEAT: Duration = Duration::from_millis(250);
+
+/// How long it is waited on once more for what the node says next,
+/// having said a line: what is there already and no more.
+const MOMENT: Duration = Duration::from_millis(1);
+
+/// The most lines of a follow taken before the terminal is looked
+/// at again, some four mebibytes of a reader's where each is full.
+const LINES: usize = 64;
+
+/// How long a node that followed nothing is left before it is
+/// asked to follow again.
+const AGAIN: Duration = Duration::from_secs(60);
+
+/// How long a follow that brought no entry must have stood for
+/// what cut it to be asked again at once: the time a node sends a
+/// follow nothing before it says so.
+const STOOD: Duration = Duration::from_secs(15);
+
+/// A far record's follow: the one that stands, where one does, and
+/// when the node is next asked for one, where it gave none. The
+/// one that stands is kept apart, so a record is no larger for
+/// what only a whole one has.
+#[derive(Default)]
+pub(super) struct Follows {
+    heard: Option<Box<Hearing>>,
+    until: Option<Instant>,
+}
+
+/// An ask to follow that the node hasn't ended.
+struct Hearing {
+    node: BufReader<UnixStream>,
+    /// What the reader printed after its last line break.
+    held: Vec<u8>,
+    /// Whether it brought an entry.
+    gained: bool,
+    asked: Instant,
+    /// When the node last said a line, once it has said one.
+    heard: Option<Instant>,
+}
+
+/// How a follow ended.
+enum Ended {
+    /// At a bound of the node's: it is asked again at once.
+    Again,
+    /// As one of a node that follows nothing now.
+    Later,
+}
+
+impl Far {
+    /// Whether the node is saying what the record gains as it is
+    /// written, so nothing is to be left between two reads of it.
+    pub fn followed(&self) -> bool {
+        self.follows.heard.is_some()
+    }
+
+    /// Hears what a follow of the record says, asking for one first
+    /// where none stands and it is time to, and says whether the
+    /// page's lines changed. None where the record isn't followed
+    /// now, and is to be asked what it gained: while the talk
+    /// before the entries read is still to come, and until a node
+    /// that followed nothing is asked again.
+    pub(super) fn follows(&mut self) -> Option<bool> {
+        if self.earlier.is_some() {
+            return None;
+        }
+        let mut hearing = match self.follows.heard.take() {
+            Some(hearing) => hearing,
+            None => self.follow()?,
+        };
+        let (changed, ended) = self.hears(&mut hearing);
+        self.follows.heard = match ended {
+            None => Some(hearing),
+            Some(Ended::Again) => self.follow(),
+            Some(Ended::Later) => {
+                self.follows.until = Some(Instant::now() + AGAIN);
+                None
+            }
+        };
+        Some(changed)
+    }
+
+    /// Asks the node to follow the record after the last entry
+    /// read, where it is time to. A node that can't be asked is
+    /// left as one that followed nothing: the ask for what the
+    /// record gained is the one that says why.
+    fn follow(&mut self) -> Option<Box<Hearing>> {
+        let now = Instant::now();
+        if self.follows.until.is_some_and(|until| now < until) {
+            return None;
+        }
+        let mut ask = self.ask(&Wants::Gained);
+        ask["Entries"]["follow"] = json!(true);
+        let asked = UnixStream::connect(&self.socket)
+            .and_then(|mut node| writeln!(node, "{ask}").map(|()| node));
+        self.follows.until = asked.is_err().then_some(now + AGAIN);
+        Some(Box::new(Hearing {
+            node: BufReader::new(asked.ok()?),
+            held: Vec::new(),
+            gained: false,
+            asked: now,
+            heard: None,
+        }))
+    }
+
+    /// Takes the lines the node has said of a follow, waiting a
+    /// beat for the first, and says whether the page's lines
+    /// changed and how the follow ended, where it did.
+    fn hears(&mut self, hearing: &mut Hearing) -> (bool, Option<Ended>) {
+        let (first, quiet) = self.waits;
+        let mut changed = false;
+        let waits = std::iter::once(BEAT).chain(std::iter::repeat(MOMENT));
+        for wait in waits.take(LINES) {
+            // A line that has begun is waited on as any of the
+            // node's is: read a part at a time, the part read when
+            // a beat ran out would be lost, and the entry with it.
+            if !came(&mut hearing.node, wait) {
+                break;
+            }
+            let Ok(Some(said)) = line(&mut hearing.node, quiet, LINE) else {
+                return (changed, Some(Ended::Later));
+            };
+            hearing.heard = Some(Instant::now());
+            match self.heeds(hearing, &said) {
+                Ok(gained) => changed |= gained,
+                Err(ended) => return (changed, Some(ended)),
+            }
+        }
+        // Its first line is waited on for longer, as any answer's.
+        let silent = match hearing.heard {
+            Some(heard) => heard.elapsed() > quiet,
+            None => hearing.asked.elapsed() > first,
+        };
+        (changed, silent.then_some(Ended::Later))
+    }
+
+    /// Takes `said`, a line of the node's under a follow, and says
+    /// whether the page's lines changed, or how the follow ended.
+    fn heeds(&mut self, hearing: &mut Hearing, said: &str) -> Result<bool, Ended> {
+        let said: Value = serde_json::from_str(said).unwrap_or_default();
+        if let Some(piece) = said["Out"].as_str() {
+            // What is no piece leaves the next no line to be the
+            // rest of: the record is asked for after the last
+            // entry read whole.
+            hearing.held.extend(bytes(piece).ok_or(Ended::Later)?);
+            let last = self.last.clone();
+            let changed = self.takes(&mut hearing.held, &Wants::Gained, &mut Asked::default());
+            hearing.gained |= self.last != last;
+            return if hearing.held.len() > HELD {
+                Err(Ended::Later)
+            } else {
+                Ok(changed)
+            };
+        }
+        if said["Cut"].is_object() {
+            let stood = hearing.gained || hearing.asked.elapsed() >= STOOD;
+            return Err(if stood { Ended::Again } else { Ended::Later });
+        }
+        // That it is reading, `"Quiet"`, and what a later node says
+        // that isn't known. After a refusal, and after an answer
+        // that ended or failed, the node hangs up, and that is
+        // what ends the follow.
+        Ok(false)
+    }
+}
+
+/// Whether the node at `node` says anything `within` that long, a
+/// byte or that it hung up. What it said is left to be read.
+fn came(node: &mut BufReader<UnixStream>, within: Duration) -> bool {
+    let bound = node.get_ref().set_read_timeout(Some(within));
+    let read = bound.and_then(|()| node.fill_buf().map(|_| ()));
+    !matches!(read, Err(why) if waits_on(why.kind()))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::record::far::newest::NEWEST;
+    use crate::record::far::newest::tests::{answer, caught};
+    use crate::record::far::tests::{Node, PAUSE, entering, entry, out};
+    use crate::record::tests::said;
+    use crate::wrote::{replied, typed};
+
+    impl Far {
+        /// The record as one whose node followed nothing a moment
+        /// ago, for the cases of an ask for what it gained.
+        pub(in crate::record::far) fn unfollowed(mut self) -> Self {
+            self.follows.until = Some(Instant::now() + AGAIN);
+            self
+        }
+    }
+
+    /// The entries a case's record gains, each a line of a reader.
+    fn lines() -> [String; 4] {
+        [
+            entry(&typed("e1", "One")),
+            entry(&replied("e2", "Two")),
+            entry(&typed("e3", "Three")),
+            entry(&replied("e4", "Four")),
+        ]
+    }
+
+    /// The record of `s1` at `node`, read whole, waiting on the node
+    /// a minute for the first line of an answer and `quiet` for each
+    /// after it.
+    fn read(node: &Node, quiet: Duration) -> Far {
+        let waits = (Duration::from_secs(60), quiet);
+        let far = Far::within(&node.socket(), "s1", waits, &mut |_| Ok(()));
+        far.expect("the node says the record")
+    }
+
+    /// Reads `far` for what it gained until `done` says it has all
+    /// a case waits for, forty times at the most, which is ten
+    /// seconds of a follow that says nothing.
+    fn until(far: &mut Far, done: impl Fn(&Far) -> bool) {
+        for _ in 0..40 {
+            if done(far) {
+                return;
+            }
+            let _ = far.more();
+        }
+        panic!("it never came: the page is {:?}", said(far.page()));
+    }
+
+    /// An ask to follow after the entry `after`.
+    fn follow(after: &str) -> Value {
+        json!({"after": after, "follow": true})
+    }
+
+    /// The ask a record is first read by, for its newest.
+    fn newest() -> Value {
+        json!({"last": NEWEST, "lean": true})
+    }
+
+    /// Whether the node has said a line of the follow that stands,
+    /// by which it has said what it was asked.
+    fn answered(far: &Far) -> bool {
+        let heard = |hearing: &Hearing| hearing.heard.is_some();
+        far.follows.heard.as_deref().is_some_and(heard)
+    }
+
+    const MINUTE: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn what_a_record_gains_is_heard_on_one_ask_as_the_node_says_it() {
+        let [one, two, three, _] = lines();
+        let pause = || PAUSE.to_owned();
+        let quiet = "\"Quiet\"".to_owned();
+        // An entry goes over as many lines of the node's as hold it.
+        let (start, end) = three.split_at(30);
+        let followed = vec![
+            entering(),
+            out(&two),
+            pause(),
+            quiet,
+            out(start),
+            out(end),
+            pause(),
+            pause(),
+        ];
+        let node = Node::of("record-far-followed", vec![answer(&[one]), followed]);
+        let mut far = read(&node, MINUTE);
+        assert!(!far.followed(), "nothing is followed before it is read");
+        until(&mut far, |far| said(far.page()).len() == 2);
+        assert!(far.followed(), "the node goes on being heard");
+        until(&mut far, |far| said(far.page()).len() == 3);
+        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
+        assert_eq!(said(far.page()), held, "each entry, as it was said");
+        let asked = [newest(), follow("e1")];
+        assert_eq!(node.asked(), asked, "one ask for all it gained");
+    }
+
+    #[test]
+    fn a_node_that_follows_nothing_is_asked_as_it_was_and_to_follow_only_later() {
+        let [one, two, three, _] = lines();
+        let answers = vec![
+            answer(&[one]),
+            // A node from before the word says what was gained, and
+            // that the answer ended.
+            answer(&[two]),
+            answer(&[three]),
+            answer(&[]),
+            answer(&[]),
+        ];
+        let node = Node::of("record-far-unfollowed", answers);
+        let mut far = read(&node, MINUTE);
+        until(&mut far, |far| {
+            said(far.page()).len() == 2 && !far.followed()
+        });
+        assert_eq!(far.more().ok(), Some(true), "an entry gained, asked for");
+        assert_eq!(far.more().ok(), Some(false), "nothing gained");
+        // The minute it is left for has gone.
+        far.follows.until = Some(Instant::now());
+        until(&mut far, |far| far.follows.until > Some(Instant::now()));
+        let asked = [
+            newest(),
+            follow("e1"),
+            json!({"after": "e2"}),
+            json!({"after": "e3"}),
+            follow("e3"),
+        ];
+        assert_eq!(node.asked(), asked, "what each ask was for");
+    }
+
+    #[test]
+    fn a_follow_the_node_cuts_is_asked_again_at_once_where_it_stood_and_later_where_not() {
+        let [one, two, ..] = lines();
+        let cut = |after: &str| json!({"Cut": {"after": after, "why": "ask again"}}).to_string();
+        let answers = vec![
+            answer(&[one]),
+            // One that brought an entry, and one that brought none.
+            vec![entering(), out(&two), cut("e2")],
+            vec![entering(), cut("e2")],
+            answer(&[]),
+            // One that brought none and stood.
+            vec![entering(), PAUSE.to_owned(), cut("e2")],
+            vec![entering(), PAUSE.to_owned()],
+        ];
+        let node = Node::of("record-far-follow-cut", answers);
+        let mut far = read(&node, MINUTE);
+        until(&mut far, |far| far.follows.until.is_some());
+        assert_eq!(far.more().ok(), Some(false), "asked what it gained");
+        let asked = [newest(), follow("e1"), follow("e2"), json!({"after": "e2"})];
+        assert_eq!(node.asked(), asked, "again at once only after an entry");
+        far.follows.until = None;
+        assert_eq!(far.more().ok(), Some(false), "it is asked to follow");
+        let long = Instant::now().checked_sub(STOOD);
+        let hearing = far.follows.heard.as_mut().expect("a follow stands");
+        hearing.asked = long.expect("a clock that has run so long");
+        let anew = |hearing: &Hearing| Some(hearing.asked) > long;
+        until(&mut far, |far| {
+            answered(far) && far.follows.heard.as_deref().is_some_and(anew)
+        });
+        assert_eq!(node.asked(), [follow("e2"), follow("e2")], "again at once");
+    }
+
+    #[test]
+    fn a_follow_the_node_refuses_or_goes_quiet_on_is_let_go_and_the_record_asked() {
+        let [one, two, three, four] = lines();
+        let refused = "8 asks to follow a session's entries are being answered here already";
+        let answers = vec![
+            answer(&[one]),
+            vec![json!({ "Err": refused }).to_string()],
+            answer(&[two]),
+            // A node waited on for its first line longer than for
+            // each after it, which then says none for longer than
+            // that, and one more that is never heard.
+            vec![
+                PAUSE.to_owned(),
+                entering(),
+                out(&three),
+                PAUSE.to_owned(),
+                PAUSE.to_owned(),
+                out(&four),
+            ],
+            answer(&[]),
+        ];
+        let node = Node::of("record-far-follow-refused", answers);
+        let mut far = read(&node, Duration::from_millis(100));
+        until(&mut far, |far| said(far.page()).len() == 2);
+        far.follows.until = None;
+        until(&mut far, |far| far.follows.until.is_some());
+        assert_eq!(far.more().ok(), Some(false), "asked what it gained");
+        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
+        assert_eq!(said(far.page()), held, "a node let go is heard no more");
+        let asked = [
+            newest(),
+            follow("e1"),
+            json!({"after": "e1"}),
+            follow("e2"),
+            json!({"after": "e3"}),
+        ];
+        assert_eq!(node.asked(), asked, "what each ask was for");
+    }
+
+    #[test]
+    fn a_follow_that_says_what_is_no_piece_is_let_go_with_nothing_after_it_taken() {
+        let [one, two, ..] = lines();
+        let odd = json!({"Out": "no base64!"}).to_string();
+        let followed = vec![entering(), odd, out(&two), PAUSE.to_owned()];
+        let node = Node::of("record-far-follow-odd", vec![answer(&[one]), followed]);
+        let mut far = read(&node, MINUTE);
+        until(&mut far, |far| far.follows.until.is_some());
+        assert_eq!(said(far.page()), ["Person e1: One"], "what came after");
+    }
+
+    #[test]
+    fn a_record_is_followed_only_once_the_talk_before_its_newest_is_read() {
+        let [one, two, three, _] = lines();
+        let answers = vec![
+            answer(&[three, caught("e3", true)]),
+            answer(&[two, caught("e2", true)]),
+            answer(&[]),
+            answer(&[one, caught("e1", false)]),
+            vec![entering(), PAUSE.to_owned()],
+        ];
+        let node = Node::of("record-far-follow-owed", answers);
+        let mut far = read(&node, MINUTE);
+        assert_eq!(far.more().ok(), Some(false), "a block, and more owed");
+        assert!(!far.followed(), "followed with the talk before owed");
+        assert_eq!(far.more().ok(), Some(true), "the record's first is read");
+        assert!(far.followed(), "it is followed once it is whole");
+        until(&mut far, answered);
+        let before = |entry: &str| json!({"lean": true, "last": 2000, "before": entry});
+        let asked = [
+            newest(),
+            before("e3"),
+            json!({"lean": true, "after": "e3"}),
+            before("e2"),
+            // Lean, as the reader answers.
+            json!({"lean": true, "after": "e3", "follow": true}),
+        ];
+        assert_eq!(node.asked(), asked, "what each ask was for");
+    }
+}

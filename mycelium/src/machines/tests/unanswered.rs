@@ -13,7 +13,7 @@ use crate::placement::tests::machine;
 // own. The machine here says that it always reaches `cove`, costs
 // nothing and never leaves.
 #[test]
-fn a_machine_is_told_as_a_room_by_a_reach_only_where_a_node_named_its_network() {
+fn a_machine_is_told_as_a_worker_machine_by_a_reach_only_where_a_node_named_its_network() {
     let tern = machine("tern", "linux", 60, &["cove"]);
     assert!(
         is_worker_machine(&tern, &Guarded::of(&["cove"])),

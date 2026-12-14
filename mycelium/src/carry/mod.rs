@@ -1043,11 +1043,11 @@ pub fn back_here_said((quest, here, to): (&str, &str, &str), step: &str, said: &
 }
 
 /// What follows [`ended_said`]'s words of a carry that failed, for
-/// whoever ordered it: of `again`, the sessions that run again on
-/// `here`, that they do; of `not`, each that doesn't, with why; and
-/// where this machine's node started none because the carry failed at
-/// a step by which a start may have been asked on `to` (`asked`),
-/// that, and where to look. Nothing where it has nothing to add.
+/// whoever ordered it: that `again` run again on `here`; of `not`,
+/// each that doesn't, with why; and where `asked`, the carry failing
+/// at a step by which a start may have been asked on `to`, that the
+/// node of the machine carried from starts none, named by its machine,
+/// and where to look. Nothing where it has nothing to add.
 #[must_use]
 pub fn failed_here_said(
     (here, to): (&str, &str),
@@ -1074,8 +1074,8 @@ pub fn failed_here_said(
     if asked {
         let _ = write!(
             said,
-            " A start may have been asked on {to} by that step, so this machine's node \
-             starts nothing again here: `mycelium sessions` shows where each runs."
+            " A start may have been asked on {to} by that step, so {here}'s node starts \
+             nothing again here: `mycelium sessions` shows where each runs."
         );
     }
     said
@@ -1434,18 +1434,17 @@ fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
 /// each [`STILL_EVERY`] with how long it has; a look that can't tell
 /// what `to` holds is waited on as one that found each owed, and said
 /// as what it was where the wait ends on it. The wait is the share
-/// step's own ([`Hands::hold_wait`]), and
-/// begins afresh where fewer are owed than at any look before, or
-/// the quest is seen to cross as a wait for its starts sees it
-/// ([`Crossed::look`]), so a large quest's handover isn't given up
-/// on while its files still arrive there.
+/// step's own ([`Hands::hold_wait`]), and begins afresh where fewer are
+/// owed than at any look before, or the quest is seen to cross as a
+/// wait for its starts sees it ([`Crossed::look`]), so a large quest's
+/// handover isn't given up on while its files still arrive there.
 ///
 /// Where the wait ends with `to` having said of none that it holds
 /// it, the failure arose there ([`Arose::There`]): a machine that
 /// takes no handover is that machine's to mend. Where the node of
 /// `here`, the machine carried from, stopped, or what `to` holds
-/// couldn't be told, it says nothing of where. What it gives: that
-/// node by its machine's name where it stopped.
+/// couldn't be told, it says nothing of where. It names that node by
+/// its machine's name.
 fn held_there(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -1653,8 +1652,8 @@ fn unheld(
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
 /// failed. A wait cut short as `here`'s node stops says only that, as
-/// nothing follows from it of the starts. What it gives: that node by
-/// its machine's name. With nothing started there, there is nothing to
+/// nothing follows from it of the starts. It names that node by its
+/// machine's name. With nothing started there, there is nothing to
 /// look for. Once each has run, it answers how many of them were
 /// parked there, never seen running.
 ///
@@ -3160,6 +3159,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod failed_here;
     mod framed;
     mod handed;
     mod node_stopped;
@@ -4389,7 +4389,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sibling_rooms_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
+    fn a_sibling_worker_machines_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
         let machine = |name: &str| Need::Machine(name.to_owned());
         let unpinned = "it doesn't need skiff by name and nothing more";
         for needs in [

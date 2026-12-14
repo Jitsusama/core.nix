@@ -374,7 +374,7 @@ const SAID_FIRST: &str = "this node serves no quests' record, and its record of 
 // refuses, and each says which record. Until 10 December 2026 any
 // name kept made it one.
 #[tokio::test]
-async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
+async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (machine, _holdings, _session) =
@@ -408,7 +408,7 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
 // refuses in the same words. Until 10 December 2026 its look told
 // who orchestrates by its claims and gave every session no fence.
 #[tokio::test]
-async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
+async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine() {
     const OWN_ACCOUNT: &str = "this node serves no quests' record, and skiff's sessions run as \
                                its node's own account, which may write what a seat says of \
                                itself";
@@ -443,7 +443,7 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
 // no room either, and its look and its carry say so. The carry's
 // words name the seat first, then why.
 #[tokio::test]
-async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
+async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     const NO_WORKERS: &str = "this node serves no quests' record, and what this machine \
                               declares wasn't read as a worker's";
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -103,7 +103,7 @@ async fn a_machine_the_makers_record_names_is_sprouted_on_whatever_its_node_says
 // tells a room from it. A mark for another machine, a quest's folder
 // holding neither word, and a word of some other kind name it not.
 #[tokio::test]
-async fn a_worker_the_makers_record_doesnt_name_is_no_room_unless_its_node_says_no_person_works() {
+async fn a_worker_the_maker_doesnt_name_is_no_made_machine_unless_its_node_says_no_person_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut machine, given, _book) = skiff_beside_machines(dir.path());
     let tern = machine.asks.starting_as("tern", "7e7e7e7e");
@@ -137,7 +137,7 @@ async fn a_worker_the_makers_record_doesnt_name_is_no_room_unless_its_node_says_
 // longer names, so it names none until it is kept whole again; a room
 // whose own node says no person works there needs no record.
 #[tokio::test]
-async fn a_makers_record_last_kept_with_a_fault_names_no_room_beside() {
+async fn a_makers_record_last_kept_with_a_fault_names_no_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, given, _book) = skiff_beside_machines(dir.path());
     let tern = machine.asks.starting_as("tern", "7e7e7e7e");
@@ -498,7 +498,7 @@ async fn a_machine_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unname
 // the refusal says which bar the word failed beside what the maker's
 // record lacked.
 #[tokio::test]
-async fn a_worker_whose_node_says_another_maker_or_none_is_no_room_and_is_told_which() {
+async fn a_worker_whose_node_says_another_maker_or_none_is_no_worker_machine_and_is_told_which() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&machine);

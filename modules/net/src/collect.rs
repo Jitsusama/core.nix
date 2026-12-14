@@ -1,15 +1,16 @@
 //! One record of the home network from what each source said: the modem,
 //! the switch, then eero's devices and links, in that order, so a reader
 //! always finds the same device in the same place, each receiver's,
-//! printer's, Apple TV's and television's own figures on eero's device
-//! for it; then
+//! printer's, Apple TV's, television's and thermostat's own figures on
+//! eero's device for it; then
 //! where it runs out of room (src/room.rs).
 
 use serde_json::Value;
 
+use crate::homekit::heard;
 use crate::model::{self, Device, Kept, LinkState, Medium, Network, SCHEMA, SourceState};
 use crate::room;
-use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
+use crate::sources::{airplay, eero, homekit, hp, modem, samsung, sony, switch};
 
 /// What each source said in one round of reads.
 pub struct Said {
@@ -29,6 +30,9 @@ pub struct Said {
     /// What each Samsung box eero lists that could be a TV answered, and
     /// its last answer as a TV.
     pub televisions: Vec<samsung::Asked>,
+    /// What each accessory paired with this machine said, and its last
+    /// reading.
+    pub thermostats: Vec<heard::Asked>,
 }
 
 /// One minute's record, each source carried over from the minutes `kept`
@@ -65,6 +69,10 @@ pub fn network(said: Said, now: u64) -> Network {
     for found in televisions {
         hear_the_television(&mut eero.devices, found);
     }
+    let (thermostat_source, thermostats) = homekit::read(said.thermostats, now);
+    for found in thermostats {
+        homekit::hear(&mut eero.devices, found);
+    }
     if let Some(switch) = &switch {
         // eero lists the switch as a wired client by the same hardware
         // address; the switch's own source says more, so it stands for
@@ -81,6 +89,7 @@ pub fn network(said: Said, now: u64) -> Network {
             .chain(printer_source)
             .chain(apple_tv_source)
             .chain(television_source)
+            .chain(thermostat_source)
             .collect(),
         devices: modem
             .into_iter()
@@ -254,6 +263,7 @@ mod tests {
             printers: vec![(hp::tests::MAC.into(), Ok(hp::tests::answers()))],
             apple_tvs: vec![(airplay::tests::MAC.into(), Ok(airplay::tests::answer()))],
             televisions: vec![samsung::tests::asked()],
+            thermostats: vec![homekit::tests::answering(NOW)],
         }
     }
 
@@ -696,6 +706,7 @@ mod tests {
             printers: Vec::new(),
             apple_tvs: Vec::new(),
             televisions: Vec::new(),
+            thermostats: Vec::new(),
             ..contract()
         };
         let network = network(said, NOW);

@@ -252,8 +252,9 @@ impl Pacer {
         self.unlinked = 0;
         let began = self.clock.now();
         let rest = self.pacing.rest.0.as_secs_f64();
-        // Whether strain kept it going once the rest's own length was over.
-        let mut strained = false;
+        // Whether strain kept it going once the rest's own length was over,
+        // and whether it slept at all.
+        let (mut strained, mut slept) = (false, false);
         loop {
             let at = self.clock.now();
             let waited = at - began - rest;
@@ -269,6 +270,7 @@ impl Pacer {
                 break;
             }
             strained |= waited >= 0.0;
+            slept = true;
             self.clock.sleep(LOOK_EVERY);
             if let Some(took) = self.probe.as_mut().and_then(|probe| probe.sync()) {
                 self.strain.felt(self.clock.now(), took);
@@ -278,8 +280,10 @@ impl Pacer {
         }
         let ended = self.clock.now();
         // A rest a hurry or a stop ended at its first look slept none,
-        // and counted as one would pull the length of a rest down.
-        self.done.rests += usize::from(ended > began);
+        // and counted as one would pull the length of a rest down. By
+        // whether it slept, since a machine's clock moves between any
+        // two reads of it: every such rest counted as one before.
+        self.done.rests += usize::from(slept);
         self.done.rested += ended - began;
         // From the rest's own length, as the item's four minutes are
         // counted, and not from the look that found it over: a look is a

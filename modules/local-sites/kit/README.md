@@ -47,20 +47,28 @@ builds.
 A redrawn page's list of keys is opened to be read, so while it is open the
 list itself holds focus and nothing in it wears the ring. The page asks for
 that in its markup, `<dialog class="keypanel" id="keys" autofocus>`, and
-`keys.ts` does it: as it opens the list on `?`, and when the browser says it
-opened the list itself, at a press of the head's Keys. Firefox reads the
-attribute on a dialog without help; Chromium gives focus to the list's first
-control whatever the list asks, and scrolls the list to it, so the script
-also puts the list back at its top. The sheet draws no ring of its own
-(`quiet-head.css`): it is modal, and its edge says where focus is.
+`keys.ts` does it, once for each opening: as it opens the list on `?`, and
+when the browser says it opened the list itself, at a press of the head's
+Keys. The browser says the same of a list `?` opened, a task later, and that
+list is left as it then stands, so a Tab or a scroll made in between is
+kept. Firefox reads the attribute on a dialog without help; Chromium gives
+focus to the list's first control whatever the list asks, and scrolls the
+list to it, so the script also puts the list back at its top. The sheet
+draws no ring of its own (`quiet-head.css`): it is modal, and its edge says
+where focus is.
 
-Tab goes from the list to its first control, which is ringed as any is.
-Shift+Tab is the browser's to answer, as it is from the first control of
-any modal dialog: Chromium leaves the page at it, and comes in at the list's
-last control at the next. Escape, `?` and a press outside close the list,
-and focus goes back to what held it. A list that doesn't ask, as the home's
+Tab goes from the list to its first control, which is ringed as any is,
+and a key Tab brings into sight is scrolled to below the band the list's
+name stands on, never under it: the sheet's scroll padding is the band's
+height. Shift+Tab is the browser's to answer, as it is from the first
+control of any modal dialog: Chromium leaves the page at it, and comes in
+at the list's last control at the next. Escape, `?` and a press outside
+close the list, and focus goes back to what held it. A press is outside
+where it both began and ended off the sheet: one let go on the sheet, or
+dragged off it, closes nothing. A list that doesn't ask, as the home's
 and a document's, keeps the browser's choice. `heads-are-the-kits` reads
-every redrawn page's markup for the attribute.
+every redrawn page's markup for the attribute, and every page Biome lets
+bear it for anything else that would take focus as the page loads.
 
 ## A Page Drawn as an Outline
 

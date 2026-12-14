@@ -80,14 +80,17 @@ function heldFrom(held, heardOf, { places, at, holding }) {
 // in the places' order by name, saying where its time went as a key's does, so a slow update says
 // whether it waited before the launcher took it, in the shell, or after its frame began (Joel's 20
 // changes in machine, 6 past 50 ms, 2026-11-11). Where they name the daemons whose lines set them
-// going, `by`, it says how many each did, most first, as Now is made from many.
+// going, `by`, it says how many each did, most first, as Now is made from many. Where they name
+// the `screen` each was shown on, and niri's frame there as `refresh`, the line ends as a key's
+// does, "; on DP-4 at 60 Hz" (Presented.js's screensSaid), last, where cadence reads it.
 function changesSaid(changes) {
     const places = [...new Set(changes.map(one => one.place))].sort();
     return places.map(place => {
         const its = changes.filter(each => each.place === place);
         const one = Presented.took(its);
         return `launcher: ${one.count} ${one.count === 1 ? "change" : "changes"} in ${place} `
-            + `${Presented.tookSaid(one, "the line")}${whose(its)}${changesParted(its)}`;
+            + `${Presented.tookSaid(one, "the line")}${whose(its)}${changesParted(its)}`
+            + Presented.screensSaid(its);
     });
 }
 

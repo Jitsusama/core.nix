@@ -23,8 +23,9 @@ type ToEnd = mpsc::Sender<Option<Vec<u8>>>;
 struct Feeding {
     /// What takes each piece on to the link's end ([`take_on`]).
     taking: AbortHandle,
-    /// Where a piece the node said goes. There is room for one.
-    said: mpsc::Sender<Feed>,
+    /// Where the bytes of a piece the node said go, or the input's
+    /// end. There is room for one.
+    said: ToEnd,
     /// Whether the link said it takes a piece and none has come
     /// since: the only time one may.
     takes: bool,
@@ -179,21 +180,33 @@ impl Readers {
     /// Takes `piece`, which the node said of the input of the run
     /// handed as `ask`, without waiting. One for a run that isn't
     /// fed, or that ended or was let go, is dropped; one out of
-    /// turn, before the link said it takes one, lets its run go,
-    /// which says why as its end, naming the link by the machine
-    /// it reaches.
+    /// turn, before the link said it takes one, and one that isn't
+    /// base64 each let its run go, which says why as its end,
+    /// naming the link by the machine it reaches. A piece that
+    /// isn't base64 has no bytes to hand on, and handed on as the
+    /// input's end it would have the command take what came before
+    /// it for the whole.
     fn fed(&mut self, ask: u64, piece: Feed) {
         let Some(feeding) = self.feeds.get_mut(&ask) else {
             return;
         };
-        if std::mem::take(&mut feeding.takes) {
-            // In turn there is room.
-            let _ = feeding.said.try_send(piece);
-            return;
-        }
+        let why = if std::mem::take(&mut feeding.takes) {
+            let bytes = match piece {
+                Feed::Piece(piece) => crate::run::bytes(&piece).map(Some),
+                Feed::End => Ok(None),
+            };
+            if let Ok(bytes) = bytes {
+                // In turn there is room.
+                let _ = feeding.said.try_send(bytes);
+                return;
+            }
+            fed::not_base64_at_a_link(&self.machine)
+        } else {
+            fed::out_of_the_nodes_turn(&self.machine)
+        };
         self.let_go(ask);
         let running = self.running.clone();
-        let stopped = Ran::Failed(fed::out_of_the_nodes_turn(&self.machine));
+        let stopped = Ran::Failed(why);
         self.reading.spawn(async move {
             // The connection may have closed; then nobody needs telling.
             let _ = running.send((ask, Some(stopped))).await;
@@ -243,13 +256,12 @@ impl Readers {
 /// and hands on the piece the node `says` against that word. So one
 /// piece at most waits in the link's process, ahead of the other
 /// machine's word that it takes one. It ends with the input's end,
-/// and once the link's end takes no more, its run having ended. A
-/// piece that isn't base64 is handed on as the input's end, short
-/// of what the run's ask said, which stops the run where it runs.
+/// and once the link's end takes no more, its run having ended.
+/// What the node `says` comes as its bytes, or as the input's end.
 async fn take_on(
     ask: u64,
     to_end: ToEnd,
-    mut says: mpsc::Receiver<Feed>,
+    mut says: mpsc::Receiver<Option<Vec<u8>>>,
     takes: mpsc::Sender<u64>,
 ) {
     // An error once the link's end takes no more.
@@ -261,11 +273,9 @@ async fn take_on(
             said = says.recv() => said,
             () = to_end.closed() => return,
         };
-        let bytes = match said {
-            Some(Feed::Piece(piece)) => crate::run::bytes(&piece).ok(),
-            Some(Feed::End) => None,
-            // The run was let go, and this with it.
-            None => return,
+        // None once the run was let go, and this with it.
+        let Some(bytes) = said else {
+            return;
         };
         let ends = bytes.is_none();
         room.send(bytes);

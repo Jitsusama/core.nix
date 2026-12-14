@@ -235,7 +235,7 @@ mod tests {
     use super::*;
     use crate::balance::Load as Carried;
     use crate::facts::HeldFor;
-    use crate::placement::tests::{machine, needing, pressed};
+    use crate::placement::tests::{KEEPS_ONE, machine, needing, pressed};
     use crate::placement::{Load, Loads, decide_as};
 
     /// When the replayed starts were placed, half a minute after their
@@ -410,9 +410,9 @@ mod tests {
         // Osprey is near wren, the roomiest, and near tern, the
         // tightest, which are too far apart to be near each other.
         let machines = vec![
-            worker_machine("wren", 51),
-            worker_machine("osprey", 48),
-            worker_machine("tern", 45),
+            worker_machine("wren", 54),
+            worker_machine("osprey", 51),
+            worker_machine("tern", 48),
         ];
         let spreading = Weights {
             keeps: None,
@@ -657,7 +657,7 @@ mod tests {
     // among machines to fill read as answered elsewhere, under the very
     // weights its node runs.
     #[test]
-    fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
+    fn a_run_kept_among_worker_machines_to_fill_replays_as_its_node_weighed_it() {
         let machines = vec![worker_machine("wren", 48), worker_machine("tern", 20)];
         let at: jiff::Timestamp = AT.parse().expect("a time");
         // An answer that was no start, weighed by `weights` as a node
@@ -700,7 +700,7 @@ mod tests {
             "the weights its node runs answer a run where its node did"
         );
         let start = Record { start: true, ..run };
-        let again = replay(&[start], &[], &Weights::STARTING, &Guarded::of(&[]));
+        let again = replay(&[start], &[], &KEEPS_ONE, &Guarded::of(&[]));
         assert_eq!(
             again.changed,
             elsewhere("wren", "tern"),
@@ -725,12 +725,12 @@ mod tests {
         // An ask weighed filling a machine, as a `"Place"` is, is no run: the
         // candidate's keeping answers it, alike where it keeps the same
         // and elsewhere where it keeps to nothing.
-        let asked = answered(&machines, &Loads::new(), &Weights::STARTING);
+        let asked = answered(&machines, &Loads::new(), &KEEPS_ONE);
         assert_eq!(placed_on(&asked.decision.placement), Some("tern"));
         let again = replay(
             std::slice::from_ref(&asked),
             &[],
-            &Weights::STARTING,
+            &KEEPS_ONE,
             &Guarded::of(&[]),
         );
         assert_eq!(

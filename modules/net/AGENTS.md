@@ -11,15 +11,16 @@ derived from what's read.
 ## The Words
 
 A device is one box, and its roles are what it does: modem, router,
-access point, switch, receiver, printer, television or client
-(docs/glossary.md's Network words). One eero is one device with the
+access point, switch, receiver, printer, television, thermostat or
+client (docs/glossary.md's Network words). One eero is one device with the
 router and access point roles, listed once. Each vendor is a source
 behind those roles: eero's record (the eero daemon's), the cable modem's
 status pages, the switch's web page, a Sony receiver's UPnP answers, an
-HP printer's status pages, an Apple TV's AirPlay answer and a Samsung
-TV's own page. No vendor's command reads another vendor's equipment, so
-the modem, the switch, the receiver, the printer, the Apple TV and the
-TV are net's alone, and `eero` keeps only what's eero's.
+HP printer's status pages, an Apple TV's AirPlay answer, a Samsung
+TV's own page and a paired HomeKit accessory's own answers. No
+vendor's command reads another vendor's equipment, so the modem, the
+switch, the receiver, the printer, the Apple TV, the TV and the
+thermostat are net's alone, and `eero` keeps only what's eero's.
 
 ## The Record
 
@@ -48,7 +49,9 @@ TV are net's alone, and `eero` keeps only what's eero's.
 - `devices`: each device's generic fields, its ports and radios, a
   role's own block (a modem's channels and log, a receiver's volume and
   what it's doing, a printer's ink and what it's doing, a television's
-  power), a client's `speed`
+  power, a thermostat's temperature, humidity, what it's doing, mode,
+  set points and room sensors, with whether it answered and when it
+  was read), a client's `speed`
   each way as eero counts it, now and at its busiest in eero's last hour
   with when, and `detail`, every
   field each source gives about it in the source's own words.
@@ -213,6 +216,24 @@ the service to look at, and eero's devices stay as last read.
   one listing no devices, asks no TV and forgets none. The answer stays as
   `detail.samsung`, but for its ids and the addresses eero gives. The
   daemon only reads it: keys are pressed by the command, below.
+- The `homekit` source: each HomeKit accessory paired with this machine
+  (below), and only those, so a house with none paired names no such
+  source. Each minute the daemon asks each one eero lists on, at the
+  address eero gives, over a session its pairing verifies afresh, and
+  reads `/accessories` (`src/homekit/heard.rs`), each step held to 2 s
+  as a modem page is, and the whole of an answer to 6 s, so one that
+  half-answers holds the round no longer than any source. The pairing
+  is opened once while the daemon runs, and again after a verify it
+  fails, since it may have been made anew; one whose file won't open as
+  a pairing isn't tried again until the file changes. A minute eero's
+  record lists no devices asks none and forgets none.
+  `src/sources/homekit.rs` makes eero's
+  device for it a thermostat, its figures in °C whatever its screen
+  shows. One heard once keeps its last reading while it's silent, or
+  while eero stops listing it, said as not answering with when it was
+  read, until its pairing is gone. A thermostat never sleeps, so the
+  source is unreachable while none answers, saying why. The daemon only
+  reads it: a set point is changed by the command, below.
 
 It listens on nothing and asks nothing outside the home network. Away
 from home the modem doesn't answer, and the record says so while eero's
@@ -220,14 +241,16 @@ devices stay.
 
 ## The TV's Remote
 
-`net devices NAME press KEY` and `net devices NAME wake`
-(`src/television/`) act on a device the record names a television, or
+`net devices NAME press KEY`, `net devices NAME apps` and
+`net devices NAME wake` (`src/television/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
 They run from the command rather than the daemon, since only a person or
 an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
-`allowed_now`) and `net.woken/1` (`device`, `heard`) under `--json`.
+`allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
+`running` and `on_screen`) and `net.woken/1` (`device`, `heard`) under
+`--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -252,6 +275,20 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
   A token the TV hands is kept even when the key then fails to go.
   TLS or WebSocket spoken otherwise than a TV speaks it fails as
   `Failed` with no retry, since a retry reaches the same.
+- `apps` takes no channel and no Allow. Samsung's TVs since 2022 don't
+  answer the channel's `ed.installedApp.get`, so there is no list to
+  ask for; instead each app's own page on 8001, which needs no token,
+  answers its id with the app's name and whether it's running and on
+  screen, or a 404 where it isn't installed. net asks after each id in
+  `television/apps.txt`, the community's list, four at a time, each at
+  most a second, following no redirect and read to 4 KiB, which takes
+  about a second on the home network. A name with a control in it, or
+  past 100 characters, is no app's, since it's said on a terminal. Any
+  ask that isn't answered at all fails the list as a TV in standby,
+  offering `wake`; away from home nothing is asked. They're said with
+  the app on screen first, then those running, then the rest by name.
+  An app not in the list isn't found, and opening or closing one isn't
+  offered yet.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -294,12 +331,22 @@ Its tests talk to a TV played on a local socket without TLS
 
 ## HomeKit Accessories
 
-`net devices NAME pair CODE` and `net devices NAME thermostat`
-(`src/homekit/`) pair a HomeKit accessory with this machine directly, as
-a controller of its own rather than through an Apple home, and read or
-set a thermostat through it. Like the TV's acts, they run from the
-command, not the daemon. They answer `net.paired/1` (`device`,
-`accessory`) and `net.thermostat/1` (`device`, `temperature_c`,
+`net devices NAME pair [CODE]`, `net devices NAME forget` and
+`net devices NAME thermostat` (`src/homekit/`) pair a HomeKit accessory
+with this machine directly, as a controller of its own rather than
+through an Apple home, unpair it, and read or set a thermostat through
+it. Like the TV's acts, they run from the command, not the daemon, and
+wait 20 s at each step, since pair-setup's proof is slow work for an
+accessory. `pair` with no code reads it from standard input, prompting
+when a person is there, so the code stays out of the shell's history
+and an agent can pipe it. `forget` removes this machine's pairing on
+the accessory, over a verified session, then the kept pairing; one that
+won't verify or won't open is forgotten here anyway, and the answer
+says to disconnect it on the accessory's screen. A pairing that merely
+can't be opened now, systemd-creds not answering, is never deleted.
+They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
+(`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
+(`device`, `temperature_c`,
 `humidity`, `running`, `mode`, `target_c`, `heat_below_c`,
 `cool_above_c`, `sensors`) under `--json`.
 
@@ -392,7 +439,8 @@ words is `said.rs`, and what the line carried over the last day is
   channels and log, a receiver's volume and what it's doing, a
   printer's ink, what it's doing and the pages it has printed, a
   television's power, that the TV didn't say it, or that it isn't
-  answering as a TV, then what each source says that those didn't, in
+  answering as a TV, a thermostat's figures, its room sensors and,
+  while it's silent, when it last read, then what each source says that those didn't, in
   the source's words. A list of records or a series of readings is left
   to `--json`, which keeps every source's detail whole, but for a
   printer's statuses, read field by field as HP names them; its usage

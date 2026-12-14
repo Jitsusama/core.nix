@@ -1916,7 +1916,7 @@ mod tests {
     // #720's fix-after: an answer its room couldn't be given just then
     // was dropped, and its session waited on for nothing.
     #[tokio::test]
-    async fn an_answer_its_room_cant_be_given_is_kept_while_its_session_wants_it() {
+    async fn an_answer_its_worker_machine_cant_be_given_is_kept_while_its_session_wants_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
         let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
@@ -2698,7 +2698,7 @@ mod tests {
     }
 
     #[test]
-    fn the_command_is_told_the_room_the_session_and_its_quest() {
+    fn the_command_is_told_the_worker_machine_the_session_and_its_quest() {
         let asking = Asking::new(shell("true")).expect("a command");
         let mut ask = asks(&[wanting("AAAAAA", "tern", KIND, Some("{}"))])
             .pop()

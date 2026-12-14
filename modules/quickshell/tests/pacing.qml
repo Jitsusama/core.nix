@@ -2162,6 +2162,32 @@ QtObject {
         check(failures, "a change says whose line set it going", whose.join("\n"),
             "launcher: 4 changes in on presented a median 60 ms from the line, "
             + "the slowest 70 ms, the p99 70 ms, 1 within 50 ms, from machine 2, wifi 1");
+        // His changes read a median 28 ms on the panel and 35 at the
+        // monitor, a 60 Hz frame being twice the panel's, and the line
+        // named no screen to tell a docked day by (13 Dec). Each place's
+        // line ends with the screens its own changes were shown on, as a
+        // key's does and after everything else it says, each once, bare
+        // where niri timed none; one that names no screen ends as before.
+        const onScreens = ChangesPresented.changesSaid([
+            { place: "machine", from: 0, heard: 5, refreshed: 7, begun: 15, at: 40,
+                screen: "eDP-1", refresh: 8.33, by: "machine" },
+            { place: "machine", from: 100, heard: 102, held: 104, refreshed: 122, begun: 130,
+                at: 190, screen: "DP-4", refresh: 16.67, by: "machine" },
+            { place: "machine", from: 200, at: 230, screen: "DP-4", refresh: 0 },
+            { place: "quests", from: 0, at: 70, screen: "winit", refresh: 0 },
+            { place: "wifi", from: 0, at: 70, screen: "" }
+        ]);
+        check(failures, "a change says the screens it was shown on, last, as a key does",
+            onScreens.join("\n"),
+            "launcher: 3 changes in machine presented a median 40 ms from the line, "
+            + "the slowest 90 ms, the p99 90 ms, 2 within 50 ms, from machine 2: a median 2 ms "
+            + "before the shell heard it, 2 waiting on the pace, 8 in the shell and 25 from its "
+            + "frame's start; 1 held for a slice of its own, the longest 18 ms; on eDP-1 at 120 "
+            + "Hz and DP-4 at 60 Hz\n"
+            + "launcher: 1 change in quests presented a median 70 ms from the line, "
+            + "the slowest 70 ms, the p99 70 ms, 0 within 50 ms; on winit\n"
+            + "launcher: 1 change in wifi presented a median 70 ms from the line, "
+            + "the slowest 70 ms, the p99 70 ms, 0 within 50 ms");
 
         // Joel's 12:06 keys each came to their frame in 10 to 53 ms but
         // were presented a median 101 ms from the key, and nothing said

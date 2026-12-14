@@ -101,7 +101,7 @@ async fn a_carry_a_machine_answers_as_handed_to_its_node_is_told_on_and_keeps_it
 // placed it and sent it over the very link judged. It is counted from
 // its placing.
 #[tokio::test]
-async fn a_run_placed_on_a_machine_keeps_it_before_the_room_answers() {
+async fn a_run_placed_on_a_machine_keeps_it_before_the_worker_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, _claims) = linking(dir.path(), &ROOMS);
     // Where the stand-in for the end of wren's link is kept.

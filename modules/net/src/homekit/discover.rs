@@ -180,7 +180,14 @@ mod tests {
     /// An answer as an ecobee gave one, its PTR, SRV and TXT, the SRV's
     /// target compressed as a pointer.
     fn ecobees() -> Vec<u8> {
-        let mut packet = vec![0, 0, 0x84, 0, 0, 0, 0, 3, 0, 0, 0, 0];
+        answered(Some(&["c#=5", "id=02:00:00:00:A0:01", "md=ECB501", "sf=1"]))
+    }
+
+    /// An ecobee's answer with `txt` as its TXT record's strings, or with
+    /// no TXT record at all.
+    fn answered(txt: Option<&[&str]>) -> Vec<u8> {
+        let records = if txt.is_some() { 3 } else { 2 };
+        let mut packet = vec![0, 0, 0x84, 0, 0, 0, 0, records, 0, 0, 0, 0];
         let service_at = packet.len();
         packet.extend(name(SERVICE));
         packet.extend([0, 12, 0, 1, 0, 0, 0x11, 0x94]);
@@ -196,9 +203,12 @@ mod tests {
         let srv = [&[0, 0, 0, 0, 0x94, 0x6b][..], &name("ecobee-hall.local")].concat();
         packet.extend(u16::try_from(srv.len()).expect("fits").to_be_bytes());
         packet.extend(srv);
+        let Some(txt) = txt else {
+            return packet;
+        };
         packet.extend(pointer);
         packet.extend([0, 16, 0x80, 1, 0, 0, 0x11, 0x94]);
-        let txt: Vec<u8> = ["c#=5", "id=02:00:00:00:A0:01", "md=ECB501", "sf=1"]
+        let txt: Vec<u8> = txt
             .iter()
             .flat_map(|pair| {
                 let mut out = vec![u8::try_from(pair.len()).expect("fits")];
@@ -237,6 +247,23 @@ mod tests {
                 model: Some("ECB501".to_owned()),
             }),
             "the SRV's port and the TXT's id, sf and md"
+        );
+    }
+
+    #[test]
+    fn only_an_accessory_saying_sf_1_is_open_to_pairing() {
+        let pairable =
+            |txt: Option<&[&str]>| read(&answered(txt)).map(|advertised| advertised.pairable);
+        assert_eq!(
+            pairable(Some(&["id=02:00:00:00:A0:01", "sf=0"])),
+            Some(false),
+            "sf=0 is paired already"
+        );
+        assert_eq!(pairable(None), Some(false), "no TXT says nothing of it");
+        assert_eq!(
+            read(&answered(None)).map(|advertised| advertised.port),
+            Some(37995),
+            "the SRV alone still says where it listens"
         );
     }
 

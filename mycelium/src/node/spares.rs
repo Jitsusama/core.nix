@@ -17,7 +17,6 @@
 //! ask says never spares it, nor anything a share carries in.
 
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -29,6 +28,8 @@ use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 
 mod opening;
+mod said;
+mod theirs;
 mod whose;
 
 use opening::{Unjudged, opened};
@@ -89,6 +90,20 @@ pub struct Trees {
     pub told: Option<PathBuf>,
 }
 
+/// Whether `machine`'s node reads the records of `trees` as a
+/// judging does, or they are the node's own or not there. The three
+/// folders are opened and the records listed and read as a judging
+/// does both, and the log is told of each not believed, of a
+/// listing past a bound and of a record unread as a judging tells
+/// it, so a node says as it is made what its first judging would
+/// of them. No tree a record names is opened, so no path one names
+/// keeps a node from starting.
+pub fn records_believed(trees: &Trees, machine: &str) -> bool {
+    let whose = Whose::of(trees, machine);
+    whose.tells();
+    whose.believed()
+}
+
 /// Where a run asked by `asker`, another machine, in `folder` on
 /// `machine`, this one, stands: in no work tree of `trees`, or in one
 /// of a quest `shares` holds with `asker`.
@@ -110,30 +125,34 @@ pub fn ground(
 ) -> Result<Footing, String> {
     let refused = |unjudged: Unjudged| unjudged.refusal(machine, folder, asker);
     let (opened, real) = opened(folder).map_err(refused)?;
+    let whose = Whose::of(trees, machine);
     Ok(Footing {
-        ground: judged(&real, asker, trees, shares)?,
+        ground: judged(&real, folder, asker, &whose, trees, shares)?,
         opened,
     })
 }
 
-/// Where a run asked by `asker` in `real`, the path of a folder opened,
-/// stands.
+/// Where a run asked by `asker` in `folder`, one opened whose path
+/// is `real`, stands, the records being `whose`.
 fn judged(
     real: &Path,
+    folder: &Path,
     asker: &str,
+    whose: &Whose<'_>,
     trees: &Trees,
     shares: Option<&Places>,
 ) -> Result<Ground, String> {
-    let whose = Whose::of(trees);
-    let records = records(&trees.records, &whose);
-    let rooted = tree_under(real, &trees.root).filter(|tree| whose.binds(tree));
-    let Some(tree) = rooted.or_else(|| recorded_under(real, &records)) else {
+    let records = whose.records();
+    let Some(tree) = whose
+        .rooted(real)
+        .or_else(|| recorded_under(real, &records))
+    else {
         return Ok(Ground::Plain(real.to_owned()));
     };
-    let refused = format!("{asker} asked to run in {}, a work tree", tree.display());
-    let holders = holders(&tree, &records);
-    if holders.is_empty() {
-        return Err(format!("{refused} no session here is recorded holding"));
+    let refused = whose.refuses(asker, folder, &tree);
+    let holders = whose.held(holders(&tree, &records));
+    if let Some(unheld) = whose.unheld(&tree, &holders, &refused, asker) {
+        return Err(unheld);
     }
     // A session working no quest here may work in the tree too, and its
     // work is no shared quest's.
@@ -147,14 +166,10 @@ fn judged(
         .map(|(session, _)| session.as_str())
         .collect();
     if !loose.is_empty() {
-        return Err(format!(
-            "{refused} held by {}, where pi keeps no quest for {}",
-            holders.join(", "),
-            loose.join(", ")
-        ));
+        return Err(whose.loose(&holders, &loose, &refused, asker));
     }
     let quests: BTreeSet<String> = worked.into_iter().filter_map(|(_, quest)| quest).collect();
-    let named = quests.iter().cloned().collect::<Vec<_>>().join(", ");
+    let named = whose.says(&quests.iter().map(String::as_str).collect::<Vec<_>>());
     let Some(places) = shares else {
         return Err(format!(
             "{refused} of {named}, and this machine shares no quest"
@@ -195,15 +210,17 @@ fn judged(
     } else if !unshared.is_empty() {
         Err(format!(
             "{refused} of {named}, of which {} isn't shared with {asker}",
-            unshared.join(", ")
+            whose.says(&unshared)
         ))
     } else if !above.is_empty() {
         Err(format!(
             "{refused} of {named}, shared with {asker} only as above another: {}",
-            above.join(", ")
+            whose.says(&above)
         ))
     } else if let Some((quest, error)) = unread {
-        Err(unknown(asker, &tree, &named, quest, &error))
+        let (refused, into) = (format!("{refused} of {named}"), whose.into(&tree));
+        let tree = whose.named(folder, &tree);
+        Err(unknown(asker, tree, &refused, &into, quest, &error))
     } else if whose.spares() {
         Ok(Ground::Shared {
             folder: real.to_owned(),
@@ -216,25 +233,33 @@ fn judged(
     }
 }
 
-/// What refuses a run `asker` asked in `tree`, a work tree of the
-/// quests `named`, where the ledger of `quest`, one of them, is there
-/// and can't be read for `error`, which the log is told, and every
-/// ledger of theirs that reads shares its quest with `asker` in its
-/// own right: the refusal says what mends it and whose that is to
-/// bring about, as an act's does ([`crate::acts::TELLS`]), and names
-/// no path of the ledger's.
-fn unknown(asker: &str, tree: &Path, named: &str, quest: &str, error: &io::Error) -> String {
+/// What refuses a run `asker` asked in `tree`, as the log names it
+/// ([`Whose::named`]), where the ledger of `quest`, one of the
+/// tree's quests, is there and can't be read for `error`, which the
+/// log is told, and every ledger of theirs that reads shares its
+/// quest with `asker` in its own right. It opens as `refused`, which
+/// names the tree's quests, says what mends it and whose that is to
+/// bring about, as an act's does ([`crate::acts::TELLS`]), names no
+/// path of the ledger's, and says the tree no run is let into as
+/// `into`.
+fn unknown(
+    asker: &str,
+    tree: &Path,
+    refused: &str,
+    into: &str,
+    quest: &str,
+    error: &io::Error,
+) -> String {
     let tree = tree.display();
     said!(
         "a run {asker} asked in {tree} is refused, the ledger of {quest} being there and \
          unread: {error}"
     );
     format!(
-        "{asker} asked to run in {tree}, a work tree of {named}, of which the ledger of \
-         {quest} is there and can't be read, so whether {quest} is shared with {asker} \
-         isn't known. What mends it is that ledger read again, which is for whoever keeps \
-         the machine asked to bring about. No run {asker} asks is let into {tree} until \
-         then: {}",
+        "{refused}, of which the ledger of {quest} is there and can't be read, so whether \
+         {quest} is shared with {asker} isn't known. What mends it is that ledger read \
+         again, which is for whoever keeps the machine asked to bring about. No run \
+         {asker} asks is let into {into} until then: {}",
         crate::acts::TELLS
     )
 }
@@ -256,28 +281,6 @@ struct Record {
     path: PathBuf,
     #[serde(default)]
     sessions: Vec<String>,
-}
-
-/// The broker's records in `records`, each with its tree's path resolved.
-/// A record that can't be read, or whose tree is gone, names nothing,
-/// and one another account writes is read and believed as `whose` says.
-fn records(records: &Path, whose: &Whose) -> Vec<Record> {
-    let Ok(entries) = fs::read_dir(records) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension() == Some(OsStr::new("json")))
-        .filter_map(|path| whose.read(&path))
-        .filter_map(|text| serde_json::from_slice::<Record>(&text).ok())
-        .filter_map(|record| {
-            Some(Record {
-                path: whose.bound(&record.path)?,
-                sessions: whose.holders(record.sessions),
-            })
-        })
-        .collect()
 }
 
 /// The tree `real`, a resolved folder, stands in among those the broker
@@ -327,8 +330,10 @@ mod tests {
 
     use super::*;
 
+    mod bounded;
     mod harness;
     mod passed;
+    mod unbelieved;
     mod unread;
 
     const SHARED: &str = "QEST-20261117-HARBOR";

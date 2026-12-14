@@ -12,6 +12,7 @@
 # for the press made while one was being asked or for those a walk from
 # outside made; and, in words of their own, a line for each time his
 # keys asked the door with no press, one that took it, two that refused,
+# the line of a press a signal ended after them,
 # one asked at the minute's tick, two whose program a signal ended and
 # the one that refused after them, one that found the door gone and the
 # one that took it a minute on, and one a machine that keeps no mark
@@ -284,6 +285,7 @@ $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z
 $keys 20: nothing was marked: nobody is there
 $keys 20: nothing was marked: nobody is there
+$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout

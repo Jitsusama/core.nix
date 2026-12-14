@@ -876,7 +876,7 @@ fn a_machine_keeps_what_a_far_end_said_unheld_once_it_is_held() {
 // the one held for as long as the first stood: up to a day (our
 // council on this, 000035: F8, F21 and F24).
 #[test]
-fn a_room_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
+fn a_worker_machine_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
@@ -1177,7 +1177,7 @@ fn a_machine_holds_to_its_name_a_line_its_ways_file_names_by_its_makers_word() {
 // And where the way was heard from the very machine the name is,
 // over a link something held to that name.
 #[test]
-fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word() {
+fn a_worker_machine_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];

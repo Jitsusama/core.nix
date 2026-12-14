@@ -368,9 +368,29 @@ fi
 sieved
 echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
   "and this account's settings" >> "${L}"
+# A value said here holds its one line: one with a newline in it, or
+# another character that writes no letter, would lay a line after it
+# that reads as this run's own, so it is said as bash writes one.
+one_line() {
+  said=${1:0:200}
+  [[ ${said} != *[[:cntrl:]]* ]] || printf -v said '%q' "${said}"
+}
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
-  echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
+  one_line "${RED_FIRST_CARGO}"
+  echo "RED_FIRST_CARGO names ${said}: red-first runs that as cargo" >> "${L}"
 fi
+# A program named to cargo as its compiler, or as what it runs one
+# through, compiles in rustc's place, and one that builds nothing
+# leaves cargo saying the crate compiled over an earlier build's test
+# programs. A machine may build truly through one, so each is left
+# set and said.
+for name in RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER CARGO_BUILD_RUSTC \
+  CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER; do
+  [[ -n ${!name:-} ]] || continue
+  one_line "${!name}"
+  echo "${name} is set where this was asked, to «${said}», and is left set: cargo" \
+    "compiles by it" >> "${L}"
+done
 if [[ -n ${git_named} ]]; then
   echo "set where this was asked, and unset here:${git_named}: git answers for the" \
     "checkout this is run in, by the settings its files hold" >> "${L}"
@@ -381,7 +401,8 @@ fi
 # would have had the head read against a line of its own naming,
 # with nothing in the log to show it.
 if [[ -n ${RED_FIRST_MAIN+set} ]]; then
-  echo "RED_FIRST_MAIN was set where this was asked, to «${RED_FIRST_MAIN:0:200}», and is" \
+  one_line "${RED_FIRST_MAIN}"
+  echo "RED_FIRST_MAIN was set where this was asked, to «${said}», and is" \
     "unset here: red-first reads main as fetched" >> "${L}"
   unset RED_FIRST_MAIN
 fi

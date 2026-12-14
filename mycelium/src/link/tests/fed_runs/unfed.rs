@@ -6,9 +6,10 @@
 //! where it is asked, before a link is looked for. The log says it
 //! once for a machine and a kind, of sixteen machines a kind, and
 //! what it has said is kept for as long as the process runs: every
-//! case in this program shares it. So the one case here that reads
+//! case in this program shares it. So each case here that reads
 //! those lines asks of machines no other case is refused for, and
-//! first of tern, the one machine the other cases are.
+//! the one that counts to sixteen asks first of tern, the one
+//! machine the other cases are.
 
 use super::*;
 
@@ -142,5 +143,44 @@ async fn the_log_says_a_refused_run_once_a_machine_and_a_kind_and_of_sixteen_mac
         ),
         (Vec::new(), 2, 1),
         "the eighteenth machine is said by nothing, nor is one said before said again"
+    );
+}
+
+/// Asks `machine` a run that says it is fed, with no input, and
+/// holds that it is refused: the kind the other cases are refused
+/// so for two machines of, tern and one more, so a machine asked
+/// here is among its sixteen.
+async fn asked_with_no_input(asks: &starts::Asks, machine: &str) {
+    let refused = asks.run(machine, fed_run(3)).await;
+    assert!(refused.is_err(), "a fed run with no input is refused");
+}
+
+// Whoever asks names the machine, and a name is cut for the log at
+// 64 bytes, where a character ends: one whose sixty-fourth byte is
+// the first of a two-byte letter is said by the 63 bytes before it.
+#[tokio::test]
+async fn the_log_cuts_a_refused_runs_machine_where_a_character_ends() {
+    let asks = starts::Asks::default();
+    let before = "w".repeat(63);
+    asked_with_no_input(&asks, &format!("{before}\u{e9}-wren")).await;
+    assert_eq!(
+        said_of(&before),
+        [line(&before, NO_INPUT)],
+        "a name with a two-byte letter astride its sixty-fourth byte is said by the 63 \
+         bytes before that letter"
+    );
+}
+
+// A line break in a name is said as a space, so no asker writes a
+// line of its own making under the log's.
+#[tokio::test]
+async fn the_log_says_a_refused_runs_machine_on_one_line_though_its_name_breaks_one() {
+    let asks = starts::Asks::default();
+    asked_with_no_input(&asks, "wren\na run is refused: made up").await;
+    let plain = "wren a run is refused: made up";
+    assert_eq!(
+        said_of(plain),
+        [line(plain, NO_INPUT)],
+        "a line break in a name is said as a space, on the one line"
     );
 }

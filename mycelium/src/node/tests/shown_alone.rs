@@ -332,7 +332,7 @@ pub(super) fn said_of(before: usize, session: &str) -> Vec<String> {
 // that his lists hold every session; a room that links the room beside
 // it can say who lives there instead, once the list alone reads that.
 #[tokio::test]
-async fn a_session_a_machine_tells_of_the_room_it_links_is_listed_and_kept_nowhere() {
+async fn a_session_a_machine_tells_of_the_worker_machine_it_links_is_listed_and_kept_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);

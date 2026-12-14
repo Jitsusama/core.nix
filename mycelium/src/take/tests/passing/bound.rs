@@ -210,7 +210,7 @@ async fn a_build_proved_goes_onward_to_the_machines_its_take_named() {
 // none, so the build goes to none: a bare word heard by a machine
 // that runs this stops there.
 #[tokio::test]
-async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_room() {
+async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_worker_machine() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
     std::os::unix::fs::symlink(&path, tern.links().join("mycelium.onward"))
         .expect("the bare word is laid");
@@ -476,7 +476,7 @@ fn a_word_left_naming_a_build_in_words_that_end_a_line_is_said_on_one_line() {
 // line about or stand as two names, is counted in what the log says
 // of the take's word and never said there.
 #[test]
-fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
+fn a_worker_machine_named_as_no_machine_is_counted_in_the_log_and_never_said() {
     let path = a_build().path;
     let said = |machines: &[&str]| to(&path, machines).onward.to_string();
     assert_eq!(

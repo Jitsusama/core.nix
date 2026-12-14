@@ -472,7 +472,14 @@ Programs run beside the repository rather than built into the command:
   of them too, and an address not said whole. The log says that
   `WRITERS_GATE_FROM` named the address where it did, what
   `RED_FIRST_CARGO` names
-  where it names a program, red-first's word of why a head
+  where it names a program, what each name cargo takes a compiler
+  by, or what it runs one through, holds where it names a program
+  (`RUSTC`, `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER` and the
+  three under `CARGO_BUILD_`), each left set, since a machine may
+  build truly through one, what each of these or `RED_FIRST_MAIN`
+  held said on one line, as bash writes a value that holds a
+  newline or another character that writes no letter, so none lays
+  a line that reads as the run's own, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
   file its reader lost its place in. Each case red-first says only
@@ -510,7 +517,11 @@ Programs run beside the repository rather than built into the command:
   build that made some of a half's programs and held others fresh
   passes; and a head that moves no file of the crate over the last
   one built in that tree and target, a second run of one head among
-  them, builds nothing and is red, its line saying how to ask again.
+  them, builds nothing and is red, its line saying how to ask again;
+  and a program named to cargo as its compiler that builds nothing
+  has cargo say the line all the same, which the log's line of that
+  name alone shows, a compiler named in a cargo config file not
+  even so.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
@@ -605,8 +616,11 @@ Programs run beside the repository rather than built into the command:
   stand-in cargo that stays, or says a line a second and then nothing
   for less than the bound, run beside them
 - `writers-gate-stale-test.sh`: its cases of a build that built
-  nothing of the tree, the stand-in cargo saying at a build what a
-  case orders in place of the crate compiled, run beside them
+  nothing of the tree, of a program named to cargo as its compiler
+  and of a value said in the log that holds a line of its own, the
+  stand-in cargo saying at a build what a case orders in place of
+  the crate compiled and keeping each such name it held, run beside
+  them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them

@@ -102,7 +102,7 @@ async fn an_ask_from_another_process_is_said_once_a_process_for_sixteen_at_most(
 }
 
 #[tokio::test]
-async fn a_tray_lanes_say_into_says_so_once_naming_the_room_and_where_the_mark_rests() {
+async fn a_tray_lanes_say_into_says_so_once_naming_the_worker_machine_and_where_the_mark_rests() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let twelve = format!("{TERN}/12");
@@ -134,7 +134,7 @@ async fn a_tray_lanes_say_into_says_so_once_naming_the_room_and_where_the_mark_r
 }
 
 #[tokio::test]
-async fn an_ask_past_what_the_machines_may_ask_of_is_said_once_naming_the_room() {
+async fn an_ask_past_what_the_machines_may_ask_of_is_said_once_naming_the_worker_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();

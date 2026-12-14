@@ -10,11 +10,13 @@ program as it would run alone. Its first word says what fails:
   away. Only where the system has that device; elsewhere the word is refused.
 - `ACT=ERRNO`, or `ACT=ERRNO:WHICH`: an act fails by the errno named, as
   `make=EROFS`. The acts are `make`, opening a file to make it, which then
-  isn't made; `write`, the write of a file made, after a good open; `read`,
-  the read of any file opened to read, after a good open; `take`, taking a
-  file away; and `move`, moving one over another. WHICH is the one such act
-  that fails, the others going through: a number, the third say, or the end
-  of the path the act is on, as `read=EIO:wren/index.html`.
+  isn't made; `write`, the write of a file made, after a good open; `open`,
+  opening a file that isn't being made, which Python does of its own files
+  too, so it is always said with WHICH; `read`, the read of any file opened
+  to read, after a good open; `take`, taking a file away; and `move`,
+  moving one over another. WHICH is the one such act that fails, the others
+  going through: a number, the third say, or the end of the path the act is
+  on, as `read=EIO:wren/index.html`.
 - `readonly`: the folder is on a read-only mount, as the system says it:
   nothing is the account's to write, the mount's flag says why, and every
   making, taking away and moving is refused before the system looks at what
@@ -45,7 +47,7 @@ if TYPE_CHECKING:
 USAGE = (
     "usage: home-on-a-failing-disk.py <full|ACT=ERRNO[:WHICH]|readonly|held=FILE> <program> [...]"
 )
-ACTS = ("make", "write", "read", "take", "move")
+ACTS = ("make", "write", "open", "read", "take", "move")
 # The system's own ways, which whatever isn't failing still goes by.
 OPEN, UNLINK, REPLACE, STATVFS, ACCESS = os.open, os.unlink, os.replace, os.statvfs, os.access
 # Python's own way of opening a file, by whatever words its caller hands it.
@@ -117,7 +119,7 @@ class Disk:
     def open(self, path: Named, flags: int, mode: int = 0o777) -> int:
         """Open a file as the system does, but for one being made on a disk that fails that."""
         making = bool(flags & os.O_CREAT)
-        if making and (fault := self.due("make", path)):
+        if fault := self.due("make" if making else "open", path):
             raise fault
         if making and self.act == "full":
             os.close(OPEN(path, flags, mode))

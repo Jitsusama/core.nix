@@ -107,7 +107,7 @@ fn three_machines() -> Vec<String> {
 // one before it answered, whatever it answered short of a trial that
 // failed.
 #[tokio::test(start_paused = true)]
-async fn a_machine_is_asked_only_once_the_room_before_it_answered() {
+async fn a_machine_is_asked_only_once_the_worker_machine_before_it_answered() {
     let take = a_build();
     let (machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
@@ -432,7 +432,7 @@ async fn a_machine_that_left_before_its_turn_is_said_apart_from_one_that_waited(
 // The five minutes are hard: an answer that comes back as they end
 // has no machine asked after it, and the one that waited is said so.
 #[tokio::test(start_paused = true)]
-async fn an_answer_that_comes_as_the_five_minutes_end_has_no_room_asked_after_it() {
+async fn an_answer_that_comes_as_the_five_minutes_end_has_no_worker_machine_asked_after_it() {
     let take = a_build();
     let (_machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
@@ -464,7 +464,7 @@ async fn an_answer_that_comes_as_the_five_minutes_end_has_no_room_asked_after_it
 // never left isn't asked again before the machines move: its link has
 // only just dropped.
 #[tokio::test(start_paused = true)]
-async fn a_room_whose_ask_never_left_waits_for_the_machines_to_move() {
+async fn a_worker_machine_whose_ask_never_left_waits_for_the_machines_to_move() {
     let take = a_build();
     let (machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();

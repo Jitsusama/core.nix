@@ -296,6 +296,8 @@ export function onRuns(
 		m.waitClock = undefined;
 		clearInterval(m.settleClock);
 		m.settleClock = undefined;
+		// A check under way is its session's command: it ends with it.
+		m.settleWatch?.own?.end();
 		if (reloading(event)) {
 			// Its heavy work runs on through a reload, as its jobs do, so its
 			// leases stay and the runtime the reload starts releases them.

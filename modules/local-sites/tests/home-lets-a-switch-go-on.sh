@@ -20,8 +20,10 @@
 # one's place, which leaves a mark that it ran, the real builder on rows the
 # machine declares wrongly and with no sources to build from, and the real
 # builder refused a write by the machine's limits, here a file's greatest
-# size, whose own line, naming the file and what the system says, is the
-# last the step says. The builder is the word of the step that ends home.py.
+# size, whose own line, naming the file, what the system says and the
+# command that builds the home again, by the unit's name as declared, is
+# the last the step says. The builder is the word of the step that ends
+# home.py.
 # Every case runs, so one failure names each case that fails.
 set -o errexit -o nounset -o pipefail
 
@@ -177,7 +179,8 @@ ended_there sourceless "a builder with no sources" "sourceless/home/"
 mkdir -p limited/sites
 echo '{"sites": []}' > limited/sites/sites.json
 switched limited "(ulimit -f 0"$'\n'"${step})"
-mends="the machine's to mend (its disk or its limits), and nothing in the folder is at fault."
+mends="the machine's to mend (its disk or its limits), not one of the faults the home knows"
+mends+=" as the sessions'; once it is mended, ${start}."
 refused="home: \"home.css\" in the sites' folder: File too large; ${mends}"
 ended_there limited "a write the machine's limits refuse" "${refused}"
 said=$(tail -n 1 limited/said)

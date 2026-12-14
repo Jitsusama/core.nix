@@ -118,11 +118,11 @@ The lines are:
    tells another worker up to 256 of its machine's sessions and keeps
    as many of that one's (Presence, below); an end older than it keeps
    64, so it is told no more. `seats` says that, a made machine, it lets
-   a sibling machine's arrival of a seat that carries itself (see what a
-   worker is asked, below), and opens its refusal of an arrival with
-   `nothing started:` to an end that says `seats` too; an end older
+   a sibling machine's arrival of a session that carries itself (see
+   what a worker is asked, below), and opens its refusal of an arrival
+   with `nothing started:` to an end that says `seats` too; an end older
    than it lets only a carry its maker told of and refuses in other
-   words, so no made machine parks a seat toward it. `brakes` says it
+   words, so no made machine parks a session toward it. `brakes` says it
    tells its node of every take that names its machine, or says it is
    passed on, as one passed on, whoever asks it but the machine that
    made it (`Take`, below); an end older than it may hand one heard
@@ -474,7 +474,7 @@ The lines are:
    other end was kept from it as one it can't use, so a question
    one worker machine's session put to another's lay at no machine a
    person reads. And their own link was such a word's only way: a
-   worker machine keeps a seat of the one beside under that machine's
+   worker machine keeps a session of the one beside under that machine's
    own word once it has said it, so the link home held the word back as
    one for a peer known to live elsewhere, and where their link
    flapped it lay at its machine, forty minutes and more for three
@@ -1079,7 +1079,7 @@ The lines are:
    session does its hold of that session end, with the
    refusal. And such a
    presence vouches for no session answering to it, so where a
-   node weighs whether the orchestrator a seat names is
+   node weighs whether the orchestrator a session names is
    answered, it is passed over, its id and its names both. The
    end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
@@ -1362,17 +1362,60 @@ The lines are:
    reach: a worker it didn't make tells it as it tells a worker
    beside it, few and as far as its own work, until an answer judges
    it. A hold may lift within the minute and the machine may be the
-   person's own, so it ends nothing there and keeps no line from it.
-   Each session this link already told it keeps its place, past the
-   few, read for as long as the hold stands as a worker beside reads
-   one; it is said ended only once an answer makes the machine a
-   worker, where it is past what a worker is told then: 64, or 256
-   at an end whose hello says `many`, which is told each past 64 as
-   who it is. Each line goes to it as it went before a reach held
-   any machine, and one held back from it while it had yet to say
-   its machine goes as it says its reach. One judged the person's
-   own is then told each session whole, on no pace, as it next says
-   what it declares after that answer, though nothing of them moved.
+   person's own, so it ends nothing there and holds for it what it
+   keeps from it. Each session this link already told it keeps its
+   place, past the few, read for as long as the hold stands as a
+   worker beside reads one; it is said ended only once an answer makes
+   the machine a worker, where it is past what a worker is told then:
+   64, or 256 at an end whose hello says `many`, which is told each
+   past 64 as who it is. It is sent no line a worker can't use, of
+   those said on this machine or, at an end that passes on what it
+   hears, of those it heard; and none said on this machine whose
+   sayer it has yet to be told of, living or not, which an end that
+   hears a worker lets go for want of that presence. One that names
+   no sayer, or that a node's name signs, waits on none, and neither
+   does a word this end heard. One held for want of its sayer goes
+   at the keep after the machine is told of that sayer, the hold
+   still standing.
+   Each such line is held for it, as many as 4096 a link, the first
+   to come. Each is
+   read again once a minute, and at each `Have` the machine sends as
+   every line a link holds is, and at no move of a presence there, and
+   set aside by no hour: by the week alone, past which no record names
+   a line, or, where its id is stamped ahead of this machine's clock,
+   a week past that stamp. It is named in the record each keep writes,
+   and in one written as a hold begins where this end told the machine
+   few before and held any line from it, so the link after is handed
+   it where this
+   one ends in order or its end is killed past that writing; one said
+   since is within that link's reach. That link's opening comes before
+   the machine says its reach there. Until it does, a line handed on
+   is held as from any end yet to say its machine, by its hour again,
+   so a link that ends before the machine says its reach may keep
+   one past its hour for no link after; one held for want of its
+   sayer's presence alone is sent at that opening, and may be let go
+   there; a machine whose first word there declares nothing is
+   sent each as one of the person's own is; and an end whose node has
+   yet to say its own machine a worker as that link opens sends each
+   handed line, as it sends every line. One that comes while 4096
+   are held so is held as from a worker, an hour and for no link
+   after. The log says, as the first hold of a link begins, what the
+   machine is told and sent meanwhile and who to ask, and while a
+   hold stands a keep says how many lines are held and, where 4096
+   are, that they are the most and how many more are held as from a
+   worker. A line held back from the machine before its hold began,
+   one a keep had set aside among them, is held for the hold from
+   the moment it begins, within the 4096, where this end told the
+   machine few before; where it did not, as an end yet to say its own
+   machine a worker, what a keep had set aside waits for the lift. A
+   hold
+   lifts as an answer judges the machine, and as the machine itself
+   declares what no reach holds: that it reaches none, or what makes
+   it a worker with no answer. Each line is judged again then: one
+   judged the person's own is told each session whole, on no pace, as
+   it next says what it declares after that answer, though nothing of
+   them moved, and then sent each line; one judged a worker is sent
+   what a worker can use, the rest held from then as from a worker.
    An end whose own machine is so held tells and keeps as one yet to
    learn what its machine declares: every session whole, to a worker
    and of one, for as long as its node gives no answer.
@@ -2022,7 +2065,7 @@ The lines are:
     saw the person ask and asks for a program. It runs no step of
     such a carry: it hands its own node one `CarryAsked` (The
     Socket), naming this end's machine as `from`, and answers what
-    that node answers, `Started` with `Carried` once the seat is
+    that node answers, `Started` with `Carried` once the session is
     told, or why it wasn't. An end from before the word drops it,
     and so refuses the carry as one nobody saw the person ask.
     A node sends it only for a program on its own machine that asks
@@ -2314,7 +2357,7 @@ The lines are:
     why a told carry lets no arrival, which says `the end that
     made HERE`, nor whose word let one, which says `the end that
     made this machine`, or `the machine that made this one` of a
-    seat's own, and none a name. The name isn't kept
+    session's own, and none a name. The name isn't kept
     from that end
     by this wherever HERE's node says it: one that reads its maker
     for itself, from a record laid as the machine was made on a
@@ -4613,8 +4656,8 @@ Three seams shape a link:
   first reading reads back, as far; the ten minutes more are for two
   clocks and the two ends' marks. One older comes of a reading from
   a mark kept long before, or from a build that read a day back,
-  and on one home a day of each machine's lines came so and seats woke
-  to answer talk a day old. The log counts what was filed, once a
+  and on one home a day of each machine's lines came so and sessions
+  woke to answer talk a day old. The log counts what was filed, once a
   minute and as the link ends. And each name those lines were
   signed with is told of them at its own address, in a finding
   this end's node writes at the keep or as the link ends: how many
@@ -4788,11 +4831,11 @@ Three seams shape a link:
   tells whole. Each past them it tells as who it is, cut to the
   fields a worker is sent of a session it doesn't want (Presence,
   above), `groups` among them, and with no lease: a worker machine's
-  seats past its first 64 were otherwise told to no sibling, and the
+  sessions past its first 64 were otherwise told to no sibling, and the
   harness writes to no address its store holds no presence of, so with
   home out of reach nothing on another worker machine could write to
   one. A worker machine tells a sibling its own machine's sessions and
-  no other machine's, so a seat on a worker machine this one holds no
+  no other machine's, so a session on a worker machine this one holds no
   link with stands here only as home's stub of it: with home out of
   reach, no worker machine that doesn't link its machine writes to it.
   Those told whole keep their place, and the rest go by their ids, so
@@ -4947,7 +4990,7 @@ Three seams shape a link:
   saying which, and none is started narrower.
   Where the asking machine's end said `seats` in its hello, an arrival
   no such carry was told for is let on another word of that maker,
-  as a seat's own: one a cell on that machine ordered carried, or
+  as a session's own: one a cell on that machine ordered carried, or
   one that machine's node carried, to ease its machine or at the
   asking of a program on the machine that made it. It names who
   ordered it: either a cell, by a cell's address, letters and
@@ -4973,7 +5016,7 @@ Three seams shape a link:
   that word is kept for a quest it only reaches too, holding none
   of it, and there, or where a person stopped sharing the quest
   here, or it is kept only as the quest above another, or its
-  ledger can't be read, no seat of it starts.
+  ledger can't be read, no session of it starts.
   An arrival that names who ordered it or its reason wrongly is
   refused saying how, since those are its asker's words. One refused by
   what this machine keeps, its maker's word or its own share of
@@ -4985,11 +5028,11 @@ Three seams shape a link:
   That word is read whatever a carry told of the quest missed, an
   hour gone by or another cell's order, and the log says what it
   missed beside the word that let the arrival. The handover's
-  mark is made for a seat's own as for a told carry, before this
+  mark is made for a session's own as for a told carry, before this
   machine's node is asked, and no hour bounds it: the mark
   outlives the word, until the quest is taken back from that machine
   by hand. A quest so taken back, whose time is kept as above,
-  starts no seat's own arrival from that machine, and that machine's
+  starts no session's own arrival from that machine, and that machine's
   next ask puts no mark back, until a person gives that machine the
   quest on this machine again (`mycelium share <quest> --to
   <machine>`), to read, to write or as a seat. That command
@@ -5037,13 +5080,13 @@ Three seams shape a link:
   ask started nothing and never will. The words speak for the one
   ask they answer. A start asked before under the same name, with
   no answer heard, may have been handed on then, so the asking
-  machine starts its seat again where it was only where every ask
+  machine starts its session again where it was only where every ask
   it made of that start was answered in these words. What this
   machine's node answers of a start handed on never goes back in
   them, to any end: one that opens so is sent after
   `its node answered:` and a space. On every other failure, and
   where no answer comes, the start may have begun here, so the
-  asking machine starts its seat nowhere again: the seat stays
+  asking machine starts its session nowhere again: the session stays
   parked there until what became of it is read. Some refusals
   that hand nothing on are among those all the same, worded as
   they were: of an arrival asked before both ends have said what
@@ -5053,7 +5096,7 @@ Three seams shape a link:
   a node that runs, so with
   the machine that made two worker machines asleep no new carry of the
   person's between them starts, while one told before it slept
-  still arrives within its hour, and a seat's own goes by the
+  still arrives within its hour, and a session's own goes by the
   word its maker last said. Any other start is taken of a sibling only where a pinned
   key proved it: the key its link came in by, or, where
   this machine dialled it, the host key SSH held the far end to over a
@@ -5147,11 +5190,11 @@ Three seams shape a link:
   asked from another machine; the log names the machine, the quest
   and how the command begins as the run is handed on, whatever
   the node then answers. The machine that makes worker machines gives a
-  seat's quest to that seat's machine alone, so by that word a worker
-  machine ran nothing for the machine beside it. So a run is taken on a
-  second word as well, the sibling's own: where its maker gave the
-  sibling no part in the quest it names, or gave it one in a quest
-  this machine doesn't share itself, as its node reads that
+  session's quest to that session's machine alone, so by that word a
+  worker machine ran nothing for the machine beside it. So a run is
+  taken on a second word as well, the sibling's own: where its maker
+  gave the sibling no part in the quest it names, or gave it one in a
+  quest this machine doesn't share itself, as its node reads that
   (below), the run is taken all the same where one machine made
   both worker machines. This machine keeps a record of the machine that
   made it, laid as it was made and not kept on the first word of an end

@@ -30033,7 +30033,7 @@ mod tests {
     // that finds the mark, and the first, though it was said them,
     // is sent them no longer.
     #[test]
-    fn a_carry_made_again_to_another_room_is_sent_that_room_from_the_look_after() {
+    fn a_carry_made_again_to_another_machine_is_sent_that_machine_from_the_look_after() {
         let (skiff, tern, handover) = skiff_with_carries(&[("soon", "gull")]);
         let gull = Machine::new("gull");
         skiff.places.give_to_write("gull", QUEST).expect("given");
@@ -41480,7 +41480,7 @@ mod tests {
     // writes its own, the log says one line of it at most and what
     // is heard of it leaves the entry as the look left it.
     #[test]
-    fn a_rooms_own_harness_log_is_weighed_once_however_often_it_is_written() {
+    fn a_worker_machines_own_harness_log_is_weighed_once_however_often_it_is_written() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
@@ -45746,7 +45746,7 @@ mod tests {
     // machine it was carried to. The session's arrival there waited
     // for a done file that never came, its pi ended on the room.
     #[test]
-    fn a_rooms_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
+    fn a_worker_machines_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
         for carried in [true, false] {
             let (skiff, tern, mut near, mut far) = given_to_a_room(carried);
             // Longer than one piece, as a session's talk is.
@@ -45803,7 +45803,7 @@ mod tests {
     // folder of that quest's handover, of a quest it writes, to what
     // this end asks for, and nothing beside it.
     #[test]
-    fn a_made_room_is_asked_no_scratch_but_its_own_folder_of_a_handover_marked() {
+    fn a_made_machine_is_asked_no_scratch_but_its_own_folder_of_a_handover_marked() {
         let stray = [
             "scratch/handover/skiff/s-harbour.jsonl",
             "scratch/handover/kestrel/s-harbour.done.json",
@@ -45885,7 +45885,7 @@ mod tests {
     // The deletion a room can reach: a file this end asked for, which
     // the room then answers as gone.
     #[test]
-    fn a_file_asked_of_a_room_and_answered_as_gone_takes_nothing_away_here() {
+    fn a_file_asked_of_a_worker_machine_and_answered_as_gone_takes_nothing_away_here() {
         let (skiff, tern, mut near, mut far) = given_to_a_room(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
@@ -46061,7 +46061,7 @@ mod tests {
     // that this end's older copy stands, and the done file of the
     // session's next carry back never landed.
     #[test]
-    fn a_file_the_room_hands_back_again_is_taken_whatever_version_it_says() {
+    fn a_file_the_worker_machine_hands_back_again_is_taken_whatever_version_it_says() {
         let (skiff, tern, mut near, mut far) = given_to_a_room(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
@@ -46850,7 +46850,7 @@ mod tests {
     // nothing, wherever any end's word had laid that record. So the
     // ask's mark is one of its own, whatever made this machine.
     #[test]
-    fn a_carry_asked_back_makes_no_mark_a_room_besides_end_takes_by() {
+    fn a_carry_asked_back_makes_no_mark_a_worker_machine_besides_end_takes_by() {
         let skiff = Machine::new("skiff");
         shared(&skiff, QUEST, "# Beside\n");
         for made in [false, true] {

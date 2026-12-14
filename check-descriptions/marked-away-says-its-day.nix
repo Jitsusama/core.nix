@@ -49,19 +49,24 @@
   no launcher is written in the journal; and with what the shell keeps of his keys and the
   time a key is heard at stood in, a key asks the door with no press once his keys have
   been back in use ten minutes after a stillness that ended since the mark was said, a
-  key heard in five of the last ten minutes or more, the row saying it is asked and then
+  key heard in five of the last ten minutes or more, the first of the five the oldest
+  those ten hold, the row saying it is asked and then
   that he is said back, and asks nothing while they are still, in use from before the mark,
   where a key came in only four minutes of twenty, in six minutes each nine after the last,
-  in five and then one eleven minutes on, or in nine of ten at a locked screen, inside
+  in five and then one six minutes on or nine, in four of the last ten with a fifth one
+  minute before them, or in nine of ten at a locked screen, inside
   those ten minutes, at a locked screen,
   with no key come, over a mark with no time, over a time no mark stands by, while the
   node that says the mark is unheard or while a
   press is being asked, which stays his own; a door that refuses his keys is asked once for
-  each coming back, leaves the row as it was and the press offered, one whose program
+  each coming back, leaves the row as it was and the press offered, and is asked no more
+  by them after a press of his own then ends by a fault, one whose program
   failed or that was gone as they asked is asked again by the same coming back a minute on
   and no sooner, the look for a door gone asked at once, and a machine that tells his keys
   it keeps no mark is asked no more by them and offered no press; the minute's tick
   reads keys in use with no key newly come and counts the minute a second before it stood
-  in, once, and none at a locked screen or with no key come, each such ask written in the
-  journal in words of its own; that the shell hears a key is not run here
+  in, once, and none at a locked screen or with no key come, nor at a tick that finds the
+  machine slept, where the piece has the shell weigh the gap first and keys in use from
+  before it are forgotten, each such ask written in the journal in words of its own; that
+  the shell hears a key is not run here
 ''

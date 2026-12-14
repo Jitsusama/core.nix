@@ -6,7 +6,7 @@ use super::*;
 
 /// A device called `name`, with `roles`, the hardware address
 /// 02:00:00:00:00:90 and `addresses`.
-fn device(name: &str, roles: &[&str], addresses: &[&str]) -> Device {
+pub(crate) fn device(name: &str, roles: &[&str], addresses: &[&str]) -> Device {
     serde_json::from_value(json!({
         "id": "mac:02:00:00:00:00:90",
         "name": name,

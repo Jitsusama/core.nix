@@ -107,7 +107,7 @@ fn told_carrying(told: &Answer, carries_on: bool) -> bool {
 // was. So the leaving room's node carries it on, which runs its seat
 // again where nothing started.
 #[tokio::test]
-async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_room_beside() {
+async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
@@ -313,7 +313,7 @@ async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_g
 // there the person's carry to a room beside is refused before its
 // seat is told, as it was: nothing is carried on, and nothing ends.
 #[tokio::test]
-async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
+async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
@@ -584,7 +584,7 @@ fn refused(told: &Answer) -> &str {
 // was. It is asked of what that room declares, whoever carries it
 // on, and refused with its seat told nothing.
 #[tokio::test]
-async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room_declares() {
+async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_machine_declares() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;

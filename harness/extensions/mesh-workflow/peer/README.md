@@ -13,6 +13,8 @@ another in a circle.
   move and talk for it.
 - `waits.ts`: the clocks over the holds a peer waits on and what it
   raised for the person.
+- `own-checks.ts`: the checks nothing else judges, run by the
+  session that wrote them as it starts and as each run ends.
 - `handing.ts`: handing messages to the model, in full or as a
   glance, with a turn or without.
 - `own-window.ts`: whether the session is its person's own window
