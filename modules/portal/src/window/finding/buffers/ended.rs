@@ -23,11 +23,14 @@ const UNLISTED: &str = "taken off the list";
 impl<Out: Write> Window<Out> {
     /// The buffers whose sessions the node says ended, by their
     /// addresses. One whose cell the node holds again is none: what
-    /// became of it is forgotten as it is seen held.
+    /// became of it is forgotten as it is seen held. Nor is one the
+    /// node says is to come: a machine that starts again ends every
+    /// session it ran, and its node says of each it brings back
+    /// both that it ended and that it waits or was asked for.
     pub(in crate::window::finding) fn ended(&self) -> Vec<String> {
         let ended = |address: &&str| {
             let became = self.buffers.was(address).and_then(|was| was.became);
-            matches!(became, Some(Became::Ended(_)))
+            matches!(became, Some(Became::Ended(_))) && !self.comes_back(address)
         };
         let listed = self.buffers.addresses().filter(ended);
         listed.map(str::to_owned).collect()
