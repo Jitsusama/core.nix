@@ -99,9 +99,9 @@ Where the list refuses, one thing is asked before anything else:
 whether the person is behind the session
 (`lib/internal/session/person-behind.ts`). They are where its log
 holds a line of theirs, typed in its window or said to it from
-their launcher, or where its node says they asked its start, at
-their own machine or through a cell they were joined to, or that
-the session which asked its start said they were behind it. A
+their launcher, or where its node says they asked its start at
+their own machine, or that the session which asked its start
+said they were behind it. A
 session that holds a line of theirs, or whose start they asked
 themselves, says so with each start it makes (`mesh_sprout`), so
 one started for their work posts as the one that started it may.
@@ -317,8 +317,7 @@ window: a start is theirs on a node's word, and on a machine
 where a command can borrow that word it would otherwise land a
 change on words nobody said. A comment goes where they are behind
 the session, as a review does. Not read at all where a cell
-asked the start for a line it says they typed: the start's words
-are then the cell's.
+asked the start: the start's words are then the cell's.
 
 Not told apart: a thing pasted with no fence or quote mark reads
 as their own words. Heard as an ask where it may be none: a

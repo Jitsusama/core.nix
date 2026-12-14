@@ -11,5 +11,3 @@ of the acts `typed.ts` beside it hears a typed line for.
   start, and one nobody is behind.
 - `posts-across-a-stack.test.ts`: a review of a stack, change by
   change.
-- `hands-on-a-typed-line.test.ts`: what the session the person
-  typed to hands on with a start it makes, which no post goes on.
