@@ -22,7 +22,7 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	it("says in one line of its own that it is the person's to send when they like", () => {
 		expect(taught).toHaveLength(1);
 		expect(taught[0]).toMatch(
-			/^A message saved as a draft for the user to send \(a Slack draft, a mail draft or any other tool's; not a review's draft, which waits on their word to post\) is theirs to send when they like, away or not: /,
+			/^A message saved as a draft for the user to send \(a Slack draft, a mail draft or any other tool's; not a review's draft\) is theirs to send when they like, away or not: /,
 		);
 	});
 
@@ -55,21 +55,32 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	// each of those lists the session as needing him.
 	it("names every ending that would list the session as needing them", () => {
 		expect(taught[0]).toMatch(
-			/never a `Needs you:` line, a `Blocked:` line or a closing question\.$/,
+			/never a `Needs you:` line, a `Blocked:` line or a closing question\. A review's draft /,
 		);
 	});
 
 	// The same council: "a draft" is also a draft pull request and a
-	// review's draft, and a review's draft does wait on his word. With
-	// "any other tool's" beside it, the words leave that one out by name.
+	// review's draft, and a review's draft is no message of his to send.
+	// With "any other tool's" beside it, the words leave that one out by
+	// name.
 	it("speaks of a message, not of every draft, and leaves a review's draft out by name", () => {
 		const others = AWAY_TOOL.promptGuidelines.filter(
 			(line) => /\bdraft\b/.test(line) && !line.includes("message saved"),
 		);
 
 		expect(others).toEqual([]);
-		expect(taught[0]).toContain(
-			"not a review's draft, which waits on their word to post",
+		expect(taught[0]).toContain("not a review's draft)");
+	});
+
+	// This is the one line of a review every session reads, whether or
+	// not it loads the review guide, so it says the whole rule (his
+	// words of 14 December): a review he asked for, "you should never
+	// be blocked on me to post reviews you are confident in"; one he
+	// asked to see, "it should wait on me"; one he was not expecting,
+	// "i should be prompted before posting".
+	it("says whose review is published once confident, what makes it wait and what is said first", () => {
+		expect(taught[0]).toMatch(
+			/ A review's draft is no such message: one the user asked for is published with review_draft once you are confident in it, unless their own line, said to you or passed on to you word for word by the session they said it to, asked to see it before it is posted; a review the user did not ask for is said to them before it is posted\.$/,
 		);
 	});
 });
