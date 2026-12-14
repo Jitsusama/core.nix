@@ -314,6 +314,63 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// An answer and an act pressed on the launcher each say the node that
+/// surface, the answer through wants.rs and the act through acts.rs, and
+/// each says back the surface the node laid.
+#[test]
+fn a_pressed_answer_and_a_pressed_act_each_name_their_surface_to_the_node() {
+    let folder = std::env::temp_dir().join(format!("agents-marked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the node's socket");
+    let at_node = folder.join("node.sock");
+    let node = UnixListener::bind(&at_node).expect("a node's socket");
+    let laid = r#"{"Ok":{"Steered":{"machine":"skiff","surface":"launcher"}}}"#;
+    let standing_in = thread::spawn(move || {
+        let asked = |_| {
+            let (stream, _) = node.accept().expect("the press asks the node");
+            let mut answering = stream.try_clone().expect("a stream to answer on");
+            let mut asks = BufReader::new(stream).lines();
+            let ask = asks.next().expect("a steer").expect("a line");
+            writeln!(answering, "{laid}").expect("the steer answered");
+            serde_json::from_str::<Value>(&ask).unwrap_or(Value::Null)
+        };
+        (0..2).map(asked).collect::<Vec<Value>>()
+    });
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF",
+        "answers": {"want": "which"}});
+    let wanted = Wants::default();
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let (told, _heard) = mpsc::channel();
+    let own = own(
+        told,
+        Some(at_node),
+        Routes::default(),
+        (Landings::default(), wanted),
+        folder.join("feedback"),
+    );
+    let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this"});
+    let answered = own(&answer, Some("launcher")).unwrap_or(Value::Null);
+    let pause = json!({"ask": "pause", "address": "ABCDEF"});
+    let paused = own(&pause, Some("launcher")).unwrap_or(Value::Null);
+    let asks = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    for (ask, said, what) in [
+        (&asks[0], &answered, "an answer"),
+        (&asks[1], &paused, "an act"),
+    ] {
+        assert_eq!(
+            (&ask["Steer"]["address"], &ask["Steer"]["surface"]),
+            (&json!("ABCDEF"), &json!("launcher")),
+            "{what} names its surface to the node: {ask}"
+        );
+        assert_eq!(
+            said["steered"],
+            json!({"machine": "skiff", "surface": "launcher"}),
+            "{what} says back the surface the node laid: {said}"
+        );
+    }
+}
+
 /// A row's act on the daemon's own socket, from a connection that isn't
 /// the shell's (this test's), is steered as every act was before a press
 /// said its surface: through the node's interface, naming none, and
