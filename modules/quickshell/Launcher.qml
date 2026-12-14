@@ -2154,7 +2154,7 @@ Scope {
         if (!Reached.awaited(ask?.stage ?? ""))
             return "unasked";
         searchNow();
-        const onReply = Reached.onAsksReply(answer, ask, selected, headline);
+        const onReply = Reached.onAsksReply(answer, ask, selected);
         const stood = { posed: ask.posed, typed, deep: held.length, onReply, talking: talkLine.up };
         return Reached.stoodOnAsked(stood) ? "" : "gone";
     }

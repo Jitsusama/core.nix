@@ -73,8 +73,9 @@
 
   # A run from outside never does an act that is his own Return's alone,
   # and offers it only where he waits on Ask for it, refusing it shut, in
-  # use or once he has typed on; a terminal's do asks before it. Held of a
-  # real row: the
+  # use, once he has typed on or moved to another row, under his talk
+  # line, or once his question stopped, and offering it again where he
+  # comes back; a terminal's do asks before it. Held of a real row: the
   # Home Network's speed test, which starts something, served by the eero
   # daemon's stand-in, which says each act it's asked
   # (modules/quickshell/tests/walks-offered-on-niri-test.py). The rule's
