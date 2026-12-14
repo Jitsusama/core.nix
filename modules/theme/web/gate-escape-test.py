@@ -196,6 +196,18 @@ LEFT = {
         "",
         MANUAL,
     ),
+    "a manual popover in a manual popover": (
+        f'<div id="outer" popover="manual"><p>A sheet</p>{CARD.format('="manual"')}</div>',
+        POP + AS_A_CARD,
+        "",
+        MANUAL,
+    ),
+    "a popover with a manual popover up beside it": (
+        CARD.format("") + '<div id="tip" popover="manual"><p>A note</p></div>',
+        'at("tip").showPopover(); ' + AS_A_CARD,
+        "",
+        "",
+    ),
     "a manual popover in a popover": (
         POPPED.format(CARD.format('="manual"')),
         POP + AS_A_CARD,
