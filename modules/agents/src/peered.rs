@@ -118,38 +118,63 @@ pub fn pressed_on(
 }
 
 /// How long after one journal line of a keyed press from no shell the
-/// next is said: any program of the account can send such presses as
-/// fast as it likes, and a line for each would crowd the daemon's
-/// others out of the journal.
+/// same line is said again: any program of the account can send such
+/// presses as fast as it likes, and a line for each would crowd the
+/// daemon's others out of the journal.
 const UNMARKED_EVERY_MS: u128 = 60_000;
 
-/// When the journal was last told of a keyed press from no shell, and
-/// how many more went unsaid since.
-#[derive(Default)]
-pub struct Pace {
-    last: Option<u128>,
+/// How many such lines are paced apart, the ones said last: an ask's
+/// word and the few reasons a sender can't be told for make no more.
+const PACED_MOST: usize = 16;
+
+/// One such line the journal was told: when, and how many more of it
+/// went unsaid since.
+struct Told {
+    line: String,
+    at: u128,
     unsaid: u64,
 }
 
+/// The lines the journal was last told of keyed presses from no shell,
+/// each paced by itself, so a line a stranger can cause at will never
+/// holds back the one that says the person's own press went unmarked.
+#[derive(Default)]
+pub struct Pace {
+    told: Vec<Told>,
+}
+
 impl Pace {
-    /// `line` as the journal is told it at `now_ms`, with how many like
-    /// it went unsaid since the last; or none, counted, where the last
-    /// was said less than [`UNMARKED_EVERY_MS`] ago.
+    /// `line` as the journal is told it at `now_ms`, with how many of
+    /// it went unsaid since it was last said; or none, counted, where
+    /// it was said less than [`UNMARKED_EVERY_MS`] ago. A clock set
+    /// back says it at once. Past [`PACED_MOST`] lines the one said
+    /// longest ago is forgotten, its count with it.
     pub fn said(&mut self, line: String, now_ms: u128) -> Option<String> {
-        if self
-            .last
-            .is_some_and(|last| now_ms.saturating_sub(last) < UNMARKED_EVERY_MS)
-        {
-            self.unsaid += 1;
-            return None;
+        if let Some(told) = self.told.iter_mut().find(|told| told.line == line) {
+            if now_ms >= told.at && now_ms - told.at < UNMARKED_EVERY_MS {
+                told.unsaid += 1;
+                return None;
+            }
+            let unsaid = std::mem::take(&mut told.unsaid);
+            told.at = now_ms;
+            return Some(if unsaid == 0 {
+                line
+            } else {
+                format!("{line}; {unsaid} more of it went unsaid since it was last said")
+            });
         }
-        let unsaid = std::mem::take(&mut self.unsaid);
-        self.last = Some(now_ms);
-        Some(if unsaid == 0 {
-            line
-        } else {
-            format!("{line}; {unsaid} more like it went unsaid since the last such line")
-        })
+        if self.told.len() >= PACED_MOST {
+            let oldest = (0..self.told.len()).min_by_key(|&at| self.told[at].at);
+            if let Some(oldest) = oldest {
+                self.told.swap_remove(oldest);
+            }
+        }
+        self.told.push(Told {
+            line: line.clone(),
+            at: now_ms,
+            unsaid: 0,
+        });
+        Some(line)
     }
 }
 
@@ -186,10 +211,11 @@ pub fn sprouts_for_the_shell(
                     said,
                     || (presses.shell)(stream),
                     |line| {
-                        let paced = pace
-                            .lock()
-                            .ok()
-                            .and_then(|mut pace| pace.said(line, clock::now_ms()));
+                        // A pace nothing can read says every line.
+                        let paced = match pace.lock() {
+                            Ok(mut pace) => pace.said(line, clock::now_ms()),
+                            Err(_) => Some(line),
+                        };
                         if let Some(line) = paced {
                             eprintln!("{line}");
                         }
@@ -345,11 +371,16 @@ mod tests {
     }
 
     #[test]
-    fn the_journal_is_told_of_such_presses_once_a_minute_with_how_many_went_unsaid() {
+    fn the_journal_is_told_a_line_once_a_minute_with_how_many_of_it_went_unsaid() {
         let mut pace = Pace::default();
         let told = |pace: &mut Pace, at: u128| pace.said("a line".to_owned(), at);
         assert_eq!(told(&mut pace, 5).as_deref(), Some("a line"), "the first");
         assert_eq!(told(&mut pace, 6), None, "one a moment later");
+        assert_eq!(
+            pace.said("another".to_owned(), 7).as_deref(),
+            Some("another"),
+            "a line unlike it is held back by none of that"
+        );
         assert_eq!(
             told(&mut pace, 60_004),
             None,
@@ -357,18 +388,38 @@ mod tests {
         );
         assert_eq!(
             told(&mut pace, 60_005).as_deref(),
-            Some("a line; 2 more like it went unsaid since the last such line"),
+            Some("a line; 2 more of it went unsaid since it was last said"),
             "the next a minute on says how many went unsaid"
         );
         assert_eq!(
-            told(&mut pace, 120_005).as_deref(),
-            Some("a line"),
-            "and one a minute after that, with none unsaid, is said bare"
+            told(&mut pace, 60_006),
+            None,
+            "and the minute runs from that one"
         );
         assert_eq!(
-            told(&mut pace, 7),
+            told(&mut pace, 7).as_deref(),
+            Some("a line; 1 more of it went unsaid since it was last said"),
+            "a clock set back says it at once"
+        );
+    }
+
+    #[test]
+    fn only_the_lines_said_last_are_paced() {
+        let mut pace = Pace::default();
+        for at in 0..=PACED_MOST {
+            let line = format!("line {at}");
+            let now = u128::try_from(at).expect("a small count");
+            assert_eq!(pace.said(line.clone(), now), Some(line), "each is new");
+        }
+        assert_eq!(
+            pace.said("line 0".to_owned(), 20).as_deref(),
+            Some("line 0"),
+            "the one said longest ago was forgotten, so it is said again"
+        );
+        assert_eq!(
+            pace.said("line 2".to_owned(), 21),
             None,
-            "a clock set back says nothing sooner"
+            "and one still held is paced"
         );
     }
 
