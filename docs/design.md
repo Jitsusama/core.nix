@@ -1169,9 +1169,12 @@ go on there without stopping. Between, it plays, gently and at
 random, more the less Joel is engaged (Joel, 2026-11-12: "play a bit more
 and not wait too long. it's play should be a bit random, gentle, but
 playful"; 2026-12-14: "i want her to also be more active"): while he
-types, about twice a minute, a single small move two times in three,
-else a quiet play where it sits, a lick of its paw, a wash of its face,
-a scratch behind its ear or a yawn, never two of those running; once
+types, about twice a minute, a single small move one time in three, a
+quiet play where it sits another, a lick of its paw, a wash of its face,
+a scratch behind its ear or a yawn, and the third a stroll, off along
+its window's top one to four of its lengths, a sit of about four seconds
+and back (the same day: "she should feel free to move around even while
+i am typing"), never two of either running; once
 he pauses, a play in place every 3 to 8 s, those four or a tail flick,
 batting at nothing, a stretch or looking about; once he's left the keys
 a minute, every 2 to 5 s, half of them a move: a hop, two or three hops
@@ -1200,7 +1203,8 @@ a rolling ball does, and turning a drawing for each two cells it rolls,
 or more where two would show a drawing under two frames. A key cutting
 it short fades it where it lay.
 Each beat is drawn a quarter either way, no play comes twice running, a
-key ends any at once, and it keeps still in Do Not Disturb, on a call,
+key ends any at once but a stroll or a wander, which walks on there and
+back whether he types or stops, and it keeps still in Do Not Disturb, on a call,
 locked, and where no screen draws it. After three
 minutes with no keys (`jitsusama.quickshell.cat.dozes`), when Joel is
 away, it curls up asleep

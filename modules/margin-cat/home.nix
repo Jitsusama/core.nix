@@ -54,6 +54,18 @@
     '';
   };
 
+  options.jitsusama.quickshell.cat.strolls = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether the cat strolls along its window's top and back while Joel
+      types, one of its scenes in three then ("she should feel free to
+      move around even while i am typing", 2026-12-14). A test on niri
+      whose cases count on a cat that keeps its seat while keys come
+      turns it off.
+    '';
+  };
+
   options.jitsusama.quickshell.cat.rests = lib.mkOption {
     type = lib.types.ints.positive;
     default = 300;
@@ -113,6 +125,7 @@
         pauses
         idles
         pace
+        strolls
         rests
         ;
     };

@@ -56,6 +56,21 @@ const GLANCES = ["earFlick", "tailSwish", "blinking"];
 // two of them running, so it sits still between as often as it plays.
 const TYPED_PLAYS = 1 / 3;
 const QUIET = ["grooming", "washing", "scratching", "yawn"];
+// And one in three a stroll: a short wander along its window's top at an
+// amble, a longer sit there, and back (Joel, 2026-12-14: "she should feel
+// free to move around even while i am typing"), one to four of its own
+// lengths, about every minute and a half, and never two running. His keys
+// don't end it, nor does his pausing or leaving them (runsOn). None where
+// its settings turn strolls off (`more.strolls` false), as a test whose
+// cases count on a cat that keeps its seat while keys come does.
+const TYPED_STROLLS = 1 / 3;
+const STROLLS = [16, 64];
+const STROLL_SITS = 4000;
+// The levels a wander under way runs on through, where any other scene
+// ends at once as the level changes: the three he's at his keys or lately
+// was, so it walks there and back unhurried whether he types or stops;
+// asleep or still it ends as every scene does.
+const WANDERS_THROUGH = ["typing", "paused", "idle"];
 
 // How far each beat is drawn from its own length, a quarter either way, so
 // no two plays run alike; and the quickest any beat may be, so it never
@@ -160,8 +175,9 @@ function pick(list, chance) {
 // A scene at a level (`lively`), its chances drawn from `draw` (0 to 1, as
 // Math.random gives them), never the play named `last`: its `name` and its
 // beats, each a pose held `ms`, after which it sits again. While he types
-// it's a single pose two times in three, an ear flick, a tail swish or a
-// blink, else one of its quiet plays in place; paused, one of all the
+// it's a single pose one time in three, an ear flick, a tail swish or a
+// blink, a stroll one in three, a short wander, and else one of its quiet
+// plays in place, a glance where the same came last; paused, one of all the
 // plays in place; idle, those half the time, else a move. A move but a
 // wander is a beat with `play`, its kind, and how long it thinks
 // (`pause`), those that end away from its seat then walking
@@ -183,8 +199,19 @@ function scene(lively, draw, last, more) {
         name: play,
         beats: IN_PLACE[play].map(([pose, ms]) => held(pose, ms))
     });
+    const wanders = (span, sits) => {
+        const cells = Math.round(span[0] + (span[1] - span[0]) * draw());
+        const off = { walk: true, to: "wander", cells, way: draw() < 0.5 ? -1 : 1 };
+        const sat = held("sitting", sits);
+        return { name: "wander", beats: [off, sat, { walk: true, to: "column" }] };
+    };
     if (lively === "typing") {
-        const plays = draw() >= 1 - TYPED_PLAYS && !QUIET.includes(last);
+        const drawn = draw();
+        if (drawn >= 1 - TYPED_PLAYS - TYPED_STROLLS && drawn < 1 - TYPED_PLAYS
+            && last !== "wander" && more?.strolls !== false) {
+            return wanders(STROLLS, STROLL_SITS);
+        }
+        const plays = drawn >= 1 - TYPED_PLAYS && !QUIET.includes(last);
         const pose = pick((plays ? QUIET : GLANCES).filter(one => one !== last), draw());
         return plays ? inPlace(pose) : { name: pose, beats: [held(pose, GLANCE)] };
     }
@@ -207,12 +234,16 @@ function scene(lively, draw, last, more) {
         return { name, beats: [{ play: name, pause }, ...back] };
     }
     if (name === "wander") {
-        const cells = Math.round(WANDERS[0] + (WANDERS[1] - WANDERS[0]) * draw());
-        const off = { walk: true, to: "wander", cells, way: draw() < 0.5 ? -1 : 1 };
-        const sat = held("sitting", WANDER_SITS);
-        return { name, beats: [off, sat, { walk: true, to: "column" }] };
+        return wanders(WANDERS, WANDER_SITS);
     }
     return inPlace(name);
+}
+
+// Whether the scene `under` way, by its name ("" for none), runs on as the
+// level changes to `lively`, rather than ending for a fresh rest: only a
+// wander, between the levels of WANDERS_THROUGH.
+function runsOn(under, lively) {
+    return under === "wander" && WANDERS_THROUGH.includes(lively);
 }
 
 // What comes next at a level (`lively`): the rest before it, `after` ms,

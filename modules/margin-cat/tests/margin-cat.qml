@@ -223,10 +223,34 @@ QtObject {
         const moves = ["dash", "hop", "hops", "pounce", "puppy", "string", "wander", "yarn"];
         const chances = [0, 0.13, 0.26, 0.38, 0.51, 0.63, 0.76, 0.99];
 
-        // Two times in three; the third is a quiet play (margin-cat-chases.qml).
-        const glanced = [0, 0.4, 0.7].map(chance => Plays.scene("typing", draws(0.66, chance), ""));
-        expect("while he types it's one pose and back, two times in three",
+        // One time in three; another is a quiet play (margin-cat-chases.qml).
+        const glanced = [0, 0.4, 0.7].map(chance => Plays.scene("typing", draws(0.33, chance), ""));
+        expect("while he types it's one pose and back, one time in three",
             glanced.map(played => played.beats.length), [1, 1, 1]);
+        // And the third a stroll: a short wander that his keys don't end.
+        const strolled = chance => Plays.scene("typing", draws(chance, 0, 0.4, 0.5), "");
+        expect("one in three it strolls: off along its window's top, a sit, and back",
+            [strolled(0.34), strolled(0.66)].map(played => [played.name,
+                ...played.beats.map(beat => beat.to ?? beat.pose)]),
+            [["wander", "wander", "sitting", "column"], ["wander", "wander", "sitting", "column"]]);
+        const strolls = chance => Plays.scene("typing", draws(0.5, chance, 0.6, 0.5), "").beats;
+        expect("one to four of its lengths, either way, sitting about four seconds there",
+            [strolls(0)[0].cells, strolls(1)[0].cells, strolls(0)[0].way, strolls(0)[1].ms],
+            [16, 64, 1, 4000]);
+        expect("never two strolls running, a glance where one came last",
+            Plays.scene("typing", draws(0.5, 0), "wander").beats.map(beat => beat.pose),
+            ["earFlick"]);
+        expect("nor any where its settings turn them off, as a test on niri does",
+            Plays.scene("typing", draws(0.5, 0), "", { strolls: false }).beats.length, 1);
+        expect("a stroll runs on as he types, stops typing or leaves the keys",
+            ["typing", "paused", "idle"].map(level => Plays.runsOn("wander", level)),
+            [true, true, true]);
+        expect("and ends as every scene does asleep or kept still",
+            ["asleep", "still"].map(level => Plays.runsOn("wander", level)), [false, false]);
+        expect("any other scene ends at a key, and none runs on from a rest",
+            ["hops", "dash", "string", "yarn", "puppy", "grooming", ""]
+                .map(name => Plays.runsOn(name, "typing")),
+            [false, false, false, false, false, false, false]);
         expect("an ear flick, a tail swish or a blink",
             glanced.map(played => played.beats[0].pose), ["earFlick", "tailSwish", "blinking"]);
         expect("held about 375 ms",
