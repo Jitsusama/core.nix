@@ -6583,6 +6583,43 @@ mod tests {
     }
 
     #[test]
+    fn a_test_that_passes_behind_a_round_begun_again_counts_for_its_head() {
+        // A round no builder took a test of is begun again at its
+        // head. What passed behind the first is heard once, before
+        // any round there passed, so the head waits on it from the
+        // hand and not from the pass.
+        let state = long("green-begun-again");
+        let world = long_at("h").exits("h", "vm-a", &[UNSENT; SENDS as usize]);
+        let settler = Settler::new(&world, &state);
+        let first = round_beside(&world, &state, "s", &settler);
+        settled(&settler);
+        let world = long_at("h");
+        let settler = Settler::new(&world, &state);
+        let second = round_beside(&world, &state, "s", &settler);
+        settled(&settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                (first, second),
+                green(&state),
+                log.contains(
+                    "h is green: its round passed, and what ran long behind it passed there \
+                     too: vm-long"
+                )
+            ),
+            (
+                (
+                    Ok(Round::Unfinished("h".into())),
+                    Ok(Round::Passed("h".into()))
+                ),
+                json!("h"),
+                true
+            ),
+            "a test that passed behind a round begun again wasn't counted for its head: {log}"
+        );
+    }
+
+    #[test]
     fn a_test_that_fails_in_its_round_keeps_the_next_head_from_green_until_it_runs() {
         // A round runs only what its head moved, so the round after
         // one that failed can pass at a head as broken.
