@@ -57,7 +57,7 @@ in
         RuntimeDirectory = "net-switch";
         RuntimeDirectoryMode = "0755";
         UMask = "0022";
-        # The hardware address the switch last served its status from,
+        # The hardware address the switch first served its status from,
         # kept across boots: the password goes to no other box at its
         # address, as one on another network may hold it.
         StateDirectory = "net-switch";

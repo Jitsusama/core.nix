@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 READING = timedelta(minutes=1)
 REPORT = "/run/net-switch/report.json"
 CREDENTIAL = "/etc/credstore.encrypted/switch-password"
-# The hardware address the switch last served its status from, in the reader's state folder.
+# The hardware address the switch first served its status from, in the reader's state folder.
 KEPT = "/var/lib/net-switch/hardware-address"
 # The hardware address of a box that isn't the switch.
 ANOTHER = "02:00:00:00:00:99"

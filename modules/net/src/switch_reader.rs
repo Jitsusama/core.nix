@@ -5,7 +5,7 @@
 //! holds no status, as once the switch's session has ended: the sign-in is
 //! plain HTTP, so each one puts the password on the home network in the
 //! clear. Another network may hold the switch's address too, so it signs
-//! in only to the hardware address the switch last served its status from.
+//! in only to the hardware address the switch first served its status from.
 //! It writes only what the pages show, as a report (sources/switch.rs),
 //! for net's daemon to read; never the password or the sign-in.
 
@@ -86,7 +86,7 @@ const USER: &str = "admin";
 const NEIGHBOURS: &str = "/proc/self/net/arp";
 
 /// The file in the service's state folder keeping the hardware address the
-/// switch last served its status from, so a restart or a boot elsewhere
+/// switch first served its status from, so a restart or a boot elsewhere
 /// still knows it.
 const KNOWN: &str = "hardware-address";
 
@@ -96,25 +96,71 @@ const KNOWN: &str = "hardware-address";
 /// serve a page; the sign-in, plain HTTP, would hand it the password, for
 /// anyone on that network to read. So a round signs in only where the
 /// neighbour table lists, for the address, the hardware address the switch
-/// last served its status from. Before it ever has, the first box is
-/// trusted, as a machine is set up at home: the password is only just in
-/// its credential then.
+/// first served its status from. Before it ever has, the first box is
+/// trusted, as a machine is set up at home; and where the kept address is
+/// lost, no box is.
 struct Here<'a> {
-    known: Option<&'a str>,
-    /// What the neighbour table lists for an address. It's asked only once
-    /// a round would sign in, after its first read has put the address in
-    /// the table.
+    known: Kept<&'a str>,
+    /// What the neighbour table lists for an address. It's asked before
+    /// each sign-in, once a round's first read has put the address in the
+    /// table.
     there: fn(&str) -> Option<String>,
+}
+
+/// What the state folder keeps of the switch's hardware address.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kept<T> {
+    /// Nothing yet: the switch hasn't served its status since the folder
+    /// was made.
+    Unlearned,
+    Is(T),
+    /// A file is there but gives no address, saying why, so the switch was
+    /// learned once and which box it was is lost.
+    Lost(T),
+}
+
+impl Kept<String> {
+    fn as_deref(&self) -> Kept<&str> {
+        match self {
+            Kept::Unlearned => Kept::Unlearned,
+            Kept::Is(known) => Kept::Is(known),
+            Kept::Lost(why) => Kept::Lost(why),
+        }
+    }
+}
+
+/// What the kept file's `read` says. Only a file that isn't there is
+/// unlearned: one that is says the switch was learned, so one empty or
+/// unreadable trusts no box until it's removed, rather than trusting the
+/// next box at the address as a first use would.
+fn kept_as(read: io::Result<String>) -> Kept<String> {
+    match read {
+        Ok(said) => {
+            let said = said.trim().to_lowercase();
+            if said.is_empty() {
+                Kept::Lost("is empty".into())
+            } else {
+                Kept::Is(said)
+            }
+        }
+        // Not there until the switch has first served its status.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Kept::Unlearned,
+        Err(error) => Kept::Lost(format!("can't be read: {error}")),
+    }
 }
 
 impl Here<'_> {
     /// Why the password mustn't go to the box at `address`, if it mustn't.
     fn refuses(&self, address: &str) -> Option<String> {
         match (self.known, (self.there)(address)) {
+            (Kept::Lost(why), _) => Some(format!(
+                "the hardware address kept for it {why}, so its password wasn't sent until that \
+                 file is removed"
+            )),
             (_, None) => Some(
                 "no hardware address is listed for its address, so its password wasn't sent".into(),
             ),
-            (Some(known), Some(there)) if !known.eq_ignore_ascii_case(&there) => Some(format!(
+            (Kept::Is(known), Some(there)) if !known.eq_ignore_ascii_case(&there) => Some(format!(
                 "its address answers from {there}, not the switch's {known}, so its password \
                  wasn't sent"
             )),
@@ -151,12 +197,12 @@ fn neighbour(table: &str, address: &str) -> Option<String> {
 
 /// The hardware address to keep after a round, if it's one to keep: the
 /// one the address answered from when the round read the switch's status,
-/// where it's not the one already kept. A status is served only to a
-/// machine signed in to the switch, so a box that serves one is it, and a
-/// new switch is learned once signed in to from this machine.
-fn learned(said: &Report, known: Option<&str>, there: Option<String>) -> Option<String> {
-    let there = there.filter(|_| said.status.is_some())?;
-    (!known.is_some_and(|known| known.eq_ignore_ascii_case(&there))).then_some(there)
+/// where none is kept. Only the first: serving a status takes no secret,
+/// so a box elsewhere may serve one, and keeping its address in the
+/// switch's place would send it the password the round after. A switch
+/// that truly changed is learned anew once the kept file is removed.
+fn learned(said: &Report, known: Kept<&str>, there: Option<String>) -> Option<String> {
+    there.filter(|_| known == Kept::Unlearned && said.status.is_some())
 }
 
 pub fn run(address: &str) -> Result<(), String> {
@@ -182,23 +228,27 @@ pub fn run(address: &str) -> Result<(), String> {
             "signing in only to it until a restart",
         )
     });
-    let mut known = kept
-        .as_ref()
-        .and_then(|kept| match fs::read_to_string(kept.file()) {
-            Ok(said) => Some(said),
-            // Not there until the switch has first served its status.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(error) => {
-                eprintln!(
-                    "can't read the switch's hardware address at {}: {error}; it's learned \
-                     again at the next status read",
-                    kept.file().display()
-                );
-                None
-            }
-        })
-        .map(|said| said.trim().to_lowercase())
-        .filter(|said| !said.is_empty());
+    // Run with no state folder, by hand, it learns the switch anew each
+    // start, as a machine set up at home does once.
+    let mut known = kept.as_ref().map_or(Kept::Unlearned, |kept| {
+        kept_as(fs::read_to_string(kept.file()))
+    });
+    match (&known, &kept) {
+        (Kept::Lost(why), Some(kept)) => eprintln!(
+            "the switch's hardware address at {} {why}: no box is sent its password until that \
+             file is removed",
+            kept.file().display()
+        ),
+        (Kept::Unlearned, _) => eprintln!(
+            "no hardware address is kept for the switch yet: the first box at {address} to \
+             serve its status is kept as it"
+        ),
+        _ => {}
+    }
+    // A keep that failed is tried again each round: the file is written
+    // only when the switch is learned, so one failure left alone would be
+    // first use again at the next start.
+    let mut unkept: Option<String> = None;
     loop {
         let here = Here {
             known: known.as_deref(),
@@ -214,13 +264,16 @@ pub fn run(address: &str) -> Result<(), String> {
         );
         if let Some(heard) = learned(&said, known.as_deref(), listed(address)) {
             eprintln!("the switch answers from {heard}, the only box it signs in to now");
-            if let Some(said) = kept
-                .as_mut()
-                .and_then(|kept| kept.keep(&format!("{heard}\n")))
-            {
+            unkept = Some(format!("{heard}\n"));
+            known = Kept::Is(heard);
+        }
+        if let (Some(kept), Some(contents)) = (kept.as_mut(), unkept.take()) {
+            if let Some(said) = kept.keep(&contents) {
                 eprintln!("{said}");
             }
-            known = Some(heard);
+            if kept.failing() {
+                unkept = Some(contents);
+            }
         }
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
@@ -307,11 +360,14 @@ fn round(
             None,
         );
     };
-    if let Some(why) = here.refuses(address) {
-        return report(SourceState::Unreachable, Some(why), None);
-    }
     let mut unanswered = "";
     for _ in 0..TRIES {
+        // Asked before each sign-in rather than once a round: a lid closed
+        // through one try may open on another network, where the box at
+        // the address is another by the next.
+        if let Some(why) = here.refuses(address) {
+            return report(SourceState::Unreachable, Some(why), None);
+        }
         let answered = sign_in(address, password);
         match pages(agent, address, patience, until).map(|pages| switch::parse(&pages)) {
             Ok(Ok(status)) => return report(SourceState::Answering, None, Some(status)),

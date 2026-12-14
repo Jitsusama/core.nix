@@ -7,12 +7,14 @@ use super::*;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 const PASSWORD: &str = "a test password & more";
 
-/// The hardware address the stand-in switch answers from.
-const MAC: &str = "02:00:00:00:00:30";
+/// The hardware address the stand-in switch answers from, with a letter
+/// in it, so its case can differ.
+const MAC: &str = "02:00:00:00:00:3a";
 
 /// The hardware address of a box at the switch's address that isn't it.
 const ANOTHER: &str = "02:00:00:00:00:99";
@@ -20,9 +22,18 @@ const ANOTHER: &str = "02:00:00:00:00:99";
 /// At home: the switch's address answers from the hardware address the
 /// switch last served its status from.
 const HOME: Here<'static> = Here {
-    known: Some(MAC),
+    known: Kept::Is(MAC),
     there: |_| Some(MAC.to_owned()),
 };
+
+/// Lists the switch's own hardware address the first time it's asked, and
+/// another box's after, as the table would once a lid opened on another
+/// network partway through a round.
+fn moved(_: &str) -> Option<String> {
+    static ASKED: AtomicUsize = AtomicUsize::new(0);
+    let first = ASKED.fetch_add(1, Ordering::Relaxed) == 0;
+    Some(if first { MAC } else { ANOTHER }.to_owned())
+}
 
 /// A stand-in switch on a loopback port: it serves the contract's pages
 /// once signed in with `PASSWORD`, and the sign-in form until then, and
@@ -49,6 +60,9 @@ enum Behaves {
     /// It starts the session, then closes the sign-in's connection
     /// without a reply.
     SilentlyOverTheSignIn,
+    /// It closes the sign-in's connection without a reply and starts no
+    /// session, so a round tries again.
+    IgnoresTheSignIn,
     /// Signed out, it serves System Info as its sign-in form but closes
     /// every other page's connection without a reply, as the real switch
     /// was read doing for 16 rounds from 03:10 on 17 Nov.
@@ -95,7 +109,8 @@ impl Behaves {
             Behaves::Well
             | Behaves::Flakily
             | Behaves::SlowlyOverTheSignIn
-            | Behaves::SilentlyOverTheSignIn => false,
+            | Behaves::SilentlyOverTheSignIn
+            | Behaves::IgnoresTheSignIn => false,
         }
     }
 }
@@ -154,6 +169,9 @@ fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>
                 continue;
             }
             kept.lock().expect("the log").push(request);
+            if path == "/logon.cgi" && behaves == Behaves::IgnoresTheSignIn {
+                continue;
+            }
             if path == "/logon.cgi" {
                 session = body.contains("password=a+test+password+%26+more");
                 match behaves {
@@ -517,22 +535,25 @@ fn the_password_is_in_no_report() {
 
 #[test]
 fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
-    for (there, why) in [
+    let unlisted = "no hardware address is listed for its address, so its password wasn't sent";
+    for (known, there, why) in [
         (
+            Kept::Is(MAC),
             (|_: &str| Some(ANOTHER.to_owned())) as fn(&str) -> Option<String>,
             "its address answers from 02:00:00:00:00:99, not the switch's \
-             02:00:00:00:00:30, so its password wasn't sent",
+             02:00:00:00:00:3a, so its password wasn't sent",
         ),
+        (Kept::Is(MAC), |_| None, unlisted),
+        (Kept::Unlearned, |_| None, unlisted),
         (
-            |_| None,
-            "no hardware address is listed for its address, so its password wasn't sent",
+            Kept::Lost("is empty"),
+            |_| Some(MAC.to_owned()),
+            "the hardware address kept for it is empty, so its password wasn't sent until \
+             that file is removed",
         ),
     ] {
         let (address, heard) = switch_on_loopback(false);
-        let elsewhere = Here {
-            known: Some(MAC),
-            there,
-        };
+        let elsewhere = Here { known, there };
         let report = super::round(
             &agent(),
             &address,
@@ -547,17 +568,96 @@ fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
             "{:?}",
             report.reason
         );
-        assert_eq!(report.reason.as_deref(), Some(why), "it says otherwise why");
-        assert_eq!(signed_in(&heard), 0, "the password went to another box");
+        assert_eq!(
+            report.reason.as_deref(),
+            Some(why),
+            "it says otherwise why, with {known:?} kept"
+        );
+        assert_eq!(
+            signed_in(&heard),
+            0,
+            "the password went to another box, with {known:?} kept"
+        );
+    }
+}
+
+#[test]
+fn a_box_elsewhere_serving_a_status_then_its_form_is_never_sent_the_password() {
+    let known = Kept::Is(MAC);
+    let elsewhere = Here {
+        known,
+        there: |_| Some(ANOTHER.to_owned()),
+    };
+    let (serving, _) = switch_on_loopback(true);
+    let status = super::round(
+        &agent(),
+        &serving,
+        Some(PASSWORD),
+        10,
+        &PATIENCE,
+        &elsewhere,
+    );
+    assert_eq!(status.state, SourceState::Answering, "{:?}", status.reason);
+    let kept = learned(&status, known, Some(ANOTHER.to_owned()));
+    assert_eq!(
+        kept, None,
+        "a status from another box replaced the switch's address"
+    );
+    let (form, heard) = switch_on_loopback(false);
+    let report = super::round(&agent(), &form, Some(PASSWORD), 70, &PATIENCE, &elsewhere);
+    assert_eq!(
+        signed_in(&heard),
+        0,
+        "the box elsewhere was sent the password: {:?}",
+        report.reason
+    );
+}
+
+#[test]
+fn the_table_is_asked_again_before_each_sign_in() {
+    let (address, heard) = stand_in(false, Behaves::IgnoresTheSignIn);
+    let moving = Here {
+        known: Kept::Is(MAC),
+        there: moved,
+    };
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &moving);
+    assert_eq!(
+        signed_in(&heard),
+        1,
+        "a sign-in went out once the box at the address had changed"
+    );
+    assert_eq!(
+        report.state,
+        SourceState::Unreachable,
+        "{:?}",
+        report.reason
+    );
+}
+
+#[test]
+fn a_kept_file_is_unlearned_only_where_it_isnt_there() {
+    let missing = io::Error::from(io::ErrorKind::NotFound);
+    let denied = io::Error::from(io::ErrorKind::PermissionDenied);
+    let denied_why = format!("can't be read: {denied}");
+    for (read, kept) in [
+        (Err(missing), Kept::Unlearned),
+        (Ok("02:00:00:00:00:3A\n".to_owned()), Kept::Is(MAC)),
+        (Ok(String::new()), Kept::Lost("is empty")),
+        (Ok(" \n".to_owned()), Kept::Lost("is empty")),
+        (Err(denied), Kept::Lost(denied_why.as_str())),
+    ] {
+        let said = format!("{read:?}");
+        assert_eq!(kept_as(read).as_deref(), kept, "{said} was read otherwise");
     }
 }
 
 #[test]
 fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
-    for known in [None, Some("02:00:00:00:00:30".to_uppercase())] {
+    let upper = MAC.to_uppercase();
+    for known in [Kept::Unlearned, Kept::Is(upper.as_str())] {
         let (address, heard) = switch_on_loopback(false);
         let here = Here {
-            known: known.as_deref(),
+            known,
             there: |_| Some(MAC.to_owned()),
         };
         let report = super::round(&agent(), &address, Some(PASSWORD), 10, &PATIENCE, &here);
@@ -570,7 +670,7 @@ fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
 fn a_live_session_is_read_whatever_box_the_address_answers_from() {
     let (address, heard) = switch_on_loopback(true);
     let elsewhere = Here {
-        known: Some(MAC),
+        known: Kept::Is(MAC),
         there: |_| Some(ANOTHER.to_owned()),
     };
     let report = super::round(
@@ -613,7 +713,7 @@ fn the_neighbour_table_lists_an_address_only_once_heard() {
 }
 
 #[test]
-fn the_hardware_address_kept_is_the_one_a_status_was_read_from() {
+fn the_hardware_address_kept_is_the_first_a_status_was_read_from_and_never_replaced() {
     let read = |status: bool| {
         let (address, _) = switch_on_loopback(status);
         let password = status.then_some(PASSWORD);
@@ -623,14 +723,11 @@ fn the_hardware_address_kept_is_the_one_a_status_was_read_from() {
     let signed_out = read(false);
     let seen = || Some("02:00:00:00:00:ab".to_owned());
     for (said, known, kept) in [
-        (&answering, None, Some("02:00:00:00:00:ab")),
-        (
-            &answering,
-            Some("02:00:00:00:00:30"),
-            Some("02:00:00:00:00:ab"),
-        ),
-        (&answering, Some("02:00:00:00:00:AB"), None),
-        (&signed_out, None, None),
+        (&answering, Kept::Unlearned, Some("02:00:00:00:00:ab")),
+        (&answering, Kept::Is(MAC), None),
+        (&answering, Kept::Is("02:00:00:00:00:ab"), None),
+        (&answering, Kept::Lost("is empty"), None),
+        (&signed_out, Kept::Unlearned, None),
     ] {
         assert_eq!(
             learned(said, known, seen()).as_deref(),
@@ -640,7 +737,7 @@ fn the_hardware_address_kept_is_the_one_a_status_was_read_from() {
         );
     }
     assert_eq!(
-        learned(&answering, None, None),
+        learned(&answering, Kept::Unlearned, None),
         None,
         "nothing listed was kept"
     );
