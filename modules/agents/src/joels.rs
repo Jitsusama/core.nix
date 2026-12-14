@@ -18,7 +18,9 @@ use crate::session::{Session, is_set};
 /// apart from those, the addresses of the sessions on other machines that
 /// say a to-do now (`sayers`), which only an address a presence goes by
 /// is matched to, since a folder or a quest may bear the same letters and
-/// be another's; and the instant that is judged at, which a want riding out its machine's
+/// be another's, and the quests those sessions keep (`kept`), which only
+/// the quest a presence has loaded is matched to; and the instant that
+/// is judged at, which a want riding out its machine's
 /// redial is weighed by (`Session::rides`), with the sessions elsewhere he
 /// could join before their machines went out of reach (`joined_still`)
 /// and when each was last heard in reach (ride.rs's `reached_still`).
@@ -26,6 +28,7 @@ use crate::session::{Session, is_set};
 pub struct JoelCan {
     names: HashSet<String>,
     sayers: HashSet<String>,
+    kept: HashSet<String>,
     at: i64,
     joined: HashSet<String>,
     reached: HashMap<String, i64>,
@@ -40,6 +43,12 @@ impl JoelCan {
     /// another machine.
     pub fn said_by(&self, address: &str) -> bool {
         self.sayers.contains(address)
+    }
+
+    /// Whether a session on another machine says a to-do now on `quest`,
+    /// which it keeps. No quest at all is kept by nobody.
+    pub fn kept_elsewhere(&self, quest: &str) -> bool {
+        !quest.is_empty() && self.kept.contains(quest)
     }
 
     /// The same, judged at `now_ms`, in milliseconds since 1970. One never
@@ -103,22 +112,34 @@ impl JoelCan {
     /// too (a council, 2026-12-14). Its address is taken as said: a
     /// presence's addresses are matched to it letter for letter
     /// (`asks_joel`), so one in small letters keeps no quest that
-    /// capitals name.
+    /// capitals name. The quest it keeps is kept apart as well (`kept`),
+    /// and matched only to the quest a presence has loaded: a quest
+    /// minted bare is spelt as its keeper's address, so among the names
+    /// those letters reached every session that owned a folder so
+    /// named, the same fault by another road (a later council, that
+    /// day).
+    ///
+    /// Both words weighed for a far record are its sayer's own, the
+    /// address it goes by and the quest it names, so a session
+    /// elsewhere that says another keeper's letters for its address
+    /// counts for that keeper's quest. Nothing here can tell: the node
+    /// takes an address from a presence as said.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
         let mut names = HashSet::new();
         let mut sayers = HashSet::new();
+        let mut kept = HashSet::new();
         for record in records {
             if record.get("state").and_then(Value::as_str) != Some("now") {
                 continue;
             }
-            if let Some(quest) = quest_of(record) {
-                names.insert(quest.to_owned());
-            }
+            let quest = quest_of(record);
             if far(record) {
                 sayers.extend(sayer(record).map(str::to_owned));
+                kept.extend(quest.map(str::to_owned));
                 continue;
             }
-            names.extend(quest_of(record).map(kept_by));
+            names.extend(quest.map(str::to_owned));
+            names.extend(quest.map(kept_by));
             let owner = record
                 .pointer("/item/owner/address")
                 .and_then(Value::as_str);
@@ -127,6 +148,7 @@ impl JoelCan {
         Self {
             names,
             sayers,
+            kept,
             at: 0,
             joined: HashSet::new(),
             reached: HashMap::new(),
@@ -141,9 +163,13 @@ impl JoelCan {
 /// reads (an `of` that is no text, a `far` that is no yes or no) still
 /// marks the record: taken for the folder's own, it would count for
 /// every session of the quest it names, the reading that counts for
-/// most, on the word of a record nobody could read.
+/// most, on the word of a record nobody could read. A mark that is
+/// null is one not laid, as a field left out is written by some: read
+/// as laid, it dropped a folder's own to-do from every count, with
+/// nothing said (a council, 2026-12-14).
 fn far(record: &Value) -> bool {
-    record.get("of").is_some() || record.get("far").is_some_and(|far| far != false)
+    let laid = |mark: &str| record.get(mark).filter(|mark| !mark.is_null());
+    laid("of").is_some() || laid("far").is_some_and(|far| far != false)
 }
 
 /// The address of the session on another machine that said a to-do: what
@@ -218,7 +244,9 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not: by a name it owns or an address it goes by, or, for a
 /// to-do it says on another machine, by an address it goes by alone,
-/// never by a name it owns. A question is his whoever carries its session: the
+/// never by a name it owns, and for one the keeper of its quest says
+/// there, by the quest it has loaded alone (`loaded`). A question is
+/// his whoever carries its session: the
 /// harness keeps in the one want a presence leads with only what it marks
 /// his (`forPerson`, its lib/mesh/want.ts), so one standing there is
 /// already its verdict, and the rule on who orchestrates a session that
@@ -263,10 +291,23 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
                 || names("addresses")
                     .filter(|name| shaped(name))
                     .any(|name| joel_can.contains(name) || joel_can.said_by(name))
+                || joel_can.kept_elsewhere(loaded(presence))
         }
         Some(SECRET_ASK) => false,
         _ => true,
     }
+}
+
+/// The quest a presence says it has loaded, as a session's own is read
+/// (`Session::quest`, which a case holds this to): its questInfo's id,
+/// else the older `quest`, and never one of its `owns`, which also
+/// names its folder, its repositories and its groups.
+fn loaded(presence: &Value) -> &str {
+    presence
+        .pointer("/questInfo/id")
+        .and_then(Value::as_str)
+        .or_else(|| presence.get("quest")?.as_str())
+        .unwrap_or("")
 }
 
 /// The one answer a look asking nothing back offers, saying it was seen
