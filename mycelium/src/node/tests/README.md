@@ -143,7 +143,10 @@ areas sharing one would hide one from a reader:
 - `fares_listed.rs`: who may say how lines fare, and carry a node's
   asks, where a listing tells a machine's processes, as on a Mac: the
   end an ssh login runs, judged the person's, and the step a refusal
-  there names.
+  there names. And the cause a word refused names where the kernel's
+  own folder tells them, with, of a process that folder shows no
+  longer, that it is gone, on a machine no person works at too, and
+  no such word of one it shows still whose start can't be read.
 - `far.rs`: a start another machine's node answered as started. Where
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,
