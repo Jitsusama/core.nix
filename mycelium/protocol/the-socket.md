@@ -701,7 +701,8 @@ to 100, a review's `verdict` where it gave one, `comment`,
 `request-changes` or `approve`, what lets its session post `on` its
 person's behalf, `line`, `start` or `list`, and how many `posts` it
 stands for, a whole number to 4294967295, the three words each kept
-as said where it is 1 to 64 characters, known here or not; any it
+as said where it is 1 to 64 characters, known here or not, and an
+`author` or a `verdict` said as null read as one not said; any it
 can't read, one whose `approval` or `posted` it can't read among
 them, is left out), what its plan is `doing` (its `plan` by id, the
 `item` it works
