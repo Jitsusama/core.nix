@@ -141,7 +141,14 @@ pi-here: back takes nothing after it" "$door"
 # A door from before it took a time ends 2 and is asked again as a
 # press asks it, the line of its 2 dropped: passed on, it stood above
 # the answer that counted, and a door that then said nothing left it
-# the last line the launcher read.
+# the last line the launcher read. It is known by that line, which the
+# harness's door says of anything after `back` where it takes nothing
+# there (lib/internal/away/desk-word.ts in the harness): a door that takes a time and
+# ends 2 for a cause of its own says another, and was asked bare all
+# the same, the mark coming off unweighed (a reader of the change that
+# brought the time, 2026-12-14).
+# shellcheck disable=SC2016 # The door's own line, backticks and all.
+older='back takes nothing after it: run `pi-here back`'
 holds "his keys' ask tells the door the time of the mark they were read over" \
   "exit 0
 $over
@@ -173,7 +180,15 @@ $over
 mark: fresh
 pi-here: nobody is at the keys" "$door" --marked 1797139536000
 
-SAYS_MARKED="back takes nothing after it" EXITS_MARKED=2 \
+SAYS_MARKED="that time is none this door knows" EXITS_MARKED=2 \
+  holds "a door that takes a time and ends 2 for a cause of its own is passed on, its line \
+and its exit, and is never asked bare" \
+  "exit 2
+$over
+mark: fresh
+pi-here: that time is none this door knows" "$door" --marked 1797139536000
+
+SAYS_MARKED=$older EXITS_MARKED=2 \
   holds "a door from before it took a time is asked again bare, and its line of being asked \
 wrongly is never passed on" \
   "exit 0
@@ -183,7 +198,7 @@ $asked
 mark: fresh
 pi-here: marked here" "$door" --marked 1797139536000
 
-SAYS_MARKED="back takes nothing after it" EXITS_MARKED=2 SAYS="nothing was marked" EXITS=20 \
+SAYS_MARKED=$older EXITS_MARKED=2 SAYS="nothing was marked" EXITS=20 \
   holds "and what that door then answers, asked bare, is what is passed on" \
   "exit 20
 $over
@@ -210,8 +225,8 @@ holds "a time of thirteen digits is the shortest the door takes, and is passed t
 $asked --marked 1000000000000
 mark: fresh
 pi-here: marked here" "$door" --marked 1000000000000
-# A count of seconds, which the door ends 2 over, would be read as a door
-# too old to take a time and asked bare.
+# A count of seconds, which the door ends 2 over, is ours asked wrongly
+# and is refused here as that, the door never asked.
 SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
   holds "--marked with a time of twelve digits, a count of seconds among them, is refused" \
   "exit 64
