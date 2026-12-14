@@ -109,12 +109,12 @@ fn a_writer_whose_name_isnt_text_is_sampled_all_the_same() {
 }
 
 // A control group is a folder an account's processes may name within
-// what their manager hands them, in any bytes. Its writer is counted
-// and named with its group unknown, and so never frozen: dropped from
-// the sample, its writes would leave the whole another is judged
-// against.
+// what their manager hands them, in any bytes. The guard only asks a
+// group whether it starts, ends or holds plain words, so one that
+// isn't text is read as a name is: with its group unknown, its writer
+// was counted and named and never frozen.
 #[test]
-fn a_writer_whose_group_isnt_text_is_sampled_with_its_group_unknown() {
+fn a_writer_whose_group_isnt_text_is_sampled_with_its_group_as_a_name_is_said() {
     let proc = tempfile::tempdir().unwrap();
     process(proc.path(), 10, 1, "dd", 3 * GIB);
     std::fs::write(
@@ -128,9 +128,76 @@ fn a_writer_whose_group_isnt_text_is_sampled_with_its_group_unknown() {
         .map(|one| (one.pid, one.written, one.cgroup.as_deref()));
     assert_eq!(
         seen.collect::<Vec<_>>(),
-        [(10, 3 * GIB, None)],
-        "a process whose group isn't text went unsampled, or was given a group"
+        [(10, 3 * GIB, Some("/user.slice/\u{fffd}.scope"))],
+        "a process whose group isn't text went unsampled, or with no group"
     );
+}
+
+// The listing is the scan's first open, so descriptors run out there
+// as likely as at any one stat, and a listing unread would say every
+// writer gone at once. A guard with no such folder at all has nobody
+// to sample.
+#[test]
+fn a_listing_that_wont_read_fails_the_sample_and_one_that_isnt_there_lists_nobody() {
+    let dir = tempfile::tempdir().unwrap();
+    let absent = dir.path().join("absent");
+    assert_eq!(sample(&absent).ok(), Some(Vec::new()), "no folder, nobody");
+    // A file where the folder belongs lists nothing and isn't gone.
+    let file = dir.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    let unread = sample(&file).map_err(|error| error.to_string());
+    assert!(
+        matches!(&unread, Err(why) if why.starts_with(&format!("{}: ", file.display()))),
+        "a listing that wouldn't read didn't fail the sample by its name: {unread:?}"
+    );
+}
+
+// What a process wrote and its group are files of its own beside its
+// stat, each opened apart: one that is there and won't read fails the
+// sample as the stat does, where one gone since its stat was read is
+// only a process gone.
+#[test]
+fn a_file_beside_the_stat_that_wont_read_fails_the_sample_and_one_gone_doesnt() {
+    for name in ["io", "cgroup"] {
+        let proc = tempfile::tempdir().unwrap();
+        process(proc.path(), 10, 1, "dd", GIB);
+        process(proc.path(), 11, 1, "cp", GIB);
+        let at = proc.path().join("11").join(name);
+        std::fs::remove_file(&at).unwrap();
+        let pids: Vec<u32> = seen(proc.path()).iter().map(|one| one.pid).collect();
+        assert_eq!(pids, [10], "a process whose {name} is gone is one gone");
+        // A folder where the file belongs reads as neither text nor gone.
+        std::fs::create_dir(&at).unwrap();
+        let unread = sample(proc.path()).map_err(|error| error.to_string());
+        assert!(
+            matches!(&unread, Err(why) if why.starts_with(&format!("{}: ", at.display()))),
+            "{name} there and unread didn't fail the sample by its name: {unread:?}"
+        );
+    }
+}
+
+// A process of another account's refuses its files, and so does every
+// process but the account's own where `/proc` is mounted to hide them:
+// one refused is none of this guard's to sample, and failing the
+// sample for it would leave a guard that never names a writer.
+#[test]
+fn a_process_whose_files_are_refused_is_left_out_and_the_rest_are_sampled() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root opens what is closed to everyone, so it shows nothing here.
+    // SAFETY: geteuid only reads the process's own credentials.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    for name in ["stat", "io", "cgroup"] {
+        let proc = tempfile::tempdir().unwrap();
+        process(proc.path(), 10, 1, "dd", GIB);
+        process(proc.path(), 11, 1, "theirs", GIB);
+        let at = proc.path().join("11").join(name);
+        std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let pids = sample(proc.path()).map(|all| all.iter().map(|one| one.pid).collect());
+        let pids: Result<Vec<u32>, String> = pids.map_err(|error| error.to_string());
+        assert_eq!(pids, Ok(vec![10]), "with its {name} refused");
+    }
 }
 
 // A stat that is there and won't read is of a process that may run
@@ -168,7 +235,7 @@ fn a_step_whose_sample_wouldnt_read_leaves_who_was_seen_and_is_said_once() {
     writers.observe(seen(proc), 1_000.0);
     process(proc, 10, 1, "dd", GIB);
     writers.observe(seen(proc), 1_030.0);
-    let said: Vec<bool> = (0..3).map(|_| writers.unread()).collect();
+    let said: Vec<bool> = (0..3).map(|_| writers.went_unread()).collect();
     assert_eq!(
         said,
         [true, false, false],
@@ -182,7 +249,7 @@ fn a_step_whose_sample_wouldnt_read_leaves_who_was_seen_and_is_said_once() {
     );
     writers.observe(seen(proc), 1_090.0);
     assert!(
-        writers.unread(),
+        writers.went_unread(),
         "once a sample read, the next unread is said anew"
     );
 }

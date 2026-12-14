@@ -224,13 +224,13 @@ fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
         io.lines()
             .find_map(|line| line.strip_prefix("write_bytes:")?.trim().parse().ok())
     });
-    // Gone since its stat was read, it's in no group that's known.
-    let cgroup = fs::read_to_string(dir.join("cgroup"))
-        .ok()
-        .and_then(|text| {
-            text.lines()
-                .find_map(|line| line.strip_prefix("0::").map(str::to_owned))
-        });
+    // Gone since its stat was read, it's in no group that's known. A
+    // group is named in whatever bytes its maker chose, so it is read
+    // as the stat is.
+    let cgroup = told(dir.join("cgroup")).ok().flatten().and_then(|text| {
+        text.lines()
+            .find_map(|line| line.strip_prefix("0::").map(str::to_owned))
+    });
     Some(crate::activity::Process {
         pid,
         uid,

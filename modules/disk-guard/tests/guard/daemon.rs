@@ -5419,7 +5419,7 @@ fn upkeep_waits_for_a_machine_that_can_spare_it() {
 
 /// A service manager that freezes nothing, saying what it was asked.
 #[derive(Clone, Default)]
-struct Manager {
+pub(crate) struct Manager {
     calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// What each scope it was asked to freeze a writer in was described as.
     described: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
@@ -5546,7 +5546,7 @@ impl Home {
 
     /// A process of the account's in `cgroup`, with a child, writing a
     /// file on the guarded disk, having written `written` bytes so far.
-    fn writer(&self, pid: u32, cgroup: &str, written: u64) {
+    pub(crate) fn writer(&self, pid: u32, cgroup: &str, written: u64) {
         let proc = self.root.join("proc");
         let me = unsafe { libc::geteuid() };
         for (pid, parent, name) in [(pid, 1, "dd"), (pid + 1, pid, "dd-helper")] {
@@ -5744,7 +5744,7 @@ fn only_a_scope_named_as_the_guard_names_one_is_a_writers() {
 }
 
 /// The cgroup of the scope a freeze of pid 700 moves it into.
-fn its_scope() -> String {
+pub(crate) fn its_scope() -> String {
     format!(
         "/user.slice/user-{0}.slice/user@{0}.service/app.slice/disk-guard-freeze-700.scope",
         uid()
@@ -5752,7 +5752,7 @@ fn its_scope() -> String {
 }
 
 /// A guard whose freeze of pid 700 failed, so the writer is left behind.
-fn left_by_a_failed_freeze(home: &Home, manager: &Manager) -> Guard {
+pub(crate) fn left_by_a_failed_freeze(home: &Home, manager: &Manager) -> Guard {
     manager
         .fails
         .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -5867,7 +5867,7 @@ fn cut_short(home: &Home, manager: &Manager) -> serde_json::Value {
 }
 
 /// The tick `i` half-minutes past the first a writer was seen running away.
-fn steps_on(i: f64) -> Tick {
+pub(crate) fn steps_on(i: f64) -> Tick {
     Tick {
         wall: wall() + 30.0 + 30.0 * i,
         monotonic: 3630.0 + 30.0 * i,
@@ -5969,14 +5969,16 @@ fn a_look_that_couldnt_read_who_runs_is_made_again_and_takes_the_writer_up() {
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     guard.step(&resting(0.0), &CALM).unwrap();
+    fs::remove_dir(&stat).unwrap();
+    home.writer(700, &its_scope(), 2 * GIB);
+    // The look that failed is made again a minute on, not at each step.
+    guard.step(&resting(30.0), &CALM).unwrap();
     let taken = home.memory()["frozen"].clone();
     assert_eq!(
         taken,
         serde_json::json!([]),
-        "taken up with who runs unread"
+        "looked again within the minute"
     );
-    fs::remove_dir(&stat).unwrap();
-    home.writer(700, &its_scope(), 2 * GIB);
     guard.step(&resting(60.0), &CALM).unwrap();
     let taken = &home.memory()["frozen"];
     assert_eq!(taken[0]["pid"], 700, "the look wasn't made again: {taken}");

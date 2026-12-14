@@ -206,6 +206,26 @@ fn a_process_whose_name_is_not_text_is_read_and_runs() {
     );
 }
 
+/// A control group is named in any bytes its maker chose too: read as
+/// text, a process in one named outside it was in no group that's
+/// known, so nothing told which unit holds it.
+#[test]
+fn a_process_whose_group_is_not_text_is_read_with_its_group() {
+    let root = FakeProc::new();
+    fs::write(
+        root.path().join("100/cgroup"),
+        b"0::/user.slice/caf\xc3.scope\n",
+    )
+    .unwrap();
+    let all = processes(root.path()).unwrap();
+    let cargo = all.iter().find(|process| process.pid == 100);
+    assert_eq!(
+        cargo.and_then(|process| process.cgroup.as_deref()),
+        Some("/user.slice/caf\u{fffd}.scope"),
+        "a process in a group named outside text was read with no group"
+    );
+}
+
 /// A mapped file's name is any bytes too: read as text, a process that
 /// maps one named outside it read as hiding its files, which keeps
 /// every candidate, and had none of its mappings in hand.

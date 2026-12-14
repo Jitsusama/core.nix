@@ -1209,12 +1209,21 @@ or launchd, and [`home.nix`][2] the account's.
   UTF-8 is read with one U+FFFD for each character cut short, as a
   name the kernel cut inside one ends, and for each byte that begins
   none, where reading it as text left its process unseen, never named
-  and never frozen. One
-  whose control group isn't text is counted and named with its group
-  unknown, and so is never frozen. A step that can't read a stat that
-  is there takes nobody for gone, since its process may write still:
-  who was seen stands, none is frozen at that step, and the guard
-  says so once until a sample reads. A freeze
+  and never frozen. Its
+  control group is read the same way, since the guard only asks a
+  group whether it starts, ends or holds plain words, so a writer in a
+  group that isn't text is frozen as any other. A step that can't list
+  who runs, or can't read a file that is there of one that does (its
+  stat, what it wrote or its group), takes nobody for gone, since its
+  process may write still: who was seen stands, none is frozen at that
+  step, and the guard says so once until a sample reads; the look for
+  what a freeze left behind says its own failure once until its reason
+  changes or a look reads. A process whose files are refused is another
+  account's, or one `/proc` is mounted to hide, and is left out as none
+  of this guard's to sample. Known and left: a process of the account's
+  own that makes itself undumpable refuses its files as another
+  account's does, so it is never named or frozen and what it writes is
+  outside the whole another writer is judged against. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
