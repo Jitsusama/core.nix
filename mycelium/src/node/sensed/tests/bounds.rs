@@ -29,7 +29,7 @@ fn of_two_sources(dir: &Path) -> Shared<Memory> {
 /// `count` rooms a link in `shared`'s process reaches, by name.
 fn reached(shared: &Shared<Memory>, count: u32) -> Vec<String> {
     let machines: Vec<String> = (1..=count)
-        .map(|number| format!("room{number:02}"))
+        .map(|number| format!("rook{number:02}"))
         .collect();
     for machine in &machines {
         drop(shared.asks.taking_a_run(machine));
@@ -124,7 +124,7 @@ async fn the_sixteenth_machine_past_its_share_in_an_hour_is_said_as_the_last() {
          node reaches don't set how much its log says: {said:?}"
     );
     assert!(
-        said[15].contains("room16") && said[15].contains("the last of them"),
+        said[15].contains("rook16") && said[15].contains("the last of them"),
         "and the sixteenth is said as the last, so a log naming no later one isn't \
          read as none being past its share: {said:?}"
     );
@@ -136,7 +136,7 @@ async fn the_sixteenth_machine_past_its_share_in_an_hour_is_said_as_the_last() {
     refused(&machines[16]);
     let said = said_of(before, "asked what a room senses");
     assert!(
-        said.len() == 17 && said[16].contains("room17") && !said[16].contains("the last"),
+        said.len() == 17 && said[16].contains("rook17") && !said[16].contains("the last"),
         "the sixteen are an hour's and not a run's: once that hour passed the \
          seventeenth is said, though none of the sixteen asked again: {said:?}"
     );
@@ -185,11 +185,11 @@ async fn the_machines_bound_names_the_sixteen_machines_that_ask_of_most_and_coun
 
     asks_as(&shared, &machines[17], "changes", &many[..16], 0).expect_err("one too many");
 
-    let said = said_of(before, "room18 asked");
+    let said = said_of(before, "rook18 asked");
     let most = machines[..15]
         .iter()
         .map(|machine| format!("{machine} 240"));
-    let named: Vec<String> = std::iter::once("room17 241".to_owned())
+    let named: Vec<String> = std::iter::once("rook17 241".to_owned())
         .chain(most)
         .collect();
     let named = format!("ask of: {}, and 1 more;", named.join(", "));

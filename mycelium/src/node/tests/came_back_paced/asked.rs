@@ -109,11 +109,7 @@ pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) 
 /// the session going by `address`.
 pub(super) async fn orders(skiff: &Shared<Memory>, address: &str, to: &str) -> Answer {
     let steer = json!({"act": ordered::ACT, "to": to, "why": "skiff is short of memory"});
-    let order = Request::Steer {
-        address: address.to_owned(),
-        steer,
-        proven: false,
-    };
+    let order = Request::Steer(Tell::to(address.to_owned(), steer));
     answered(skiff, Ok(order)).await
 }
 

@@ -11,7 +11,8 @@
 onLinux {
   # Where the cat sits, over its column and short of the corner's things,
   # how big it's drawn, and its ways about the windows, as tests/margin-cat.qml holds
-  # them, its ways on and off floating windows, as
+  # them, how lively it is and what it plays, as tests/margin-cat-scenes.qml
+  # holds them, its ways on and off floating windows, as
   # tests/margin-cat-floats.qml holds them, the rules its journeys over
   # generated layouts keep, as tests/margin-cat-journeys.qml holds them, how
   # it rides and falls as the windows under it change, as
@@ -40,6 +41,7 @@ onLinux {
           ./MarginCatLetters.js
           ./MarginCatPaths.js
           ./MarginCatPlays.js
+          ./MarginCatPosed.js
           ./MarginCatPuppy.js
           ./MarginCatRoutes.js
           ./MarginCatRuns.js
@@ -59,6 +61,7 @@ onLinux {
           ./tests/margin-cat-pets.qml
           ./tests/margin-cat-puppy.qml
           ./tests/margin-cat-rides.qml
+          ./tests/margin-cat-scenes.qml
           ./tests/margin-cat-shown.qml
           ./tests/margin-cat-tiles.qml
         ];

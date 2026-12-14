@@ -27,11 +27,7 @@ async fn orders(socket: &Path, more: Value) {
     }
     let carried = ask(
         socket.to_path_buf(),
-        Request::Steer {
-            address: "harbor".to_owned(),
-            steer: ordered,
-            proven: false,
-        },
+        Request::Steer(Tell::to("harbor", ordered)),
     )
     .await;
     assert_eq!(
@@ -41,6 +37,7 @@ async fn orders(socket: &Path, more: Value) {
             by: Some("WCJQSG".to_owned()),
             carries_on: true,
             carries_with: false,
+            surface: None,
         }),
         "ordered as the claim's address, and carried on by this node"
     );

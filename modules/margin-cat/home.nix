@@ -54,6 +54,18 @@
     '';
   };
 
+  options.jitsusama.quickshell.cat.strolls = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether the cat strolls along its window's top and back while Joel
+      types, one of its scenes in three then ("she should feel free to
+      move around even while i am typing", 2026-12-14). A test on niri
+      whose cases count on a cat that keeps its seat while keys come
+      turns it off.
+    '';
+  };
+
   options.jitsusama.quickshell.cat.rests = lib.mkOption {
     type = lib.types.ints.positive;
     default = 300;
@@ -97,6 +109,7 @@
     xdg.configFile."quickshell/surfaces/MarginCatLetters.js".source = ./MarginCatLetters.js;
     xdg.configFile."quickshell/surfaces/MarginCatPaths.js".source = ./MarginCatPaths.js;
     xdg.configFile."quickshell/surfaces/MarginCatPlays.js".source = ./MarginCatPlays.js;
+    xdg.configFile."quickshell/surfaces/MarginCatPosed.js".source = ./MarginCatPosed.js;
     xdg.configFile."quickshell/surfaces/MarginCatPuppy.js".source = ./MarginCatPuppy.js;
     xdg.configFile."quickshell/surfaces/MarginCatRoutes.js".source = ./MarginCatRoutes.js;
     xdg.configFile."quickshell/surfaces/MarginCatRuns.js".source = ./MarginCatRuns.js;
@@ -113,6 +126,7 @@
         pauses
         idles
         pace
+        strolls
         rests
         ;
     };

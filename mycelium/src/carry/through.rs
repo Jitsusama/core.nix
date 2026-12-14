@@ -24,7 +24,7 @@ use crate::placement::Placement;
 use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::share::tree::content;
-use crate::wire::{Reply, Request, Response, Start, Started, Taking};
+use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod may_be_given;
 
@@ -1013,11 +1013,7 @@ impl Hands for Through {
     }
 
     fn steer(&mut self, address: &str, steer: Value) -> Result<Told, String> {
-        let asked = Request::Steer {
-            address: address.to_owned(),
-            steer,
-            proven: self.proven,
-        };
+        let asked = Request::Steer(Tell::to(address.to_owned(), steer).proven(self.proven));
         match self.ask(&asked)? {
             Response::Steered {
                 by,
@@ -3450,7 +3446,7 @@ mod tests {
             });
             let asked = std::mem::take(&mut *asked.lock().expect("unpoisoned"));
             let proven = |request| match request {
-                Request::Steer { proven, .. } => ("Steer", proven),
+                Request::Steer(told) => ("Steer", told.proven),
                 Request::Takes(Taking { proven, .. }) => ("Takes", proven),
                 other => panic!("asked {other:?}"),
             };
@@ -5343,7 +5339,7 @@ mod tests {
         };
         let asked = (quest, "tern");
 
-        session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", quest),
             "a room is served only what it was given, so it is given a seat on the quest \
@@ -5363,7 +5359,7 @@ mod tests {
             worker: true,
             ..named("crane")
         };
-        session_for_asked(&places, asked, &takes_none, &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &takes_none, &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("crane", quest),
             "whether a worker takes carries is the asked node's to judge, by its own \
@@ -5371,7 +5367,7 @@ mod tests {
         );
 
         places.give("heron", quest).expect("given to read");
-        session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("heron", quest),
             "a room given the quest only to read is given the seat too"
@@ -5446,7 +5442,7 @@ mod tests {
         let begun = places.state.join("begun").join("plover");
         fs::create_dir_all(&begun).expect("what a worker began");
         fs::write(begun.join(beacon), "").expect("its mark");
-        session_for_asked(&places, (beacon, "tern"), &made, &Guarded::of(&[])).expect("seated");
+        session_for_asked(&places, (beacon, "tern"), &made, &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", beacon) && places.began("osprey", beacon),
             "a quest a worker began is here by a worker's word alone, so the room its \
@@ -5537,7 +5533,7 @@ mod tests {
         shared(harbour);
         places.give("osprey", harbour).expect("given to read");
         let gave = session_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]))
-            .expect("seated");
+            .expect("a session");
         assert!(
             format!("{gave:?}") == "false"
                 && places.given_a_session("osprey", harbour)

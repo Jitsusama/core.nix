@@ -33,5 +33,16 @@ QtObject {
         Expect.same("no launcher lifts nothing", StartsStopped.mayLift(null), false);
         Expect.same("a launcher that doesn't say it isn't walked lifts nothing",
             StartsStopped.mayLift({}), false);
+
+        // The lift is held at the send too, by its ask, whatever key carried it.
+        const his = { cataloguing: false, walking: false };
+        const walk = { cataloguing: false, walking: true };
+        Expect.same("his Return's lift is sent as asked",
+            StartsStopped.sent(letStart.ask, his), letStart.ask);
+        Expect.same("a walk's lift is not sent, under any act's key",
+            [StartsStopped.sent(letStart.ask, walk), StartsStopped.sent(letStart.ask, null)],
+            [null, null]);
+        Expect.same("any other ask is sent for a walk as asked",
+            StartsStopped.sent({ ask: "pause" }, walk), { ask: "pause" });
     }
 }

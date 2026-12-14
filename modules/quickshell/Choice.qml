@@ -571,10 +571,13 @@ Rectangle {
             Math.max(row.width * 0.2, room + row.indent))
         // The colour each kept item is drawn in where it names a role of
         // its own (`hue`), as a count of what failed wears the alert's,
-        // or "" for the side's.
+        // or "" for the side's. A role this theme has none of is the
+        // side's too: a daemon restarted ahead of the shell may name one,
+        // and the text "undefined" is no colour to draw in.
         readonly property var inks: kept.map(words => {
             const item = row.sideItems.find(one => one.said === words);
-            return item?.hue ? String(Theme[item.hue]) : "";
+            const ink = item?.hue ? Theme[item.hue] : undefined;
+            return ink === undefined ? "" : String(ink);
         })
         // Whether its items are drawn each in its own colour, apart from
         // the side's one. Several kept are, where the words aren't muted

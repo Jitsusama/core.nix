@@ -405,7 +405,7 @@ function stepsDown(way, to, at) {
 
 // Down off a floating window's end from its edge to `x`, `y`, as
 // stepsDown() allows. Its moves are drawn on whole cells from where
-// each ends (MarginCatWays.js's onCells()), so a drop not whole cells,
+// each ends (MarginCatPosed.js's onCells()), so a drop not whole cells,
 // as a cell of 4/3 at a ratio of 1.5 gives, or an odd one at a cell of
 // 2, takes its part-cell down first, while it's wholly over the face,
 // its body as wide as the step is long: a pixel sunk into it for a

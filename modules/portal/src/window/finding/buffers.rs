@@ -495,7 +495,7 @@ impl<Out: Write> Window<Out> {
         // With none of the others up, the next of them is waited
         // for where it may only be yet to come up.
         let waited = waits.filter(|_| next.is_none() && self.coming_up());
-        if let Some(said) = waited.and_then(|address| self.no_cell(&address)) {
+        if let Some(said) = waited.and_then(|address| self.asked_for(&address)) {
             self.opens_none(&parts(&said));
             return;
         }
@@ -553,7 +553,7 @@ impl<Out: Write> Window<Out> {
             self.turns_to(cell);
             return;
         }
-        match self.no_cell(&address) {
+        match self.asked_for(&address) {
             Some(said) => self.opens_none(&parts(&said)),
             None => self.opens_none(&[&format!("gone: {address}")]),
         }
@@ -566,8 +566,10 @@ impl<Out: Write> Window<Out> {
     /// and said so, by its address where that is all that's known:
     /// the window opens it once the node holds it. Since it
     /// remembers, it is for a key of his that asks for the buffer
-    /// and never for drawing a row. One that isn't on its way is
-    /// said with what tells him which it was (`told_apart`).
+    /// (`asked_for`, which notes his look) or for the wait such a
+    /// key began, and never for drawing a row. One that isn't on
+    /// its way is said with what tells him which it was
+    /// (`told_apart`).
     pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<Vec<String>> {
         if let Some(said) = self.brought_back(address) {
             return Some(self.told_apart(address, said.into()));
@@ -581,9 +583,6 @@ impl<Out: Write> Window<Out> {
         let was = self.buffers.was(address)?;
         let name = cut(&was.name, NAMED);
         let why = self.unheld(address)?;
-        // Told what it was, he has looked at it: a look at one
-        // that hasn't ended is forgotten as the node next answers.
-        self.rejoins.looked.looks(address);
         // A machine not reached is named, since which it is says
         // whether it's one he expects away.
         let away = matches!(was.became, Some(Became::Unreached(_))) && self.answering;

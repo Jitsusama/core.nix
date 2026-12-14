@@ -162,6 +162,9 @@ PanelWindow {
     // every frame, which dropped five of a walk's frames on a
     // builder.
     property string pose: ""
+    // What that pose is drawn as: itself, or, for a stride of its walk,
+    // the drawing a step on from it or its stand (Ways.frame's drawing).
+    property string drawing: ""
     property int facing: 0
     // Whether it's sitting still, neither going, moving, riding its
     // window's scroll, at play nor stretching, so a pointer may pet it and
@@ -342,7 +345,8 @@ PanelWindow {
         : swatting !== 0 ? MarginCat.swatting(swatting, Theme.pixels)
         : leaning !== 0 ? MarginCat.leaning(leaning, Theme.pixels)
         : pose ? MarginCat.quartered(
-            MarginCat.turned(Theme.pixels[pose] ?? window.scene.drawing, facing), turn)
+            MarginCat.turned(Theme.pixels[drawing] ?? Theme.pixels[pose]
+                ?? window.scene.drawing, facing), turn)
         : window.scene.drawing
     // Whether it wants every tile it crosses (MarginCat.travels), and as
     // which it wants them.
@@ -868,9 +872,6 @@ PanelWindow {
             pause: 150 + Math.random() * 300,
             slowdown: Theme.motion.slowdown,
             hurried,
-            // After the keys it runs a long level way (MarginCatRuns.js);
-            // a scene's stroll, a wander or its walk back, ambles.
-            runs: !handsBack,
             height: modelData.height,
             cols: Paths.columns(tiles, 0),
             before: heard.before ? Paths.columns(heard.before, 0) : null,
@@ -1195,6 +1196,7 @@ PanelWindow {
         heldShortOn = null;
         stepped = null;
         pose = "";
+        drawing = "";
     }
 
     // A step of a walk or a move, `now` (Paths.frame), taken: its pose,
@@ -1205,6 +1207,8 @@ PanelWindow {
             facing = now.facing;
         if ((now.pose ?? "") !== pose)
             pose = now.pose ?? "";
+        if ((now.drawing ?? now.pose ?? "") !== drawing)
+            drawing = now.drawing ?? now.pose ?? "";
         if ((now.turn ?? 0) !== turn)
             turn = now.turn ?? 0;
         stepped = now;
