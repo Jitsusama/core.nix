@@ -33,12 +33,16 @@
     // Escape, pressed on the Keys list `heading` heads. A script's key is
     // made up, sent with its old number since a page may still tell Escape
     // by that alone, and a browser acts on no made-up key: on a real one it
-    // closes the layer shown last, a popover that isn't manual or a dialog
-    // that isn't closedby none (which one never shown modal is, left to
-    // itself). So that part is done here, on the nearest such layer round
-    // the heading, and only when the page let the key through. It answers
-    // with what keeps the list up, "" where nothing seen here does; a page
-    // that hides its own list on the key has done so by then.
+    // asks the layer shown last, and closes it unless it is a dialog
+    // closedby none (which one never shown modal is, left to itself). A
+    // manual popover is no such layer, so the key goes on to what is round
+    // it; a dialog that stays is one, so nothing round it is asked. That
+    // part is done here, on the layer round the heading the key reaches,
+    // and only when the page let the key through. Which layer was shown
+    // last can't be read from a page, so another one up beside the list is
+    // named and nothing is closed. It answers with what keeps the list up,
+    // "" where nothing seen here does; a page that hides its own list on
+    // the key has done so by then.
     escaped: (heading) => {
       const key = { key: "Escape", code: "Escape", keyCode: 27, which: 27 };
       const heard = (document.activeElement ?? document.body).dispatchEvent(
@@ -46,23 +50,33 @@
       );
       const layers = "dialog[open], [popover]:popover-open";
       const card = (layer) => layer.matches(":popover-open");
-      const stays = (layer) =>
-        card(layer) ? layer.popover === "manual" : layer.closedBy === "none";
+      const passed = (layer) => card(layer) && layer.popover === "manual";
+      // A browser that doesn't say how a dialog closes closes one shown modal.
+      const by = (dialog) =>
+        dialog.closedBy ?? (dialog.matches(":modal") ? "closerequest" : "none");
       const near = heading.closest(layers);
       let closes = near;
-      while (closes !== null && stays(closes)) {
+      while (closes !== null && passed(closes)) {
         closes = closes.parentElement?.closest(layers) ?? null;
       }
       if (near === null) {
         return "";
       }
-      if (closes === null && card(near)) {
+      const held = closes === null || (!card(closes) && by(closes) === "none");
+      if (held && card(near)) {
         return "its popover is manual, which no Escape puts away: write popover alone";
       }
-      if (closes === null) {
+      if (held) {
         return near.matches(":modal")
           ? 'its dialog is closedby="none", which no Escape closes: leave closedby out'
           : "its dialog isn't modal, which no Escape closes: open it by showModal()";
+      }
+      const beside = [...document.querySelectorAll(layers)].some(
+        (layer) => !(passed(layer) || layer.contains(heading)),
+      );
+      if (beside) {
+        const last = "and Escape closes the one shown last, which can't be told here";
+        return `another layer is up that the list isn't in, ${last}: show the list alone`;
       }
       if (!heard) {
         const refused = "the page's own keydown refused the key, so a browser closes nothing";

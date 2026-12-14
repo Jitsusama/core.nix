@@ -275,11 +275,10 @@ fn left_paused(what: &str) -> String {
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
-/// plain, each machine's name in it already kept short, in
-/// quotes where it is more than a word and marked where it isn't
-/// shown to the letter, where the list is built
-/// (`Reached::said`). A thing left, the path of what
-/// went unread and why no plan was read are closed as they are made
+/// plain, each machine's name in it already said as the rule for
+/// a name says one, where the list is built (`Reached::said`). A
+/// thing left, the path of what went unread and why no plan was
+/// read are closed as they are made
 /// plain ([`closed`](super::words::closed)), so the line says such a
 /// path as the list of stops and a press's warning say it; where the
 /// resume itself couldn't be kept is the state folder's own path,

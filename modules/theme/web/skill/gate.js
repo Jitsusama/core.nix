@@ -130,7 +130,8 @@
     }
     return holds();
   };
-  const asked = { key: "?", code: "Slash", shiftKey: true };
+  // A page's script may still tell the key by its old number, so it's sent too.
+  const asked = { key: "?", code: "Slash", shiftKey: true, keyCode: 191, which: 191 };
   const ask = () =>
     (page.activeElement ?? page.body).dispatchEvent(
       new KeyboardEvent("keydown", { ...asked, bubbles: true, cancelable: true, composed: true }),

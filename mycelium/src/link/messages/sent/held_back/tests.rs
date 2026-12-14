@@ -34,6 +34,12 @@ fn in_hand(held: &HeldBack) -> usize {
     held.waited.len()
 }
 
+/// Leaves `id` in hand as a link opens, where `held` may, and
+/// answers whether it did.
+fn leaves_in_hand(held: &mut HeldBack, id: &str) -> bool {
+    held.leave_in_hand(id)
+}
+
 /// What the log is owed now of the words that wait.
 fn owed(held: &mut HeldBack) -> Option<(usize, usize)> {
     held.waits_owed(Instant::now())
@@ -535,3 +541,26 @@ async fn lines_held_for_a_hold_are_counted_apart_and_those_past_the_most_are_a_w
 
 /// The most that wait at once, as the ruling names it.
 const MOST: usize = 4096;
+
+// A link leaves in hand as it opens no more of what it was handed
+// than a hold may hold: one past them is judged as any is, so links
+// that keep ending as they open leave no more than that under no
+// hour. And none the last link's record didn't name.
+#[test]
+fn a_link_leaves_in_hand_no_more_of_what_it_was_handed_than_a_hold_may_hold() {
+    let mut held = HeldBack::of((0..=MOST).map(|n| word(SENT, n)).collect());
+    assert!(
+        !leaves_in_hand(&mut held, &word(SENT + 1, 0)),
+        "one no link handed on isn't left in hand"
+    );
+    let left = (0..MOST).filter(|n| leaves_in_hand(&mut held, &word(SENT, *n)));
+    assert_eq!(
+        left.count(),
+        MOST,
+        "as many are left in hand as a hold may hold"
+    );
+    assert!(
+        !leaves_in_hand(&mut held, &word(SENT, MOST)),
+        "and one more is judged as any is"
+    );
+}
