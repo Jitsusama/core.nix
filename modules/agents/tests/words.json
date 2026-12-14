@@ -166,7 +166,7 @@
     {
       "id": "agents:posted-author",
       "in": "agents",
-      "name": "Author"
+      "name": "Change's Author"
     },
     {
       "id": "agents:posted-on",
