@@ -1102,10 +1102,13 @@ in
       "card"
       "urgent"
     ];
-    default = "count";
+    default = "urgent";
     description = ''
       The furthest any notice reaches, whoever sent it, in the levels a
-      sender's has (`notices.senders.<name>.level`). At a count, nothing is
+      sender's has (`notices.senders.<name>.level`). A home with the
+      margin's cat is set to a count (modules/margin-cat/home.nix), since
+      her ledge is what stands in a card's place; one without her keeps
+      its cards, or a notice would reach nobody. At a count, nothing is
       drawn over Joel's windows as a notice comes (2026-12-14: "i really
       don't like large popups with notices taking up my screen so much"):
       it waits as a letter beside the margin's cat, one for all that aren't
@@ -1136,7 +1139,10 @@ in
             counted as waiting in the margin but never shown, shown as a card,
             or, when the notice is critical, shown as one that stays until
             it's answered. A notice reaches less far when it asks for less,
-            never further than this.
+            never further than this. Where no card is drawn
+            (`notices.reach`), one counted lies with the rest as the one
+            letter, so a sender whose notices should lay none is kept to
+            the history.
           '';
         };
         options.addressed = lib.mkOption {
