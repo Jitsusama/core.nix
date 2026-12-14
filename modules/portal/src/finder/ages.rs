@@ -38,3 +38,55 @@ pub fn waited<'a>(
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cells::{Turns, Waits};
+
+    /// Noon on 8 December 2026, in seconds since 1970.
+    const NOON: i64 = 20_795 * 86_400 + 12 * 3600;
+
+    fn cell(address: &str, standing: Standing) -> Cell {
+        Cell {
+            address: address.to_owned(),
+            name: format!("The {address}"),
+            session: format!("id-{address}"),
+            standing,
+            quest: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_cell_out_of_reach_says_so_where_the_age_of_its_turn_would_stand() {
+        let unreachable = Standing::of(Some("unreachable"));
+        let found = [
+            cell("KELP01", unreachable),
+            cell("REEF02", unreachable),
+            cell("GATE01", Standing::Quiet),
+        ];
+        let turned = |address: &str| {
+            let at = "2026-12-08T11:45:00.000000000".to_owned();
+            (address.to_owned(), at)
+        };
+        let order = Order {
+            turns: Turns::from([turned("KELP01"), turned("GATE01")]),
+            waits: Waits::new(),
+        };
+        let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
+        // Whether or not it has said a turn, and whether or not the
+        // waits are read: how long ago it took one is not what he
+        // needs of a cell nothing reaches.
+        for unread in [false, true] {
+            assert_eq!(
+                waited(&found, &order, unread, NOON),
+                [
+                    pair("KELP01", "out of reach"),
+                    pair("REEF02", "out of reach"),
+                    pair("GATE01", "15 min"),
+                ],
+                "with the waits unread: {unread}"
+            );
+        }
+    }
+}

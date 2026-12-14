@@ -160,6 +160,28 @@ mod tests {
     }
 
     #[test]
+    fn a_quest_with_a_cell_out_of_reach_stands_so_over_one_that_says_nothing_or_sleeps() {
+        let unreachable = Standing::of(Some("unreachable"));
+        let stands = |others: &[Standing]| {
+            let mut cells = vec![working("KELP01", "Kelp Is Cut", unreachable, "QEST-K")];
+            for (nth, standing) in others.iter().enumerate() {
+                let address = format!("REEF{nth:02}");
+                cells.insert(0, working(&address, "Kelp Is Cut", *standing, "QEST-K"));
+            }
+            among(&cells)[0].worst().word()
+        };
+        // It says more of a quest than a cell that says nothing
+        // or one that sleeps.
+        assert_eq!(stands(&[]), "out of reach", "alone");
+        let lesser = [Standing::Unsaid, Standing::Dormant];
+        assert_eq!(stands(&lesser), "out of reach", "over the lesser");
+        // And any cell that is reached says more of its quest.
+        for reached in [Standing::Quiet, Standing::Moving, Standing::Stuck] {
+            assert_eq!(stands(&[reached]), reached.word(), "under {reached:?}");
+        }
+    }
+
+    #[test]
     fn a_quest_is_called_what_most_of_its_cells_are_and_answers_by_name_or_id() {
         let cells = [
             working("STEW01", "Steward", Standing::Moving, "QEST-C"),

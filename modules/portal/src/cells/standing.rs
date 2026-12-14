@@ -38,3 +38,27 @@ impl Standing {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::line::standing_mark;
+
+    #[test]
+    fn a_cell_whose_machine_the_node_cant_reach_says_so_and_is_marked_stopped() {
+        // As the node says one whose machine it hasn't heard from.
+        let unreachable = Standing::of(Some("unreachable"));
+        assert_eq!(unreachable.word(), "out of reach", "what a row says");
+        let stopped: (&[&str], &str) = (&["stopped"], "muted");
+        assert_eq!(standing_mark(unreachable), stopped, "what it wears");
+        // One that says nothing, or a word nothing here knows, is
+        // neither: it says nothing and waits as a quiet one does.
+        for unsaid in [None, Some("molting")] {
+            let standing = Standing::of(unsaid);
+            assert_eq!(standing.word(), "", "{unsaid:?} says a word");
+            let pending: (&[&str], &str) = (&["pending"], "muted");
+            assert_eq!(standing_mark(standing), pending, "{unsaid:?}'s mark");
+            assert_ne!(standing, unreachable, "{unsaid:?} is out of reach");
+        }
+    }
+}
