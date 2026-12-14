@@ -3,7 +3,9 @@
 //! says, each machine left out of a stop on everything, each stop on
 //! everything left alone a minute under a held lock, each line the
 //! carrier tells aside from its gives ([`Carrier::take_aside`]), why the
-//! machines couldn't all be listed, told as [`Unlisted`] says, and why
+//! machines couldn't all be listed, told as [`Unlisted`] says, what of
+//! its notes the look couldn't go by (`unseen.rs`), rationed as that
+//! is ([`Rations`]), and why
 //! the waits couldn't be kept when that changes. It hands
 //! its lines to the caller rather than printing them, and takes its clock
 //! and its runs from the caller, so a case can step the clock between two
@@ -26,7 +28,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left, unseen};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::words::near;
 use crate::pause::{Plan, Reached, Runs, one_line};
@@ -41,6 +43,8 @@ pub struct Looking {
     carrier: Carrier,
     told: Told,
     unlisted: Unlisted,
+    /// What of the carrier's notes a look couldn't go by, as told.
+    unseen: Rations,
     /// Why the waits couldn't be kept, as last told; empty when they were.
     unkept: String,
 }
@@ -83,7 +87,8 @@ impl Looking {
         tell: &mut dyn FnMut(String),
     ) {
         self.told.read_as_now(at);
-        self.unlisted.read_as_now(at);
+        self.unlisted.0.read_as_now(at);
+        self.unseen.read_as_now(at);
         self.carrier.read_as_now(at);
         if let Some(line) = self.keep_waits(state) {
             tell(line);
@@ -92,6 +97,9 @@ impl Looking {
         let unkept = self.keep_waits(state);
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
+        }
+        for (nth, why) in self.unseen.fresh(&self.carrier.take_unseen(), at) {
+            tell(unseen::told(nth, &why));
         }
         // Told ahead of what was given: a machine left out of a stop
         // pressed here is asked it by the press's road in the same
@@ -137,12 +145,14 @@ impl Looking {
     }
 }
 
-/// Each line told within the hour of why the machines couldn't all be
-/// listed, by what couldn't be listed: the words of the line before its
-/// first ": ", which name the realm, so one realm's failing words hold
-/// back none of another's.
+/// Each line told within the hour of what a look couldn't do, by what
+/// it is of: the words of the line before its first ": ", which name
+/// the realm whose machines couldn't be listed, or the path of what
+/// couldn't be gone by (`unseen.rs`), so one's failing words hold back
+/// none of another's. What is said here of a realm holds of such a
+/// path too.
 #[derive(Default)]
-struct Unlisted {
+pub(super) struct Rations {
     said: BTreeMap<String, Vec<Said>>,
 }
 
@@ -155,17 +165,19 @@ struct Said {
     holds: bool,
 }
 
-impl Unlisted {
+impl Rations {
     /// Reads each line told later than `at` as told at `at`, as
     /// [`Told::read_as_now`] does.
-    fn read_as_now(&mut self, at: u64) {
+    pub(super) fn read_as_now(&mut self, at: u64) {
         for said in self.said.values_mut().flatten() {
             said.at = said.at.min(at);
         }
     }
 
-    /// The journal lines for `listing`, the reasons the machines couldn't
-    /// all be listed at `at`, each made plain by [`one_line`]: one is told
+    /// Each of `failing`, what a look couldn't do at `at`, as why the
+    /// machines of a realm couldn't be listed, that is told, made plain
+    /// by [`one_line`], beside where in its realm's four it stands: one
+    /// is told
     /// when it wasn't within the hour and fewer than [`TELLS_AN_HOUR`] of
     /// its realm's were, as [`Told`] holds a failing give, so a failure
     /// that lasts is told hourly and words that change at every look cost
@@ -182,8 +194,8 @@ impl Unlisted {
     /// once four are spent each later line, told as the oldest ages out, is
     /// again the fourth in its last hour. The count is this run's, so a
     /// restart begins a fresh four.
-    fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
-        let failing: Vec<(String, String)> = listing
+    pub(super) fn fresh(&mut self, failing: &[String], at: u64) -> Vec<(usize, String)> {
+        let failing: Vec<(String, String)> = failing
             .iter()
             .map(|why| {
                 let line = one_line(why, BROKE);
@@ -207,12 +219,7 @@ impl Unlisted {
         for (what, line) in failing {
             let said = self.said.entry(what).or_default();
             if said.len() < TELLS_AN_HOUR && !said.iter().any(|one| one.holds && one.line == line) {
-                let nth = said.len() + 1;
-                lines.push(format!(
-                    "<4>couldn't list every machine to give a stop, told again hourly while it \
-                     fails the same way, line {nth} of at most {TELLS_AN_HOUR} in the last hour \
-                     for its realm: {line}"
-                ));
+                lines.push((said.len() + 1, line.clone()));
                 said.push(Said {
                     line,
                     at,
@@ -221,6 +228,28 @@ impl Unlisted {
             }
         }
         lines
+    }
+}
+
+/// What the journal was told within the hour of why the machines
+/// couldn't all be listed, each realm's rationed as [`Rations`] says.
+#[derive(Default)]
+struct Unlisted(Rations);
+
+impl Unlisted {
+    /// The journal lines for `listing`, the reasons the machines
+    /// couldn't all be listed at `at`: each that is told
+    /// ([`Rations::fresh`]), saying both ways it is rationed and where
+    /// in its realm's four it stands.
+    fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
+        let told = |(nth, line): (usize, String)| {
+            format!(
+                "<4>couldn't list every machine to give a stop, told again hourly while it \
+                 fails the same way, line {nth} of at most {TELLS_AN_HOUR} in the last hour \
+                 for its realm: {line}"
+            )
+        };
+        self.0.fresh(listing, at).into_iter().map(told).collect()
     }
 }
 

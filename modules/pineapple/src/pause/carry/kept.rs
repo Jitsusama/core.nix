@@ -60,7 +60,7 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 pub fn resume_owed(state: &Path) -> (Vec<Reached>, Option<String>) {
     let stops = state.join("stops");
     let folder = state.join(CARRIED);
-    let Some(mut noted) = listed(&folder) else {
+    let Ok(mut noted) = listed(&folder) else {
         return (Vec::new(), Some(folder.display().to_string()));
     };
     noted.sort();
@@ -184,16 +184,16 @@ fn named(entry: &fs::DirEntry) -> Option<String> {
 
 /// The name of each record in `folder`, of stops or of notes, read
 /// or not, where the machine says what is there: none with no folder
-/// there at all, and nothing where the folder can't be listed whole,
+/// there at all, and why not where the folder can't be listed whole,
 /// which says of no name that it isn't kept.
-pub(super) fn listed(folder: &Path) -> Option<Vec<String>> {
+pub(super) fn listed(folder: &Path) -> io::Result<Vec<String>> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(Vec::new()),
-        Err(_) => return None,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
     };
-    let entries: Vec<fs::DirEntry> = entries.collect::<io::Result<_>>().ok()?;
-    Some(entries.iter().filter_map(named).collect())
+    let entries: Vec<fs::DirEntry> = entries.collect::<io::Result<_>>()?;
+    Ok(entries.iter().filter_map(named).collect())
 }
 
 /// Whether `name` is one a record is kept under (src/record.rs), so it

@@ -86,6 +86,8 @@ pub(super) struct Note {
     /// to hold a copy whose stop, resume or such an end failed,
     /// [`lacking`] for one that holds nothing of it for certain, and
     /// [`asking`] for one whose give, or whose end, hasn't answered.
+    /// An entry that says nothing of what its machine holds, as none
+    /// written here does, is read as null: it may hold the stop.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a
@@ -107,7 +109,8 @@ impl Note {
         // the unread note held is lost with it: its stamp, and each
         // machine it named that is listed no longer. A resume or an
         // end finds no machine to go to, and the copies given stand,
-        // until the note reads again.
+        // until the note reads again: each look says so of a note
+        // that is there (`unseen.rs`).
         let kept = fs::read_to_string(state.join(CARRIED).join(format!("{name}.json")))
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -119,7 +122,7 @@ impl Note {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|one| Some((Reached::from_kept(one)?, one.get("holds")?.clone())))
+                .filter_map(|one| Some((Reached::from_kept(one)?, one["holds"].clone())))
                 .collect(),
             sent: kept["sent"].as_u64().unwrap_or_default(),
         }
@@ -288,7 +291,7 @@ impl Begun {
             self.seen.insert(name.clone());
         }
         self.seen.extend(read.map(str::to_owned));
-        self.looked |= names.is_some();
+        self.looked |= names.is_ok();
     }
 
     /// Whether nothing of the stop kept under `name` was ever put to

@@ -24,6 +24,10 @@
 //! and so does every stop while the stops' folder can't be looked
 //! in, as one a file stands in the place of. A folder that is gone
 //! holds no record, so each stop noted is kept no longer.
+//! What of its notes a look can't go by, the journal is told hourly
+//! (`unseen.rs`): a note that is there and reads as none, their
+//! folder where it doesn't list whole, and a plan that names no
+//! mycelium while a machine is noted.
 //! The machines lacking a stop are given it sixteen at a time
 //! (src/pause/system.rs): each lot's nodes are asked together, and
 //! then, together, the runs of those the act isn't for (`node.rs`).
@@ -169,6 +173,7 @@ mod look;
 pub(super) mod node;
 mod note;
 mod passed;
+mod unseen;
 mod unsure;
 mod waits;
 
@@ -333,6 +338,9 @@ pub struct Carrier {
     /// machine let go unasked, and of one asked a stop whose records
     /// left it unsure, once it answered, that a resume undoes it.
     aside: Vec<String>,
+    /// What of its notes the last look couldn't go by, each as that
+    /// look found it ([`Carrier::take_unseen`]).
+    unseen: Vec<String>,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -380,6 +388,10 @@ impl Carrier {
             .collect();
         gone.extend(unwritten);
         gone.sort();
+        // Taken in before anything ends the look, and before a give
+        // writes afresh a note that read as none.
+        let reaches = plan.mycelium.is_some();
+        self.unseen = self.cant_go_by(reaches, state, &stops, &gone);
         let mut listing = Vec::new();
         if plan.mycelium.is_none() || (stops.is_empty() && gone.is_empty()) {
             return (Vec::new(), listing);
