@@ -5225,17 +5225,6 @@ fn holds_kept_said(node: &Node) -> Option<PathBuf> {
     Some(named.to_owned())
 }
 
-/// The realm's `kit` as it is checked against `declarers` as the node
-/// starts, which the node's log is told.
-fn kit_checked_and_said(kit: &Path, declarers: &[u32]) -> hold::start::Kit {
-    let checked = mycelium::declared::kit_checked(kit, declarers);
-    tell!(
-        "mycelium: {}",
-        mycelium::declared::kit_said_at_start(&checked)
-    );
-    checked
-}
-
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -5337,7 +5326,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     tell!("mycelium: {said}");
     given.lend = Lender::named(node.lend, node.feeds, &given.runs.declarers);
     if let (Some(kit), Some(starter)) = (node.kit, given.starter.as_mut()) {
-        starter.kit = Some(kit_checked_and_said(&kit, &given.runs.declarers));
+        starter.kit = Some(hold::kit::as_a_node_starts(&kit, &given.runs.declarers));
     }
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
