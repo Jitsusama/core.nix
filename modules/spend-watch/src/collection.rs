@@ -85,6 +85,10 @@ pub struct Line {
     /// and facts, a budget's windows, a window's facts (drawers.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawn: Option<Drawn>,
+    /// The one session, machine or repository it's a row of, under that
+    /// word, for a row of a cut by one, so the launcher can open it.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub of: Option<report::RowOf>,
 }
 
 /// A drawer's words, every one ready to draw: what it's of, above its
@@ -281,6 +285,7 @@ fn line(key: impl Into<String>, name: impl Into<String>, side: impl Into<String>
         rows: Vec::new(),
         budget: String::new(),
         drawn: None,
+        of: None,
     }
 }
 
@@ -762,7 +767,7 @@ fn reports(
     config: &crate::config::Config,
 ) -> (Reports, BTreeMap<String, report::Tally>) {
     let mut reports = BTreeMap::new();
-    let mut tallies = BTreeMap::new();
+    let (mut tallies, mut of) = (BTreeMap::new(), Vec::new());
     let mut keep = |id: String, words: &str, report: Report| {
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
@@ -770,7 +775,8 @@ fn reports(
     for period in Period::ALL {
         for cut in Cut::ALL {
             let id = format!("{}/{}", period.id(), cut.id());
-            let tally = report::tally(picture, period, cut);
+            let (tally, rows) = report::tally_of(picture, period, cut);
+            of.push((id.clone(), rows));
             keep(
                 id.clone(),
                 &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
@@ -809,6 +815,16 @@ fn reports(
             config.detectors.floor,
         ),
     );
+    // Each row of a cut says the one thing it's a row of, found by its
+    // name; the row summing those left out is a row of none.
+    for (id, of) in of {
+        let rows = reports.get_mut(&id).map(|(_, made)| &mut made.rows);
+        for row in rows.into_iter().flatten() {
+            if !row.key.ends_with("/more") {
+                row.of = of.get(&row.name).cloned();
+            }
+        }
+    }
     (reports, tallies)
 }
 
@@ -1335,7 +1351,7 @@ mod tests {
     /// hour across models, a weekly cap lowered, a day's cap that resets,
     /// an optional source with its sign-in and one that's been down a
     /// while, with names long enough to crowd a row.
-    fn busy() -> History {
+    pub(super) fn busy() -> History {
         let history = History::memory();
         let models = [
             "claude-opus-4-5-a-very-long-model-name-indeed",
@@ -2150,107 +2166,6 @@ mod tests {
         collection(&picture, &found, &config)
     }
 
-    // A machine that brings no other machine's logs has no machines to
-    // tell apart, so its periods say none; once another machine spent in
-    // a period, that period's row and drawer cut by machine.
-    #[test]
-    fn a_period_cuts_by_machine_only_once_another_spent() {
-        let (history, config) = (busy(), config());
-        let mut picture = Picture::read(&history, &config, NOW).unwrap();
-        let machine_lines = |picture: &Picture, period: Period| {
-            let found = crate::detect::all(picture, &history, &config).unwrap();
-            let made = collection(picture, &found, &config);
-            let key = format!("period:{}", period.id());
-            let Some(line) = made.now.iter().find(|line| line.key == key) else {
-                return (false, false);
-            };
-            let cut = format!("{}/machine", period.id());
-            let row = line.rows.iter().any(|row| row.key == cut);
-            let fact = line
-                .drawn
-                .as_ref()
-                .is_some_and(|drawn| drawn.facts.iter().any(|fact| fact.id == "most-machine"));
-            (row, fact)
-        };
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (false, false),
-            "a machine bringing no logs cut its day by machine"
-        );
-        let (from, to) = Period::Today.days(&picture.zone, picture.now);
-        let first = picture.between(from, to)[0].hour;
-        let piece = picture
-            .pieces
-            .iter_mut()
-            .find(|piece| piece.hour == first && piece.dollars >= 1.0)
-            .unwrap();
-        piece.machine = "teal".into();
-        let dollars = std::mem::replace(&mut piece.dollars, 0.0);
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (false, false),
-            "a day another machine only took turns on a plan in was cut by machine"
-        );
-        // Two pieces of a machine's, each too small to show alone, sum to
-        // a row that shows, and the cut is that row's.
-        let (start, count) = {
-            let today = picture.between(from, to);
-            let start = picture
-                .pieces
-                .iter()
-                .position(|piece| std::ptr::eq(piece, &raw const today[0]))
-                .unwrap();
-            (start, today.len())
-        };
-        let small: Vec<usize> = (start..start + count)
-            .filter(|&at| picture.pieces[at].machine.is_empty())
-            .take(2)
-            .collect();
-        assert_eq!(
-            small.len(),
-            2,
-            "the fixture's day has no two pieces to share"
-        );
-        let before: Vec<_> = small
-            .iter()
-            .map(|&at| {
-                (
-                    picture.pieces[at].machine.clone(),
-                    picture.pieces[at].dollars,
-                )
-            })
-            .collect();
-        for &at in &small {
-            picture.pieces[at].machine = "ochre".into();
-            picture.pieces[at].dollars = SHOWN * 0.6;
-        }
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (true, true),
-            "a machine whose pieces sum past what shows wasn't cut by machine"
-        );
-        for (&at, (machine, dollars)) in small.iter().zip(before) {
-            picture.pieces[at].machine = machine;
-            picture.pieces[at].dollars = dollars;
-        }
-        let piece = picture
-            .pieces
-            .iter_mut()
-            .find(|piece| piece.machine == "teal")
-            .unwrap();
-        piece.dollars = dollars;
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (true, true),
-            "a day another machine spent in wasn't cut by machine"
-        );
-        assert_eq!(
-            machine_lines(&picture, Period::Yesterday),
-            (false, false),
-            "a day before another machine spent was cut by machine"
-        );
-    }
-
     // The largest of a cut is said with its share, or "all" when it's the
     // only one.
     #[test]
@@ -2290,3 +2205,7 @@ mod tests {
 #[cfg(test)]
 #[path = "collection_over_tests.rs"]
 mod over_tests;
+
+#[cfg(test)]
+#[path = "collection_row_of_tests.rs"]
+mod row_of_tests;

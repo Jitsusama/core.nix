@@ -57,7 +57,13 @@ feed speaks.
   machine. Spend is kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. A
-  bill that doesn't say which session spent it is shared by its budget's
+  row of a period cut by session, machine or repository says the one it
+  is a row of, as `session` (its whole id), `machine` (the name the watch
+  knows it by) or `repository` (as the watch names one from where a
+  session ran), kept on its line and served in the row's `held`, so
+  Agents opens the thing from its row; a row two sessions share, spend no
+  log here knows, another tool's bill and work in no repository say none.
+  A bill that doesn't say which session spent it is shared by its budget's
   pieces on its model, by their list prices, since models are priced
   apart; a metered hour keeps what other tools spent on each model as
   theirs on it.
