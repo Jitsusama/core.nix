@@ -57,7 +57,13 @@ pub const FROM: u64 = 15 * 60;
 /// first. On 8 December four tests' newest passes took fifteen
 /// minutes or more (1960, 1450, 920 s, and 1095 s for vm-desktop-looks
 /// in the round after the one above) and no round had moved all four.
-/// It was three while two tests ran past twenty minutes.
+/// It was three while two tests ran past twenty minutes, and four until
+/// 14 December, when the round that ended at 11:34 held 37 tests of
+/// fifteen minutes or more: four had a place here, 33 ran in the round,
+/// and it stood 57 minutes. No more than eight: each is one more run a
+/// machine may see from the net (`watch::most`), and at the highest
+/// count a net takes that sum is 254 of the 256 callers a sandbox's
+/// door to the nix store takes.
 ///
 /// A test with no place here is left to its round, which says so.
 /// The round at bb3dd6d8 that day ran on a machine whose load reached
@@ -71,7 +77,7 @@ pub const FROM: u64 = 15 * 60;
 /// who comes in: a net that takes up more kept runs than this, as one
 /// handed over by a build without the bound, runs them this many at a
 /// time, and holds them for as long as rounds keep moving their tests.
-pub const AT_ONCE: usize = 4;
+pub const AT_ONCE: usize = 8;
 
 /// Hand each of `tests` that runs long, or has a run behind an earlier
 /// round, to `settler`, to run at `head` behind the round that compares

@@ -446,24 +446,34 @@ the key net keeps won't open, which pairing anew mends. Nothing is
 offered where verify's answer is HTTP but unlike HAP, at any step, or
 a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-An answer in the clear that isn't HTTP, or whose status isn't three
-digits from 100, reads as a broken connection; one inside the session
-that isn't HTTP came from the proven accessory, which may have
-forgotten before answering, so it's said as unreadable and asked
-again. HAP's too many tries, another home's pairing and a full list
-of pairings, each steering Joel to clear the accessory on its own
+An answer in the clear that isn't HTTP (an `HTTP/` version, then a
+status of three digits from 100, spaced by any blanks) reads as a
+broken connection; one inside the session that opened under its key
+yet isn't HTTP came from the proven accessory, which may have
+forgotten before answering, so it's said as unreadable, naming the
+accessory, and asked again. A frame there that didn't open, or that
+says it's longer than HAP allows, proved nothing, so it's a lost
+answer: HTTP marks its own refusal with a type of its own
+(`http::is_unlike`), which the session's refusals don't share.
+HAP's too many tries, another home's pairing and a full list of
+pairings, each steering Joel to clear the accessory on its own
 screen, are said as what answered at its address says at pair-setup
 and verify, since nothing may have proved itself before M2, and M4,
 which comes after the accessory's proof, travels in the clear; at
 remove-pairing, inside the session, each is said as the error it is,
 since pair's reading of it can't be true of an accessory that has
 just taken this machine's pairing. An advert is unproven mDNS, so
-what it says of pairing is said as the advert's word: one with `sf=0`
+what it says of pairing is said as the advert's word. Its `sf` is HAP's
+status flags, a number whose lowest bit says it's paired with nothing,
+so `sf=1` and `sf=5` (a fault found) are open; one whose bit is clear
 says it takes none now and that one paired already, with a home or
-with this machine before, is disconnected on its own screen first,
-while one that came without its TXT said nothing of it, and is asked
-again. An HTTP status other than 200 is read for HAP's error in its
-body first, and said with the path it answered. A refusal at
+with this machine before, is disconnected on its own screen first. A
+TXT without flags, or with flags that aren't a number, says so at
+every ask and is refused; one whose TXT didn't come in the ask's two
+seconds is asked again, with restarting the accessory as the way out,
+since the ask waits out its time for a TXT sent apart from its SRV.
+An HTTP status other than 200 is read for HAP's error in its body
+first, and said with the path it answered. A refusal at
 remove-pairing comes after the accessory proved itself, and is said
 so. A pairing that merely can't be opened now, systemd-creds not
 answering, is never deleted.
@@ -477,7 +487,8 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   mDNS, so each act first asks the accessory's own address on 5353 from
   a port of net's, with the unicast-answer bit set, rather than asking
   224.0.0.251, whose answers a firewall may drop (`discover.rs`). Its
-  TXT says whether it's open to pairing (`sf=1`).
+  TXT says whether it's open to pairing (`sf`'s lowest bit), and may
+  come in a datagram apart from the SRV, so the two are joined.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -488,7 +499,7 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   with another key than the one kept, is refused as `Forged`.
 - An accessory outside an Apple home takes one pairing at a time, so one
   still in a home, or holding this machine's pairing from before, refuses
-  (`sf=0`, or HAP's error 6) and the refusal says to disconnect it on its
+  (`sf`'s lowest bit clear, or HAP's error 6) and the refusal says to disconnect it on its
   own screen. Its maker's app, which goes through
   the maker's servers, is untouched by either.
 - The pairing, this machine's controller key and the accessory's key, is

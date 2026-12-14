@@ -3,7 +3,12 @@
 
 use std::io;
 
-use super::super::tests::device;
+use ring::rand::SystemRandom;
+
+use super::super::http::unlike;
+use super::super::pairing::Controller;
+use super::super::session::Session;
+use super::super::tests::{Scripted, device, over, scripted, sealed};
 use super::*;
 
 fn unreached() -> Unverified {
@@ -104,6 +109,17 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
     for (unasked, exit, offer, did, because) in rows {
         let row = format!("{unasked:?}");
         let again = matches!(offer, Offer::Again);
+        // Inside the session the accessory has proved itself, so every
+        // reason is its own word, opening with its name; before it, what
+        // only it could say is hedged as what answered at its address.
+        let own = matches!(unasked, Unverified::Removing(_));
+        let hedged = matches!(
+            unasked,
+            Unverified::Missed(
+                Missed::Forged
+                    | Missed::Said(Missed::UNAVAILABLE | Missed::MAX_TRIES | Missed::MAX_PEERS)
+            )
+        );
         let kept = kept_because(&device, unasked);
         let offered = match offer {
             Offer::Again => Some("net devices mac:02:00:00:00:a0:00 forget"),
@@ -121,11 +137,13 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         );
         let why = kept.why.expect("a kept pairing says why");
         assert!(why.contains(because), "{row} says why as {why:?}");
-        // A reason given as the accessory's own word opens the why, so
-        // no hedge put before it passes.
         assert!(
-            !because.starts_with("living-room ") || why.starts_with(because),
-            "{row} says the accessory's word after something: {why:?}"
+            !own || why.starts_with("living-room "),
+            "{row} says the proven accessory's word after something: {why:?}"
+        );
+        assert!(
+            !hedged || why.starts_with("what answered at living-room's address "),
+            "{row} says what an unproven answer claims as the accessory's word: {why:?}"
         );
         // Offered the same ask again, it's told the way out where the
         // accessory keeps on, which no other offer needs, in words: the
@@ -280,8 +298,7 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
         // forget can tell, and why tells of forgetting it here for one
         // that keeps on.
         (
-            Unverified::Missed(Missed::Unreached(io::Error::new(
-                io::ErrorKind::InvalidData,
+            Unverified::Missed(Missed::Unreached(unlike(
                 "it doesn't start with an HTTP status",
             ))),
             Exit::TryAgain,
@@ -328,14 +345,13 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
         // A sealed answer that opened yet isn't HTTP came, so it isn't
         // lost, and may follow a forgetting.
         (
-            Unverified::Removing(Missed::Unreached(io::Error::new(
-                io::ErrorKind::InvalidData,
+            Unverified::Removing(Missed::Unreached(unlike(
                 "it doesn't start with an HTTP status",
             ))),
             Exit::TryAgain,
             Offer::Again,
             "was asked to forget this machine, but its answer can't be read",
-            "it doesn't start with an HTTP status;",
+            "living-room answered with what isn't HTTP: it doesn't start with an HTTP status;",
         ),
         (
             Unverified::Removing(Missed::Said(Missed::BUSY)),
@@ -388,6 +404,47 @@ fn a_pairing_kept_where_the_proven_accessory_refused_to_forget_says_so_and_offer
     assert!(
         !said.contains("before proving"),
         "a refusal after the accessory proved itself is said as one before: {said}"
+    );
+}
+
+/// What remove-pairing missed over `session`.
+fn removing(mut session: Session<Scripted>) -> Unverified {
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    Unverified::Removing(pairing::remove(&mut session, &controller).expect_err("it missed"))
+}
+
+#[test]
+fn only_a_sealed_answer_that_opened_and_isnt_http_is_said_as_unreadable() {
+    let device = device("mac:02:00:00:00:a0:00", "living-room");
+    let not_http = || removing(scripted(&[b"HTTP/1.1 099\r\n\r\n".to_vec()]));
+    let unread = kept_because(&device, not_http());
+    assert_eq!(
+        unread.what,
+        "living-room was asked to forget this machine, but its answer can't be read, \
+         so its pairing is kept",
+        "a proven accessory's answer that isn't HTTP is said otherwise: {unread}"
+    );
+    // One flipped bit on the wire, from anyone on the path, fails the
+    // frame's tag: nothing proved those bytes the accessory's.
+    let mut wire = sealed(&[b"HTTP/1.1 200 OK\r\n\r\n".to_vec()]);
+    wire.get_mut()[4] ^= 1;
+    let lost = kept_because(&device, removing(over(wire)));
+    assert_eq!(
+        lost.what,
+        "living-room was asked to forget this machine, but its answer was lost, \
+         so its pairing is kept",
+        "a frame that didn't open is said as the accessory's answer: {lost}"
+    );
+    // Forgotten here at Joel's word, its reason still names the
+    // accessory, as the record's why_not is read alone.
+    let here = forgetting(&device, Err(not_http()), true).expect("forgotten here");
+    assert_eq!(
+        here,
+        Forgot::Here(
+            "living-room answered with what isn't HTTP: it doesn't start with an HTTP status"
+                .to_owned()
+        ),
+        "forget here says an unreadable answer without the accessory"
     );
 }
 
