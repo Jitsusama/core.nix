@@ -49,6 +49,15 @@ function dbm(n: number): string {
   return `${n < 0 ? MINUS : ""}${Math.abs(n)}`;
 }
 
+/**
+ * A temperature in degrees Celsius, to the tenth a thermostat reads it
+ * to, its minus a minus sign, and none on a figure that rounds to nothing.
+ */
+function degrees(c: number): string {
+  const fixed = Math.abs(c).toFixed(1);
+  return `${c < 0 && Number(fixed) !== 0 ? MINUS : ""}${fixed}\u00b0`;
+}
+
 /** How many significant digits a measured rate keeps, as the design asks. */
 const DIGITS = 3;
 /** The smallest unit a rate given in Mb/s is said in, whatever its size. */
@@ -221,6 +230,7 @@ export {
   ageSaid,
   ago,
   dbm,
+  degrees,
   escaped,
   lasted,
   linkSpeed,

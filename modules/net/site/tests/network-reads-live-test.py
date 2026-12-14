@@ -108,7 +108,8 @@ STAYED = re.compile(r"\bstill\b")
 UPSTAIRS, MAIN, BASEMENT = "eero:3", "eero:2", "eero:1"
 KESTREL = "mac:00:00:5e:00:53:20"
 PRINTER = "mac:00:00:5e:00:53:10"
-DISPLAY = "mac:00:00:5e:00:53:11"
+# The thermostat upstairs, which net asks itself, so its row says its temperature and a mark.
+OFFICE = "mac:00:00:5e:00:53:11"
 TERN = "mac:00:00:5e:00:53:21"
 WREN = "mac:00:00:5e:00:53:22"
 # A device anyone on the Wi-Fi may name, with markup in the name it chose.
@@ -123,17 +124,18 @@ DEVICES = 7
 WITH_A_T = 5
 # What a first visit to the network page may cost, drawn from the stand-in's house at rest: three
 # storeys and the line in, as measured with the kit's list of keys, a sheet, a script and an
-# attribute that cost 4,090 bytes: 38 files, 485.9 KB (497,564 bytes) and 185 elements. Before the
+# attribute that cost 4,090 bytes, and a thermostat's and a TV's own marks, words and facts that
+# cost 6,383: 38 files, 492.1 KB (503,947 bytes) and 185 elements. Before the
 # page was redrawn as a house it was held to 36 files, 505 KB and 335 elements. Its files sit at
 # what the page asks for now, on purpose, since each module is one more a first visit waits on: the
 # page, three faces, the theme's two sheets, the kit's two and the page's three, the sprig the
 # page's sheet masks its cursor with, eight of the kit's modules, the outline's rows and its walk
 # among them, and the page's eighteen. The kilobytes are those files' bodies, 332 of them the three
-# faces, with 1,124 bytes of room, so a line more in a kit module this page loads, or a compiler
+# faces, with 885 bytes of room, so a line more in a kit module this page loads, or a compiler
 # writing the same module a few bytes longer, passes, and a module or a face more doesn't. The
 # elements are 68 in the list of keys and its switch, 24 in the document's head, 24 in the page's
 # head, 58 in the outline's four rows and their drawings and 11 round them, with two of room.
-BUDGET = Budget(files=38, kilobytes=487, elements=187)
+BUDGET = Budget(files=38, kilobytes=493, elements=187)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
@@ -312,7 +314,7 @@ def opened_to(page: Page, state: str) -> None:
         "open": [("storey", UPSTAIRS)],
         "deep": [("storey", UPSTAIRS), ("device", KESTREL)],
         "line": [("line",)],
-        "norate": [("storey", UPSTAIRS), ("device", DISPLAY)],
+        "norate": [("storey", UPSTAIRS), ("device", OFFICE)],
         "nopath": [("storey", BASEMENT), ("device", WREN)],
     }
     for parts in steps[state]:
@@ -470,8 +472,12 @@ def test_a_storey_opens_in_place_to_what_is_worth_a_look_and_its_devices(
     assert said == [
         f"Hall printer 2.4 GHz · faint, {MINUS}78 dBm idle",
         "kestrel 5 GHz 40.5 Mb/s",
-        "Office display 5 GHz 2.20 Mb/s",
+        "Office 21.9\u00b0",
     ], said
+    heating = device(house_page, OFFICE).locator(".says svg.doing")
+    expect(heating, "the thermostat didn't say it was heating by its mark").to_have_attribute(
+        "aria-label", "heating"
+    )
     facts = [
         " ".join(text.split()) for text in inside.locator(":scope > .facts > *").all_inner_texts()
     ]
@@ -583,7 +589,7 @@ def test_a_hop_with_no_measured_rate_says_nothing_under_its_link(house_page: Pag
     stops = house_page.evaluate(TRACE)
     upstairs = next(stop for stop in stops if stop["name"] == "Upstairs")
     assert (upstairs["by"], upstairs["rate"], upstairs["link"]) == ("Wi-Fi", "", "dashed"), upstairs
-    rate = device(house_page, DISPLAY).locator(".trace .hop").nth(1).locator(".num")
+    rate = device(house_page, OFFICE).locator(".trace .hop").nth(1).locator(".num")
     assert rate.inner_html() == "", (
         f"the hop with no rate drew {rate.inner_html()!r} under its link"
     )
@@ -882,7 +888,8 @@ def test_a_read_where_eero_counted_no_speed_says_no_figure_and_never_idle(
     assert said == [
         f"Hall printer 2.4 GHz · faint, {MINUS}78 dBm",
         "kestrel 5 GHz",
-        "Office display 5 GHz",
+        # The thermostat's figure is what net asked it, not what eero counted, so it stays.
+        "Office 21.9\u00b0",
     ], f"a device eero counted nothing of said a figure: {said}"
     expect(house_page.locator("#outline"), "a row said idle").not_to_contain_text("idle")
 
@@ -1251,7 +1258,7 @@ def test_the_keys_step_the_cursor_through_every_row_in_reading_order(network_pag
         named("storey", UPSTAIRS),
         named("device", PRINTER),
         named("device", KESTREL),
-        named("device", DISPLAY),
+        named("device", OFFICE),
     ], ids
     network_page.keyboard.press("g")
     walked = []
@@ -1333,8 +1340,8 @@ def test_a_machines_way_out_is_the_mycelium_map_and_m_takes_it(network_page: Pag
     taken = ways_taken(network_page, "m", "o")
     assert taken == [["m", "../mycelium/#machine=kestrel"]], f"the keys took {taken}"
     # A device that is no machine of the mycelium has no way out to show.
-    line(device(network_page, DISPLAY)).click()
-    expect(device(network_page, DISPLAY)).to_have_class(OPEN)
+    line(device(network_page, OFFICE)).click()
+    expect(device(network_page, OFFICE)).to_have_class(OPEN)
     expect(network_page.locator("#outline .ways"), "a way out led nowhere").to_have_count(0)
 
 
@@ -2260,7 +2267,7 @@ def test_a_net_that_starts_again_keeps_what_the_reader_has_open_and_the_cursor(
         opened_to(network_page, "deep")
         network_page.locator("#outline").focus()
         network_page.keyboard.press("j")
-        on, address = named("device", DISPLAY), "#device=kestrel"
+        on, address = named("device", OFFICE), "#device=kestrel"
     else:
         network_page.keyboard.press("j")
         network_page.keyboard.press("j")

@@ -4,12 +4,12 @@
 // here touches the page, so each case is proven in node.
 
 import { pageOf } from "./line.ts";
-import type { Device, Network } from "./model.ts";
+import type { Device, Network, Sensor, Television, Thermostat } from "./model.ts";
 import { homeOf, type Machine, type Mycelium } from "./mycelium.ts";
 import { strengthOf } from "./outline.ts";
 import { unansweredOf } from "./standing.ts";
 import { endAt, type House, linkBetween, MODEM, mediumOf, via } from "./storeys.ts";
-import { age, dbm, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
+import { age, dbm, degrees, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
 
 /** A label and its value, the value markup. */
 type Fact = readonly [label: string, value: string];
@@ -79,6 +79,63 @@ function standingFacts(
   ];
 }
 
+/**
+ * What a thermostat is set to, by the way it's set: the one temperature it heats or cools
+ * to, both bounds in auto, and nothing more while it's off. A bound not in force is left
+ * out, since it would read as one the house is held to.
+ */
+function setFact({ mode, targetC, heatBelowC, coolAboveC }: Thermostat): Fact | undefined {
+  if (mode === undefined) {
+    return undefined;
+  }
+  const to = (c: number | undefined) => (c === undefined ? "" : ` to ${degrees(c)}`);
+  if (mode === "heat" || mode === "cool") {
+    return ["set to", `${mode}${to(targetC)}`];
+  }
+  if (mode === "auto" && heatBelowC !== undefined && coolAboveC !== undefined) {
+    return ["set to", `auto, ${degrees(heatBelowC)} to ${degrees(coolAboveC)}`];
+  }
+  return ["set to", escaped(mode)];
+}
+
+/** A room sensor as a fact: its room, the temperature there and whether someone is. */
+function sensorFact({ name, temperatureC, occupied }: Sensor): Fact | undefined {
+  const there = occupied === undefined ? "" : occupied ? "someone there" : "empty";
+  const said = [temperatureC === undefined ? "" : degrees(temperatureC), there].filter(Boolean);
+  return said.length === 0 ? undefined : [name, said.join(", ")];
+}
+
+/**
+ * A thermostat's own facts, ahead of the rest of a device's: what it last read and when, once
+ * it stopped answering, as its row then says no figure; what it's set to; the humidity; and
+ * each room sensor.
+ */
+function thermostatFacts(thermostat: Thermostat, now: number): readonly (Fact | undefined)[] {
+  const { answering, readAt, temperatureC, humidity, sensors } = thermostat;
+  const when = readAt === undefined ? "" : `, read ${age(readAt, now)}`;
+  return [
+    answering || temperatureC === undefined
+      ? undefined
+      : ["temperature", `${degrees(temperatureC)}${when}`],
+    setFact(thermostat),
+    humidity === undefined ? undefined : ["humidity", `${Math.round(humidity)}%`],
+    ...sensors.map(sensorFact),
+  ];
+}
+
+/** A TV's own fact: its power, where it gave a word of it. */
+function televisionFacts({ power }: Television): readonly (Fact | undefined)[] {
+  return [power === undefined ? undefined : ["power", escaped(power)]];
+}
+
+/** The facts a device net asks itself says of itself, ahead of what its network says. */
+function ownFacts(device: Device, now: number): readonly (Fact | undefined)[] {
+  return [
+    ...(device.thermostat === undefined ? [] : thermostatFacts(device.thermostat, now)),
+    ...(device.television === undefined ? [] : televisionFacts(device.television)),
+  ];
+}
+
 /** What the facts of a device read beside the device itself. */
 interface Reading {
   readonly network: Network;
@@ -91,8 +148,9 @@ interface Reading {
 }
 
 /**
- * The facts of a device heard now, opened on its storey: that its way out
- * isn't known first, where net gave it none, then its signal, its address,
+ * The facts of a device heard now, opened on its storey: a thermostat's or
+ * a TV's own first, then that its way out isn't known, where net gave it
+ * none, then its signal, its address,
  * its channel, when it was heard and by whom, and what stands of it.
  */
 function deviceFacts(device: Device, traced: boolean, reading: Reading): string {
@@ -101,6 +159,7 @@ function deviceFacts(device: Device, traced: boolean, reading: Reading): string 
   const signal = link?.signalDbm;
   const by = device.source === undefined ? "" : `, by ${escaped(device.source)}`;
   return facts([
+    ...ownFacts(device, now),
     traced ? undefined : ["way out", "not known"],
     signal === undefined ? undefined : ["signal", `${dbm(signal)} dBm, ${strengthOf(signal).word}`],
     addressFact(device),
