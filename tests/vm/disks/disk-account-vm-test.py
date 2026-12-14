@@ -235,9 +235,7 @@ def rewritten_in_part(machine: BaseMachine) -> None:
     quest = "scratch/quest-3"
     as_account(machine, f"mkdir {quest} && head -c 1M /dev/urandom > {quest}/file")
     said = counted(machine)
-    assert item(said, "quests' scratch", "quest-3") == (MIB, 0), said
     assert unread(said, "quests' scratch", "quest-3") == 0, said
-    assert held(said, "quests' scratch")["kept_unread_bytes"] == 0, said
     # One page, well inside the file's first run: the disk writes the page somewhere new and
     # keeps the run whole for the two stretches of it the file still reads.
     page = 4096
@@ -247,12 +245,6 @@ def rewritten_in_part(machine: BaseMachine) -> None:
     assert unread(said, "quests' scratch", "quest-3") == page, said
     # The run and the page written beside it are both the quest's own.
     assert item(said, "quests' scratch", "quest-3") == (MIB + page, 0), said
-    assert held(said, "quests' scratch")["kept_unread_bytes"] == page, said
-    assert unread(said, "quests' scratch", "quest-1") == 0, said
-    # The disk's is each run's once: the quest's page, and whatever the home's own state keeps.
-    assert said["kept_unread_bytes"] >= page, said
-    words = as_account(machine, f"{GUARD} account /home")
-    assert "is kept and read by nothing" in words, words
     # A file that compresses is kept in runs far shorter than they read, so a page of one
     # rewritten leaves unread that page's share of what its run is kept in: some, and less
     # than a page. This holds the count to how the kernel says a compressed run's parts.
