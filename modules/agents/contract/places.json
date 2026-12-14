@@ -17,19 +17,7 @@
       "waits": true,
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
         "warn": true
       },
       "drawer": {
@@ -45,9 +33,7 @@
             "said": "4 hold cells · 37% of 400 cores",
             "figure": {
               "shape": "stroke",
-              "values": [
-                0.37
-              ],
+              "values": [0.37],
               "warn": false
             }
           },
@@ -56,18 +42,7 @@
             "said": "$612 today · as usual",
             "figure": {
               "shape": "spark",
-              "values": [
-                0.1,
-                0.1,
-                0.2,
-                0.3,
-                0.5,
-                0.8,
-                1.0,
-                0.7,
-                0.6,
-                0.4
-              ],
+              "values": [0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 0.7, 0.6, 0.4],
               "warn": false
             }
           },
@@ -77,9 +52,7 @@
             "hue": "warning",
             "figure": {
               "shape": "stroke",
-              "values": [
-                0.84
-              ],
+              "values": [0.84],
               "warn": true
             }
           },
@@ -103,19 +76,7 @@
       "said": "3 of 11 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
         "warn": true
       }
     }
@@ -149,19 +110,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
         "warn": true
       },
       "acts": [
@@ -197,15 +146,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          1.0,
-          0.6,
-          0.2,
-          0.05,
-          0.0
-        ],
+        "values": [1.0, 1.0, 1.0, 0.6, 0.2, 0.05, 0.0],
         "warn": true
       },
       "acts": [
@@ -246,9 +187,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.37
-        ],
+        "values": [0.37],
         "warn": false
       },
       "acts": [
@@ -294,18 +233,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.1,
-          0.1,
-          0.2,
-          0.3,
-          0.5,
-          0.8,
-          1.0,
-          0.7,
-          0.6,
-          0.4
-        ],
+        "values": [0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 0.7, 0.6, 0.4],
         "warn": false
       },
       "acts": [
@@ -350,18 +278,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.2,
-          0.2,
-          0.3,
-          0.3,
-          0.4,
-          0.4,
-          0.3,
-          0.4,
-          0.4,
-          0.37
-        ],
+        "values": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
         "warn": false
       },
       "acts": [
@@ -404,18 +321,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.7,
-          0.1,
-          0.1,
-          0.1,
-          0.1,
-          0.1,
-          0.1,
-          0.7,
-          0.1,
-          0.1
-        ],
+        "values": [0.7, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.1],
         "warn": false
       },
       "acts": [
@@ -451,18 +357,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.2,
-          0.4,
-          0.0,
-          0.6,
-          0.4,
-          0.2,
-          1.0,
-          0.4,
-          0.6,
-          0.6
-        ],
+        "values": [0.2, 0.4, 0.0, 0.6, 0.4, 0.2, 1.0, 0.4, 0.6, 0.6],
         "warn": false
       },
       "acts": [
@@ -552,19 +447,7 @@
       "said": "2 need you · 3 moving · 11",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          1.0,
-          0.85,
-          0.3,
-          0.6,
-          0.6,
-          0.6,
-          0.2,
-          0.2,
-          0.2,
-          0.05
-        ],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
         "warn": true
       }
     }
@@ -1215,11 +1098,7 @@
       "said": "3 of 3 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          0.6,
-          0.6,
-          0.6
-        ],
+        "values": [0.6, 0.6, 0.6],
         "warn": false
       }
     }
@@ -1444,14 +1323,7 @@
       "said": "1 needs you · 1 stuck · 3 of 6 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6,
-          0.6,
-          0.2
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2],
         "warn": true
       }
     }
@@ -1828,9 +1700,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.2
-        ],
+        "values": [0.2],
         "warn": false
       },
       "glyph": "agent",
@@ -1854,11 +1724,7 @@
       "said": "1 stuck · 2 of 3 moving",
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       }
     }
@@ -2102,9 +1968,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.3
-        ],
+        "values": [0.3],
         "warn": false
       },
       "glyph": "standing",
@@ -2259,9 +2123,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.3
-        ],
+        "values": [0.3],
         "warn": false
       },
       "parent": "row:cell:cell:TIDE01:standing",
@@ -2955,12 +2817,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
       "glyph": "network",
@@ -3013,14 +2870,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6,
-          0.6,
-          0.2
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2],
         "warn": true
       },
       "glyph": "network",
@@ -3068,11 +2918,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       },
       "glyph": "network",
@@ -3125,9 +2971,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "glyph": "machine",
@@ -3172,18 +3016,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0.1,
-          0.5,
-          1.0,
-          0.8
-        ],
+        "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
         "warn": false
       },
       "glyph": "spend",
@@ -3470,18 +3303,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.1,
-          0.2,
-          0.3,
-          0.1,
-          0.1,
-          0.2,
-          1.0,
-          0.3,
-          0.1,
-          0.2
-        ],
+        "values": [0.1, 0.2, 0.3, 0.1, 0.1, 0.2, 1.0, 0.3, 0.1, 0.2],
         "warn": false
       },
       "glyph": "footprint",
@@ -3960,18 +3782,7 @@
           "said": "$7.88 today",
           "figure": {
             "shape": "spark",
-            "values": [
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0.1,
-              0.5,
-              1.0,
-              0.8
-            ],
+            "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
             "warn": false
           }
         },
@@ -3980,9 +3791,7 @@
           "said": "30%",
           "figure": {
             "shape": "stroke",
-            "values": [
-              0.3
-            ],
+            "values": [0.3],
             "warn": false
           }
         },
@@ -4066,12 +3875,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
       "glyph": "network",
@@ -4143,14 +3947,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6,
-          0.6,
-          0.2
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2],
         "warn": true
       },
       "glyph": "network",
@@ -4249,10 +4046,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.6
-        ],
+        "values": [1.0, 0.6],
         "warn": true
       },
       "glyph": "network",
@@ -4363,11 +4157,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       },
       "glyph": "network",
@@ -4462,12 +4252,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          1.0,
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [1.0, 0.85, 0.6, 0.6],
         "warn": true
       },
       "glyph": "cells",
@@ -4557,18 +4342,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.1,
-          0.2,
-          0.2,
-          0.4,
-          0.6,
-          1.0,
-          0.8,
-          0.5,
-          0.6,
-          0.7
-        ],
+        "values": [0.1, 0.2, 0.2, 0.4, 0.6, 1.0, 0.8, 0.5, 0.6, 0.7],
         "warn": false
       },
       "glyph": "spend",
@@ -4749,9 +4523,7 @@
       "said": "4 hold cells · 37% of 400 cores",
       "graph": {
         "shape": "bar",
-        "values": [
-          0.37
-        ],
+        "values": [0.37],
         "warn": false
       }
     }
@@ -4789,9 +4561,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.19
-        ],
+        "values": [0.19],
         "warn": false
       },
       "glyph": "machine",
@@ -4847,9 +4617,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.45
-        ],
+        "values": [0.45],
         "warn": false
       },
       "glyph": "machine",
@@ -4901,9 +4669,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "glyph": "machine",
@@ -4954,9 +4720,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.04
-        ],
+        "values": [0.04],
         "warn": false
       },
       "glyph": "machine",
@@ -5068,11 +4832,7 @@
       ],
       "graph": {
         "shape": "strip",
-        "values": [
-          0.85,
-          0.6,
-          0.6
-        ],
+        "values": [0.85, 0.6, 0.6],
         "warn": false
       },
       "glyph": "cells",
@@ -5215,9 +4975,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "glyph": "footprint",
@@ -5251,9 +5009,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          1.0
-        ],
+        "values": [1.0],
         "warn": true
       },
       "parent": "row:machine:machine:heron:footprint",
@@ -5282,9 +5038,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.18
-        ],
+        "values": [0.18],
         "warn": false
       },
       "parent": "row:machine:machine:heron:footprint",
@@ -5313,9 +5067,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.62
-        ],
+        "values": [0.62],
         "warn": false
       },
       "parent": "row:machine:machine:heron:footprint",
@@ -5914,18 +5666,7 @@
       ],
       "graph": {
         "shape": "spark",
-        "values": [
-          0.2,
-          0.2,
-          0.3,
-          0.3,
-          0.4,
-          0.4,
-          0.3,
-          0.4,
-          0.4,
-          0.37
-        ],
+        "values": [0.2, 0.2, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.37],
         "warn": false
       },
       "glyph": "processor",
@@ -5955,9 +5696,7 @@
       ],
       "graph": {
         "shape": "bar",
-        "values": [
-          0.18
-        ],
+        "values": [0.18],
         "warn": false
       },
       "glyph": "processor",
