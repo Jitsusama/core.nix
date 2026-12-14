@@ -581,10 +581,9 @@ impl<Out: Write> Window<Out> {
         let was = self.buffers.was(address)?;
         let name = cut(&was.name, NAMED);
         let why = self.unheld(address)?;
-        // Told what it was, he has looked at one that ended.
-        if matches!(was.became, Some(Became::Ended(_))) {
-            self.rejoins.looked.looks(address);
-        }
+        // Told what it was, he has looked at it: a look at one
+        // that hasn't ended is forgotten as the node next answers.
+        self.rejoins.looked.looks(address);
         // A machine not reached is named, since which it is says
         // whether it's one he expects away.
         let away = matches!(was.became, Some(Became::Unreached(_))) && self.answering;
