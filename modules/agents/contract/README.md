@@ -462,7 +462,12 @@ on Home's row.
 
 Home's row (`summary:mycelium`) says how many answers he hasn't read
 ("1 answer", "2 answers"; left out at none), then how many are moving
-and today's dollars; its drawer has no title of its own, so it is titled by its row,
+and what the agents spent today: every pi session's together, as
+spend-watch sums it (`agentsToday`), worded with its period, and never
+the day's whole AI spend, which the row AI Spend says inside. It is left
+out while the screen is shared and while spend-watch says none of it or
+is unread; the whole never stands in for it and it never reads as zero.
+Its drawer has no title of its own, so it is titled by its row,
 and no eyebrow. Where the daemon was started with the realm's map the
 summary serves `acts`, the one act Map (`verb:agent:map`) with the map's
 address whole as `open`; with no map it serves no `acts`.
@@ -625,9 +630,12 @@ On a cell's page as the daemon makes it today:
   said in capitals: the node books a starter by the address it went by
   as it asked and follows it no further, so a starter that has since
   taken up another address is said as the old one. The cell itself
-  asking is none, as sessions of one quest share an address. Any other
-  `asked_by` the node says, and any `started_by`, that nobody can be
-  named from, whatever its shape, never falls to the orchestrator: the
+  asking is none, as sessions of one quest share an address, and so is
+  a `started_by` left out, null, empty or naming the cell itself: each
+  is nothing said, and the page falls on. Any other `asked_by` the
+  node says, and any other `started_by`, that nobody can be named
+  from, whatever its shape (an address past twelve letters, a number, a
+  record holding no address), never falls to the orchestrator: the
   node's own reader takes such a word as none, and here none would let
   the session's claim stand in for it. An unreadable `started_by`
   still gives way to what the node read of who asked. He is read from
