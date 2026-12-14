@@ -69,7 +69,7 @@ pub fn typed(word: &str) -> String {
 }
 
 /// What this machine is called where its name can't be read or
-/// reads as nothing: words of pineapple's own, which the line of a
+/// is blank: words of pineapple's own, which the line of a
 /// stop on everything says as they are of this machine, and not in
 /// quotes as a name some machine chose.
 pub const THIS_MACHINE: &str = "this machine";

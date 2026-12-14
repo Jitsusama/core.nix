@@ -46,8 +46,8 @@ impl Owed<'_> {
     /// own. The machine and its realm are each said as a give's line
     /// that names no words to type says a name ([`words::machine`],
     /// [`near`]), so neither passes for the brackets beside it. One
-    /// owed is never this machine, so the words that stand for this
-    /// one are a name it chose, in quotes.
+    /// owed is a machine beyond this one, so the words that stand
+    /// for this one are a name it chose, in quotes.
     fn said(&self) -> String {
         let machine = words::machine(self.machine);
         let stops = stops_named(&self.stops);
@@ -73,12 +73,15 @@ fn called(name: &str, ours: bool) -> String {
 /// Whether this machine goes by the words that stand for it
 /// ([`THIS_MACHINE`]) among `took`: its own is the first of them,
 /// which a stop and each undo put ahead of the machines beyond it.
-/// Only then are those words said bare, and only of a machine in
-/// no realm, as this one is. On a machine that has a name, and of
-/// one in a realm or owed a record, they are a name some far
-/// machine chose, in quotes. A far machine in no realm calling
-/// itself by them where this one goes by them reads as this one,
-/// as one calling itself by this machine's name does.
+/// Only then are those words said bare, and ahead of a step only
+/// of a machine in no realm, as this one is. On a machine that has
+/// a name, and of one ahead of a step in a realm or owed a record,
+/// they are a name some far machine chose, in quotes. The machines
+/// whose sessions park are told by name alone ([`recorded`]), so
+/// one among them going by the words where this one does is said
+/// with it, once, whatever its realm; and ahead of a step a far
+/// machine in no realm going by them there reads as this one.
+/// One calling itself by this machine's name reads so too.
 fn unnamed_here(took: &[Took]) -> bool {
     took.first().is_some_and(|one| one.machine == THIS_MACHINE)
 }
@@ -130,7 +133,10 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// what this answers: a line with no such machine that is cut keeps
 /// the cut's mark past it, and whoever says the line, a resume typed
 /// or the daemon telling it again, says its own words around it, which
-/// nothing cuts.
+/// nothing cuts. The first of `took` is this machine's own, as a
+/// stop and each undo give them: by it the line tells whether the
+/// words that stand for a machine whose name can't be read are
+/// this machine's (`unnamed_here`).
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     said_held(act, took, sessions, false)
@@ -328,7 +334,8 @@ fn said_as(
 /// said bare, however many the stops: by under a hundred
 /// characters while those words are as long as they are, which a
 /// case holds. A mark on that name or that realm takes more than
-/// is left, so that machine is counted with the rest. There is always room
+/// is left, so that machine is counted with the rest, unless six
+/// or more of its forty characters aren't shown. There is always room
 /// for every machine counted with their stops, since those are told
 /// in a quarter of a line (`NAMES_MOST`) and a count of the rest at
 /// most.
@@ -673,7 +680,11 @@ mod tests {
         );
         let named = said(
             "resuming",
-            &[here("laptop"), took(THIS_MACHINE, None, &[no])],
+            &[
+                here("laptop"),
+                took(THIS_MACHINE, None, &[]),
+                took(THIS_MACHINE, None, &[no]),
+            ],
             Some(2),
         );
         assert_eq!(
@@ -691,7 +702,8 @@ mod tests {
                     undoing::NO_RECORD
                 ),
                 format!(
-                    "resuming 2 sessions on laptop; laptop {no}, tried again each minute; \
+                    "resuming 2 sessions on laptop and 'this machine'; laptop {no}, tried again \
+                     each minute; \
                  'this machine' {no}, tried again each minute"
                 )
             ),
@@ -705,8 +717,9 @@ mod tests {
              no name reads as one thing ahead of it; and this machine, the first \
              of those that took it, is said by pineapple's own words for it where \
              it goes by them, bare, as no name a machine chose, while a machine \
-             in a realm or owed a record that calls itself by them, and any where \
-             this machine has a name, is said in quotes as a name it chose"
+             ahead of a step in a realm, or owed a record, that calls itself by \
+             them, and any where this machine has a name, one whose sessions park \
+             among them, is said in quotes as a name it chose"
         );
     }
 

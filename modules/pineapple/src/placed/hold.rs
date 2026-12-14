@@ -54,6 +54,12 @@ impl Hold {
         self.0.is_some()
     }
 
+    /// A copy of the file this holds the folder by, as a child
+    /// started while it is held keeps one.
+    pub(crate) fn copied(&self) -> Option<File> {
+        self.0.as_ref().and_then(|held| held.try_clone().ok())
+    }
+
     /// This, which a case needs to hold the folder.
     pub(crate) fn sure(self) -> Self {
         assert!(self.holds(), "the folder is held");
@@ -333,23 +339,26 @@ pub(crate) mod tests {
         (answered, FOUND.get() - before.0, ASKED.get() - before.1)
     }
 
+    /// Whether another holds the folder that `other` is an open of:
+    /// it is asked for the hold, and lets go at once where it gets
+    /// it, by an unlock as a hold does ([`Hold`]'s drop). A child
+    /// another case's thread started meanwhile keeps a copy of the
+    /// file until it runs its program, and by a close alone would
+    /// read as holding the folder to whoever asks next.
+    pub(crate) fn held_by_another(other: &File) -> bool {
+        let asked = other.try_lock();
+        if asked.is_ok() {
+            let _ = other.unlock();
+        }
+        matches!(asked, Err(TryLockError::WouldBlock))
+    }
+
     /// Notes whether `folder` is held as a sync in it is asked, where
-    /// a case on this thread watches: another open of it is refused
-    /// the hold then, and let go at once where it isn't, by an unlock
-    /// as a hold is ([`Hold`]'s drop): a child another case's thread
-    /// started meanwhile keeps a copy of the file until it runs its
-    /// program, and would read as holding the folder at the next sync.
+    /// a case on this thread watches ([`held_by_another`]).
     pub(in crate::placed) fn noted(folder: &Path) {
         HELD.with_borrow_mut(|watched| {
             if let Some(held) = watched {
-                let asked = File::open(folder).map(|other| {
-                    let asked = other.try_lock();
-                    if asked.is_ok() {
-                        let _ = other.unlock();
-                    }
-                    asked
-                });
-                held.push(matches!(asked, Ok(Err(TryLockError::WouldBlock))));
+                held.push(File::open(folder).is_ok_and(|other| held_by_another(&other)));
             }
         });
     }

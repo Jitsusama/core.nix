@@ -250,7 +250,7 @@ fn the_first_machine_owed_gives_way_where_it_has_no_room_and_every_one_is_counte
 }
 
 #[test]
-fn a_first_machine_of_forty_characters_keeps_its_name_unless_it_or_its_realm_is_marked() {
+fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_is_left() {
     let forty = |of: &str| format!("{of}{}", "s".repeat(40 - of.chars().count()));
     let ids =
         |of: &str| -> Vec<String> { (1000..2100).map(|at| forty(&format!("{of}{at}"))).collect() };
@@ -277,8 +277,16 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_it_or_its_realm_is_
     let line = lined(("1", "realm"));
     // A letter from outside ASCII, marked as perhaps not to the
     // letter, and a character never drawn, marked as not, which is
-    // the narrower mark; and the first of them in the realm.
-    let marked = [("\u{e9}", "realm"), ("\u{ad}", "realm"), ("1", "\u{e9}")].map(lined);
+    // the narrower mark; and each of them in the realm.
+    let marked = [
+        ("\u{e9}", "realm"),
+        ("\u{ad}", "realm"),
+        ("1", "\u{e9}"),
+        ("1", "\u{ad}"),
+    ]
+    .map(lined);
+    // Six characters never drawn, which the name is shown without.
+    let short = lined((&"\u{ad}".repeat(6), "realm"));
     assert!(
         line.chars().count() == pause::LINE_MOST - 16
             && line.ends_with(&format!(
@@ -295,7 +303,13 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_it_or_its_realm_is_
                     && marked.ends_with(&format!(
                         "; 1001 machines (for {} and 3159 more) {HOLDS_ON}",
                         ours[..40].join(", ")
-                    ))),
+                    )))
+            && short.chars().count() <= pause::LINE_MOST
+            && short.contains(&format!(
+                "; (not to the letter) '{}' (in {}, for ",
+                "s".repeat(34),
+                forty("realm")
+            )),
         "a first machine whose name, realm and stops' ids are forty characters each \
          keeps its name on a line long before it, where no second machine fits \
          beside it and a thousand are counted with stops only they are owed, though \
@@ -303,9 +317,12 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_it_or_its_realm_is_
          four figures; 16 characters are left of what the line may hold, which \
          either mark on that name or its realm passes, so a first machine of \
          forty characters with a letter from outside ASCII, or a character \
-         never drawn, in it or its realm is counted with the rest: {} {:?}",
+         never drawn, in it or its realm is counted with the rest; one shown \
+         without six of its forty has room for its mark and keeps its name: \
+         {} {:?} {}",
         line.chars().count(),
-        marked.each_ref().map(|marked| marked.chars().count())
+        marked.each_ref().map(|marked| marked.chars().count()),
+        short.chars().count()
     );
 }
 
