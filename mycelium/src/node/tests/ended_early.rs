@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use super::{PATIENCE, forking_skiff, given_after, holder_given, sprout_on_skiff};
 use crate::hold::outcome::{self, Outcome};
@@ -61,8 +61,29 @@ async fn refused_by(
 async fn refused_as(
     skiff: &Shared<Memory>,
     dir: &Path,
-    (asked, patience): (Sprout, Duration),
+    asked: (Sprout, Duration),
     keeps: impl FnOnce(&Path, &str),
+) -> (String, String) {
+    let keeps = |folder: &Path, held: &str| -> Option<Again> {
+        keeps(folder, held);
+        None
+    };
+    refused_twice(skiff, dir, asked, keeps).await
+}
+
+/// A holder's second keeping of its end, where a case has one.
+type Again = Box<dyn FnOnce()>;
+
+/// What `skiff` answers as [`refused_as`] says, where `keeps` may hand
+/// back a second keeping of the end. The first file is then one the
+/// node can't take as whole, and the second is kept by this case
+/// itself, between two waits on the one answer, so no thread and no
+/// clock sets which comes first.
+async fn refused_twice(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    (asked, patience): (Sprout, Duration),
+    keeps: impl FnOnce(&Path, &str) -> Option<Again>,
 ) -> (String, String) {
     let sprouting = skiff.sprouted_within(asked, patience);
     tokio::pin!(sprouting);
@@ -70,8 +91,19 @@ async fn refused_as(
     let held = given_after(&given, "--id").to_owned();
     let folder = dir.join("held");
     fs::create_dir_all(&folder).expect("the held folder");
-    keeps(&folder, &held);
+    let again = keeps(&folder, &held);
     fs::write(folder.join(format!("{held}.sock")), "").expect("its holder lets go");
+    if let Some(again) = again {
+        // The node reads a file not whole again for two seconds, each
+        // read a quarter second after the last, so it can't answer
+        // inside this wait however long the machine holds this thread.
+        let early = tokio::time::timeout(Duration::from_millis(600), &mut sprouting).await;
+        assert!(
+            early.is_err(),
+            "no answer comes while the kept end is not whole: {early:?}"
+        );
+        again();
+    }
     let sprouted = tokio::time::timeout(Duration::from_secs(20), sprouting)
         .await
         .expect("it answers well before the case's patience is spent");
@@ -88,43 +120,54 @@ async fn refused(dir: &Path, kept: impl FnOnce(&str) -> Outcome) -> (String, Str
     refused_by(&skiff, dir, (sprout_on_skiff(dir), PATIENCE), kept).await
 }
 
-/// Keeps `last` of a hold in `folder` once a holder's wait for its
-/// program's last output would be over, as a holder keeps its end a
-/// second time.
-fn kept_again(folder: &Path, last: Outcome) {
-    let folder = folder.to_owned();
-    std::thread::spawn(move || {
-        // The node's first look at the kept end passes, and less than
-        // a holder's wait for last output, as before a second write.
-        std::thread::sleep(Duration::from_millis(300));
-        outcome::write(&folder, &last).expect("how it ended is kept again");
-    });
+/// Says the kept end of `held` in `folder` was written at `at`, as its
+/// file's own time says it.
+fn written_at(folder: &Path, held: &str, at: SystemTime) {
+    fs::File::options()
+        .write(true)
+        .open(outcome::path(folder, held))
+        .and_then(|file| file.set_modified(at))
+        .expect("the kept end's time is set");
 }
 
 /// What the person's sprout on skiff in `dir` is refused with, where
 /// its holder keeps its end twice as a holder does: first with one
-/// line drawn, saying `unread` or nothing, and a moment later with
-/// one line more. The hold, and the refusal.
-async fn refused_kept_twice(dir: &Path, unread: bool) -> (String, String) {
+/// line drawn, as `first` keeps it, a file the node can't take as
+/// whole; then with one line more, dated a minute back, so the node
+/// takes it as whole the next time it reads. The hold, and the
+/// refusal.
+async fn refused_kept_twice(dir: &Path, first: impl FnOnce(&Path, &Outcome)) -> (String, String) {
     let skiff = forking_skiff(dir, &[], By::Person);
-    let keeps = move |folder: &Path, held: &str| {
-        let first = ended(held, &["pi: reading its settings"]);
+    let keeps = move |folder: &Path, held: &str| -> Option<Again> {
+        let drawn = ended(held, &["pi: reading its settings"]);
         let last = Outcome {
             tail: vec![
                 "pi: reading its settings".to_owned(),
                 "pi: no key is set".to_owned(),
             ],
-            ..first.clone()
+            ..drawn.clone()
         };
-        let write = if unread {
-            outcome::write_unread
-        } else {
-            outcome::write
-        };
-        write(folder, &first).expect("how it ended is first kept");
-        kept_again(folder, last);
+        first(folder, &drawn);
+        let folder = folder.to_owned();
+        Some(Box::new(move || {
+            outcome::write(&folder, &last).expect("how it ended is kept again");
+            written_at(&folder, &last.id, SystemTime::now() - MINUTE);
+        }))
     };
-    refused_as(&skiff, dir, (sprout_on_skiff(dir), PATIENCE), keeps).await
+    refused_twice(&skiff, dir, (sprout_on_skiff(dir), PATIENCE), keeps).await
+}
+
+/// Longer than any wait a node or a holder takes over a kept end.
+const MINUTE: Duration = Duration::from_secs(60);
+
+/// When `skiff` counted the start it holds as `held`, `by` milliseconds
+/// on, as a kept end says the instant its hold began.
+fn counted(skiff: &Shared<Memory>, held: &str, by: i64) -> String {
+    let start = (skiff.starts.started(held, &skiff.machine))
+        .expect("the node counted the start before its holder was begun");
+    jiff::Timestamp::from_millisecond(start.at + by)
+        .expect("an instant")
+        .to_string()
 }
 
 /// How the node says a hold on skiff ended that exited 127, before
@@ -233,21 +276,44 @@ async fn a_program_ended_as_asked_is_told_no_line() {
 
 // A file that says its hold began before this start was asked is of
 // another program under the same id, which its asker never started,
-// so no line of it is told. It began three seconds before, inside
-// the start's patience, so nothing else turns its line away.
+// so no line of it is told. It says one millisecond before the node's
+// own count of the start, so nothing else turns its line away.
 #[tokio::test]
 async fn a_file_of_a_hold_begun_before_the_start_was_asked_is_told_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(3);
-    let (held, why) = refused(dir.path(), |held| Outcome {
-        since: before.to_string(),
+    let skiff = forking_skiff(dir.path(), &[], By::Person);
+    let asked = (sprout_on_skiff(dir.path()), PATIENCE);
+    let kept = |held: &str| Outcome {
+        since: counted(&skiff, held, -1),
         ..ended(held, &["pi: not found"])
-    })
-    .await;
+    };
+    let (held, why) = refused_by(&skiff, dir.path(), asked, kept).await;
     assert_eq!(
         why,
         format!("{}{ELSEWHERE}", exited(&held)),
         "how and when it ended and what its asker can do, and no line"
+    );
+}
+
+// A file that says its hold began the very millisecond the node
+// counted the start is that start's, so its line is told.
+#[tokio::test]
+async fn a_file_of_a_hold_begun_as_the_start_was_counted_is_told_its_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = forking_skiff(dir.path(), &[], By::Person);
+    let asked = (sprout_on_skiff(dir.path()), PATIENCE);
+    let kept = |held: &str| Outcome {
+        since: counted(&skiff, held, 0),
+        ..ended(held, &["pi: not found"])
+    };
+    let (held, why) = refused_by(&skiff, dir.path(), asked, kept).await;
+    assert_eq!(
+        why,
+        format!(
+            "{}{ELSEWHERE}; its last line: \"pi: not found\"",
+            exited(&held)
+        ),
+        "the line of a hold begun no earlier than its start was counted is told"
     );
 }
 
@@ -353,11 +419,16 @@ async fn the_log_says_how_a_program_ended_and_not_the_line_it_drew() {
 
 // A holder keeps its end before it has read its program's last output
 // and says so, so the line told is the last of the file it keeps once
-// it has, and never the last of the first.
+// it has, and never the last of the first. The first file is dated a
+// minute back, so its key alone keeps the node from taking it.
 #[tokio::test]
 async fn an_end_kept_unread_is_read_again_and_its_later_line_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (held, why) = refused_kept_twice(dir.path(), true).await;
+    let unread = |folder: &Path, first: &Outcome| {
+        outcome::write_unread(folder, first).expect("how it ended is first kept, unread");
+        written_at(folder, &first.id, SystemTime::now() - MINUTE);
+    };
+    let (held, why) = refused_kept_twice(dir.path(), unread).await;
     assert_eq!(
         why,
         format!(
@@ -371,10 +442,16 @@ async fn an_end_kept_unread_is_read_again_and_its_later_line_told() {
 // A holder from before the key keeps its end twice and says neither
 // apart, so a file that says nothing is read again until its holder's
 // wait is over, and the line told is the last of what is then kept.
+// The first file is dated an hour ahead, so it says no key and is
+// never old enough however long this case is held.
 #[tokio::test]
 async fn an_end_kept_a_moment_ago_saying_nothing_is_read_again_and_its_later_line_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (held, why) = refused_kept_twice(dir.path(), false).await;
+    let young = |folder: &Path, first: &Outcome| {
+        outcome::write(folder, first).expect("how it ended is first kept");
+        written_at(folder, &first.id, SystemTime::now() + 60 * MINUTE);
+    };
+    let (held, why) = refused_kept_twice(dir.path(), young).await;
     assert_eq!(
         why,
         format!(
