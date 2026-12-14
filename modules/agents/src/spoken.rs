@@ -18,11 +18,13 @@ use crate::said;
 /// The things these places read of the vocabulary, by how their ids
 /// start: Agents' own, Machines' and its acts', the acts on the sessions
 /// to reopen, the machine's disk for a band's word, and Receptors' for
-/// what it says of a realm that doesn't answer, and Asked For's row's
-/// for what it says of a time gone by.
-const READ: [&str; 8] = [
+/// what it says of a realm that doesn't answer, Asked For's row's for
+/// what it says of a time gone by, and the launcher's Queue for the mark
+/// Health's Queue wears unread.
+const READ: [&str; 9] = [
     "agents",
     "asked:row",
+    "jobs",
     "machines",
     "machine:disk",
     "receptors",

@@ -468,7 +468,7 @@ fn a_switch_report_standing_through_a_modem_outage_costs_a_round_until_it_moves(
 #[test]
 fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
     const NOW: u64 = 1_800_000_000;
-    use Read::{Neither, SwitchAt};
+    use Read::SwitchAt;
     for (case, now, want) in [
         ("a round missed after one heard", NOW + 60, false),
         ("the last a hearing holds", NOW + HEARD_FOR, false),
@@ -501,8 +501,8 @@ fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
         "a report left from before a suspend held the wake home"
     );
     // One the reader wrote after that round, before the lid shut, wasn't
-    // taken: the wake hears it once and the round after is a hiccup, so
-    // it's home two rounds, as a move is.
+    // taken: the wake hears it once and the round after, reading it still
+    // unchanged, is a hiccup, so it's home two rounds, as a move is.
     let shut = Home {
         at: Some(NOW),
         reported: Some(NOW - 10),
@@ -511,7 +511,7 @@ fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
     assert_eq!(
         met(
             shut,
-            &[SwitchAt(NOW + 20), Neither, Neither],
+            &[SwitchAt(NOW + 20), SwitchAt(NOW + 20), SwitchAt(NOW + 20)],
             NOW + 240,
             60,
             false

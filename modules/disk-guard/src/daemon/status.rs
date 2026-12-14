@@ -3,7 +3,7 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
-use super::{Guard, WRITING_WINDOW, Why, ending, held_off, wall_now};
+use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::journal::{Line, Ran};
@@ -53,8 +53,10 @@ pub struct Status {
     /// The last things cleared, newest first.
     pub cleared: Vec<ClearedStatus>,
     pub last: Option<LastPass>,
-    /// Whether a step has measured the last pass's disk since that pass
-    /// ended: from then the disk is told by the step's measure alone.
+    /// Whether a step has looked at the last pass's disk since that
+    /// pass ended, measuring it or finding it watched no longer: from
+    /// then the disk is told by the step's measure alone, and by
+    /// nothing where this holds none of it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub remeasured: bool,
     /// The pass running as this was written, if one is. `last` is the one
@@ -91,7 +93,7 @@ pub struct Status {
     pub wont_run: BTreeMap<String, String>,
     /// Who writes, unread: a step that can't read them freezes nobody.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub writers_unread: Option<super::runaways::Unread>,
+    pub writers_unread: Option<super::who_writes::Unread>,
 }
 
 /// A process writing most of what's written, as the status file says it.
@@ -615,14 +617,7 @@ impl Guard {
             passing: self.passing.clone(),
             failed: self.failed.clone(),
             frozen: self.memory.frozen.clone(),
-            writer: self
-                .writers
-                .dominant(WRITING_WINDOW, now)
-                .map(|writer| Writing {
-                    name: writer.name,
-                    pid: writer.pid,
-                    rate: writer.rate,
-                }),
+            writer: self.writing(now),
             notice: None,
             holders: Vec::new(),
             holders_at: None,

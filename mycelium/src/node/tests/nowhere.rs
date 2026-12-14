@@ -2020,11 +2020,11 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let provider = told_provider(dir.path());
     let store = Memory::default();
-    let name = |number: usize| format!("room-{number:02}");
+    let name = |number: usize| format!("rook-{number:02}");
     let machines = 1..=21;
     let dials: Vec<Program> = (machines.clone())
         .map(|number| Program {
-            program: provider.display().to_string(),
+            program: provider.display().to_string().into(),
             place: name(number),
             named: Arc::new(if named {
                 std::sync::OnceLock::from(name(number))

@@ -203,7 +203,7 @@ impl<'s, 'a> Page<'s, 'a> {
         let total: f64 = spent.iter().map(|(_, dollars, _)| dollars).sum();
         let estimated = spent.iter().any(|(.., estimated)| *estimated);
         let side = if spent.is_empty() {
-            self.none()
+            page::unspent(self.spoken, self.survey.spend_seen)
         } else {
             let spent = maybe_about(dollars(total), estimated);
             vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
@@ -364,6 +364,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::survey::SpendSeen;
     use crate::survey::fixture::{Read, names};
 
     #[test]
@@ -480,6 +481,29 @@ mod tests {
             side(&charts, "health"),
             &json!([{"said": "\u{2026}"}]),
             "a node yet to say a machine has ruled none it runs on out of reach"
+        );
+        let unspent = |_: &str| None;
+        let unread = Survey {
+            spend_seen: SpendSeen::Unread,
+            spent: &unspent,
+            ..read.survey()
+        };
+        let charts = place(&unread, "repo.charts").expect("charts is listed");
+        assert_eq!(
+            side(&charts, "spend"),
+            &json!([{"said": "\u{2026}"}]),
+            "with spend-watch unread what its cells spent is unread, never none"
+        );
+        let shared = Survey {
+            spend_seen: SpendSeen::Hidden,
+            spent: &unspent,
+            ..read.survey()
+        };
+        let charts = place(&shared, "repo.charts").expect("charts is listed");
+        assert_eq!(
+            side(&charts, "spend"),
+            &json!([]),
+            "on a shared screen it says nothing: none is an amount, a false one there"
         );
         let adrift = json!({"name": "outside.post", "shape": "outside", "short": "post",
             "cells": [], "machines": []});

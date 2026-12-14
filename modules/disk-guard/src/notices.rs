@@ -43,7 +43,8 @@ pub enum Change {
 /// frozen, else a finished pass on a disk its notice words as nearly
 /// full or worse, else a pass on a filling one that failed where the
 /// last didn't, else the worse band a nearly full disk entered, else
-/// the notice withdrawn once no disk is nearly full, or once a pass on
+/// the notice withdrawn once no disk is nearly full, or a writer still
+/// frozen or a failing that stands told in its place, or once a pass on
 /// the disk that failed frees some or finds it no longer filling.
 pub fn change(before: &Status, after: &Status) -> Option<Change> {
     // A writer frozen stops somebody's work, so it's told before anything.
@@ -112,7 +113,8 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
     // A pass's own measure can find nearly full a disk no step did, and
     // its notice goes once a step measures the disk again as less,
     // whether or not the status held the disk as the pass ended: a
-    // step that can't measure a disk takes back nothing of it. A pass
+    // step that can't measure a disk no step has measured since takes
+    // back nothing of it, and one that finds it gone takes it all. A pass
     // that failed is none of these, since what it told stands until a
     // pass on its disk ends the failing, above.
     let pressed = |status: &Status| {
@@ -124,12 +126,38 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
                 .iter()
                 .any(|filesystem| filesystem.band >= Band::NearlyFull)
     };
-    (pressed(before) && !pressed(after)).then_some(Change::Withdraw)
+    // What was told stands while a disk presses, and a failing told
+    // once none does stands while its disk is held below healthy.
+    let told = pressed(before) || failing(before).is_some();
+    if pressed(after) || !told || !pressed(before) && failing(after).is_some() {
+        return None;
+    }
+    // A writer still frozen, or else a failing that stands, is what
+    // there is to tell once no disk presses: a notice of a disk nearly
+    // full may have stood in its place, and a failing taken back here
+    // was never told again.
+    Some(match (after.frozen.first(), failing(after)) {
+        (Some(frozen), _) => Change::Show(froze(frozen, after)),
+        (None, Some(failed)) => Change::Show(passed(failed, after)),
+        (None, None) => Change::Withdraw,
+    })
+}
+
+/// The failing that stands on a disk `status` holds below healthy.
+/// Only a pass on its own disk ends a failing, so one on a disk gone
+/// or healthy again stands with nothing left to end it, and says
+/// nothing true of now.
+fn failing(status: &Status) -> Option<&LastPass> {
+    let failed = status.failed.as_ref()?;
+    here(failed, status)
+        .filter(|here| here.band != Band::Healthy)
+        .map(|_| failed)
 }
 
 /// What stands to be told now, whoever is told it: a writer frozen, else
 /// a pass that ended short on a disk still below healthy, in that band or
-/// a milder one since, else the worst nearly full disk. Unlike
+/// a milder one since, else the worst nearly full disk, else a failing
+/// that stands on a disk still below healthy. Unlike
 /// `change`, it speaks once a disk is filling, since a pass on a filling disk that
 /// found nothing left is worth knowing to whoever can clear what the
 /// guard may not.
@@ -157,12 +185,28 @@ pub fn standing(status: &Status) -> Option<Notice> {
     {
         return Some(passed(last, status));
     }
-    status
+    let fullest = status
         .filesystems
         .iter()
         .filter(|filesystem| filesystem.band >= Band::NearlyFull)
-        .max_by_key(|filesystem| filesystem.band)
-        .map(full)
+        .max_by_key(|filesystem| filesystem.band);
+    let failing = || failing(status).map(|failed| passed(failed, status));
+    fullest.map(full).or_else(failing)
+}
+
+/// What the desktop is told at a step: the `newer` change, else the
+/// one it `missed` before. A newer change takes a missed one's place,
+/// since told after it the older stood on the desktop; but by the
+/// status `after` the step a writer still frozen is told first. A
+/// freeze is told only at the step that makes it, so one the desktop
+/// missed was dropped for good by any change after it, and it is the
+/// one notice that says how to let a writer go on.
+#[must_use]
+pub fn to_tell(newer: Option<Change>, missed: Option<Change>, after: &Status) -> Option<Change> {
+    match (newer, missed, after.frozen.first()) {
+        (Some(_), Some(_), Some(frozen)) => Some(Change::Show(froze(frozen, after))),
+        (newer, missed, _) => newer.or(missed),
+    }
 }
 
 /// The notice of a writer frozen, with how to let it go on.
@@ -255,14 +299,18 @@ fn with_no_address(name: &str) -> String {
 /// A font may draw some other character alike, which this doesn't
 /// stop. Nothing is escaped, as a journal's line escapes it, since a
 /// person reads this and a name's own apostrophe or backslash told
-/// with a backslash before it reads as a fault of the guard's; what
-/// a name holds that isn't to be drawn, `plain` says as a space.
+/// with a backslash before it reads as a fault of the guard's. What
+/// a name holds that isn't to be drawn is said as a space before its
+/// marks are read, as `plain` says it after: an accent after a control
+/// is then one upon a space, which is how it is drawn.
 fn named_by_itself(name: &str) -> String {
-    let mut within = String::with_capacity(name.len());
+    let drawn = terminal_kit::layout::blanked(name);
+    let mut within = String::with_capacity(drawn.len());
     // Whether a mark is the last thing in it that takes room, and
-    // whether a space is.
-    let (mut marked, mut spaced) = (false, false);
-    for c in name.chars() {
+    // whether a space is, as at its start: an accent that opens a name
+    // has the quotation mark to sit upon.
+    let (mut marked, mut spaced) = (false, true);
+    for c in drawn.chars() {
         let mark = closes_a_quotation(c) || (marked || spaced) && sits_upon(c);
         let (mark, letter) = match c {
             '\u{149}' => (true, Some('n')),
@@ -272,10 +320,19 @@ fn named_by_itself(name: &str) -> String {
             within.push('\'');
         }
         marked = (marked || mark) && letter.is_none_or(parts_no_marks);
-        spaced = letter.is_some_and(|c| c.is_whitespace() || spaced && takes_no_room(c));
+        let blank = |c: char| c.is_whitespace() || draws_blank(c);
+        spaced = letter.is_some_and(|c| blank(c) || spaced && takes_no_room(c));
         within.extend(letter);
     }
     with_no_address(&format!("\"{within}\""))
+}
+
+/// Whether `c` is drawn as a blank though Unicode calls it no space
+/// and the kit keeps it: the blank braille cell and the Hangul fillers
+/// that open a syllable. An accent after one is drawn upon a blank, as
+/// a mark by itself.
+fn draws_blank(c: char) -> bool {
+    matches!(c, '\u{115f}'..='\u{1160}' | '\u{2800}')
 }
 
 /// Whether two marks either side of `c` still draw as one: it takes no
@@ -287,14 +344,22 @@ fn parts_no_marks(c: char) -> bool {
 
 /// Whether `c` is an accent drawn upon the character before it: one of
 /// Unicode's combining diacritical marks, less the joiner among them
-/// that draws nothing.
+/// that draws nothing, of the Cyrillic or the Hebrew accents, or of
+/// the kana's voiced sound marks. Upon a space a Cyrillic breathing
+/// draws as the Greek ones `closes_a_quotation` lists, the Hebrew
+/// geresh and gershayim as the punctuation of their names, and the
+/// voiced sound mark as two strokes. Which accent it is isn't read:
+/// any of them upon a space is a mark.
 fn sits_upon(c: char) -> bool {
     let accents = matches!(
         c,
         '\u{300}'..='\u{36f}'
+            | '\u{483}'..='\u{487}'
+            | '\u{591}'..='\u{5af}'
             | '\u{1ab0}'..='\u{1aff}'
             | '\u{1dc0}'..='\u{1dff}'
             | '\u{20d0}'..='\u{20ff}'
+            | '\u{3099}'..='\u{309a}'
             | '\u{fe20}'..='\u{fe2f}'
     );
     accents && c != '\u{34f}'
@@ -316,8 +381,11 @@ fn takes_no_room(c: char) -> bool {
 /// Armenian apostrophe, geresh and gershayim, the Greek breathings
 /// and accents that stand alone, by themselves and in pairs, the
 /// quotation marks single and double, the primes, the quotation
-/// ornaments light and heavy, the ditto marks, the saltillo and the
-/// full-width forms.
+/// ornaments light and heavy, the ditto marks, the voiced sound mark
+/// that stands alone, the saltillo and the full-width forms. The
+/// half-width voiced sound mark is none: it is how half-width kana
+/// spell a voiced syllable, and a name written in them is said as
+/// written.
 /// Those Unicode says are the same as one of these, or as one with a
 /// mark upon it, are among them: a server that makes its text of one
 /// form turns each into the mark after the guard let it by.
@@ -357,6 +425,7 @@ fn closes_a_quotation(c: char) -> bool {
             | '\u{2e42}'
             | '\u{3003}'
             | '\u{301d}'..='\u{301f}'
+            | '\u{309b}'
             | '\u{a78c}'
             | '\u{ff02}'
             | '\u{ff07}'
@@ -509,13 +578,19 @@ fn here<'a>(last: &LastPass, status: &'a Status) -> Option<&'a FilesystemStatus>
 /// The band the pass says it saw holds its aim too, and a forecast
 /// aims a reach at nearly full on a disk that measures filling. Only
 /// where neither measured is it that band: a disk the step couldn't
-/// measure, whose pass ended before its first measure.
+/// measure, whose pass ended before its first measure. A disk a step
+/// has looked at since and holds none of, since it is watched no
+/// longer or a later step couldn't measure it, is told as healthy:
+/// the pass's measure is the older, and an aim is no measure.
 fn told_in(last: &LastPass, status: &Status) -> Band {
-    let passed = last.measured.filter(|_| !status.remeasured);
-    here(last, status)
-        .map(|here| here.band)
-        .max(passed)
-        .unwrap_or(last.band)
+    let here = here(last, status).map(|here| here.band);
+    // A pass that is the last no longer is told by the status alone:
+    // the step after it measures every disk before any pass begins,
+    // and until then the status holds what its own step measured.
+    if status.remeasured || status.last.as_ref() != Some(last) {
+        return here.unwrap_or(Band::Healthy);
+    }
+    here.max(last.measured).unwrap_or(last.band)
 }
 
 /// What is told of `last`, a pass that gave way, after what it

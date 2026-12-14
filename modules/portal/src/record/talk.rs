@@ -10,12 +10,14 @@
 //! log here and from a node that says another machine's, which is
 //! what a line a session is still writing is joined to it by. One
 //! entry of the model's holds what it thought, its words and each
-//! tool it called, so an entry is its parts. What a tool printed,
-//! what the model thought and the summary it was given are held as
-//! far as the line says them: a node says another machine's
-//! entries without what a page never showed, and those come short
-//! of it. A picture is held as that it was there, and never its
-//! bytes.
+//! tool it called, so an entry is its parts. What a tool printed
+//! and the summary the model was given are held as far as the
+//! line says them: a node says another machine's entries lean,
+//! and those come short of both. What the model thought is held
+//! whole from a log here, and from a node as far as the far
+//! machine's harness keeps it in a lean entry, which one from
+//! before 2026-12-14 doesn't. A picture is held as that it was
+//! there, and never its bytes.
 
 use serde_json::Value;
 

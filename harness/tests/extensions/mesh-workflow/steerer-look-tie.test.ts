@@ -15,6 +15,7 @@ import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
+import { PERSON_ANSWERED } from "../../../lib/internal/priority/typed.ts";
 import {
 	forgetWants,
 	type GivenAnswer,
@@ -22,6 +23,7 @@ import {
 	SEEN,
 	sessionWants,
 	type WantEvent,
+	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import {
 	clearLook,
@@ -66,6 +68,7 @@ const asking: Pointing = {
 function sessionHolding(looks: string) {
 	const sent: string[] = [];
 	const said: string[][] = [];
+	const emitted: string[] = [];
 	const state = {
 		peer: {
 			addresses: [ADDRESS],
@@ -84,11 +87,20 @@ function sessionHolding(looks: string) {
 		ordering: { order: () => undefined },
 		moving: { cancel: () => undefined },
 		talks: { opened: () => undefined, turned: () => undefined },
-		ctx: { isIdle: () => true, hasUI: false },
+		ctx: {
+			isIdle: () => true,
+			hasUI: false,
+			sessionManager: { getSessionId: () => SESSION },
+		},
 		pi: {
 			sendUserMessage: (text: string) => sent.push(text),
 			on: () => undefined,
-			events: { emit: () => undefined, on: () => () => undefined },
+			events: {
+				emit: (name: string) => {
+					emitted.push(name);
+				},
+				on: () => () => undefined,
+			},
 		},
 		steering: undefined,
 		steerRoot: undefined,
@@ -96,7 +108,7 @@ function sessionHolding(looks: string) {
 	// The steerer is wired against the whole peer state; these are the
 	// parts an answer to a look reaches.
 	const m = state as unknown as MeshState;
-	return { m, sent, said };
+	return { m, sent, said, emitted };
 }
 
 /** Raise `look` as the session's want, answering what its wants then say. */
@@ -241,5 +253,66 @@ describe("an answer from away that names a look also said as a want", () => {
 
 		expect(looksIn(looks).map((held) => held.state)).toEqual(["waiting"]);
 		expect(heard.at(-1)).toMatchObject({ said: "Look: The tie" });
+	});
+});
+
+describe("an answer from away that names the want a session's bus last said", () => {
+	/** Hand the session his answer to the want `heard` last said standing. */
+	function answeredWant(
+		one: ReturnType<typeof sessionHolding>,
+		heard: readonly WantEvent[],
+		given: GivenAnswer,
+	): void {
+		const standing = [...heard].reverse().find((want) => "since" in want);
+		const since = standing && "since" in standing ? standing.since : "";
+		createSteerer(one.m).answerFromAway(
+			{
+				text: "",
+				act: "answer",
+				from: "joel",
+				want: wantId("approval", since),
+				given,
+				at: "2026-12-14T16:01:47.000Z",
+				file: "f",
+				id: "a1",
+			},
+			inboxOf(folder(), ADDRESS),
+		);
+	}
+
+	it("says a pick on a look's want as the person's answer to the session", () => {
+		const looks = folder();
+		const heard = raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		const one = sessionHolding(looks);
+
+		answeredWant(one, heard, { value: "Keep It" });
+
+		expect(heard.at(-1), "the look's want took it").toEqual({
+			kind: "approval",
+			said: null,
+		});
+		expect(one.emitted).toEqual([PERSON_ANSWERED]);
+	});
+
+	// A gate's approval is taken inside a run and tells the session
+	// nothing of its person, so it answers no question a reply asked.
+	it("says nothing of a pick that a gate's approval took", () => {
+		const bus = createEventBus();
+		const heard: WantEvent[] = [];
+		onWants(bus, (want) => heard.push(want));
+		const took: GivenAnswer[] = [];
+		withSession(SESSION, () => {
+			sessionWants().bind(bus);
+			sessionWants().raise("approval", "Run the deploy?", new Date(), {
+				choices: [{ value: "yes", label: "Yes" }],
+				take: (given) => took.push(given),
+			});
+		});
+		const one = sessionHolding(folder());
+
+		answeredWant(one, heard, { value: "yes" });
+
+		expect(took, "the gate took it").toEqual([{ value: "yes" }]);
+		expect(one.emitted).toEqual([]);
 	});
 });

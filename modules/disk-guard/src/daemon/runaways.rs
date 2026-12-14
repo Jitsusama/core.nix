@@ -348,17 +348,6 @@ fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> O
 /// a minute keeps what an owner leaves from outliving it by much more.
 pub(super) const OWNERS_EVERY: f64 = 60.0;
 
-/// Who writes as unread, as the status file says it for as long as
-/// the outage lasts: since when, in wall seconds, why a sample failed
-/// as the journal last said, and whether this guard freezes writers,
-/// so that none is frozen at a step that can't read them.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub struct Unread {
-    pub since: f64,
-    pub why: String,
-    pub freezes: bool,
-}
-
 /// The look at the guard's own scopes for one frozen that nothing
 /// remembers, as the guard's steps keep it.
 pub(super) struct OwnScopes {
@@ -529,16 +518,6 @@ impl Guard {
             outcome,
         };
         journaled(&mut self.journal, &line);
-    }
-
-    /// Who writes as unread, where an outage of the samples lasts.
-    pub(super) fn unread_writers(&self) -> Option<Unread> {
-        let (since, why) = self.writers_unread.unread()?;
-        Some(Unread {
-            since,
-            why: why.to_owned(),
-            freezes: self.freeze.is_some(),
-        })
     }
 
     /// The account's own processes as this step finds them, taken into

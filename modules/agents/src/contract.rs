@@ -77,6 +77,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
         budgets: realm.get("budgets").cloned(),
+        // Heard at the moment the contract's rows are made at.
+        heard_at: realm["now"].as_i64().unwrap_or(0),
         ..Inputs::default()
     };
     inputs.landings.took(&records(realm, "landing"));

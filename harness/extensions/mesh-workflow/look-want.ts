@@ -207,7 +207,7 @@ export function forgetLookEnder(): void {
  * by the wants they stand on, so no session lowers another's (council
  * 000035, D).
  */
-function raisedOn(wants: Wants): Raised[] {
+export function raisedOn(wants: Wants): Raised[] {
 	const cell = sessionCell<WeakMap<Wants, Raised[]>>(RAISED);
 	const byWants = cell.get() ?? new WeakMap<Wants, Raised[]>();
 	cell.set(byWants);

@@ -623,7 +623,10 @@ or launchd, and [`home.nix`][2] the account's.
   pass's stands only until a
   step measures that disk again (`remeasured` in the status), since
   from then it is the older and a disk that eased under a hold was
-  told for hours as the pass had found it. The notice's
+  told for hours as the pass had found it. A step that can't measure
+  the disk after one that did leaves the pass's the older, and a disk
+  watched no longer counts as looked at, so nothing more is told of
+  one unmounted nearly full. The notice's
   summary and urgency go by the same band, and so does whether the
   desktop is told of the pass at all: a reach a forecast aimed at
   nearly full on a disk that measures filling is the launcher's to
@@ -3150,10 +3153,18 @@ or launchd, and [`home.nix`][2] the account's.
   between: what a pass took and never measured ends no failure, since
   that is the survey's figure and not a measure; that pass takes
   the notice away, a frozen writer's or a nearly full disk's notice going
-  back in its place, so it says how the guard stands now. A folder its owner wrote again
+  back in its place, so it says how the guard stands now. The other
+  way about holds too: once no disk is nearly full any longer and a
+  failing still stands, the failing is told again in place of the
+  notice withdrawn, by the disk as it measures then, after a writer
+  still frozen. Only a pass on its own disk ends a failing, so one on
+  a disk since gone or healthy again is told no more, and what was
+  told of it goes. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the
   desktop didn't take, as when the notification server is still starting,
-  is told again each step until it is. What stands to be told now, once
+  is told again each step until it is or a newer change takes its
+  place, a writer still frozen told before that change, since a
+  freeze is told only at the step that makes it. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a
@@ -3169,14 +3180,27 @@ or launchd, and [`home.nix`][2] the account's.
   a run is one across what is drawn in no room between its marks (a
   joiner, a variation selector, a soft hyphen) and across a space
   narrower than a letter, since those leave them side by side. An
-  accent that sits upon a space is drawn as a mark by itself, which
+  accent that sits upon a space, or that opens the name and so sits
+  upon the quotation mark, is drawn as a mark by itself, which
   is how Unicode spells the acute and the double acute, and one upon
-  a mark is drawn with it, so each is of the run it stands in.
+  a mark is drawn with it, so each is of the run it stands in. The
+  accents are Unicode's combining diacritical marks, the Cyrillic and
+  the Hebrew accents and the kana's voiced sound marks, and which of
+  them it is isn't read: a tilde upon a space is a mark as an acute
+  is, though the small tilde, one character, is said as written. A
+  blank Unicode calls no space, the blank braille cell or a Hangul
+  filler, is a space to an accent after it. The half-width voiced
+  sound mark is no mark: half-width kana spell a voiced syllable
+  with it, so a name written in them is said as written.
   The list holds each character Unicode says is the same as one
   listed, or as one with a mark upon it, since a server that makes
   its text of one form turns it into the mark after the guard let it
   by, and the one letter it spells as an apostrophe and an n is said
-  as those two; what only a font draws alike is known and left.
+  as those two; what only a font draws alike is known and left, as
+  is a sign of another script upon a space, an Arabic or an Indic
+  one. The lists are kept by hand: nothing derives them from
+  Unicode's own tables, so a character left out of both a list and
+  its case is found only by reading.
   The bar's disk piece says a frozen writer's name the same way, by
   a copy of the three lists that the check
   `the-disk-piece-says-a-writer-as-the-guard-does` reads out of
@@ -3304,6 +3328,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
+| `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

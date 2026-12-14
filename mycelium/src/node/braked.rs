@@ -54,10 +54,10 @@ impl<S: Store> Shared<S> {
         said!("stay asked of {named}: to {word} its mark, by {asker}");
         let done = if machine == here {
             let lifting = if lift { " --lift" } else { "" };
-            let (realm, room) = (&self.realm, typed(here));
+            let (realm, name) = (&self.realm, typed(here));
             let what = ItsMakers {
                 does: "lays and lifts its mark",
-                asked_there: format!("mycelium --realm {realm} stays {room}{lifting}"),
+                asked_there: format!("mycelium --realm {realm} stays {name}{lifting}"),
                 logged: "stay",
             };
             match self.makers_word(from.as_deref(), &what).await {
@@ -65,7 +65,7 @@ impl<S: Store> Shared<S> {
                     let word = Word {
                         maker: maker.to_owned(),
                         realm: realm.clone(),
-                        room: room.to_owned(),
+                        name: name.to_owned(),
                         here: here.clone(),
                     };
                     acted(self.builds.links.clone(), lift, word).await
@@ -164,13 +164,13 @@ pub(super) struct ItsMakers<'a> {
     pub logged: &'a str,
 }
 
-/// The room `room` as a command typed at the machine that made it
+/// The room `name` as a command typed at the machine that made it
 /// names it: itself where it is one plain word
 /// ([`crate::ssh::shaped_as_a_machine`]), and `MACHINE` where it
 /// isn't, since a command could read such a name as an option.
-fn typed(room: &str) -> &str {
-    if crate::ssh::shaped_as_a_machine(room) {
-        room
+fn typed(name: &str) -> &str {
+    if crate::ssh::shaped_as_a_machine(name) {
+        name
     } else {
         "MACHINE"
     }
@@ -183,7 +183,7 @@ struct Word {
     /// The realm of the room's node, which the command names.
     realm: String,
     /// The room, as the command names it ([`typed`]).
-    room: String,
+    name: String,
     /// The name the machine's node goes by, which what stands names it
     /// by. It is kept beside the name as the command names it, which
     /// is `MACHINE` wherever a command can't type the name as it is.
@@ -249,7 +249,7 @@ fn act(links: &Path, lift: bool, word: &Word) -> Result<Option<String>, String> 
 /// cut.
 fn laid(links: &Path, word: &Word) -> io::Result<()> {
     let Word {
-        maker, realm, room, ..
+        maker, realm, name, ..
     } = word;
     std::fs::create_dir_all(links)?;
     let mark = links.join(passed::STAYS);
@@ -272,7 +272,7 @@ fn laid(links: &Path, word: &Word) -> io::Result<()> {
     writeln!(
         file,
         "laid by this machine's node at the word of {maker}, which made it, as `mycelium \
-         --realm {realm} stays {room}` asks there; `mycelium --realm {realm} stays {room} \
+         --realm {realm} stays {name}` asks there; `mycelium --realm {realm} stays {name} \
          --lift` from there, or removing this file, lifts it"
     )?;
     file.sync_all()?;

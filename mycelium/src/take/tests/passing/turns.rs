@@ -5,7 +5,7 @@ use super::*;
 
 /// Why a look in a test names no machine: for good, which ends the
 /// passing, or for now, as where what it goes by couldn't be read.
-enum NoRoom {
+enum NoMachine {
     ForGood(String),
     ForNow(String),
 }
@@ -58,7 +58,7 @@ fn looks_that_cant_read_look_again(take: &Take) -> (bool, bool) {
 async fn passes_in_turn(
     take: Take,
     moved: watch::Receiver<u64>,
-    mut whom: impl FnMut() -> Result<Vec<String>, NoRoom>,
+    mut whom: impl FnMut() -> Result<Vec<String>, NoMachine>,
     asked: mpsc::UnboundedSender<String>,
     answers: mpsc::UnboundedReceiver<Result<Reply, String>>,
 ) {
@@ -76,8 +76,8 @@ async fn passes_in_turn(
     };
     let whom = move || {
         whom().map_err(|none| match none {
-            NoRoom::ForGood(why) => Unpassed::Never(why),
-            NoRoom::ForNow(why) => Unpassed::Unread(why),
+            NoMachine::ForGood(why) => Unpassed::Never(why),
+            NoMachine::ForNow(why) => Unpassed::Unread(why),
         })
     };
     passed::on(&take, moved, whom, ask).await;
@@ -248,7 +248,7 @@ async fn a_look_that_cant_read_asks_nobody_and_the_next_look_reads_again() {
         let mut looked = looked.lock().expect("the looks");
         *looked += 1;
         if *looked <= 2 {
-            return Err(NoRoom::ForNow(format!("look {looked} couldn't read")));
+            return Err(NoMachine::ForNow(format!("look {looked} couldn't read")));
         }
         Ok(vec!["wren".to_owned()])
     };
@@ -281,7 +281,7 @@ async fn a_look_that_cant_read_asks_nobody_and_the_next_look_reads_again() {
     let (_machines, moved) = watch::channel(0_u64);
     let (asks, _asked) = mpsc::unbounded_channel();
     let (_answer, answers) = mpsc::unbounded_channel();
-    let whom = || Err(NoRoom::ForNow("the one look couldn't read".to_owned()));
+    let whom = || Err(NoMachine::ForNow("the one look couldn't read".to_owned()));
     passes_in_turn(take.clone(), moved, whom, asks, answers).await;
     let over = "the 5 minutes after its proof are over, and it found no machine to ask in them; \
                 1 look in them asked no machine, since the one look couldn't read";
@@ -293,7 +293,7 @@ async fn a_look_that_cant_read_asks_nobody_and_the_next_look_reads_again() {
     let (asks, _asked) = mpsc::unbounded_channel();
     let (_answer, answers) = mpsc::unbounded_channel();
     let proved = tokio::time::Instant::now();
-    let whom = || Err(NoRoom::ForGood("skiff is no room".to_owned()));
+    let whom = || Err(NoMachine::ForGood("skiff is no room".to_owned()));
     passes_in_turn(take.clone(), moved, whom, asks, answers).await;
     assert!(proved.elapsed() < WINDOW, "it ends at the look");
     assert_eq!(

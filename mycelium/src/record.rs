@@ -13,6 +13,7 @@ use crate::group::Group;
 
 pub mod bidding;
 mod landing;
+pub mod stuck;
 mod want;
 
 pub use landing::Landing;

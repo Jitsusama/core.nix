@@ -30,6 +30,42 @@ fn a_record_is_written_whole_and_said_nothing_of() {
 }
 
 #[test]
+fn a_file_kept_durably_is_written_whole_into_a_folder_made_again() {
+    let folder = folder("durably");
+    let file = folder.join("state").join("hardware-address");
+    let mut record = Record::named(file.clone(), "the address", "going on");
+    for contents in ["first\n", "second\n"] {
+        assert_eq!(
+            record.keep_durably(contents),
+            None,
+            "a kept file was spoken of"
+        );
+        assert_eq!(
+            fs::read_to_string(&file).expect("the file"),
+            contents,
+            "the file isn't what was kept"
+        );
+    }
+    assert!(
+        !folder.join("state").join("hardware-address.new").exists(),
+        "the partial file outlived a write"
+    );
+    fs::remove_file(&file).expect("the file taken away");
+    fs::create_dir_all(file.join("in-the-way")).expect("a folder in the file's place");
+    assert!(
+        record
+            .keep_durably("third\n")
+            .is_some_and(|said| said.contains("can't write the address")),
+        "a durable write that failed wasn't said"
+    );
+    assert!(
+        !folder.join("state").join("hardware-address.new").exists(),
+        "a failed durable write left its partial file"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn a_record_that_cant_be_written_is_said_once_and_leaves_no_partial() {
     let folder = folder("refused");
     // A folder where the record goes can't be renamed over, so the

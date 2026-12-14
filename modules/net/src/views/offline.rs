@@ -68,7 +68,7 @@ pub fn table(network: &Network, now: u64, pen: &Pen, room: Room) -> Option<Vec<S
 }
 
 /// The refusal of the first device off the network that `answers`, as
-/// eero lists them, the last on first: off, it has nothing to show past
+/// the record lists them, the last on first: off, it has nothing to show past
 /// its line under `net devices`, so it's said off, and since when as of
 /// `now`, as its line and its row say it. Where the source that listed it
 /// isn't answering, net keeps copying its last list each minute, so the

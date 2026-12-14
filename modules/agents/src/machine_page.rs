@@ -28,7 +28,7 @@ use crate::ready::{self, Made};
 use crate::rent::{self, Rented};
 use crate::spoken::Spoken;
 use crate::standing::Standing;
-use crate::survey::{self, Cell, Survey, share};
+use crate::survey::{self, Cell, SpendSeen, Survey, share};
 
 /// The commit a machine runs, as short as a person reads one.
 const SHORT_COMMIT: usize = 7;
@@ -309,7 +309,13 @@ impl<'s, 'a> Page<'s, 'a> {
 
     fn spend(&self) -> Row {
         let spoken = self.spoken;
-        let mut side = self.rent_said();
+        let seen = self.survey.spend_seen;
+        // On a shared screen no amount is said, a lent machine's unread
+        // rent neither: the row keeps its place and says nothing.
+        let mut side = match seen {
+            SpendSeen::Hidden => Vec::new(),
+            _ => self.rent_said(),
+        };
         if let Some(spent) = self.cells_spent() {
             side.push(kept(
                 spoken.say("agents:spend/itsCells", &[("spent", &spent)]),
@@ -317,7 +323,7 @@ impl<'s, 'a> Page<'s, 'a> {
             ));
         }
         if side.is_empty() {
-            side = self.none();
+            side = page::unspent(spoken, seen);
         }
         self.part("spend").side(side)
     }
@@ -851,6 +857,63 @@ mod tests {
             1,
             "and only whom it was made for stands"
         );
+    }
+
+    #[test]
+    fn ai_spend_is_unread_where_spend_watch_was_not_read_and_none_where_it_says_none() {
+        let read = Read::new();
+        let unspent = |_: &str| None;
+        let quiet = Survey {
+            rent: None,
+            spent: &unspent,
+            ..read.survey()
+        };
+        // Harbour is Joel's own, so no rent is owed a word either way.
+        let made = place(&quiet, "harbour").expect("harbour is listed");
+        assert_eq!(
+            row(&made, "spend")["side"],
+            json!([{"said": "none"}]),
+            "a day spend-watch was read for, with nothing spent, is none"
+        );
+        let unread = Survey {
+            spend_seen: SpendSeen::Unread,
+            ..quiet
+        };
+        let made = place(&unread, "harbour").expect("harbour is listed");
+        assert_eq!(
+            row(&made, "spend")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "none is a figure: with spend-watch unread the row says so, as the top's does"
+        );
+        let drawer = drawer(&unread, "harbour", "tide").expect("harbour has a drawer");
+        let facts = drawer["drawer"]["facts"].as_array().expect("its facts");
+        let spend = facts.iter().find(|fact| fact["name"] == "AI Spend");
+        assert_eq!(
+            spend.map(|fact| &fact["said"]),
+            Some(&json!("\u{2026}")),
+            "and its drawer, made of its rows, says it unread too: {drawer}"
+        );
+        // Heron is lent, so its rent unread would say a mark of its own.
+        for name in ["harbour", "heron"] {
+            let shared = Survey {
+                spend_seen: SpendSeen::Hidden,
+                rent: None,
+                spent: &unspent,
+                ..read.survey()
+            };
+            let made = place(&shared, name).expect("the machine is listed");
+            assert_eq!(
+                row(&made, "spend")["side"],
+                json!([]),
+                "on a shared screen {name}'s row keeps its place and says nothing"
+            );
+            let drawer = super::drawer(&shared, name, "tide").expect("it has a drawer");
+            let facts = drawer["drawer"]["facts"].as_array().expect("its facts");
+            assert!(
+                facts.iter().all(|fact| fact["name"] != "AI Spend"),
+                "and its drawer leaves the fact out: {drawer}"
+            );
+        }
     }
 
     #[test]

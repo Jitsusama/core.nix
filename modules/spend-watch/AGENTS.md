@@ -278,9 +278,9 @@ feed speaks.
   rent unread too, whatever the mark says: rent that is read always
   says twenty hours, and a watch built after unread rent was first
   written and before the mark writes unread rent without the mark.
-  The one reader in this repository, the agents daemon's, reads the
-  machines alone and so holds neither; the rent places' reader, in no
-  tree here yet, is the one that must. No `rent` at all is an account
+  The reader in this repository, the agents daemon's
+  (`modules/agents/src/rent.rs`), holds both: it says rent unread
+  where the mark is set or no hour is said. No `rent` at all is an account
   that rents nothing, with four exceptions a reader holds itself: a
   watch built before unread rent was written at all writes none on
   hold, so the held row is rent unread too; that build writes none

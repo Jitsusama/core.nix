@@ -8,7 +8,8 @@
 //! switch's report by how long each has stood (src/awake.rs), so one left
 //! stale through a spell is soon taken as stopped.
 
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use daemon_serve::whole::{self, Folder};
@@ -57,6 +58,13 @@ impl Record {
         self.heard(&written)
     }
 
+    /// Writes `contents` whole and onto the disk, as `write_durably` does,
+    /// answering as `keep` does: for a file written once, not each minute.
+    pub fn keep_durably(&mut self, contents: &str) -> Option<String> {
+        let written = write_durably(&self.file, contents);
+        self.heard(&written)
+    }
+
     /// What to say of a round's write, however it was made: the first
     /// failure of a spell, a failure of another kind than the last, since
     /// its cause changed, and the first write after one.
@@ -84,6 +92,33 @@ impl Record {
 /// made again when it's gone, since no socket of net's lives there.
 pub fn write(file: &Path, contents: &str) -> io::Result<()> {
     whole::write(file, contents, Folder::MadeAgain)
+}
+
+/// Writes a file whole, its contents on the disk before it's put in place
+/// and its place after, for a file written once whose loss to a power cut
+/// would change what's done: a rename alone may reach the disk before what
+/// it renames, leaving an empty file where the last one stood.
+pub fn write_durably(file: &Path, contents: &str) -> io::Result<()> {
+    let folder = file
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    fs::create_dir_all(folder)?;
+    let mut fresh = file.as_os_str().to_owned();
+    fresh.push(".new");
+    let fresh = PathBuf::from(fresh);
+    let written = File::create(&fresh)
+        .and_then(|mut made| {
+            made.write_all(contents.as_bytes())?;
+            made.sync_all()
+        })
+        .and_then(|()| fs::rename(&fresh, file));
+    if written.is_err() {
+        // Gone already when the folder itself couldn't be written to.
+        let _ = fs::remove_file(&fresh);
+    }
+    written?;
+    File::open(folder)?.sync_all()
 }
 
 #[cfg(test)]

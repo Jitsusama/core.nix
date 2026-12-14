@@ -3874,6 +3874,7 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     launcher_on_niri.warmed(shell)
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     searches = launcher_on_niri.searched(shell)
+    turned = shell.showing()["turned"]
     since = shell.mark()
     shell.take_notices()
     shell.launcher_ready()
@@ -3889,6 +3890,15 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     # lands: searching home and For You first held all of Joel's Super+N openings past 50 ms.
     searched = launcher_on_niri.searched(shell) - searches
     assert searched == 1, f"Super+N searched {searched} times to open on the notices"
+    # Its line turns to normal once, as it lands, and its fill turns it no more: taking the
+    # find again as it filled and landing in normal after, it turned three times, each turn
+    # working the foot and every row's keys out anew (Joel's Super+N, 2026-12-14).
+    shell.launcher_until(lambda shown: not shown["opening"] and not shown["finding"])
+    filled = shell.showing()
+    turns = filled["turned"] - turned
+    assert (filled["mode"], turns) == ("normal", 1), (
+        f"Super+N's line stood in {filled['mode']} having turned {turns} times, not once"
+    )
     # The steps it takes are the opening's, timed in its line, never again as steps of their own:
     # each of Joel's "\u2192 On Screen" lines timed its opening's frame a second time, the
     # slowest place in his journal (2026-11-14, 16:00 to 22:30).

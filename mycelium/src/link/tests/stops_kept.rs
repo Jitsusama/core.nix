@@ -41,7 +41,7 @@ const WORDS: &str = "halt every agent at once";
 /// node was asked for them.
 async fn stop_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("room");
+    let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
     let mut asks = stopping_node(&starting.node);
@@ -169,7 +169,7 @@ async fn a_stop_is_handed_on_for_no_end_but_the_maker_over_a_key_a_hand_pinned()
 #[tokio::test]
 async fn an_ends_log_says_no_id_that_names_no_file() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("room");
+    let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
     let mut asks = stopping_node(&starting.node);
@@ -207,7 +207,7 @@ async fn a_stop_whose_node_went_once_asked_is_unknown_and_one_never_asked_is_unr
         [(true, "unknown", unknown), (false, "unreached", untouched)]
     {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let kept = dir.path().join("room");
+        let kept = dir.path().join("worker");
         std::fs::create_dir_all(&kept).expect("its folder");
         let starting = steering(&kept);
         if goes_once_asked {
@@ -248,7 +248,7 @@ async fn a_stop_crosses_as_its_node_handed_it_and_its_answer_comes_back_whole() 
         let handed = json!({"ask": 7, "asked": {"Stops": act}}).to_string();
         let handed: &'static str = Box::leak(handed.into_boxed_str());
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let kept = dir.path().join("room");
+        let kept = dir.path().join("worker");
         std::fs::create_dir_all(&kept).expect("its folder");
         // As the end of a link the other machine dialled, which asks
         // its node what it has to ask of that machine.

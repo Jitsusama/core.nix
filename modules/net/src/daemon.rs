@@ -382,12 +382,12 @@ impl Home {
     /// heard either is more than `HEARD_FOR` old or ahead of the clock. A
     /// switch report is heard only where `switch_heard` says so and its stamp
     /// has moved since the last taken, so a move or a lid shut under
-    /// `REPORTED` is home two rounds at most while one daemon runs (a restart
-    /// takes the record's hearing again): a report written after the last
+    /// `REPORTED` is home two rounds at most while one daemon runs (one more
+    /// a restart, within `REPORTED` of the stamp): a report written after the last
     /// round at home is heard once, the next a hiccup. A reader slower than
     /// two rounds through a modem outage costs a round away. So a first round
-    /// after a boot away, or a wake elsewhere from a lid shut past `REPORTED`
-    /// or on a report taken, takes no stranger's page for a TV and keeps
+    /// after a boot away, or a wake elsewhere from a lid shut past `REPORTED`,
+    /// or past `HEARD_FOR` on a report taken, takes no stranger's page and keeps
     /// nothing it hears. A round meeting TVs as away says no app on any screen and
     /// forgets each screen, so its next look sweeps afresh, and a cabled TV,
     /// never heard as itself, is left out for the round; at home that costs

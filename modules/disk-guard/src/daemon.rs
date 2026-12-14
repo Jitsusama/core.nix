@@ -25,6 +25,7 @@ mod steps;
 mod survey_says;
 mod surveying;
 mod swapping;
+mod who_writes;
 mod wont_run;
 
 #[cfg(target_os = "linux")]
@@ -82,9 +83,11 @@ struct Watched {
     /// The band the pass last due for it reached for, when it reached: a
     /// forecast's is past the band the disk is in (`short::calm`).
     reach: Option<Band>,
-    /// Whether a pass on it ended since a step last measured it: until
-    /// the next does, what that pass's own measures found is the newer.
-    passed_since: bool,
+    /// Whether a step has measured it since the last pass on it ended,
+    /// or since it was first watched where none has: until one does,
+    /// what that pass's own measures found is the newer. A step that
+    /// can't measure it after one that did takes this back from none.
+    measured_since: bool,
 }
 
 #[derive(Clone, Copy, Debug)]

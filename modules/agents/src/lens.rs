@@ -75,19 +75,17 @@ impl By {
     /// What `cell` has of this figure: how much, as the lens orders by
     /// it and then by what breaks a tie, and what its row says of it
     /// after how it stands. None where nothing reads it: what it spent
-    /// where spend-watch says none of it or the screen is shared, when
-    /// no amount is served, and what it holds where no reading is of it.
+    /// where its row says none ([`cell_row::spent`]), and what it
+    /// holds where no reading is of it.
     fn figure(self, realm: &Realm, cell: &Cell) -> Option<((f64, u64), Vec<Value>)> {
         let inputs = realm.inputs;
         match self {
             Self::Spent => {
-                let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
-                let today = &watch["sessionsOver"][cell.session.id()]["today"];
-                // The watch says a day under a cent as no words, which
-                // is no amount to say or order by.
-                let said = today["said"].as_str().filter(|said| !said.is_empty())?;
-                let said = json!({"said": said, "keep": 3});
-                Some(((today["dollars"].as_f64()?, 0), vec![said]))
+                // The money every row ends with, held longer here, where
+                // the lens is ordered by it.
+                let (dollars, mut said) = cell_row::spent(realm, cell)?;
+                said["keep"] = json!(3);
+                Some(((dollars, 0), vec![said]))
             }
             Self::Held => {
                 let hold = realm.hold(cell)?;
@@ -106,12 +104,22 @@ impl By {
 }
 
 /// A cell's row in a lens: as every list says it, and where the lens
-/// orders by a figure, that after how it stands.
+/// orders by a figure, that after how it stands and ahead of what the
+/// cell spent today, which a row ends with. Where the figure is that
+/// money, it stands in the row's own place and is said once.
 fn listed(realm: &Realm, cell: &Cell, place: &str, by: Option<By>) -> Value {
     let mut row = cell_row::row(realm, cell, place, None);
     let figure = by.and_then(|by| by.figure(realm, cell));
     if let (Some((_, said)), Some(side)) = (figure, row["side"].as_array_mut()) {
+        let spent = cell_row::spent(realm, cell).and_then(|_| side.pop());
         side.extend(said);
+        // What the cell holds ends at the lowest keep a row says, and the
+        // shell gives way the earlier of two alike: the money says one
+        // under it, so it is still the first to go.
+        if let Some(mut spent) = spent.filter(|_| matches!(by, Some(By::Held))) {
+            spent["keep"] = json!(0);
+            side.push(spent);
+        }
     }
     row
 }
@@ -416,292 +424,5 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::time::Instant;
-
-    use serde_json::{Value, json};
-
-    use crate::contract;
-    use crate::holds::Wanted;
-    use crate::measured::Told;
-    use crate::standing::Standing;
-
-    #[test]
-    fn each_lens_is_made_as_the_contract_writes_it() {
-        contract::holds("lens/standing/moving", &[]);
-        contract::holds("lens/network/repo.kelp", &[]);
-        contract::holds("lens/machine/heron", &[]);
-    }
-
-    #[test]
-    fn the_ended_lead_with_those_to_reopen_as_the_contract_writes_them() {
-        contract::holds("lens/standing/ended", &[]);
-    }
-
-    /// The contract's one session to reopen is in a folder every machine
-    /// has, `/tmp`, since whether it's there is asked of the disk. This
-    /// one's folder is nowhere, and the node still holds its session,
-    /// ended.
-    #[test]
-    fn one_to_reopen_whose_folder_is_gone_warns_and_is_listed_once() {
-        let mut inputs = contract::inputs();
-        let lost = json!({"id": "s-oldc01", "cwd": "/nonexistent/charts",
-            "title": "Old Charts", "address": "OLDC01"});
-        let waiting = inputs
-            .restore
-            .as_mut()
-            .map(|restore| &mut restore["sessions"]);
-        waiting
-            .and_then(Value::as_array_mut)
-            .expect("the realm's sessions to reopen")
-            .push(lost);
-        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
-        let said =
-            |key: &str, field: &str| made.get(key).map(|record| record["row"][field].clone());
-        assert_eq!(
-            said("row:lens/standing/ended:reopen:s-oldc01", "hue"),
-            Some(json!("alert")),
-            "one whose folder is gone wears the alert"
-        );
-        assert_eq!(
-            said("row:lens/standing/ended:reopen:s-moor01", "hue"),
-            Some(json!("muted")),
-            "and one whose folder is there doesn't"
-        );
-        assert!(
-            !made.contains_key("row:lens/standing/ended:cell:OLDC01"),
-            "a session to reopen that the node holds ended is listed once, to reopen"
-        );
-        assert_eq!(
-            made["head:lens/standing/ended"]["head"]["said"], "2 to reopen",
-            "and counted once"
-        );
-        assert_eq!(
-            said("row:lens/standing/ended:act:reopen-all", "side"),
-            Some(json!([{"said": "1 of 2", "keep": 2},
-                {"said": "1 folder gone", "keep": 3, "hue": "alert"}])),
-            "Reopen Them All says how many it can reopen and why not the rest"
-        );
-        let forget = |id: &str| {
-            let acts = said(&format!("row:lens/standing/ended:reopen:{id}"), "acts");
-            acts.map(|acts| acts[0].clone())
-        };
-        assert_eq!(
-            forget("s-oldc01"),
-            Some(
-                json!({"key": "verb:agents:to-reopen:forget", "costly": false,
-                "ask": {"ask": "forget", "session": "s-oldc01"}})
-            ),
-            "forgetting one that can't be reopened costs nothing, so it asks nothing first"
-        );
-        assert_eq!(
-            forget("s-moor01"),
-            Some(json!({"key": "verb:agents:to-reopen:forget",
-                "ask": {"ask": "forget", "session": "s-moor01"}})),
-            "while forgetting one that can be still asks, as its word says it does"
-        );
-    }
-
-    #[test]
-    fn a_cell_in_line_says_its_place_where_another_says_it_is_moving() {
-        let made = contract::made("lens/standing/moving", &[]);
-        let said = |address: &str| {
-            let row = &made[&format!("row:lens/standing/moving:cell:{address}")]["row"];
-            (row["side"][0].clone(), row["held"]["standing"].clone())
-        };
-        assert_eq!(
-            said("LAMP02"),
-            (json!({"said": "2nd in line", "keep": 2}), json!("moving")),
-            "one waiting its turn in the machine's queue says where it stands in it"
-        );
-        assert_eq!(
-            said("TIDE01"),
-            (json!({"said": "moving", "keep": 2}), json!("moving")),
-            "and one at work says it is moving"
-        );
-    }
-
-    #[test]
-    fn a_cell_in_line_that_needs_him_or_says_no_place_keeps_its_standings_word() {
-        let first = |inputs: &crate::inputs::Inputs, place: &str| {
-            let made = contract::made_of(inputs, place, &[]);
-            made[&format!("row:{place}:cell:LAMP02")]["row"]["side"][0]["said"].clone()
-        };
-        let asks = contract::inputs_but(|realm| {
-            realm["session"]["s-lamp02"]["presence"]["wants"] = json!({"kind": "question",
-                "prompt": "which lamp?", "since": "2026-12-14T11:59:00.000Z"});
-        });
-        assert_eq!(
-            first(&asks, &crate::cells_place::lens(Standing::Needs)),
-            "needs you",
-            "one that needs him says so, though its job waits in line"
-        );
-        let unplaced = contract::inputs_but(|realm| {
-            for job in realm["job"].as_object_mut().into_iter().flatten() {
-                if job.1["owner"]["session"] == "s-lamp02" {
-                    job.1.as_object_mut().map(|job| job.remove("place"));
-                }
-            }
-        });
-        assert_eq!(
-            first(&unplaced, &crate::cells_place::lens(Standing::Moving)),
-            "moving",
-            "a waiting job that says no place gives no place in line to say"
-        );
-        // A waiting job that says 0 beside one that says a place.
-        let beside = contract::inputs_but(|realm| {
-            realm["job"]["j-beacon"]["place"] = json!(5);
-            realm["job"]["a-first"] = json!({"state": "waiting", "place": 0,
-                "owner": {"session": "s-lamp02"}});
-        });
-        assert_eq!(
-            first(&beside, &crate::cells_place::lens(Standing::Moving)),
-            "5th in line",
-            "a place of 0 is none, and the nearest place another says is said"
-        );
-        let queue = |inputs: &crate::inputs::Inputs| {
-            let page = contract::made_of(inputs, "cell/LAMP02", &[]);
-            page["row:cell/LAMP02:queue"]["row"]["side"][0]["said"].clone()
-        };
-        assert_eq!(
-            (queue(&contract::inputs()), queue(&unplaced)),
-            (json!("2nd in line"), json!("none")),
-            "its page says the place its job says, and none where it says none"
-        );
-    }
-
-    #[test]
-    fn a_cell_past_four_fifths_of_its_context_says_how_full_first() {
-        let nearly = json!({"context": {"used": 900_000, "limit": 1_000_000}});
-        let inputs = contract::inputs_but(|realm| {
-            for session in ["s-lamp01", "s-oldc01", "s-dory01"] {
-                realm["session"][session]["presence"]["usage"] = nearly.clone();
-            }
-        });
-        let side = |stands: Standing, address: &str| {
-            let place = crate::cells_place::lens(stands);
-            let made = contract::made_of(&inputs, &place, &[]);
-            made[&format!("row:{place}:cell:{address}")]["row"]["side"].clone()
-        };
-        let quiet = side(Standing::Quiet, "KELP01");
-        assert_eq!(
-            (&quiet[0], &quiet[1]["said"]),
-            (
-                &json!({"said": "84% full", "keep": 4, "hue": "warning"}),
-                &json!("answered")
-            ),
-            "how full leads, at the highest keep, ahead of an answer unread"
-        );
-        let needs = side(Standing::Needs, "LAMP01");
-        assert_eq!(
-            (&needs[0]["said"], &needs[1]["said"]),
-            (&json!("90% full"), &json!("needs you")),
-            "of one that needs him too, whose row wears its standing's ink"
-        );
-        assert_eq!(
-            (
-                &side(Standing::Ended, "OLDC01")[0]["said"],
-                &side(Standing::Unreachable, "DORY01")[0]["said"]
-            ),
-            (&json!("ended"), &json!("out of reach")),
-            "one ended or out of reach says none"
-        );
-        assert_eq!(
-            side(Standing::Quiet, "SKIF01")[0]["said"],
-            "quiet",
-            "nor does one with room left"
-        );
-    }
-
-    #[test]
-    fn an_ended_cell_says_when_it_closed_and_where_it_ran() {
-        let inputs = contract::inputs_but(|realm| {
-            let ended = &mut realm["session"]["s-oldc01"];
-            ended["at"] = json!("2026-12-14T11:00:00.000Z");
-            ended["presence"]["repo"] = json!("joel/charts");
-        });
-        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
-        let row = &made["row:lens/standing/ended:cell:OLDC01"]["row"];
-        assert_eq!(
-            (&row["side"], &row["note"]),
-            (
-                &json!([{"said": "ended", "keep": 2},
-                    {"as": "moment", "at": 1_797_246_000_000_i64}]),
-                &json!([{"said": "harbour \u{b7} joel/charts"}])
-            ),
-            "when its record says it closed, as a moment, and its machine and repository"
-        );
-    }
-
-    #[test]
-    fn an_ended_cell_that_went_by_a_live_ones_address_answered_nothing() {
-        let inputs = contract::inputs_but(|realm| {
-            let mut twin = realm["session"]["s-oldc01"].clone();
-            twin["presence"]["addresses"] = json!(["KELP01"]);
-            twin["presence"]["session"] = json!("s-oldk01");
-            realm["session"]["s-oldk01"] = twin;
-        });
-        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
-        let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
-        assert_eq!(
-            row["side"][0]["said"], "ended",
-            "the unread answer is the live cell's, and the ended one's row says none: {row}"
-        );
-        let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
-        assert_eq!(
-            live["side"][1]["said"], "answered",
-            "while the live one still says it answered, after how full it is"
-        );
-        // The same of a talk still on its way to the live one.
-        let inputs = contract::inputs_but(|realm| {
-            let mut twin = realm["session"]["s-oldc01"].clone();
-            twin["presence"]["addresses"] = json!(["KELP01"]);
-            twin["presence"]["session"] = json!("s-oldk01");
-            realm["session"]["s-oldk01"] = twin;
-            let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
-            lines.as_array_mut().expect("the talk's lines").truncate(1);
-        });
-        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
-        let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
-        let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
-        assert_eq!(
-            (&row["side"][0]["said"], &live["side"][1]["said"]),
-            (&json!("ended"), &json!("delivered")),
-            "how far his talk has come is the live cell's to say, never the ended one's"
-        );
-    }
-
-    #[test]
-    fn the_costliest_come_first_as_the_contract_writes_them() {
-        contract::holds("lens/costliest", &[]);
-    }
-
-    #[test]
-    fn the_heaviest_come_first_as_the_contract_writes_them() {
-        contract::holds("lens/heaviest", &[]);
-    }
-
-    /// The holds are read only while a maker says a place shows one,
-    /// so a place that shows them and stops saying so would show them
-    /// as they last stood, with nothing to say they had gone stale.
-    #[test]
-    fn the_holds_are_asked_for_by_the_heaviest_and_a_cells_page_alone() {
-        let mut inputs = contract::inputs();
-        let mut asks = |place: &str| {
-            let wanted = Arc::new(Wanted::default());
-            inputs
-                .measured
-                .hear(Told::Reads(Arc::clone(&wanted)), Instant::now());
-            let made = contract::made_of(&inputs, place, &[]);
-            assert!(!made.is_empty(), "{place} is made");
-            wanted.wanted_at(Instant::now())
-        };
-        for place in ["lens/costliest", "lens/standing/moving", "cells"] {
-            assert!(!asks(place), "{place} shows no hold, and asked for them");
-        }
-        for place in ["lens/heaviest", "lens/heaviest/rest", "cell/TIDE01"] {
-            assert!(asks(place), "{place} shows a hold, and didn't ask for them");
-        }
-    }
-}
+#[path = "lens_tests.rs"]
+mod tests;
