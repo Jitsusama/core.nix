@@ -4,8 +4,10 @@
 // her while somebody waits on his answer to one (Joel, 2026-12-14, of the
 // letters, the puppy and the corner's things: "i actually like that quite
 // a bit more than what i have now"). The margin says how many and whether
-// one is waited on (MarginSays.qml), held back while he types, so this
-// adds no rest of its own. MarginCatLetters.js works out where each lies
+// one is waited on (MarginSays.qml), each as soon as it's true, whether
+// he's typing or not, and this adds no wait of its own (Joel, 2026-12-14:
+// "I really don't want my typing stopping anything"). MarginCatLetters.js
+// works out where each lies
 // and how it comes and goes; this draws it: in the cat's own pixels, the
 // letters in a made thing's shades and the puppy in an animal's, each up
 // from behind the windows' edge and back down behind it, a frame each

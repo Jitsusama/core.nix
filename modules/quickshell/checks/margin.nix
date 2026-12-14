@@ -354,7 +354,7 @@
     '';
 
   # What stands in the margin's corner as a made thing, what lies as a letter
-  # and what the launcher alone says, nothing coming while Joel types; the
+  # and what the launcher alone says, each at once whatever his keys do; the
   # things on one ground line in whole screen pixels, from the corner by how
   # much each asks; and For You counting what waits on Joel, as
   # modules/quickshell/tests/marks.qml holds them.
