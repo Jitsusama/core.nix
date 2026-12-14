@@ -23,10 +23,19 @@ const NOTICES = 160;
 const BOWS = 650;
 // How many of the cat's cells it stops short of the cat.
 const NEAR = 2;
-// Its strides, in turn, as the cat's are, each pair of legs apart two and
-// gathered two; and how it stands, as the cat's walking B is its standing.
-const TROTS = ["puppyWalkingA", "puppyWalkingC", "puppyWalkingB", "puppyWalkingD"];
-const STANDS = "puppyWalkingB";
+// Its trot, eight drawings in turn at the cat's size (Joel, 2026-12-14, of
+// the four it walked in: "the puppy while walking looks like shit"): each
+// fore leg goes with the hind leg across from it, its trunk dips as a pair
+// lands, its head nods, its ear flops and its tail wags, so nothing of it
+// is carried stiff. The theme's check reads this one line for the drawings
+// it holds to that (modules/theme/checks.nix's puppyTrot), so it stays as
+// it's written. Stopped, it stands on all four paws (STANDS), which takes
+// the place of the stride its trot would show next (STOOD).
+const TROTS = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"].map(on => "puppyTrotting" + on);
+const STANDS = "puppyStanding";
+const STOOD = "puppyTrottingB";
+// Its bow to her, its own drawing: the ledge's puppy bows in another.
+const BOWING = "puppyPlayBowing";
 
 // Its trot over `cells` of the cat's: at the pace the cat walks a way that
 // long (MarginCat.js), so a short way is an amble and a long one never
@@ -75,7 +84,7 @@ function visit(at) {
         near,
         tracks: {
             waits: { from: gone, to: near, facing: -dir }, notices: still(STANDS),
-            eyes: still("puppyBowing"), crouches: sits, hops: sits, lands: sits, looks: sits,
+            eyes: still(BOWING), crouches: sits, hops: sits, lands: sits, looks: sits,
             watches: { from: near, to: gone, facing: dir }
         }
     };
@@ -118,7 +127,7 @@ function frame(playing, t) {
     const strides = cells => Math.floor(Math.max(cells, 0) / playing.puppy.stride + 1e-6);
     const seen = Math.abs(x - near) / c - (coming ? 1 : 0);
     const n = TROTS.length;
-    const arrives = (TROTS.indexOf(STANDS) + n - 1) % n;
+    const arrives = (TROTS.indexOf(STOOD) + n - 1) % n;
     const taken = coming ? ((arrives - strides(seen)) % n + n) % n : strides(seen);
     return {
         x,

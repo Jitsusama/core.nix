@@ -148,7 +148,7 @@ helpers:
   it, with a floor no line holds back for good; what a seat is
   owed while a reading of the presences comes up short; and the
   most it keeps of each.
-- `seated.rs`: which session a hold is for, through the worker socket
+- `held_for.rs`: which session a hold is for, through the worker socket
   as a room's node serves it: a command a held program named for its
   hold seats no session, also past a look the holder's list leaves
   that hold out of, past the node started again, where the naming was

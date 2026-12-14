@@ -15,8 +15,8 @@ use super::carries_itself::{
     PlayedSession, asks as session_asks, carry_to, listed, skiff_given_a_session_alone,
     told_its_session,
 };
-use super::room_eases::{its_session_to_tern, shares_its_quest};
 use super::run_whole::QUEST;
+use super::worker_machine_eases::{its_session_to_tern, shares_its_quest};
 use super::*;
 
 /// What a room beside answers an arrival weighed that it would let.
@@ -768,7 +768,7 @@ async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_besid
 // room two reads ahead of this one keep the seat for these faults;
 // a node that is held to no such read comes to it first, as here.
 #[tokio::test]
-async fn a_look_keeps_a_session_from_a_machine_it_cant_tell_is_a_room_beside() {
+async fn a_look_keeps_a_session_from_a_machine_it_cant_tell_is_a_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_unread(dir.path(), &store, "unkept").await;

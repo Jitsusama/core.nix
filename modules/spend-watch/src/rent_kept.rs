@@ -157,12 +157,29 @@ pub struct Said {
 /// why and, where the samples weren't taken in either, that as well:
 /// no rent at all read as an account that rents nothing.
 pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64) -> Option<Rent> {
-    let renting = renting?;
-    let failed = take(history, renting, now, MOST)
-        .inspect_err(|error| eprintln!("{FAILED}{error}"))
-        .err();
+    let mut journal = |said: String| eprintln!("{said}");
+    Some(passed(history, renting?, zone, now, &mut journal))
+}
+
+/// [`pass`] where the config rents, each line it tells the journal
+/// told to `say` in the order a reader of the journal meets them: what
+/// became of the samples file's place first, then that the pass
+/// failed.
+fn passed(
+    history: &History,
+    renting: &Renting,
+    zone: &Zone,
+    now: f64,
+    say: &mut dyn FnMut(String),
+) -> Rent {
+    let failed = took(history, renting, now, MOST, say).err();
+    if let Some(error) = &failed {
+        say(format!("{FAILED}{error}"));
+    }
     if let Err(error) = met_ahead(history, now) {
-        eprintln!("keeping when the last sample was met ahead of the clock: {error}");
+        say(format!(
+            "keeping when the last sample was met ahead of the clock: {error}"
+        ));
     }
     let untaken = failed.map(|error| {
         format!(
@@ -173,18 +190,16 @@ pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64)
     let mut rent = match rent(history, renting, zone, now) {
         Ok(rent) => rent,
         Err(error) => {
-            eprintln!("summing the machines' rent: {error}");
+            say(format!("summing the machines' rent: {error}"));
             let unsummed = format!(
                 "The machines' rent couldn't be summed this pass, so none is said: {}.",
                 ending(&error)
             );
-            return Some(none_read(
-                std::iter::once(unsummed).chain(untaken).collect(),
-            ));
+            return none_read(std::iter::once(unsummed).chain(untaken).collect());
         }
     };
     rent.notes.extend(untaken);
-    Some(rent)
+    rent
 }
 
 /// The last of why, as a note says it. Cut at its front it opens with
@@ -319,7 +334,9 @@ fn tables(history: &History) -> Result<(), String> {
 /// A file read before that the history no longer knows is read again
 /// from its start, and `say` is told so once the forgetting is kept,
 /// as it is of one emptied or gone, with what of the last sample
-/// stands to pass over what was counted (`place.rs`).
+/// stands to pass over what was counted (`place.rs`). One begun with
+/// no place kept, under no last sample that reads, is said by the
+/// pass that takes a line of it.
 /// Only a plain file is read: the path is opened without waiting and
 /// what was opened is asked what it is, so a pipe there, which would
 /// wait for its writer and with it the whole watch, is never waited on;
@@ -369,7 +386,8 @@ fn took(
     let mut last: Option<Sample> = history
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
-    let read = place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
+    let (read, unplaced) =
+        place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
     if kept(ANEW).is_some_and(|until| length < until) {
         history.set_meta(ANEW, &length.to_string())?;
     }
@@ -385,6 +403,9 @@ fn took(
         None if full && !gained.is_empty() => gained.len(),
         None => return Ok(0),
     };
+    if unplaced {
+        place::begins(history, (&renting.samples, now), say);
+    }
     // A reading from the file's start goes on, over as many passes as it
     // takes, until the length the file had as it began is passed.
     let until = if read == 0 {
@@ -451,17 +472,6 @@ fn took(
 /// opens. A line of the file's place forgotten opens otherwise
 /// ([`place::OPENS`]), neither holding the other.
 const FAILED: &str = "taking in the machines' samples: ";
-
-/// Takes in what the samples file has gained ([`took`]), telling the
-/// journal each line a pass says of the file, whole as `place.rs`
-/// words it.
-///
-/// # Errors
-///
-/// As [`took`].
-pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result<usize, String> {
-    took(history, renting, now, most, &mut |said| eprintln!("{said}"))
-}
 
 /// Adds the span between two samples to the hours it lies in, by the
 /// seconds of it in each.
@@ -663,6 +673,12 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
                            of now: the next sample read takes its place, and a file read from \
                            its start is counted again.";
 
+/// What they say where no last sample is kept and the hours can't be
+/// asked: not that no sample was read, which is a history that
+/// counted nothing.
+const HOURS_UNREAD: &str = "No last sample is kept, and whether hours counted are couldn't be \
+                            read, so nothing is said of now.";
+
 /// What the figures leave out or rest on, a sentence each, of the last
 /// sample counted, or where none speaks of now, why ([`unlisted`]).
 fn notes(
@@ -692,9 +708,16 @@ fn notes(
     let Some((seen, last)) = last else {
         let kept = history.meta(LAST).is_some();
         let met = ahead.and_then(|at| met_of(history.meta(MET).as_deref(), at));
-        notes.push(match place::hours_kept(history) {
-            Ok(true) if !kept => HOURS_ALONE.to_owned(),
-            _ => unlisted(kept, ahead, met),
+        // The hours are asked only where no last sample is kept.
+        let hours = if kept {
+            Ok(false)
+        } else {
+            place::hours_kept(history)
+        };
+        notes.push(match hours {
+            Ok(false) => unlisted(kept, ahead, met),
+            Ok(true) => HOURS_ALONE.to_owned(),
+            Err(_) => HOURS_UNREAD.to_owned(),
         });
         return notes;
     };
@@ -751,3 +774,7 @@ mod odd_tests;
 #[cfg(test)]
 #[path = "rent_kept_edge_tests.rs"]
 mod edge_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_said_tests.rs"]
+mod said_tests;

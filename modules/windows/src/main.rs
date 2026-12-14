@@ -571,6 +571,7 @@ fn follow_light(shared: &Shared, socket: &Path) {
             .looked
             .wait_while(lock(&shared.daemon), |daemon| !daemon.light.looking);
         drop(looked);
+        let look = lock(&shared.daemon).light.looks;
         match UnixStream::connect(socket) {
             Ok(stream) => {
                 warned = false;
@@ -588,11 +589,10 @@ fn follow_light(shared: &Shared, socket: &Path) {
             }
         }
         // A look the machine daemon didn't answer, or stopped answering,
-        // says the light isn't read, and asks again in a moment.
+        // says the light isn't read, and asks again in a moment. One begun
+        // since this connection's own look ended is asked about at once.
         let mut daemon = lock(&shared.daemon);
-        daemon.light.stream = None;
-        if daemon.light.looking {
-            daemon.light.lapsed(true);
+        if daemon.light.ended(look) {
             refresh(&shared.served, &mut daemon);
             drop(daemon);
             std::thread::sleep(MACHINE_AGAIN);

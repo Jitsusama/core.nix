@@ -68,10 +68,7 @@
     "launcher/Fading.js"
     "launcher/Rank.js"
   ];
-  "PixelMark.qml" = [
-    "MarkSize.js"
-    "Pixels.js"
-  ];
+  "PixelMark.qml" = [ "Pixels.js" ];
   "Polkit.js" = [ "QuestId.js" ];
   "PolkitCard.qml" = [ "Polkit.js" ];
   "Prompt.qml" = [

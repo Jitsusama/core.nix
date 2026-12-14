@@ -64,6 +64,10 @@ pub struct Held {
     /// Whether a watch's keys name a screen's row, so the light is
     /// watched and said.
     pub looking: bool,
+    /// How many looks have begun, so the thread hearing the machine
+    /// daemon for one tells its own connection's end from the next
+    /// look's.
+    pub looks: u64,
     pub reading: Reading,
     /// The connection to the machine daemon while it's watched, hung up
     /// on once nothing looks.
@@ -75,6 +79,7 @@ impl Default for Held {
         Held {
             records: BTreeMap::new(),
             looking: false,
+            looks: 0,
             reading: Reading::Waiting,
             stream: None,
         }
@@ -96,16 +101,27 @@ impl Held {
 
     /// A screen came to be looked at, or none is any more: the light is
     /// said not yet read as a look begins, and the machine daemon hung up
-    /// on as the last ends. Whether that changed anything.
+    /// on as the last ends. With nothing looking, what's held is served
+    /// as read again, as it is before the first look: a look ended
+    /// before its light was read left the Room Light saying so, with no
+    /// act, to whatever read the rows without looking, the launcher's
+    /// walk of every row among them (goes-places, 2026-12-14). Whether
+    /// that changed anything.
     pub fn look(&mut self, looking: bool) -> bool {
         if self.looking == looking {
             return false;
         }
         self.looking = looking;
         if looking {
+            self.looks += 1;
             self.reading = Reading::Waiting;
-        } else if let Some(stream) = self.stream.take() {
-            let _ = stream.shutdown(Shutdown::Both);
+        } else {
+            if let Some(stream) = self.stream.take() {
+                let _ = stream.shutdown(Shutdown::Both);
+            }
+            if !self.records.is_empty() {
+                self.reading = Reading::Read;
+            }
         }
         true
     }
@@ -117,6 +133,21 @@ impl Held {
         if ended || self.reading == Reading::Waiting {
             self.reading = Reading::Unread;
         }
+    }
+
+    /// The connection made for the look numbered `look` ended, the
+    /// machine daemon not answering or hanging up: the light is said not
+    /// read while that look still stands. Whether it was. A look ending
+    /// hangs up itself, and the thread hearing it comes back after the
+    /// next has begun: that end says nothing of the look that stands,
+    /// which was said unread at once and left unasked for a moment.
+    pub fn ended(&mut self, look: u64) -> bool {
+        self.stream = None;
+        let stands = self.looking && self.looks == look;
+        if stands {
+            self.lapsed(true);
+        }
+        stands
     }
 
     /// How long a connection may hear nothing before the drawer is said
