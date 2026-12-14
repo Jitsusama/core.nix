@@ -636,13 +636,14 @@ Provider {
             focused: true,
             operands: () => provider.operands(window, one.title),
             verbs: () => {
-                const all = provider.verbs(window, one.title, one.program, below)
+                const all = provider.bare(window, one.title, one.program, below)
                     .filter(row => row.key !== "verb:switch" && row.key !== "verb:bring");
                 const floated = all.findIndex(row => row.key === "verb:float");
                 all.splice(floated + 1, 0, provider.act("verb:full-width", "", {
                     run: () => Niri.act({ MaximizeColumn: {} })
                 }));
-                return all;
+                // Its cell after what leads here, never in its place.
+                return provider.celled(window, all);
             }
         });
     }
@@ -670,8 +671,25 @@ Provider {
         return provider.verbs(window, title, program, below);
     }
 
-    // What can be done to a window, the likeliest first.
+    // What can be done to a window, the likeliest first, and for an
+    // agent's window its cell second among them.
     function verbs(window, title, program, below) {
+        return provider.celled(window, provider.bare(window, title, program, below));
+    }
+
+    // A window's `acts` with Its Cell second among them where the window
+    // is an agent's, which is one cell's, as the agents daemon pairs them.
+    // Placed among the acts as they are listed, so a place that lists
+    // fewer of them, as This Window does, still holds it second.
+    function celled(window, acts) {
+        const agent = agentsFold.agents[`window:${window.id}`];
+        return provider.withItsCell(acts, agent?.address, agent?.title ?? "");
+    }
+    // The agents' windows, named so a test can say which are.
+    readonly property alias agentWindows: agentsFold
+
+    // What can be done to a window itself, the likeliest first.
+    function bare(window, title, program, below) {
         const id = window.id;
         const here = Niri.workspace();
         const all = [
@@ -728,9 +746,7 @@ Provider {
             act("verb:title", "", Object.assign({ now: true }, titling(window, title))),
             act("verb:close", "", closing(window))
         );
-        // An agent's window is one cell's, as the agents daemon pairs them.
-        const agent = agentsFold.agents[`window:${id}`];
-        return provider.withItsCell(all, agent?.address, agent?.title ?? "");
+        return all;
     }
 
     // What d and y take of a window: its Close and its Copy the Title, as plain

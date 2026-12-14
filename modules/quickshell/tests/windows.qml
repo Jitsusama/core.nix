@@ -17,6 +17,7 @@ import Quickshell
 import QtQuick
 import "launcher" as Launcher
 import "Expect.js" as Expect
+import "launcher/Doors.js" as Doors
 
 ShellRoot {
     id: root
@@ -30,6 +31,8 @@ ShellRoot {
         // The theme's marks, as the launcher gives them to what it shows, so
         // a program marked by what it is wears its own mark here.
         readonly property var marks: Theme.glyph
+        // The launcher's other sources, the doors into Agents among them.
+        property var sources: []
         // Whether the rows are kept from being made, as a shut launcher's are.
         property bool hiding: false
         function wants(provider) {
@@ -159,6 +162,37 @@ ShellRoot {
         capture.windowsDaemon.said(JSON.stringify(withDesktop));
     }
 
+    // An agent's window is one cell's, so its acts hold Its Cell second,
+    // after what Return does, placed as launcher/Doors.js places it: after
+    // going to it among a window's own acts, and after Move in This
+    // Window, which lists no going to the window he's in. Asked of a
+    // window no row here lists, so nothing listed folds or is made again.
+    function celled() {
+        const lab = { id: 99, app_id: "tester", title: "Lab", workspace_id: 1,
+            is_floating: false };
+        const keys = acts => acts.map(one => one.key);
+        const own = () => keys(windows.actsOf(lab, null));
+        const here = () => keys(windows.thisWindow({ window: lab, title: "Lab",
+            program: "tester", entry: null }).verbs());
+        const second = acts => acts.slice(0, 1).concat(["cell:TIDE01"], acts.slice(1));
+        const [plain, plainHere] = [own(), here()];
+        Expect.same("a window's acts lead with going to it, and This Window's with Move",
+            [plain[0], plainHere[0], plain.concat(plainHere).includes("cell:TIDE01")],
+            ["verb:switch", "verb:move", false]);
+        theLauncher.sources = [{
+            settings: { name: "doors" },
+            withCell: (acts, address, _name, verb) => Doors.withAct(acts,
+                address ? { key: `cell:${address}` } : null, verb)
+        }];
+        windows.agentWindows.agents = { "window:99": { address: "TIDE01", title: "Tides" } };
+        Expect.same("an agent's window holds Its Cell second, after going to it", own(),
+            second(plain));
+        Expect.same("and second in This Window too, after Move, which leads there", here(),
+            second(plainHere));
+        windows.agentWindows.agents = {};
+        theLauncher.sources = [];
+    }
+
     function cases() {
         root.waiting = "the cases";
         try {
@@ -179,6 +213,7 @@ ShellRoot {
                 "tester \u00b7 workspace 2");
             Expect.same("Capture lists every window but the one Joel's in", names(capture.windows),
                 "Draft, Notes");
+            root.celled();
 
             // Move to Workspace offers the others on the window's screen as
             // the daemon says them, niri's empty last one as new, and
