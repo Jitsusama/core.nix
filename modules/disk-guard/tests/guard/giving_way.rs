@@ -7,7 +7,7 @@ use crate::host::empty_scan;
 use crate::pace::FakeClock;
 use disk_guard::band::{Band, Space, Thresholds};
 use disk_guard::config::Pacing;
-use disk_guard::giving_way::{Elsewhere, GivingWay, Way, beside};
+use disk_guard::giving_way::{Elsewhere, GivingWay, Way, Writer, beside};
 use disk_guard::host::Reclaim;
 use disk_guard::pace::Pacer;
 use disk_guard::pass::Reclaimer;
@@ -20,7 +20,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// Bands a filesystem enters at 300, 160 and 50 bytes free.
-const BANDS: Thresholds = Thresholds {
+pub(crate) const BANDS: Thresholds = Thresholds {
     filling: 300,
     nearly_full: 160,
     critically_full: 50,
@@ -29,7 +29,7 @@ const BANDS: Thresholds = Thresholds {
 };
 
 /// A filesystem's space that reads `band` by [`BANDS`].
-fn space(band: Band) -> Space {
+pub(crate) fn space(band: Band) -> Space {
     let free = match band {
         Band::Healthy => 500,
         Band::Filling => 200,
@@ -52,12 +52,17 @@ fn other(began: Band, frozen: bool) -> Elsewhere {
         path: PathBuf::from(OTHER),
         thresholds: BANDS,
         band: began,
-        frozen: frozen.then(|| WRITER.to_owned()),
+        frozen: frozen.then(writer),
     }
 }
 
-/// The writer frozen for a filesystem, as a pass names it.
-const WRITER: &str = "writer (app.scope)";
+/// The writer frozen for the other disk, by its name and its unit.
+fn writer() -> Writer {
+    Writer {
+        name: "writer".to_owned(),
+        unit: "app.scope".to_owned(),
+    }
+}
 
 fn short() -> Way {
     Way::Short(PathBuf::from(OTHER))
@@ -66,7 +71,7 @@ fn short() -> Way {
 fn thaw() -> Way {
     Way::Thaw {
         path: PathBuf::from(OTHER),
-        writer: WRITER.to_owned(),
+        writer: writer(),
     }
 }
 
@@ -189,8 +194,9 @@ fn a_pass_keeps_on_where_no_thaw_waits_on_it() {
 
 // A writer is kept frozen with the filesystem it filled, by where
 // that's mounted, which is how a pass elsewhere knows whose thaw waits.
-// It names itself, so its name is quoted: one that holds a line break
-// stays on the line of the pass that gives way to its thaw.
+// It names itself, and its name is kept as it chose it, since a line
+// and a notice each quote it their own way: on the line of a pass that
+// gives way to its thaw, one that holds a line break stays on the line.
 #[test]
 fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
     let frozen = Frozen {
@@ -200,6 +206,10 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
         name: "writer\n<3>disk-guard:".to_owned(),
         path: PathBuf::from("/builds"),
         at: 0.0,
+    };
+    let named = Writer {
+        name: frozen.name.clone(),
+        unit: frozen.unit.clone(),
     };
     let watched = ["/", "/builds"].map(|path| (PathBuf::from(path), BANDS, Band::NearlyFull));
     let said: Vec<_> = beside(watched, &[frozen])
@@ -213,11 +223,21 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
             (
                 PathBuf::from("/builds"),
                 Band::NearlyFull,
-                Some(r#""writer\n<3>disk-guard:" (app.scope)"#.to_owned())
+                Some(named.clone())
             )
         ],
-        "a writer frozen for one disk was read as frozen for another, or for none, or its \
-         name was said as it named itself"
+        "a writer frozen for one disk was read as frozen for another, or for none, or not \
+         by the name it chose"
+    );
+    let thaw = Way::Thaw {
+        path: PathBuf::from("/builds"),
+        writer: named,
+    };
+    assert_eq!(
+        thaw.said(),
+        "this pass gives way to the thaw of \"writer\\n<3>disk-guard:\" (app.scope), frozen \
+         for /builds, which has room again",
+        "a writer's name was said on a pass's line as it named itself"
     );
 }
 
@@ -230,8 +250,8 @@ fn a_pass_says_what_it_gives_way_to() {
     );
     assert_eq!(
         thaw().said(),
-        "this pass gives way to the thaw of writer (app.scope), frozen for /other, which has \
-         room again",
+        "this pass gives way to the thaw of \"writer\" (app.scope), frozen for /other, which \
+         has room again",
         "the line of a pass that gave way to a thaw"
     );
     let hold = mark();
@@ -349,7 +369,7 @@ fn every_other_disk_is_looked_at_and_the_first_that_asks_for_way_is_said() {
         found,
         Some(Way::Thaw {
             path: PathBuf::from("/thawing"),
-            writer: WRITER.to_owned()
+            writer: writer(),
         }),
         "a look stopped at a disk it couldn't read, or said a later disk first"
     );

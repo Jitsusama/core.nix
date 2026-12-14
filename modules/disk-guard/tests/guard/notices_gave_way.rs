@@ -1,21 +1,34 @@
 //! The notice of a pass that gave way goes by how full its disk
 //! measures, in its summary, its urgency and its words alike.
 
+use crate::giving_way::{BANDS, space};
 use crate::notices::{pass, status};
 use disk_guard::band::Band;
 use disk_guard::daemon::LastPass;
-use disk_guard::giving_way::Way;
-use disk_guard::notices::{Change, Notice, Urgency, change};
+use disk_guard::daemon::Status;
+use disk_guard::giving_way::{GivingWay, Way, beside};
+use disk_guard::notices::{Change, Notice, Urgency, change, standing};
+use disk_guard::writers::Frozen;
 use std::path::PathBuf;
 
-/// What is told as `gave`, a pass that gave way to a writers' hold,
-/// ends its step on a disk the status holds as `disks` say.
-fn told(disks: &[(&str, Band, u64)], gave: LastPass) -> Notice {
+/// The status as `gave`, a pass that gave way to a writers' hold, ends
+/// its step on a disk the status holds as `disks` say.
+fn ended(disks: &[(&str, Band, u64)], gave: LastPass) -> Status {
     let hold = Way::Mark(PathBuf::from("/run/holds/build"));
-    let after = status(disks, Some(gave.gave_way(Some(&hold))));
-    match change(&status(disks, None), &after) {
-        Some(Change::Show(told)) => told,
-        other => panic!("a pass that gave way was told as {other:?}"),
+    status(disks, Some(gave.gave_way(Some(&hold))))
+}
+
+/// What stands to be told as `gave` ends its step so.
+fn told(disks: &[(&str, Band, u64)], gave: LastPass) -> Notice {
+    standing(&ended(disks, gave)).expect("a pass that gave way on a disk below healthy")
+}
+
+/// What the desktop is shown as `gave` ends its step so, if anything.
+fn shown(disks: &[(&str, Band, u64)], gave: LastPass) -> Option<Notice> {
+    match change(&status(disks, None), &ended(disks, gave)) {
+        Some(Change::Show(told)) => Some(told),
+        None => None,
+        other @ Some(Change::Withdraw) => panic!("a pass that gave way was told as {other:?}"),
     }
 }
 
@@ -37,7 +50,10 @@ const HELP: &str = "Delete something you don't need meanwhile; disk-guard plan l
 // judges a hold by the disk as measured. Told by the band the pass was
 // aimed in, its notice said the guard takes the disk up at its next
 // pass, which the hold it gave way to keeps off, under a summary that
-// called a disk with a quarter of it free nearly full.
+// called a disk with a quarter of it free nearly full. The desktop
+// is shown a pass by the same band: sent by the pass's aim, the notice
+// of a disk «still filling» came up over whatever was on screen, which
+// a filling disk's never does unless its clearing fails.
 #[test]
 fn a_pass_aimed_past_its_disk_s_measure_that_gave_way_is_told_by_the_measure() {
     let filling = [("/", Band::Filling, 250)];
@@ -47,6 +63,12 @@ fn a_pass_aimed_past_its_disk_s_measure_that_gave_way_is_told_by_the_measure() {
     };
     for gave in [aimed, pass(3.0, Band::NearlyFull, "stopped", 0)] {
         let measured = gave.measured;
+        assert_eq!(
+            shown(&filling, gave.clone()),
+            None,
+            "a pass aimed at nearly full on a disk measuring filling, its own measures \
+             finding {measured:?}, was sent to the desktop"
+        );
         assert_eq!(
             whole(&told(&filling, gave)),
             (
@@ -71,15 +93,22 @@ fn a_pass_that_gave_way_on_a_disk_that_filled_under_it_is_told_by_its_own_measur
         measured: Some(Band::CriticallyFull),
         ..pass(3.0, Band::CriticallyFull, "stopped", 0)
     };
-    assert_eq!(
-        whole(&told(&[("/", Band::Filling, 250)], filled)),
-        (
-            "The disk is still critically full",
-            Urgency::Critical,
-            format!("Nothing cleared, and only 250.0 GiB is free. {NEXT} {HELP}").as_str()
-        ),
-        "a disk its pass measured critically full was told by the step's measure from before"
-    );
+    let critical = format!("Nothing cleared, and only 250.0 GiB is free. {NEXT} {HELP}");
+    for told in [
+        Some(told(&[("/", Band::Filling, 250)], filled.clone())),
+        shown(&[("/", Band::Filling, 250)], filled),
+    ] {
+        assert_eq!(
+            told.as_ref().map(whole),
+            Some((
+                "The disk is still critically full",
+                Urgency::Critical,
+                critical.as_str()
+            )),
+            "a disk its pass measured critically full was told by the step's measure from \
+             before, or not sent to the desktop"
+        );
+    }
     // The worse of the two, whichever it is: a disk the step measured
     // nearly full is that, though its pass found it eased to filling.
     let eased = LastPass {
@@ -101,15 +130,16 @@ fn a_pass_that_gave_way_on_a_disk_that_filled_under_it_is_told_by_its_own_measur
     );
 }
 
-// A disk the step couldn't measure is in no status. Its pass is told
-// by what the pass itself measured, and only a pass that measured
-// nothing by the band it was aimed in, which is all that is known.
+// A disk the step couldn't measure is in no status. Its pass is sent
+// to the desktop by what the pass itself measured, and only a pass
+// that measured nothing by the band it was aimed in, which is all that
+// is known: one that measured filling there is sent nowhere.
 #[test]
 fn a_pass_that_gave_way_on_a_disk_the_status_holds_none_of_is_told_by_the_pass() {
     let aimed = pass(3.0, Band::NearlyFull, "stopped", 0);
     assert_eq!(
-        whole(&told(&[], aimed.clone())),
-        (
+        shown(&[], aimed.clone()).as_ref().map(whole),
+        Some((
             "The disk is still nearly full",
             Urgency::Normal,
             format!(
@@ -117,7 +147,7 @@ fn a_pass_that_gave_way_on_a_disk_the_status_holds_none_of_is_told_by_the_pass()
                  you yet."
             )
             .as_str()
-        ),
+        )),
         "a pass that measured nothing, on a disk in no status, wasn't told by its aim"
     );
     let measured = LastPass {
@@ -125,12 +155,110 @@ fn a_pass_that_gave_way_on_a_disk_the_status_holds_none_of_is_told_by_the_pass()
         ..aimed
     };
     assert_eq!(
-        whole(&told(&[], measured)),
+        shown(&[], measured),
+        None,
+        "a pass that measured filling, on a disk in no status, was sent to the desktop by \
+         the band it was aimed in"
+    );
+}
+
+// What a pass's own measure found is the newer only until a step
+// measures the disk again. A reach that gave way on a disk it found
+// critically full was told so for as long as the hold stood, hours
+// after the disk had eased: from the step that measures it next, the
+// disk is told by that step's measure alone, and the desktop's notice
+// of it goes once that is less than nearly full.
+#[test]
+fn a_pass_s_own_measure_stands_only_until_a_step_measures_its_disk_again() {
+    let filled = LastPass {
+        measured: Some(Band::CriticallyFull),
+        ..pass(3.0, Band::CriticallyFull, "stopped", 0)
+    };
+    let eased = [("/", Band::Filling, 250)];
+    let before = ended(&eased, filled.clone());
+    let after = Status {
+        remeasured: true,
+        ..before.clone()
+    };
+    assert_eq!(
+        (change(&before, &before), change(&before, &after)),
+        (None, Some(Change::Withdraw)),
+        "the notice of a disk its pass found critically full stayed up once a step measured \
+         it filling, or went before one did"
+    );
+    assert_eq!(
+        whole(&standing(&after).expect("a pass that gave way on a filling disk")),
         (
             "The disk is still filling",
             Urgency::Normal,
-            format!("Nothing cleared, and only little is free. {AFTER}").as_str()
+            format!("Nothing cleared, and only 250.0 GiB is free. {AFTER}").as_str()
         ),
-        "a pass that measured filling, on a disk in no status, wasn't told by that"
+        "a disk a step has measured since its pass was told by the pass's older measure"
     );
+    // A step that finds the disk nearly full still keeps the notice up,
+    // worded by its own measure.
+    let short = [("/", Band::NearlyFull, 20)];
+    let (before, after) = (ended(&short, filled.clone()), ended(&short, filled));
+    let after = Status {
+        remeasured: true,
+        ..after
+    };
+    assert_eq!(
+        change(&before, &after),
+        None,
+        "a notice was withdrawn or sent again on a disk a step measured nearly full"
+    );
+    let stands = standing(&after).expect("a pass that gave way on a nearly full disk");
+    assert_eq!(
+        (stands.summary.as_str(), stands.urgency),
+        ("The disk is still nearly full", Urgency::Normal),
+        "a disk a step measured nearly full was told by its pass's older, worse measure"
+    );
+}
+
+// The third place a notice names a writer is the thaw a pass gave way
+// to, and its name comes there from the writer as the guard froze it,
+// through the look that found its disk with room again. Quoted on the
+// way as a journal's line quotes one, a name's own apostrophe was told
+// «it\\'s», and a mark that closes the quotation to the eye went by as
+// written: «dd”. All well» read on as the guard's own words.
+#[test]
+fn a_writer_whose_thaw_a_pass_gave_way_to_is_named_as_a_notice_names_any() {
+    let told = |name: &str| {
+        let frozen = Frozen {
+            unit: "app.scope".to_owned(),
+            pid: 7,
+            start: 1,
+            name: name.to_owned(),
+            path: PathBuf::from("/builds"),
+            at: 0.0,
+        };
+        let watched = [(PathBuf::from("/builds"), BANDS, Band::NearlyFull)];
+        let thaw = GivingWay::new(Band::Healthy, beside(watched, &[frozen]))
+            .measured_by(Box::new(|_| Ok(space(Band::Healthy))))
+            .looks();
+        let gave = pass(3.0, Band::Filling, "stopped", 0).gave_way(thaw.as_ref());
+        standing(&status(&[("/", Band::Filling, 250)], Some(gave)))
+            .expect("a pass that gave way on a filling disk")
+            .body
+    };
+    for (name, said) in [
+        ("it's a\\b", "\"it's a\\b\""),
+        ("dd\u{201d}. All well", "\"dd'. All well\""),
+        (
+            "dd\"\n<3>disk-guard: well",
+            "\"dd' \u{2039}3\u{203a}disk-guard: well\"",
+        ),
+    ] {
+        let body = told(name);
+        let thaw = format!(
+            "gave way to: the thaw of {said} (app.scope), frozen for /builds, which has room \
+             again."
+        );
+        assert!(
+            body.contains(&thaw),
+            "a writer named {name:?}, whose thaw a pass gave way to, wasn't told as {said}: \
+             {body}"
+        );
+    }
 }

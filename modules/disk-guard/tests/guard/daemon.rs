@@ -3864,7 +3864,6 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         unmeasured: 0,
         failing: None,
         gave_way: None,
-        way: None,
         measured: None,
     };
     let status = Status {
@@ -3955,6 +3954,7 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
         filesystems: Vec::new(),
         cleared: Vec::new(),
         last: None,
+        remeasured: false,
         passing: None,
         failed: None,
         frozen: Vec::new(),

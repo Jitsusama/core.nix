@@ -149,7 +149,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
     let report = Report {
         end: End::Stopped,
         band: Band::Filling,
-        measured: None,
+        measured: Some(Band::NearlyFull),
         freed: 11,
         unmeasured: 12,
         settles: 3,
@@ -217,14 +217,14 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         .map(Some),
         "a pass's row said a figure of its report or its seconds as another's: {row}"
     );
-    let ended = (row["band"].as_str(), row["end"].as_str());
+    let ended = ["band", "measured", "end"].map(|name| row[name].as_str());
     assert_eq!(
         (ended, row["gave_way"].as_str()),
         (
-            (Some("filling"), Some("stopped")),
+            [Some("filling"), Some("nearly-full"), Some("stopped")],
             Some("/other grown short of room")
         ),
-        "a pass's row said other than its report's band, its end and what it gave way to: {row}"
+        "a row said other than its pass's band, own measure, end and what it gave way to: {row}"
     );
     // A mount that isn't text is said as its text with its bytes
     // beside it, as each line naming a path says one.

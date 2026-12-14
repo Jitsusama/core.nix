@@ -257,6 +257,7 @@ impl Guard {
                     rest,
                     backing: crate::pool::backed_by(path),
                     reach: None,
+                    passed_since: false,
                 }
             });
             seen.insert(device, watched);
@@ -681,8 +682,14 @@ impl Guard {
         // Of a pass that ended for it: one that finishes only rested no
         // more, whatever stop cut it. A pass that found what it gives way
         // to is asked once more before anything else it does, and ends
-        // stopped there, so its end needs no reading here.
+        // stopped there, so its end needs no reading here: one that went
+        // on would be journalled, told and answered as having given way.
         let way = giving.ends_for();
+        debug_assert!(
+            way.is_none() || report.end == End::Stopped,
+            "a pass that ended {:?} holds what it gave way to: {way:?}",
+            report.end
+        );
         let gave_way = way.as_ref().map(Way::to);
         let ended = (&report.end, gave_way.as_ref().map(|_| band));
         let answer = self.after_deletes(tick, (device, measured, why), collected, ended);
@@ -731,6 +738,10 @@ impl Guard {
     /// some, or found it better than filling, ends what failed.
     fn remember(&mut self, last: LastPass) {
         self.started.remove(&last.path);
+        let here = |disk: &&mut Watched| disk.path == last.path;
+        for disk in self.watched.values_mut().filter(here) {
+            disk.passed_since = true;
+        }
         self.failed = last.leaves(self.failed.take());
         self.last = Some(last);
     }
