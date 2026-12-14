@@ -434,14 +434,18 @@ def stopped(number: int, _: object) -> None:
     through it, the build says in one line that it was stopped, since
     whoever started it, the home's unit among them, counts that as no
     failure and says nothing; then the signal is put back as the system
-    has it and sent again, so they see a program a signal stopped.
+    has it and sent again, so they see a program a signal stopped. A line
+    that can't be said, as on a terminal that closed, is dropped: the
+    signal is sent again all the same, since an exit's code in its place
+    would read as a failure.
     """
     for each in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(each, unheard)
 
     def again() -> None:
         by = signal.Signals(number).name.removeprefix("SIG")
-        print(f"home: stopped by {by} {UNFINISHED}", file=sys.stderr)
+        with contextlib.suppress(OSError):
+            print(f"home: stopped by {by} {UNFINISHED}", file=sys.stderr)
         signal.signal(number, signal.SIG_DFL)
         os.kill(os.getpid(), number)
 
