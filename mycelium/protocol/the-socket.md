@@ -4276,9 +4276,11 @@ whom it serves, and ends with a failure otherwise, saying why on its
 standard error. Once it ends well the node dials the machine again,
 or leaves it to what keeps it linked still or to a dial of it on its
 way, as after a maker's word below, so one keeper keeps a make
-linked; and the start waits for its link as one waits for a machine
-just made, so a machine that kept its lanes is used before another is
-made beside it. Linked, a machine made or started again is given 15
+linked, and dials it no more where what kept it linked is letting
+it go or a later make of its name is booked at another place; and
+the start waits for its link as one waits for a machine just made,
+so a machine that kept its lanes is used before another is made
+beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its own record says a session there would
 lack, where that alone keeps the start off it: a made machine's tokens
 come to it from elsewhere, by a timer of ten minutes where this was
