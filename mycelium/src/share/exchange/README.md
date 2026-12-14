@@ -22,5 +22,7 @@ in its own `tests`, under `tests/`, and:
 - `spent.rs`: whether a quest shared only as one above others is
   spent, none left under it that may name it above.
 - `taken_up.rs`: a quest taken up as the other end shares it, and
-  this machine's own record of it: what refuses a share or a carry
-  of a record that waits to move aside for that end's copy.
+  this machine's own record of it: whether that record waits to move
+  aside for that end's copy, which the record of a quest reopened
+  where it ended never does, and what refuses a share or a carry of
+  one that waits.

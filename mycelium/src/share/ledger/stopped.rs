@@ -12,18 +12,23 @@ use super::{Entry, Ledger, Ledgers, README, State, Stopped, is_quest};
 impl Ledgers {
     /// Keeps what `ledger` holds of `quest`'s README as sharing stops
     /// ([`Stopped`]), written aside and renamed so none reads half of it.
-    /// A quest with no README keeps nothing, and nothing kept before.
+    /// A quest whose README is gone keeps nothing, and nothing kept
+    /// before. One whose ledger names no README, as a record that waits
+    /// for another machine's copy names none, leaves what was kept
+    /// before as it is: nothing was read of the README it stopped at.
     /// One whose README is as an earlier stop kept it, as a quest shared
     /// again and stopped unchanged is, keeps who held it then as well.
     pub(super) fn keep_stopped(&self, quest: &str, ledger: &Ledger) -> io::Result<()> {
         let stopped = self.folder.join(format!("{quest}.stopped"));
-        let readme = ledger.files.get(README);
-        let Some(readme) = readme.filter(|readme| readme.hash.is_some()) else {
+        let Some(readme) = ledger.files.get(README) else {
+            return Ok(());
+        };
+        if readme.hash.is_none() {
             return match fs::remove_file(stopped) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
                 _ => Ok(()),
             };
-        };
+        }
         let holds = |files: &BTreeMap<String, State>| {
             let theirs = files.get(README);
             theirs.is_some_and(|theirs| theirs.hash == readme.hash)

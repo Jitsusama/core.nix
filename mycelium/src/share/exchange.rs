@@ -58,7 +58,7 @@ mod taken_up;
 
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
-use taken_up::{awaited, waits};
+use taken_up::waits;
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -2839,11 +2839,7 @@ impl Places {
         if ledgers.shares_surely(id)? {
             let ledger = ledgers.read(id)?;
             if let Err(waiting) = waits(id, &ledger) {
-                let from = awaited(&ledger);
-                return Ok(Err(format!(
-                    "{waiting}. Where none comes while {from} is linked, tell your \
-                     orchestrator, as a finding, that {id} here waits for {from}'s copy"
-                )));
+                return Ok(Err(waiting.to_string()));
             }
             let held = ledger.theirs.get(maker).map(|files| {
                 let kept = |file: &&State| file.hash.is_some();
@@ -11242,7 +11238,9 @@ impl Exchange {
     /// and says whether it shares it. This end's own record of it stays
     /// where it is, neither read nor said, until the other end's copy
     /// first comes, and only then moves aside ([`Self::aside_first`]), so
-    /// a link that drops before leaves it as it was. One the other end
+    /// a link that drops before leaves it as it was; one reopened here
+    /// where it ended waits for none ([`Self::begins_taken_up`]). One the
+    /// other end
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
@@ -11319,11 +11317,11 @@ impl Exchange {
             return Ok(true);
         }
         held.ledger.above = above;
-        // A worker beside this one sends nothing of the record, so this
-        // machine's own never waits to move aside for its copy.
-        held.ledger.aside = !self.sibling() && self.places.record(id).exists();
-        held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
+        let said = self.begins_taken_up(id, &mut held.ledger);
         held.keep()?;
+        if let Some(said) = said {
+            said!("{said}");
+        }
         Ok(true)
     }
 
