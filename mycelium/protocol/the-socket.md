@@ -72,7 +72,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
-| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one seat of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
+| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
@@ -349,7 +349,7 @@ node can't be reached or doesn't answer within five seconds, and
 says no join where the node answers anything else. In a terminal
 that names no window it says the window `unnamed`, whose `id` is
 its own process number. One that is a hold's own program, as a
-window's seat is, says its join only while that hold counts a
+window's session is, says its join only while that hold counts a
 terminal joined to it: it lets the word go as the last leaves and
 says it again as one comes. It says it throughout where its
 hold's record says no count or can't be read, and where it is no
@@ -988,7 +988,7 @@ the rest as they lie, so past that many a row may say fewer holds
 than are kept. The node reads the files at its first judgement
 of its sessions, so a row says them from its first answer. WHAT IS
 KEPT IS THE NODE'S OWN WORD, held to that where another account
-could write there, as a worker machine's seats run as another account
+could write there, as a worker machine's sessions run as another account
 than its node. Nothing is kept from a line another account could have
 written, and the log says once `the line kept of the hold OLD isn't
 this node's account's alone to write, so it isn't kept as one
@@ -1026,12 +1026,12 @@ WRONG: a presence file laid in this
 machine's own folder that names another machine is read as that
 machine's though no link wrote it, so «never what a presence says of
 itself» is untrue in that arm, as of `returning` above; a session a
-host runs seats no
+host runs stands in no
 hold, so what is kept of its old hold goes after the ten minutes; a
-hold two sessions stand in is no one's seat, and no line of it is
+hold two sessions stand in is neither's own, and no line of it is
 kept to say; a file written while a look reads the folder may
 be missing from the row until the look after; and a session's id is
-its seat's own word, so a session that says another's id from a
+its own word, so a session that says another's id from a
 hold of its own, once that one's hold lies no more, is read as that
 session come back: its line is taken away, and the node itself
 keeps that the old hold held it, so the old id leads to the hold
@@ -1232,7 +1232,7 @@ node runs as an account of its own is refused, and is run as that
 account instead. The cells such a join then reads come by a
 connection of their own, which picks the session and none of the
 words that are run. Whether a session still runs, how it ended and
-the seat a window waits for are read of any account's, so another
+the session a window waits for are read of any account's, so another
 account that answers there can end a join and can run nothing.
 It exits with any other code the join ends with, and 130
 on Ctrl+C. With 3, which a join ends with whose pi host let the
@@ -1481,9 +1481,9 @@ for `WORDS` as it does when `joined` falls to 0, puts the terminal
 back, says `TITLE moved to THERE.` and exits 75: its holder runs
 those words in its place, and the window, still open, is joined
 where the session went. A listing alone moves no window whose
-`WORDS` run: a session's id is its own presence's word, so a seat
+`WORDS` run: a session's id is its own presence's word, so a session
 on any linked machine that said the id of a quiet session had that
-session's window hung up and joined to the seat's own hold (10
+session's window hung up and joined to its own hold (10
 December 2026). Nor does a carry of the id alone: the carries lead
 a session from `MACHINE` by what each says it is from and to and
 by when it was ordered, read as a time, one that says none, or
@@ -1505,20 +1505,20 @@ later one that says no machine it is from or to is passed over.
 So a carry ordered later from another machine than `MACHINE` that
 a later carry shows the session went on or back from moves no
 window unless the carries lead the session back there before it,
-as one a seat left there that says its id orders. The last
+as one a session left there that says its id orders. The last
 machine the carries say it left for another than `MACHINE` is not
 so held: with no later carry from where it went, a carry ordered
 later from that machine leads where the node lists the session at
-its end, so a seat left there that says the id, orders a carry of
+its end, so a session left there that says the id, orders a carry of
 it and is listed at that carry's end has the window follow. One
 it orders back to `MACHINE` has the window stay, and a carry back
 to `MACHINE` whose step failed reads as one that took the session
 back, so the carries lead nowhere though one ordered again after
 it took the session on. So a
 carry between other machines that those don't lead to moves no
-window, as one a seat elsewhere ordered of an id it said; and no
+window, as one a session elsewhere ordered of an id it said; and no
 window is moved at once to a machine the carries only led its
-session through, where a seat left behind could say the id. A
+session through, where a session left behind could say the id. A
 session listed there, as one whose carry on has yet to begin is,
 is followed once `WORDS` have ended, as below. Nothing is said of
 a move not followed, `WORDS`
@@ -1702,7 +1702,7 @@ holder is gone, a holder killed outright ending nothing it started:
 one that waits for a window; one whose words run, which it ends
 first, with all they started in its group where it leads one as a
 hold's program does, as an SSH ends for no terminal's hang-up and
-would leave the far seat joined; and one that waits to try again,
+would leave the far session joined; and one that waits to try again,
 which tries no more. It is told by the terminal's hang-up alone and
 reads nothing there. Off Linux it is not told, and waits or runs
 on. The watch a waiting
@@ -2037,7 +2037,7 @@ answer says its machine with neither and with no mark, and the end
 that hears it keeps the mark it held, with when it heard it. A mark
 said again as it was moves `heard` in the record and nothing else.
 A worker machine reads none of its maker's
-files, so this is how a seat there tells here from away: it asks
+files, so this is how a session there tells here from away: it asks
 its node `"HereMark"` (The Socket), which answers
 `{"HereMark": {"mark", "written", "heard"}}`, what the machine it
 reads for itself as its maker last said, and `{"HereMark": null}`
@@ -2304,8 +2304,8 @@ as the record goes on saying so (see A Machine Easing Itself). Its
 `store_main_age` is how old, in seconds, the newest commit of the
 main line is that the room's store of sources holds, read
 from the record's `storeMainAge`: a tree cut from a store long
-behind waits on all that came since, so whoever seats work on a
-room reads it first. It is said as written and judged by nothing
+behind waits on all that came since, so whoever places work there
+reads it first. It is said as written and judged by nothing
 here, and left out where the harness read none or what it wrote is
 no whole count. Its `lacks` is what a session started there would
 lack in its first minute, a list of names, as `tool-gateway` where
@@ -2737,8 +2737,8 @@ Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what
 the machine declares says it only together with a launcher that does. A
-worker machine's node carries no seat to one beside that doesn't say so
-(Carrying a Quest); a build before the word reads none and says
+worker machine's node carries no session to one beside that doesn't say
+so (Carrying a Quest); a build before the word reads none and says
 none. Said in any shape but `true`, it is read as not said, with all
 else the machine declares.
 Where true, `kept` says a machine is never software's to drain or
@@ -3728,7 +3728,7 @@ to none, and a start another node relayed is taken as it came. So a
 start resuming a session that isn't strict carries only a folder a
 node pinned as where it ran, and is held to none where a launcher
 begins it under another account's home either, for good: a rescue
-that is refused leaves its seat closed. A
+that is refused leaves its session closed. A
 start that isn't refused so, names a `folder` that machine hasn't and
 begins in its home is said in that machine's log, once a start, as
 `tern has no folder "src/elsewhere", which a start names, so it begins
@@ -5160,7 +5160,7 @@ one where it could read how the asking hold stood: `by` the cell
 whose session asked, `at` when it counted the start, `words` the hash
 a seed of what the lane is told first and no link would have (the
 SHA-256 of those first words, byte for byte as the lane's command
-hands them to its session, then one line feed, so a seat hashes what
+hands them to its session, then one line feed, so a session hashes what
 it was handed and parses nothing), and among those three up to three
 keys more. `"joined":
 COUNT` is how many terminals were joined to the hold the asking
@@ -5280,7 +5280,7 @@ node, or the leaving of its last is kept there; where the
 node the start is relayed to doesn't take it as its maker's, as
 above, so on a worker machine one beside relayed it to; where either
 node is from before these keys, an older one passing over them inside an
-`asked` it otherwise keeps; and, in what a seat is answered, of a
+`asked` it otherwise keeps; and, in what a session is answered, of a
 hold the node has marked (`StartedOwn`). They are read only of a
 cell's ask, and an `unjoined_since` that is no time or is said twice
 costs an `asked` all three keys, as a `joined` said twice or as no
@@ -7043,7 +7043,7 @@ the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
 
-`"CarryAsked"` asks that the one seat of `quest` standing on this
+`"CarryAsked"` asks that the one session of `quest` standing on this
 machine be carried to `to`, a worker machine beside it, for a program on
 the machine that made this one: the unit `unit` on `from`, for the
 reason `why`. This machine's own end of its link with that machine
@@ -7051,28 +7051,28 @@ says it (A Link, `Carry` said with `asked`), and the node believes
 it as it believes `"Stays"` below: of an asker that hands on its
 maker's word, and only where it reads `from` for itself as the
 machine that made it. Any other asker is refused in words that
-name nothing it chose, and nothing is read of the seat. Of such
+name nothing it chose, and nothing is read of the session. Of such
 an asker the log says at most what the node read of the machine
 it named, where the node takes the asker to hand on a link's word
 and doesn't read that machine as the one that made it: once for
 each reason it holds, of which it holds 256 before it forgets
 them all.
 
-The unit's name is 128 bytes at most. The reason the seat is told
+The unit's name is 128 bytes at most. The reason the session is told
 and the carry kept by is `asked by UNIT on FROM: WHY`, held whole
 to what a worker machine beside takes of a session's own arrival's
 reason (A Link): 1024 bytes at most, with no control character, no line
 or paragraph separator and no format character. A blank `why` or
 `unit` is refused with one that doesn't hold, and the log says
 nothing of either. The node then refuses, with
-the seat told nothing: while the person's stop of agents' starts
+the session told nothing: while the person's stop of agents' starts
 stands or can't be told; a quest of which no session stands here,
-or more than one; a seat it holds in another quest; a machine
-whose sessions run as its node's own account; a seat in no hold
+or more than one; a session it holds in another quest; a machine
+whose sessions run as its node's own account; a session in no hold
 this node's own word names, or in one it doesn't say it started
-looser than strict; a seat told any carry from here, its own
+looser than strict; a session told any carry from here, its own
 among them, that its record of carries keeps as carrying still,
-or as ordered by this run of the node, so a seat has one carry on
+or as ordered by this run of the node, so a session has one carry on
 its way whoever asks the next (one another run of the node
 ordered, its session never gone, holds no asking back: a carry is
 carried on from the memory of the node that told it, so the node
@@ -7099,30 +7099,30 @@ back from `to` on this machine and gave there by hand no more
 since, or stopped sharing here, or of which that can't be told,
 since a carry's share step would give it again; a `to` this
 node counts as holding the most sessions it holds; and, asked
-last, a seat that ran here again after three failed carries of an
+last, a session that ran here again after three failed carries of an
 agent's that began within the hour, until the minute its refusal
 says, as an agent's own carry of such a session is refused.
 
-Otherwise the node tells the seat an ordered carry by
+Otherwise the node tells the session an ordered carry by
 `node@<machine>`, its own name, which a worker machine beside takes of
 the one that asks it a session's arrival: never by the person, and
 never by the unit, which is no cell's address and orders nothing.
 It keeps the carry so, with the reason, the fence it judges the
-seat to run in, never looser than the one it started the seat's
+session to run in, never looser than the one it started the session's
 hold in, and a word of its own, `askedBy`, `{"machine", "unit"}`,
 then carries it on as it carries on a
-seat's own carry: it waits for the seat's done file, shares the
-quest and asks the seat's start of `to`, as an agent in the agent
-fence, charged to the seat. It answers
+session's own carry: it waits for the session's done file, shares the
+quest and asks the session's start of `to`, as an agent in the agent
+fence, charged to the session. It answers
 `{"Carried": {"step": "handed", "state": "done", "machine": TO,
-"sessions": [], "handed": [ADDRESS]}}` as soon as the seat is
+"sessions": [], "handed": [ADDRESS]}}` as soon as the session is
 told, not once it has arrived. Its log says
 `ADDRESS is told the carry of QUEST to TO that UNIT on FROM asks,
 and this node carries it on`, or `the carry of QUEST to TO that
 UNIT on FROM asks isn't made: WHY`. How the carry ended is told to
 no orderer, the node's own name being no address: a failure is
 kept beside its line, and the cell that line names as having
-started the seat is told of one that left it closed, as a carry
+started the session is told of one that left it closed, as a carry
 `ordered by MACHINE's node`. No run between two worker machines has
 shown it end to end.
 
@@ -7204,7 +7204,7 @@ bound: the kernel's buffers of the socket and the link, the SSH
 process's own memory, the 8 KiB a buffered reader keeps beneath each
 line it hands out, what the JSON reader copies as it reads a string,
 a page written to swap, and a core dump. Root, the node's account
-and an unfenced process of the seats' account can read a command's
+and an unfenced process of the sessions' account can read a command's
 environment while it runs, which is where a value goes once a node
 runs one.
 
