@@ -135,11 +135,15 @@ QtObject {
         const lies = Marks.settled(nothing, [post]);
         expect("a letter lies as soon as it's asked for, nobody waiting",
             shows(lies), [[], [], 1, false]);
-        const puppied = Marks.settled(lies, [asks]);
-        expect("an ask lays its letters and brings the puppy at once, whatever lay before",
+        const puppied = Marks.settled(nothing, [asks]);
+        expect("an ask lays its letters and brings the puppy at once",
             shows(puppied), [[], [], 2, true]);
-        expect("an ask answered sends the puppy off at once, a letter still lying",
-            shows(Marks.settled(puppied, [post])), [[], [], 1, false]);
+        // Nothing of the letters is kept from one change to the next, so
+        // there's nothing for a hold to keep back: what lay before an ask
+        // came, or before it was answered, changes nothing of what lies.
+        expect("what lay before changes nothing of what lies now",
+            [shows(Marks.settled(lies, [asks])), shows(Marks.settled(puppied, [post]))],
+            [shows(puppied), shows(lies)]);
         expect("the last letter gone, nobody is waited on, whatever its piece still says",
             shows(Marks.settled(puppied, [fact("forYou", "letter", { letters: 0, waited: true })])),
             [[], [], 0, false]);
@@ -148,11 +152,9 @@ QtObject {
         const urgent = fact("forYou", "letter", { letters: 3, noticed: ["mail"], waited: true });
         expect("a critical notice, a session's ask and its puppy come together, from nothing",
             shows(Marks.settled(nothing, [urgent])), [[], [], 3, true]);
-        expect("a timer rung lies at once beside a letter that already lay",
-            shows(Marks.settled(lies, [post, fact("timers", "letter", { now: true })])),
+        expect("a timer rung lies at once beside a calm letter",
+            shows(Marks.settled(nothing, [post, fact("timers", "letter", { now: true })])),
             [[], [], 2, false]);
-        expect("a critical notice read leaves the asks behind it lying, the puppy beside them",
-            shows(Marks.settled(Marks.settled(nothing, [urgent]), [asks])), [[], [], 2, true]);
         // What a piece says reaches the rule as the margin hands it on:
         // one that needs him now and a session's ask both lie at once.
         const held = piece => Marks.heldAs({ mark: "tokens", kind: "wants", hushed: false,
@@ -174,7 +176,7 @@ QtObject {
         // as one letter, however many press; a calm one stands nowhere, and
         // the corner's letter goes once one can lie again. That's about
         // where a letter can lie, not about his keys.
-        const inCorner = fact("post", "thing", { drawn: "letter", now: true });
+        const inCorner = fact("post", "thing", { drawn: "letter" });
         const posted = Marks.settled(nothing, [urgent, rung], inCorner);
         expect("where no letter can lie, what presses stands in the corner as one thing",
             [shows(posted), shows(Marks.settled(nothing, [asks], inCorner)),
@@ -182,6 +184,17 @@ QtObject {
                 shows(Marks.settled(posted, [urgent, rung], null))],
             [[["post"], [], 4, true], [[], [], 2, true], [[], [], 3, true],
                 [[], ["post"], 4, true]]);
+        // A critical notice whose program says it at the top itself is no
+        // letter of For You's, so it presses nothing there, and no more
+        // presses than lies, whatever a piece counts.
+        const mail = fact("mail", "thing", { app: "Mail" });
+        expect("a notice its own program shows posts nothing, nor do more than lie",
+            [shows(Marks.settled(nothing,
+                [fact("forYou", "letter", { letters: 2, noticed: ["mail"] }), mail], inCorner)),
+                shows(Marks.settled(nothing,
+                    [fact("forYou", "letter", { letters: 1, noticed: ["mail", "chat"] }), mail],
+                    inCorner))],
+            [[["mail"], [], 1, false], [["mail"], [], 0, false]]);
         // A thing that came true by itself stands as soon as it's held, as
         // what's on air and what his keys turned on always did.
         const low = fact("low", "thing");

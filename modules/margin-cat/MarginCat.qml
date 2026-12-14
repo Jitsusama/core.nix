@@ -47,7 +47,7 @@ Scope {
         value: true
     }
     // And whether she's drawn anywhere now, so they have somewhere to
-    // lie: where she isn't, the margin stands what can't wait in its
+    // lie: where she isn't, the margin stands what needs him now in its
     // corner (MarginSays.qml's laid).
     Binding {
         target: MarginSays

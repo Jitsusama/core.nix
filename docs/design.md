@@ -1042,8 +1042,11 @@ puppy moves are the cat's, below.
 
 What comes, comes at once, whether he's typing or not (Joel, 2026-12-14:
 "I really don't want my typing stopping anything"). A letter, the puppy
-and a thing in the corner each come as soon as they're true and go as
-soon as they aren't, and nothing at the top of the screen hears his keys.
+and a thing in the corner each come as soon as they're true, none waits
+for his keys to go, and nothing at the top of the screen hears them. What
+still waits there waits on something else: a thing lingers once it's
+gone, one is held back for its card, and a letter lies where the cat
+sits.
 
 The corner's things are pixel art, drawn 24 pixels square by the theme
 (`modules/theme/things.nix`) and stood in the animals' square of 32, as
@@ -1242,7 +1245,7 @@ a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
 want to disable the animals playing"): nothing she plays with lands on a
 letter, and the puppy's visit at play waits while the puppy is on duty,
 since there is one puppy. The margin says both as soon as they're true
-and the ledge adds no wait of its own, so a letter comes up as he types
+and the ledge waits on her seat alone, so a letter comes up as he types
 too. On an empty workspace, where she sits on
 the screen's floor, they lie beside her there, up from below the screen's
 own edge, since what needs him needs him with nothing open. Where she's
@@ -3709,8 +3712,8 @@ What each studio round settled, newest first, with the reason.
   thing in the corner that came true by itself, until his keys had rested
   two seconds (`margin.rest`), and let through only what needs him now.
   That hold is gone, and its option with it: a letter lies, the puppy
-  comes up and a thing stands as soon as it's true, and each goes as soon
-  as it isn't, whether he's typing or not. A habit changes, so plainly
+  comes up and a thing stands as soon as it's true, and none waits for
+  his keys to go, whether he's typing or not. A habit changes, so plainly
   what moved: a session's ask and its puppy, a meeting's start, a
   notice's calm letter and a battery running low waited for his pause,
   and now come up beside his keys the moment they're true. It's better by
@@ -3788,9 +3791,10 @@ What each studio round settled, newest first, with the reason.
   marked low lays none, nor does one of a sender kept to `history`,
   which For You counts for nothing however urgent it says it is, a
   to-do's own, which is For You's letter already, or Slack's while
-  Slack says its own. Every letter lies at once, through his typing (the
-  newest entry; for an afternoon only what needs him now did, and the
-  rest waited for his keys to rest). With no card to carry what can't
+  Slack says its own. Every letter lies at once, through his typing
+  ("Nothing at the top of the screen waits for his keys", above; for an
+  afternoon only what needs him now did, and the rest waited for his
+  keys to rest). With no card to carry what can't
   wait, what needs him now is still told apart, since it alone stands
   in the corner where no letter can lie: a piece that says `now` (a
   battery about to go, which stands as itself, a disk about to fill or

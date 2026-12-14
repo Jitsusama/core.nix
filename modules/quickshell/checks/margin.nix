@@ -357,7 +357,11 @@
   # and what the launcher alone says, each at once whatever his keys do; the
   # things on one ground line in whole screen pixels, from the corner by how
   # much each asks; and For You counting what waits on Joel, as
-  # modules/quickshell/tests/marks.qml holds them.
+  # modules/quickshell/tests/marks.qml holds them. The rule is told nothing
+  # of his keys, which only says the margin can't hand it any while it has
+  # none: so the margin, what it says and its rule are read too, and none
+  # may name what hears his keys, the idle monitor or the keys' times
+  # (Joel, 2026-12-14: "I really don't want my typing stopping anything").
   the-margins-things-stand-level =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -370,6 +374,12 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml marks.qml
+      for heard in ${../Margin.qml} ${../MarginSays.qml} ${../Marks.js}; do
+        if grep -nE 'IdleMonitor|KeyTimes' "$heard"; then
+          echo "$heard hears his keys: nothing at the top of the screen waits for them" >&2
+          exit 1
+        fi
+      done
       touch $out
     '';
 

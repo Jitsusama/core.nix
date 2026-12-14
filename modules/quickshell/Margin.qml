@@ -31,11 +31,12 @@
 //
 // What comes, comes at once, whether he's typing or not (Joel,
 // 2026-12-14: "I really don't want my typing stopping anything"): a
-// letter lies and a thing stands as soon as it's true, and either goes
-// as soon as it isn't. Nothing here hears his keys. A thing that came
-// true by itself comes up from behind the windows' edge, since a rise
-// says something came, and what his own keys turned on stands where it
-// is, since he's looking for it.
+// letter lies and a thing stands as soon as it's true, and neither
+// waits for his keys to go. Nothing here hears them: what still waits
+// is said where it does, a thing lingering once it's gone and one held
+// back for its card. A thing that came true by itself comes up from
+// behind the windows' edge, since a rise says something came, and what
+// his own keys turned on stands where it is, since he's looking for it.
 //
 // Where no letter can lie, as over a fullscreen window, a letter for
 // what needs him now stands in the corner with the things instead, and
@@ -165,8 +166,7 @@ Scope {
         tone: "strong",
         rows: Theme.pixels.letter,
         as: "thing",
-        arrives: true,
-        now: true
+        arrives: true
     } : null
     onPostChanged: settled()
 
