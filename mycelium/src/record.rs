@@ -11,8 +11,10 @@ use serde_json::Value;
 use crate::declared::Kind;
 use crate::group::Group;
 
+pub mod arrangement;
 pub mod bidding;
 mod landing;
+mod letters;
 pub mod stuck;
 mod want;
 
@@ -609,6 +611,7 @@ pub enum State {
 
 #[cfg(test)]
 mod tests {
+    mod arrangement;
     mod bidding;
     mod landing;
 

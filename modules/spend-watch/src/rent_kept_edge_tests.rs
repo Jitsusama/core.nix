@@ -5,7 +5,7 @@
 //! history before this one holds.
 
 use super::odd_tests::{a_line, lines, lines_unread, month};
-use super::tests::{NOW, add, line, renting_at, round};
+use super::tests::{NOW, add, line, renting_at, round, take};
 use super::*;
 use crate::rent::tests::{machine, sample};
 

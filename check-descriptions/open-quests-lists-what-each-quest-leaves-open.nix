@@ -9,7 +9,8 @@
   README's next write where not, counts a document as written by its name and when the
   system last changed it, asking no clock, and no file that is none, says which ends
   it let go with no README written, weighs an end an earlier program kept by when its pass
-  ran, takes nothing anew of what a quest held under a clock behind the last pass's,
+  ran, takes nothing anew of what a quest held at the first pass under a clock set behind
+  the last pass's and says so,
   puts one that names
   another day no later than that day and one dated ahead at when the system last changed
   its file, keeps no end found under a clock set behind,

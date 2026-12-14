@@ -1,5 +1,6 @@
-// The margin's cat: the empty places' cat drawn finer and in shades (the
-// theme's `pixels`, each letter a shade of the voice), sitting
+// The margin's cat, drawn in fine pixels and in shades (the theme's
+// `pixels`, each letter a shade of the voice) and the one cat the empty
+// places show too (modules/quickshell/PixelMark.qml), sitting
 // on the top edge of the column Joel is in, in the gap the windows leave
 // above them, where MarginCat.js says (VKCF3Z's fun for Joel, 2026-11-12:
 // "something that crawls around the screen, unobtrusive and cute"). It

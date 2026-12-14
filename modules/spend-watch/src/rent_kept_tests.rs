@@ -1,6 +1,8 @@
 //! The samples file taken in, and what the hours kept then say of rent.
 
 use super::odd_tests::{a_line, lines, month};
+use super::said_tests::{AGAIN, AHEAD_OF, NEVER, STANDS, UNREAD, UNREAD_AWAY, left, told};
+use super::said_tests::{held, let_go, stamped_ahead};
 use super::*;
 use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
@@ -41,6 +43,16 @@ pub(super) fn add(path: &Path, bytes: &[u8]) {
         .open(path)
         .expect("the samples open");
     file.write_all(bytes).expect("the samples are written");
+}
+
+/// What a pass takes in of the samples, nothing told the journal.
+pub(super) fn take(
+    history: &History,
+    renting: &Renting,
+    now: f64,
+    most: u64,
+) -> Result<usize, String> {
+    took(history, renting, now, most, &mut |_| {})
 }
 
 /// To the tenth of a cent.
@@ -276,7 +288,7 @@ fn a_history_without_how_its_last_line_opened_reads_the_file_from_its_start() {
 /// A history over two samples read, then left without how its last
 /// line opened, and the file grown by a third sample: what a pass
 /// begins again.
-fn unknown(dir: &Path) -> (Renting, History) {
+pub(super) fn unknown(dir: &Path) -> (Renting, History) {
     let renting = renting_at(&dir.join("samples.jsonl"));
     let history = History::memory();
     add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
@@ -286,49 +298,6 @@ fn unknown(dir: &Path) -> (Renting, History) {
     add(&renting.samples, line(40.0, "RUNNING").as_bytes());
     (renting, history)
 }
-
-/// A pass and what it told the journal, the samples' path said as
-/// `samples`. A line that names a place is held to the place the
-/// history keeps as it is said: the saying comes before the
-/// forgetting, so a watch stopped between the two says it again.
-fn told(history: &History, renting: &Renting) -> (Result<usize, String>, Vec<String>) {
-    let path = renting.samples.display().to_string();
-    let mut said = Vec::new();
-    let mut journal = |line: String| {
-        let kept = history.meta(READ).unwrap_or_default();
-        let names = line.contains("had stopped");
-        if names && !line.contains(&format!("had stopped {kept} bytes in")) {
-            said.push(format!("said of a place kept as {kept:?} by then: {line}"));
-        } else {
-            said.push(line.replace(&path, "samples"));
-        }
-    };
-    let counted = took(history, renting, NOW, MOST, &mut journal);
-    (counted, said)
-}
-
-/// What a pass says as it forgets where a reading had stopped, `place`
-/// bytes in: `what` became of the file, what comes `next`, and what is
-/// `counted` again.
-fn left(what: &str, place: u64, next: &str, counted: &str) -> Vec<String> {
-    let stopped = format!("where its reading had stopped {place} bytes in");
-    vec![format!(
-        "the machines' samples file samples {what}, {stopped}: {next}; {counted}"
-    )]
-}
-
-const AGAIN: (&str, &str) = (
-    "is read again from its start",
-    "it was cut short or written anew, or the history doesn't know it",
-);
-const STANDS: &str = "no sample at or before the last one counted is counted again";
-const UNREAD: &str = "no last sample counted is kept that reads, so any span it holds that was \
-                      counted before is counted again";
-const UNREAD_AWAY: &str = "no last sample counted is kept that reads, so a span counted before \
-                           is counted again if the file holds it again";
-const AHEAD_OF: &str = "the last sample counted is stamped ahead of the clock, so nothing the \
-                        file holds as its reading begins again is counted";
-const NEVER: &str = "no sample was counted before, so none is counted again";
 
 // A history with hours counted and no last sample kept is no history
 // a pass of this watch leaves: other hands took the row, or a build
@@ -428,12 +397,7 @@ fn a_file_back_under_a_last_sample_that_does_not_read_is_said_as_it_counts_again
 fn a_file_begun_again_under_a_last_sample_ahead_of_the_clock_says_nothing_is_counted() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    let kept = history.meta(LAST).expect("a last sample is kept");
-    let mut last: serde_json::Value = serde_json::from_str(&kept).expect("it is JSON");
-    last["at"] = rfc3339(NOW + 36_000.0).into();
-    history
-        .set_meta(LAST, &last.to_string())
-        .expect("it is kept");
+    stamped_ahead(&history);
     let again = told(&history, &renting);
     assert_eq!(
         (again, told(&history, &renting), month(&history, &renting)),
@@ -450,25 +414,18 @@ fn a_file_begun_again_under_a_last_sample_ahead_of_the_clock_says_nothing_is_cou
 // While the history can't keep the forgetting, the place stays kept
 // and each pass says it again, above its own failing: the saying
 // comes first. Forgotten first, a pass stopped between the two said
-// it never. Once the forgetting is kept it is said no more. And the
-// line opens as no failed pass's does, nor as part of one, so a
-// search of the journal for either finds none of the other.
+// it never. Once the forgetting is kept it is said no more.
 #[test]
 fn a_place_the_history_cannot_forget_is_said_at_each_pass_until_it_is_forgotten() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    let held = "CREATE TRIGGER held BEFORE INSERT ON meta WHEN NEW.key = 'rent_read' \
-                BEGIN SELECT RAISE(ABORT, 'held'); END";
-    history.db.execute_batch(held).expect("the place is held");
+    held(&history);
     let said = || {
         let (counted, said) = told(&history, &renting);
         (counted.ok(), said)
     };
     let unkept = [said(), said()];
-    history
-        .db
-        .execute_batch("DROP TRIGGER held")
-        .expect("it is let go");
+    let_go(&history);
     let line = left(AGAIN.0, 2 * a_line(), AGAIN.1, STANDS);
     assert_eq!(
         (unkept, [said(), said()]),
@@ -478,12 +435,6 @@ fn a_place_the_history_cannot_forget_is_said_at_each_pass_until_it_is_forgotten(
         ),
         "a place the history couldn't forget wasn't said at each failing pass, or was \
          said again once forgotten"
-    );
-    assert!(
-        !FAILED.contains(place::OPENS.trim_end()) && !place::OPENS.contains(FAILED.trim_end()),
-        "a line of the samples file and a failed pass's open one within the other: \
-         {:?} and {FAILED:?}",
-        place::OPENS
     );
 }
 

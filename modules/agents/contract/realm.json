@@ -5,6 +5,7 @@
   "realm": "tide",
   "spend": {
     "today": "$612 today · usual",
+    "agentsToday": "$214",
     "now": [
       {
         "key": "today",

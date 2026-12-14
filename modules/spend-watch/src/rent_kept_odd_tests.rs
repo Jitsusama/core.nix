@@ -1,6 +1,6 @@
 //! The samples file gone wrong, and hours other than today's.
 
-use super::tests::{NOW, add, line, renting_at, round};
+use super::tests::{NOW, add, line, renting_at, round, take};
 use super::*;
 use crate::rent::tests::{machine, sample};
 use std::path::Path;

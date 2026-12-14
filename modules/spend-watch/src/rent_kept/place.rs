@@ -118,6 +118,8 @@ pub(super) enum Mark {
     /// One is kept that reads and is stamped ahead of the clock: a
     /// reading from the file's start passes over all the file holds as
     /// it begins (`took`), so nothing of it is counted, twice or once.
+    /// That is the verdict of the pass that begins the reading, by its
+    /// own clock: with the stamp no longer ahead it [`Self::Stands`].
     Ahead,
     /// None is kept that reads, so what was counted before is counted
     /// again from a file that still holds it: one kept that is no
@@ -133,30 +135,41 @@ pub(super) enum Mark {
 impl Mark {
     /// The mark as `history` keeps it at `now`. No last sample kept
     /// isn't taken for nothing counted: the hours are asked
-    /// ([`hours_kept`]).
-    fn of(history: &History, now: f64) -> Result<Self, String> {
+    /// ([`hours_kept`]), and hours that can't be asked are taken for
+    /// kept. The mark only words a line, so asking it fails no pass:
+    /// on main a file gone under hours unread failed its pass here,
+    /// before the place was forgotten, where it had answered nothing
+    /// taken (round 000422, F14).
+    fn of(history: &History, now: f64) -> Self {
         let Some(line) = history.meta(LAST) else {
-            let never = !hours_kept(history)?;
-            return Ok(if never { Self::Never } else { Self::Unread });
+            let never = hours_kept(history).is_ok_and(|kept| !kept);
+            return if never { Self::Never } else { Self::Unread };
         };
         let last = serde_json::from_str::<Sample>(&line).ok();
-        Ok(match last.and_then(|last| parse(&last.at)) {
+        match last.and_then(|last| parse(&last.at)) {
             Some(at) if is_ahead(at, now) => Self::Ahead,
             Some(_) => Self::Stands,
             None => Self::Unread,
-        })
+        }
     }
 
     /// What it says of a second count of a file that left as `how`.
     /// Of one emptied or gone nothing is counted at the pass that
     /// says so, so a second count is said as what comes if the file
-    /// holds again what was counted.
+    /// holds again what was counted; and under a stamp ahead, what
+    /// holds whichever clock the pass that reads it again has: still
+    /// ahead, it passes over all the file holds, and no longer ahead,
+    /// over every sample no later than it.
     fn says(self, how: Left) -> &'static str {
         match (self, how) {
             (Self::Stands, _) => "no sample at or before the last one counted is counted again",
-            (Self::Ahead, _) => {
+            (Self::Ahead, Left::Unknown) => {
                 "the last sample counted is stamped ahead of the clock, so nothing the file \
                  holds as its reading begins again is counted"
+            }
+            (Self::Ahead, Left::Empty | Left::Gone) => {
+                "the last sample counted is stamped ahead of the clock, so no sample at or \
+                 before it is counted when the file is next read from its start"
             }
             (Self::Unread, Left::Unknown) => {
                 "no last sample counted is kept that reads, so any span it holds that was \
@@ -206,61 +219,71 @@ pub(super) fn said(place: u64, how: Left, mark: Mark, samples: &Path) -> String 
     )
 }
 
-/// What the journal is told of `samples` read from its start with no
-/// place in it kept, under no last sample that reads: the pass that
-/// counts again says so, where the one that forgot the place, of a
-/// file then empty or gone, could say only what would come.
-fn begun(samples: &Path) -> String {
-    format!(
-        "{OPENS}{} is read from its start, where no place in it was kept; {}",
-        samples.display(),
-        Mark::Unread.says(Left::Unknown)
-    )
+/// Tells `say` that `samples` is read from its start with no place in
+/// it kept, under no last sample that reads: the pass that counts
+/// again says so, where the one that forgot the place, of a file then
+/// empty or gone, could say only what would come. `took` asks it once
+/// it holds a line to take, as it goes to count: asked as the place
+/// was looked for, it spoke at every pass that then took nothing, as
+/// of a file holding no whole line yet or one that couldn't be read,
+/// of a count that hadn't come (round 000422, F1). So it is said once,
+/// by the pass that keeps a last sample or a place past the start,
+/// and again only while the history can't be written.
+pub(super) fn begins(history: &History, (samples, now): (&Path, f64), say: &mut dyn FnMut(String)) {
+    if Mark::of(history, now) == Mark::Unread {
+        say(format!(
+            "{OPENS}{} is read from its start, where no place in it was kept; {}",
+            samples.display(),
+            Mark::Unread.says(Left::Unknown)
+        ));
+    }
 }
 
 /// Forgets where the reading of `samples` stopped ([`anew`]), having
 /// told `say` so first where it had stopped past the file's start
-/// ([`said`]): once the forgetting is kept, since the place it names
-/// is then forgotten, and at each pass until it is. Nothing is said of
-/// a file never read past its start, which every pass before a first
-/// line is, nor of a place kept as no number, but where such a file is
-/// there under no last sample that reads ([`begun`]): that pass keeps
-/// a last sample with the first it takes, or a place past the start.
+/// ([`said`]), and answers whether it told: once the forgetting is
+/// kept, since the place it names is then forgotten, and at each pass
+/// until it is. Nothing is said here of a file never read past its
+/// start, which every pass before a first line is, nor of a place
+/// kept as no number ([`begins`]).
 pub(super) fn forget(
     history: &History,
     how: Left,
     (samples, now): (&Path, f64),
     say: &mut dyn FnMut(String),
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let place = history.meta(READ).and_then(|kept| kept.parse::<u64>().ok());
-    match (place.filter(|place| *place > 0), how) {
-        (Some(place), _) => say(said(place, how, Mark::of(history, now)?, samples)),
-        (None, Left::Unknown) if Mark::of(history, now)? == Mark::Unread => say(begun(samples)),
-        (None, _) => {}
+    let place = place.filter(|place| *place > 0);
+    if let Some(place) = place {
+        say(said(place, how, Mark::of(history, now), samples));
     }
-    anew(history)
+    anew(history)?;
+    Ok(place.is_some())
 }
 
 /// Where a pass goes on from in `file`, `length` bytes long
 /// ([`read_to`]); where that is its start the history is made to say
 /// so, and `say` told if the file was read further before
-/// ([`forget`]).
+/// ([`forget`]). Answered beside it is whether the file, holding
+/// something, is begun with no place in it kept and nothing told: what
+/// [`begins`] speaks of, once a line of it is taken.
 pub(super) fn resumed(
     history: &History,
     file: &mut std::fs::File,
     length: u64,
     (samples, now): (&Path, f64),
     say: &mut dyn FnMut(String),
-) -> Result<u64, String> {
+) -> Result<(u64, bool), String> {
     let read = read_to(history, file, length)
         .map_err(|error| format!("{}: {error}", samples.display()))?;
-    if read == 0 {
-        let how = if length == 0 {
-            Left::Empty
-        } else {
-            Left::Unknown
-        };
-        forget(history, how, (samples, now), say)?;
+    if read > 0 {
+        return Ok((read, false));
     }
-    Ok(read)
+    let how = if length == 0 {
+        Left::Empty
+    } else {
+        Left::Unknown
+    };
+    let told = forget(history, how, (samples, now), say)?;
+    Ok((0, length > 0 && !told))
 }

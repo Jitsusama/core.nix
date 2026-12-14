@@ -144,9 +144,12 @@ the service to look at, and eero's devices stay as last read.
 
 Every box net and the switch's reader ask is on the home network, so
 none is asked through a proxy, whatever `HTTP_PROXY` and the like name:
-each agent begins at `sources::at_home`. A proxy would carry the
-switch's password, and the TV's proof and act, to a third box answering
-for the one whose address was checked.
+each ureq agent begins at `sources::unproxied`, and a test fails on one
+begun at ureq's own default. A proxy would answer in the box's place,
+while the checks judged the box at the address: the switch's status
+pages, and the TV's proof, its apps and an act sent to one. The
+switch's password, the TV's remote and HomeKit go over sockets net
+opens itself, which never took a proxy.
 
 - eero: the eero daemon's record, `$XDG_RUNTIME_DIR/eero/home-network.json`,
   never eero's cloud, which keeps one reader. `src/sources/eero.rs` maps
@@ -450,7 +453,10 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   it runs by the one refused. A word not found exits `TryAgain` only
   while an id it may be went unsaid, as on a TV just woken. An id net
   knows, or a name `apps.txt` lists, may be only its own ids, and waits
-  on any the TV didn't say of, for any reason. Any other word may be the
+  on any the TV didn't say of, for any reason, as a TV just woken may
+  refuse one; a TV without the app that refuses one of its ids at each
+  ask leaves it at `TryAgain` at each try, which `net devices ... apps`
+  staying short of it across tries tells. Any other word may be the
   TV's own name for any id, as the TV names its apps itself, so it
   waits only on one unheard: its ask timed out, failed or was put off
   by a 5xx, a 408, a 425 or a 429, or was left unasked; not where the

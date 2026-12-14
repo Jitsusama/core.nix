@@ -189,8 +189,8 @@ and `../README.md` says which file is its module:
   whole, each with its id, and those past them are counted; in
   `narrowed.rs`, which of them are counted, the kept word bare of its
   label alone, and the count said by the clock while the link stands.
-- `room_starter.rs`: who a lent machine's node may name as the starter
-  of a hold of its own. Its word is kept of an address this machine's
+- `lent_machine_starter.rs`: who a lent machine's node may name as the
+  starter of a hold of its own. Its word is kept of an address this machine's
   rows show on that machine alone or nowhere, and what isn't kept is
   said once a link.
 - `weighed.rs`: an arrival weighed before its carry. A room's end

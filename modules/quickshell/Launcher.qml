@@ -19572,12 +19572,17 @@ Scope {
                             readonly property var drawing: Theme.pixels[mark] ?? []
                             glyph: drawing.length > 0 ? "" : Theme.glyph[mark]
                             hue: Theme.voice
+                            // She's the margin's cat at her size there,
+                            // wider than a mark's column, so the sentence
+                            // stands clear of her as of a picture.
+                            wider: !nothingCat.visible ? 0 : Math.max(0,
+                                nothingCat.width + Theme.space.rung.apart - glyphColumn)
 
                             PixelMark {
                                 id: nothingCat
 
                                 // Its foot on the sentence's baseline, the
-                                // capitals' foot (Choice.qml), so the pixel it
+                                // capitals' foot (Choice.qml), so what it
                                 // stands taller than a glyph rises as an
                                 // ascender would rather than hanging below
                                 // the line (VKCF3Z, e5239c50).
@@ -19590,7 +19595,6 @@ Scope {
                                 // Its cells are made only once the line
                                 // shows, not on every first key typed.
                                 rows: nothingShown.visible ? nothingShown.drawing : []
-                                hue: nothingShown.hue
                             }
                             quiet: true
                             voiced: true

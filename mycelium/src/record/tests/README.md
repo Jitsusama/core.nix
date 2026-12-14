@@ -3,6 +3,15 @@
 `../../record.rs` holds its own cases in its `mod tests`; those of a
 part that stands by itself are here, a file each:
 
+- `arrangement.rs`: what a node keeps of a person's arrangement with
+  an author, read from its text. Written again as it was said; kept
+  by its person and its host's names whatever their case; each mode
+  and state by its word; none where either is another word, no
+  surface was proved, a name is past its bound, a path lies outside
+  its repository or is past the most, its time is no instant or it
+  says more than this node knows; replaced only by one made later;
+  and of two made at one instant the same one standing whichever is
+  heard first.
 - `bidding.rs`: what a node keeps of a person's bidding on a change,
   read from its text. Written again as it was said; each mode by its
   word; none where its mode is another word, no surface was proved,

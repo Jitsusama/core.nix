@@ -59,8 +59,9 @@ onLinux {
   # clock asked whether it was, and none taken away and no file that
   # goes by no document's name; counts a folder of them that can't be
   # listed and a document that can't be asked after once as the folder
-  # is shut and once as it opens, a plan written while it was open
-  # between two passes too; weighs an end held through a sitting at every pass
+  # is shut and once as it opens, which is what tells of a plan written
+  # while it stood open between two passes; weighs an end held through
+  # a sitting at every pass
   # while that sitting is inside the three weeks, and at the README's
   # next write where it is not, though a README was laid again between
   # under its old day, with the words it had or with others; says once
@@ -74,8 +75,11 @@ onLinux {
   # all where that pass ran under a clock ahead; reads a record whose
   # time for a document is no time as that program's; keeps nothing
   # anew of what a quest held under a clock
-  # behind the last pass's, so a plan such a pass lists is found at the
-  # README's next write; puts one
+  # behind the last pass's, whatever program kept that pass's time, and
+  # says so once with both times, so a plan such a pass lists is found
+  # at the README's next write, and takes it anew at the second pass
+  # under that clock, which is behind no pass; reads a time for the
+  # last pass that is no time as none kept; puts one
   # that names another day, or that no pass kept, no later than that day
   # unless the last pass saw it open, with a status or with none; puts
   # one dated ahead at when the system last changed its file, and keeps

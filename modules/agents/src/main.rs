@@ -5,8 +5,8 @@
 //! steering its session through the node (acts.rs); and serves the
 //! sessions there are to reopen, keeping what Joel says of them
 //! (reopen.rs), what the sessions landed, keeping what of it he has
-//! read (landed.rs), the closed orchestrators (closed.rs), and what the
-//! sessions answered of his talks, saying where he read it (answered.rs);
+//! read (landed.rs), and what the sessions answered of his talks,
+//! saying where he read it (answered.rs);
 //! and says while agents' starts are stopped, letting them start again
 //! as the shell asks (`starts_stopped.rs`).
 //!
@@ -99,6 +99,11 @@ const DOMAIN: Domain = Domain {
         "landed-drawer",
         "landed-days",
         "try",
+        // Served by no record now: the shell stopped reading the closed
+        // orchestrators' own records on 14 December 2026. It stays
+        // listed while a shell from before that may still be up, which
+        // names it among the kinds of its one watch and would have that
+        // watch refused whole, its rows with it, were the kind unknown.
         "closed",
         "agent-window",
         "arrangement",

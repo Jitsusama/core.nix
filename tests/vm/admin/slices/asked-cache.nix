@@ -54,8 +54,9 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
         self.nixosModules.memory
         self.nixosModules.slices
       ];
-      # The series of modules/kernel as nixpkgs builds it, so with nixpkgs'
-      # choice, which that kernel keeps, to sort pages by generation.
+      # The series of modules/kernel as nixpkgs builds it, which like that
+      # kernel can sort pages by generation; the memory module, imported
+      # above, has both rank them by the older lists.
       # That kernel itself is built for one CPU with another scheduler,
       # and is too dear to build for a check. When it moves series this
       # moves with it.
