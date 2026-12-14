@@ -169,7 +169,10 @@
       "in": "agents:landed",
       "name": "Withdraw",
       "verb": "withdraw",
-      "glyph": "dismiss"
+      "glyph": "dismiss",
+      "said": {
+        "outside": "the launcher takes a review back only at your own word in it: Return on Withdraw writes its line, which asks once · nothing asked from outside does, and the review can be dismissed on the change's own page"
+      }
     },
     {
       "id": "agents:spent",

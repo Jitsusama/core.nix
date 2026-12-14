@@ -69,7 +69,7 @@ it("draws a mark with no place nowhere", () => {
   assert.equal(shownOf(scene({ places: some })).size, 10);
 });
 
-it("goes in to an opened cell: it sits at its seat, its own drawn larger, the rest receding", () => {
+it("goes in to an opened cell: it sits on its perch, its own drawn larger, the rest receding", () => {
   const shown = shownOf(opened());
   const here = shown.get(drawn.cursor);
   assert.deepEqual([Math.round(here?.x ?? 0), Math.round(here?.y ?? 0)], [432, 540]);

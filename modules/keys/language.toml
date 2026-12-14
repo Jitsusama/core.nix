@@ -1336,10 +1336,14 @@ range = true
 costly = true
 
 # A review a session approved for him taken back: a landed approval's
-# Withdraw. Its author is told, which can't be taken back, so it's costly.
+# Withdraw. Its author is told, which can't be taken back, so it's costly,
+# and it reaches someone, so it ends: no Return runs it, its line is
+# written instead and asks once. Costly alone, Return on its row took the
+# review back at once (a later council, 2026-12-14).
 # It's not :undo, whose `u` would take a review back at once where he
 # meant his last change put back (a council, 2026-12-14).
 [acts.withdraw]
+ends = true
 command = "withdraw"
 short = "wit"
 kinds = ["list"]

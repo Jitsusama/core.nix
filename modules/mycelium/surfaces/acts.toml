@@ -45,8 +45,8 @@ holds = "`needs-you,stuck`"
 tool = "person_needs"
 
 [act.map.has]
-file = "modules/mycelium/site/site.ts"
-holds = "n: nextNeeding"
+file = "modules/mycelium/site/keymap.ts"
+holds = "n: doing.nextNeeding"
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/on.json"

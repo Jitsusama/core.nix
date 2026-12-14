@@ -3,24 +3,29 @@
 //! take nothing, and a file cut to where its reading stopped.
 
 use super::odd_tests::{a_line, lines, month};
-use super::tests::{NOW, add, renting_at, round};
+use super::tests::{NOW, add, line, renting_at, round};
 use super::*;
 use crate::rent::tests::{machine, sample};
 
-// The ahead note says the stamp to the second and what the clock read,
-// to the minute, at the pass that first met the sample ahead, so it
-// holds still for as long as the clock stays wrong: said with each
-// pass's clock it differed at every pass, and the collection, written
-// only when its text differs, was written again each idle pass. All of
-// rent holds still with it. Before a pass has met it the note says the
-// stamp alone; once the sample isn't ahead the reading is forgotten,
-// and one met ahead again is said with the clock of that meeting.
+// The ahead note says the stamp and what the clock read at the pass
+// that first met the sample ahead, both to the second, so it holds
+// still for as long as the clock stays wrong: said with each pass's
+// clock it differed at every pass, and the collection, written only
+// when its text differs, was written again each idle pass. All of rent
+// holds still with it from pass to pass, over hours already kept, and
+// the history is written of once. Before a pass has met it the note
+// says the stamp alone; once the sample isn't ahead the reading is
+// forgotten, and one met ahead again is said with the clock of that
+// meeting.
 #[test]
 fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let history = History::memory();
     let zone = Zone::named("America/Vancouver").expect("a zone off UTC");
+    let counted = line(30.0, "RUNNING") + &line(15.0, "RUNNING");
+    add(&renting.samples, counted.as_bytes());
+    let counted = take(&history, &renting, NOW, MOST);
     let big = machine("rent-pur3w9-1796490109", "RUNNING", "big", ("fast", 1000.0));
     let listed = sample("2026-10-15T00:30:00.25Z", &[big], 5000.0);
     let listed = serde_json::to_string(&listed).expect("the sample is JSON") + "\n";
@@ -36,30 +41,69 @@ fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
     let says = |rent: &Rent, note: &str| rent.notes.iter().any(|said| said == note);
     let unmet = rent(&history, &renting, &zone, NOW).expect("the hours read");
     let passed = |now: f64| pass(&history, Some(&renting), &zone, now).expect("rent is said");
-    let (first, later) = (passed(NOW + 60.5), passed(NOW + 3600.0));
-    let met = ahead(", which read 2026-10-14T14:31:00Z when that was first seen");
-    let caught_up = passed(NOW + 36_000.0);
+    let first = passed(NOW + 89.5);
+    let (kept, written) = (history.meta(MET), history.written());
+    let later = passed(NOW + 300.0);
+    let rows = history.written() - written;
+    let met = ahead(", which read 2026-10-14T14:31:29Z when that was first seen");
+    assert_eq!(
+        (
+            (counted, early.is_ok(), first.month > 0.0),
+            says(&unmet, &ahead("")),
+            says(&first, &met),
+            (first == later, rows)
+        ),
+        ((Ok(1), true, true), true, true, (true, 0)),
+        "the ahead note didn't hold still over hours kept, or the history was written of \
+         again: {first:?} then {later:?}"
+    );
+    passed(NOW + 36_000.0);
+    let forgotten = history.meta(MET);
     let again = passed(NOW + 7200.0);
     let met_again = ahead(", which read 2026-10-14T16:30:00Z when that was first seen");
     assert_eq!(
+        (kept.as_deref(), forgotten, says(&again, &met_again)),
+        (
+            Some("2026-10-15T00:30:00Z 2026-10-14T14:31:29Z"),
+            None,
+            true
+        ),
+        "a reading wasn't kept with its sample's stamp, or was kept past its sample: {again:?}"
+    );
+}
+
+// A reading kept for another sample, as a pass ended before it could
+// forget one leaves, or one that doesn't read, isn't said of this
+// sample: the pass that meets this one ahead keeps its own.
+#[test]
+fn a_reading_kept_for_another_sample_is_not_said_of_this_one() {
+    let said = |left: &str| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let history = History::memory();
+        add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+        let early = take(&history, &renting, NOW + 36_000.0, MOST);
+        history.set_meta(MET, left).expect("a reading is kept");
+        let rent = pass(&history, Some(&renting), &Zone::utc(), NOW).expect("rent is said");
+        let own = "which read 2026-10-14T14:30:00Z when that was first seen";
         (
             early,
-            says(&unmet, &ahead("")),
-            says(&first, &met),
-            says(
-                &first,
-                "No sample has been read yet, so nothing is counted."
-            ),
-            first == later,
-            caught_up
-                .notes
-                .iter()
-                .any(|note| note.contains("ahead of the clock,")),
-            says(&again, &met_again)
-        ),
-        (Ok(0), true, true, false, true, false, true),
-        "the ahead note didn't hold still, or kept a reading past its sample: {first:?} then \
-         {later:?} then {again:?}"
+            history.meta(MET),
+            rent.notes.iter().any(|note| note.contains(own)),
+        )
+    };
+    let own = || {
+        let kept = "2026-10-15T00:30:00Z 2026-10-14T14:30:00Z".to_owned();
+        (Ok(0), Some(kept), true)
+    };
+    assert_eq!(
+        [
+            said("2026-10-13T00:30:00Z 2026-10-12T14:30:00Z"),
+            said("2026-10-15T00:30:00Z then"),
+            said("soon")
+        ],
+        [own(), own(), own()],
+        "a reading kept for another sample, or one that doesn't read, was said of this one"
     );
 }
 

@@ -748,8 +748,11 @@ write it leaves as it stands, so it stays unbelieved.
 That guards a machine whose sessions run as another
 account than its node's; where they run as the node's own, the
 fence over that folder is the guard. Each session it takes to
-bring back by a kept `asked` the node says in its log as it takes
-it, with as whom. Where the line keeps no
+bring back the node says in its log as it takes it, with as whom:
+one by a kept `asked`, and one of a carry it made itself, with the
+fence that carry's line keeps, the one word there another hand
+could have written, and when the line says it was carried on.
+Where the line keeps no
 `asked`, as one kept before 9 December 2026, where what it keeps
 doesn't read whole as the node writes it, or where it isn't
 believed, the node brings no session back and

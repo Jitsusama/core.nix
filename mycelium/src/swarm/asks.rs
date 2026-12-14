@@ -5,13 +5,28 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::Swarm;
 use crate::client::{Answers, Bounds, written_bounded};
+
+/// The swarm as the node holds it.
+#[derive(Debug, Default)]
+pub struct Swarm {
+    /// The realm it is, such as `work`.
+    pub realm: String,
+    /// Its `team` records.
+    pub teams: Vec<Value>,
+    /// Its `session` records.
+    pub sessions: Vec<Value>,
+    /// The socket it was read at, where that isn't the one the realm's
+    /// node is found at, as one named with `--socket` is; none where
+    /// the realm's own was asked. A call it names for its asker to run
+    /// names that socket, so it asks the node that was read.
+    pub asked_at: Option<PathBuf>,
+}
 
 /// Reads the swarm from the node at `socket` in the daemon interface,
 /// giving up on any read or write taking longer than `within`.
@@ -42,6 +57,7 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Swarm> {
         realm: realm.to_owned(),
         teams: records(1)?,
         sessions: records(2)?,
+        asked_at: (socket != crate::place::reach(realm)).then(|| socket.to_path_buf()),
     })
 }
 

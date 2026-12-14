@@ -250,10 +250,22 @@ onLinux {
   # tie kept, out of reach said under its name, to a screen reader and,
   # with since when, once it is opened, and the outline listing it in a
   # group of its own with every cell counted once.
+  # And the map opened on one network (one-network-live-test.py), at the
+  # address the launcher opens, on that fleet and on node.json's realm,
+  # each telling its networks: every cell of the network inside the
+  # window, clear of the head and the foot, at a desk and on a phone,
+  # every other mark drawn at under half the strength of its own and a
+  # tie off it painted at under half, the keys on its lead or on no cell,
+  # the foot saying which network with no control added, Escape, a press
+  # on open ground and minus letting go a layer a press, a name no
+  # network bears said so over the whole map, the address followed as it
+  # changes, a reading keeping the network, and the outline keeping it,
+  # its cells leading each list and the rest standing back.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
-  # or lineage) fails here.
+  # or lineage), or of a network it is opened on (its name, title, cells or
+  # lead), fails here.
   mycelium-site-reads-live =
     let
       map = sites.localSite {
@@ -282,7 +294,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

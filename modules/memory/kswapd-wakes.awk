@@ -74,7 +74,7 @@ function plain(name,    i, byte, out) {
   return out == "" ? "?" : out
 }
 
-function take(line,    count, head, rest, event, comm, order, flags, key) {
+function take(line,    count, head, rest, event, comm, pid, nameless, order, flags, key) {
   # The kernel's own line for events its buffer dropped, whole. An event's
   # line opens with a name of fifteen bytes at most and then a pid, and
   # the shortest such line is longer than that, so no name can make one.
@@ -101,12 +101,24 @@ function take(line,    count, head, rest, event, comm, order, flags, key) {
   event = rest
   sub(/:.*/, "", event)
   # A head that isn't a program's, as a line written into the instance
-  # by hand has: its event still counts, under no name.
+  # by hand has: its event still counts, under no name. Where the kernel
+  # has no name for the waker its own word stands for one, and the wake
+  # waits for the spell's end under its pid (settle() says what it is
+  # said by then). A pid owed a name takes the first one a later line
+  # of the spell gives it.
   comm = "?"
+  nameless = 0
   if (match(head, before)) {
     comm = substr(head, 1, RSTART - 1)
+    pid = substr(head, RSTART + 1)
     sub(/^[[:space:]]*/, "", comm)
-    comm = plain(comm)
+    sub(/[^0-9].*$/, "", pid)
+    if (comm == "<...>") {
+      nameless = 1
+    } else {
+      comm = plain(comm)
+      if (pid in owed && owed[pid] == "") owed[pid] = comm
+    }
   }
   order = "?"
   if (match(rest, /order=[0-9]+/)) order = substr(rest, RSTART + 6, RLENGTH - 6)
@@ -114,10 +126,29 @@ function take(line,    count, head, rest, event, comm, order, flags, key) {
     flags = ""
     if (match(rest, /gfp_flags=[A-Za-z0-9_|]+/)) flags = substr(rest, RSTART + 10, RLENGTH - 10)
     sizes["order " order]++
+    # Past the pids said apart, a waker with no name is one of the
+    # others: a machine starting programs by the hundred would else
+    # take every key a named waker could have had.
+    if (nameless && !(pid in owed) && length(owed) >= apart) {
+      nameless = 0
+      comm = "other pids"
+    }
+    if (nameless) {
+      key = pid SUBSEP order SUBSEP flags
+      if (key in waits) {
+        waits[key]++
+      } else if (length(asks) + length(waits) < kept) {
+        waits[key] = 1
+        if (!(pid in owed)) owed[pid] = ""
+      } else {
+        past++
+      }
+      return
+    }
     key = "order " order " by " comm " (" flags ")"
     if (key in asks) {
       asks[key]++
-    } else if (length(asks) < kept) {
+    } else if (length(asks) + length(waits) < kept) {
       asks[key] = 1
     } else {
       past++
@@ -129,6 +160,23 @@ function take(line,    count, head, rest, event, comm, order, flags, key) {
   } else {
     unread++
   }
+}
+
+# The wakes that waited under a pid, counted with the rest: by the name
+# a later line of the spell gave that pid, and else by the pid itself,
+# which tells two such wakers apart. The kernel learns a name after the
+# wake, so a program's first wake often comes without one and its next
+# with it; ten seconds are short for a pid to come round to another
+# program. No name reads as a pid, since a name's space is shown by its
+# escape.
+function settle(    key, part) {
+  for (key in waits) {
+    split(key, part, SUBSEP)
+    asks["order " part[2] " by " (owed[part[1]] == "" ? "pid " part[1] : owed[part[1]]) \
+      " (" part[3] ")"] += waits[key]
+  }
+  delete waits
+  delete owed
 }
 
 # Each count of a map with its key, as `N for KEY`.
@@ -148,6 +196,7 @@ function after(said, more) {
 function say(    key, keys, n, i, said, total, named) {
   if (length(sizes) + length(runs) + fails + lost + unread == 0) return
   said = ""
+  settle()
   if (length(sizes) > 0) {
     total = 0
     named = 0
@@ -214,10 +263,16 @@ BEGIN {
   # How many it counts apart in a spell: a program names itself, and may
   # again at each wake, so past these a wake is counted by its size alone.
   kept = 256
-  # Wakes by size, wakes by size, program and flags, and runs by size.
+  # How many pids with no name a spell says apart.
+  apart = 32
+  # Wakes by size, wakes by size, program and flags, and runs by size;
+  # then the wakes waiting under a pid for a name, and each such pid's
+  # name once a line gave it.
   delete sizes
   delete asks
   delete runs
+  delete waits
+  delete owed
   past = 0
   fails = 0
   lost = 0

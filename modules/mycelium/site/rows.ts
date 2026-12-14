@@ -371,7 +371,7 @@ function counted(says: string): string {
  */
 function marked(marks: Line["marks"]): string {
   const dots = marks.map((each) => {
-    const tone = each.tone === "" ? "" : ` ${each.tone}`;
+    const tone = `${each.tone === "" ? "" : ` ${each.tone}`}${each.back ? " back" : ""}`;
     return (
       `<a class="${each.drawn}${tone}" href="${escaped(cellAddress(each.cell))}" tabindex="-1"` +
       ` data-cell="${escaped(each.cell)}" aria-label="${escaped(each.says)}"></a>`
@@ -431,6 +431,7 @@ function node(row: Line, level: number, drawing: Drawing): string {
     row.tone === "" ? "" : "needs",
     row.id.startsWith(REST) ? "more" : "",
     row.open ? "open" : "",
+    row.back ? "back" : "",
     whole ? "whole" : "",
     drawing.deepest === row.id ? "deepest" : "",
   ]

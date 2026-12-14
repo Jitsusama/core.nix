@@ -12,7 +12,11 @@
 //! A closed orchestrator is no cell and stands in no place but under
 //! Networks' fold, so it is found here too, by its name and its title,
 //! as today's rows are: its row as Networks rests it, among the cells
-//! by how well it is found and after a cell found as well.
+//! by how well it is found and after a cell found as well. One whose
+//! session the realm still holds, however it stands, is found as its
+//! cell and not again as closed. Those the harness lists are matched
+//! as it names them, and only the ones found are made in to records,
+//! since each record asks the disk of its folders.
 //! Nothing is kept between searches: with five thousand cells a search
 //! reads each once, and only the fifty it lists are made in to rows.
 
@@ -21,7 +25,7 @@ use serde_json::{Map, Value, json};
 
 use crate::cells_place::PLACE;
 use crate::realm::{Cell, Realm};
-use crate::{cell_row, mission, surveyed};
+use crate::{cell_row, mission, networks_place};
 
 /// How many cells an answer lists at the most.
 pub const FOUND_MOST: usize = 50;
@@ -61,19 +65,32 @@ fn found_by(realm: &Realm, cell: &Cell) -> [String; 3] {
 enum Found<'a> {
     Cell(&'a Cell<'a>),
     /// A closed orchestrator's record (closed.rs).
-    Closed(&'a Value),
+    Closed(Value),
 }
 
-/// What `typed` finds of the `closed` orchestrators, each by its name
-/// and its title, which is as near as a cell's own name.
-fn closed_found<'a>(closed: &'a [Value], typed: &Typed) -> Vec<(usize, i32, Found<'a>)> {
-    (closed.iter())
-        .filter_map(|record| {
-            let one = &record["closed"];
-            let said = |field: &str| one[field].as_str().unwrap_or("");
-            let named = format!("{} {}", said("name"), said("title"));
-            Some((0, Item::of(&named).score(typed)?, Found::Closed(record)))
-        })
+/// What `typed` finds of the closed orchestrators, each by its name
+/// and its title, which is as near as a cell's own name. `one` is an
+/// orchestrator as the harness lists it, or as its record says it: the
+/// two name it alike. One at an address the realm holds a cell for is
+/// that cell's to be found as, running, ended or out of reach.
+fn closed_scored(realm: &Realm, one: &Value, typed: &Typed) -> Option<i32> {
+    let said = |field: &str| one[field].as_str().unwrap_or("");
+    if realm.cell(said("address")).is_some() {
+        return None;
+    }
+    let named = match (said("short"), said("title")) {
+        ("", "") => said("address").to_owned(),
+        (short, title) => format!("{short} {title}"),
+    };
+    Item::of(&named).score(typed)
+}
+
+/// The closed orchestrators `typed` finds, each with how well.
+fn closed_found<'a>(realm: &Realm, typed: &Typed) -> Vec<(usize, i32, Found<'a>)> {
+    let found = |one: &Value| closed_scored(realm, one, typed);
+    let records = realm.inputs.closed_among(|one| found(one).is_some());
+    (records.into_iter())
+        .filter_map(|record| Some((0, found(&record["closed"])?, Found::Closed(record))))
         .collect()
 }
 
@@ -97,13 +114,6 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
         .filter(|most| *most > 0)
         .map_or(FOUND_MOST, |most| most.min(FOUND_MOST));
     let typed = Typed::of(words);
-    // Each closed orchestrator's folder is asked of the disk as its
-    // record is made, so none is made while nothing is typed.
-    let closed = if typed.is_empty() {
-        Vec::new()
-    } else {
-        realm.inputs.closed()
-    };
     let mut found: Vec<(usize, i32, Found)> = if typed.is_empty() {
         Vec::new()
     } else {
@@ -117,30 +127,19 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
                     .find_map(|(tier, text)| Some((tier, Item::of(text).score(&typed)?)))?;
                 Some((tier, score, Found::Cell(cell)))
             })
-            .chain(closed_found(&closed, &typed))
+            .chain(closed_found(realm, &typed))
             .collect()
     };
     // A stable sort, so those alike keep the one order of cells, and a
     // closed orchestrator follows a cell found as well.
     found.sort_by(|one, other| one.0.cmp(&other.0).then(other.1.cmp(&one.1)));
-    // The realm is surveyed for a closed one's row only where one is
-    // among those listed, which is seldom.
-    let listed: Vec<&Value> = (found.iter().take(most))
-        .filter_map(|(_, _, one)| match one {
-            Found::Closed(record) => Some(*record),
-            Found::Cell(_) => None,
-        })
-        .collect();
-    let mut rested = if listed.is_empty() {
-        Vec::new()
-    } else {
-        surveyed::rested(realm, PLACE, &listed)
-    }
-    .into_iter();
+    let said = &realm.inputs.words;
     let rows: Vec<Value> = (found.iter().take(most))
-        .filter_map(|(_, _, one)| match one {
-            Found::Cell(cell) => Some(cell_row::row(realm, cell, PLACE, None)),
-            Found::Closed(_) => rested.next(),
+        .map(|(_, _, one)| match one {
+            Found::Cell(cell) => cell_row::row(realm, cell, PLACE, None),
+            Found::Closed(record) => {
+                networks_place::rested(&said.agents, &said.places, PLACE, record)
+            }
         })
         .collect();
     let keys: Vec<&str> = rows.iter().filter_map(|row| row["key"].as_str()).collect();
@@ -250,7 +249,7 @@ mod tests {
             assert_eq!(
                 lamps,
                 ["LAMP01", "MOORNG", "LAMP02"],
-                "among the cells by how well it is found, after a cell found as well"
+                "among the cells by how well it is found: before one found by its address"
             );
             assert_eq!(
                 found("tides")["keys"],
@@ -258,6 +257,59 @@ mod tests {
                 "an orchestrator whose session runs is its cell, never one closed"
             );
         });
+    }
+
+    #[test]
+    fn a_closed_orchestrator_follows_a_cell_found_as_well_and_is_never_its_own_cell_twice() {
+        let mut inputs = contract::inputs();
+        // One named letter for letter as a cell is, so the two are
+        // found as well as each other; and one whose ended session the
+        // realm still holds.
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-BEACON", "address": "BEACON", "title": "", "short": "Light the Beacon"},
+            {"quest": "QEST-20261101-OLDC01", "address": "OLDC01", "title": "Old Charts",
+                "short": "Old Charts"},
+        ]}));
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms());
+            let found = |words: &str| answer(&realm, &json!({"place": "cells", "words": words}));
+            assert_eq!(
+                found("light the beacon")["keys"],
+                json!(["row:cells:cell:LAMP02", "row:cells:closed:BEACON"]),
+                "the cell first, of two found alike"
+            );
+            let charts = found("old charts");
+            assert_eq!(
+                (&charts["keys"], &charts["found"]),
+                (&json!(["row:cells:cell:OLDC01"]), &json!(1)),
+                "one whose ended session the realm holds is found once, as its cell"
+            );
+        });
+    }
+
+    #[test]
+    fn only_the_closed_orchestrators_asked_for_are_made_in_to_records() {
+        let mut inputs = contract::inputs();
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-MOORNG", "address": "MOORNG", "title": "Winter Moorings"},
+            {"quest": "QEST-BEACON", "address": "BEACON", "title": "Light the Beacon"},
+        ]}));
+        let made = |wanted: &dyn Fn(&Value) -> bool| -> Vec<Value> {
+            (inputs.closed_among(wanted).iter())
+                .map(|record| record["closed"]["address"].clone())
+                .collect()
+        };
+        assert_eq!(made(&|_| true), [json!("MOORNG"), json!("BEACON")]);
+        assert_eq!(
+            made(&|one| one["address"] == "BEACON"),
+            [json!("BEACON")],
+            "one asked for is the one whose folders are looked for"
+        );
+        assert_eq!(
+            made(&|_| false),
+            Vec::<Value>::new(),
+            "and none asked for makes none"
+        );
     }
 
     #[test]
