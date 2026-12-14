@@ -561,22 +561,22 @@ areas sharing one would hide one from a reader:
   refused with whose the gift is and its call; and a word that is no
   quest's id, or a room no quest is given by, refused with no call
   and with who is told.
-- `worker_machine_eases.rs`: a room's node easing its machine. Serving
-  no quests' record, reading for itself the machine that made it and
-  running its sessions as another account, its look tells
-  who orchestrates by its own claims and its lanes' words alone and
-  says so, judges each seat in the fence its node started its hold in,
-  and its carry takes the seat by the quest the seat says it runs; a
-  node no machine made eases nobody, as before, and nor does one
-  whose record of its maker was kept on an end's first word, whose
-  machine declares no worker's or whose sessions run as its own
-  account; its carry's refusal names the seat first. Its look
-  passes over, and its carry refuses, a room beside that its maker
-  never said was given the seat's quest, and every room where what
-  its maker said can't be read. What a room's carry refuses of
-  itself is pinned, each with nobody told and no carry kept: a hold
-  not its node's word, a quest that is no plain name, a room beside
-  that is full.
+- `worker_machine_eases.rs`: a worker machine's node easing its
+  machine. Serving no quests' record, reading for itself the machine
+  that made it and running its sessions as another account, its look
+  tells who orchestrates by its own claims and its lanes' words alone
+  and says so, judges each session in the fence its node started its
+  hold in, and its carry takes the session by the quest the session
+  says it runs; a node no machine made eases nobody, as before, and
+  nor does one whose record of its maker was kept on an end's first
+  word, whose machine declares no worker's or whose sessions run as
+  its own account; its carry's refusal names the session first. Its
+  look passes over, and its carry refuses, a machine beside that its
+  maker never said was given the session's quest, and every machine
+  where what its maker said can't be read. What a worker machine's
+  carry refuses of itself is pinned, each with nobody told and no
+  carry kept: a hold not its node's word, a quest that is no plain
+  name, a machine beside that is full.
 - `eased_where.rs`: where a node's look to ease its own machine may
   carry, as the node hands the look its machines. Held to a file of
   the only machines it carries onto that names none, the look is
@@ -603,15 +603,16 @@ areas sharing one would hide one from a reader:
   record kept of one it carried on, holds the machine the carry
   named alone: of two rooms with room, the look carries to the
   other, whichever was named.
-- `worker_machine_given.rs`: a room's own carry held to what its own
-  disk says the room beside would refuse the seat's start for. Its carry
-  refuses, and its look passes over every room for, a quest the room
-  shares none of itself and a name that is no quest's id, in words
-  that hold none of what the seat said; where what its maker said
-  can't be read the look carries nothing, and the log is told once
-  each time the fault comes. Its look passes over a room beside that
-  doesn't declare that its launcher makes an arrival a session, and
-  chooses the next room that does.
+- `worker_machine_given.rs`: a worker machine's own carry held to what
+  its own disk says the machine beside would refuse the session's
+  start for. Its carry refuses, and its look passes over every
+  machine for, a quest the worker machine shares none of itself and a
+  name that is no quest's id, in words that hold none of what the
+  session said; where what its maker said can't be read the look
+  carries nothing, and the log is told once each time the fault
+  comes. Its look passes over a machine beside that doesn't declare
+  that its launcher makes an arrival a session, and chooses the next
+  machine that does.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
