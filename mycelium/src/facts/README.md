@@ -6,5 +6,10 @@ What `../facts.rs` keeps apart from itself for its length:
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
   says it and as another machine's node reads it.
+- `booted.rs`: when a machine booted and what its network has
+  carried since, as its kernel says them and as another machine's
+  node reads them.
+- `hardware.rs`: what a machine is made of beyond its processor: its
+  graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.

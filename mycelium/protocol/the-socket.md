@@ -1833,7 +1833,18 @@ is changed),
 out of what it reads), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `updated` is how its last
+can't be read is `null`, never a guess. Its `booted` is when it booted
+and what its network has carried since, as its kernel says them: `at`,
+the second it booted, and `received` and `sent`, the bytes that came
+and went since over each interface a default route of its leaves by,
+summed, each interface once and the loopback never. The two counts
+are absent together where it has no default route or its kernel
+counts none of those interfaces, and `booted` itself on macOS, from a
+node built before the word, and where a node hears a word in no shape
+it knows. The kernel counts `at` back from its clock, so a clock set
+moves it by as much and it is no name for a boot; a count is its
+interface's own, so one made again since the boot begins at nought.
+Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
 macOS), and absent where none is kept, as after a reboot. It carries `at`,
