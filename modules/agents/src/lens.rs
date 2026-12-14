@@ -549,6 +549,12 @@ mod tests {
             "moving",
             "a waiting job that says no place gives no place in line to say"
         );
+        let page = contract::made_of(&unplaced, "cell/LAMP02", &[]);
+        let nought: Vec<&String> = (page.iter())
+            .filter(|(_, record)| record.to_string().contains("0th"))
+            .map(|(key, _)| key)
+            .collect();
+        assert_eq!(nought, Vec::<&String>::new(), "nor does its page say one");
     }
 
     #[test]

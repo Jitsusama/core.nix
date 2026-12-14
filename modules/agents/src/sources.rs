@@ -428,7 +428,10 @@ impl Inputs {
             Heard::Talks(answer) => return watched(&mut self.talks, &answer),
             Heard::Teams(answer) => return watched(&mut self.teams, &answer),
             Heard::Networks(answer) => {
-                self.networks_read = true;
+                // Only an answer that says its records, as a watch's
+                // first does: one that says none of them tells nothing
+                // of whether there are any.
+                self.networks_read |= answer.get("records").is_some_and(Value::is_array);
                 return watched(&mut self.networks, &answer);
             }
             Heard::Carries(answer) => return watched(&mut self.carries, &answer),
@@ -1262,6 +1265,8 @@ mod tests {
         let mut inputs = Inputs::default();
         inputs.hear(Heard::Carries(json!({"records": []})), &paths);
         assert!(!inputs.networks_read, "another watch's answer isn't theirs");
+        inputs.hear(Heard::Networks(json!({"changes": []})), &paths);
+        assert!(!inputs.networks_read, "nor is one that says no records");
         inputs.hear(Heard::Networks(json!({"records": []})), &paths);
         assert!(
             inputs.networks_read && inputs.networks.records().next().is_none(),

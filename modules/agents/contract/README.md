@@ -244,7 +244,8 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   near when it closed for one closed cleanly. One whose job waits in
   the machine's queue says its place in line ("2nd in line") where
   another says "moving", as today's row of it does; `held.standing`
-  is `moving` all the same. A live cell holding an
+  is `moving` all the same. A waiting job that says no place gives
+  none to say, on the row or the cell's page. A live cell holding an
   answer he hasn't read says "answered" first, wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",
@@ -456,8 +457,11 @@ today's rows find one: no cell, so its row is the one Networks rests
 under Orchestrations (kind `closed-orchestrator`, `held.closed` whole,
 no act of the daemon's), keyed `row:cells:closed:<ADDRESS>`, among the
 cells by how well it is found and after a cell found as well. One
-whose session the realm still holds, running, parked, out of reach or
-ended, is found as its cell and not again as closed.
+whose own cell the same words find, running, parked, out of reach or
+ended, is listed as that cell and not again as closed; where the words
+find the closed one alone, as when its ended cell goes by another
+name, it is listed closed. Networks rests it either way, and its row
+there holds what a reopening needs (`held.closed`).
 
 The asks Cells answers, each on the daemon's socket:
 
@@ -665,8 +669,10 @@ answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
 late answer dropped. Until this machine's node has answered the
 daemon's watch of its networks, as just after the daemon starts, the
 answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
-can't be told yet, which is not that there is none. A node that
-answered with no network, and a machine that runs no node, have none
+can't be told yet, which is not that there is none. A node that never
+answers that watch, as one that refuses the kind, is answered `unread`
+for as long as the daemon runs, so an asker bounds its own asking
+again. A node that answered with no network, and a machine that runs no node, have none
 by any name and answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
 `{"network": null}` at once.
 

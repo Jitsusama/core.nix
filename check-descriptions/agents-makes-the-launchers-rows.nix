@@ -102,7 +102,7 @@
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
   fifty, a lens shows twelve and its fold, a fold's place and a
   search list fifty, a search finding a closed orchestrator by its name as it
-  rests, after a cell found as well and never one the realm holds a cell for, and a
+  rests, after a cell found as well and never beside its own cell found too, and a
   cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files named for their day, the last thirty-two by name and
