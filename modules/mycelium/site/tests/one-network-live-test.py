@@ -571,6 +571,9 @@ def test_his_first_act_ends_the_wait_on_a_network_not_told_yet(
         page = tab.page
         at_rest(page)
         waited_on(page)
+        # A key held with one the browser takes is the browser's, as loading the page again is.
+        page.keyboard.press("Control+m")
+        expect(page, "a key the browser takes ended the wait").to_have_url(re.compile("#network="))
         if act == "a key":
             # The key that turns the names: an act that takes no cell and moves no view.
             page.keyboard.press("m")
