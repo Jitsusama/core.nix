@@ -109,6 +109,19 @@ does = "Give the keys to the cell"
 act = "append-at-end"
 group = "cells"
 
+# Vim's two that open a line and type on it: the one line a cell
+# has to type on is its prompt (Joel's journal of 2026-12-14 holds
+# o said to change nothing as he went to type).
+[[key]]
+chord = "o"
+does = "Give the keys to the cell"
+group = "cells"
+
+[[key]]
+chord = "O"
+does = "Give the keys to the cell"
+group = "cells"
+
 [[key]]
 chord = "g i"
 does = "Give the keys to the cell"
