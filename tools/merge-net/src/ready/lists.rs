@@ -58,9 +58,9 @@
 //! read it is one the head's landing doesn't hold, and the script
 //! judges nothing on a line saying so, of the landing and of the
 //! older main alike. That is never told as main's own line: main is
-//! not red, it moved. No yes is said over a main that moved
-//! (`stands.rs`), and the weighing made again asks the counts over the
-//! newer, so nothing goes by unjudged. So where no yes was said, of
+//! not red, it moved. No yes of such a weighing stands past a main
+//! that moved (`weighed/apart.rs`), and the weighing made again asks
+//! the counts over the newer, so nothing goes by unjudged. So where no yes was said, of
 //! the head or of main, no refusal judged the head, and main as the
 //! script fetched it is past the main asked over, that is what is
 //! told: a no that learnt nothing of the head would there send its
@@ -564,7 +564,9 @@ pub fn here(
             };
             asked(repo, &whole, sha, &judged)
         },
-        &|| moved(repo, &whole),
+        // The counts went unjudged over a main that moved, so no yes of
+        // this weighing stands past that move (`weighed/apart.rs`).
+        &|| moved(repo, &whole).inspect(|_| super::weighed::apart::leant()),
         super::merged::builds_here(),
     )
     .map_err(|no| {

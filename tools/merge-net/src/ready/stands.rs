@@ -34,10 +34,11 @@ use std::process::ExitCode;
 use crate::git;
 use crate::state::short;
 
-/// How many times a head is weighed in one ask: main moved three times
-/// in seven minutes on 7 December, and past that an ask begun afresh
-/// is no worse off than one that goes on.
-pub const ROUNDS: usize = 3;
+/// How many times a head is weighed in one ask. It was three while
+/// main moved three times in seven minutes; on 14 December it moved
+/// every minute and a half, and an ask begun afresh waits its turn on
+/// a machine again, where one that goes on weighs with warm builds.
+pub const ROUNDS: usize = 5;
 
 thread_local! {
     /// The main the ask on this thread weighs its head against, and the
@@ -220,6 +221,7 @@ fn asked_with(
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         UNJUDGED.set(false);
+        super::weighed::apart::begun();
         let answer = weigh(&main);
         let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
@@ -668,7 +670,7 @@ mod tests {
 
     #[test]
     fn a_main_that_moves_under_each_weighing_ends_the_ask_as_a_no_with_no_yes_said() {
-        let came = ask(&["aaaa", "bbbb", "cccc", "dddd"], &|_| true);
+        let came = ask(&["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff"], &|_| true);
         assert_eq!(
             (came.answer, came.weighed.len(), came.yeses),
             (Ok(ExitCode::FAILURE), ROUNDS, vec![]),
@@ -676,7 +678,7 @@ mod tests {
         );
         assert!(
             came.said.len() == ROUNDS
-                && came.said[ROUNDS - 1].contains("from cccc to dddd")
+                && came.said[ROUNDS - 1].contains("from eeee to ffff")
                 && came.said[ROUNDS - 1].ends_with("ask merge-net ready again"),
             "the last line doesn't say main kept moving and to ask again: {:?}",
             came.said
