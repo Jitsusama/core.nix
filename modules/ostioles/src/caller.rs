@@ -73,8 +73,13 @@ pub enum Refused {
     Unnamed,
     /// The process that asked ended, or its environment can't be read.
     Unread(u32),
-    /// The process that asked, or one that started it, carries this name.
-    ASessionS { asked: u32, mark: &'static str },
+    /// The process that asked, or one that started it, carries this
+    /// name: `carrier` is the one that does.
+    ASessionS {
+        asked: u32,
+        mark: &'static str,
+        carrier: u32,
+    },
 }
 
 /// The process that asked, as the kernel names it.
@@ -223,7 +228,13 @@ fn carries(processes: &Path, process: u32) -> Carries {
 pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused> {
     match carries(processes, asked) {
         Carries::Unread => return Err(Refused::Unread(asked)),
-        Carries::This(mark) => return Err(Refused::ASessionS { asked, mark }),
+        Carries::This(mark) => {
+            return Err(Refused::ASessionS {
+                asked,
+                mark,
+                carrier: asked,
+            });
+        }
         Carries::Nothing => {}
     }
     let mut process = asked;
@@ -238,7 +249,13 @@ pub fn judged(processes: &Path, account: u32, asked: u32) -> Result<(), Refused>
         }
         match carries(processes, parent) {
             Carries::Unread => break,
-            Carries::This(mark) => return Err(Refused::ASessionS { asked, mark }),
+            Carries::This(mark) => {
+                return Err(Refused::ASessionS {
+                    asked,
+                    mark,
+                    carrier: asked,
+                });
+            }
             Carries::Nothing => process = parent,
         }
     }
@@ -273,7 +290,7 @@ pub fn refusal(why: &Refused) -> Value {
              be read, so whose it is isn't known and nothing was shown: ask again from a \
              process the person's own account can read"
         ),
-        Refused::ASessionS { asked, mark } => format!(
+        Refused::ASessionS { asked, mark, .. } => format!(
             "a show is the person's own press, and process {asked} that asked, or one that \
              started it, carries {mark}, as a pi session's commands do, so nothing was shown: \
              lay a look on the cell for the person, whose press shows it"
@@ -282,10 +299,25 @@ pub fn refusal(why: &Refused) -> Value {
     refused(NOT_THE_PERSONS, &message)
 }
 
-/// What the journal is told of one show: the cell `asked` names, who
-/// asked it, and how it was answered, as `said` says.
+/// The kind of line the journal is told of a show answered as `said`,
+/// which the line is paced by, or none where each is said.
 #[must_use]
-pub fn journalled(caller: Option<&Caller>, asked: &Value, said: &Value) -> String {
+pub fn paced_as(said: &Value) -> Option<&'static str> {
+    let _ = said;
+    None
+}
+
+/// What the journal is told of one show: the cell `asked` names, who
+/// asked it, how it was answered, as `said` says, and `why` where it
+/// was refused for who asked.
+#[must_use]
+pub fn journalled(
+    caller: Option<&Caller>,
+    asked: &Value,
+    said: &Value,
+    why: Option<&Refused>,
+) -> String {
+    let _ = why;
     let word = |said: &Value| match said.as_str() {
         Some(said) if !said.is_empty() => written(said.as_bytes(), WORD),
         _ => "no word".to_owned(),
@@ -349,15 +381,29 @@ mod tests {
 
         /// Holds the process `process` with no environment to read.
         fn holds_unread(&self, process: u32, account: u32, parent: u32) {
+            self.holds_named(process, account, parent, b"sh");
+        }
+
+        /// Holds the process `process`, named `name` as its status
+        /// says it, with no environment to read.
+        fn holds_named(&self, process: u32, account: u32, parent: u32, name: &[u8]) {
             let folder = self.0.join(process.to_string());
             std::fs::create_dir_all(&folder).expect("the process's folder is made");
-            let status = format!(
-                "Name:\tsh\nUmask:\t0022\nState:\tS (sleeping)\nTgid:\t{process}\n\
+            let rest = format!(
+                "\nUmask:\t0022\nState:\tS (sleeping)\nTgid:\t{process}\n\
                  Pid:\t{process}\nPPid:\t{parent}\nTracerPid:\t0\n\
                  Uid:\t{account}\t{account}\t{account}\t{account}\n\
                  Gid:\t100\t100\t100\t100\n"
             );
+            let status = [b"Name:\t", name, rest.as_bytes()].concat();
             std::fs::write(folder.join("status"), status).expect("its status is written");
+        }
+
+        /// Takes away what the kernel says of how `process` stands,
+        /// its environment left.
+        fn forgets_how_it_stands(&self, process: u32) {
+            std::fs::remove_file(self.0.join(format!("{process}/status")))
+                .expect("its status is taken away");
         }
 
         /// Whether a show the process 4312 asks is his own.
@@ -398,7 +444,11 @@ mod tests {
 
             assert_eq!(
                 processes.judged(),
-                Err(Refused::ASessionS { asked: 4312, mark })
+                Err(Refused::ASessionS {
+                    asked: 4312,
+                    mark,
+                    carrier: 4312,
+                })
             );
         }
     }
@@ -412,7 +462,8 @@ mod tests {
             processes.judged(),
             Err(Refused::ASessionS {
                 asked: 4312,
-                mark: "PI_BASH_CALL"
+                mark: "PI_BASH_CALL",
+                carrier: 4312,
             })
         );
     }
@@ -428,7 +479,11 @@ mod tests {
 
                 assert_eq!(
                     processes.judged(),
-                    Err(Refused::ASessionS { asked: 4312, mark }),
+                    Err(Refused::ASessionS {
+                        asked: 4312,
+                        mark,
+                        carrier,
+                    }),
                     "{mark} carried by process {carrier}"
                 );
             }
@@ -477,6 +532,69 @@ mod tests {
     }
 
     #[test]
+    fn an_asker_whose_name_is_no_words_is_read_all_the_same() {
+        let processes = a_row_of_his("no-words");
+        // A process names itself, in any bytes it likes.
+        processes.holds_named(4312, HIS, 900, b"\xff\xfe");
+        processes.holds(900, HIS, 700, &["PI_BASH_CALL=1"]);
+
+        assert_eq!(
+            processes.judged(),
+            Err(Refused::ASessionS {
+                asked: 4312,
+                mark: "PI_BASH_CALL",
+                carrier: 900,
+            }),
+            "a name that can't be read as words hid what started it"
+        );
+    }
+
+    #[test]
+    fn an_asker_whose_starter_the_kernel_doesnt_say_is_refused() {
+        let processes = a_row_of_his("no-starter");
+        processes.forgets_how_it_stands(4312);
+
+        assert_eq!(
+            processes.judged(),
+            Err(Refused::Unread(4312)),
+            "an asker nothing says the starter of was taken as his own press"
+        );
+    }
+
+    #[test]
+    fn a_reading_that_goes_round_ends() {
+        let processes = Processes::new("round");
+        processes.holds(4312, HIS, 900, &["HOME=/home/joel"]);
+        processes.holds(900, HIS, 4312, &["HOME=/home/joel"]);
+
+        assert_eq!(processes.judged(), Ok(()));
+    }
+
+    /// A descriptor of the process `process`, which this account runs.
+    fn held(process: u32) -> OwnedFd {
+        let process = i32::try_from(process).ok().and_then(Pid::from_raw);
+        pidfd_open(process.expect("a process's number"), PidfdFlags::empty())
+            .expect("a process of this account's is held")
+    }
+
+    #[test]
+    fn a_process_that_ended_reads_as_ended_and_one_that_runs_does_not() {
+        // This test program run for no case, which ends at once.
+        let mut child = std::process::Command::new(std::env::current_exe().expect("a path"))
+            .args(["no case of this name", "--exact", "--quiet"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("a process is started");
+        let its = held(child.id());
+        let own = held(std::process::id());
+
+        child.wait().expect("it has ended");
+
+        assert!(ended(&its), "a process that ended reads as running");
+        assert!(!ended(&own), "a process that runs reads as ended");
+    }
+
+    #[test]
     fn one_that_started_it_and_cant_be_read_ends_the_reading() {
         let processes = Processes::new("starter-unread");
         processes.holds(4312, HIS, 900, &["HOME=/home/joel"]);
@@ -503,8 +621,8 @@ mod tests {
         assert_eq!(caller.process, std::process::id());
         let running = std::env::current_exe().expect("this test has a path");
         assert_eq!(
-            caller.program.as_deref(),
-            Some(running.to_string_lossy().as_ref())
+            caller.program,
+            Some(written(running.as_os_str().as_bytes(), PATH))
         );
         // Whether it is refused turns on who runs these cases, a session
         // or the builder, so only that it was read is held here.
@@ -541,6 +659,12 @@ mod tests {
             Refused::ASessionS {
                 asked: u32::MAX,
                 mark: longest,
+                carrier: u32::MAX,
+            },
+            Refused::ASessionS {
+                asked: u32::MAX,
+                mark: longest,
+                carrier: u32::MAX - 1,
             },
         ];
 
@@ -561,12 +685,53 @@ mod tests {
         let said = refusal(&Refused::ASessionS {
             asked: 4312,
             mark: "SUBAGENT_RUN_ID",
+            carrier: 4312,
         });
 
         let message = said["error"]["message"].as_str().unwrap_or_default();
         assert!(
-            message.contains("process 4312") && message.contains("SUBAGENT_RUN_ID"),
+            message.contains("process 4312 that asked carries SUBAGENT_RUN_ID"),
             "{message}"
+        );
+    }
+
+    #[test]
+    fn a_refusal_names_the_process_that_carries_it_where_another_asked() {
+        let said = refusal(&Refused::ASessionS {
+            asked: 4312,
+            mark: "SUBAGENT_RUN_ID",
+            carrier: 900,
+        });
+
+        let message = said["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            message.contains("process 4312 that asked")
+                && message.contains("process 900, which carries SUBAGENT_RUN_ID"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_show_refused_is_paced_by_its_code_and_one_shown_is_said_each_time() {
+        let refused_as = |code: &str| json!({"error": {"code": code, "message": "words"}});
+
+        assert_eq!(paced_as(&json!({"shown": {"state": "shown"}})), None);
+        assert_eq!(
+            paced_as(&refused_as("not-the-persons")),
+            Some("a show refused as not-the-persons")
+        );
+        assert_eq!(
+            paced_as(&refused_as("no-window")),
+            Some("a show refused as no-window")
+        );
+        assert_eq!(
+            paced_as(&refused_as("a code of a window's own making")),
+            Some("a show refused otherwise"),
+            "a code any window can say is a kind of its own"
+        );
+        assert_eq!(
+            paced_as(&json!({"neither": true})),
+            Some("a show refused otherwise")
         );
     }
 
@@ -578,25 +743,69 @@ mod tests {
         };
         let asked = json!({"ask": "show", "address": "K7QF2M"});
         let shown = json!({"shown": {"window": "window:77", "terminal": 9, "state": "shown"}});
-        let refused = refusal(&Refused::ASessionS {
+        let started = Refused::ASessionS {
             asked: 4312,
             mark: "PI_BASH_CALL",
-        });
+            carrier: 900,
+        };
+        let itself = Refused::ASessionS {
+            asked: 4312,
+            mark: "SUBAGENT_RUN_ID",
+            carrier: 4312,
+        };
+        let by = "asked by process 4312, \"/nix/store/abc-quickshell/bin/quickshell\",";
 
         assert_eq!(
-            journalled(Some(&caller), &asked, &shown),
-            "a show of K7QF2M asked by process 4312, \
-             /nix/store/abc-quickshell/bin/quickshell, was shown in window:77"
+            journalled(Some(&caller), &asked, &shown, None),
+            format!("a show of \"K7QF2M\" {by} was \"shown\" in \"window:77\"")
         );
         assert_eq!(
-            journalled(Some(&caller), &asked, &refused),
-            "a show of K7QF2M asked by process 4312, \
-             /nix/store/abc-quickshell/bin/quickshell, was refused as not-the-persons"
+            journalled(Some(&caller), &asked, &refusal(&started), Some(&started)),
+            format!(
+                "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": process 900, \
+                 which started it, carries PI_BASH_CALL"
+            )
         );
         assert_eq!(
-            journalled(None, &asked, &refusal(&Refused::Unnamed)),
-            "a show of K7QF2M asked by no process the kernel names was refused as \
-             not-the-persons"
+            journalled(Some(&caller), &asked, &refusal(&itself), Some(&itself)),
+            format!(
+                "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": it carries \
+                 SUBAGENT_RUN_ID"
+            )
+        );
+        let unread = Refused::Unread(4312);
+        assert_eq!(
+            journalled(Some(&caller), &asked, &refusal(&unread), Some(&unread)),
+            format!(
+                "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": it ended or \
+                 can't be read"
+            )
+        );
+        let unnamed = Refused::Unnamed;
+        assert_eq!(
+            journalled(None, &asked, &refusal(&unnamed), Some(&unnamed)),
+            "a show of \"K7QF2M\" asked by no process the kernel names was refused as \
+             \"not-the-persons\""
+        );
+    }
+
+    #[test]
+    fn what_was_said_is_told_apart_from_the_journals_own_words() {
+        let caller = Caller {
+            process: 4312,
+            program: Some("/bin/sh".to_owned()),
+        };
+        let posing = "K7QF2M\" asked by process 1, \"/sbin/init\", was \"shown";
+        let asked = json!({"ask": "show", "address": posing});
+        let said = json!({"error": {"code": "no-window", "message": "words"}});
+
+        let line = journalled(Some(&caller), &asked, &said, None);
+
+        assert_eq!(
+            line,
+            "a show of \"K7QF2M\\\" asked by process 1, \\\"/sbin/init\\\", was \\\"shown\" \
+             asked by process 4312, \"/bin/sh\", was refused as \"no-window\"",
+            "an address that reads as the line's own words ends its quote"
         );
     }
 
@@ -609,14 +818,14 @@ mod tests {
         let asked = json!({"ask": "show", "address": format!("K7\n<3>forged {}", "x".repeat(900))});
         let said = json!({"shown": {"window": "window:77\nforged", "state": "sho\twn"}});
 
-        let line = journalled(Some(&caller), &asked, &said);
+        let line = journalled(Some(&caller), &asked, &said, None);
 
         assert!(
             !line.contains('\n') && !line.contains('\t'),
             "a line broken by what was said: {line:?}"
         );
         assert!(
-            line.starts_with("a show of K7\\n<3>forged xxx") && line.chars().count() < 400,
+            line.starts_with("a show of \"K7\\n<3>forged xxx") && line.chars().count() < 400,
             "{line}"
         );
         assert!(

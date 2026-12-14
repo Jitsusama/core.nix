@@ -18,7 +18,8 @@
 //! it goes to the window touched last, which then says the cell; a
 //! window already on the cell takes it instead; a window named takes it,
 //! and one named that isn't open is refused; what a window refuses is
-//! said in its own words; and it's passed on in a frame's time. And who
+//! said in its own words; and it's passed on with no wait of the
+//! daemon's own. And who
 //! asks it: a show a pi session's command asks, or one such a command
 //! started, is refused and no window is asked, while that command reads
 //! the windows as any does.
@@ -69,9 +70,14 @@ use daemon_client::{Client, Daemon, until};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use ostioles::MOST;
-use ostioles::caller::A_SESSION_S;
 use serde_json::{Value, json};
 use test_pace::Timed;
+
+/// What a command a pi session ran carries in its environment, as the
+/// harness sets them. Written here and not read from the daemon, so a
+/// name the daemon stopped reading fails a case rather than passing
+/// unread by both.
+const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
 
 /// The case that is a window standing in, run only as another starts it.
 const STANDING_IN: &str = "a_window_standing_in";
@@ -1061,6 +1067,11 @@ fn a_show_goes_to_the_window_touched_last_which_then_says_the_cell() {
         json!({"window": later.key(), "terminal": 4242, "state": "shown"}),
         "what the window touched last answered: {said}"
     );
+    assert_eq!(
+        later.shows(),
+        "R8ZT4C",
+        "what the window says it shows at its own socket"
+    );
     until("the window shown the cell never said it alone", || {
         running.showing("R8ZT4C") == [later.key()]
     });
@@ -1130,12 +1141,15 @@ fn what_a_window_refuses_is_said_in_its_own_words() {
 }
 
 #[test]
-fn a_show_is_passed_on_in_a_frames_time() {
-    // A frame at sixty a second, which is what the daemon may add to a
-    // press: it holds the windows already, so a show is one connection
-    // made and one line each way.
+fn a_show_is_passed_on_with_no_wait_of_the_daemons_own() {
+    // A frame at sixty a second is what the daemon adds to a press on an
+    // idle host: it holds the windows already, so a show is one
+    // connection made and one line each way. The bound is stretched by
+    // how busy the host is and a quarter second is added (test-pace), so
+    // what the case tells apart is a daemon that waits on a clock of its
+    // own before it passes a show on, and no frame is measured here.
     const A_FRAME: Duration = Duration::from_millis(16);
-    let running = Running::start("show-in-a-frame");
+    let running = Running::start("show-no-wait");
     let (_earlier, later) = running.with_two_windows();
     let mut his = running.asker(&Whose::His);
 
@@ -1173,6 +1187,16 @@ fn a_show_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
         [json!("K7QF2M"), json!("B3QV1X")],
         "a window was passed a show that was refused"
     );
+    assert_eq!(
+        running.told("was refused as \"not-the-persons\": it carries PI_BASH_CALL"),
+        1,
+        "the journal says who asked the first and what it carries"
+    );
+    assert_eq!(
+        running.told("was refused as"),
+        1,
+        "three refused alike in a moment are three lines of the journal"
+    );
 }
 
 #[test]
@@ -1193,6 +1217,11 @@ fn a_show_asked_by_what_a_sessions_command_started_is_refused() {
         [earlier.shows(), later.shows()],
         [json!("K7QF2M"), json!("B3QV1X")],
         "a window was passed a show that was refused"
+    );
+    assert_eq!(
+        running.told("which started it, carries SUBAGENT_RUN_ID"),
+        1,
+        "the journal names the process that carries it"
     );
 }
 

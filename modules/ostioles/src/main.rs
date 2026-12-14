@@ -395,7 +395,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .clone();
                 show::shown(&sockets, &windows, asked, show::WAITS)
             };
-            let told = caller::journalled(by.caller.as_ref(), asked, &said);
+            let told = caller::journalled(by.caller.as_ref(), asked, &said, by.refused.as_ref());
             eprintln!("<6>ostioles: {told}");
             Some(said)
         })
