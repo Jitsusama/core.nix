@@ -16,7 +16,7 @@ pragma ComponentBehavior: Bound
 // answers is waited for only so long. A cell with no window to open is
 // refused as it's pressed, no ostiole asked. One parked here is woken by
 // the press, which opens nothing and asks for no window of its own as it
-// wakes; once it runs it ends as any does. It exits 0 once that
+// wakes; once it runs it ends as any does, once. It exits 0 once that
 // holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
@@ -139,6 +139,14 @@ ShellRoot {
                 "s-napped", "NAPSHOWN"), { told: "0000000000000001" })] }),
             ends: (raised, spawned) => raised.join() === "51" && spawned.length === 0
                 && root.asked.some(one => one.slice(1).join(" ") === "--to 9002 NAPSHOWN") },
+        { address: "NAPSHOWN", path: "that cell changing again, gone to no second time",
+            unpressed: true,
+            sets: () => node.tell({ changed: [Object.assign(GoToCases.held(Sessions.machine,
+                "s-napped", "NAPSHOWN"), { told: "0000000000000002",
+                presence: { session: "s-napped", addresses: ["NAPSHOWN"], title: "again" } })] }),
+            ends: (raised, spawned) => root.find("NAPSHOWN")?.presence?.title === "again"
+                && raised.length === 0 && spawned.length === 0
+                && root.asked.length === root.pressed.asked },
         { address: "STALENONE", path: "a cell the file of an ostiole killed outright still names",
             ends: (raised, spawned, opened) => root.opened("STALENONE", raised, spawned, opened) },
         { address: "WORDLESS", path: "a cell on another machine with no words to join it by",
@@ -185,6 +193,7 @@ ShellRoot {
             atOnce: true,
             ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
                 && spawned[0].includes(`/pi-sessions/kitty.sock ${opened[0]} `)
+                && spawned[0].endsWith(" harbour s-own") && !Sessions.aPortalsName(opened[0])
                 && raised.length === 0 }
     ]
     property int step: -1
