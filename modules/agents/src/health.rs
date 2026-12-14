@@ -635,6 +635,38 @@ mod tests {
     }
 
     #[test]
+    fn each_check_unread_reads_its_mark_from_its_own_place_and_no_other() {
+        // The launcher's words mark six of these places alike, so each
+        // thing is given its own id for a mark: a check that read its
+        // mark from another place would then wear that place's name.
+        let mut words: Value = serde_json::from_str(crate::said::LAUNCHERS).expect("the words");
+        for thing in words["things"].as_array_mut().into_iter().flatten() {
+            thing["glyph"] = thing["id"].clone();
+        }
+        let spoken = Spoken::from_vocabulary(&words.to_string()).expect("the words read");
+        let read = Read::new();
+        let survey = Survey {
+            machines: Vec::new(),
+            signs: &UNREAD_SIGNS,
+            spoken: &spoken,
+            ..read.survey()
+        };
+        let made = place(&survey);
+        let unread = [
+            ("machines", "agents:machines"),
+            ("queue", "jobs"),
+            ("receptors", "receptors"),
+            ("starts", "agents:start-new-work"),
+            ("carries", "agents"),
+            ("budgets", "agents:budgets"),
+            ("spec", "agents:spec"),
+            ("asked", "agents:asked-for"),
+        ];
+        let worn = unread.map(|(id, _)| check(&made, id)["glyph"].clone());
+        assert_eq!(worn, unread.map(|(_, place)| json!(place)));
+    }
+
+    #[test]
     fn a_check_unread_wears_the_mark_of_the_place_it_judges_and_never_the_tick() {
         let read = Read::new();
         let survey = Survey {

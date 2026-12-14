@@ -54,12 +54,16 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// of. Shared, nothing is said whatever was read. A collection that
 /// isn't there read no day, and neither did the one a watch on hold
 /// writes, which parses and holds no session: none said of either
-/// would be a figure made up, where the top's AI Spend says "…".
+/// would be a figure made up, where the top's AI Spend says "…". Nor
+/// is a file with no cut by session a day read: spend-watch writes
+/// that cut always, empty too, and it is where a cell's figure is
+/// looked for, so without it no cell could have been said to spend.
 fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
-    match spend {
+    let read = |spend: &&Value| spend["sessionsOver"].is_object() && !rent::on_hold(spend);
+    match spend.filter(read) {
         _ if sharing => SpendSeen::Hidden,
-        Some(spend) if !rent::on_hold(spend) => SpendSeen::Read,
-        _ => SpendSeen::Unread,
+        Some(_) => SpendSeen::Read,
+        None => SpendSeen::Unread,
     }
 }
 
@@ -853,36 +857,47 @@ mod tests {
             PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
         };
         // The collection as spend-watch writes it with nothing spent
-        // and no machine rented, and as one on hold writes it.
-        let quiet = json!({"today": "$0", "findings": []});
-        let on_hold = json!({"findings": [{"key": "held", "name": "Watch on hold"}]});
+        // and no machine rented, as one on hold writes it, and a file
+        // that parses and holds no cut by session.
+        let quiet = json!({"today": "$0", "findings": [], "sessionsOver": {}});
+        let on_hold = json!({
+            "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
+        });
+        let shapeless = json!({"today": "$0", "findings": []});
         let unread = json!([{"said": "\u{2026}"}]);
         let mut inputs = contract::inputs();
-        inputs.spend = Some(quiet);
+        inputs.spend = Some(quiet.clone());
         assert_eq!(
             sides(&inputs),
             [json!([{"said": "none"}]), json!([{"said": "none"}])],
             "read and saying no figure of them, they spent none"
         );
-        inputs.spend = Some(on_hold);
-        assert_eq!(
-            sides(&inputs),
-            [unread.clone(), unread.clone()],
-            "a watch on hold read no day, so none would be a figure made up"
-        );
-        inputs.spend = None;
-        assert_eq!(
-            sides(&inputs),
-            [unread.clone(), unread],
-            "nor did one whose collection isn't there"
-        );
+        let unseen = [
+            (
+                Some(on_hold),
+                "a watch on hold read no day, so none would be a figure made up",
+            ),
+            (
+                Some(shapeless),
+                "nor did a file with no cut by session, where a figure is read",
+            ),
+            (None, "nor did one whose collection isn't there"),
+        ];
+        for (spend, why) in &unseen {
+            inputs.spend.clone_from(spend);
+            assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
+        }
         inputs.sharing = true;
-        assert_eq!(
-            sides(&inputs),
-            [json!([]), json!([])],
-            "shared, nothing is said whatever was read: unread is no amount, and still \
-             the row says as little there as it does read"
-        );
+        for (spend, _) in unseen.into_iter().chain([(Some(quiet), "")]) {
+            inputs.spend = spend;
+            assert_eq!(
+                sides(&inputs),
+                [json!([]), json!([])],
+                "shared, nothing is said whatever was read, of {:?}: none is an amount \
+                 and unread is no less a word, and the row says as little of each",
+                inputs.spend
+            );
+        }
     }
 
     /// The record `key` among `records`.
