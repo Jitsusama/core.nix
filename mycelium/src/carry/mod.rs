@@ -1043,11 +1043,11 @@ pub fn back_here_said((quest, here, to): (&str, &str, &str), step: &str, said: &
 }
 
 /// What follows [`ended_said`]'s words of a carry that failed, for
-/// whoever ordered it: of `again`, the sessions that run again on
-/// `here`, that they do; of `not`, each that doesn't, with why; and
-/// where this machine's node started none because the carry failed at
-/// a step by which a start may have been asked on `to` (`asked`),
-/// that, and where to look. Nothing where it has nothing to add.
+/// whoever ordered it: that `again` run again on `here`; of `not`,
+/// each that doesn't, with why; and where `asked`, the carry failing
+/// at a step by which a start may have been asked on `to`, that the
+/// node of the machine carried from starts none, named by its machine,
+/// and where to look. Nothing where it has nothing to add.
 #[must_use]
 pub fn failed_here_said(
     (here, to): (&str, &str),
@@ -1074,8 +1074,8 @@ pub fn failed_here_said(
     if asked {
         let _ = write!(
             said,
-            " A start may have been asked on {to} by that step, so this machine's node \
-             starts nothing again here: `mycelium sessions` shows where each runs."
+            " A start may have been asked on {to} by that step, so {here}'s node starts \
+             nothing again here: `mycelium sessions` shows where each runs."
         );
     }
     said
