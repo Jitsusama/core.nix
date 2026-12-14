@@ -213,9 +213,16 @@ the service to look at, and eero's devices stay as last read.
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
   it first says it has none, so a TV that owns to its apps only once
   awake is found within minutes and one that never does costs seven
-  sweeps an hour, the hourly one among them. A failed look counts
-  toward the hour, so a TV that says nothing of the few apps kept as
-  its own is swept within it. Each look between asks after only those not answered already,
+  sweeps an hour, the hourly one among them; a doubling sweep that
+  finds apps starts the hour over, as does a list of apps it owned to
+  coming back empty, but not asks a sweep left to make again answered
+  later. A failed look at a TV keeping apps
+  as its own counts toward the hour, so one that says nothing of those
+  few is swept within it; at a TV owning to none it isn't counted,
+  since that count is when it's next swept, so one whose sweeps keep
+  failing is swept each minute until one answers, at most a second or
+  two of asks, as a TV never looked at is. Each look between asks
+  after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
   four at a time and starts no ask past five seconds, its two rounds
@@ -223,7 +230,7 @@ the service to look at, and eero's devices stay as last read.
   with nothing answered, as a TV in standby answers nothing, that
   round asks no more, so a silent TV costs each round a second's wait,
   or two where it asks more than four apps, since shares failing
-  together each start one more ask: a look of about two to four
+  together each start one more ask: a look of about one to four
   seconds. A 404 says it hasn't the app, as does a whole app's
   page (its id, name and how it stands) naming another app or a name
   net won't say, which the TV gives again at every ask: an ask refused
@@ -255,8 +262,17 @@ the service to look at, and eero's devices stay as last read.
   address or none, said apart with the way back, so a stranger can't
   rename it even for the minute; that makes the source unreachable
   while no other TV answers as itself. While the last record took this
-  machine as away, such a page is refused whether the TV was heard as
-  itself or not, so a cabled TV is taken as it answers only at home.
+  machine as away (at its start, the record a daemon before it left,
+  as far as its sources carry an outage: five minutes, past a restart
+  after a failed round), or while neither the modem nor the switch
+  answers this round, as at a boot away before any record says so,
+  such a page is refused whether the TV was heard as itself or not,
+  said as met away, so a cabled TV is taken as it answers only at
+  home, and nothing such a round hears is kept. Away is judged by the
+  modem and the switch, so a network elsewhere that answers JSON at
+  the modem's address, or a switch report still saying it answers,
+  reads as home. A record dated ahead of the clock says nothing at
+  the start, as it carries nothing.
   The address is the answer's own word for itself, so this stops a
   bystander, not a box that copies the TV's address, which is kept as
   the TV for as long as it answers. A TV
@@ -413,13 +429,16 @@ says to disconnect it on the accessory's screen. An error said before
 M2's proof counts for nothing, since anything at the address can say
 it. M4 is in the clear, as HAP lays it out, so one on the path that
 passes M1 and M2 through could still forge it: that costs pairing anew
-with the code on the accessory's screen, and reaches nothing. Every
+with the code on the accessory's screen, and reaches nothing, which is
+why `Forgotten` alone of M4's refusals is said as the accessory's word
+and acted on, where the others, steering Joel to its screen, are
+hedged. Every
 other miss keeps the pairing and fails by what kept it, offering what
 could change the outcome. `forget`, asked again, is offered where the
 accessory broke off, put the ask off (HAP's busy or back-off, or HTTP
 429 or a 5xx, at verify or at remove-pairing; a three-digit status of
-600 or more is a refusal), or its answer to forgetting was lost, which the next
-ask settles; why then says in words that adding the word "here"
+600 or more is a refusal), or its answer to forgetting was lost or
+can't be read, which the next ask settles; why then says in words that adding the word "here"
 forgets it here alone, for an accessory that keeps on, and names no
 command, since only the try line is drawn whole to copy. The failure
 reads the same at every ask, so a machine that follows the try line
@@ -434,16 +453,34 @@ the key net keeps won't open, which pairing anew mends. Nothing is
 offered where verify's answer is HTTP but unlike HAP, at any step, or
 a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-An answer that isn't HTTP, or whose status isn't three digits, reads
-as a broken connection. HAP's too many tries, another home's pairing
-and a full list of pairings, each steering Joel to clear the accessory
-on its own screen, are said as what answered at its address says at
-pair-setup and verify, since nothing may have proved itself before
-M2, and M4, which comes after the accessory's proof, travels in the
-clear; at remove-pairing, inside the session, each is the accessory's
-own word. An advert that doesn't offer pairing is said as that alone,
-since it says nothing of why. An HTTP status other than 200 is read for HAP's error in its
-body first, and said with the path it answered. A refusal at
+An answer in the clear that isn't HTTP (an `HTTP/` version, then a
+status of three digits from 100, spaced by any blanks) reads as a
+broken connection; one inside the session that opened under its key
+yet isn't HTTP came from the proven accessory, which may have
+forgotten before answering, so it's said as unreadable, naming the
+accessory, and asked again. A frame there that didn't open, or that
+says it's longer than HAP allows, proved nothing, so it's a lost
+answer: HTTP marks its own refusal with a type of its own
+(`http::is_unlike`), which the session's refusals don't share.
+HAP's too many tries, another home's pairing and a full list of
+pairings, each steering Joel to clear the accessory on its own
+screen, are said as what answered at its address says at pair-setup
+and verify, since nothing may have proved itself before M2, and M4,
+which comes after the accessory's proof, travels in the clear; at
+remove-pairing, inside the session, each is said as the error it is,
+since pair's reading of it can't be true of an accessory that has
+just taken this machine's pairing. An advert is unproven mDNS, so
+what it says of pairing is said as the advert's word. Its `sf` is HAP's
+status flags, a number whose lowest bit says it's paired with nothing,
+so `sf=1` and `sf=5` (a fault found) are open; one whose bit is clear
+says it takes none now and that one paired already, with a home or
+with this machine before, is disconnected on its own screen first. A
+TXT without flags, or with flags that aren't a number, says so at
+every ask and is refused; one whose TXT didn't come in the ask's two
+seconds is asked again, with restarting the accessory as the way out,
+since the ask waits out its time for a TXT sent apart from its SRV.
+An HTTP status other than 200 is read for HAP's error in its body
+first, and said with the path it answered. A refusal at
 remove-pairing comes after the accessory proved itself, and is said
 so. A pairing that merely can't be opened now, systemd-creds not
 answering, is never deleted.
@@ -457,7 +494,8 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   mDNS, so each act first asks the accessory's own address on 5353 from
   a port of net's, with the unicast-answer bit set, rather than asking
   224.0.0.251, whose answers a firewall may drop (`discover.rs`). Its
-  TXT says whether it's open to pairing (`sf=1`).
+  TXT says whether it's open to pairing (`sf`'s lowest bit), and may
+  come in a datagram apart from the SRV, so the two are joined.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -467,8 +505,9 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   nonce (`session.rs`). An accessory that can't prove the code, or signs
   with another key than the one kept, is refused as `Forged`.
 - An accessory outside an Apple home takes one pairing at a time, so one
-  still in a home refuses (`sf=0`, or HAP's error 6) and the refusal says
-  to disconnect it on its own screen. Its maker's app, which goes through
+  still in a home, or holding this machine's pairing from before, refuses
+  (`sf`'s lowest bit clear, or HAP's error 6) and the refusal says to disconnect it on its
+  own screen. Its maker's app, which goes through
   the maker's servers, is untouched by either.
 - The pairing, this machine's controller key and the accessory's key, is
   sealed as a TV's token is (`television/kept.rs` `keep_text`), under

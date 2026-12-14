@@ -2,6 +2,15 @@
 
 The cases of `../../steer.rs` kept apart from its own, by subject:
 
+- `asleep.rs`: which steers waiting unread in an inbox count. Of the
+  acts a node delivers only a park dated no later than now goes
+  uncounted, beside another steer too, and so dated to the
+  millisecond. A park dated ahead, one whose `at` reads as no time
+  and one that says none count; so do words, and a file that can't
+  be read, holds no JSON object or whose act is no word. And that
+  a park leaves a session asleep from the time it says and not a
+  millisecond before, by a clock handed in, whether it says that
+  time with `Z` or with an offset.
 - `unread.rs`: the wake of a park whose presence names a hold in a
   folder of holds that nothing can be read of. One that isn't there
   holds no holder, so nothing wakes the park. One that is there and

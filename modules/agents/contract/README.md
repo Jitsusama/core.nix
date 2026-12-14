@@ -542,9 +542,12 @@ On a cell's page as the daemon makes it today:
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
-  `started_by` names, the book of its machine's node; else "you" where the record's
-  `asked_by`, that node's own reading of who asked, is `"person"`;
-  else the cell its presence says orchestrates it. An address counts
+  `started_by` names, the book of its machine's node; else who the record's
+  `asked_by` says, that node's own reading of who asked: "you" where
+  it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
+  else the cell its presence says orchestrates it. The node says
+  `asked_by` of a hold's booked start only, so a cell brought back
+  or carried says none from then on and falls to its orchestrator. An address counts
   only where it has an address's shape and is not the cell's own, and
   one no cell goes by is said in capitals. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
@@ -565,8 +568,9 @@ On a cell's page as the daemon makes it today:
   of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
   "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
   every one as each list is bound and has no headline.
-- Machine names its machine and steps in to it; what the machine says
-  beside it comes with the place Machines.
+- Machine names its machine at its right, as every part says its value,
+  and steps in to it; it has no note, which is drawn on the chosen row
+  alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, and Its Runs says its helpers as spend-watch words them
   ("councils $1.86"), "none" where it has none. Spend-watch says them in
@@ -670,6 +674,21 @@ alone where none is open: each a row of kind `closed-orchestrator`,
 muted, saying what today's Closed says of it, with no act of the
 daemon's and its record as `held.closed`, which the shell reopens it
 from.
+
+A network's `held` is the `name` the node calls it by and its `shape`,
+and for a repository's network `repository` too: the key Code keys
+that repository's row by (`github:owner/name`), so a row of Code finds
+how its cells stand without a rule of its own. It is read from the
+trees the network's cells work in, the one key they name whose name the
+mesh spells as the network is named. Where no cell of it holds a tree
+of the repository, or two repositories spelled alike both have trees
+there, the row says none, in Networks and in its heading's fold alike.
+None is not known, never no cells. The key says what the trees in view
+agree on: where a fork and its upstream share a name and only one has a
+tree in view, the row says that one's key though cells of both stand in
+the network, and it comes and goes with the cells that hold trees. It
+is a cell's own word, to be matched against Code's keys and never built
+from, and a repository with no remote has none Code would know.
 
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape

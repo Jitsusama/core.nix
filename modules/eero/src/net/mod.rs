@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use crate::model::HomeNetwork;
 
+pub mod heard;
 pub mod told;
 
 /// How long net's record may stand unwritten, in seconds of the machine

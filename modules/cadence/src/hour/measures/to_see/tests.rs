@@ -688,7 +688,7 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
     let file = root.join("named.json");
     fs::write(&file, r#"{"WRITER1": "a page of rooms"}"#)
         .expect("the file of named work couldn't be written");
-    let named = Named::read(file.to_str());
+    let named = Named::read(&file.to_string_lossy()).expect("the file of named work reads");
     let [ruled, unsaid_named, on_named] = measured(&there, now, "OWNER", &named);
     assert_eq!(
         (ruled.now, ruled.target, on_named.now, on_named.target),

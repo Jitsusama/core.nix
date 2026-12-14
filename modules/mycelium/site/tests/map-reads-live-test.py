@@ -43,6 +43,7 @@ from map_live import (
     DAY_MARKS,
     DAY_PAIRS,
     DESK_SIZE,
+    FED,
     FLEET_MARKS,
     GROWN_NEEDS,
     HERE,
@@ -70,6 +71,7 @@ from map_live import (
     grown,
     here,
     home,
+    is_told,
     lines_of,
     mark,
     moved,
@@ -3978,27 +3980,6 @@ def test_a_server_that_goes_is_said_stale_with_the_web_kept(opened: Opened, serv
     )
     expect(foot(page), "the stale map lost count").to_contain_text("7 cells · 5 pairs talking")
     assert placed(page) == marks, "the stale map moved or dropped marks"
-
-
-# Every line the page's feeds send it, kept from before its own script runs, so a case can
-# wait on what the page was told where the page itself says nothing of it.
-FED = """globalThis.fed = [];
-globalThis.WebSocket = class extends WebSocket {
-  constructor(...asked) {
-    super(...asked);
-    this.addEventListener("message", (event) => globalThis.fed.push(String(event.data)));
-  }
-};"""
-
-
-def is_told(page: Page, words: str) -> None:
-    """Wait until one of the page's feeds has sent it a line holding `words`, and it read it."""
-    page.wait_for_function(
-        "(words) => globalThis.fed.some((line) => line.includes(words))",
-        arg=words,
-        timeout=SOON_MS,
-    )
-    page.evaluate("() => new Promise((done) => setTimeout(done, 0))")
 
 
 # Every line of words the foot has said, from before the page's own script ran, so what it

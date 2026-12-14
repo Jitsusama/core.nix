@@ -14,8 +14,11 @@ network is let go; that the keys stand on the network's lead, or on no cell wher
 draws none for it; that the foot says which network in its own line, with no control
 added; that Escape, a press on open ground and minus each let the cell go first and then
 the network, the foot saying so and the address following; that a name no network bears
-is said so over the whole map; that the address changing is followed and a reading keeps
-the network; that the outline keeps it, its cells leading each list and the rest
+is said so over the whole map; that a node which hasn't told its networks yet is waited
+on, its watch broken or refused, the address kept and nothing said of the name, and the
+network taken once it tells them; that a network the node stops telling is let go, said
+to be none and off the address; that the address changing is followed and a reading
+keeps the network; that the outline keeps it, its cells leading each list and the rest
 standing back; and that stepping out of the outline with no network held says nothing
 of one.
 """
@@ -26,8 +29,10 @@ from typing import TYPE_CHECKING, TypedDict
 from urllib.parse import quote
 
 import pytest
+from live_page import readied
 from map_live import (
     DESK_SIZE,
+    FED,
     FLEET_MARKS,
     MARKS,
     PHONE_SIZE,
@@ -41,6 +46,7 @@ from map_live import (
     foot,
     here,
     home,
+    is_told,
     mark,
     visiting,
     visiting_the_fleet,
@@ -425,6 +431,75 @@ def test_a_name_no_network_bears_is_said_so_over_the_whole_map(
         strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
         assert strong == {}, f"marks are dimmed for a network that isn't: {strong}"
         expect(page.locator("#cells [data-here]"), "the keys were put on a cell").to_have_count(0)
+
+
+SKIFFS = "#network=orchestration.skiff1"
+NAMES_NONE = "No network is named"
+
+
+def waited_on(page: Page) -> None:
+    """Hold that the map stands whole, says nothing of the name and keeps its address."""
+    words = foot(page).inner_text()
+    assert NAMES_NONE not in words, f"a network not told yet is said to be none: {words!r}"
+    assert page.url.endswith(SKIFFS), f"the address let the network go: {page.url}"
+    strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
+    assert strong == {}, f"marks are dimmed for a network not told yet: {strong}"
+
+
+def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_once_it_does(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    node.withhold("network")
+    with visiting(browser, home(served, SKIFFS), before=readied(FED)) as tab:
+        page = tab.page
+        at_rest(page)
+        # The node drops the watch it hadn't answered: the server says it broke.
+        node.cut("network")
+        is_told(page, '"broken"')
+        waited_on(page)
+        # A reading comes meanwhile, and the page still waits.
+        came = {"key": "cell:WREN01", "name": "WREN01", "type": "session", "machine": "kestrel"}
+        node.tell("cell", changed=[{**came, "title": "Trim the Lamps", "standing": "quiet"}])
+        at_rest(page, MARKS + 1)
+        waited_on(page)
+        node.answer("network")
+        held(page, "4 on Rig the Skiff for the Season")
+        assert here(page) == "SKIFF1", f"the keys stand on {here(page)}, not the network's lead"
+        assert page.url.endswith(SKIFFS), f"the address let the network go: {page.url}"
+
+
+def test_a_node_that_refuses_its_networks_is_not_said_to_name_none(
+    browser: Browser, networkless_served: Served
+) -> None:
+    with visiting(browser, home(networkless_served, SKIFFS), before=readied(FED)) as tab:
+        page = tab.page
+        at_rest(page)
+        is_told(page, "no network here")
+        waited_on(page)
+
+
+def test_a_network_the_node_stops_telling_is_let_go_and_said_to_be_none(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    with visiting(browser, home(served, SKIFFS)) as tab:
+        page = tab.page
+        held(page, "4 on Rig the Skiff for the Season")
+        node.tell("network", gone=["network:orchestration.skiff1"])
+        expect(foot(page), "a network that ended is not said to be none").to_contain_text(
+            f"{NAMES_NONE} orchestration.skiff1.", timeout=SOON_MS
+        )
+        expect(page, "the address still names a network that ended").not_to_have_url(
+            re.compile("#network=")
+        )
+        strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
+        assert strong == {}, f"marks are dimmed for a network that ended: {strong}"
+        # The keys keep the cell they stood on, so the next Escape is the cell's.
+        assert here(page) == "SKIFF1", f"the keys stand on {here(page)}"
+        lets_go(page, "Escape")
+        expect(page.locator("#cells [data-here]"), "Escape let no cell go").to_have_count(0)
+        expect(foot(page), "Escape was spent on a network not held").not_to_contain_text(
+            "No network held."
+        )
 
 
 def test_the_address_changing_is_followed_and_a_reading_keeps_the_network(

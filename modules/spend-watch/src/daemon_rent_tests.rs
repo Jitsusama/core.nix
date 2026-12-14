@@ -40,12 +40,18 @@ fn config_at(dir: &std::path::Path, rent: Value) -> Config {
     serde_json::from_value(config).expect("the config reads")
 }
 
-/// What the collection written under `dir` says of rent, null where
-/// it says none.
-fn rent_written(dir: &std::path::Path) -> Value {
-    let text = std::fs::read_to_string(dir.join("runtime/collection.json"))
-        .expect("the collection is written");
-    serde_json::from_str::<Value>(&text).expect("the collection is JSON")["rent"].take()
+/// What the file `name` written under `dir`'s runtime folder holds.
+fn written(dir: &std::path::Path, name: &str) -> Value {
+    let text =
+        std::fs::read_to_string(dir.join("runtime").join(name)).expect("the file is written");
+    serde_json::from_str(&text).expect("the file is JSON")
+}
+
+/// What the collection written under `dir` says of rent, none where
+/// it holds no such key: a key written as null is some, since no rent
+/// at all is what tells an account that rents nothing.
+fn rent_written(dir: &std::path::Path) -> Option<Value> {
+    written(dir, "collection.json").get("rent").cloned()
 }
 
 // Two samples a quarter of an hour apart, of one machine running at two
@@ -67,7 +73,7 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
         listed("2026-10-14T14:20:00Z"),
     ];
     std::fs::write(&samples, lines.join("\n") + "\n").expect("the samples are written");
-    let written = |rent: Value| -> Value {
+    let written = |rent: Value| -> Option<Value> {
         let config = config_at(dir.path(), rent);
         let (mut writer, mut desk, hub) = (Writer::new(), Quiet, Hub::new(0));
         let told = Told {
@@ -82,10 +88,11 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
     };
     assert_eq!(
         written(Value::Null),
-        Value::Null,
-        "a config naming no samples wrote rent"
+        None,
+        "a config naming no samples wrote rent, or a key of it that holds nothing"
     );
-    let rent = written(json!({"samples": samples, "shapes": {"big": 2.0}}));
+    let rent = written(json!({"samples": samples, "shapes": {"big": 2.0}}))
+        .expect("a config that rents writes rent");
     assert_eq!(
         (
             &rent["said"]["today"],
@@ -109,7 +116,10 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
 // hold it wrote no rent at all, which a reader took for an account
 // renting nothing for as long as the hold lasted. It is held where the
 // hold's turn writes the collection, and whole: the mark of unread is
-// what tells its zeros from ones counted, and its hours are none.
+// what tells its zeros from ones counted, and its hours are none. The
+// turn writes the hold's own row beside it, with the history's shape,
+// and the status of a watch on hold at the turn's clock, as the hold
+// wrote them before it had a turn of its own.
 #[test]
 fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -129,9 +139,30 @@ fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
     });
     assert_eq!(
         (renting, rent(Value::Null)),
-        (unread, Value::Null),
+        (Some(unread), None),
         "a watch on hold wrote no rent where the config rents, rent that isn't marked \
          unread and whole, or rent where the config rents nothing"
+    );
+    let (held, status) = (
+        written(dir.path(), "collection.json"),
+        written(dir.path(), "status.json"),
+    );
+    let copy = held["findings"][0]["copy"].as_str().unwrap_or_default();
+    assert_eq!(
+        (
+            &held["findings"][0]["name"],
+            copy.contains("at shape 9 where"),
+            &status["heartbeat"],
+            &status["open"]["value"]
+        ),
+        (
+            &json!("Watch on hold"),
+            true,
+            &json!(NOW),
+            &json!("on hold")
+        ),
+        "the hold's turn didn't write the hold's own row with the history's shape, or \
+         the status of a watch on hold at the turn's clock: {copy}"
     );
 }
 

@@ -3,7 +3,10 @@
 //! surfaces, in the unit declared for it, and dropped of any other,
 //! saying why. The kernel's folder of processes, the program and
 //! what the machine declares are stand-ins under a temporary folder,
-//! and each sprout names a machine no link reaches, so none starts.
+//! and each sprout whose line is read names a machine no link
+//! reaches, so none starts. And what the book of starts keeps of a
+//! surface: the word beside who asked, of a sprout begun here whose
+//! surface was proved, and of no other.
 
 use std::os::unix::fs::symlink;
 
@@ -369,4 +372,154 @@ async fn a_surface_named_in_no_lowercase_word_is_dropped_and_never_said_back() {
             "wanted one line that says none of {misnamed:?}"
         );
     }
+}
+
+/// What skiff's book of starts under `dir` keeps of who asked, of
+/// each line that keeps it, once skiff has begun there, by a holder
+/// that runs for real, a sprout that says `surface` asks it, and has
+/// waited one second for a session of it, which is never present.
+async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
+    let asked = Sprout {
+        surface: surface.map(str::to_owned),
+        ..sprout_on_skiff(dir)
+    };
+    let sprouting = skiff.sprouted_within(asked, Duration::from_secs(1));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir, &mut sprouting).await;
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), given_after(&given, "--id"));
+    let_go.0.extend([holder, program]);
+    let _never_present = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book of starts");
+    book.lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("the book's line"))
+        .filter_map(|line| line.get("asked").filter(|asked| !asked.is_null()).cloned())
+        .collect()
+}
+
+// Who asked alone is on the line already, so the book keeps nothing
+// more of the person's sprout that names no surface, nor of one
+// whose word was dropped: a dropped word goes on as none.
+#[tokio::test]
+async fn a_sprout_that_names_no_surface_or_has_it_dropped_keeps_nothing_more_of_who_asked() {
+    for (surface, unit) in [
+        (None, UNIT),
+        (Some("launcher"), "app.slice/app-kitty-2830.scope"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its whole path");
+        let skiff = skiff_proving(&dir, By::Person);
+        grouped(
+            &dir,
+            &format!("/user.slice/user-1000.slice/user@1000.service/{unit}"),
+        );
+        assert_eq!(
+            kept_of(&skiff, &dir, surface).await,
+            Vec::<Value>::new(),
+            "wanted no line keeping who asked of {surface:?} said from {unit}"
+        );
+    }
+}
+
+// A process in the declared unit names the path its program runs
+// from, and a path may hold a line break. Said as it is, what
+// follows the break would be a line of that process's own in the
+// node's log, one reading as a surface proved, so the break is said
+// as its escape and the line stays one.
+#[tokio::test]
+async fn a_program_found_at_a_path_holding_a_line_break_is_said_on_one_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    running(&dir, "another\na sprout is asked by the surface launcher");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(&said);
+    assert!(
+        !why.contains('\n'),
+        "wanted the program found said on one line: {why:?}"
+    );
+    assert!(
+        why.contains("another\\na sprout is asked by the surface launcher, not "),
+        "wanted its line break said as an escape: {why:?}"
+    );
+}
+
+// The same of where the declared link leads, which the line says
+// beside the program found.
+#[tokio::test]
+async fn where_the_declared_link_leads_is_said_on_one_line_though_its_path_holds_a_break() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let led = dir.join("agents\nin-the-store");
+    fs::write(&led, "").expect("the program is laid");
+    let link = dir.join("another-link");
+    symlink(&led, &link).expect("a link to it is laid");
+    declaring(&dir, Some(json!({"unit": UNIT, "program": link})));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(&said);
+    assert!(
+        !why.contains('\n'),
+        "wanted where the link leads said on one line: {why:?}"
+    );
+    assert!(
+        why.contains("agents\\nin-the-store, where "),
+        "wanted its line break said as an escape: {why:?}"
+    );
+}
+
+// A unit's name is its maker's to choose too, and may hold a letter
+// that draws nothing, as one that clears a terminal's line does. The
+// log says the unit found with that letter as its escape.
+#[tokio::test]
+async fn a_unit_found_whose_name_holds_a_letter_that_draws_nothing_is_said_with_it_escaped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    grouped(
+        &dir,
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/shell\u{1b}[2K.scope",
+    );
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs in the unit app.slice/shell\\u{{1b}}[2K.scope, not in {UNIT}, \
+             which this machine declares as proving its surfaces"
+        ),
+        "wanted the letter that draws nothing said as its escape"
+    );
+}
+
+// The session a launcher's sprout begins asks its node who asked its
+// start, and is answered from the book. So the node that proved the
+// launcher asked keeps the word on the start's line, beside who
+// asked and the hash of the seed the session is handed.
+#[tokio::test]
+async fn a_sprout_whose_surface_is_proved_keeps_the_word_on_its_starts_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let kept = kept_of(&skiff, &dir, Some("launcher")).await;
+    let [asked] = &kept[..] else {
+        panic!("wanted one line keeping who asked: {kept:?}");
+    };
+    assert_eq!(
+        asked.get("surface"),
+        Some(&json!("launcher")),
+        "wanted the surface proved kept on the line: {asked}"
+    );
+    assert_eq!(
+        asked.get("by"),
+        Some(&json!("person")),
+        "wanted who asked beside it: {asked}"
+    );
+    let hashed = asked.get("words").and_then(Value::as_str).map(str::len);
+    assert_eq!(
+        hashed,
+        Some(64),
+        "wanted the hash of its seed beside it: {asked}"
+    );
 }

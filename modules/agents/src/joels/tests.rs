@@ -96,10 +96,17 @@ fn joel_can_act_for_each_to_do_now_by_its_quest_and_owner() {
 }
 
 /// A to-do a session on another machine says now, as the to-do
-/// daemon serves one.
+/// daemon serves one: its owner's session is the id `sayer` holds
+/// after its first slash, since the daemon writes `of` from the
+/// owner's address, a slash and that session (modules/to-do's
+/// acts.rs). Laid with a session of its own, each record here was one
+/// the daemon can't write (a council, 2026-12-14). A case that hands
+/// a sayer of another shape, or an owner by another address, lays
+/// what another writer might.
 fn said_elsewhere(quest: &str, sayer: &str, owner: &str) -> Value {
+    let session = sayer.split_once('/').map_or("", |(_, id)| id);
     json!({"state": "now", "far": true, "of": sayer,
-        "item": {"quest": quest, "owner": {"address": owner, "session": "s"}}})
+        "item": {"quest": quest, "owner": {"address": owner, "session": session}}})
 }
 
 /// Whether a session wanting an action reads as waiting on Joel, as
@@ -429,6 +436,122 @@ fn a_to_do_said_elsewhere_counts_by_the_id_of_the_session_that_said_it_whatever_
              weighed otherwise than"
         );
     }
+}
+
+#[test]
+fn a_to_do_said_elsewhere_by_its_quests_keeper_counts_for_each_session_with_the_quest_loaded() {
+    // The usual shape: a record goes by its sayer's first address, its
+    // quest's, and the to-do daemon lays one only for the quest its sayer
+    // has loaded, so the sayer keeps the quest it names.
+    let quest = "QEST-20261107-SKIFF1";
+    let can = JoelCan::from_to_dos(&[said_elsewhere(quest, "SKIFF1/s-skiff1", "SKIFF1")]);
+    let asks = |id: &str, loaded: Option<&str>| {
+        let mut presence = json!({"wants": {"kind": "action"}, "session": id,
+            "addresses": ["SKIFF1", "OWN002"]});
+        if let Some(loaded) = loaded {
+            presence["questInfo"] = json!({"id": loaded});
+        }
+        asks_joel(Some(&presence), &can)
+    };
+    assert!(
+        asks("s-skiff1", Some(quest)),
+        "the session that said a to-do elsewhere wasn't read as waiting on Joel for it"
+    );
+    assert!(
+        asks("s-skiff2", Some(quest)),
+        "a session with the quest loaded that its keeper says a to-do on elsewhere wasn't \
+         read as waiting on Joel, where each is for a to-do of the folder's own"
+    );
+    assert!(
+        !asks("s-skiff2", None),
+        "a session that lists the sayer's address, with no quest loaded, was read as \
+         waiting on Joel for a to-do it didn't say"
+    );
+    assert!(
+        !asks("s-skiff2", Some("QEST-20261107-HARBOR")),
+        "a session with another quest loaded was read as waiting on Joel for a to-do on \
+         a quest it hasn't"
+    );
+}
+
+#[test]
+fn reading_the_to_dos_gives_the_journal_a_line_for_each_now_that_names_no_session() {
+    let records = [
+        said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
+        said_elsewhere("QEST-20261107-SKIFF1", "SKIFF1/s-skiff1", "SKIFF1"),
+        json!({"state": "later", "far": true, "of": "LATER1/"}),
+        json!({"state": "now", "item": {"quest": "QEST-20261106-REEF01"}}),
+        said_elsewhere("QEST-20261116-EBB002", "DRIFT1/", "DRIFT1"),
+    ];
+    let mut said = HashSet::new();
+    let (can, lines) = JoelCan::read_to_dos(&records, &mut said);
+    assert_eq!(
+        lines.len(),
+        1,
+        "reading five records, one sayer of two now that names no session, gave the \
+         journal other than one line: {lines:?}"
+    );
+    assert!(
+        lines[0].contains("\"DRIFT1/\""),
+        "the journal's line names another sayer than the one that named no session: {lines:?}"
+    );
+    assert!(
+        can.said_by("s-skiff1") && can.contains("REEF01"),
+        "reading the records with one naming no session dropped a sayer or a folder's own"
+    );
+    let (_, again) = JoelCan::read_to_dos(&records, &mut said);
+    assert_eq!(
+        again,
+        Vec::<String>::new(),
+        "a second reading of the same records said their unnamed sayer again"
+    );
+}
+
+#[test]
+fn a_to_do_said_elsewhere_that_names_no_session_is_said_once_in_the_journal() {
+    let mut said = HashSet::new();
+    let unnamed = said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1");
+    let line = unnamed_line(&mut said, &unnamed).unwrap_or_default();
+    assert!(
+        line.starts_with("agents: ") && line.contains("\"DRIFT1/\""),
+        "a to-do said elsewhere that names no session wasn't said with its sayer as \
+         written: {line:?}"
+    );
+    assert_eq!(
+        unnamed_line(&mut said, &unnamed),
+        None,
+        "the same sayer naming no session was said a second time"
+    );
+    let broken = json!({"state": "now", "far": true, "of": "A\nagents: forged"});
+    let line = unnamed_line(&mut said, &broken).unwrap_or_default();
+    assert!(
+        !line.is_empty() && !line.contains('\n'),
+        "a sayer with a line break in it started a journal line of its own: {line:?}"
+    );
+    let long = json!({"state": "now", "far": true, "of": "B".repeat(400)});
+    let line = unnamed_line(&mut said, &long).unwrap_or_default();
+    assert!(
+        line.contains(&"B".repeat(OF_MOST)) && !line.contains(&"B".repeat(OF_MOST + 1)),
+        "a long sayer wasn't cut to the most a line shows: {line:?}"
+    );
+    let untold = json!({"state": "now", "far": true});
+    assert!(
+        unnamed_line(&mut said, &untold).is_some_and(|line| line.contains("no text")),
+        "a to-do said elsewhere with no sayer written wasn't said as bearing none"
+    );
+    for at in said.len()..UNNAMED_MOST {
+        let record = json!({"state": "now", "far": true, "of": format!("X{at}")});
+        assert!(
+            unnamed_line(&mut said, &record).is_some(),
+            "sayer {at} of the first {UNNAMED_MOST} naming no session went unsaid"
+        );
+    }
+    let past = json!({"state": "now", "far": true, "of": "PAST"});
+    assert_eq!(
+        unnamed_line(&mut said, &past),
+        None,
+        "a sayer past the first {UNNAMED_MOST} naming no session was still said"
+    );
 }
 
 #[test]

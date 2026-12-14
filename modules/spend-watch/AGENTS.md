@@ -272,11 +272,15 @@ feed speaks.
   left out where rent is read: with it every figure is nothing known,
   `hours` is empty, no sample is seen and `notes` says why, where
   rent before a first sample has the same empty `seen` and null `rate`
-  over zeros that are counted. No `rent` at all is an account that
-  rents nothing, with three exceptions a reader holds itself: a watch
-  built before this mark writes none on hold, so the held row is rent
-  unread too; a pass that fails before it sums leaves the last `rent`
-  standing; and `show collection` says none. Rent
+  over zeros that are counted. A reader takes empty `hours` as rent
+  unread too, whatever the mark says: rent that is read always says
+  twenty, and a watch built just before the mark wrote unread rent
+  with none. No `rent` at all is an account that rents nothing, with
+  three exceptions a reader holds itself: a watch built before either
+  writes none on hold, so the held row is rent unread too; until a
+  pass of this run has written, the last run's `rent` or lack of it
+  stands, as it does after a pass that fails before it sums; and
+  `show collection` says none. Rent
   joins no budget, cap, forecast or
   finding. The agents daemon reads `rent` from the collection for a
   machine's page. `src/rent.rs` prices a span,

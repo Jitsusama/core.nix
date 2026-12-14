@@ -540,8 +540,28 @@ mod said {
         let items = &said["classes"][0]["items"];
         assert_eq!(items[0][key], gib / 4, "and of each thing in it: {said}");
         assert_eq!(items[6][key], 7 * gib / 4, "{said}");
+        let swap = &said["classes"][1];
+        assert_eq!(swap["name"], "swap files", "the kernel's list: {said}");
+        assert_eq!(
+            swap.get(key),
+            None,
+            "a class no count read says nothing of it, beside one that does: {said}"
+        );
         let in_words = "Of what is stored, 9.0 GiB is kept and read by nothing";
         assert!(words.contains(in_words), "{in_words:?} isn't said: {words}");
+        // Writing the file anew gives nothing back while a snapshot
+        // reads another part of its run, and the words say where the
+        // bytes lie.
+        for said in [
+            "and each snapshot or copy that reads the run gone",
+            "With --json each class and thing says its share as kept_unread_bytes",
+        ] {
+            let flat = words.replace('\n', " ");
+            assert!(flat.contains(said), "{said:?} isn't said: {words}");
+        }
+        let untrue = "until it is written anew";
+        let flat = words.replace('\n', " ");
+        assert!(!flat.contains(untrue), "{untrue:?} is said: {words}");
         // As a guard from before it read them kept its count, and as a
         // count of a disk of fresh files says.
         let mut before = super::counted(disk, 1_796_850_000.0);

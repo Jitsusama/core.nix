@@ -95,6 +95,31 @@ pub(super) fn kept(file: &Path) -> Result<BTreeMap<String, u64>, Refusal> {
 /// never stops this one.
 const COUNTS_WITHIN: Duration = Duration::from_millis(200);
 
+/// The day's counts, held as a lock on the folder's `counts.lock` and
+/// let go as this drops.
+///
+/// A lock on a file is the open file's, so a process the node starts
+/// while a count is kept holds a copy of it until it runs its own
+/// program, and under load that is longer than the next lend waits.
+/// Unlocking as it drops lets go through every copy at once, so a
+/// count kept leaves the counts free for the next.
+struct Counts(fs::File);
+
+impl Drop for Counts {
+    fn drop(&mut self) {
+        // Closing the file lets go anyway once every copy is closed.
+        let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
+    }
+}
+
+impl std::ops::Deref for Counts {
+    type Target = fs::File;
+
+    fn deref(&self) -> &fs::File {
+        &self.0
+    }
+}
+
 /// How many requests a lend's machine may make a day, and what a model's
 /// may spend.
 #[derive(Debug, Clone, Copy)]
@@ -268,12 +293,12 @@ impl Lender {
     /// The folder's `counts.lock`, held for as long as what it answers
     /// lives, waiting at most [`COUNTS_WITHIN`] for another node holding
     /// it, since this runs on the node's only thread.
-    fn locked(&self) -> io::Result<fs::File> {
+    fn locked(&self) -> io::Result<Counts> {
         let lock = lock_file(&self.folder, "counts.lock")?;
         let began = Instant::now();
         loop {
             match rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
-                Ok(()) => return Ok(lock),
+                Ok(()) => return Ok(Counts(lock)),
                 Err(rustix::io::Errno::WOULDBLOCK) if began.elapsed() < COUNTS_WITHIN => {
                     std::thread::sleep(Duration::from_millis(5));
                 }
@@ -283,5 +308,49 @@ impl Lender {
                 Err(error) => return Err(error.into()),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A lock on a file is the open file's, so a process the node starts
+    // while a count is kept holds a copy of that lock until it runs its
+    // own program, which under load is longer than a lend waits. A
+    // count kept is let go through every copy, so the next lend is
+    // counted and not refused as if another node held the day's counts.
+    #[test]
+    fn a_lend_is_counted_while_a_copy_of_the_lock_a_count_before_it_held_is_open() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Lender::new(
+            dir.path().join("lend.json"),
+            Vec::new(),
+            dir.path().join("lend"),
+            None,
+        );
+        let held = lender.locked().expect("the day's counts are locked");
+        let copy = held
+            .try_clone()
+            .expect("a copy of the open lock, as a process started meanwhile holds");
+        drop(held);
+
+        let counted = lender.counted("wren", "2026-12-14", |tally| {
+            tally.requests += 1;
+            Ok(())
+        });
+
+        assert_eq!(
+            counted.map_err(|refusal| refusal.why),
+            Ok(()),
+            "a lend is counted while a copy of the lock before it is open"
+        );
+        let kept = kept(&dir.path().join("lend").join("counts-2026-12-14.json"));
+        assert_eq!(
+            kept.map_err(|refusal| refusal.why),
+            Ok(BTreeMap::from([("wren".to_owned(), 1)])),
+            "wren's one request is kept"
+        );
+        drop(copy);
     }
 }
