@@ -104,26 +104,32 @@ function watch(heeding: Heeding): Watches {
    * as its watch breaks or mends, since a kind refused is one it may have to say.
    */
   const apart = (kind: string): Apart => {
-    let once = false;
+    let lived = false;
     let broken = false;
     const { held } = follow(
       { feed: "node", kind },
       {
-        moved: () => {
-          once = true;
-          owe();
-        },
+        moved: owe,
         stands: (now) => {
           const was = broken;
           broken = now.state === "broken";
           if (broken !== was) {
             heeding.stands();
           }
+          // What it holds is the node's from the moment it stands live, so a reading is owed.
+          if (now.state === "live" && !lived) {
+            lived = true;
+            owe();
+          }
         },
         problem: () => undefined,
       },
     );
-    return { held, answered: () => once, refused: () => broken && !once };
+    // The server sends a page that joins a watch what it holds before how it stands, and
+    // that is nothing where the node never answered: so records told are no answer, and
+    // a watch has answered once it has stood live or holds a record.
+    const told = (): boolean => lived || held.all().length > 0;
+    return { held, answered: told, refused: () => broken && !told() };
   };
 
   /** Watches a kind the page waits on, answering with the records its watch holds. */
