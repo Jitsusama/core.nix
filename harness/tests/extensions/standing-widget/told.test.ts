@@ -515,7 +515,7 @@ describe("whether the Landed line is behind a landing", () => {
 		});
 
 		expect(staleNote(waiting(NOW - 40 * MINUTE), landing, NOW)).toMatch(
-			/live on it\. The Waiting on line is as it was said at 13:50 \("the 'merge' machine"\)\. If that wait is over, clear it with waitingOn "", or say what you wait on now\.$/,
+			/live on it\. The Waiting on line is as it was said at 13:50 \("the 'merge' machine"\)\. If that wait is over, clear it with waitingOn ""; if it still holds, leave it as it is\.$/,
 		);
 		expect(staleNote(waiting(NOW - 5 * MINUTE), landing, NOW)).toMatch(
 			/live on it\.$/,
