@@ -12,8 +12,9 @@
 # faults are the ones the builder names, each said in its own words: a page
 # in a folder the account may not write, a page whose copy's name is too
 # long, a link on a page's path that leads back to itself, a record the
-# account may not read, and a file the account may not write over; a page
-# under what is no folder is no page, and nothing is said. A build that
+# account may not read, a file the account may not write over, an old
+# script it may not take away, and a part of a path that is no folder; a
+# page under what is no folder is no page, and nothing is said. A build that
 # passed a file over says last how many, that each stays until what is in
 # its way is moved, or, where a fault is nothing standing at a name, until
 # what stops each is mended, and the command that builds it again. A sites'
@@ -34,12 +35,14 @@
 # current ends 0 with nothing touched or taken away. A record that can't be
 # read where no home is built yet leaves a home with none of its rows, the
 # fault said; a record that is a link is read where it leads; and a record
-# or a page that says it is vast is said as too large, unread. A build held
+# or a page is read at its most and said as too large, unread, one byte
+# past it. A build held
 # between making a copy and moving it, while a second builds the home whole,
 # ends 0 as the second does, its copy left to it; one stopped there by a
 # signal leaves no copy; a copy under the number of a build no longer
-# running is taken away by a build that writes its file, and one under a
-# running process's number is left; and a builder with no sources ends as
+# running is taken away by a build that writes its file, one under a
+# running process's number is left, and one that can't be taken away is
+# left unsaid; and a builder with no sources ends as
 # the machine's fault. Every case runs, so one failure names each case that
 # fails.
 # usage: home-tells-whose-fault-it-is.sh <python> <sources> <failing-disk>
@@ -70,7 +73,7 @@ within=60
 bounded=yes
 (ulimit -v 1000000) 2> /dev/null || bounded=no
 [ "$bounded" = yes ] ||
-  echo "note: no memory bound here, so the endless device's case is stopped in five seconds" >&2
+  echo "note: no memory bound here, so the endless device's case is stopped in 15 seconds" >&2
 
 fail() {
   echo "home-tells-whose-fault-it-is: $*" >&2
@@ -213,10 +216,13 @@ ends "a list that is a pipe" 0 ""
 whole "a list that is a pipe" index.html llms.txt index.md rows.json
 laid "rows linked to a device with no end"
 ln -s /dev/zero "$work/rows linked to a device with no end/rows.json"
-[ "$bounded" = yes ] || within=5
+# Where nothing bounds the build's memory its time is bounded instead, to
+# what a whole build takes on a machine other work shares, and the bound
+# stands until the case has said by it how long the build was given.
+[ "$bounded" = yes ] || within=15
 build "rows linked to a device with no end"
-within=60
 ends "rows linked to a device with no end" 0 ""
+within=60
 whole "rows linked to a device with no end" index.html llms.txt index.md rows.json
 
 # A build makes its copy new, through no link, so one planted at the name
@@ -257,6 +263,10 @@ ends "a folder the account may not write" "$record" \
 written=$(find "$work/a folder the account may not write" -type f -printf '%P\n' | sort)
 [ "$written" = $'sites.json\nwren/index.html' ] ||
   fail "a folder the account may not write: the folder now holds $written"
+# Wren's own folder is still the account's to write, so its page is where a
+# build that went on past the sites' folder would show.
+! grep -q 'sites strip' "$work/a folder the account may not write/wren/index.html" ||
+  fail "a folder the account may not write: a page took its strip"
 
 # Holds that nothing under $work/$1 was touched since its files were listed
 # as $2, by each file's time.
@@ -284,14 +294,15 @@ ends "$current" 0 ""
   fail "$current: the home's own line said: $said"
 untouched "$current" "$before"
 # An old script standing there is something to take away, so that home is
-# not current, and the folder is said.
+# not current, and the folder is said. The one line said is what holds that
+# nothing was tried: the system keeps the script in such a folder whatever
+# the builder does, so that it still stands would show nothing.
 chmod u+w "$work/$current"
 echo 'the old script' > "$work/$current/home.js"
 chmod a-w "$work/$current"
 build "$current"
 ends "$current" "$record" \
   "home: the sites' folder isn't this account's to write, so nothing was written"
-[ -f "$work/$current/home.js" ] || fail "$current: the old script was taken away"
 
 # A site's folder is the sessions' as the sites' folder is, so a page in one
 # the account may not write keeps the strip it had, and is said in the
@@ -353,6 +364,21 @@ done
 ends "$refused" "$record" "${want}home: 4 passed over, $stays"
 left=$(find "$work/$refused" -name '.*.new' -printf '%P ')
 [ -z "$left" ] || fail "$refused: a copy was left in the sites' folder: $left"
+# So is an old script the account may not take away, which stays.
+kept="an old script the account may not take away"
+laid "$kept"
+echo 'the old script' > "$work/$kept/home.js"
+build "$kept" "$disk" take=EACCES:home.js
+want="home: home.js $folder can't be taken away"
+want+=" (what stands there isn't this account's to take away): passed over"
+ends "$kept" "$record" "$want"$'\n'"home: 1 passed over, $stays"
+[ -f "$work/$kept/home.js" ] || fail "$kept: the old script was taken away"
+# A part of a file's path that is no folder is something standing in its
+# way, which only the stand-in can put there once the build has begun.
+laid "a path through what is no folder"
+build "a path through what is no folder" "$disk" make=ENOTDIR:4
+want="home: index.html $folder can't be written (a part of its path is no folder): passed over"
+ends "a path through what is no folder" "$record" "$want"$'\n'"home: 1 passed over, $stays"
 
 # Holds that the build of $1, which the case has laid, on a disk failing as
 # the stand-in's word $2 says, ended as a fault of the machine's: by 1, its
@@ -498,21 +524,31 @@ elif ! grep -qs '0 growing' "$work/a record that is no JSON, with no home yet/in
   fail "a record that is no JSON, with no home yet: no home was built"
 fi
 
-# A file is read only up to a most, so one that says it is vast, as a sparse
-# file may, costs a line and no memory: a record keeps the last build, and a
-# page the strip it had.
-laid "a record too large to read"
-build "a record too large to read"
-truncate -s 2G "$work/a record too large to read/sites.json"
-build "a record too large to read"
-want="home: $work/a record too large to read/sites.json can't be opened"
-ends "a record too large to read" "$record" \
-  "$want (it is larger than 4 MB), so the last build stays"
-laid "a page too large to read"
-truncate -s 2G "$work/a page too large to read/wren/index.html"
-build "a page too large to read"
+# A file is read only up to a most, so one past it costs a line and no
+# memory: a record keeps the last build, and a page the strip it had. Each
+# is planted at its most, to the byte, where it is read as any is, and then
+# one byte past it, so the bound itself is held and not only a file far
+# beyond it.
+laid "a record at its most"
+sized=$(wc -c < "$work/a record at its most/sites.json")
+printf '%*s' "$((4 * 1024 * 1024 - sized))" '' >> "$work/a record at its most/sites.json"
+build "a record at its most"
+ends "a record at its most" 0 ""
+whole "a record at its most" index.html llms.txt index.md rows.json
+printf ' ' >> "$work/a record at its most/sites.json"
+build "a record at its most"
+want="home: $work/a record at its most/sites.json can't be opened"
+ends "a record at its most" "$record" "$want (it is larger than 4 MB), so the last build stays"
+laid "a page at its most"
+truncate -s "$((32 * 1024 * 1024))" "$work/a page at its most/wren/index.html"
+build "a page at its most"
+ends "a page at its most" 0 ""
+whole "a page at its most" index.html llms.txt index.md rows.json
+laid "a page past its most"
+truncate -s "$((32 * 1024 * 1024 + 1))" "$work/a page past its most/wren/index.html"
+build "a page past its most"
 want="home: the strip of \"wren/index.html\" wasn't written: it can't be read or written"
-ends "a page too large to read" 0 "$want (it is larger than 32 MB)"
+ends "a page past its most" 0 "$want (it is larger than 32 MB)"
 
 # A record that is a link is read where it leads, as a page is.
 mkdir -p "$work/a record that is a link/wren"
@@ -575,16 +611,19 @@ left=$(find "$work/a build stopped by a signal" -name '.*.new' -printf '%P ')
 # A build killed outright leaves its copy, under its own number. A build
 # that writes the file takes such a copy away, and never one whose number
 # is a running process's, as a build still going is: here this script's.
+# One it can't take away, here a folder, is in no file's way: it stays,
+# and nothing is said of it.
 (exit 0) &
 gone=$!
 wait "$gone"
 laid "copies of builds no longer running"
 echo 'half a copy' > "$work/copies of builds no longer running/.rows.json.$gone.new"
 echo 'half a copy' > "$work/copies of builds no longer running/.rows.json.$$.new"
+mkdir "$work/copies of builds no longer running/.index.md.$gone.new"
 build "copies of builds no longer running"
 ends "copies of builds no longer running" 0 ""
-left=$(find "$work/copies of builds no longer running" -name '.*.new' -printf '%P ')
-[ "$left" = ".rows.json.$$.new " ] ||
+left=$(find "$work/copies of builds no longer running" -name '.*.new' -printf '%P\n' | sort)
+[ "$left" = ".index.md.$gone.new"$'\n'".rows.json.$$.new" ] ||
   fail "copies of builds no longer running: the copies left in the sites' folder are: $left"
 
 # A builder with no sources to build from is the machine's fault, never the
