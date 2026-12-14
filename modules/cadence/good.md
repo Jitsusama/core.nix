@@ -284,7 +284,9 @@ holding a space, as one broken across two lines does, is counted too.
 ## Crowded Machines
 
 - Measures: `crowded`
-- Target: 0 machines over their room while another has room.
+- Target: 0 machines over their room while another has room, one with no session on it
+  aside: its node holds nothing running and no session a realm lists sits on it. None is set
+  aside while a pi host here resumes, whose sessions are listed as ended until each is back.
 - Joel, 21 Nov: "I need more machines ... i need for sessions to take less resources and i need
   more things to run them on"
 - Over costs him: the machine under his hands slows while another sits with room to spare.
