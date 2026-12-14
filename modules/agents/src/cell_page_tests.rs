@@ -226,9 +226,12 @@ fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
         })
     };
     let as_is = |_: &mut Value| {};
+    let lists = |more: &'static str| {
+        move |one: &mut Value| one["presence"]["addresses"] = json!(["TIDE01", more])
+    };
     assert_eq!(
         (
-            tide(&|one| one["presence"]["addresses"] = json!(["TIDE01", "joel"])),
+            tide(&lists("joel")),
             tide(&|one| one["started_by"] = json!("REEF02")),
             asked(json!({"cell": "KELP01"}), &|one| one["started_by"] =
                 json!("REEF02")),
@@ -244,26 +247,44 @@ fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
          book names is said over him, and over another cell the node read asking; and the \
          cell the node read asking is said over the orchestrator the presence claims"
     );
-    let lists_it = |one: &mut Value| one["presence"]["addresses"] = json!(["TIDE01", "REEF02"]);
+    let booked_and_listed = |one: &mut Value| {
+        one["started_by"] = json!("REEF02");
+        lists("REEF02")(one);
+    };
     assert_eq!(
         (
-            asked(json!({"cell": "tide01"}), &as_is),
-            asked(json!({"cell": "REEF02"}), &lists_it),
+            asked(json!({"cell": "REEF02"}), &lists("REEF02")),
+            asked(Value::Null, &booked_and_listed),
+        ),
+        (json!("Reef Survey"), json!("Reef Survey")),
+        "a session can't un-say the cell that asked for it, or the one its book names, by \
+         listing that cell's address among its own"
+    );
+    assert_eq!(
+        (
             asked(json!({"cell": "ABCDEFGHIJKLM"}), &as_is),
+            asked(json!({"cell": "REEF02", "machine": "kestrel"}), &as_is),
+            asked(json!({"cell": 7}), &as_is),
         ),
         (json!("\u{2026}"), json!("\u{2026}"), json!("\u{2026}")),
-        "a cell the node read asking that can't be named, the cell itself, one its presence \
-         lists as its own, or one past an address's length, names nobody: the presence's \
+        "an asker the node said that the page can name no cell from, one past an address's \
+         length or of a shape a later node writes, names nobody: the presence's \
          orchestrator doesn't stand in for the node's word"
     );
     assert_eq!(
         (
-            asked(json!({"cell": "REEF02", "machine": "kestrel"}), &as_is),
+            asked(json!({"cell": "tide01"}), &as_is),
+            asked(json!({"cell": "OLDT01"}), &lists("OLDT01")),
             asked(Value::Null, &as_is),
         ),
-        (json!("Keep the Lamp Lit"), json!("Keep the Lamp Lit")),
-        "a word the node's own reader takes as none, and none at all, as of a cell brought \
-         back, fall to the orchestrator the presence names"
+        (
+            json!("Keep the Lamp Lit"),
+            json!("Keep the Lamp Lit"),
+            json!("Keep the Lamp Lit")
+        ),
+        "the cell itself asking, by the address it goes by or one only it lists, is none, as \
+         sessions of one quest share an address; that and no asker at all, as of a cell \
+         brought back, fall to the orchestrator the presence names"
     );
 }
 
@@ -280,9 +301,15 @@ fn a_repositorys_short_name_is_what_follows_the_last_slash_past_its_keys_place()
         (
             short("github:joel/kelp"),
             short("local:tide:tables"),
-            short("local:tables")
+            short("local:tables"),
+            short("kelp")
         ),
-        (json!("kelp"), json!("tide:tables"), json!("tables")),
+        (
+            json!("kelp"),
+            json!("tide:tables"),
+            json!("tables"),
+            json!("kelp")
+        ),
         "a folder's name keeps a colon in it, as the network of that repository is matched"
     );
 }

@@ -494,8 +494,15 @@ impl<'a> Page<'_, 'a> {
         // cell and reads as him in no spelling, and `made_by` and a
         // presence are a session's own writing.
         let session = self.session();
-        let other =
-            |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        // The cell itself: the address it goes by, or one that finds no
+        // cell but this session. An address it lists that another cell
+        // goes by is that cell's, so a session can't un-say who started
+        // it by listing them among its own.
+        let own = |by: &str| {
+            session.address().eq_ignore_ascii_case(by)
+                || (self.realm.cell(by)).is_some_and(|cell| cell.session.id() == session.id())
+        };
+        let other = |by: &&str| shaped(by) && !own(by);
         let his = |by: &&str| {
             ["joel", "person"]
                 .iter()
@@ -512,19 +519,24 @@ impl<'a> Page<'_, 'a> {
         };
         let booked = &session.0["started_by"];
         let booked = booked.as_str().or_else(|| booked["address"].as_str());
-        // A cell the node read asking that can't be named here (the
-        // cell itself, an address past this crate's twelve letters)
-        // names nobody: the node said a cell asked, so the session's
-        // own claim of an orchestrator doesn't stand in for it. An
-        // object of any other key is none, as the node's own reader
-        // takes it.
+        // An object is the node saying somebody other than him asked.
+        // The cell itself asking is none, as the node's own record of a
+        // cell drops an asker that names it, and sessions of one quest
+        // share an address, so one may truly start another. Any other
+        // object the page can name no cell from (an address past this
+        // crate's twelve letters, a shape a later node writes) names
+        // nobody: the session's own claim of an orchestrator doesn't
+        // stand in for a word of the node's the page can't use.
         let read = &session.0["asked_by"];
         let he = read.as_str() == Some("person");
-        let asking = (read.as_object().filter(|said| said.len() == 1))
-            .and_then(|said| said.get("cell").and_then(Value::as_str));
-        let asker = asking.filter(other);
-        let leads =
-            Some(session.led_by()).filter(|by| !he && asking.is_none() && other(by) && !his(by));
+        let asking = read.as_object().map(|said| {
+            let cell = Some(said).filter(|said| said.len() == 1);
+            cell.and_then(|said| said.get("cell")?.as_str())
+        });
+        let itself = asking.flatten().is_some_and(own);
+        let asker = asking.flatten().filter(other);
+        let unnamed = asking.is_some() && !itself;
+        let leads = Some(session.led_by()).filter(|by| !he && !unnamed && other(by) && !his(by));
         let by = match booked.filter(other).or(asker).or(leads) {
             Some(by) => cell(by),
             None if he => Says::words(words.agents.word("you")),

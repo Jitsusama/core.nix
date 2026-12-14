@@ -222,8 +222,12 @@ so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
 serves from elsewhere, which the shell follows to its own: `spend`,
 `landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
 `quest/<id>`, `repository/<key>` and `budget/<name>`. A repository's key
-is the one Code keys its row by, less `row:code:`, as a cell's tree names
-it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
+is the harness's, as a cell's tree names it: `github:joel/kelp`, so the
+place reads `repository/github%3Ajoel%2Fkelp`. It is the key Code keys
+that repository's row by, less `row:code:`, only for a remote named
+`origin` on a lower-case host with no `www.` and no port that is not
+`gitlab.com`; for any other, and for one with no remote (`local:` and
+its folder's name), the door finds no row of Code's.
 
 ### A Cell's Row
 
@@ -550,11 +554,14 @@ On a cell's page as the daemon makes it today:
   book, and no proof: a start that brings a cell back or carries it
   says none, so the page then falls to its orchestrator; one worded so
   the node reads it as new work names whoever brought the cell back; and
-  a node that didn't count the start says none, so the figure can differ
-  by machine. An address counts
-  only where it has an address's shape and is not the cell's own, and
-  one no cell goes by is said in capitals. A cell the node read asking
-  that can't be named so names nobody, "…", and never the orchestrator. He is read from the node's
+  a node the start was neither asked of nor landed on says none, so the
+  figure can differ by machine. An address counts
+  only where it has an address's shape and is not the cell's own: the
+  address it goes by, or one that finds no cell but it, so listing
+  another cell's address un-says nobody. One no cell goes by is said in
+  capitals. The cell itself asking is none, as sessions of one quest
+  share an address. Any other asker the node said that no cell can be
+  named from says "…", and never the orchestrator. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
   and a presence that name him name nobody. "…" where none is said.
   After it, under the heading Started, come
