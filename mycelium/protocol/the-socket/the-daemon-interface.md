@@ -132,9 +132,9 @@ types, its `title` and `glyph` where something says them, the network
 it is `within`, its `cells` and the `machines` they run on, the
 machines' own network's `builders` beside its machines, a network of
 ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
-`moving`, `quiet` and `dormant`. A network of ties is each `woven`
-record two sessions or more of the realm's, dormant ones among them,
-are in, named
+`moving`, `quiet`, `dormant` and `unreachable`. A network of ties is
+each `woven` record two sessions or more of the realm's, dormant ones
+among them, are in, named
 `ties.<name>` where no other network has that name, holding only
 those sessions, each once, in the order woven, and its bridges among
 them; a mesh group named `ties.<name>` is a group. A network of ties
@@ -268,8 +268,18 @@ when the person can, or `alert`, a look now; it names no ink, which
 is the viewer's to choose, and buys no place, a part giving way by
 its rank alone; one with any other key or any other tone, or past a
 bound, is not said at all, and its cell says the rest
-as it would), `standing` (`needs-you`, `stuck`,
-`moving`, `quiet` or `dormant`), `doing`, `asks`, `asked` (the whole
+as it would), `standing` (`needs-you`, `stuck`, `moving`, `quiet`,
+`dormant` or `unreachable`: a session whose record's `state` is
+`unreachable`, and whose presence says no `ended`, stands
+`unreachable` whether it ran or had parked, since no wake reaches it
+and nothing says how it stands there; beside it the cell says
+`unreachable_since`, the mark its presence bears as RFC 3339, left
+out where it bears none, or one that is no whole number or no time,
+and `parked`, true and said only of such a session that had parked;
+a list of cells drawn says `out of reach` on such a cell's line,
+while the tables head no column for it and `--standing` names no
+`unreachable`; `unreachable_since` and `parked` change while a cell
+lives, as `standing` does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
 characters to end in a space and `[...]`), `repo`,
@@ -334,7 +344,9 @@ passed for a reader to draw, and no table of `mycelium networks`
 shows it; a session may say another, so it too changes while a cell
 lives), `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
-receptor's `state`, a machine's `busy` and the sessions it `runs`, a
+receptor's `state`, a machine's `busy`, the sessions it `runs`, which
+leave out those out of reach, and how many of its sessions are
+`unreachable`, a key left out of a machine with none out of reach, a
 receptor's `counts` and how many units are `wanted` of it, the
 `networks` it joined, a session's `doubles` (only where there are
 any, the other living sessions working on its quest, by id, the least

@@ -166,7 +166,7 @@ fn missed(name: &str, missed: Missed) -> Failure {
         }
         Missed::Said(Missed::AUTHENTICATION) => Failure::new(
             Exit::Refused,
-            format!("{name} refused: the code isn't its own, or it no longer knows this machine"),
+            format!("{name} refused: the code isn't its own, or it won't take this machine"),
         ),
         Missed::Said(Missed::UNAVAILABLE) => Failure::new(
             Exit::Refused,
@@ -199,6 +199,11 @@ fn missed(name: &str, missed: Missed) -> Failure {
             Exit::Refused,
             format!("what answered at {name}'s address isn't the accessory it says it is"),
         ),
+        Missed::Forgotten => Failure::new(
+            Exit::Refused,
+            format!("{name} no longer knows this machine"),
+        )
+        .because("it was reset or paired again since; forget it, then pair it anew"),
         Missed::Unrandom | Missed::Unkept => Failure::new(
             Exit::Failed,
             format!("net couldn't make or open its HomeKit key for {name}"),
@@ -347,39 +352,32 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
     )
 }
 
+/// Whether the words after `forget` ask it to forget here alone; none
+/// for words it doesn't take.
+pub fn here(words: &[&str]) -> Option<bool> {
+    match words {
+        [] => Some(false),
+        ["here"] => Some(true),
+        _ => None,
+    }
+}
+
 /// `net devices NAME forget [here]`: asks the accessory to forget this
-/// machine, then forgets the pairing here. One that says it no longer
-/// knows this machine, or a pairing that won't open as one, is forgotten
-/// here alone, and said so, since only the accessory's own screen then
-/// clears its side. One that can't be asked keeps the pairing, so forget
-/// can ask it again once it answers, unless told `here`.
+/// machine, then forgets the pairing here, as `forgetting` decides.
 pub fn forget(context: &Context, device: &Device, here: bool) -> Result<(), Failure> {
     let mac = mac(device)?;
-    let unasked = match kept::open(mac) {
+    let forgot = match kept::open(mac) {
         Ok(None) => {
             return Err(Failure::new(
                 Exit::Usage,
                 format!("{} isn't paired with this machine", device.name),
             ));
         }
-        Ok(Some(pairing)) => {
-            forgets_here(&device.name, removed(device, &pairing), here).map_err(|unasked| {
-                let why = unasked.said(&device.name);
-                Failure::new(
-                    why.exit,
-                    format!(
-                        "{} wasn't asked to forget this machine, so its pairing is kept",
-                        device.name
-                    ),
-                )
-                .because(why.to_string())
-                .try_this(format!("net devices {} forget here", word_for(device)))
-            })?
-        }
+        Ok(Some(pairing)) => forgetting(device, removed(device, &pairing), here)?,
         // A pairing sealed elsewhere or damaged is no use to anything, so
         // forgetting it helps; one that can't be opened just now isn't.
         Err(why @ (Unopened::Unsealed | Unopened::Unread)) => {
-            Some(unopened(&device.name, &why).to_string())
+            Forgot::Here(unopened(&device.name, &why).to_string())
         }
         Err(why) => return Err(unopened_for(device, &why)),
     };
@@ -391,41 +389,100 @@ pub fn forget(context: &Context, device: &Device, here: bool) -> Result<(), Fail
         .because(error.to_string())
     })?;
     let name = spaced(&device.name);
-    let line = match &unasked {
-        None => format!("Forgot {name}, and it forgot this machine.\n"),
-        Some(why) => format!(
-            "Forgot {name} here, but it wasn't asked to forget this machine: {}.\n  \
+    let line = match &forgot {
+        Forgot::Both => format!("Forgot {name}, and it forgot this machine.\n"),
+        Forgot::Before => format!("Forgot {name} here; it had already forgotten this machine.\n"),
+        Forgot::Here(why) => format!(
+            "Forgot {name} here, but it didn't say it forgot this machine: {}.\n  \
              Disconnect it from HomeKit on its own screen before pairing again.\n",
             spaced(why)
         ),
+    };
+    let why_not = match &forgot {
+        Forgot::Here(why) => Some(why),
+        Forgot::Both | Forgot::Before => None,
     };
     said(
         context,
         &json!({
             "schema": "net.forgotten/1",
             "device": device.id,
-            "accessory_forgot": unasked.is_none(),
-            "why_not": unasked,
+            "accessory_forgot": why_not.is_none(),
+            "why_not": why_not,
         }),
         &line,
     )
 }
 
-/// Whether `forget` forgets here once the accessory was `asked`, and why
-/// the accessory didn't where it didn't: always where it forgot this
-/// machine or says it no longer knows it; where it couldn't be asked,
-/// only when told `here`, since it may still hold the pairing and can be
-/// asked again once it answers. An impostor at its address is one that
-/// can't be asked, so it can't make net forget.
-fn forgets_here(
-    name: &str,
+/// What `forget` forgets here, once the accessory was asked.
+#[derive(Debug, PartialEq)]
+enum Forgot {
+    /// It forgot this machine when asked.
+    Both,
+    /// It had forgotten this machine already, refusing verify's proof
+    /// after proving itself.
+    Before,
+    /// Here alone, for the reason given: told `here`, or the pairing is
+    /// no use to anything.
+    Here(String),
+}
+
+/// Whether `forget` forgets the pairing with `device` here once the
+/// accessory was `asked`: where it forgot this machine, then or before;
+/// otherwise only when told `here`, since it may still hold the pairing
+/// and can be asked again. An impostor at its address can't prove
+/// itself, so it can't make net forget.
+fn forgetting(
+    device: &Device,
     asked: Result<(), Unverified>,
     here: bool,
-) -> Result<Option<String>, Unverified> {
+) -> Result<Forgot, Failure> {
     match asked {
-        Ok(()) => Ok(None),
-        Err(unasked) if here || unasked.forgot_us() => Ok(Some(unasked.said(name).to_string())),
-        Err(unasked) => Err(unasked),
+        Ok(()) => Ok(Forgot::Both),
+        Err(unasked) if unasked.forgot_us() => Ok(Forgot::Before),
+        Err(unasked) if here => Ok(Forgot::Here(unasked.said(&device.name).to_string())),
+        Err(unasked) => Err(kept_because(device, unasked)),
+    }
+}
+
+/// Why `forget` kept the pairing with `device`, said by what kept it.
+/// `forget here` is offered only where the accessory couldn't be asked
+/// or refused to forget, never where what answered couldn't prove
+/// itself, which is the step an impostor would want taken.
+fn kept_because(device: &Device, unasked: Unverified) -> Failure {
+    let word = word_for(device);
+    let here = Some(format!("net devices {word} forget here"));
+    let again = Some(format!("net devices {word} forget"));
+    let (what, offered) = match &unasked {
+        Unverified::Unreached(_) | Unverified::Missed(Missed::Unreached(_) | Missed::Unkept) => {
+            ("couldn't be asked to forget this machine", here)
+        }
+        Unverified::Missed(Missed::Forged | Missed::Unlike(_)) => {
+            ("couldn't prove it's the accessory paired here", None)
+        }
+        Unverified::Missed(_) => ("wasn't asked to forget this machine", again),
+        Unverified::Removing(Missed::Unreached(_)) => (
+            "was asked to forget this machine, but its answer was lost",
+            again,
+        ),
+        Unverified::Removing(_) => ("refused to forget this machine", here),
+    };
+    let unlike = matches!(
+        unasked,
+        Unverified::Missed(Missed::Unlike(_)) | Unverified::Removing(Missed::Unlike(_))
+    );
+    let why = unasked.said(&device.name);
+    // An answer unlike HAP's is what answered, not net, so it's a
+    // refusal by forget's exits rather than a fault here.
+    let exit = if unlike { Exit::Refused } else { why.exit };
+    let kept = Failure::new(
+        exit,
+        format!("{} {what}, so its pairing is kept", device.name),
+    )
+    .because(why.to_string());
+    match offered {
+        Some(command) => kept.try_this(command),
+        None => kept,
     }
 }
 
@@ -433,33 +490,31 @@ fn forgets_here(
 fn removed(device: &Device, pairing: &Pairing) -> Result<(), Unverified> {
     let address = address(device).map_err(Unverified::Unreached)?;
     let mut session = verifying(&device.name, pairing, address, ANSWERED)?;
-    pairing::remove(&mut session, &pairing.controller).map_err(Unverified::Missed)
+    pairing::remove(&mut session, &pairing.controller).map_err(Unverified::Removing)
 }
 
-/// Why a verified session wasn't made, or a step in it missed: the
-/// accessory couldn't be found or reached, or the exchange with it
-/// missed.
+/// Why forget's ask didn't land: the accessory couldn't be found or
+/// reached, verify missed, or remove-pairing missed inside the session
+/// verify made.
 #[derive(Debug)]
 enum Unverified {
     Unreached(Failure),
     Missed(Missed),
+    Removing(Missed),
 }
 
 impl Unverified {
-    /// Whether the accessory said it no longer knows this machine: it
-    /// refused pair-verify's proof, as one paired afresh or reset does.
+    /// Whether the accessory, having proved itself, said it no longer
+    /// knows this machine.
     fn forgot_us(&self) -> bool {
-        matches!(
-            self,
-            Unverified::Missed(Missed::Said(Missed::AUTHENTICATION))
-        )
+        matches!(self, Unverified::Missed(Missed::Forgotten))
     }
 
     /// Why, said for Joel, of the accessory `name`.
     fn said(self, name: &str) -> Failure {
         match self {
             Unverified::Unreached(failure) => failure,
-            Unverified::Missed(why) => missed(name, why),
+            Unverified::Missed(why) | Unverified::Removing(why) => missed(name, why),
         }
     }
 }

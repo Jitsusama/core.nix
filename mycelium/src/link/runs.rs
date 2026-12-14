@@ -42,6 +42,10 @@ pub(super) enum RunSaid {
     /// A piece of the input of a fed run asked of the other machine,
     /// or that it ended.
     Feed(u64, Feed),
+    /// The other end said no word in time that it takes a piece of
+    /// the input of a fed run asked of it, and whether a piece of
+    /// that input went before.
+    Unfed(u64, bool),
     /// A fed run asked of this machine takes one more piece of its
     /// input.
     FeedTaken(u64),

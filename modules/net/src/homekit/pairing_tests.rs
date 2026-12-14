@@ -430,10 +430,24 @@ fn an_accessory_that_no_longer_knows_this_machine_refuses_at_m4() {
     let (mut accessory, kept) = paired(&controller());
     let missed = verify(&mut accessory, &controller(), &kept, &SystemRandom::new());
     assert!(
-        matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
+        matches!(missed, Err(Missed::Forgotten)),
         "it no longer knows this machine: {missed:?}"
     );
     assert_eq!(accessory.keys, None, "it left no session keys");
+}
+
+#[test]
+fn a_refusal_before_the_accessory_proves_itself_isnt_a_forgetting() {
+    // Anything at its address can answer M1 with HAP's error 2, holding
+    // no key at all, so that's said as said and never as forgotten.
+    let controller = controller();
+    let (mut accessory, kept) = paired(&controller);
+    accessory.erring = Some((1, Missed::AUTHENTICATION));
+    let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
+        "an unproven refusal was taken for a forgetting: {missed:?}"
+    );
 }
 
 #[test]

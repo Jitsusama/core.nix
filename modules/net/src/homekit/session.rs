@@ -274,11 +274,31 @@ pub(crate) mod tests {
 
     #[test]
     fn a_frame_cut_short_is_refused() {
-        let mut wire = sent(b"heat to 21");
-        wire.truncate(wire.len() - 1);
-        let mut theirs = Session::new(Cursor::new(wire), mirrored());
-        let error = theirs.receive().expect_err("cut short");
-        assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof, "{error}");
+        // Inside its body, and inside its length, where one byte alone
+        // was once read as the connection's end.
+        let whole = sent(b"heat to 21");
+        for (cut, at) in [(whole.len() - 1, "its body"), (1, "its length")] {
+            let mut theirs = Session::new(Cursor::new(whole[..cut].to_vec()), mirrored());
+            let error = theirs.receive().expect_err("cut short");
+            assert_eq!(
+                (error.kind(), error.to_string()),
+                (
+                    io::ErrorKind::UnexpectedEof,
+                    "the accessory stopped inside a frame".to_owned()
+                ),
+                "a frame cut inside {at}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_connection_ended_between_frames_is_its_end() {
+        let mut theirs = Session::new(Cursor::new(Vec::new()), mirrored());
+        assert_eq!(
+            theirs.receive().expect("its end"),
+            Vec::<u8>::new(),
+            "an end between frames isn't said as one cut short"
+        );
     }
 
     #[test]

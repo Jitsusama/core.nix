@@ -108,16 +108,22 @@ fn run(context: &Context) -> Result<(), Failure> {
             let network = record()?;
             homekit::pair(context, views::find(&network, name)?, code.first().copied())
         }
-        ["devices" | "device", name, "forget", rest @ ..] if matches!(rest, [] | ["here"]) => {
+        ["devices" | "device", name, "forget", rest @ ..] => {
+            let here = homekit::here(rest).ok_or_else(unknown)?;
             let network = record()?;
-            homekit::forget(context, views::find(&network, name)?, !rest.is_empty())
+            homekit::forget(context, views::find(&network, name)?, here)
         }
         ["devices" | "device", name, "thermostat", asked @ ..] => {
             let network = record()?;
             homekit::thermostat(context, views::find(&network, name)?, asked)
         }
-        _ => Err(Failure::new(Exit::Usage, "net doesn't know those words").try_this("net --help")),
+        _ => Err(unknown()),
     }
+}
+
+/// What net says to words it doesn't take.
+fn unknown() -> Failure {
+    Failure::new(Exit::Usage, "net doesn't know those words").try_this("net --help")
 }
 
 /// The answer as JSON when asked for, and otherwise the view laid out.

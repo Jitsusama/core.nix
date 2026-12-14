@@ -38,6 +38,7 @@
  * the node's fields are read, when it rests and the words said.
  */
 
+import type { ChangeRead } from "../../lib/change-reads/index.ts";
 import type { CarriedWork } from "../../lib/jobs/index.ts";
 import type { Taking } from "../../lib/jobs/take-up.ts";
 import type { Sensed } from "../../lib/mesh/sensed.ts";
@@ -50,7 +51,6 @@ import {
 	type WordSubject,
 	watchUnitWord,
 } from "../../lib/mesh/unit-word.ts";
-import { type ChangeRead, readOf } from "./reads.ts";
 
 /** The kind a carried watch for word of a change is written down as. */
 export const WORD_WORK = "change-word";
@@ -160,13 +160,14 @@ export function watchWord(
 /**
  * Watch on, here, for the word a move carried in, under the job it had
  * and to the two hours it started with; nothing when the work is not a
- * watch this version can read, or names no change a read here would.
- * `held` is given the watch once it runs, and `ended` why once it is
- * over.
+ * watch this version can read, or names no change `readOf` knows, as
+ * one of a host no package here registers. `held` is given the watch
+ * once it runs, and `ended` why once it is over.
  */
 export function takeUpWord(
 	work: CarriedWork,
 	deps: WordDeps,
+	readOf: (unit: string) => ChangeRead | undefined,
 	held: (word: Word) => void,
 	ended: (unit: string, why: WordEnd) => void,
 ): Taking | undefined {

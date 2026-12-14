@@ -661,11 +661,33 @@ QtObject {
             + "another exit under its name is a program that failed, and may",
             wrong.map(one => `${one.kind} | ${AwayKeys.retries(one)}`),
             ["fault | false", "fault | true", "fault | true", "fault | true", "fault | true"]);
-        Expect.same("the same coming back may ask again a minute after its ask, then two, "
-            + "four and so on, an hour at most, however many ended so",
-            [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at, tries) - at),
+        Expect.same("the same coming back may ask again a minute after the minute its "
+            + "ask ended in began, then two, four and so on, an hour at most, however "
+            + "many ended so",
+            [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at + 30, tries) - at),
             [minute, 2 * minute, 4 * minute, 32 * minute, 60 * minute, 60 * minute,
                 60 * minute, minute]);
+        // The time it is left runs from the start of the minute the ask
+        // ended in. Run from the ask to the millisecond, a tick's ask
+        // was asked again at the next tick only where that one was
+        // handled no sooner in its minute, and a door slower to fail
+        // than it was left was asked again the moment it ended (a
+        // council, 2026-12-14).
+        Expect.same("an ask that ended thirty milliseconds into a minute, or one short "
+            + "of its end, is left to that minute's start and a minute on; one that "
+            + "ended five minutes after it was asked, the second in a row, is left two "
+            + "minutes from the minute it ended in, not from its ask",
+            [AwayKeys.leftTo(at + 30, 1) - at, AwayKeys.leftTo(at + minute - 1, 1) - at,
+                AwayKeys.leftTo(at + 5 * minute + 5, 2) - at],
+            [minute, minute, 7 * minute]);
+        // Another coming back starts the count of asks that ended so
+        // anew, which only the order of the piece's cases held (a
+        // council, 2026-12-14).
+        Expect.same("the asks in a row that ended by a fault or a door gone are counted "
+            + "on for the coming back last asked for, and from none for another",
+            [AwayKeys.tried(3, came, came), AwayKeys.tried(3, came + minute, came),
+                AwayKeys.tried(0, came, 0)],
+            [3, 0, 0]);
         Expect.same("a key while his keys are said still, with a coming back that bears "
             + "no time, or at a time that is none is counted for no coming back",
             [heard(first, { word: "still", since: came, stillFrom: 0 }, came + minute),
@@ -698,21 +720,29 @@ QtObject {
         const barely = (code, out, err) => AwayMark.written(code,
             AwayMark.pressed(code, out, err, false), true, AwayKeys.bare(err)).text;
         Expect.same("the journal says his keys' ask was asked bare where say-back's line of "
-            + "that stands on stderr, a tab after its name or a space or two, whatever "
+            + "that stands on stderr, a tab after its name or a space or two, or under "
+            + "a line say-back said before it, whatever "
             + "the door then answered, and never where it doesn't, under say-back's other "
-            + "line, a line that opens otherwise or one that only holds it",
+            + "line, a line that opens otherwise, one whose word runs on past the "
+            + "mark's time or one that only holds it",
             [barely(0, "pi-here: marked here", bare),
                 barely(20, "", `${bare}\npi-here: nobody is there`),
                 barely(1, "", `${bare}\nNode.js v22`),
                 barely(0, "pi-here: marked here", bare.replace(": ", ":\t")),
+                barely(0, "pi-here: marked here", bare.replace(": ", ":  ")),
+                barely(0, "pi-here: marked here", `say-back: couldn't mark\n${bare}`),
                 barely(0, "pi-here: marked here", "say-back: couldn't mark"),
                 barely(0, "pi-here: marked here", "say-back: this door takes no marks"),
+                barely(0, "pi-here: marked here", bare.replace("time,", "timetable,")),
                 barely(0, "pi-here: marked here", `pi-here: it said ${bare}`),
                 barely(0, "pi-here: marked here", undefined)],
             [`launcher: said back by keys in use ten minutes ${noted}: marked here`,
                 `${ended} 20 ${noted}: nobody is there`,
                 `${ended} 1 by a fault ${noted}: ${bare} | Node.js v22`,
                 `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                "launcher: said back by keys in use ten minutes: marked here",
                 "launcher: said back by keys in use ten minutes: marked here",
                 "launcher: said back by keys in use ten minutes: marked here",
                 "launcher: said back by keys in use ten minutes: marked here",

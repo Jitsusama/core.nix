@@ -77,3 +77,66 @@ fn a_file_a_links_end_holds_open_is_looked_at_only_once_the_kernel_says_it_is_lo
         "and a file is looked at only after both, where it is named as the claim is"
     );
 }
+
+/// Each way a source asks the file system of a name, with how many
+/// times the reading of a harness's folders may: once to open a
+/// folder, and twice to say why one didn't open.
+const BY_NAME: [(&str, usize); 24] = [
+    ("rustix::fs::open(", 1),
+    ("fs::symlink_metadata(", 1),
+    ("Path::is_dir", 1),
+    ("rustix::fs::stat(", 0),
+    ("rustix::fs::lstat(", 0),
+    ("rustix::fs::statat(", 0),
+    ("rustix::fs::access", 0),
+    ("rustix::fs::readlink", 0),
+    ("fs::metadata(", 0),
+    ("fs::read(", 0),
+    ("fs::read_to_string(", 0),
+    ("fs::read_dir(", 0),
+    ("fs::read_link(", 0),
+    ("fs::canonicalize(", 0),
+    ("File::open(", 0),
+    (".exists()", 0),
+    (".try_exists()", 0),
+    (".is_file()", 0),
+    (".is_dir()", 0),
+    (".is_symlink()", 0),
+    (".metadata()", 0),
+    (".symlink_metadata()", 0),
+    (".read_dir()", 0),
+    (".canonicalize()", 0),
+];
+
+// A node told where its sessions' harness keeps its state opens each
+// of that harness's folders once and asks its owner and mode of the
+// folder opened. Asked by its name a second time, a folder is
+// whatever the sessions' account laid there since, and no case can
+// lay one between the two. So the source is held: the ask lies in a
+// function given the opened folder alone, and the file asks the file
+// system of a name nowhere but at that one opening and at the two
+// looks that say why a folder didn't open.
+#[test]
+fn a_harness_folder_is_asked_as_opened_and_by_its_name_only_to_open_it() {
+    let file = "node/spares/theirs.rs";
+    let asked = runs(file, "\n    fn asked(opened: OwnedFd)");
+    assert!(
+        asked.contains("rustix::fs::fstat(&opened)"),
+        "owner and mode are asked of the folder opened, where no name is in reach"
+    );
+    let once = runs(file, "\nfn once(");
+    let once = once.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        once.contains("Folder::asked(rustix::fs::open(folder.as_path(), flags, Mode::empty())?)"),
+        "the one opening hands what it opened to that ask and asks nothing itself"
+    );
+    let text = std::fs::read_to_string(src().join(file)).expect("a source");
+    let code = uncommented(&before_its_tests(&text));
+    for (ask, most) in BY_NAME {
+        assert_eq!(
+            code.matches(ask).count(),
+            most,
+            "{file} asks the file system of a name by `{ask}` this often"
+        );
+    }
+}

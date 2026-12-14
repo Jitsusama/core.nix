@@ -833,9 +833,9 @@ impl Handing<'_> {
 
     /// Tells the link what the asker of a run, or of a session's
     /// entries, did: took a piece, so the link says one more, or
-    /// hung up, so the ask is let go there; and says the link a
-    /// piece of a fed run's input, which it said it takes. One that
-    /// ended or was let go meanwhile is told none.
+    /// hung up, so the ask is let go there; and of a fed run's
+    /// input, a piece the link said it takes or that its word never
+    /// came ([`feeds`]). One that ended or was let go is told none.
     async fn of_run(
         &mut self,
         said: OfRun,
@@ -852,11 +852,8 @@ impl Handing<'_> {
                     write(writing, &ToLink::Unrun { unrun }).await?;
                 }
             }
-            OfRun::Feed(feed, piece) => {
-                if self.running.contains_key(&feed) {
-                    write(writing, &ToLink::Feed { feed, piece }).await?;
-                }
-            }
+            OfRun::Feed(feed, piece) => return self.fed_on(feed, piece, writing).await,
+            OfRun::Unfed(unrun, sent) => return self.unfed(unrun, sent, writing).await,
         }
         Ok(())
     }
@@ -919,7 +916,7 @@ impl Handing<'_> {
                     self.said_why = Some(why);
                 }
             },
-            Ok(FromLink::Fed { fed }) => self.fed.takes(fed, &self.unanswered),
+            Ok(FromLink::Fed { fed }) => self.fed.takes(fed, &self.unanswered, self.machine),
             Err(_) => {}
         }
         Ok(())
@@ -1015,6 +1012,9 @@ enum OfRun {
     /// A piece of the input its asker feeds it, which the link said
     /// it takes.
     Feed(u64, Feed),
+    /// The link said no word in time that it takes a piece of that
+    /// input, and whether a piece went before.
+    Unfed(u64, bool),
 }
 
 /// Hands the pieces the link says of the run `ask` asked of `machine`,

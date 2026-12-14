@@ -526,16 +526,25 @@ asker told that the run was stopped before its input ended, may
 have acted on what it read till then, and who to tell: only the
 node's own code can write such a piece. One for a run that ended
 or was let go is dropped. A `fed` written of a run the link
-hasn't answered is paid no piece. One
+hasn't answered is paid no piece, and the node's log says so once
+a run. One
 written again while the node still waits on its asker for the piece
 the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
 the piece: the word names no piece, so the node can't tell a word
 said twice from the next turn. One read as that piece goes is paid
-either. No clock
-bounds the wait for a `fed`: the run's end, its asker's hang-up or
-the connection's ends it, and the node then lets go where the input
-came, whether or not its asker says a piece more. A node from before
+either. The node waits 180 seconds for each `fed`, the first from
+when it hands the link the run and each after from the piece it
+said; then it has the link let the run go, and the run's asker
+reads as its end that the machine's end of the link, which stood,
+said no word, for how long, and whether a piece went before, so
+whether the run may have acted on one. A run the link never
+answers doesn't wait so long: its asker is answered first that the
+machine didn't answer, and the run is let go at the link then.
+The run's end, its
+asker's hang-up or the connection's ends the wait sooner, and the
+node then lets go where the input came, whether or not its asker
+says a piece more. A node from before
 the word hands a link
 no fed run, so no link writes it a `fed`. A link says
 `takes` as it connects too, since one older can't read a `Take`,
@@ -1833,7 +1842,18 @@ is changed),
 out of what it reads), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `updated` is how its last
+can't be read is `null`, never a guess. Its `booted` is when it booted
+and what its network has carried since, as its kernel says them: `at`,
+the second it booted, and `received` and `sent`, the bytes that came
+and went since over each interface a default route of its leaves by,
+summed, each interface once and the loopback never. The two counts
+are absent together where it has no default route or its kernel
+counts none of those interfaces, and `booted` itself on macOS, from a
+node built before the word, and where a node hears a word in no shape
+it knows. The kernel counts `at` back from its clock, so a clock set
+moves it by as much and it is no name for a boot; a count is its
+interface's own, so one made again since the boot begins at nought.
+Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
 macOS), and absent where none is kept, as after a reboot. It carries `at`,

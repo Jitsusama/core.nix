@@ -96,6 +96,10 @@ and `gate.js` finds each one missing before it's published (`checks.md`).
   the page's own words starts inside it at a desk's window and a phone's,
   and what only helps a reader move is one run of links there at most,
   of two lines at most, with no key help and no switch (`first.js`).
+- **No wall of words.** On every page of it, the first and the ones
+  behind, no more than 400 words of sentences run between one thing drawn
+  and the next, and no more than 900 with rows and tables counted
+  (`walls.js`).
 
 An interface keeps every part but the figures, which its rows and charts
 replace, and is held as it stands at rest besides (`rest.js`;

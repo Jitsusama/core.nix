@@ -1,4 +1,4 @@
-"""The kit's four parts of a page to read (parts.css), drawn in Chromium from the skill's sample.
+"""The kit's five parts of a page to read (parts.css), drawn in Chromium from the skill's sample.
 
 Each case opens the markup skill/sites.md gives for the parts over the built
 kit's theme.css, base.css and parts.css, and reads what a reader would see,
@@ -11,7 +11,10 @@ its tracking; and nothing that would fail had the sheet left the kit or
 kept its comments. The rest hold what the sheet's own comments promise,
 each found unheld by the rounds after: the unit's line, slant and cut, the
 pair level and then stacked, the thread's numbers and their size, its line
-under the name alone and its names a target tall.
+under the name alone and its names a target tall. The fifth part, a
+drawing in two forms, came on 14 December 2026 from four sites that each
+wrote it by hand: its wide form alone is drawn where its own line is wide,
+its narrow form alone where that line is narrow, whatever the window.
 
 A page's words stay hidden until every face of the families they are set in
 has loaded, and are shown only then, so no word is drawn in no face and
@@ -153,12 +156,28 @@ SHOWN = """() => {
 
 
 def sample() -> str:
-    """Give the markup sites.md shows for the four parts."""
+    """Give the markup sites.md shows for the five parts."""
     shown = re.search(
         r"```html\n(<!-- The pages of one site.*?)```", (SKILL / "sites.md").read_text(), re.DOTALL
     )
-    assert shown, "sites.md no longer shows the four parts' markup in one html block"
+    assert shown, "sites.md no longer shows the five parts' markup in one html block"
     return shown.group(1)
+
+
+def twice() -> str:
+    """Give the sample's drawing in two forms alone, as sites.md shows it."""
+    shown = re.search(r'<div class="twice">.*?</div>', sample(), re.DOTALL)
+    assert shown, "sites.md's sample no longer shows a drawing in two forms"
+    return shown.group(0)
+
+
+def forms(tab: Page) -> dict[str, bool]:
+    """Give whether each form of the page's drawing in two forms is drawn."""
+    drawn = tab.evaluate(
+        "() => Object.fromEntries(['wide', 'narrow'].map((form) =>"
+        " [form, document.querySelector(`.twice .${form}`).checkVisibility()]))"
+    )
+    return {form: bool(shown) for form, shown in drawn.items()}
 
 
 def opened(
@@ -401,6 +420,27 @@ def test_a_pair_sits_level_at_a_desk_and_stacks_on_a_phone(tab: Page) -> None:
 def test_a_pairs_label_ends_where_its_figure_does(tab: Page) -> None:
     opened(tab, sample())
     assert edges(tab, ".paired .label")["right"] == edges(tab, ".paired figure")["right"]
+
+
+def test_a_drawing_in_two_forms_is_wide_at_a_desk_and_narrow_on_a_phone(tab: Page) -> None:
+    opened(tab, sample())
+    assert forms(tab) == {"wide": True, "narrow": False}
+    tab.set_viewport_size(PHONE)
+    opened(tab, sample())
+    assert forms(tab) == {"wide": False, "narrow": True}
+
+
+def test_a_drawing_in_two_forms_turns_on_its_own_line_not_the_windows(tab: Page) -> None:
+    # A column beside something else is narrow in a wide window.
+    opened(tab, f'<div style="inline-size: 20rem">{twice()}</div>')
+    assert forms(tab) == {"wide": False, "narrow": True}
+
+
+def test_a_drawing_in_two_forms_keeps_its_line_where_its_page_centres_things(tab: Page) -> None:
+    # A line measured apart from what it holds has no width of its own, so
+    # a page that centres its parts would leave it none and draw it narrow.
+    opened(tab, f'<div style="display: grid; justify-items: center">{twice()}</div>')
+    assert forms(tab) == {"wide": True, "narrow": False}
 
 
 def test_the_threads_list_has_no_numbers_of_its_own_and_is_level_at_a_desk(tab: Page) -> None:

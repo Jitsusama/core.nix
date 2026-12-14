@@ -19,9 +19,13 @@ use crate::update;
 use crate::within;
 
 mod attended;
+mod booted;
+mod hardware;
 mod keeps_unattended;
 mod kit;
 pub use attended::Attended;
+pub use booted::Booted;
+pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 
@@ -639,6 +643,15 @@ pub struct Machine {
         deserialize_with = "here_mark_heard"
     )]
     pub here_mark: Option<HereMark>,
+    /// When it booted and what its network carried since, as its
+    /// kernel says them ([`Booted`]). None of a Mac, from a node too
+    /// old to say, and where the word is in no shape known here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "booted::heard"
+    )]
+    pub booted: Option<Booted>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -1213,25 +1226,8 @@ fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64
     if sources.busy { count() } else { None }
 }
 
-/// A graphics or neural processor.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Accelerator {
-    /// Which kind.
-    pub kind: AcceleratorKind,
-    /// The driver that runs it, such as `xe` or `intel_vpu`.
-    pub driver: String,
-}
-
-/// What a machine runs on, as it was measured.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Power {
-    /// Whether it runs on its battery, with nothing plugged in.
-    pub on_battery: bool,
-    /// How full its battery is, in percent, or unknown where it has none.
-    pub charge: Option<u8>,
-}
-
-/// The kinds of accelerator.
+/// The kinds of accelerator. The module's check of what work needs
+/// reads them in this file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AcceleratorKind {
@@ -1493,6 +1489,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         talked: None,
         // Only a node says it, of the file it is told of.
         here_mark: None,
+        booted: Booted::read(&sources.procs),
     }
 }
 
@@ -2328,6 +2325,9 @@ mod tests {
     // The word a machine says of its node: that it keeps a start as
     // one nobody attends.
     mod keeps_the_word;
+
+    // When a machine booted and what its network carried since.
+    mod says_its_boot;
 
     // How the mark of the person, here or away, is read off its
     // file.
