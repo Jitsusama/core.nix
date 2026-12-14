@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::swarm::{self, Standing};
 
 mod aside;
+mod asking;
 mod doubled;
 pub(crate) mod kept;
 mod made;
@@ -41,6 +42,7 @@ mod window;
 pub mod woven;
 
 pub use aside::{Aside, OutOfReach, Paused, True};
+pub use asking::{ASKED_MOST, Asking};
 pub use doubled::Doubles;
 pub use shape::Shape;
 
@@ -68,10 +70,6 @@ pub const SHARE_FOR_MOST: usize = 120;
 
 /// How long a share's folder may be, in bytes.
 pub const SHARE_FOLDER_MOST: usize = 1024;
-
-/// The most characters of a cell's `asked`: what the harness sends, with
-/// room for its own mark where it cut.
-pub const ASKED_MOST: usize = 4096;
 
 /// The name of each network that forms where two cells meet, which the
 /// trees and shares `presence` holds would make: a tree's, such as
@@ -342,17 +340,10 @@ pub struct Cell {
     /// as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doing: Option<Box<str>>,
-    /// What a session asks its person, in its own words. `doing` carries
-    /// the same words for a session that asks, as the line a person reads;
-    /// this is the ask alone, for a reader that draws it apart, so keep
-    /// both.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub asks: Option<String>,
-    /// The whole text a session asks its person in, where its want says
-    /// more than `asks`' one line: its paragraphs and lines kept, at most
-    /// [`ASKED_MOST`] characters, so a reader can show the question whole.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub asked: Option<String>,
+    /// What a session asks its person, `asks`, and the whole text it
+    /// asks in, `asked`.
+    #[serde(flatten)]
+    pub asking: Asking,
     /// The repository a session works in, where it says. A boxed
     /// slice, as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]

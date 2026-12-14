@@ -4,8 +4,8 @@
 use serde::Deserialize as _;
 use serde_json::Value;
 
-use super::{asked_whole, begun, subjects};
-use crate::networks::{Aside, Cell, Is, Shape, Subjects, Tree, Usage, Window, shares_of};
+use super::{begun, subjects};
+use crate::networks::{Aside, Asking, Cell, Is, Shape, Subjects, Tree, Usage, Window, shares_of};
 use crate::swarm;
 use crate::wire::Maker;
 
@@ -128,8 +128,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         quested: session["presence"]["questInfo"]["title"].is_string(),
         standing: Some(standing.counted()),
         doing: standing.doing(session).map(Box::from),
-        asks: session["wants"]["said"].as_str().map(str::to_owned),
-        asked: session["wants"]["asked"].as_str().and_then(asked_whole),
+        asking: Asking::of(session),
         repo: session["presence"]["repo"].as_str().map(Box::from),
         subjects: Subjects::kept(subjects(&session["presence"]["subjects"])),
         usage: Usage::of(session),
