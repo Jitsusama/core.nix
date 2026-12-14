@@ -115,7 +115,12 @@ onLinux {
   # and never the page behind, a press outside it closing it, the list
   # itself holding focus while it is open and ringing nothing, however it
   # was opened, and a row fading into the ground as it goes under the
-  # list's name. Chromium builds only on Linux.
+  # list's name. And the same list in use (keys-in-use-live-test.py): a
+  # press closing it only where it began and ended off the sheet, under a
+  # pointer and a finger, the list rested once as its key opens it, a row
+  # scrolled under its name painted out and fading back across the sheet,
+  # and a key Tab brings into sight standing below that band. Chromium
+  # builds only on Linux.
   system-site-reads-live =
     let
       page = sites.localSite {
@@ -130,7 +135,7 @@ onLinux {
       SYSTEM_SITE = "${page}";
       SYSTEM_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.system.kinds;
       PLAYWRIGHT_BROWSERS_PATH = pkgsBrowsers;
-    } "${tests}/reads-live-test.py ${tests}/keys-live-test.py";
+    } "${tests}/reads-live-test.py ${tests}/keys-live-test.py ${tests}/keys-in-use-live-test.py";
   # The home, built by its own builder from three recorded sites and served
   # with the kit, read in headless Chromium (tests/home-answers-its-keys-test.py):
   # j, k and the arrows step its cursor and hold at the ends, g twice but not

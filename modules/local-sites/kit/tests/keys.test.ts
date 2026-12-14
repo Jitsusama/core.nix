@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test as it } from "node:test";
-import { type Actions, answerControl, chosen, listen, type Press } from "../keys.ts";
+import { type Actions, answerControl, chosen, listen, type Press, toggle } from "../keys.ts";
 
 const down = (): void => undefined;
 const actions: Actions = { j: down, ArrowDown: down };
@@ -93,26 +93,40 @@ class Stood {
   }
 }
 
+/** What is told of a press or of a list toggling, to whatever listens for it. */
+type Heard = (told: unknown) => void;
+
 /**
- * A list of keys named `keys`, and what the page listens for once it's
- * answered. It `asks` to hold focus itself or doesn't, as its markup's
- * autofocus says, and opens as a browser opens one: scrolled to its first
- * control, where the browser puts focus.
+ * What listens, by the kind of thing it listens for, as a browser keeps
+ * it: put on by `add`, and taken off by `remove` only where it names the
+ * listener that was put on, so one taken off by another's name still
+ * listens here as it would in a browser.
  */
-function answered(commanded: boolean, asks = false) {
-  const heard = new Map<string, (tap: unknown) => void>();
-  Object.assign(globalThis, {
-    Element: Stood,
-    addEventListener: (kind: string, listener: (tap: unknown) => void) => {
-      heard.set(kind, listener);
-    },
-    removeEventListener: (kind: string) => heard.delete(kind),
-  });
-  const list = {
+function hearing() {
+  const heard = new Map<string, Heard>();
+  const add = (kind: string, listener: Heard): void => {
+    heard.set(kind, listener);
+  };
+  const remove = (kind: string, listener: Heard): void => {
+    if (heard.get(kind) === listener) {
+      heard.delete(kind);
+    }
+  };
+  return { heard, add, remove };
+}
+
+/**
+ * A list of keys named `keys`, `open` or shut. It `asks` to hold focus
+ * itself or doesn't, as its markup's autofocus says, and opens as a
+ * browser opens one: scrolled to its first control, where the browser
+ * puts focus.
+ */
+function aList(open: boolean, asks: boolean) {
+  return {
     id: "keys",
-    open: false,
+    open,
     autofocus: asks,
-    scrollTop: 0,
+    scrollTop: open ? 320 : 0,
     focused: 0,
     showModal(): void {
       this.open = true;
@@ -125,6 +139,20 @@ function answered(commanded: boolean, asks = false) {
       this.focused += 1;
     },
   };
+}
+
+/**
+ * A shut list of keys, which `asks` to hold focus itself or doesn't, and
+ * what the page listens for once it's answered.
+ */
+function answered(commanded: boolean, asks = false) {
+  const { heard, add, remove } = hearing();
+  Object.assign(globalThis, {
+    Element: Stood,
+    addEventListener: add,
+    removeEventListener: remove,
+  });
+  const list = aList(false, asks);
   const end = answerControl(list as unknown as HTMLDialogElement, commanded);
   const tap = (names: string | null, defaultPrevented = false): void =>
     heard.get("click")?.({ target: new Stood(names), defaultPrevented });
@@ -181,7 +209,7 @@ type Landing = readonly [across: number, down: number, on?: unknown];
  * its first control.
  */
 function listening() {
-  const heard = new Map<string, (press: unknown) => void>();
+  const { heard, add, remove } = hearing();
   Object.assign(globalThis, {
     // A browser with the invoker commands, so nothing here answers the "?".
     HTMLButtonElement: { prototype: { commandForElement: null } },
@@ -189,22 +217,10 @@ function listening() {
     removeEventListener: () => undefined,
   });
   const list = {
-    id: "keys",
-    open: true,
-    autofocus: true,
-    scrollTop: 320,
-    focused: 0,
-    close(): void {
-      this.open = false;
-    },
-    focus(): void {
-      this.focused += 1;
-    },
+    ...aList(true, true),
     getBoundingClientRect: () => ({ left: 100, right: 500, top: 50, bottom: 450 }),
-    addEventListener: (kind: string, listener: (press: unknown) => void) => {
-      heard.set(kind, listener);
-    },
-    removeEventListener: (kind: string) => heard.delete(kind),
+    addEventListener: add,
+    removeEventListener: remove,
   };
   const end = listen({ help: list as unknown as HTMLDialogElement, actions: {} });
   const tell = (kind: string, [clientX, clientY, target = list]: Landing): void =>
@@ -239,12 +255,46 @@ it("a press on the list's sheet leaves it open, on its edge, on a row, or dragge
   assert.equal(list.open, true, "a press on a row closed the list");
   land([300, 200, row], [20, 200]);
   assert.equal(list.open, true, "a drag from a row's words to off the sheet closed the list");
+  // A press outside closes the list, and the next click, which no pointer
+  // began, as a key makes one, must not be read by where that press began.
+  land([20, 200]);
+  list.open = true;
   tell("click", [20, 200]);
   assert.equal(list.open, true, "a click no pointer began, as a key makes one, closed the list");
   end();
   assert.equal(heard.size, 0, "the list is still listened on once the page has ended");
-  land([20, 200]);
-  assert.equal(list.open, true, "a press outside closed the list once the page had ended");
+});
+
+it("a press that began off the sheet and was let go on it leaves the list open", () => {
+  // A browser tells the click of a press that crossed the sheet's edge to
+  // the dialog itself, as it tells one on the page dimmed beside it.
+  for (const [where, at] of [
+    ["on a row", [300, 200]],
+    ["on the sheet's own edge", [110, 60]],
+  ] as const) {
+    const { list, land } = listening();
+    land([20, 200], at);
+    assert.equal(list.open, true, `a press begun off the sheet and let go ${where} closed it`);
+  }
+});
+
+it("a list the page opened is rested once, so what moved before the browser says so stays", () => {
+  const { list, tell } = listening();
+  list.open = false;
+  toggle(list as unknown as HTMLDialogElement);
+  assert.deepEqual([list.focused, list.scrollTop], [1, 0], "the list wasn't rested as it opened");
+  // A Tab into the list, or a scroll of it, lands before the browser's own
+  // word that it opened, which comes a task later.
+  list.scrollTop = 40;
+  tell("toggle", [0, 0]);
+  assert.equal(list.focused, 1, "the browser's word took focus back from where Tab had put it");
+  assert.equal(list.scrollTop, 40, "the browser's word scrolled the list back to its top");
+  // The next opening is the browser's own, which nothing rested at once.
+  list.open = false;
+  tell("toggle", [0, 0]);
+  list.showModal();
+  tell("toggle", [0, 0]);
+  assert.deepEqual([list.focused, list.scrollTop], [2, 0], "the browser's opening wasn't rested");
 });
 
 it("a list the browser opens itself holds focus too, once the browser says it opened", () => {
