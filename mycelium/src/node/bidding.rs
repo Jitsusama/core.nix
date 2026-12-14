@@ -8,7 +8,7 @@
 
 mod kept;
 
-pub(super) use kept::{Biddings, KIND, MOST};
+pub(super) use kept::{Biddings, KIND};
 
 use super::asker::surface::Read;
 use super::{Shared, asker};
@@ -68,7 +68,7 @@ impl<S: Store> Shared<S> {
         let bid = bidding(&asked, &surface, now)?;
         let kept = self.biddings.bid_here(bid, now);
         kept.map(Response::Bidding)
-            .ok_or_else(|| format!("{NONE_KEPT}: {MOST} stand, each bid later than this one"))
+            .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }
 }
 

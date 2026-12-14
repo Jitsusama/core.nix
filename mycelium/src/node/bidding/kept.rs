@@ -90,8 +90,9 @@ impl Biddings {
     /// later, as one written by a clock ahead of this one may, it is
     /// stamped the instant past that one: the person bid here after
     /// this node held it, so theirs is the later wherever both are
-    /// read. None where [`MOST`] stand, each bid later.
-    pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Option<Bidding> {
+    /// read. Refused, saying why in the words a refusal ends with,
+    /// where [`MOST`] stand, each bid later.
+    pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Result<Bidding, String> {
         let key = (bid.change.clone(), bid.person.clone());
         let mut held = self.lock();
         let past = held
@@ -104,6 +105,7 @@ impl Biddings {
         self.keep(&held);
         self.said.send_modify(|said| *said += 1);
         kept.then_some(bid)
+            .ok_or_else(|| format!("{MOST} stand, each bid later than this one"))
     }
 
     /// Each bidding standing at `now` as the daemon interface holds it,
@@ -375,7 +377,7 @@ mod tests {
             "it still stands 30 days on"
         );
         let show = kept.bid_here(bid(OARS, Mode::Show, lapsed), lapsed);
-        assert!(show.is_some(), "one bid as another lapsed is kept");
+        assert!(show.is_ok(), "one bid as another lapsed is kept");
         let changes: Vec<Value> = listed(dir.path())
             .iter()
             .map(|one| one["change"].clone())
@@ -401,7 +403,7 @@ mod tests {
         let now = first + SignedDuration::from_hours(2);
         assert_eq!(kept.records(now).len(), 4096, "a full file is held whole");
         let show = kept.bid_here(bid(OARS, Mode::Show, now), now);
-        assert!(show.is_some(), "one bid later than each kept");
+        assert!(show.is_ok(), "one bid later than each kept");
         assert_eq!(
             of(&kept, &change(0), now),
             None,
@@ -424,13 +426,61 @@ mod tests {
         let now = first - SignedDuration::from_secs(1);
         assert_eq!(
             kept.bid_here(bid(OARS, Mode::Post, now), now),
-            None,
+            Err("4096 stand, each bid later than this one".to_owned()),
             "one older than each kept"
         );
         assert_eq!(of(&kept, OARS, now), None);
         assert!(
             of(&kept, &change(0), now).is_some(),
             "it cost the oldest its place"
+        );
+    }
+
+    #[test]
+    fn a_bid_refused_while_4096_stand_tells_no_watch() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = at("2026-12-14T15:00:00Z");
+        let (kept, _) = full(dir.path(), first);
+        let told = kept.told();
+        let now = first - SignedDuration::from_secs(1);
+        let refused = kept.bid_here(bid(OARS, Mode::Post, now), now);
+        assert!(refused.is_err(), "one older than each kept");
+        assert!(
+            !told.has_changed().expect("it stands"),
+            "a watch was told of a bid that changed nothing"
+        );
+    }
+
+    #[test]
+    fn a_bid_the_file_cant_take_is_refused_and_the_bidding_held_stands() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        let told = kept.told();
+        // A folder where the file is first written beside itself: the write fails.
+        fs::create_dir(dir.path().join("biddings.json.new")).expect("a folder in its way");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect_err("a decline the file didn't take was answered as kept");
+        assert!(
+            refused.contains("couldn't be written") && refused.contains("what it held stands"),
+            "the refusal doesn't say the file and what stands: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            Some(post.clone()),
+            "the node holds a decline its next start won't read"
+        );
+        assert!(
+            !told.has_changed().expect("it stands"),
+            "a watch was told of a bid refused"
+        );
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(post),
+            "the next start reads another bidding than the node held"
         );
     }
 
@@ -443,7 +493,7 @@ mod tests {
         let now = at("2026-12-14T15:00:00Z");
         let kept = biddings(dir.path());
         let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "one bid over a torn file is kept");
+        assert!(post.is_ok(), "one bid over a torn file is kept");
         let aside: Vec<Vec<u8>> = fs::read_dir(dir.path())
             .expect("it reads")
             .map(|entry| entry.expect("an entry").path())
@@ -462,17 +512,23 @@ mod tests {
     }
 
     #[test]
-    fn a_biddings_file_that_cant_be_opened_is_left_where_it_is_and_never_written() {
+    fn a_biddings_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_bid() {
         let dir = tempfile::tempdir().expect("a folder");
         // A folder where the file belongs: the read fails, and not as a file missing.
         fs::create_dir(dir.path().join("biddings.json")).expect("a folder in its place");
         let now = at("2026-12-14T15:00:00Z");
         let kept = biddings(dir.path());
-        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "one bid beside a file that can't be read");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Post, now), now)
+            .expect_err("one bid beside a file that can't be read was answered as kept");
         assert!(
-            of(&kept, TIDE, now).is_some(),
-            "it is held while the node runs"
+            refused.contains("couldn't read its file of biddings when it started"),
+            "the refusal doesn't say the file wasn't read: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            None,
+            "the node holds a bidding no start of it would read"
         );
         assert!(
             dir.path().join("biddings.json").is_dir(),
@@ -525,7 +581,7 @@ mod tests {
             "a watch is told before anything is bid"
         );
         let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "it is kept");
+        assert!(post.is_ok(), "it is kept");
         assert!(
             told.has_changed().expect("it stands"),
             "a bidding kept was not told"
@@ -538,7 +594,7 @@ mod tests {
         let now = at("2026-12-14T15:00:00Z");
         let kept = biddings(dir.path());
         let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "it is kept");
+        assert!(post.is_ok(), "it is kept");
         let keys: Vec<String> = kept.records(now).into_keys().collect();
         assert_eq!(
             keys,
@@ -553,7 +609,7 @@ mod tests {
         let now = at("2026-12-14T15:00:00Z");
         let work = Biddings::beside(&dir.path().join("carries.json"), "work");
         let post = work.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "it is kept");
+        assert!(post.is_ok(), "it is kept");
         assert!(
             dir.path().join("biddings-work.json").exists(),
             "work's file"

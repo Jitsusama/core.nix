@@ -1071,7 +1071,8 @@ areas sharing one would hide one from a reader:
   later; one from a surface that isn't proved, one that names its
   surface in no word, an agent's, and one whose change or word a
   bidding can't hold are each refused saying why, and nothing is
-  kept.
+  kept; and one the node's file can't take is refused, the bidding
+  it held standing.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
