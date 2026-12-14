@@ -271,12 +271,113 @@ fn return_on_a_cell_that_needs_him_goes_in_to_the_answers_to_what_it_asks() {
     assert!(!titled.is_empty(), "no list of those: {:#?}", opened.rows());
     notes(&opened, &["telling The Mirror Builds you picked \"Yes\""]);
     assert!(!joined(&opened), "an answer picked opened its cell");
-    // The first row is the way to its cell still: in, and Return.
+    // The cell he answered stays listed until the node says it
+    // needs him no more, and its question is answered: Return on
+    // it is the way to its cell again, and tells nobody twice.
     opened.returns(after(8));
-    assert_eq!(opened.rested_on(), "Go to its cell");
-    opened.returns(after(10));
-    assert!(joined(&opened), "the way to its cell opened nothing");
-    assert_eq!(told(&opened), [], "going to its cell answered it");
+    assert!(joined(&opened), "the cell he answered wasn't opened");
+    assert_eq!(told(&opened), [], "a question he answered was his again");
+}
+
+/// Lists who needs him, hears the mirror ask, goes in to its
+/// answers and picks the first, so he is back among those that
+/// need him, on the mirror, its session told; and says when the
+/// last of those keys was struck.
+fn answers_the_mirror(opened: &mut Opened) -> Instant {
+    let went = Instant::now();
+    lists_who_needs_him(opened, went);
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.returns(went + Duration::from_secs(2));
+    opened.type_in("j");
+    opened.returns(went + Duration::from_secs(4));
+    let told = opened.lowered.try_iter().count();
+    assert_eq!(told, 1, "the pick told its session");
+    opened.asked();
+    went + Duration::from_secs(4)
+}
+
+#[test]
+fn a_question_he_answered_is_his_again_only_as_another_or_where_telling_it_failed() {
+    let ready = || {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened
+    };
+    let later = Duration::from_secs(2);
+    // The node may list a question a moment after he answered
+    // it, its session not having taken the answer yet: listed as
+    // he read it, it is answered still, and Return on its cell is
+    // the way to that cell.
+    let mut opened = ready();
+    let at = answers_the_mirror(&mut opened);
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.asked();
+    opened.returns(at + later);
+    let asked = opened.asked();
+    assert_eq!(asked, ["look away", "join MIRROR"], "it went in again");
+    let told = opened.lowered.try_iter().count();
+    assert_eq!(told, 0, "a question he answered was answered twice");
+    // Another question of the same session is his to answer.
+    let mut opened = ready();
+    let at = answers_the_mirror(&mut opened);
+    let mut another = asks(1);
+    another["since"] = json!("2026-12-08T11:05:00.000Z");
+    another["said"] = json!("Ship it?");
+    opened
+        .window
+        .hear(wants_of("s2", &another))
+        .expect("it hears");
+    opened.returns(at + later);
+    let titled = opened.starting("Ship it?");
+    assert!(!titled.is_empty(), "another unlisted: {:#?}", opened.rows());
+    // And one whose session the node couldn't tell is asked still.
+    let mut opened = ready();
+    let at = answers_the_mirror(&mut opened);
+    let failed = answer::Lowered {
+        by: "The Mirror Builds".to_owned(),
+        went: Err("the node is gone".to_owned()),
+        picked: Some("Yes".to_owned()),
+    };
+    let heard = Told::Opened(Pointed::Seen(failed));
+    opened.window.hear(heard).expect("it hears");
+    opened.returns(at + later);
+    let titled = opened.starting("Run it now?");
+    assert!(!titled.is_empty(), "untold, unlisted: {:#?}", opened.rows());
+}
+
+#[test]
+fn return_goes_in_only_on_what_the_node_said_since_he_came_to_those_that_need_him() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let went = Instant::now();
+    // The list of every cell is listed what the mirror asks, and
+    // he goes out to the list of lists, which asks the node
+    // nothing: what it said there may be minutes old by the time
+    // he comes to the cells that need him.
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.type_in("-j");
+    opened.returns(went);
+    let titled = opened.starting("Needs you  ");
+    assert!(!titled.is_empty(), "no list of those: {:#?}", opened.rows());
+    // Before the node has said anew, Return opens the cell: a
+    // question it listed before he came may be asked no more.
+    opened.asked();
+    opened.returns(went + Duration::from_secs(2));
+    let asked = opened.asked();
+    assert_eq!(asked, ["look away", "join MIRROR"], "in on old lines");
 }
 
 #[test]
