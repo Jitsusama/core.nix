@@ -201,7 +201,9 @@ impl Book {
                 continue;
             }
             one.rests = rests;
-            one.hurried(now);
+            if !rests {
+                one.hurried(now);
+            }
             moved = true;
         }
         moved
