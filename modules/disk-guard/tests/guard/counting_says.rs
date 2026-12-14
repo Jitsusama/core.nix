@@ -4,7 +4,7 @@
 
 use crate::counting_by_night::{
     ELSEWHERE, NIGHT, also, counting, declaring, found, halves, heard_only, hearing_all, still,
-    tick, until,
+    tick, until, until_or,
 };
 use crate::daemon::{CALM, Home, walks};
 use disk_guard::daemon::{Counter, Guard, Lost, Moving};
@@ -344,6 +344,27 @@ fn a_count_holds_its_lock_while_it_reads_and_lets_it_go_as_its_pass_ends() {
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let asked_after = flock(&other, FlockOperation::NonBlockingLockExclusive);
     assert_eq!(asked_after, Ok(()), "its pass over, the lock is still held");
+}
+
+// A mark too old to hold keeps no count off: not at the step's look,
+// and not at the look made with the lock in hand, which took any mark
+// that stood.
+#[test]
+fn a_count_begins_under_its_lock_beside_a_mark_too_old_to_hold() {
+    let home = Home::new();
+    let mark = home.root.join("hold");
+    let asked = Arc::new(AtomicUsize::new(0));
+    let mut config = declaring(&home);
+    config.account.reads_lock = Some(lock_in(&home));
+    config.writer_holds = vec![mark.clone()];
+    let mut guard = home.guard(config);
+    counting(&mut guard, &asked, false);
+    lying(&mut guard, true);
+    fs::write(&mark, "").unwrap();
+    crate::writers_marks::touched(&mark, 5 * 3600);
+    let unmet = || "a count to begin beside a mark last touched five hours ago".to_owned();
+    let begun = || asked.load(Ordering::Relaxed) > 0;
+    until_or(&mut guard, NIGHT, &begun, &unmet);
 }
 
 // A night's job lays its mark and then asks the lock, standing down
