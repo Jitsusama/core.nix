@@ -172,9 +172,10 @@ pub fn place(survey: &Survey) -> Made {
 /// and what those of them that still run cost an hour where spend-watch
 /// says, which is kept longest, since it bounds what stopping them saves.
 /// A lent machine rent doesn't list leaves the sum short of it, and so
-/// does one it lists as stopped: the node reaches every machine here,
-/// so that one has started since the last sample. A sum short of a
-/// machine is not said as the whole's.
+/// does any machine it lists as stopped, lent by the node's word or
+/// not: no machine here is one the node says is out of reach or
+/// stopped, so of that one the node and the last sample disagree. A
+/// sum short of a machine is not said as the whole's.
 fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
     let spoken = survey.spoken;
     let cores: u64 = idle.iter().map(|one| survey::cores(one.machine)).sum();
@@ -182,8 +183,9 @@ fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
         let rented = survey.rent?.machine(survey::name_of(one.machine));
         match rented {
             Some(rent) if rent.running => Some(rent.rate),
-            _ if survey::lent(one.machine) => None,
-            _ => Some(0.0),
+            Some(_) => None,
+            None if survey::lent(one.machine) => None,
+            None => Some(0.0),
         }
     };
     let rates: Option<Vec<f64>> = idle.iter().map(rate).collect();
@@ -571,17 +573,6 @@ mod tests {
             ]),
             "what the idle that still run cost is kept longest"
         );
-        let mut spend = read.spend().clone();
-        spend["rent"]["machines"]["lighthouse"]["running"] = json!(false);
-        let stopped = Survey {
-            rent: Rent::read(Some(&spend), fixture::NOW),
-            ..read.survey()
-        };
-        assert_eq!(
-            said_by(&stopped, "row:machines:fold:idle"),
-            json!([{"said": "1 machine", "keep": 1}, {"said": "96 cores", "keep": 0}]),
-            "one the cloud says is stopped saves nothing more by stopping, so no sum is said"
-        );
     }
 
     #[test]
@@ -597,6 +588,7 @@ mod tests {
         let listed = &mut spend["rent"]["machines"];
         listed["petrel"] = json!({"rate": 1.5, "today": 9.0, "running": true});
         listed["gannet"] = json!({"rate": 0.03, "today": 0.4, "running": false});
+        listed["shag"] = json!({"rate": 0.02, "today": 0.3, "running": false});
         let with = |more: &[&Value]| {
             let survey = read.survey();
             let machines = survey.machines.iter().copied().chain(more.iter().copied());
@@ -613,11 +605,14 @@ mod tests {
             "the two that run summed; one of his own adds nothing"
         );
         let unlisted = lent("fulmar");
+        // Listed as stopped, and nothing in the node's record says it is lent.
+        let unflagged = json!({"name": "shag", "state": "ready", "cpu": {"cores": 8, "busy": 0.0}});
         assert_eq!(
-            [with(&[&petrel, &unlisted]), with(&[&petrel, &gannet])],
-            [Value::Null, Value::Null],
-            "a sum short of a lent machine is not said as the whole's: one rent doesn't \
-             list, and one the node reaches that the last sample listed as stopped"
+            [&unlisted, &gannet, &unflagged].map(|short| with(&[&petrel, short])),
+            [Value::Null, Value::Null, Value::Null],
+            "a sum short of a machine is not said as the whole's, beside one that runs: a lent \
+             one rent doesn't list, and one the last sample listed as stopped that the node \
+             doesn't say is, lent by its record or not"
         );
     }
 
