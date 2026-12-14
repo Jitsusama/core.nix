@@ -8555,8 +8555,12 @@ def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shel
     quiet = {"state": "listening", "busy": False}
     cells = {"Neap 12 Tide 3": "neap 12", "Neap 13 Tide 2": "neap 13"}
 
-    def late(open_it: Callable[[], object]) -> None:
-        open_it()
+    def late(*, at_home: bool) -> None:
+        if at_home:
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_ready()
+        else:
+            opened(shell)
         shell.type_in("neap 1", selecting="Neap 1")
         stood = shell.showing()["selected"]["name"]
         asked = next(name for name in cells if name != stood)
@@ -8580,15 +8584,11 @@ def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shel
         )
         shell.close_launcher()
 
-    def at_home() -> None:
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_ready()
-
     try:
         for at, title in enumerate(cells, 1):
             lay(f"NEAP{at:02d}", title, quiet)
-        late(lambda: opened(shell))
-        late(at_home)
+        late(at_home=False)
+        late(at_home=True)
     finally:
         for at, _ in enumerate(cells, 1):
             (PRESENCE / f"neap{at:02d}.json").unlink(missing_ok=True)
