@@ -26,8 +26,10 @@ use crate::time;
 /// another console's; so one docked takes the Wi-Fi address it left when
 /// it docked, the latest before it joined. `first_active` is when its
 /// session began, which a node's restart or a wire's drop moves on, so
-/// after one the console takes the latest again. A wired address it
-/// takes whenever, since its own Wi-Fi may stay joined while it's docked.
+/// after one the console takes the latest again. A wired address one on
+/// Wi-Fi takes whenever, since its own Wi-Fi may stay joined while it's
+/// docked; one on a wire takes it by the same time, as a console isn't on
+/// two wires at once, so a second of its name on a wire stays off.
 /// A wired address off goes with the console off whose Wi-Fi address was
 /// last on latest before it, as a console leaves Wi-Fi as it docks.
 /// So the rows are taken last on first, those with no time last, and a
@@ -45,11 +47,13 @@ pub(super) fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> V
             .iter()
             .enumerate()
             .find(|(at, device)| {
+                let on_wifi = !device.radios.is_empty();
                 same_console(&device.roles, &device.name, &off)
-                    && (wired
-                        || (device.radios.is_empty()
-                            && !docked.contains(at)
-                            && joined_after(device, off.since)))
+                    && if wired {
+                        on_wifi || joined_after(device, off.since)
+                    } else {
+                        !on_wifi && !docked.contains(at) && joined_after(device, off.since)
+                    }
             })
             .map(|(at, _)| at);
         if let Some(at) = on {

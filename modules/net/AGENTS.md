@@ -418,15 +418,26 @@ now) and `net.woken/1` (`device`, `heard`) under `--json`.
   An app not in the list isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
   channel and no Allow either: the same page opens its app on a POST and
-  closes it on a DELETE. The app is named by its name, in any case, or
-  its id, and looked for among those the TV says it has, listed as
-  above, so only an id it owns to is sent. One already on screen, or
-  not running, is said so with nothing sent. After the act its page is
-  read every half second until it's on screen, or no longer running,
-  or ten seconds pass, which is said as the TV taking it with the app
-  not yet standing so, since an app can be slow to start. A 404 is the
-  app gone since the list; any other status is the TV refusing. Away
-  from home nothing is asked or sent.
+  closes it on a DELETE. Away from home, by the record, nothing is
+  asked. Otherwise the TV's own page is read first, and nothing more is
+  asked unless it gives the hardware address eero lists the TV by and
+  says it's on, so a box given its address on another network before
+  the record says so, or at home since, is sent nothing; a cabled TV,
+  saying only its Wi-Fi address, is refused, as the daemon doesn't look
+  at one. The app is named by its name, in any case, or its id, and
+  looked for among those the TV says it has, listed as above, so only
+  an id it owns to is sent; two of one name are refused, naming each
+  id. A name not found while some apps went unanswered, as on a TV just
+  woken, exits `TryAgain`. One already on screen, or neither running
+  nor on screen, is said so with nothing sent. The act is reached
+  within a second and given five to answer, as a TV may answer once an
+  app begins to start. Its page is then read every half second until
+  it's on screen, or neither running nor on screen, or ten seconds
+  pass, which exits `TryAgain`, saying whether the TV took it and
+  whether it answered after; one that didn't answer the act in time is
+  read the same way, since it may have taken it. Only a 2xx is taken;
+  a 404 is the app gone since the list, and any other status, a
+  redirect included, is the TV refusing.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -697,10 +708,12 @@ joined, by eero's `first_active` (when its session began, as eero
 wrote it in December 2026), give or take ten minutes, since one last
 on later was on beside it, so it's another console's; so one docked
 takes the Wi-Fi address it left as it docked, the latest last on
-before it joined, whichever of two of its name was put away first. It
-takes a dock's address off whenever, since a Steam Deck's Wi-Fi may
-stay joined while it's docked, so a second's dock unplugged while it
-was on is taken for its. A dock's address off goes with the console
+before it joined, whichever of two of its name was put away first. One
+on Wi-Fi takes a dock's address off whenever, since a Steam Deck's
+Wi-Fi may stay joined while it's docked, so a second's dock unplugged
+while it was on is taken for its; one on a wire takes it by the same
+time as a Wi-Fi address, as a console isn't on two wires at once, so a
+second of its name on a wire stays off. A dock's address off goes with the console
 off whose Wi-Fi was last on latest before it, or, last on before any,
 nearest after it. One off is said by its address last on latest, with
 that time. A session begins again when a node restarts or a wire
