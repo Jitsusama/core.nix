@@ -4770,7 +4770,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_machine_lanes_pi_is_judged_strictly_fenced_though_its_lane_names_a_looser_level() {
-        // A lane on a room: its pi sees mounts of its own, and the level
+        // A lane on a worker machine: its pi sees mounts of its own, and the level
         // its environment names is the lane's own word, of an account
         // every lane there shares, so it is told no more for a looser one.
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -4782,7 +4782,7 @@ mod tests {
                 std::os::unix::fs::symlink(mounts, ns.join("mnt")).expect("its mounts are told");
             }
         };
-        let environ = "PI_ROOM_LEVEL=fence\0";
+        let environ = "PI_SANDBOX=fence\0";
         let shared = gathered_of_one(dir.path(), "EEEEEE", owner, environ, fenced).await;
         judged_strictly_fenced(&shared, "EEEEEE");
     }
