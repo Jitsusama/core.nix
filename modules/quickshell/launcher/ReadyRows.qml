@@ -2138,6 +2138,17 @@ Scope {
         placings += 1;
     }
 
+    // Lets go of the rows made of `keys` alone, the rest kept as made, where a place knows
+    // which of its rows read what changed; says how many it let go.
+    function letGo(keys) {
+        const gone = keys.filter(key => key in made);
+        for (const key of gone)
+            unmade(key);
+        if (gone.length > 0)
+            placings += 1;
+        return gone.length;
+    }
+
     // The rows whose words the clock has moved on since they were made,
     // let go of, so they're made again as they're next drawn: those saying
     // a minute, and once the day has turned every one saying a time.

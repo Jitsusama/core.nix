@@ -564,13 +564,23 @@ Scope {
         const led = typeof leads === "function" ? leads(served) ?? null : null;
         const whole = led === null ? served
             : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
-        const row = typeof worded === "function" ? worded(whole, ready) : whole;
-        if (row === null)
+        const said = typeof worded === "function" ? worded(whole, ready) : whole;
+        if (said === null)
             return null;
-        const to = Mycelium.stepTo(ready.actsOf(row))?.to ?? "";
-        const how = to === "" ? "" : Mycelium.taken(ready.place, row.thing, to);
-        if (how === "ours")
-            return lentRow(ready, row, key, Mycelium.ours(to));
+        const to = Mycelium.stepTo(ready.actsOf(said))?.to ?? "";
+        const how = to === "" ? "" : Mycelium.taken(ready.place, said.thing, to);
+        if (how === "ours") {
+            lentOut[ready.place] = lentOut[ready.place] ?? {};
+            lentOut[ready.place][key] = true;
+            return lentRow(ready, said, key, Mycelium.ours(to));
+        }
+        // A step to a place this shell knows none of, as a daemon a release ahead of it
+        // serves, is left off the row, as lentRow leaves one the launcher holds no row for:
+        // kept, the row stepped into nothing and said nothing, and its other acts were no
+        // longer listed under it either (a council, 2026-12-14).
+        const row = to === "" || how !== "" ? said : Object.assign({}, said, {
+            acts: (said.acts ?? []).filter(one => one.step !== "rows")
+        });
         // Whether its Return is an act of its own rather than its step, which a door made of
         // it reads (foundDoor). One that leads with its drawer has none: a door to its page
         // says more than the drawer beside it.
@@ -751,9 +761,21 @@ Scope {
         }, marked, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }
     // The rows lent are made again, as the launcher's own row for one changes: the top's,
-    // and those of each place held, where Health and a cell's page stand on them too.
+    // and those of each place held, where Health and a cell's page stand on them too. Only
+    // those: Landed's row is a new one each time a cell lands something, and every row of
+    // every place held was made again for it, a fold of fifty cells and their acts each
+    // minute or two of a busy fleet (a council, 2026-12-14). Says how many it let go.
+    readonly property var lentOut: ({})
     function lentMoved() {
-        remade();
+        let gone = 0;
+        for (const place of Object.keys(lentOut)) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(Object.keys(lentOut[place])) ?? 0;
+            delete lentOut[place];
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
     }
     // Every row made is let go, so each is made again as it's next read, from what its
     // making reads as that now stands: the launcher's own row lent for it, or the session
@@ -792,9 +814,11 @@ Scope {
 
     // The same to the page of the network the node calls `name`: Networks, then its page.
     // One at rest behind its shape's fold is no row of Networks' own, and is still walked
-    // to, as a cell Cells doesn't list is.
+    // to, as a cell Cells doesn't list is. Its name is written as one part of the place, as
+    // the daemon writes it: a tree's holds a colon and a slash, which raw read as more
+    // parts, a place nothing serves.
     function networkWalk(name) {
-        return pageWalk("networks", `network/${name}`, {
+        return pageWalk("networks", `network/${Mycelium.part(name)}`, {
             key: `network:${name}`,
             name: name,
             glyph: Theme.glyph.networks

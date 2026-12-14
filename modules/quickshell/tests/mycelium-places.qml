@@ -653,6 +653,18 @@ ShellRoot {
         Expect.same("an ended cell's Return reopens it, though it steps to its page",
             [rows[2].returns?.key, rows[2].watches, acts(rows[2])], [root.reopens, "cell/OLDC01",
                 [root.reopens, "verb:more", "verb:copy"]]);
+        // A daemon a release ahead of the shell serves a step to a place the shell knows
+        // none of: kept, the row stepped into nothing, said nothing, and listed its other
+        // acts no longer (a council, 2026-12-14).
+        const ready = places.watched[root.endedRow.watches];
+        const record = ready.madeOf[rows[2].key];
+        const served = ready.served(record);
+        const astray = places.made(ready, Object.assign({}, served, {
+            acts: served.acts.map(one => one.step === "rows"
+                ? Object.assign({}, one, { to: "cell/OLDC01/tides" }) : one)
+        }), `${record}:astray`);
+        Expect.same("a step to a place the shell knows none of is left off, the rest as served",
+            [astray.watches === undefined, acts(astray)], [true, [root.reopens, "verb:copy"]]);
         Expect.expect("Agents makes Reopen of the row that holds it",
             made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`)
                 && made.includes(`${root.reopensAll} `), made.join(", "));
@@ -703,6 +715,12 @@ ShellRoot {
             places.rowsOf("networks").some(row => row === network[1])
                 && places.rowsOf("cells").some(row => row.key === "cell:TIDE01"),
             names(places.rowsOf("networks")));
+        // A tree's network is named with a colon and a slash, which a place writes apart:
+        // written raw, the page watched a place nothing serves and stood unread.
+        Expect.same("a network's name is written as one part of its place, its thing as it is",
+            [places.networkWalk("tree.kelp:jitsusama/tides")[1]]
+                .map(row => [row.key, row.watches])[0],
+            ["network:tree.kelp:jitsusama/tides", "network/tree.kelp%3Ajitsusama%2Ftides"]);
         // Whether a name is a network's is the daemon's to say, asked on the link to it.
         for (const name of ["ties.reef02", "repo.gone", "too.soon"])
             places.networkNamed(name, place => root.networksNamed.push([name, place]));
@@ -740,7 +758,17 @@ ShellRoot {
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);
-        const lifts = named(rows, "Starts").verbs();
+        // The launcher's own row for one changing makes again the rows lent and no other:
+        // every row of every place held was let go for it, each landing of a busy fleet.
+        const tide = named(places.rowsOf("cells"), "Tide Tables");
+        const gone = places.lentMoved();
+        const after = places.rowsOf("health");
+        Expect.same("a lent row moving lets go the rows lent, and no row served whole",
+            [gone > 0, named(after, "Spec") === named(rows, "Spec"),
+                named(after, "Carried") === named(rows, "Carried"),
+                named(places.rowsOf("cells"), "Tide Tables") === tide],
+            [true, false, true, true]);
+        const lifts = named(after, "Starts").verbs();
         // Let Them Start stood on a row at the old top, a place nothing watches since the
         // places took it over, so a stop could be lifted from no row (D6X6P1, 2026-12-14).
         // Its look is left out, as by the launcher, which steps into no drawer.
