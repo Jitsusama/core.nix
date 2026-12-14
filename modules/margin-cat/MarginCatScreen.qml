@@ -95,7 +95,11 @@ PanelWindow {
         delayed: true
     }
     readonly property real cell: MarginCat.cell(Theme.gap, ratio) / ratio
-    readonly property real size: Math.max(1, window.scene.drawing.length) * cell
+    // Each of its drawing's pixels, MarginCat.FINE of them along a cell.
+    readonly property real pixel: cell / MarginCat.FINE
+    readonly property real size: Math.max(1, window.scene.drawing.length) * pixel
+    // The air under its feet: a cell, or what the gap leaves it (MarginCat.air).
+    readonly property real air: MarginCat.air(Theme.gap, size, cell)
     // Where it'd sit over the keys' column, or along the margin from
     // it while a wander has it there, and where it's drawn: there, a
     // step of its walk, or still where it sat while it waits for the
@@ -566,7 +570,7 @@ PanelWindow {
             const was = moved.on;
             const top = (saw ?? []).find(one => one.id === was);
             const caught = Carried.caught(drawnAt(), top,
-                { wide: size, tall: size, air: cell, scrolling: scrolling() });
+                { wide: size, tall: size, air: air, scrolling: scrolling() });
             if (caught === "holds") {
                 halt();
                 sat = was;
@@ -859,7 +863,7 @@ PanelWindow {
             ratio,
             wide: size,
             tall: size,
-            air: cell,
+            air: air,
             across: modelData.width,
             pause: 150 + Math.random() * 300,
             slowdown: Theme.motion.slowdown,
@@ -964,7 +968,7 @@ PanelWindow {
             way,
             wide: size,
             tall: size,
-            air: cell,
+            air: air,
             cell,
             ratio,
             facing,
@@ -1041,7 +1045,7 @@ PanelWindow {
                 cell,
                 wide: size,
                 tall: size,
-                air: cell,
+                air: air,
                 height: modelData.height,
                 facing: facing,
                 slowdown: Theme.motion.slowdown
@@ -1442,7 +1446,7 @@ PanelWindow {
         if (place === null || present === null)
             return;
         const tiles = tilesOf(space?.id);
-        const playing = Games.drop(Object.assign(playsFrom(0), { air: cell }),
+        const playing = Games.drop(Object.assign(playsFrom(0), { air: air }),
             Paths.columns(tiles, 0), Floats.of(tiles, 0));
         plays(playing, true);
         strolled = playing.to;
@@ -1795,7 +1799,7 @@ PanelWindow {
             cell: Theme.gap,
             wide: size,
             tall: size,
-            air: cell
+            air: air
         });
     }
 
@@ -1933,7 +1937,8 @@ PanelWindow {
 
     // Where it sits, or that it's nowhere, for a test to read.
     // It says the column it saw too, so a test that finds it nowhere
-    // says why, and its cells in device pixels and its hue, so one
+    // says why, and its drawing's pixels in the screen's, how many of
+    // them are its coat's and that coat's hue, so one
     // can count them on the screen. On a walk it says each frame's
     // step, its time since it set off, beat and pose, so a test can
     // see a frame dropped or a stride out of step.
@@ -1951,8 +1956,11 @@ PanelWindow {
             // Where it's drawn, behind its place as a scroll carries it.
             drawn: { x: place.x + lag.x, y: place.y + lag.y },
             size: window.size,
-            air: window.cell,
-            cell: Math.round(window.cell * window.ratio),
+            air: window.air,
+            // A cell of its ways, in logical pixels, which its air is only where the gap has room.
+            step: window.cell,
+            // Each of its drawing's pixels, in the screen's, and how many across.
+            cell: Math.round(window.pixel * window.ratio),
             cells: window.drawn.length,
             lit: window.drawn.join("").split("#").length - 1,
             hue: `${Theme.voice}`,
@@ -2085,6 +2093,10 @@ PanelWindow {
     Item {
         id: cat
 
+        // Over its yarn and the puppy where a play brings them together, so
+        // the paws it lands on the yarn with are on it, not under its thread.
+        z: 1
+
         // On the screen's own pixels, so every cell's edge is sharp,
         // a hop's height too.
         x: window.place ? Math.round((window.place.x + window.lag.x) * window.ratio)
@@ -2132,27 +2144,28 @@ PanelWindow {
             }
         }
 
-        Repeater {
-            model: Pixels.runs(window.drawn)
+        Shades {
+            model: Pixels.toned(window.drawn)
+        }
+    }
 
-            Rectangle {
-                required property var modelData
+    // A drawing's runs of one shade, each a rectangle in the shade its
+    // letter names, for the cat and for what plays beside it.
+    component Shades: Repeater {
+        Rectangle {
+            required property var modelData
 
-                // A lean to its left starts a cell out (MarginCat.leansOut),
-                // and a swat to its left three (MarginCat.swatsOut).
-                x: (modelData.x - MarginCat.leansOut(window.leaning)
-                    - MarginCat.swatsOut(window.swatting)) * window.cell
-                y: modelData.y * window.cell
-                width: modelData.across * window.cell
-                height: window.cell
-                antialiasing: false
-                color: Theme.voice
-            }
+            x: modelData.x * window.pixel
+            y: modelData.y * window.pixel
+            width: modelData.across * window.pixel
+            height: window.pixel
+            antialiasing: false
+            color: Theme.tone[modelData.tone] ?? Theme.voice
         }
     }
 
     // Its ball of yarn and the puppy, where a play has them, in the cat's
-    // own cells and hue, on the screen's own pixels as the cat is, and
+    // own cells and shades, on the screen's own pixels as the cat is, and
     // drawn only within its room, so they come out from behind the room's
     // edge and go back behind it.
     Companion {
@@ -2188,19 +2201,8 @@ PanelWindow {
             width: window.size
             height: window.size
 
-            Repeater {
-                model: Pixels.runs(companion.drawn)
-
-                Rectangle {
-                    required property var modelData
-
-                    x: modelData.x * window.cell
-                    y: modelData.y * window.cell
-                    width: modelData.across * window.cell
-                    height: window.cell
-                    antialiasing: false
-                    color: Theme.voice
-                }
+            Shades {
+                model: Pixels.toned(companion.drawn)
             }
         }
     }

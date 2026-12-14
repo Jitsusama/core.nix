@@ -147,9 +147,10 @@ function play(kind, at) {
     const ahead = dir > 0 ? spare.right : spare.left;
     const behind = dir > 0 ? spare.left : spare.right;
     const x = at.seat.x;
-    // The yarn needs room to lie, be batted on and sent a roll further.
-    const needs = kind === "yarn" ? NEAR + KNOCKS + TURNS_EVERY + MarginCat.CELLS : POUNCES;
-    if (behind < 2 * c || ahead < needs * c) {
+    // The yarn, drawn as wide as the cat, needs room to lie, be batted on and sent a roll
+    // further.
+    const needs = kind === "yarn" ? (NEAR + KNOCKS + TURNS_EVERY) * c + at.wide : POUNCES * c;
+    if (behind < 2 * c || ahead < needs) {
         return null;
     }
     // Where something `cells` past the cat's side would put its own left,
@@ -160,10 +161,10 @@ function play(kind, at) {
     const yarn = kind === "yarn"
         ? yarnOf({ gone: past(far), near: past(NEAR), knocked: past(NEAR + KNOCKS) }, dir, within)
         : null;
-    // A pounce lands seven cells on; on the yarn, its front paws on it, a
-    // cell short of its middle.
-    const lands = yarn ? yarn.tracks.watches.to - dir * (MarginCat.CELLS - 2) * c
-        : x + dir * POUNCES * c;
+    // A pounce lands seven cells on; on the yarn, its front half over the yarn's drawing, so
+    // its front paws are on the ball, which lies in the far half once it's batted on, its
+    // thread trailing back.
+    const lands = yarn ? yarn.tracks.watches.to - dir * (at.wide / 2) : x + dir * POUNCES * c;
     if (yarn) {
         Ways.holds(way, "waits", rolls(far - NEAR, ROLLS_IN));
     }
@@ -201,7 +202,7 @@ function fetch(at) {
     const c = at.cell;
     const dir = spare.right >= spare.left ? 1 : -1;
     const ahead = dir > 0 ? spare.right : spare.left;
-    if (ahead < (NEAR + MarginCat.CELLS + 1) * c) {
+    if (ahead < (NEAR + 1) * c + at.wide) {
         return null;
     }
     const x = at.seat.x;

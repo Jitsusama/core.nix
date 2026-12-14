@@ -1,4 +1,5 @@
-// The margin's cat: the empty places' cat (the theme's `pixels`), sitting
+// The margin's cat: the empty places' cat drawn finer and in shades (the
+// theme's `pixels`, each letter a shade of the voice), sitting
 // on the top edge of the column Joel is in, in the gap the windows leave
 // above them, where MarginCat.js says (VKCF3Z's fun for Joel, 2026-11-12:
 // "something that crawls around the screen, unobtrusive and cute"). It
@@ -62,8 +63,8 @@ Scope {
     // [a3b1144a]).
     readonly property var drawing: (stretching ? Theme.pixels.stretching
         : asleep ? Theme.pixels.curled
-        : posed !== "" ? Theme.pixels[posed] ?? Theme.pixels.nothingHere
-        : Theme.pixels.nothingHere) ?? []
+        : posed !== "" ? Theme.pixels[posed] ?? Theme.pixels.sitting
+        : Theme.pixels.sitting) ?? []
     // How lively it may be, from how engaged Joel is: typing, paused ten
     // seconds, idle a minute, or asleep; still in Do Not Disturb, on a
     // call, locked, drawn on no screen, or under the launcher's card.

@@ -119,7 +119,7 @@ QtObject {
         expect("each drawing of its roll the same ground, two cells from near, seven from far",
             [turnsBy(during(near, "waits"), 141, 2), turnsBy(rolling, 1001, 7)], [true, true]);
         expect("the cat sits as it sat while it comes",
-            [at(100).pose, at(100).facing, at(100).x], ["nothingHere", 0, 100]);
+            [at(100).pose, at(100).facing, at(100).x], ["sitting", 0, 100]);
         expect("then turns its head to it, ears up",
             [at(beat("notices").begins).pose, at(beat("notices").begins).facing],
             ["earFlick", 1]);
@@ -128,7 +128,7 @@ QtObject {
                 at(beat("eyes").begins).yarn.facing], [650, "yarn", -1]);
         expect("and lies, once batted, as it rolled", at(beat("crouches").begins).yarn.facing, 1);
         expect("a bat sends it seven cells on",
-            [at(beat("bats").begins).pose, last("watches").yarn.x], ["batting", 117]);
+            [at(beat("bats").begins).pose, last("watches").yarn.x], ["battingLeft", 117]);
         expect("it crouches a cell back",
             [at(beat("crouches").begins).pose, last("crouches").x], ["pouncing", 99]);
         const wiggling = played.beats.filter(each => each.name === "wiggles");
@@ -139,16 +139,18 @@ QtObject {
         expect("it leaps three cells high, rising and reaching down",
             [Math.min(...leaping.map(frame => frame.y)), leaping[0].pose,
                 leaping[leaping.length - 1].pose], [17, "leaping", "falling"]);
+        // The yarn lies from 117; its front half is over it from 113.
         expect("and lands crouched, its front paws on the yarn",
             [at(beat("lands").begins).pose, at(beat("lands").begins).x, at(beat("lands").begins).y],
-            ["pouncing", 111, 20]);
-        expect("holds it with a paw", at(beat("pins").begins).pose, "batting");
+            ["pouncing", 113, 20]);
+        expect("holds it with the paw on its side", at(beat("pins").begins).pose,
+            "battingLeft");
         const sent = during(played, "sends");
         expect("and sends it back behind its column's edge",
             [sent[sent.length - 1].yarn.x, sent[1].yarn.facing], [1000, 1]);
         expect("it's done where it landed, the yarn gone",
             [at(played.ends).done, at(played.ends).x, played.to, at(played.ends).yarn],
-            [true, 111, { x: 111, y: 20 }, null]);
+            [true, 113, { x: 113, y: 20 }, null]);
         expect("the cat and the yarn each move in whole cells",
             all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)
                 && Number.isInteger(frame.yarn.x)), true);
@@ -446,8 +448,11 @@ QtObject {
         expect("crouched either side of it",
             [Games.frame(played, 0).pose, Games.frame(played, played.ends - 1).pose],
             ["pouncing", "pouncing"]);
-        expect("and drawn level with no room above it, rather than off the screen",
+        // A cat as tall as its gap, as the finer one is at a scale of 1, has
+        // no room above it: its hop still leaves the ground, its ears off the
+        // screen's top for the moment, since drawn level it hopped nowhere.
+        expect("with no room above it, it still hops a cell, its ears off the top",
             Math.min(...frames(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))
-                .map(frame => frame.y)), 0);
+                .map(frame => frame.y)), -1);
     }
 }

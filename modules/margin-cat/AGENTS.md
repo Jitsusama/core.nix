@@ -1,6 +1,7 @@
 # The Margin Cat
 
-A pixel-art cat that lives in the margin above Joel's windows on niri: it
+A pixel-art cat, 24 pixels square in shades of the theme's voice
+(`modules/theme/animals.nix`), that lives in the margin above Joel's windows on niri: it
 sits over the column the keys are in, walks, climbs and leaps to the next
 one when they move, and plays a little while he rests. `MarginCat.qml` is
 its surface, one per screen, and `MarginCatScreen.qml` follows niri's
@@ -436,19 +437,16 @@ animals."
 - Held by `margin-cat-pets.qml`: "a pointer moved onto it as it sits strokes it"
 - Held by `margin-cat-pets.qml`: "never one it came to under, still where it was"
 - Held by `margin-cat-pets.qml`: "resting on it 300 ms, and leaning 600 ms after it goes"
-- Held by `margin-cat-pets.qml`: "it leans toward the pointer's side, a lean left drawn from a
-  cell out"
-- Held by `margin-cat-pets.qml`: "leaning either way, its base is on sitting's cells, and leaning
-  left its tail too"
-- Held by `margin-cat-pets.qml`: "and only its head a cell toward the hand, eyes shut"
+- Held by `margin-cat-pets.qml`: "it leans toward the pointer's side"
+- Held by `margin-cat-pets.qml`: "leaning either way, its body and tail are on sitting's pixels"
+- Held by `margin-cat-pets.qml`: "and only its head a pixel down and toward the hand, eyes shut"
 - Held by `margin-cat-pets.qml`: "a pointer crossing it swats about one time in three"
 - Held by `margin-cat-pets.qml`: "never one that stopped on it, never twice within 20 s, never
   asleep"
 - Held by `margin-cat-pets.qml`: "its paw is back down within 250 ms"
-- Held by `margin-cat-pets.qml`: "swatting either way, its base and tail are on sitting's cells"
-- Held by `margin-cat-pets.qml`: "a paw raised toward the side it left by, beside its head, the
+- Held by `margin-cat-pets.qml`: "swatting either way, its body and tail are on sitting's pixels"
+- Held by `margin-cat-pets.qml`: "a paw raised toward the side it left by, at its head's edge, the
   rest unmoved"
-- Held by `margin-cat-pets.qml`: "either way, the same paw"
 - Held by `margin-cat-games.qml`: "a click on the cat rolls its yarn in, noticed and eyed"
 - Held by `margin-cat-games.qml`: "from just behind its column's edge, never appearing at rest"
 - Held by `margin-cat-games.qml`: "a click on the yarn's near side rolls it four to eight cells
@@ -553,5 +551,44 @@ not frozen; and it reacts within a frame to what happens around it.
 - Owed since 2026-11-28: Qt cases of shorter rests at each idle level, a wider set of short
   plays, small moves while he types, and a reaction within a frame to a window opening
   beside it, a notice or a key held long.
+
+### Finer, in Shades, With Room and More Life
+
+Joel, 2026-12-14: "i want to have my kitty cat in higher fidelity pixel art,
+and preferly in a few shades, i think i want slight more padding around
+windows to give her more room. i want her to also be more active. generally
+at list licking herself, scratching, hopping around, chasing string, dashing
+around or what not. i want her generally on my focused window, and
+definitely chasing after whichever window is active when switching, but also
+not so confined and static."
+
+Joel, 2026-12-14 00:19: "i am convinced that i will want larger margins and
+in-between window padding to give my kitty some more room to be expressive
+and for things to feel not so tight. and remember, i am looking for pixel
+art here, no ascii art."
+
+So its drawings are pixel art 24 pixels square, where they were 8, in shades
+of the theme's voice: a pixel of the drawing to a pixel of the screen at both
+of his scales, drawn as filled pixels and never as characters. This replaces
+the reading of 28 November's "more fidelity" as more frames at the same pixel
+size. The gap round the windows is 24 pixels, where it was 12, and it stands
+a cell clear of the border in it. It keeps to his focused window and goes
+after the one he switches to, sooner than it did, and between it does more
+and roams further: it licks itself, scratches, hops, chases a string and
+dashes about, on its own window's top and beyond it.
+
+- Held by `margin-cat.qml`: "its drawing is twice as fine as its steps, 24 pixels across"
+- Held by `margin-cat.qml`: "in the gap of 24 each is one of the screen's pixels at 1.5, and at 2"
+- Held by `margin-cat.qml`: "it stands a cell clear of the border where the gap has the room"
+- Held by `margin-cat-pets.qml`: "sitting, it's drawn in six shades and clear, a letter each"
+- Held by `margin-cat-pets.qml`: "and each drawing of it, its yarn and the puppy in those alone,
+  24 pixels square"
+- Held by `margin-cat-on-niri-test.py`: "def test_the_cat_is_drawn_in_whole_pixels"
+- Owed since 2026-12-14: drawings and Qt cases of it licking itself, scratching, hopping
+  about, chasing a string and dashing, each a play of its own.
+- Owed since 2026-12-14: Qt cases that it sets off after the window he switches to within
+  a third of a second, where it waited two, and runs a long way rather than walking it.
+- Owed since 2026-12-14: Qt cases that, left alone a minute, it roams the whole of its
+  window's top and the tops beside it, and comes back when the keys do.
 
 [design]: ../../docs/design.md

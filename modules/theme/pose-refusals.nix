@@ -1,15 +1,13 @@
-# The margin's animals' pose rules, and the reader of the cat's walk, shown
-# refusing what they're for as well as passing, for two of
-# modules/theme/checks.nix's checks; its own file, as it changes only with
-# the faults planted for them.
+# The margin's animals' pose rules shown refusing what they're for as well as
+# passing, for modules/theme/checks.nix's check that every pose fault is
+# refused; its own file, as it changes only with the faults planted for them.
+# The reader of the cat's walk is shown refusing in walk-refusals.nix.
 {
   lib,
   poseFaults,
   posesOf,
-  walkRead,
 }:
 let
-  walkIn = file: (walkRead file).walk;
   # The cat's sitting and strides as they're drawn today, copied and read
   # from nothing else, so a cat redrawn or renamed fails its own pose check
   # rather than these plants, which are made from them.
@@ -108,6 +106,12 @@ let
     # Stride C with only its tail's tip moved, a pixel along the top
     # row's last two columns, which no body rule reads.
     tippedC.pixels = flipped "walkingC" 0 7;
+    # Stride C with a pixel lit at its second row's end, beside its tail:
+    # its body's, unless its tail's box is said two rows by three.
+    tailed.pixels = flipped "walkingC" 1 7;
+    # The sitting drawn in a shade's letter rather than ink's, as lit as
+    # it was.
+    shaded.pixels = map (builtins.replaceStrings [ "#" ] [ "=" ]) rows;
     # Stride A with one foot moved, either side of the feet's middle,
     # and on an odd width with its middle column's or its last moved,
     # both the hind half's.
@@ -257,6 +261,31 @@ let
     meant = null;
     glyphs = planted;
   };
+  # The rules as an animal drawn finer says its shape to them, on the same
+  # copies: its legs two rows, its fore pair three columns, its tail's box
+  # two rows by three columns and its poses within 40% of its sitting, so
+  # a rule that reads the bottom row, the middle, the tip's two pixels or
+  # 15% whatever it's told fails here.
+  finer =
+    strides: poses:
+    poseFaults {
+      sitting = "nothingHere";
+      walkedFrom = null;
+      meant = null;
+      glyphs = planted;
+      legs = 2;
+      fore = 3;
+      tail = {
+        rows = 2;
+        columns = 3;
+      };
+      within = 40;
+      inherit strides poses;
+    };
+  finerRaised = finer [ "walkingC" "raised" ] [ "nothingHere" ];
+  finerFoot = finer [ "walkingA" "foreFoot" ] [ "nothingHere" ];
+  finerTailed = finer [ "walkingA" "tailed" "walkingB" "walkingD" ] [ "nothingHere" ];
+  finerShrunk = finer drawnWalk [ "shrunk" ];
   # The words the planted strides mean unless a plant says otherwise.
   ownPose = "its own pose";
   meantAs =
@@ -304,6 +333,63 @@ let
   meantOtherwise =
     meant: strides: "meant otherwise than ${builtins.toJSON meant} ${builtins.toJSON strides}";
   edges = [
+    {
+      faults = finerRaised;
+      reason = "a pixel moved on the row above the feet, a step of the fore pair where legs are two rows";
+      holds =
+        !lib.hasInfix "the body moved" finerRaised.said
+        && lib.hasInfix "walkingC to raised, the fore pair again" finerRaised.said;
+    }
+    {
+      faults = said [
+        "walkingC"
+        "raised"
+      ];
+      reason = "the same pixel, the body moved where legs are the bottom row";
+      holds =
+        lib.hasInfix "walkingC to raised, the body moved"
+          (said [
+            "walkingC"
+            "raised"
+          ]).said;
+    }
+    {
+      faults = finerFoot;
+      reason = "a foot in the fourth column, the hind pair's where the fore pair has three";
+      holds = lib.hasInfix "walkingA to foreFoot, the hind pair again" finerFoot.said;
+    }
+    {
+      faults = finerTailed;
+      reason = "a pixel moved in a tail's box of two rows by three, held";
+      holds = finerTailed.ok;
+    }
+    {
+      faults = said [
+        "walkingA"
+        "tailed"
+        "walkingB"
+        "walkingD"
+      ];
+      reason = "the same pixel, the body moved where the tail's box is its tip";
+      holds =
+        lib.hasInfix "walkingA to tailed, the body moved"
+          (said [
+            "walkingA"
+            "tailed"
+            "walkingB"
+            "walkingD"
+          ]).said;
+    }
+    {
+      faults = finerShrunk;
+      reason = "shrunk, over 15% fewer, held where its poses are within 40%";
+      holds = finerShrunk.ok;
+    }
+    {
+      faults = plantedFaults "shaded";
+      reason = "a sitting drawn in a shade's letter, as lit as in ink's, held as one";
+      holds = (plantedFaults "shaded").ok;
+    }
     {
       faults = meaning;
       reason = "walkingC, a stride meant otherwise, refused for it alone";
@@ -480,46 +566,8 @@ let
     "walkingB"
     "walkingD"
   ];
-  # Code read as no walk is judged by the reader's own faults alone, and
-  # code read as a walk by the walk it reads, so a fault in the pose rules
-  # isn't blamed on it.
-  refused =
-    walk:
-    if walk ? read then
-      walk.strides == walk.read
-    else if walk ? wanted then
-      walk.strides == [ ]
-      && lib.elem walk.wanted walk.faults
-      && (!(walk.first or false) || lib.head walk.faults == walk.wanted)
-    else
-      !(said walk.strides).ok && lib.hasInfix walk.reason (said walk.strides).said;
-  # The cat's two declarations, as its code has them.
-  drawnSaid = ''["walkingA", "walkingC", "walkingB", "walkingD"]'';
-  walksSaid = walksOf drawnSaid;
-  stridingSaid = "const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });";
-  # A walk unlike the drawn one, so reading a copy of that instead fails.
-  skidded = walksOf ''["walkingA", "walkingB"]'';
-  # Either declared as a constant of its own, frozen.
-  walksOf = list: "const WALKS = Object.freeze(${list});";
-  stridingOf = strides: "const STRIDING = Object.freeze({ ${strides} });";
-  # Code read as no walk, and the rule it's refused by.
-  walkedOf = wanted: ways: {
-    strides = walkIn ways;
-    reason = "code to be read as no walk";
-    inherit wanted;
-    inherit (walkRead ways) faults;
-  };
-  quoted = walkedOf "WALKS frozen as quoted words";
-  byWalks = walkedOf "STRIDING frozen as strides by WALKS";
-  elsewhere = walkedOf "WALKS named nowhere else";
-  once = walkedOf "WALKS and STRIDING each declared once";
-  # Said first of all, as the cause of the rest.
-  found =
-    ways:
-    let
-      wanted = "WALKS and STRIDING each found outside a comment";
-    in
-    walkedOf wanted ways // { first = true; };
+  # A walk is refused when the pose rules refuse its strides, by its reason.
+  refused = walk: !(said walk.strides).ok && lib.hasInfix walk.reason (said walk.strides).said;
   strideWalks = [
     {
       strides = [
@@ -646,117 +694,16 @@ let
       reason = "never stepping [\"fore\"]";
     }
   ];
-  codeWalks = [
-    # A copy commented out above is no walk of the cat's: the one
-    # below it is read as its own, which the copy is not.
-    {
-      strides = walkIn belowCopy;
-      inherit (walkRead belowCopy) faults;
-      read = [
-        "walkingA"
-        "walkingB"
-      ];
-      reason = "the walk below a copy commented out, read as its own";
-    }
-    (quoted "")
-    (found "")
-    (found "/* ${walksSaid}\n${stridingSaid} */")
-    (found "/* ${walksSaid} */\n${stridingSaid}")
-    (found "${walksSaid}\nconst glob = \"src/*\";\n${stridingSaid}")
-    (byWalks walksSaid)
-    (quoted stridingSaid)
-    (byWalks "${walksSaid}\n${stridingOf ''goes: WALKS, climbs: ["walkingA"]''}")
-    (byWalks "${walksSaid}\n${stridingOf "goes: WALKS, climbs: WALKS.slice(1)"}")
-    (byWalks "${walksSaid}\n${stridingOf "goes: WALKS, climbs: RUNS"}")
-    (quoted "${walksOf ''["walkingA", ...RUNS]''}\n${stridingSaid}")
-    (quoted "${walksOf ''["walkingA", "walkingC"].concat(RUNS)''}\n${stridingSaid}")
-    (byWalks "${walksSaid}\nconst STRIDING = Object.freeze({ goes: WALKS }) || RUNS;")
-    (quoted "${walksOf ''["walking A", "walkingC"]''}\n${stridingSaid}")
-    (quoted "${walksOf ''["walkingA', "walkingC"]''}\n${stridingSaid}")
-    # Left unfrozen, or frozen only in part, code could change it after.
-    (quoted "const WALKS = ${drawnSaid};\n${stridingSaid}")
-    (byWalks "${walksSaid}\nconst STRIDING = { goes: WALKS, climbs: WALKS };")
-    (quoted "${walksOf ''["walkingA", "walkingC"]).slice(0''}\n${stridingSaid}")
-    (quoted "${walksOf ''["walkingA"]).concat(["walkingC"]''}\n${stridingSaid}")
-    (byWalks "${walksSaid}\nconst STRIDING = Object.freeze({ goes: WALKS }).climbs;")
-    (byWalks "${walksSaid}\nconst STRIDING = Object.freeze({ goes: WALKS } || RUNS);")
-    (elsewhere "${walksSaid}\n${stridingSaid}\nWALKS.reverse();")
-    (elsewhere "${walksSaid}\n${stridingSaid}\nconst runs = [...WALKS];")
-    # Declared again, in a block or as anything else, the name strides
-    # by another walk there.
-    (once "${walksSaid}\n${stridingSaid}\n{ const STRIDING = { goes: RUNS }; }")
-    (once "${walksSaid}\n${stridingSaid}\n{ let WALKS = RUNS; }")
-    (once "${walksSaid}\n${stridingSaid}\nfunction STRIDING() {}")
-    (once "${walksSaid}\n${stridingSaid}\nclass STRIDING {}")
-    (once "${walksSaid}\n${stridingSaid}\nfor (var STRIDING of RUNS) {}")
-    (once "${walksSaid}\n${stridingOf "goes: WALKS"}\nconst\nSTRIDING = {};")
-  ];
-  # The same walk, spaced and quoted otherwise, still reads whole.
-  long = "/* ${lib.concatStrings (lib.genList (_: "WALKS ") 20000)}*/";
-  belowCopy = "// ${walksSaid}\n${skidded}\n${stridingSaid}";
-  reread = rereadBy.walk;
-  rereadSaid = faultsSaid rereadBy.faults;
-  # A reader case says what was read and the reader's own faults, never
-  # the pose rules' words, so a reader fault isn't blamed on them.
-  wantedSaid =
-    walk:
-    "${walk.reason}: read ${builtins.toJSON walk.strides}, wanted none, for want of "
-    + "${walk.wanted}${lib.optionalString (walk.first or false) " first"}, "
-    + "though it wanted ${faultsSaid walk.faults}";
-  faultsSaid = faults: if faults == [ ] then "nothing" else lib.concatStringsSep ", " faults;
-  rereadBy = walkRead ''
-    ${long}
-    // WALKS is the cat's walk, which STRIDING strides by.
-    /* STRIDING[kind] = WALKS reads alike, as a comment.
-     * So does WALKS.reverse(); here,
-       and STRIDING.goes = RUNS; on a line with no star. */
-    const WALKSPEED = 3, OVERSTRIDING = 2, MYWALKS = 1;
-    const early = kind => STRIDING[kind];
-    const WALKS = Object
-      .freeze( [
-      'walkingA',
-      'walkingC',
-      'walkingB',
-      'walkingD',
-    ]);
-    const  STRIDING=Object.freeze ({ goes: WALKS, climbs: WALKS });
-    const strides = STRIDING[beat.kind];
-    const joined = STRIDING[was.kind] === STRIDING[beat.kind];
-    const pose = STRIDING[beat.kind][0]; // not WALKS.reverse()
-    const kept = STRIDING[beat.kind] && (last[i] = pose);
-    const before = STRIDING[beats[i - 1].kind] /* the last */ ?? none;
-    const pace = Ledges.WALKS * Other.STRIDING;
-    const gait = /* not WALKS.reverse() */ STRIDING[beat.kind];
-    const length = pace
-      * STRIDING[beat.kind].length;
-    const all = [...STRIDING[beat.kind]];
-    const deep = STRIDING[beats[order[i]].kind];
-    const carried = STRIDING[beats[0]?.kind]?.includes(at.drawnIn) ? at.drawnInto : 0;
-    const last = STRIDING[beat.kind].at(-1) === pose;
-    const first = STRIDING[kind]?.[0] ?? STRIDING[kind].find(isOn);
-    const right = (STRIDING[kind]) >= 3 ? STRIDING[kind].toSorted() : [];
-  '';
-  unrefusedOf =
-    walks:
-    map (
-      walk:
-      if walk ? read then
-        "${walk.reason}: read ${builtins.toJSON walk.strides}, wanted "
-        + "${builtins.toJSON walk.read}, for want of ${faultsSaid walk.faults}"
-      else if walk ? wanted then
-        wantedSaid walk
-      else
-        "${walk.reason}, said ${(said walk.strides).said}"
-    ) (lib.filter (walk: !refused walk) walks);
 in
 {
-  inherit drawnWalk reread rereadSaid;
+  inherit drawnWalk;
   poses =
-    unrefusedOf strideWalks
+    map (walk: "${walk.reason}, said ${(said walk.strides).said}") (
+      lib.filter (walk: !refused walk) strideWalks
+    )
     ++ map (one: "${one.reason}, said ${(plantedFaults one.pose).said}") unshown
     ++ map (one: "${one.reason}, said ${one.faults.said}") (lib.filter (one: !one.holds) edges)
     ++ map (one: "poses ${builtins.toJSON one.wanted}, found ${builtins.toJSON one.found}") (
       lib.filter (one: one.found != one.wanted) picks
     );
-  code = unrefusedOf codeWalks;
 }

@@ -59,12 +59,26 @@ QtObject {
         expect("marks far off leave it over its column",
             MarginCat.sits(at(column(0, 12, 200), { marks: 3 })), { x: 96, y: 3 });
 
-        // Each of its eight cells a whole number of the screen's pixels,
-        // about two thirds of the gap all told, and never none.
-        expect("at 1.5 a gap of 12 gives cells of 2", MarginCat.cell(12, 1.5), 2);
-        expect("at 1 of 1", MarginCat.cell(12, 1), 1);
-        expect("at 2 of 2", MarginCat.cell(12, 2), 2);
-        expect("a gap too small still draws it", MarginCat.cell(4, 1), 1);
+        // Its drawing is finer than its steps (Joel, 2026-12-14: "higher
+        // fidelity pixel art"): 24 pixels across its 12 cells, each a whole
+        // number of the screen's, about two thirds of the gap all told.
+        expect("its drawing is twice as fine as its steps, 24 pixels across",
+            [MarginCat.FINE, MarginCat.CELLS * MarginCat.FINE], [2, 24]);
+        expect("in the gap of 24 each is one of the screen's pixels at 1.5, and at 2",
+            [MarginCat.pixel(24, 1.5), MarginCat.pixel(24, 2)], [1, 1]);
+        expect("so it steps by cells of two of them, as it did when drawn coarser",
+            [MarginCat.cell(24, 1.5), MarginCat.cell(24, 2), MarginCat.cell(12, 2)], [2, 2, 2]);
+        expect("a wider gap draws it bigger, in whole pixels still",
+            [MarginCat.pixel(48, 1.5), MarginCat.pixel(48, 2)], [2, 3]);
+        expect("a gap too small still draws it",
+            [MarginCat.pixel(24, 1), MarginCat.pixel(4, 1)], [1, 1]);
+        // More room round the windows gives it air to stand in (Joel,
+        // 2026-12-14: "larger margins and in-between window padding to give
+        // my kitty some more room").
+        expect("it stands a cell clear of the border where the gap has the room",
+            [MarginCat.air(24, 16, 4 / 3), MarginCat.air(24, 12, 1)], [4 / 3, 1]);
+        expect("and on it where it's as tall as the gap, as at a scale of 1",
+            [MarginCat.air(24, 24, 2), MarginCat.air(12, 24, 2)], [0, 0]);
 
         walks(expect);
         ways(expect);
@@ -232,7 +246,7 @@ QtObject {
                 Plays.scene("idle", draws(0.8, 0.9, 1), "").beats[0].pause], [150, 450]);
         const wander = moved.find(played => played.name === "wander").beats;
         expect("a wander walks off, sits a moment, and walks back",
-            [wander[0].to, wander[1].pose, wander[2].to], ["wander", "nothingHere", "column"]);
+            [wander[0].to, wander[1].pose, wander[2].to], ["wander", "sitting", "column"]);
         expect("16 to 40 cells, either way",
             wander[0].cells >= 16 && wander[0].cells <= 40 && Math.abs(wander[0].way) === 1,
             true);
@@ -615,7 +629,7 @@ QtObject {
             crossing.slice(0, 10).map(beat => beat.name), ["bats", "crouches", "hops", "perches",
                 "hops", "perches", "hops", "perches", "hops", "lands"]);
         expect("batting from half a mark's cell before them",
-            [crossing[0].from.x, crossing[0].pose], [584, "batting"]);
+            [crossing[0].from.x, crossing[0].pose], [584, "battingLeft"]);
         const perched = crossing.filter(beat => beat.name === "perches");
         expect("one mark a hop, on the middle of each",
             perched.map(beat => beat.to.x + 4), [608, 624, 640]);

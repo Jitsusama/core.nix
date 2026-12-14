@@ -47,12 +47,12 @@ const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });
 // as it sends it off; its ears up as it notices, its tail going as it
 // eyes it, crouched as it wiggles, a paw on the yarn, and its ears again
 // as it looks about, or as it follows the yarn a click sent rolling.
-// Peeking in over the screen's edge, it peers, then looks about.
+// Peeking in over the screen's edge, it peers, then looks about. Its paw goes up where it faces.
 const HOLDS = { turns: "walkingB", thinks: "walkingB", settles: "walkingB", grabs: "walkingB",
     crouches: "pouncing", lands: "pouncing", perches: "pouncing", shoved: "pouncing",
-    bats: "batting", shakes: "grooming", waits: "nothingHere", watches: "nothingHere",
-    sends: "nothingHere", notices: "earFlick", eyes: "tailSwish", wiggles: "pouncing",
-    pins: "batting", looks: "earFlick", follows: "earFlick", peers: "nothingHere" };
+    bats: "battingLeft", shakes: "grooming", waits: "sitting", watches: "sitting",
+    sends: "sitting", notices: "earFlick", eyes: "tailSwish", wiggles: "pouncing",
+    pins: "battingLeft", looks: "earFlick", follows: "earFlick", peers: "sitting" };
 
 // A way begun at `from`, the legs it takes added as it goes, each from
 // where the last left it, or over the screen's top where both are drawn.
@@ -86,24 +86,24 @@ function goes(way, x, y) {
     leg(way, "goes", { x, y });
 }
 
-// A leap to `to`, as a thing thrown falls, its height `rises` cells above
-// the higher end, and never above the screen where both ends are on it.
+// A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and
+// never above the screen where both ends are on it, but by the cell every leap leaves the
+// ground by: a cat as tall as its gap, as at a scale of 1, hops with its ears off the top.
 function leap(way, to, rises, name) {
     const highest = Math.min(way.y, to.y);
     const top = highest - rises * way.at.cell;
-    const apex = highest >= 0 ? Math.max(0, top) : top;
+    const held = Math.min(highest - Math.min(rises, 1) * way.at.cell, Math.max(0, top));
+    const apex = highest >= 0 ? held : top;
     leg(way, "leaps", to, { name: name ?? "leaps", apex, pose: "leaping" });
 }
 
-// A leap across a gap to `to`, a beat named `name` or leaps: as high as a
-// third of the ground it crosses and never under ACROSS.rises cells, held
-// to the screen as every leap is and to the `ceiling`, the bottom of any
-// window over it, so on a ledge under a row it never rises into the row
-// above; and quick, ACROSS.ms long. It goes by
-// thirds, as a cat in flight holds its pose and only its arc moves: up
-// in its stretched drawing, slowing; held at the top tucked; and down
-// reaching, gathering speed (VKCF3Z, 69bb37d0: "a cat in flight holds
-// its pose ... what has to read is the arc").
+// A leap across a gap to `to`, a beat named `name` or leaps: as high as a third of the ground
+// it crosses and never under ACROSS.rises cells, held to the screen as every leap is and to
+// the `ceiling`, the bottom of any window over it, so on a ledge under a row it never rises
+// into the row above; and quick, ACROSS.ms long. It goes by thirds, as a cat in flight holds
+// its pose and only its arc moves: up in its stretched drawing, slowing; held at the top
+// tucked; and down reaching, gathering speed (VKCF3Z, 69bb37d0: "a cat in flight holds its
+// pose ... what has to read is the arc").
 function across(way, to, name, ceiling) {
     const crossed = Math.abs(to.x - way.x) / way.at.cell;
     leap(way, to, Math.max(ACROSS.rises, crossed / 3), name);
