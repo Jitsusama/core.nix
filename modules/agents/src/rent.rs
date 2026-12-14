@@ -125,8 +125,13 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
     spend?.get("rent").filter(|rent| rent.is_object())
 }
 
-/// Whether `rent`'s last sample is within the hour of `now_ms`.
+/// Whether `rent`'s last sample is within the hour of `now_ms`, and
+/// spend-watch doesn't mark it unread: on hold, or with hours it
+/// couldn't sum, it writes `unread` over figures that say nothing.
 fn of_now(rent: &Value, now_ms: i64) -> bool {
+    if rent["unread"] == true {
+        return false;
+    }
     let seen = rent["seen"]
         .as_str()
         .and_then(|_| clock::ms_of(&rent["seen"]));
@@ -229,6 +234,17 @@ mod tests {
                 "Priced by a table of rates, so every figure is about.".to_owned()
             ]),
             "over an hour old, its notes are kept though no figure is said"
+        );
+        let mut marked = spend("2026-12-14T11:48:10Z");
+        marked["rent"]["unread"] = json!(true);
+        assert!(
+            Rent::read(Some(&marked), NOW).is_none() && lapsed(&marked).is_some(),
+            "rent spend-watch marks unread is no reading of now, however lately sampled"
+        );
+        marked["rent"]["unread"] = json!("true");
+        assert!(
+            Rent::read(Some(&marked), NOW).is_some(),
+            "only the mark as spend-watch writes it, a true, says so"
         );
         let all = [
             "2026-12-14T11:48:10Z",
