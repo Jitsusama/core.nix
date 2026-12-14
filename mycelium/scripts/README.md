@@ -601,8 +601,9 @@ Programs run beside the repository rather than built into the command:
   origin's main, each refusal read whole, in repositories and with
   a stand-in git of their own, run beside them
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
-  says nothing, with a stand-in cargo that stays, or says a line a
-  second and then nothing for less than the bound, run beside them
+  says nothing and of a watch on main that runs no step, with a
+  stand-in cargo that stays, or says a line a second and then nothing
+  for less than the bound, run beside them
 - `writers-gate-stale-test.sh`: its cases of a build that built
   nothing of the tree, the stand-in cargo saying at a build what a
   case orders in place of the crate compiled, run beside them
