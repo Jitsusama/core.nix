@@ -92,6 +92,8 @@ describe("a session whose log holds a line of the person's", () => {
 				what: "review",
 				landed: 1,
 				on: { by: "line" },
+				author: "morgan",
+				verdict: "approve",
 			},
 		]);
 	});
@@ -110,6 +112,7 @@ describe("a session whose log holds a line of the person's", () => {
 				what: "remark",
 				landed: 1,
 				on: { by: "line" },
+				author: "morgan",
 			},
 		]);
 	});
