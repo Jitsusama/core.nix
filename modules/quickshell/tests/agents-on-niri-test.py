@@ -1112,8 +1112,9 @@ def read_whole(shell: Shell, words: str, answer: str, shoot: Callable[[str], Non
     """Pick the newest talk under Talk's field, and hold that its drawer says it whole.
 
     Under the field his words keep two lines and its answer a few. Picked by j in normal,
-    the talk is read whole in its drawer, his words and how it went, which the step into a
-    session's talks was for before its page held them (B3QV1X, 07e46468).
+    the talk is read whole in its drawer, named for the cell it's with, his words and how it
+    went, which the step into a session's talks was for before its page held them (B3QV1X,
+    07e46468).
     """
     shell.normal()
     shell.send_chars("j")
@@ -1125,7 +1126,7 @@ def read_whole(shell: Shell, words: str, answer: str, shoot: Callable[[str], Non
         )
     )
     read = shell.showing()["drawer"]
-    assert read["title"] == "Talk", read
+    assert read["title"] == "Listening Quest", read
     assert [words, answer] == [value for value in read["values"] if value], read
     shoot("talk-read")
     # k from the newest lets it go, and its drawer with it.
@@ -1370,11 +1371,20 @@ def test_a_paused_cells_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell)
 
 
 def two_found(shell: Shell) -> tuple[str, str]:
-    """Find the cells by the word their quests share, and give the first two the daemon found."""
+    """Find the cells by the word their quests share, and give the first two the daemon found.
+
+    The word finds Quests too, Agents' own part, which typing there still finds, so the
+    first cell is selected before its name is given.
+    """
+
+    def cells(shown: Json) -> list[str]:
+        return [name for name in cast("list[str]", shown["rows"]) if name != "Quests"]
+
     opened(shell)
     shell.type_in("quest")
-    shell.launcher_until(lambda shown: shown["held"] == ["agents"] and len(shown["rows"]) > 1)
-    rows = cast("list[str]", shell.showing()["rows"])
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"] and len(cells(shown)) > 1)
+    rows = cells(shell.showing())
+    shell.down_to(rows[0])
     return rows[0], rows[1]
 
 
@@ -2050,12 +2060,8 @@ def test_a_session_whose_folder_is_gone_says_so_before_return_and_is_forgotten(
     shell.launcher_until(
         lambda shown: (shown["command"] or {}).get("line") == "forget" and not shown["linedFresh"]
     )
-    # The line run asks first, as the daemon serves Forget It on any of them, and Return
-    # says yes.
-    with shell.told("ask ready"):
-        shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["takesAnswer"])
-    assert shell.showing()["question"] == "Forget Given Back?", shell.showing()
+    # The line run asks nothing first: one whose folder is gone can't be reopened anyway,
+    # so the daemon serves its Forget It as costing nothing, as today's row of it does.
     shell.send_key("ret")
     # The daemon forgets it and says its row gone, which stands dimmed where it left
     # until the place is left, so the rows under the cursor don't move.
@@ -2420,6 +2426,28 @@ def test_a_closed_orchestrator_stands_dimmed_among_the_orchestrations_at_rest(
         assert [asked, answer] == [value for value in read["values"] if value], read
     finally:
         talk.unlink(missing_ok=True)
+
+
+def test_a_closed_orchestrator_is_found_by_its_name_in_agents_and_at_home(shell: Shell) -> None:
+    """A closed orchestrator is found by its name where a cell is, its Return reopening it.
+
+    No cell holds one closed, so with the tree of sessions gone only Orchestrations' At Rest
+    listed it, three steps in, where today's rows found it by its name from home (nothing he
+    could read before is lost, B3QV1X's rule). Cells' search finds it as the row Networks
+    rests, and a step into it there shows its act as a step into it at rest does.
+    """
+    row = found(shell, "lamplight", "Lamplight")
+    assert (row["hue"], row["verb"], row["told"][:1]) == ("muted", "reopen", ["\u21b5 reopen"]), row
+    assert row["side"].startswith("closed"), row
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["rows"][:1] == ["Reopen"])
+    shell.close_launcher()
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("lamplight", selecting="Lamplight")
+    shell.launcher_until(lambda shown: shown["selected"]["verb"] == "reopen")
+    assert shell.showing()["selected"]["side"].startswith("closed"), shell.showing()["selected"]
+    shell.close_launcher()
 
 
 def presented_after(shell: Shell, key: str) -> int:

@@ -234,7 +234,7 @@ Scope {
     readonly property var foundDoors: ({})
     function foundDoor(row, served) {
         if (!row.watches)
-            return row;
+            return places.foundSaying(row);
         const kept = foundDoors[row.key];
         const drawn = foundDrawerHeld(served);
         if (kept?.of === row && kept.drawn === drawn)
@@ -258,6 +258,18 @@ Scope {
         });
         foundDoors[row.key] = { of: row, door: door, drawn: drawn };
         return door;
+    }
+
+    // One found that is no door, as a closed orchestrator is, since no cell holds it:
+    // gathered at home it still says how it stands, as a cell found does, and is kept by
+    // its key as a door is.
+    function foundSaying(row) {
+        const kept = foundDoors[row.key];
+        if (kept?.of === row)
+            return kept.door;
+        const saying = Object.assign({}, row, { belongs: row.side ?? "" });
+        foundDoors[row.key] = { of: row, door: saying, drawn: null };
+        return saying;
     }
 
     // A cell found is met where no watch of Cells runs, from home as from Agents, and a
