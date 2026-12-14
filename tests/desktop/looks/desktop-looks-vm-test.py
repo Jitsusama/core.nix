@@ -865,13 +865,15 @@ def orchestrators_page(desktop: Desktop, shot: str) -> None:
     Its drawer says where it is and what it spent today itself. Ctrl+] holds its page: what's
     known of it, Standing first, its Cells saying how many it started, and then its acts.
     """
-    title = ORCHESTRATION[0][1]
+    address, title = ORCHESTRATION[0][:2]
     desktop.cell_found("a quest of its own", title)
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
             and shown["drawer"]["title"] == title
-            and shown["drawer"]["eyebrow"].endswith("cell")
+            # The eyebrow opens with the cell's own address, which is what says the drawer
+            # is this cell's; where it runs follows it.
+            and shown["drawer"]["eyebrow"].startswith(address)
             and shown["drawer"]["facts"] == ["Spent Today"]
             and shown["drawer"]["values"] == ["$3.10"]
         )
