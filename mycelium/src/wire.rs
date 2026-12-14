@@ -34,6 +34,8 @@ mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
 pub use ran::Ran;
+mod reads_as;
+pub use reads_as::{ReadsAs, ReadsAsHere};
 mod sprout;
 pub use sprout::Sprout;
 mod started;
@@ -286,6 +288,12 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// Whether a session in a hold on another machine reads a quest
+    /// here as it would here, as an end of a link asks before it
+    /// hands on that machine's ask for a quest it was not given:
+    /// answered with [`Response::ReadsAsHere`], by this node's book
+    /// of starts alone. It changes nothing.
+    ReadsAsHere(ReadsAsHere),
     /// One quest this node's store holds, and one document of it by the
     /// name the quest's hypha lists it under, if one is named: answered
     /// with [`Response::Hypha`], the quest's record and the document
@@ -2676,6 +2684,9 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// Whether the hold asked of reads a quest here as it would here
+    /// ([`Request::ReadsAsHere`]).
+    ReadsAsHere(ReadsAs),
     /// The quest's record asked for, with the document asked for of it
     /// if one was, boxed since a document is larger than any other
     /// answer.
