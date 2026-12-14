@@ -132,10 +132,10 @@ mod tests {
         format!("{}-2AF2DH-1-{nth}", NOW - minutes * 60_000)
     }
 
-    // A link's first line of the messages it kept late said they came
-    // «since this was last said», of a line never said, and counted
-    // the frames that waited «since the last keep» where it was said
-    // at the link's first keep, or as the link ended before one.
+    // No line is said before a link's first and no keep asks before
+    // its first keep, so its first line of the messages kept late
+    // names neither where it is said at that keep, or as the link
+    // ends before one.
     #[test]
     fn a_links_first_line_of_late_messages_names_no_line_or_keep_before_it() {
         let mut late = Late::default();

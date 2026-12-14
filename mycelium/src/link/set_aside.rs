@@ -213,8 +213,8 @@ mod tests {
         format!("{}-2AF2DH-1-{nth}", NOW - 61 * 60_000)
     }
 
-    // A link's first line of what its keeps set aside said they were
-    // set aside «since this was last said», of a line never said.
+    // No line is said before a link's first, so its first line of what
+    // its keeps set aside counts from none.
     #[test]
     fn a_links_first_line_of_what_was_set_aside_names_no_line_before_it() {
         let at = Instant::now();
@@ -248,7 +248,7 @@ mod tests {
         );
     }
 
-    // A keep that set none aside says nothing: the first line a
+    // A keep with none gathered says nothing: the first line a
     // later keep says has no line before it all the same.
     #[test]
     fn a_first_line_said_after_keeps_that_set_none_aside_names_no_line_before_it() {

@@ -429,9 +429,8 @@ mod tests {
     use super::{HEARD_AHEAD_MOST, HELD_AHEAD_MOST, Held};
     use crate::link::KEEP_EVERY;
 
-    // A link's first line of the shares and facts held past their
-    // turns said they were held «since this was last said», of a
-    // line never said.
+    // No line is said before a link's first, so its first line of the
+    // shares and facts held past their turns counts from none.
     #[tokio::test(start_paused = true)]
     async fn a_links_first_line_of_what_was_held_past_its_turn_names_no_line_before_it() {
         let before = crate::lines::said().len();
