@@ -66,6 +66,28 @@ const SPROUTED = JSON.stringify({
 	Ok: { Sprouted: { held: "221afaaf", machine: "skiff" } },
 });
 
+/** A session as the tool reads it: its id, and the entries of its log. */
+const logged = (id: string, entries: readonly unknown[] = []) => ({
+	sessionManager: { getSessionId: () => id, getEntries: () => entries },
+});
+
+/** A log whose start handed it nothing, then a line the person typed. */
+const TYPED_IN = [
+	{
+		type: "custom",
+		customType: "session-start-handed",
+		data: { files: false, later: [] },
+	},
+	{
+		type: "message",
+		timestamp: "2026-12-14T04:19:46.000Z",
+		message: { role: "user", content: "review morgan's change" },
+	},
+];
+
+/** The seat of a session the person is behind. */
+const BEHIND_SEAT = { worker: false, behind: true as const };
+
 /** A worker's seat, which names each start it asks as `name`. */
 const seat = (name = "sprout-17-4bca") => ({ worker: true, name: () => name });
 
@@ -92,7 +114,11 @@ async function called(
 	const started = await startSession();
 	const answer = await started.tools
 		.get("mesh_sprout")
-		?.execute("call-1", params, undefined, undefined, { cwd: bin, ...more });
+		?.execute("call-1", params, undefined, undefined, {
+			cwd: bin,
+			...logged("sprout-seat"),
+			...more,
+		});
 	return {
 		text: answer?.content.map((part) => part.text).join("") ?? "",
 		args: readFileSync(asked, "utf8").trim().split("\n"),
@@ -167,7 +193,7 @@ describe("mesh_sprout", () => {
 	// starts a seat for it: the seat hears no line of theirs, so the
 	// start hands on what the session's harness heard typed.
 	it("hands on what its session says of the line its person typed", async () => {
-		const ctx = { sessionManager: { getSessionId: () => "typed-seat-1" } };
+		const ctx = logged("typed-seat-1");
 		offerTypedClaim(() => CLAIM, ctx);
 
 		const { args } = await called(STARTED, { words: "review it" }, ctx);
@@ -176,7 +202,7 @@ describe("mesh_sprout", () => {
 	});
 
 	it("hands on none where its session says none", async () => {
-		const ctx = { sessionManager: { getSessionId: () => "typed-seat-2" } };
+		const ctx = logged("typed-seat-2");
 		offerTypedClaim(() => undefined, ctx);
 
 		const { args } = await called(STARTED, { words: "review it" }, ctx);
@@ -248,6 +274,52 @@ describe("mesh_sprout", () => {
 		);
 
 		expect(said(answer)).not.toMatch(/went unsaid/u);
+	});
+
+	// The person asks one session for a review and it starts another
+	// to make it: nobody types in the second, so the start says the
+	// first's word that they are behind it.
+	it("says the person is behind its session where its log holds a line of theirs", async () => {
+		const ctx = logged("behind-seat-1", TYPED_IN);
+
+		const { args } = await called(STARTED, { words: "review it" }, ctx);
+
+		expect(args).toContain("--behind");
+	});
+
+	it("says nothing of who is behind a session nobody is behind", async () => {
+		const { args } = await called(STARTED, { words: "review it" });
+
+		expect(args).not.toContain("--behind");
+	});
+
+	// A mycelium from before the word turns its flag away and the start
+	// is asked again without it: the session it starts is then held to
+	// the person's list, and only this answer can say why.
+	it("says where the word that the person is behind it never left", async () => {
+		const { run, args } = inTurn([
+			{
+				code: 2,
+				stdout: "",
+				stderr: "error: unexpected argument '--behind' found\n",
+			},
+			{ code: 0, stdout: STARTED, stderr: "" },
+		]);
+
+		const answer = await sproutFrom(
+			{ words: "review it" },
+			"/",
+			"42P0R4",
+			run,
+			undefined,
+			BEHIND_SEAT,
+		);
+
+		expect(args, "asked with the word, then without").toHaveLength(2);
+		expect(said(answer)).toMatch(/^Sprouted on skiff/u);
+		expect(said(answer)).toMatch(
+			/went unsaid: the session this starts posts in their name only where their list allows/u,
+		);
 	});
 
 	it("ties nothing from a session off the mesh", async () => {
