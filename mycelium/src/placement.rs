@@ -5618,7 +5618,7 @@ pub(crate) mod tests {
     fn weights_kept_before_keeps_was_said_take_the_machine_with_the_most_room() {
         let kept: Weights = serde_json::from_str(r#"{"session": 0.5}"#).expect("weights");
         assert_eq!(kept.keeps, None, "a record's weights without it say none");
-        let realm = [rented("wren", 48), rented("tern", 16)];
+        let realm = [rented("wren", 64), rented("tern", 48), rented("skiff", 44)];
         let chosen = |weights: &Weights| {
             let work = needing(Vec::new());
             let decision = decide_as(
@@ -5640,10 +5640,11 @@ pub(crate) mod tests {
         assert_eq!(
             chosen(&Weights::STARTING).as_deref(),
             Some("tern"),
-            "where the starting weights take the tightest that keeps its room"
+            "where the starting weights take the tightest that keeps 2.0, and pass skiff, \
+             which keeps less"
         );
         let asking = Weights {
-            keeps: Some(1.6),
+            keeps: Some(2.1),
             ..Weights::STARTING
         };
         assert_eq!(
