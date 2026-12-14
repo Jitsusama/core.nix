@@ -202,7 +202,7 @@ QtObject {
             [MarginCat.travels({ holding: true }), MarginCat.travels({ going: true }),
                 MarginCat.travels({ going: true, handsBack: true }),
                 MarginCat.travels({ moving: true }), MarginCat.travels({ resting: true }),
-                MarginCat.travels({})],
-            [true, true, false, true, true, false]);
+                MarginCat.travels({ ranging: true }), MarginCat.travels({})],
+            [true, true, false, true, true, true, false]);
     }
 }

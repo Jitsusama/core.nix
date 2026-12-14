@@ -135,8 +135,8 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// or the daemon telling it again, says its own words around it, which
 /// nothing cuts. The first of `took` is this machine's own, as a
 /// stop and each undo give them: by it the line tells whether the
-/// words that stand for a machine whose name can't be read are
-/// this machine's (`unnamed_here`).
+/// words that stand for this machine where its name can't be read
+/// or is blank ([`THIS_MACHINE`]) are its own (`unnamed_here`).
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     said_held(act, took, sessions, false)
@@ -331,11 +331,13 @@ fn said_as(
 /// where the stops the rest alone are owed, said beside their
 /// count, leave it no room, as ids of forty characters or fewer
 /// never do beside a name and a realm of forty that are each
-/// said bare, however many the stops: by under a hundred
+/// whole, said bare or in quotes, however many the stops: by
+/// under a hundred
 /// characters while those words are as long as they are, which a
 /// case holds. A mark on that name or that realm takes more than
-/// is left, so that machine is counted with the rest, unless six
-/// or more of its forty characters aren't shown. There is always room
+/// is left, so that machine is counted with the rest, unless its
+/// name is shown in thirty-four characters or fewer, as one whose
+/// first six are never drawn is. There is always room
 /// for every machine counted with their stops, since those are told
 /// in a quarter of a line (`NAMES_MOST`) and a count of the rest at
 /// most.
@@ -665,6 +667,7 @@ mod tests {
                 here(THIS_MACHINE),
                 took("my room", None, &[]),
                 took("\u{200b}", None, &[]),
+                took(THIS_MACHINE, Some("work"), &[]),
                 took(THIS_MACHINE, Some("work"), &[no]),
                 took("it's", Some("wo'rk"), &[no]),
                 took(" ", Some("a realm"), &[no]),
@@ -710,13 +713,15 @@ mod tests {
             "a machine whose sessions park, one ahead of the steps it couldn't take \
              and one owed a record are each said as a give's line that names no words \
              to type says a machine, and a realm beside one as it says a realm: in \
-             quotes where it is more than a bare word, so a name holding the line's \
+             quotes where it is more than a bare word or reads as no name, so a \
+             name holding the line's \
              own brackets or its `and` reads as one name, marked where it isn't shown \
              to the letter or an eye may misread it, and in words where nothing of it \
              is drawn; a realm stands in brackets after its machine, so a machine of \
              no name reads as one thing ahead of it; and this machine, the first \
              of those that took it, is said by pineapple's own words for it where \
-             it goes by them, bare, as no name a machine chose, while a machine \
+             it goes by them, bare, as no name a machine chose, and with it, \
+             once, a machine in a realm whose sessions park, while a machine \
              ahead of a step in a realm, or owed a record, that calls itself by \
              them, and any where this machine has a name, one whose sessions park \
              among them, is said in quotes as a name it chose"

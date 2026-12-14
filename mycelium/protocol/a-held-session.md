@@ -417,7 +417,7 @@ exits 1 at each, having run nothing.
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
 "at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?, "pid"?,
-"counted"?}`,
+"counted"?, "unread"?}`,
 `code` its exit code, `signal` what killed it, neither for one that
 never started, `pid` the process its program last ran as, none for
 one that never started, `asked` true where it was ended as asked,
@@ -444,8 +444,19 @@ run stays until the holder's files go, after its record, so a node
 that reads it as the program hangs up finds the mark or no record. A
 terminate signal or hang-up with no mark, as a machine shutting down
 sends, isn't asked. It is written
-before the record goes and again, only over what was written first,
-once the last output is read. `mycelium holds <id>` and its `attach`,
+before the record goes, saying `"unread": true`: the holder has not
+yet read the program's last output to its end, so `tail` and `typed`
+may still change. It is written again, only over what was written
+first, once that output is read or half a second has passed, and
+then says no `unread`, whether or not the tail changed. A holder
+killed between the two leaves a file that says `unread` for good, and
+a holder from before the key never says it, so a file with no such
+key reads as whole. `mycelium holds <id>`, its `attach` and the
+node's log line say the tail of a file that says `unread` as they
+say any other's; the node's proof of a sprout tells a line only of a
+tail that is whole, and takes a file that says no key as whole only
+once it was written half a second ago or more (The Socket).
+`mycelium holds <id>` and its `attach`,
 asked after it, fail saying how it ended, when, and those lines, or
 that they aren't kept as a key was typed, so a
 hold that died as it started says why; one that won't read, or that

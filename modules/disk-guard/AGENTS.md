@@ -611,11 +611,20 @@ or launchd, and [`home.nix`][2] the account's.
   from nearly full taking the disk up at its next pass, since no
   hold keeps a reach off there; by the disk as measured, and not
   the band a forecast aimed the pass in. That is the worse of the
-  step's measure, which the status holds and a hold is judged by,
-  and the worst the pass's own measures found, which the status
-  keeps with its last pass (`measured`) and the journal with the
-  pass's row, since the step's is from before the pass and a disk
-  can fill under one. A pass counts among its measures the one it
+  band the status holds the disk in and the worst the pass's own
+  measures found, which the status keeps with its last pass
+  (`measured`) and the journal with the pass's row. A step measures
+  its disk before any pass of it, and every pass of the step is
+  judged, rested and gives way by that one measure, as a hold is.
+  Once a pass ends the status says its disk as the last measure the
+  pass made found it, since a disk can fill or be cleared under
+  one: said as the step found it, a disk had the room it had before
+  its pass cleared it, and a writer was frozen at the step whose
+  pass had brought its disk out of critically full, which that
+  measure now spares it. The next step's measure moves from the
+  band the pass left, and a step that can't measure the disk keeps
+  what the pass left until one can, so the writer stays spared. A
+  pass counts among its measures the one it
   begins by and the one after its last batch, so a pass that takes
   nothing still says what it found; a pass that is stopped, as one
   that gives way is, makes no measure after its last batch, since a
@@ -2531,7 +2540,30 @@ or launchd, and [`home.nix`][2] the account's.
   either moment once it has passed, a restarted guard's first beats on
   the status the last one left included. A disk whose last pass, in its
   band or a worse one, found nothing more to clear is `exhausted`, and its
-  sentence says so rather than that the guard is clearing. A pass is
+  sentence says so rather than that the guard is clearing. A disk a
+  step can't measure stays in it as last measured, or as the pass
+  after that measure left it, with since when no step could and why
+  (`unmeasured`) and with no fill or forecast, and its sentence
+  says it can't be measured and what it was: dropped, a nearly full
+  disk read to the bar and the page as one fewer and to the notices
+  as healthy. No reach is due for it at such a step, and a writer
+  is frozen for it, spared or thawed as it last stood, and stays
+  frozen for one nothing has measured yet. Its `since` is the first
+  failure after the last measure that read and its `why` the last
+  failure's; the room said is from before then, or as a pass asked
+  for since left it. The guard says the failure as a warning
+  as it begins and a day on, and plainly once the disk has measured
+  on for a minute; a disk no step
+  ever measured is told by that line alone. A disk stays watched, with all that is held of it,
+  while a folder that lay on it can't be looked up, since a device
+  that fails says so of its folders as of its room; a folder that
+  is gone lies on no disk, and a disk is held no longer once another
+  answers where it was mounted (`src/daemon/watching.rs`). The guard
+  says the failing lookup as a warning as it begins and a day on,
+  and plainly once the folders have been found for a minute. A disk
+  watched no longer while either telling stood is said to go in one
+  warning, named by where it was watched and unmeasured still only
+  where its last measure failed. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
@@ -3323,11 +3355,14 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
+| `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
+| `src/daemon/unmeasured.rs` | a disk a step can't measure: what is kept of it, and what is said |
+| `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |

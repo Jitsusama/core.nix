@@ -33,12 +33,18 @@ pub struct Room<'a> {
     /// Whether a writers' hold stands while the disk is still above nearly
     /// full, so no pass runs here until it ends.
     pub waiting: bool,
+    /// Whether no step can measure it, so its band and what's free are
+    /// as a step last measured them.
+    pub unmeasured: bool,
 }
 
 /// What one filesystem's room is, and what the guard does about it.
 pub fn filesystem(room: &Room, home: Option<&Path>) -> String {
     let name = named(room.path, home);
     let free = shown(room.free);
+    if room.unmeasured {
+        return unmeasured(&name, room.band, &free);
+    }
     let mut said = match (room.band, room.cleared_all) {
         (Band::Healthy, _) => format!("{name} has {free} free."),
         // Clearing all it may stays true under a hold, and says no
@@ -88,6 +94,19 @@ pub fn filesystem(room: &Room, home: Option<&Path>) -> String {
     said
 }
 
+/// What a disk the guard can't measure is said to be: as it was last
+/// measured, and nothing of what the guard does there, since a disk
+/// it can't measure gets no pass of its own.
+fn unmeasured(name: &str, band: Band, free: &str) -> String {
+    let was = match band {
+        Band::Healthy => "it had",
+        Band::Filling => "it was filling, with",
+        Band::NearlyFull => "it was nearly full, with",
+        Band::CriticallyFull => "it was critically full, with",
+    };
+    format!("{name} can't be measured; {was} {free} free when last measured.")
+}
+
 /// Whether a forecast this many seconds off is worth a sentence.
 fn telling(full_in: f64) -> bool {
     full_in > 0.0 && full_in < TELL_WITHIN
@@ -105,6 +124,11 @@ pub fn machine(rooms: &[Room], home: Option<&Path>) -> String {
     };
     if worst.band != Band::Healthy {
         return filesystem(worst, home);
+    }
+    // Before any disk's room: one that can't be measured is a fault,
+    // and the room said of another would read as all being well.
+    if let Some(blind) = rooms.iter().find(|room| room.unmeasured) {
+        return filesystem(blind, home);
     }
     let filling = rooms
         .iter()

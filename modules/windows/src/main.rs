@@ -60,7 +60,7 @@ use windows::closing::{self, Told};
 use windows::desktop::{Desktop, Heard, Names};
 use windows::entries::{self, Entries};
 use windows::interface::DOMAIN;
-use windows::light::{Held, Seen};
+use windows::light::{Held, Look, Seen};
 use windows::screens;
 use windows::screens::acts::{self, Act};
 use windows::screens::vocabulary::{numbered, worded};
@@ -570,11 +570,13 @@ fn follow_light(shared: &Shared, socket: &Path) {
         let looked = shared
             .looked
             .wait_while(lock(&shared.daemon), |daemon| !daemon.light.looking);
+        let looked = looked.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let awaited = looked.light.awaited();
         drop(looked);
-        match UnixStream::connect(socket) {
+        let look = match UnixStream::connect(socket) {
             Ok(stream) => {
                 warned = false;
-                watch_light(shared, stream);
+                watch_light(shared, stream)
             }
             Err(why) => {
                 if !warned {
@@ -584,20 +586,32 @@ fn follow_light(shared: &Shared, socket: &Path) {
                     );
                     warned = true;
                 }
-                std::thread::sleep(windows::light::WAITED);
+                rest(shared, awaited, windows::light::WAITED);
+                Some(awaited)
             }
-        }
+        };
         // A look the machine daemon didn't answer, or stopped answering,
-        // says the light isn't read, and asks again in a moment.
+        // says the light isn't read, and asks again in a moment. One begun
+        // since this connection's own look ended is asked about at once,
+        // and a connection no look was left to take says nothing.
+        let Some(look) = look else { continue };
         let mut daemon = lock(&shared.daemon);
-        daemon.light.stream = None;
-        if daemon.light.looking {
-            daemon.light.lapsed(true);
+        if daemon.light.ended(look) {
             refresh(&shared.served, &mut daemon);
             drop(daemon);
-            std::thread::sleep(MACHINE_AGAIN);
+            rest(shared, look, MACHINE_AGAIN);
         }
     }
+}
+
+/// Rests the light's thread for `long` after the connection made for
+/// `look` ended, or until the light's record says it rests no more.
+fn rest(shared: &Shared, look: Look, long: Duration) {
+    let daemon = lock(&shared.daemon);
+    let rested = shared
+        .looked
+        .wait_timeout_while(daemon, long, |daemon| daemon.light.rests(look));
+    drop(rested);
 }
 
 /// Reads the light once as the daemon starts, though nothing looks, so
@@ -624,20 +638,15 @@ fn read_light(shared: &Shared, socket: &Path) {
 /// Hears the light on one connection until it ends or nothing looks: its
 /// first second unread said as nothing, then as not read yet, and the
 /// drawer said again at the night light's sunset or sunrise, which the
-/// clock alone changes.
-fn watch_light(shared: &Shared, mut stream: UnixStream) {
+/// clock alone changes. The look its connection was attached to, or none
+/// where nothing looked any more.
+fn watch_light(shared: &Shared, mut stream: UnixStream) -> Option<Look> {
     let (Ok(reading), Ok(hangup)) = (stream.try_clone(), stream.try_clone()) else {
-        return;
+        return Some(lock(&shared.daemon).light.awaited());
     };
-    {
-        let mut daemon = lock(&shared.daemon);
-        if !daemon.light.looking {
-            return;
-        }
-        daemon.light.stream = Some(hangup);
-    }
+    let look = lock(&shared.daemon).light.attached(hangup)?;
     if writeln!(stream, "{}", Held::watch()).is_err() {
-        return;
+        return Some(look);
     }
     let began = Instant::now();
     let mut lines = BufReader::new(reading);
@@ -646,10 +655,10 @@ fn watch_light(shared: &Shared, mut stream: UnixStream) {
     loop {
         let wait = lock(&shared.daemon).light.wait(began.elapsed(), now_ms());
         if lines.get_ref().set_read_timeout(wait).is_err() {
-            return;
+            return Some(look);
         }
         match lines.read_line(&mut line) {
-            Ok(0) => return,
+            Ok(0) => return Some(look),
             Ok(_) => {
                 let mut daemon = lock(&shared.daemon);
                 if daemon.light.heard(&line) {
@@ -659,10 +668,10 @@ fn watch_light(shared: &Shared, mut stream: UnixStream) {
             }
             Err(why) if matches!(why.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
                 let mut daemon = lock(&shared.daemon);
-                daemon.light.lapsed(false);
+                daemon.light.late(look);
                 refresh(&shared.served, &mut daemon);
             }
-            Err(_) => return,
+            Err(_) => return Some(look),
         }
     }
 }

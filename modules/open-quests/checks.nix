@@ -50,14 +50,47 @@ onLinux {
   # stands, or is written again saying what it said with no document of
   # the quest written since, so one laid again, sat on, left, noted in
   # or put under another ends none again, and one that leaves another
-  # line, or whose documents were written since, ends anew, on the day
-  # of a sitting as on another; puts one
+  # line, another status or title, or whose documents were written
+  # since, ends anew, on the day of a sitting as on another; keeps with
+  # an end what the quest held, each document by its name with when the
+  # system last changed it, and counts as written one under a name it
+  # didn't hold or changed since, moved in with a folder as written in
+  # place, whatever date it bears, one given a mode alone too, with no
+  # clock asked whether it was, and none taken away and no file that
+  # goes by no document's name; counts a folder of them that can't be
+  # listed and a document that can't be asked after once as the folder
+  # is shut and once as it opens, which is what tells of a plan written
+  # while it stood open between two passes; weighs an end held through
+  # a sitting at every pass
+  # while that sitting is inside the three weeks, and at the README's
+  # next write where it is not, though a README was laid again between
+  # under its old day, with the words it had or with others; says once
+  # a pass which ends it let go with their README as it was, each with
+  # the file that told however many they are, and of none it doesn't
+  # list; weighs an end an earlier program kept by when its pass ran,
+  # once, at that pass where its README was written inside the three
+  # weeks and at the next README written where not: keeps as held what
+  # didn't change since, and as not held a document changed since, each
+  # one of a folder changed since though by a file that is none, and
+  # all where that pass ran under a clock ahead; reads a record whose
+  # time for a document is no time as that program's; keeps nothing
+  # anew of what a quest held, where its end was kept, under a clock
+  # behind the last pass's, whatever program kept that pass's time, and
+  # says so once with both times, so a plan such a pass lists is found
+  # at the README's next write, though a second pass ran under that
+  # clock, which is behind no pass and takes anew only what it lists
+  # as ended anew itself; keeps its own time for the next pass though
+  # it weighs no ended quest, and is behind again where it could keep
+  # no record; takes all a quest holds where no end of it was kept,
+  # under a clock behind the last pass's too; reads a time for the last
+  # pass that is no time, or one no calendar holds, as none kept, and
+  # all else the record holds as it is; puts one
   # that names another day, or that no pass kept, no later than that day
   # unless the last pass saw it open, with a status or with none; puts
   # one dated ahead at when the system last changed its file, and keeps
   # that, keeps no end found under a clock set behind its file's
-  # times, and lets go at the next write of one kept under a clock set
-  # ahead; lets go of the end of a quest whose folder is gone; reads the
+  # times and says so once a pass; lets go of the end of a
+  # quest whose folder is gone; reads the
   # documents of every quest that ended lately; reads every open quest before
   # a dear document of one that ended; counts what a late pass didn't read
   # of one that ended;

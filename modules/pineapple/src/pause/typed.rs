@@ -579,7 +579,7 @@ pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     /// What the copy of a stop another machine's reader gave is
     /// being written under, where `name` is such a copy's: its
     /// record's name, `.new`, the realm of its run where it has one,
-    /// and its shell's number (`script` in `carry.rs`).
+    /// and its shell's number (src/pause/carry/copies/keep.sh).
     fn being_copied(name: &str) -> Option<&str> {
         let (front, number) = name.rsplit_once('.')?;
         let numbered = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());

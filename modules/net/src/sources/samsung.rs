@@ -411,8 +411,15 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
 /// Whether `answer` is a TV's saying it's on, as one woken from standby
 /// says once it's up.
 pub fn on_now(answer: &str) -> bool {
+    power(answer).as_deref() == Some("on")
+}
+
+/// What `answer` says of the TV's power, in its own word (`on`,
+/// `standby`), or none where it doesn't say or isn't a TV's.
+pub fn power(answer: &str) -> Option<String> {
     television(String::new(), answer)
-        .is_ok_and(|found| found.television.power.as_deref() == Some("on"))
+        .ok()
+        .and_then(|found| found.television.power)
 }
 
 /// One TV from its answer, kept whole in its own words but for its ids

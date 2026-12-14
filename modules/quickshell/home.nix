@@ -1076,18 +1076,6 @@ in
     '';
   };
 
-  options.jitsusama.quickshell.margin.rest = lib.mkOption {
-    type = lib.types.ints.positive;
-    default = 2;
-    description = ''
-      How many seconds the keys and the pointer must rest before something
-      comes at the top of the screen: a letter beside the margin's cat, or
-      a thing in the corner that came true by itself, as a battery running
-      low. Nothing comes while Joel types. What's on air never waits, and
-      anything going goes at once.
-    '';
-  };
-
   options.jitsusama.quickshell.notices.away = lib.mkOption {
     type = lib.types.ints.positive;
     default = 30;
@@ -1114,9 +1102,10 @@ in
       its cards, or a notice would reach nobody. At a count, nothing is
       drawn over Joel's windows as a notice comes (2026-12-14: "i really
       don't like large popups with notices taking up my screen so much"):
-      it waits as a letter beside the margin's cat, one for all that aren't
-      critical, and its words are where Super+N opens them. A critical one
-      doesn't wait for his pause. It sounds as it would were its card shown, by
+      it lies at once as a letter beside the margin's cat, whether he's
+      typing or not, one for all that aren't critical, and its words are
+      where Super+N opens them. A critical one stands in the corner too
+      where she's on no screen. It sounds as it would were its card shown, by
       its sender's level and the rest as before, so no bell goes with the
       card. At a card or urgent, the arrival line shows cards as far as
       that, and what's playing for its moment. At the history none lays
@@ -2551,10 +2540,10 @@ in
                 }
               }
               readonly property var glyph: ${object (lib.mapAttrs (_: mark: mark.glyph) marks)}
-              // The marks drawn in pixels, the empty places' cat and the
-              // margin's animals and the things that stand beside them: each
-              // row a string, # for ink (PixelMark.qml), and for the animals
-              // and the things a letter for each shade.
+              // The marks drawn in pixels, the margin's animals, the things
+              // that stand beside them and the empty places' cat, who is the
+              // margin's (PixelMark.qml): each row a string, a letter for
+              // each pixel's shade and . for clear.
               readonly property var pixels: ${object pixels}
               // The colour of each shade's letter in an animal's drawing
               // (Pixels.toned), and in a made thing's.

@@ -33,8 +33,9 @@ function stands(thing, pictured, ledged) {
 // A thing the margin holds, as settled() reads one: with its drawing's
 // `rows` (null where the theme draws none), how it stands (`as`), and
 // what its piece says of how it comes and what it asks: whether it comes
-// true by itself, whether it needs him now, how many letters it lays, the
-// critical notices it counts and whether somebody waits on it.
+// true by itself, and so rises as it comes (Margin.qml), whether it needs
+// him now, how many letters it lays, the critical notices it counts and
+// whether somebody waits on it.
 function heldAs(thing, rows, ledged) {
     return Object.assign({}, thing, {
         rows,
@@ -45,6 +46,16 @@ function heldAs(thing, rows, ledged) {
         noticed: thing.piece.noticed,
         waited: thing.piece.waited === true
     });
+}
+
+// How far up a thing is first drawn, from the marks that `stood` before
+// it (settled's): 0, behind the windows' edge, for one that came true by
+// itself and has just come, which rises from there since a rise says
+// something came; 1, where it stands, for any other. What Joel's keys
+// turned on stands at once, so a recording's first frame holds its
+// screen whole, and one that already stood is drawn where it was.
+function risen(stood, thing) {
+    return thing.arrives === true && !stood.includes(thing.mark) ? 0 : 1;
 }
 
 // Of `things` as { kind, hushed, drawn }, those that stand as nothing at
@@ -70,12 +81,13 @@ function letters(things, shows) {
     }, 0);
 }
 
-// How many of those letters can't wait for the keys to rest, since what
-// each is for needs Joel now: every letter of a thing that does (`now`:
-// a disk about to fill, a timer rung, tokens run out), and one for each
-// critical notice a thing counts (`noticed`), less those given up as
-// letters() gives them up. A session's ask is never among them: it and
-// its puppy wait for his pause, as every other letter does.
+// How many of those letters are for what needs Joel now, and so stand in
+// the corner where none can lie (settled): every letter of a thing that
+// does (`now`: a disk about to fill, a timer rung, tokens run out), and
+// one for each critical notice a thing counts (`noticed`), less those
+// given up as letters() gives them up. A session's ask is never among
+// them: where the cat is on no screen it waits for her ledge, as every
+// other calm letter does.
 function pressing(things, shows) {
     return things.reduce((sum, thing) => {
         const counted = thing.noticed ?? [];
@@ -83,25 +95,6 @@ function pressing(things, shows) {
         const own = thing.now ? thing.letters ?? 1 : counted.length;
         return sum + Math.max(0, own - twice);
     }, 0);
-}
-
-// What's said of something held back while Joel types: `asked` for at
-// once where it's no more than what's `held`, since what goes goes at
-// once, and where the keys are `still`; what was held until then, since
-// nothing comes while he types.
-function rested(held, asked, still) {
-    return asked <= held || still ? asked : held;
-}
-
-// The things to draw of those that stand as one, given the marks of those
-// that `stood` before: every one once the keys are `still`, and until
-// then what already stood, what's on air, which never waits since others
-// see and hear it, what needs him now (`now`), as a battery about to go
-// does, and what Joel's own keys turned on; any other that comes true by
-// itself (`arrives`) waits for the rest.
-function arrived(stood, things, still) {
-    return things.filter(thing => still || thing.kind === "onAir" || thing.now === true
-        || !thing.arrives || stood.includes(thing.mark));
 }
 
 // Things as { kind, order }, left to right: the rightmost last, since it's
@@ -142,50 +135,38 @@ function relit(wears, kind) {
     return wears === "alert" ? Object.assign({ w: "!" }, lamp) : lamp;
 }
 
-// What the top of the screen shows next, from what it showed (`was`, as
-// { things, stood, letters, pressed, calm, waited }), what the margin
-// holds now (`held`, each with how it stands, `as`) and whether the keys
-// are `still`: the corner's `things`, each picture once; the marks of
-// those that `stood` before these, so only one that has just come rises;
-// how many `letters` lie, how many of them `pressed`, lying without a
-// wait, and how many `calm` ones are asked for, lying or not, so the
-// next change knows which lay for which; and whether somebody is
-// `waited` on, which holds only while a letter lies. What comes waits
-// for the keys to rest and what goes goes at once (arrived, rested), but
-// for the letters that can't wait (pressing), which lie at once. One
-// that pressed and is read as he types is gone at once, and hands its
-// place to no calm one held back behind it; one that stops pressing and
-// is a letter still stays where it lies, which a count tells only as
-// the pressing falling while the calm rise. Where no letter can lie
-// (`post`, the thing that stands for them then, or null), what presses
-// stands in the corner as that one thing, so what needs him now is seen
-// over a fullscreen window too; calm letters wait for the ledge. The
-// same things in the same shades are the things they were, so nothing
-// is drawn again for the keys resting.
-function settled(was, held, still, post) {
+// What the top of the screen shows next, from the corner it showed
+// (`was`, as { things, stood }) and what the margin holds now (`held`,
+// each with how it stands, `as`): the corner's `things`, each picture
+// once; the marks of those that `stood` before these, so only one that
+// has just come rises; how many `letters` lie; and whether somebody is
+// `waited` on, which holds only while a letter lies. What comes, comes
+// at once, and what goes goes at once, whatever his keys are doing
+// (Joel, 2026-12-14: "I really don't want my typing stopping
+// anything"): every letter asked for lies and every thing held stands.
+// Where no letter can lie (`post`, the thing that stands for them then,
+// or null), what presses (pressing) stands in the corner as that one
+// thing, so what needs him now is seen over a fullscreen window too;
+// calm letters wait for the ledge, which is about where a letter can
+// lie and never about his keys. The same things in the same shades are
+// the things they were, so nothing is drawn again for a change that
+// moved none of them.
+function settled(was, held, post) {
     const asked = held.filter(thing => thing.as === "letter");
     const shows = held.filter(thing => thing.as !== "" && thing.app)
         .map(thing => thing.app.toLowerCase());
-    const all = letters(asked, shows);
-    const pressed = Math.min(all, pressing(asked, shows));
-    const calm = all - pressed;
-    const lay = Math.max(0, was.letters - (was.pressed ?? 0));
-    const turned = Math.max(0, Math.min((was.pressed ?? 0) - pressed, calm - (was.calm ?? lay)));
-    const lie = rested(lay + turned, calm, still) + pressed;
-    const waits = rested(was.waited ? 1 : 0, asked.some(thing => thing.waited) ? 1 : 0, still);
+    const lie = letters(asked, shows);
+    const pressed = Math.min(lie, pressing(asked, shows));
     const stood = was.things.map(thing => thing.mark);
-    const standing = held.filter(thing => thing.as === "thing")
-        .concat(post && pressed > 0 ? [post] : []);
-    const next = cornered(arrived(stood, standing, still));
+    const next = cornered(held.filter(thing => thing.as === "thing")
+        .concat(post && pressed > 0 ? [post] : []));
     const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
     const same = worn(next) === worn(was.things);
     return {
         things: same ? was.things : next,
         stood: same ? was.stood : stood,
         letters: lie,
-        pressed,
-        calm,
-        waited: lie > 0 && waits > 0
+        waited: lie > 0 && asked.some(thing => thing.waited)
     };
 }
 

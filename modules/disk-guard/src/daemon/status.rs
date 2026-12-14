@@ -21,6 +21,10 @@ use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
+mod filesystem;
+
+pub use filesystem::FilesystemStatus;
+
 /// How often the status file is written when nothing in it has changed,
 /// so its heartbeat says the guard is alive.
 pub(super) const HEARTBEAT_EVERY: f64 = 30.0;
@@ -118,120 +122,6 @@ pub struct ClearedStatus {
     pub path: PathBuf,
     pub bytes: u64,
     pub says: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct FilesystemStatus {
-    #[serde(serialize_with = "shown")]
-    pub path: PathBuf,
-    pub band: Band,
-    pub free: u64,
-    /// Its size, as `size`; kept for readers of the first version.
-    pub total: u64,
-    pub size: u64,
-    pub used: u64,
-    /// Seconds until the next band at the fill's trend, if it's filling.
-    pub forecast: Option<f64>,
-    /// Bytes an hour it's filling at over the last two hours or so,
-    /// negative when space is coming back; none until the guard has
-    /// watched it ten minutes.
-    pub fill_per_hour: Option<f64>,
-    /// When it's full at the fill's trend, in wall seconds, if it's
-    /// filling, both over the trend and now. None while it's above
-    /// `nix_floor`, since Nix collects there before it fills.
-    pub full_at: Option<f64>,
-    /// The free space Nix keeps here by collecting its own garbage, its
-    /// `min-free`, when Nix's store is on this filesystem and Nix does.
-    pub nix_floor: Option<u64>,
-    /// When it reaches `nix_floor` at the fill's trend, in wall seconds,
-    /// if it's above it and filling.
-    pub floor_at: Option<f64>,
-    pub says: String,
-    /// Whether the last pass here, in this band or a worse one, found
-    /// nothing more it may clear.
-    pub exhausted: bool,
-    /// Whether a writers' hold keeps passes off this disk, as it does
-    /// above nearly full, so it isn't told as clearing.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub waiting: bool,
-    /// Whether a writers' hold stands over this disk with no clear Joel
-    /// asked for at work on it, from which each measure works out `waiting`
-    /// again, since a heartbeat's measure can move the band either way.
-    #[serde(skip)]
-    pub held: bool,
-}
-
-impl FilesystemStatus {
-    /// Takes a fresh measure, during a pass long enough that its start's
-    /// would mislead: its band is worked out as the guard's watch works it
-    /// out, from the band it showed. A forecast made for another band no
-    /// longer holds, so it goes; when it fills is kept, from the fill the
-    /// pass began with.
-    pub fn measured(
-        &mut self,
-        space: &Space,
-        bands: &crate::config::Bands,
-        now: f64,
-        home: Option<&Path>,
-    ) {
-        let band = Thresholds::new(bands, space.total).band(space, self.band);
-        if band != self.band {
-            self.forecast = None;
-        }
-        // A worse band takes more than the pass that found nothing left, and
-        // its own pass hasn't run yet.
-        if band > self.band {
-            self.exhausted = false;
-        }
-        self.waiting = held_off(self.held, band);
-        self.band = band;
-        self.free = space.free;
-        self.total = space.total;
-        self.size = space.total;
-        self.used = space.total.saturating_sub(space.free);
-        // A forecast outlived by a long pass goes, rather than being told as
-        // "full in 0 s" by every reader of the status, the bar's included.
-        if self.full_at.is_some_and(|at| at <= now) {
-            self.full_at = None;
-        }
-        // So does a time to Nix's floor, which the broker passes on as a
-        // moment still to come.
-        if self.floor_at.is_some_and(|at| at <= now) {
-            self.floor_at = None;
-        }
-        self.says = crate::words::filesystem(&self.told(now), home);
-    }
-
-    /// The room it's told from at `now`: until Nix's floor while it's
-    /// above it with a time to reach it, and until full while it's at or
-    /// under it with a time to fill. A fresh measure that crossed the floor
-    /// either way since the status was worked out has neither time, so
-    /// neither is told: one at or under the floor has reached it, and one
-    /// back above it doesn't fill while Nix collects. Its own sentence and
-    /// the machine's both come from here, so they never disagree.
-    pub fn told(&self, now: f64) -> crate::words::Room<'_> {
-        let above = self.nix_floor.is_some_and(|floor| self.free > floor);
-        match (self.floor_at, self.full_at) {
-            (Some(at), _) if above => self.ahead(Some(at - now), true),
-            (None, Some(at)) if !above => self.ahead(Some(at - now), false),
-            _ => self.ahead(None, false),
-        }
-    }
-
-    /// Its room, with `next` seconds until it's full, or until it reaches
-    /// Nix's floor when `to_floor`.
-    pub(super) fn ahead(&self, next: Option<f64>, to_floor: bool) -> crate::words::Room<'_> {
-        crate::words::Room {
-            path: &self.path,
-            band: self.band,
-            free: self.free,
-            size: self.size,
-            full_in: next,
-            nix_floor: self.nix_floor.filter(|_| to_floor),
-            cleared_all: self.exhausted,
-            waiting: self.waiting,
-        }
-    }
 }
 
 /// What a pass on one filesystem would take, in order, done nowhere.
@@ -536,9 +426,9 @@ impl Guard {
             .watched
             .iter()
             .filter_map(|(&device, watched)| {
-                let space = watched.space?;
+                let ((space, band), unmeasured) = watched.told_by()?;
                 let thresholds = Thresholds::new(&self.config.bands, space.total);
-                let next = match watched.band {
+                let next = match band {
                     Band::Healthy => Some(thresholds.filling),
                     Band::Filling => Some(thresholds.nearly_full),
                     Band::NearlyFull => Some(thresholds.critically_full),
@@ -553,7 +443,7 @@ impl Guard {
                 let ahead = watched.fill.forecast(space.free, device, nix_floor, now);
                 let mut status = FilesystemStatus {
                     path: watched.path.clone(),
-                    band: watched.band,
+                    band,
                     free: space.free,
                     total: space.total,
                     size: space.total,
@@ -570,20 +460,24 @@ impl Guard {
                         last.path == watched.path
                             && self.unpassed(&watched.path)
                             && last.end == "exhausted"
-                            && watched.band != Band::Healthy
-                            && last.band >= watched.band
-                    }) || (matches!(watched.band, Band::Filling | Band::NearlyFull)
+                            && band != Band::Healthy
+                            && last.band >= band
+                    }) || (matches!(band, Band::Filling | Band::NearlyFull)
                         && self.unpassed(&watched.path)
                         // A worse band than the rest's ends it, so its
                         // pass is due and hasn't found nothing yet.
                         && watched
                             .rest
-                            .is_some_and(|rest| rest.emptied && rest.band >= watched.band)),
+                            .is_some_and(|rest| rest.emptied && rest.band >= band)),
                     // A clear Joel asked for runs under a hold, and is
                     // told as the clear it is.
                     held: self.writers_held && self.unpassed(&watched.path),
                     waiting: false,
+                    unmeasured: None,
                 };
+                if let Some(unmeasured) = unmeasured {
+                    status.last_seen(unmeasured);
+                }
                 status.waiting = held_off(status.held, status.band);
                 status.says = crate::words::filesystem(&status.told(now), home);
                 Some(status)

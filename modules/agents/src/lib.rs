@@ -8,7 +8,6 @@
 //!   and the one rule of how a cell stands for the mycelium's places.
 //! - `tree`: sessions laid under their orchestrators, the waiting folded.
 //! - `figures`: what a row says at its right, and its drawer's figures.
-//! - `summary`: how the sessions stand together.
 //! - `drawer`: what a session's drawer says, first what matters most.
 //! - `clock`: times as a drawer sends them, and a moment's date.
 //! - `said`: the launcher's own words for all of it.
@@ -30,6 +29,7 @@
 //! - `places`: where Start New Work can begin, as the node lists them.
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
+//! - `peered`: the asks answered by the connection each came on.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `returning`: what this machine's node says of bringing each back
 //!   after a boot, laid on its record to reopen.
@@ -39,12 +39,9 @@
 //! - `landed`: what the sessions landed, and what of it Joel has read.
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
-//! - `top`: Agents' top level, one row for each orchestration.
-//! - `networks`: the mycelium's other networks, one row after the tree.
-//! - `network_drawer`: what Peek on a network says, its sessions' spend
-//!   added up, each once.
+//! - `closed_row`: what a closed orchestrator's row says, its folder gone too.
 //! - `answered`: the sessions' answers to Joel's talks he hasn't read.
-//! - `talks`: Joel's talks with each session, as rows inside its step.
+//! - `talks`: Joel's talks with each session, the newest of each folded.
 //! - `windows`: which kitty pane and window each session here is in.
 //! - `cells`: which live session each cell is now, for a look to go to.
 //! - `arrangement`: where each session's window sat, kept to put it back.
@@ -112,6 +109,7 @@ pub mod cells_place;
 pub mod cells_search;
 pub mod clock;
 pub mod closed;
+pub mod closed_row;
 #[cfg(test)]
 pub mod contract;
 pub mod desk;
@@ -138,15 +136,14 @@ pub mod measured;
 pub mod mission;
 pub mod mycelium;
 pub mod named;
-pub mod network_drawer;
 pub mod network_page;
 pub mod network_repository;
-pub mod networks;
 pub mod networks_place;
 pub mod node;
 pub mod offers;
 pub mod open_work;
 pub mod page;
+pub mod peered;
 pub mod places;
 pub mod portals;
 pub mod posted;
@@ -175,13 +172,11 @@ pub mod sprout;
 pub mod standing;
 pub mod starts;
 pub mod starts_stopped;
-pub mod summary;
 pub mod survey;
 pub mod surveyed;
 pub mod talks;
 pub mod tally;
 pub mod tell;
-pub mod top;
 pub mod tree;
 pub mod typed;
 pub mod unjoined;

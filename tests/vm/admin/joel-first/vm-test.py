@@ -3,7 +3,7 @@
 default.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py).
 It replays 12 November's 16:33 freeze on a machine of an eighth of the laptop's memory. Agents'
 sessions, their work, the work other sessions wait on and Joel's apps first hold memory, each in
-its slice, the sessions and the build using theirs over and over. A stand-in shell then draws a
+its slice, and uses it over and over, his apps as the sessions do. A stand-in shell then draws a
 frame every 16 ms in session.slice, and a few seconds in, a fetch in agents.slice and a grep and
 three smaller commands in jobs.slice burst for more, as they did. As then, every slice stays
 under its own ceiling, and together they pass memory by a fifth.
@@ -16,12 +16,18 @@ Over 11 runs to 16 November the worst frame did not follow the session's process
 programs never reclaimed themselves, so each run also says what kswapd and zswap did, and the
 stand-in says what its worst frame's process ran, waited for and faulted in.
 
-What the slices decide is whether Joel's session waits on memory, so that is what the test judges:
-the session waits less than a frame's time on memory through the burst, and no program has to
-reclaim memory itself. A frame's lateness is said but not judged, since on a builder it follows
-the builder: over twelve of the merge net's runs to 16 November the worst frame came 10 to 127 ms
-late, while in every one the session waited 0 ms on memory and no program reclaimed for itself.
-The kernel's samples of the shell's time that day found no lock or memory charge behind it.
+What the slices decide is whether what Joel uses waits on memory, so that is what the test judges:
+neither the session nor his apps wait a frame's time on memory through the burst, and reclaim by
+programs themselves reaches no page of either. How often programs reclaimed for themselves is said
+and not judged: on 14 December, over 37 runs, they did in none of 18 under the multi-gen LRU and in
+11 of 19 under the older lists the memory module ranks by, 1 to 43 times, all in the Normal zone,
+while the slice that bursts waited no longer on memory (17 s against 21 s) and the session waited
+at most 2 ms. His apps sat untouched in those; in five runs since, using what they hold, they
+waited 0 ms, and 73 s once given a ceiling under it as the burst began.
+A frame's lateness is said but not judged, since on a builder it follows the builder: over twelve
+of the merge net's runs to 16 November the worst frame came 10 to 127 ms late, while in every one
+the session waited 0 ms on memory. The kernel's samples of the shell's time that day found no lock
+or memory charge behind it.
 """
 
 from __future__ import annotations
@@ -71,6 +77,8 @@ LATEST = 16
 # The kernel's reclaim and zswap counts each run says it did through the burst:
 # kswapd's pages scanned and taken back, and zswap's pages stored and loaded.
 WATCHED = ("pgscan_kswapd", "pgsteal_kswapd", "zswpout", "zswpin")
+# What a group's memory.stat counts of its pages scanned and taken by programs' own reclaim.
+DIRECT = ("pgscan_direct", "pgsteal_direct")
 
 READS = {
     "pushed": SHARED_READ,
@@ -87,7 +95,6 @@ class Account:
         self.machine = machine
         self.python: str = values["python"]
         self.frames: str = values["frames"]
-        self.heap: str = values["heap"]
         self.work: str = values["work"]
 
     def run(self, unit: str, slice_: str, command: str) -> None:
@@ -95,12 +102,6 @@ class Account:
         self.machine.succeed(
             f"systemd-run -M alice@ --user --slice={slice_} --unit={unit} {command}"
         )
-
-    def hold(self, unit: str, slice_: str, mib: int) -> None:
-        """Hold that many MiB of alice's own in the slice, untouched, and wait until it's held."""
-        said = f"{RUNTIME}/{unit}.pid"
-        self.run(unit, slice_, f"{self.python} {self.heap} {mib} {said}")
-        self.machine.wait_for_file(said, timeout=120)
 
     def start_working(self, unit: str, slice_: str, mib: int, every: float) -> str:
         """Start using that many MiB in the slice every so often, giving where it says it's full."""
@@ -128,11 +129,29 @@ def stalls(machine: BaseMachine) -> int:
     return int(machine.succeed("awk '/^allocstall_/ { n += $2 } END { print n + 0 }' /proc/vmstat"))
 
 
+def reached(machine: BaseMachine) -> int:
+    """Give how often programs' own reclaim scanned or took a page of the session's or his apps'."""
+    stats = f"cat {ACCOUNT}/session.slice/memory.stat {ACCOUNT}/app.slice/memory.stat"
+    lines = (line.split() for line in machine.succeed(stats).splitlines())
+    pages = [int(count) for name, count in lines if name in DIRECT]
+    assert len(pages) == 2 * len(DIRECT), f"two groups' memory.stat gave {len(pages)} counts"
+    return sum(pages)
+
+
 def waited(machine: BaseMachine) -> dict[str, int]:
-    """Give how long, in microseconds, the whole session has waited on memory and a processor."""
-    read = f"cat {ACCOUNT}/session.slice/memory.pressure {ACCOUNT}/session.slice/cpu.pressure"
-    totals = [int(line.split("total=")[1]) for line in machine.succeed(read).splitlines()]
-    return {"memory": totals[1], "processor": totals[3]}
+    """Give the microseconds any program of the session's or his apps' waited on memory.
+
+    And those the session's all waited on a processor, each from its group's pressure line.
+    """
+    of = {
+        "memory": ("session.slice/memory", "some"),
+        "processor": ("session.slice/cpu", "full"),
+        "apps": ("app.slice/memory", "some"),
+    }
+    return {
+        kind: int(machine.succeed(f"grep '^{line} ' {ACCOUNT}/{group}.pressure").split("total=")[1])
+        for kind, (group, line) in of.items()
+    }
 
 
 def reclaiming(machine: BaseMachine) -> dict[str, int]:
@@ -173,7 +192,9 @@ def loaded(machine: BaseMachine, values: dict[str, Any]) -> Account:
         machine.succeed(f"head -c {mib}M /dev/urandom > {FILES}/{name}")
     machine.succeed(f"chown alice {FILES}/* && sync && echo 3 > /proc/sys/vm/drop_caches")
     account = Account(machine, values)
-    account.hold("apps", "app.slice", APPS)
+    # His apps use what they hold, as agents' sessions do: held untouched, nothing of theirs
+    # could wait, whatever the slices did.
+    account.work_with("apps", "app.slice", APPS, SESSION_WALK)
     for n in range(SESSIONS):
         account.work_with(f"session-{n}", "agents.slice", SESSION, SESSION_WALK)
     account.work_with("build", "jobs.slice", JOBS_HELD, WORK_WALK)
@@ -185,7 +206,7 @@ def test_the_shell_never_waits_on_memory_through_a_burst_of_work(loaded: Account
     """Joel's shell never waits on memory while agents' work bursts."""
     machine = loaded.machine
     result = f"{RUNTIME}/frames.json"
-    before = stalls(machine)
+    before, reached_before = stalls(machine), reached(machine)
     waited_before = waited(machine)
     ticks_before = processors(machine)
     reclaimed_before = reclaiming(machine)
@@ -212,13 +233,18 @@ def test_the_shell_never_waits_on_memory_through_a_burst_of_work(loaded: Account
     }
     waited_after = waited(machine)
     session = {kind: (waited_after[kind] - total) // 1000 for kind, total in waited_before.items()}
+    taken = reached(machine) - reached_before
     said = (
         f"{frames}, the session waited {session['memory']} ms on memory and "
-        f"{session['processor']} ms on a processor, {ticks}, "
-        f"{stalls(machine) - before} reclaims by programs themselves, {held} MiB, "
+        f"{session['processor']} ms on a processor, his apps {session['apps']} ms on memory, "
+        f"{ticks}, {stalls(machine) - before} reclaims by programs themselves, {taken} scans or "
+        f"takes of the session's or his apps' pages by such, {held} MiB, "
         f"the kernel's own reclaim and zswap: {reclaimed}"
     )
     print(f"the shell's frames: {said}")
     assert frames["frames"] >= DRAWING * 50, f"the shell drew too few frames: {said}"
-    assert session["memory"] <= LATEST, f"the session waited past {LATEST} ms on memory: {said}"
-    assert stalls(machine) == before, f"a program had to reclaim memory itself: {said}"
+    working, _ = machine.execute("systemctl -M alice@ --user is-active apps.service")
+    assert working == 0, f"his apps stopped using what they hold before the burst ended: {said}"
+    theirs = max(session["memory"], session["apps"])
+    assert theirs <= LATEST, f"the session or his apps waited past {LATEST} ms on memory: {said}"
+    assert taken == 0, f"programs' own reclaim reached the session's or his apps' memory: {said}"

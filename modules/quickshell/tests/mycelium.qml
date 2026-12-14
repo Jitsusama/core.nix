@@ -66,6 +66,18 @@ QtObject {
         Expect.same("a place of the daemon's is none of the launcher's",
             Mycelium.ours("cells"), null);
         Expect.same("nor is a quest with no id", Mycelium.ours("quest/"), null);
+        // A kind a newer daemon serves is no place this shell knows, whatever it is called:
+        // by a name every object has, as these, one read as a page, a list and a place of
+        // the launcher's, and a watch was looked for where a function stood.
+        const everyObjects = ["constructor", "toString", "constructor/x", "toString/x",
+            "constructor/x/valueOf", "hasOwnProperty/x"];
+        Expect.same("a place by a name every object has is none served, and none of ours",
+            everyObjects.map(place => [Mycelium.served(place), Mycelium.ours(place),
+                Mycelium.taken("cells", "cell:TIDE01", place)]),
+            everyObjects.map(() => [false, null, ""]));
+        Expect.same("nor is a thing of such a kind on any page",
+            [Mycelium.pageOf("constructor:x"), Mycelium.partOf("toString:x"),
+                Mycelium.thingOf("constructor/x")], ["", "", ""]);
 
         Expect.same("a page is of its thing", Mycelium.thingOf("cell/TIDE01"), "cell:TIDE01");
         Expect.same("a network's lens is the network's",

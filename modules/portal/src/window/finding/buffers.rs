@@ -666,9 +666,8 @@ impl<Out: Write> Window<Out> {
     /// shown before it, or else the first of the others, and never
     /// one whose join ended by itself under this window.
     pub(super) fn other_buffer(&self) -> Option<Cell> {
-        let lapsed = &self.rejoins.lapsed;
-        let other =
-            |cell: &Cell| cell.address != self.cell.address && !lapsed.contains(&cell.address);
+        let lapsed = |cell: &Cell| self.rejoins.fell(&cell.address).is_some();
+        let other = |cell: &Cell| cell.address != self.cell.address && !lapsed(cell);
         let listed = |cell: &&Cell| other(cell) && self.buffers.number(&cell.address).is_some();
         let before = self.before.as_ref().filter(listed);
         let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
@@ -683,8 +682,9 @@ impl<Out: Write> Window<Out> {
     /// where the window ends by it after all: a join that failed,
     /// which says why on a screen that would be gone, and one with no
     /// other buffer to show. He lost a window of four buffers to one
-    /// session's end (2026-12-11).
-    pub(in crate::window) fn outlives(&mut self, went: Ended) -> Option<Ended> {
+    /// session's end (2026-12-11). Its join ended at `fell`, in
+    /// seconds since 1970.
+    pub(in crate::window) fn outlives(&mut self, went: Ended, fell: i64) -> Option<Ended> {
         let session_ended = matches!(
             went,
             Ended::Went {
@@ -701,7 +701,7 @@ impl<Out: Write> Window<Out> {
         says.extend(number.map(|number| format!(":bd {number} unlists it")));
         // No bare portal opens on a session that is no more.
         self.where_he_was.forget(&address);
-        self.rejoins.lapsed.push(address);
+        self.rejoins.lapses(address, fell);
         self.gone = Some((went, says));
         self.ask_to_open(other, By::Back);
         None

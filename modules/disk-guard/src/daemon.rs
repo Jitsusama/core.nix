@@ -25,6 +25,8 @@ mod steps;
 mod survey_says;
 mod surveying;
 mod swapping;
+mod unmeasured;
+mod watching;
 mod who_writes;
 mod wont_run;
 
@@ -58,6 +60,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+pub use unmeasured::Unmeasured;
 
 /// What the machine is doing, read by the caller each step.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,6 +91,27 @@ struct Watched {
     /// what that pass's own measures found is the newer. A step that
     /// can't measure it after one that did takes this back from none.
     measured_since: bool,
+    /// Its room and its band as the last measure a pass made left
+    /// them, at the step of that pass and at each after it that can't
+    /// measure the disk: the newest known of it, which the status
+    /// says. `band` and `space` stay the step's:
+    /// every pass of a step is judged, rested and gives way by the
+    /// one measure, so none takes another's leavings for where the
+    /// step began. The next step to measure it moves from this band
+    /// and spends it; one that can't measure it keeps here what the
+    /// status last said of it, the newest known, so a writer that
+    /// pass spared stays spared, one frozen before it is thawed, and
+    /// the status says the disk as last measured, and not nothing.
+    left: Option<(Space, Band)>,
+    /// Its measure as one that fails, for as long as it does.
+    unmeasured: unmeasured::Failing,
+    /// The folders found on it at the last step, or held then to lie
+    /// on it, by which one that can't be looked up is known to lie
+    /// here still.
+    under: BTreeSet<PathBuf>,
+    /// The lookups of its folders as ones that fail, for as long as
+    /// one does.
+    lookups: outage::Outage,
 }
 
 #[derive(Clone, Copy, Debug)]

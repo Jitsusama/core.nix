@@ -2,6 +2,10 @@
 
 What `../entries.rs` keeps apart from itself, each a module of it:
 
+- `as_session.rs`: a session's entries asked as a session. This
+  node judges no such ask: it holds the entries asked to an ask's
+  shape and then refuses, naming the session that asked, its own
+  machine and the session asked for, and runs no reader.
 - `carried.rs`: a follow that stands, held to its session's own
   machine. Once the node has said `Quiet` such a follow asks the
   record whether its session runs on another machine now, by the

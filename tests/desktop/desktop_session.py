@@ -199,8 +199,8 @@ def margin_sets(*wanted: tuple[str, str, str]) -> Callable[[str], bool]:
 
     Each one's mark, kind and tone, the corner's things as they read and then what lies as
     letters. What the margin holds for the launcher alone to say is left out, and so is a
-    thing it hasn't drawn, one still waiting for the keys to rest or standing behind another
-    of the same picture: it says where each drawn one is, and nowhere for those.
+    thing it hasn't drawn, one standing behind another of the same picture: it says where
+    each drawn one is, and nowhere for that.
     """
 
     def sets(rest: str) -> bool:

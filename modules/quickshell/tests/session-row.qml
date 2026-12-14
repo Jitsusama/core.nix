@@ -316,8 +316,9 @@ QtObject {
         // A served row is made of the session's acts the shell can say:
         // one the words don't know and the daemon didn't name is left out,
         // wherever it stood, the rest in their order, the row saying so
-        // where it was the first, Return's; one the daemon named,
-        // or that's no session's act, stays; a name that's no word, or an
+        // where it was the first, Return's, and so is any other place's
+        // act that sends, opens or copies; one the daemon named, or a
+        // step that's no session's, stays; a name that's no word, or an
         // empty one, names nothing; a row left with no act says nothing
         // of Return; an act's own row is no row once its act is left out,
         // though the daemon named the row, and the row it was with an act
@@ -325,8 +326,9 @@ QtObject {
         // not a copy.
         const servedSoar = { key: "verb:agent:soar", ask: { ask: "soar" } };
         const servedTalk = { key: "verb:agent:talk" };
-        const staying = [{ key: "verb:agent:dive", name: "Dive" }, { key: "verb:else:soar" },
-            { step: "rows" }];
+        const servedRestart = { key: "verb:machines:restart", ask: { ask: "restart" } };
+        const staying = [{ key: "verb:agent:dive", name: "Dive" },
+            { key: "verb:else:soar", step: "rows" }, { step: "rows" }];
         const whole = { name: "Reef", acts: [servedTalk].concat(staying) };
         const saying = key => worded[key] ?? key;
         const talkRow = { kind: "act", name: "Talk", acts: [servedTalk] };
@@ -337,6 +339,7 @@ QtObject {
             SessionRow.worded({ name: "Reef", acts: [servedSoar, servedTalk].concat(staying) },
                 saying, doing),
             SessionRow.worded({ acts: [servedTalk, servedSoar] }, saying, doing),
+            SessionRow.worded({ acts: [servedTalk, servedRestart] }, saying, doing),
             SessionRow.worded({ acts: [servedTalk, Object.assign({ name: true }, servedSoar)] },
                 saying, doing),
             SessionRow.worded({ acts: [servedTalk, Object.assign({ name: "" }, servedSoar)] },
@@ -350,7 +353,8 @@ QtObject {
         ]);
         const rowsWanted = JSON.stringify([Object.assign({}, whole, { unreturned: true }),
             { acts: [servedTalk] }, { acts: [servedTalk] }, { acts: [servedTalk] },
-            { name: "Reef", acts: [] }, null, true, true, { name: "Reef" }, null]);
+            { acts: [servedTalk] }, { name: "Reef", acts: [] }, null, true, true,
+            { name: "Reef" }, null]);
         if (rows !== rowsWanted)
             failures.push(`a served row is made of the acts the shell can say: ${rows}`);
         // Only a row whose Return act was left out says so: the first the
@@ -484,8 +488,8 @@ QtObject {
         // A row says how full its session is in the vocabulary's words for
         // it, wherever the item stands and however long it's kept, as
         // behind a talk's; one saying only how it stands and what it
-        // spent says none, nor does an orchestrator's "1 needs you", which
-        // the agents daemon keeps as long (modules/agents/src/top.rs).
+        // spent says none, nor does a side of counts, "1 needs you" kept
+        // as long as how full is.
         const full = "{share}% full";
         const fills = JSON.stringify([
             SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full"), full),

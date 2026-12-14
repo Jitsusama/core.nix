@@ -806,7 +806,6 @@
       "in": "agents",
       "name": "Cells",
       "said": {
-        "cell": "on {machine} · cell",
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
         "toFind": "{count} more · type to find",
@@ -1276,6 +1275,18 @@
       "name": "Shape"
     },
     {
+      "command": "new",
+      "glyph": "resume",
+      "id": "verb:orchestrator:afresh",
+      "in": "agents",
+      "name": "Start Afresh",
+      "said": {
+        "gone": "{cwd} is gone · starts in {folder}",
+        "nowhere": "{cwd} is gone"
+      },
+      "verb": "start afresh"
+    },
+    {
       "command": "yank",
       "glyph": "copy",
       "id": "verb:copy",
@@ -1625,17 +1636,6 @@
       },
       "term": "Machine/queue",
       "what": "job"
-    },
-    {
-      "glyph": "agent",
-      "id": "agents:start",
-      "in": "agents",
-      "name": "On a Quest",
-      "tells": {
-        "holding": "A new session, in one of the quests still open."
-      },
-      "verb": "more",
-      "words": ["start a session"]
     },
     {
       "glyph": "agent",

@@ -41,8 +41,8 @@
 // counted by its name, for the launcher's census, and begun again once
 // said. While the launcher listens, as an opening is felt, each line's
 // hearing is noted by its daemon, its parsing and comparing inside it, and
-// not otherwise; and the daemons' lines share the thread then, one past
-// its stretch's room held with those read after it and heard in the order
+// not otherwise; and the daemons' lines share the thread then, one read
+// behind a run at its most held with those read after it and heard in the order
 // read, a turn apart while the share is spent, a going or an answer owed
 // hearing those held at once, and one that throws holding none back. A
 // going says the asks it left unanswered, said as let go where the
@@ -392,7 +392,7 @@ ShellRoot {
     // at the end of the turn each was heard in; what the opening noted;
     // how a going went, and what it and an answer owed gave their asks.
     // Each line told is charged `linesCharge` ms of the share by its
-    // reader here, sixteen stretches' room, so the share is spent
+    // reader here, a run sixteen times its most, so the share is spent
     // however quick the builder and a case reads what is held, never how
     // long anything took.
     property var linesTold: []
@@ -412,7 +412,7 @@ ShellRoot {
             if (!changed.includes("row:p"))
                 return;
             root.linesTold.push({ n: unlinked.held["row:p"]?.n, at: Hearing.heardAt() });
-            Hearing.linesTook(root.linesCharge);
+            Hearing.linesTook(root.linesCharge, KeyTimes.now());
             Qt.callLater(() => root.linesLeft.push(unlinked.linesHeld.length));
         }
     }
@@ -1002,34 +1002,70 @@ ShellRoot {
             // Every daemon an opening wakes answers within a few ms of the
             // rest, and their lines ran back to back in one turn of the
             // shell's loop, 17 ms of it in Joel's opening of 22:52:33, 10
-            // Dec 2026. Each line's reader here charges the share sixteen
-            // stretches' room, so what is held is read, never how long
+            // Dec 2026. Each line's reader here charges the share a run
+            // sixteen times its most, so what is held is read, never how long
             // anything took.
-            what: "while the launcher listens the daemons' lines share the thread: a line past"
-                + " its stretch's room is held with those read after it, each heard in the order"
-                + " read in a turn of its own while the share is spent, marked as heard from"
-                + " its reading and noted from its hearing, a stretch run over paid for by"
-                + " those after it, and none waits while the launcher doesn't listen",
+            what: "while the launcher listens the daemons' lines share the thread with the"
+                + " opening's own work: a line read once a run of either has taken its most is"
+                + " held with those read after it until the thread has rested as long as the run"
+                + " took, its wait said a tick at a time, each heard in the order read in a turn"
+                + " of its own while the share is"
+                + " spent, marked as heard from its reading and noted from its hearing, and none"
+                + " waits while the launcher doesn't listen",
             run: () => {
                 Hearing.listen(true);
+                // Two lines heard back to back are one run: 5 then 3 ms
+                // is 8, the most a run takes, and the thread rests from
+                // it as long as it ran, to 116.
                 const share = [Hearing.linesWait(100)];
-                Hearing.linesTook(5);
-                share.push(Hearing.linesWait(103));
-                Hearing.linesTook(3);
-                share.push(Hearing.linesWait(104), Hearing.linesWait(115.5),
+                Hearing.linesTook(5, 105);
+                share.push(Hearing.linesWait(105));
+                Hearing.linesTook(3, 108);
+                share.push(Hearing.linesWait(108), Hearing.linesWait(115.7),
                     Hearing.linesWait(116));
-                // One line of 20 ms runs its stretch over by 12, which the
-                // next stretch pays before a line is heard in it.
-                Hearing.linesTook(20);
-                share.push(Hearing.linesWait(136), Hearing.linesWait(148));
+                // One line of 20 ms is never cut short, and is rested from
+                // for 20, its wait said a tick at a time; 9 ms of the
+                // opening's own work inside that rest ends it no sooner.
+                Hearing.linesTook(20, 136);
+                share.push(Hearing.linesWait(136));
+                const charged = [Hearing.workTook(137, 146)];
+                share.push(Hearing.linesWait(146), Hearing.linesWait(156));
+                // Two short pieces with the loop let round between them,
+                // 2 ms apart here, are two runs, and neither is rested from;
+                // a third begun half a ms after the second joins its run.
+                Hearing.linesTook(5, 161);
+                Hearing.linesTook(5, 168);
+                share.push(Hearing.linesWait(168));
+                Hearing.linesTook(5, 173.5);
+                share.push(Hearing.linesWait(173.5));
+                // The opening's own work is a run too: 9 ms of it, and a
+                // line read behind it rests as long. After 4 ms of it, a
+                // line of 4 begun a whole ms later is a run of its own,
+                // and one heard straight after that makes a run of 8.
+                charged.push(Hearing.workTook(200, 209));
+                share.push(Hearing.linesWait(209), Hearing.linesWait(218));
+                charged.push(Hearing.workTook(300, 304));
+                Hearing.linesTook(4, 309);
+                share.push(Hearing.linesWait(309));
+                Hearing.linesTook(4, 313);
+                share.push(Hearing.linesWait(313));
+                // Not listening, none waits, asked while a rest would be
+                // owed, and the opening's work is charged nothing.
                 Hearing.listen(false);
-                share.push(Hearing.linesWait(149));
-                Hearing.linesTook(99);
-                share.push(Hearing.linesWait(150));
-                // Listening again begins the share anew, whatever was spent.
+                share.push(Hearing.linesWait(314));
+                Hearing.linesTook(99, 500);
+                share.push(Hearing.linesWait(501));
+                charged.push(Hearing.workTook(501, 510));
+                // Listening again begins the share anew: no rest is owed
+                // from before, asked inside it, and no run is joined.
                 Hearing.listen(true);
-                share.push(Hearing.linesWait(151));
-                root.lineShare = share.join(" ");
+                share.push(Hearing.linesWait(511));
+                Hearing.listen(false);
+                Hearing.linesTook(7, 607);
+                Hearing.listen(true);
+                Hearing.linesTook(1, 608);
+                share.push(Hearing.linesWait(608));
+                root.lineShare = `${share.join(" ")}; work charged ${charged.join(" ")}`;
                 Hearing.listen(true);
                 root.linesCharge = 128;
                 root.linesTold = [];
@@ -1046,7 +1082,8 @@ ShellRoot {
                         .filter(span => span.name === "hearing a line from noted-child");
                 root.linesCharge = 0;
                 const noted = root.linesNoted;
-                return root.lineShare === "0 0 12 1 0 12 0 0 0 0"
+                return root.lineShare === "0 0 8 1 0 16 10 0 0 10 9 0 0 8 0 0 0 0; work charged "
+                    + "true true true false"
                     && root.linesAtOnce === "11 heard, 2 held"
                     && root.linesTold.map(told => told.n).join(" ") === "11 12 13"
                     && root.linesLeft.join(" ") === "2 1 0"

@@ -16,7 +16,7 @@ describe("mesh_wait", () => {
 		const started = await startSession();
 
 		expect(started.tools.get("mesh_wait")?.description).toMatch(
-			/Not for a message saved as a draft for them to send \(a Slack draft, a mail draft or any other tool's; not a review's draft\): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent\.$/,
+			/Not for a message saved as a draft for them to send \(a Slack draft, a mail draft or any other tool's; not a review's draft\): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent\. Not to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted \(as "show me first" or "give me an overview before posting"\) makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to\.$/,
 		);
 	});
 

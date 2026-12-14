@@ -296,3 +296,160 @@ async fn one_that_said_it_ended_or_parked_or_was_ended_as_asked_is_not_stuck() {
         );
     }
 }
+
+/// Keeps in `store` the presence tern says of `session`, said at
+/// `at`, with what tern's node says the session is stuck on, as a
+/// link that heard both keeps them.
+fn heard_of(store: &Memory, session: &str, at: &str, stuck: Option<&Value>) {
+    use crate::store::Store as _;
+    let says = json!({"session": session, "addresses": [session.to_ascii_uppercase()],
+                      "groups": [], "busy": false, "state": "listening", "at": at});
+    store
+        .put_presence_stuck(session, "tern", &says, stuck)
+        .expect("kept");
+}
+
+/// What `store`'s reading says each of its sessions is stuck on.
+fn kept_stuck(store: &Memory) -> BTreeMap<String, Value> {
+    use crate::store::Store as _;
+    let reading = store.reading();
+    (reading.stuck.iter())
+        .map(|(session, stuck)| (session.clone(), Value::clone(stuck)))
+        .collect()
+}
+
+// What another machine's node says of its own session reaches this
+// one beside the session's presence, and the record made here says
+// it whole: this node judges nothing of a session it doesn't run.
+#[tokio::test]
+async fn what_another_machines_node_says_of_its_session_is_said_in_its_record_here() {
+    use crate::daemon::Holds as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let at = jiff::Timestamp::now().to_string();
+    heard_of(&store, "0b11", &at, None);
+    let skiff = started(dir.path(), &store);
+    looks(&skiff);
+    assert_eq!(
+        stuck(&skiff, "0b11"),
+        Value::Null,
+        "one tern says nothing of is said stuck in no way"
+    );
+    let mut told = skiff.told("session").expect("it tells of sessions");
+    told.mark_unchanged();
+    let before = digest(&skiff, "0b11");
+    let said = json!({"why": "a word of later", "since": 7, "by": "node",
+                      "more": {"told": [1, "two"]}});
+    heard_of(&store, "0b11", &at, Some(&said));
+    skiff.read_sessions();
+    assert_eq!(
+        stuck(&skiff, "0b11"),
+        said,
+        "tern's word is said whole, a word no node here knows as it came"
+    );
+    assert_eq!(
+        told.has_changed().ok(),
+        Some(true),
+        "the sessions' watchers are told, though its presence says what it said"
+    );
+    assert_ne!(
+        digest(&skiff, "0b11"),
+        before,
+        "and its record's digest moves with it"
+    );
+    heard_of(&store, "0b11", &at, None);
+    skiff.read_sessions();
+    assert_eq!(
+        stuck(&skiff, "0b11"),
+        Value::Null,
+        "and no more once tern says it of the session no longer"
+    );
+}
+
+// What this node finds stuck it says to its store as well, as the
+// session's record says it, so a link that reads the store's reading
+// carries the word the record bears and no staler one.
+#[tokio::test]
+async fn what_this_node_finds_stuck_is_said_to_its_store_as_the_record_says_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0b21", false, 0, &json!({}));
+    session(&store, "0b22", true, 0, &json!({}));
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    carried(&skiff, "0b22", "kestrel", 40);
+    looks(&skiff);
+    let (gone, hangs) = (stuck(&skiff, "0b21"), stuck(&skiff, "0b22"));
+    assert_eq!(
+        gone.get("why").and_then(Value::as_str),
+        Some("gone"),
+        "the first's record says it gone"
+    );
+    assert_eq!(
+        hangs.get("why").and_then(Value::as_str),
+        Some("carry-stuck"),
+        "and the second's that its carry stands stuck"
+    );
+    let both = BTreeMap::from([
+        ("0b21".to_owned(), gone),
+        ("0b22".to_owned(), hangs.clone()),
+    ]);
+    assert_eq!(
+        kept_stuck(&store),
+        both,
+        "the store's reading says each as its record does"
+    );
+    session(&store, "0b21", true, 0, &json!({}));
+    skiff.read_sessions();
+    assert_eq!(
+        kept_stuck(&store),
+        BTreeMap::from([("0b22".to_owned(), hangs)]),
+        "one that runs again is said so no more, before the node looks again"
+    );
+    fs::write(&skiff.carries, "").expect("the carries taken away");
+    looks(&skiff);
+    assert_eq!(
+        kept_stuck(&store),
+        BTreeMap::new(),
+        "nor is one whose carry the next look finds stuck no longer"
+    );
+}
+
+// What this node finds of a session stands over what the session's
+// own machine said of it: a carry this node ordered is this node's
+// to judge, and tern's word is said again once the carry stands
+// stuck no more.
+#[tokio::test]
+async fn what_this_node_finds_of_a_session_stands_over_what_its_machine_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let at = jiff::Timestamp::now().to_string();
+    let terns = json!({"why": "gone", "since": 7, "by": "node"});
+    heard_of(&store, "0b31", &at, Some(&terns));
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    looks(&skiff);
+    skiff.read_sessions();
+    assert_eq!(
+        stuck(&skiff, "0b31"),
+        terns,
+        "tern's word is said while this node finds nothing of the session"
+    );
+    carried(&skiff, "0b31", "kestrel", 40);
+    looks(&skiff);
+    assert_eq!(
+        stuck(&skiff, "0b31").get("why").and_then(Value::as_str),
+        Some("carry-stuck"),
+        "what this node finds stands over tern's word"
+    );
+    fs::write(&skiff.carries, "").expect("the carries taken away");
+    looks(&skiff);
+    assert_eq!(
+        stuck(&skiff, "0b31"),
+        terns,
+        "and tern's word is said again once this node finds nothing"
+    );
+}

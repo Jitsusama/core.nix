@@ -29,16 +29,20 @@
 // so a camera let go is still seen to have been on; a battery's last
 // charge in the warning, and in the alert once it needs him now.
 //
-// Nothing comes while he types: a letter, and a thing that comes true by
-// itself, waits until the keys have rested
-// (jitsusama.quickshell.margin.rest), and then comes up from behind the
-// windows' edge. What's on air never waits, since it's what others see
-// and hear of him, nor does what his own keys turned on, which he's
-// waiting to see; and anything going goes at once.
+// What comes, comes at once, whether he's typing or not (Joel,
+// 2026-12-14: "I really don't want my typing stopping anything"): a
+// letter lies and a thing stands as soon as it's true, and neither
+// waits for his keys to go. Nothing here hears them: what still waits
+// is said where it does, a thing lingering once it's gone and one held
+// back for its card. A thing that came true by itself comes up from
+// behind the windows' edge, since a rise says something came, and what
+// his own keys turned on stands where it is, since he's looking for it.
 //
-// What needs him now doesn't wait: its letter lies at once, and where no
-// letter can lie, as over a fullscreen window, one stands in the corner
-// with the things instead (Marks.settled).
+// Where no letter can lie, as over a fullscreen window, a letter for
+// what needs him now stands in the corner with the things instead, and
+// the calm ones wait for the cat to be on a screen again
+// (Marks.settled): that's about where a letter can lie, never about his
+// keys.
 //
 // What each is, in words, and what can be done about it, is the launcher's
 // Now (launcher/Now.qml): Super+O opens it, and clicking a thing opens it
@@ -109,30 +113,31 @@ Scope {
         .concat(kept.map(one => one.thing)))
         .map(thing => Marks.heldAs(thing, Theme.pixels[thing.drawn] ?? null, MarginSays.ledge))
 
-    // Whether the keys have rested long enough for something to come.
-    readonly property bool rested: resting.isIdle
     // The corner's things as drawn, each picture once, and the letters
-    // said to the cat, both held back while he types (Marks.arrived,
-    // Marks.rested); set as what stands or the keys' rest changes, since
-    // each reads what it last was.
+    // said to the cat, each as soon as it's true (Marks.settled); set as
+    // what's held changes rather than bound to it, since the things read
+    // what they last were, so one that already stood doesn't rise again.
     property var things: []
     // The marks of those drawn before the last change, so only one that
     // has just come rises.
     property var stood: []
     property int letters: 0
-    // How many of them lay without waiting for the keys, each for what
-    // needs him now (Marks.pressing), and how many calm ones are asked
-    // for, lying or held back.
-    property int pressed: 0
-    property int calm: 0
     property bool waited: false
     // Whether letters are laid on this machine and can lie nowhere now:
     // the cat is drawn on no screen, as over a fullscreen window, in the
     // overview or while the screen is shared (MarginSays.laid). Said only
-    // once she has been gone as long as the keys' rest, since she's
-    // nowhere for a moment as he changes workspace, and a letter that
-    // stood in the corner for that moment would blink.
+    // once she has been gone a while (`gone`), since she's nowhere for a
+    // moment as he changes workspace, and a letter that stood in the
+    // corner for that moment would blink.
     property bool nowhere: false
+    // How long she's gone from every screen before letters are said to
+    // lie nowhere, in milliseconds: two seconds, well past the moment a
+    // change of workspace has her nowhere, and soon enough that what
+    // needs him now over a fullscreen window is in the corner while it
+    // still does. It waits on her, not on his keys. No case holds the
+    // wait itself: the desktop's test of a fullscreen window waits for
+    // the letter to stand, which it would with none.
+    readonly property int gone: 2000
     readonly property bool unlaid: MarginSays.ledge && !MarginSays.laid
     onUnlaidChanged: {
         if (unlaid) {
@@ -144,12 +149,13 @@ Scope {
     }
     Timer {
         id: unlaying
-        interval: Options.margin.rest * 1000
+        interval: root.gone
         onTriggered: root.nowhere = true
     }
-    // What stands in the corner for the letters that can't wait where
-    // none can lie (Marks.settled): the letter itself, once, however many
-    // press, shaped as the things held are so it's laid and told as one.
+    // What stands in the corner for the letters of what needs him now,
+    // where none can lie (Marks.settled): the letter itself, once, however
+    // many press, shaped as the things held are so it's laid and told as
+    // one.
     readonly property var post: nowhere ? {
         entry: { mark: "post" },
         piece: { value: "" },
@@ -162,8 +168,7 @@ Scope {
         tone: "strong",
         rows: Theme.pixels.letter,
         as: "thing",
-        arrives: true,
-        now: true
+        arrives: true
     } : null
     onPostChanged: settled()
 
@@ -173,19 +178,13 @@ Scope {
     function settled() {
         const next = Marks.settled({
             things: root.things,
-            stood: root.stood,
-            letters: root.letters,
-            pressed: root.pressed,
-            calm: root.calm,
-            waited: root.waited
-        }, root.held, root.rested, root.post);
+            stood: root.stood
+        }, root.held, root.post);
         if (next.things !== root.things) {
             root.stood = next.stood;
             root.things = next.things;
         }
         root.letters = next.letters;
-        root.pressed = next.pressed;
-        root.calm = next.calm;
         root.waited = next.waited;
         root.settledOf = root.held;
     }
@@ -195,16 +194,9 @@ Scope {
 
     // Once what's held has caught up, not at each step of it: For You's
     // count and the notices it counts reach here as two changes, one after
-    // the other, and settled between them a critical notice just read
-    // would read as one that stopped pressing and stays.
+    // the other, and settled between them the count of one turn would be
+    // weighed against the notices of the turn before.
     onHeldChanged: Qt.callLater(root.settled)
-    onRestedChanged: settled()
-
-    IdleMonitor {
-        id: resting
-        timeout: Options.margin.rest
-        respectInhibitors: false
-    }
 
     // Lingers what just went, holds back what just came for its card, and
     // wakes when the soonest of either is due.
@@ -449,13 +441,9 @@ Scope {
                         readonly property var worn: Marks.relit(thing.tone, thing.kind)
                         readonly property real pixel: window.laid.pixel
                         // Up from behind the windows' edge as it comes,
-                        // where it came true by itself, since a rise
-                        // says something came; what Joel's keys turned on
-                        // stands at once, so a recording's first frame
-                        // holds its screen whole, and one that already
-                        // stood is drawn where it was.
-                        property real risen: root.stood.includes(thing.mark) || !thing.arrives
-                            ? 1 : 0
+                        // where it has just come true by itself, and
+                        // where it stands otherwise (Marks.risen).
+                        property real risen: Marks.risen(root.stood, thing)
 
                         x: place.x
                         y: place.y + (1 - risen) * (window.height - place.y)

@@ -14,6 +14,7 @@ pub(crate) fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Sta
             .map(|&(path, band, free)| FilesystemStatus {
                 waiting: false,
                 held: false,
+                unmeasured: None,
                 path: PathBuf::from(path),
                 band,
                 free: free * GIB,
@@ -383,22 +384,21 @@ fn the_worst_of_several_disks_is_told_by_its_name() {
 
 #[test]
 fn room_made_when_nearly_full_says_how_much_and_that_nothing_is_needed() {
-    let short = [("/", Band::NearlyFull, 60)];
-    let before = status(&short, None);
+    let before = status(&[("/", Band::NearlyFull, 60)], None);
     // Its first measure found the disk nearly full, which is the worst
     // any of its own did. The step that ran it leaves the disk in the
-    // status as it measured it before the pass, so what is told free
-    // is that step's figure.
+    // status as the pass's last measure found it, so what is told free
+    // is the room there is once the pass has cleared.
     let made = LastPass {
         measured: Some(Band::NearlyFull),
         ..pass(1.0, Band::NearlyFull, "reached", 140)
     };
-    let reached = status(&short, Some(made.clone()));
+    let reached = status(&[("/", Band::Healthy, 200)], Some(made.clone()));
     let notice = shown(change(&before, &reached));
     assert_eq!(notice.summary, "Made room on the disk");
     assert_eq!(
         notice.body,
-        "Cleared 140.0 GiB of builds and caches; 60.0 GiB free now. Nothing is needed from you."
+        "Cleared 140.0 GiB of builds and caches; 200.0 GiB free now. Nothing is needed from you."
     );
     assert_eq!(notice.urgency, Urgency::Normal);
     // The step after measures the disk healthy, and what was told of

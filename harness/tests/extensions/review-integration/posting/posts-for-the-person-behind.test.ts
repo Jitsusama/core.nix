@@ -76,13 +76,12 @@ describe("a session whose log holds a line of the person's", () => {
 	});
 
 	it("posts a remark there with no line typed for it", async () => {
-		const { says, posts } = over(
+		const { says } = over(
 			3102,
 			windowHolding("have a look at what morgan is doing with the pool"),
 		);
 
-		expect(await says()).not.toMatch(REFUSED);
-		expect(posts()).toBe(1);
+		expect(await says()).toContain("replied to T1");
 		expect(written()).toEqual([
 			{
 				change: "Harbour/world#3102",

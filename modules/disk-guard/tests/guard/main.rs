@@ -158,6 +158,8 @@ mod snapshots;
 mod socket;
 mod state;
 #[cfg(target_os = "linux")]
+mod status_after_pass;
+#[cfg(target_os = "linux")]
 mod steps;
 mod store_counted;
 #[cfg(target_os = "linux")]
@@ -184,6 +186,8 @@ mod trees;
 mod trees_spent;
 mod units;
 #[cfg(target_os = "linux")]
+mod unmeasured;
+#[cfg(target_os = "linux")]
 mod unread;
 mod unregistered;
 #[cfg(target_os = "linux")]
@@ -191,6 +195,8 @@ mod uses_kept;
 mod variants;
 mod vouch;
 mod waiting;
+#[cfg(target_os = "linux")]
+mod watching;
 #[cfg(target_os = "linux")]
 mod wont_run;
 mod words;

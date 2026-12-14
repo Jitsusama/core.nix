@@ -352,7 +352,8 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     })
 }
 
-/// Home's row for the whole: how many are moving and today's dollars,
+/// Home's row for the whole: how many are moving and what the agents
+/// spent today,
 /// whether anything waits on him, Map where the realm has one, and a
 /// drawer of every part's facts, which is titled by its row's own name,
 /// as a drawer that says no title is.
@@ -364,14 +365,18 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     let tally = Tally::of(realm.cells());
     let moving = tally.moving_of(&words.agents);
     let parts: Vec<Part> = PARTS.iter().map(|listed| (listed.of)(realm)).collect();
-    // Today's dollars lead AI Spend's side wherever it says an amount.
-    let spent = PARTS
-        .iter()
-        .zip(&parts)
-        .find(|(listed, _)| listed.id == "spend")
-        .and_then(|(_, part)| part.side.first())
-        .filter(|item| item["keep"] == 3)
-        .and_then(|item| item["said"].as_str());
+    // Today's dollars are the agents' own, every pi session's together
+    // as spend-watch sums them (`agentsToday`), and never the day's
+    // whole AI spend, which AI Spend's row says inside: beside how many
+    // are moving, on a row named Agents, the whole would read as theirs.
+    // None while the screen is shared, and none while spend-watch says
+    // none of it or is unread, when the whole never stands in.
+    let watch = realm.inputs.spend.as_ref();
+    let spent = watch
+        .filter(|_| !realm.inputs.sharing)
+        .and_then(|watch| watch["agentsToday"].as_str())
+        .filter(|spent| !spent.is_empty())
+        .map(|spent| words.agents.fill("today", &[("spent", spent)]));
     // The answers he hasn't read lead, as Home says them today: they
     // are his to read, and a cell that answered asks nothing.
     let unread = realm.unread_all().len();
@@ -526,7 +531,7 @@ mod tests {
         });
         assert_eq!(
             said(&two),
-            "2 answers \u{b7} 3 of 12 moving \u{b7} $612 today",
+            "2 answers \u{b7} 3 of 12 moving \u{b7} $214 today",
             "each cell's unread answer is counted"
         );
         let read = json!({"stage": "read", "by": "joel", "at": "2026-12-14T11:54:00.000Z"});
@@ -539,13 +544,13 @@ mod tests {
         });
         assert_eq!(
             said(&one),
-            "1 answer \u{b7} 3 of 12 moving \u{b7} $612 today",
+            "1 answer \u{b7} 3 of 12 moving \u{b7} $214 today",
             "one he read is counted no more"
         );
         let none = contract::inputs_but(|realm| realm["talk"] = json!({}));
         assert_eq!(
             said(&none),
-            "3 of 12 moving \u{b7} $612 today",
+            "3 of 12 moving \u{b7} $214 today",
             "and with none unread the count is left out"
         );
         // Lately leads with them newest first: SKIF01 answered a minute
@@ -683,6 +688,42 @@ mod tests {
         assert!(
             answering["head:cells"]["head"].get("side").is_none(),
             "and a headline has no side while the node answers"
+        );
+    }
+
+    #[test]
+    fn home_says_what_the_agents_spent_today_and_never_the_whole_days_ai_spend() {
+        // The seam's day: $612 of AI spend in all, $214 of it the agents'.
+        let home = |change: &dyn Fn(&mut Value)| {
+            let inputs = contract::inputs_but(|realm| change(&mut realm["spend"]));
+            contract::made_of(&inputs, PLACE, &[SUMMARY])[SUMMARY]["summary"].clone()
+        };
+        let whole = json!({"name": "AI Spend", "said": "$612 today \u{b7} as usual"});
+        let said = home(&|_| {});
+        assert_eq!(
+            (&said["said"], &said["side"][2], &said["drawer"]["facts"][3]),
+            (
+                &json!("1 answer \u{b7} 3 of 12 moving \u{b7} $214 today"),
+                &json!({"said": "$214 today", "keep": 2}),
+                &whole
+            ),
+            "Home's row says what every session together spent, and the day's whole AI spend \
+             only under AI Spend's name in its drawer"
+        );
+        for unsaid in [json!(""), Value::Null, json!(214)] {
+            let said = home(&|spend| spend["agentsToday"] = unsaid.clone());
+            assert_eq!(
+                (&said["said"], &said["drawer"]["facts"][3]),
+                (&json!("1 answer \u{b7} 3 of 12 moving"), &whole),
+                "with the agents' spend unsaid ({unsaid}) Home's row says no dollars: the \
+                 whole day's never stand in for it, and it never reads as zero"
+            );
+        }
+        let unread = contract::inputs_but(|realm| realm["spend"] = Value::Null);
+        let said = contract::made_of(&unread, PLACE, &[SUMMARY])[SUMMARY]["summary"].clone();
+        assert_eq!(
+            said["said"], "1 answer \u{b7} 3 of 12 moving",
+            "and none while spend-watch is unread"
         );
     }
 

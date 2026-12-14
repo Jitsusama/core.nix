@@ -450,13 +450,15 @@ fn a_copy_taken_away_is_synced_gone_behind_its_script() {
     // The end sent again, as after a run cut off before its sync.
     let (again, behind) = let_go(&home, FOLDER, || bare(&home, &taken));
     assert_eq!(
-        (again.0, behind.marks),
+        (again.0, again.1.as_str(), behind.marks),
         (
             Some(0),
+            BEGUN,
             format!("begun: {own}\nlet go {ANSWERED}\nfolder: {own}\ndone\n")
         ),
-        "an end that finds no copy to drop syncs the folder all the same, so a drop \
-         whose own sync was cut off is still kept"
+        "an end that finds no copy to drop says no more than that it began, and \
+         syncs the folder all the same, so a drop whose own sync was cut off is \
+         still kept"
     );
     let _ = fs::remove_dir_all(&home);
 }

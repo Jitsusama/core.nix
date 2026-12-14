@@ -7,5 +7,8 @@ What `../made.rs` keeps apart from itself for its length:
   it is written again under a lock of its own.
 - `make.rs`: asking a provider's program to make a machine, and
   the one line it says of what it made.
+- `released.rs`: a make's release as the book keeps it: the line
+  it writes, the name it takes off the lists of agents' machines,
+  and the reading of what was last released at a place.
 
 `tests` holds the cases of `../made.rs` kept in files of their own.

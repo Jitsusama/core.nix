@@ -1,19 +1,15 @@
-//! The talks Joel has had with a session, as rows inside its step in
-//! Agents' top level, newest first, after its acts and the sessions under
-//! it: his words, and beside them how it went in one word that changes in
-//! place (delivered, reading, replying, replied, not delivered), the reply
-//! in the talk's own drawer, and a step into You Said, How It Went and
-//! What Came of It, each copied by Return. They were the shell's
-//! (Orchestrators.qml's talksOf) while it laid Agents' tree, and the
-//! served top level lost them (Y2YBTS, 2026-11-13), so they're folded
-//! here from the node's `talk` records as the shell folded them.
+//! The talks Joel has had with a session, folded from the node's `talk`
+//! records as the harness writes their lines: his words, the last stage
+//! each reached (delivered, reading, replying, replied, not delivered),
+//! the reply, and what came of it. A cell's row and drawer say one still
+//! on its way (`cell_row.rs`), and what a cell answered him is read from
+//! the same lines (`answered.rs`).
 
 use std::collections::HashMap;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::receipts;
-use crate::row::Words;
 
 /// One talk folded from its lines, as the harness's talk.ts writes them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -91,63 +87,6 @@ pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<Strin
     by
 }
 
-/// How a talk went, in one word, with what it's read after while it reads.
-fn went(talk: &Talk, words: &Words) -> String {
-    let said = words.talk_stages.word(&talk.stage);
-    let said = if said.is_empty() { &talk.stage } else { said };
-    if talk.stage == "reading" && !talk.after.is_empty() {
-        format!("{said}, {}", talk.after)
-    } else {
-        said.to_owned()
-    }
-}
-
-/// The mark a stage wears, hollow to full, as the queue's do.
-fn mark(stage: &str) -> &'static str {
-    match stage {
-        "reading" | "replying" => "active",
-        "replied" => "complete",
-        "failed" => "failed",
-        _ => "pending",
-    }
-}
-
-/// The rows of a session's talks inside the row keyed `parent`, `depth`
-/// steps in, each a thing stepping into its parts, then those parts.
-pub fn rows(talks: &[Talk], parent: &str, place: &str, depth: usize, words: &Words) -> Vec<Value> {
-    let mut rows = Vec::new();
-    for talk in talks {
-        let key = format!("{parent}:talk:{}", talk.id);
-        let how = went(talk, words);
-        let reads = if talk.reply.is_empty() {
-            &talk.why
-        } else {
-            &talk.reply
-        };
-        rows.push(json!({
-            "key": key, "thing": format!("talk:{}", talk.id), "place": place,
-            "parent": parent, "kind": "talk", "depth": depth, "name": talk.words,
-            "glyph": mark(&talk.stage), "hue": "voice", "side": [{"said": how}],
-            "reads": reads, "drawer": {"title": talk.words, "body": reads},
-            "acts": [{"key": "verb:more", "step": "rows"}],
-        }));
-        let part = |id: &str, side: &str, copy: &str| {
-            json!({
-                "key": format!("{key}:{id}"), "thing": format!("talk:{}:{id}", talk.id),
-                "place": place, "parent": key, "kind": "fact", "depth": depth + 1,
-                "name": words.talk_parts.word(id), "hue": "voice", "side": [{"said": side}],
-                "acts": [{"key": "verb:copy", "copy": copy}],
-            })
-        };
-        rows.push(part("yours", &talk.words, &talk.words));
-        rows.push(part("went", &how, reads));
-        if !talk.came.is_empty() {
-            rows.push(part("came", &talk.came, &talk.came));
-        }
-    }
-    rows
-}
-
 /// The heading Super+S's line puts what goes with Joel's words under, after
 /// a blank line (TalkLine.js's ATTACHED): a word of the protocol between the
 /// line and the void, so it's matched as written.
@@ -169,16 +108,12 @@ fn text(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-    use crate::said::LAUNCHERS;
 
     fn record(address: &str, id: &str, lines: &Value) -> Value {
         json!({"address": address, "id": id, "lines": lines})
-    }
-
-    fn served(talks: &[Talk]) -> Vec<Value> {
-        let words = Words::from_vocabulary(LAUNCHERS).expect("the launcher's words read");
-        rows(talks, "row:agents-top:LIGHT", "agents-top", 1, &words)
     }
 
     #[test]
@@ -256,91 +191,5 @@ mod tests {
             "by address in capitals, newest first"
         );
         assert_eq!(ids("REEF"), ["r"], "each session its own");
-    }
-
-    #[test]
-    fn a_talk_says_how_it_went_its_reply_in_its_drawer_and_steps_into_its_parts() {
-        let talk = folded(&record(
-            "light",
-            "t1",
-            &json!([
-                {"at": "2026-10-26T04:00:00Z", "stage": "delivered", "text": "keep watch tonight"},
-                {"stage": "replied", "text": "Watching. All quiet."}
-            ]),
-        ));
-        let rows = served(&[talk]);
-        let thing = &rows[0];
-        assert_eq!(
-            (
-                &thing["parent"],
-                &thing["name"],
-                &thing["side"],
-                &thing["glyph"]
-            ),
-            (
-                &json!("row:agents-top:LIGHT"),
-                &json!("keep watch tonight"),
-                &json!([{"said": "replied"}]),
-                &json!("complete")
-            ),
-            "inside its session, his words and how it went: {thing}"
-        );
-        assert_eq!(
-            thing["drawer"],
-            json!({"title": "keep watch tonight", "body": "Watching. All quiet."}),
-            "its reply in its own drawer"
-        );
-        assert_eq!(thing["acts"][0]["step"], "rows", "it steps into its parts");
-        let parts: Vec<(&str, &str, &Value)> = rows[1..]
-            .iter()
-            .map(|part| {
-                (
-                    part["name"].as_str().unwrap_or(""),
-                    part["parent"].as_str().unwrap_or(""),
-                    &part["acts"][0]["copy"],
-                )
-            })
-            .collect();
-        let key = "row:agents-top:LIGHT:talk:t1";
-        assert_eq!(
-            parts,
-            [
-                ("You Said", key, &json!("keep watch tonight")),
-                ("How It Went", key, &json!("Watching. All quiet."))
-            ],
-            "his words and how it went, each copied, nothing came of it yet"
-        );
-    }
-
-    #[test]
-    fn a_talk_not_delivered_says_why_and_one_reading_says_after_what() {
-        let failed = Talk {
-            id: "f".into(),
-            words: "go".into(),
-            stage: "failed".into(),
-            why: "its inbox is gone".into(),
-            ..Talk::default()
-        };
-        let reading = Talk {
-            id: "r".into(),
-            words: "wait".into(),
-            stage: "reading".into(),
-            after: "this turn".into(),
-            ..Talk::default()
-        };
-        let rows = served(&[failed, reading]);
-        assert_eq!(
-            (&rows[0]["side"], &rows[0]["drawer"]["body"]),
-            (
-                &json!([{"said": "not delivered"}]),
-                &json!("its inbox is gone")
-            ),
-            "not delivered, and why"
-        );
-        assert_eq!(
-            rows[3]["side"],
-            json!([{"said": "reading, this turn"}]),
-            "read after what it's on"
-        );
     }
 }

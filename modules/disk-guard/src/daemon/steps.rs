@@ -274,12 +274,11 @@ impl Guard {
         let spaced = self.surveys_spaced(tick.wall);
         let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
-            let Ok(space) = (self.measure)(&watched.path) else {
-                watched.space = None;
+            let Some(space) = watched.measured(tick, (self.measure)(&watched.path)) else {
                 continue;
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
-            watched.band = thresholds.band(&space, watched.band);
+            watched.band = thresholds.band(&space, watched.spend_left());
             self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
             (watched.space, watched.measured_since) = (Some(space), true);

@@ -20,13 +20,18 @@ fn concluded() -> Value {
            "next": "the quay's steps"})
 }
 
-/// What the record skiff makes of `session` says of its presence.
+/// What the record skiff makes of `session` says of its presence,
+/// or in words what is missing where it says none.
 fn presence_of(skiff: &Shared<Memory>, session: &str) -> Value {
     use crate::daemon::Holds as _;
-    let records = skiff.records("session").unwrap_or_default();
-    (records.get(&format!("session:{session}"))).map_or(json!("no record of it"), |record| {
-        record.value()["presence"].clone()
-    })
+    let Some(records) = skiff.records("session") else {
+        return json!("skiff makes no records of sessions");
+    };
+    let Some(record) = records.get(&format!("session:{session}")) else {
+        return json!("no record of it");
+    };
+    let presence = record.value().get("presence").cloned();
+    presence.unwrap_or_else(|| json!("its record bears no presence"))
 }
 
 // Whoever draws a session that ended reads how from its record, in
@@ -43,13 +48,13 @@ async fn a_session_of_this_machine_that_said_how_it_ended_is_recorded_saying_so(
 
     let presence = presence_of(&skiff, "0b31");
     assert_eq!(
-        presence["ending"],
-        concluded(),
+        presence.get("ending"),
+        Some(&concluded()),
         "its record says how it ended whole, as the session said it: {presence}"
     );
     assert_eq!(
-        presence["ended"],
-        json!(ENDED),
+        presence.get("ended"),
+        Some(&json!(ENDED)),
         "beside when it said it ended: {presence}"
     );
 }
@@ -72,9 +77,14 @@ async fn another_machines_session_that_said_how_it_ended_is_recorded_saying_so()
 
     let presence = presence_of(&skiff, "0b32");
     assert_eq!(
-        presence["ending"],
-        concluded(),
+        presence.get("ending"),
+        Some(&concluded()),
         "its record says how it ended whole, as tern carried it: {presence}"
+    );
+    assert_eq!(
+        presence.get("ended"),
+        Some(&json!(ENDED)),
+        "beside when tern said it ended: {presence}"
     );
 }
 
@@ -124,7 +134,8 @@ async fn an_ending_in_words_no_node_knows_is_recorded_as_it_was_said() {
 
     let presence = presence_of(&skiff, "0b34");
     assert_eq!(
-        presence["ending"], unknown,
+        presence.get("ending"),
+        Some(&unknown),
         "its record says the ending as it was said, each word and key of it: {presence}"
     );
 }

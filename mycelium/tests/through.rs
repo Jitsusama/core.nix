@@ -403,7 +403,7 @@ fn a_machine_asked_from_a_terminal_holds_it_raw_for_the_join_and_as_found_where_
 // on Linux alone, as the key's is above.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_leaves_it_as_found() {
+fn a_machine_asked_plainly_holds_its_terminal_raw_while_the_join_runs_and_leaves_it_as_found() {
     use rustix::termios::{InputModes, LocalModes, tcgetattr};
     use std::os::fd::AsFd as _;
     let dir = tempfile::tempdir().expect("a temporary folder");

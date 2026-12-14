@@ -12,6 +12,6 @@ each a module of it:
   line says which kind it closes.
 - `shut.rs`: a feed its record's count has shut. A feed holds one
   piece, a send beside it finding it full; the first piece refused
-  the count shuts it, so the send after fails; and of the sends
-  that waited behind that piece one at most is let in, which is
-  handed to nobody and is none of the count.
+  the count shuts it, so the send after fails; and the sends that
+  waited behind that piece each fail, none of them let in, so
+  nothing more is handed on and nothing is counted.

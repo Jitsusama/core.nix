@@ -48,7 +48,7 @@ const OUTPUT_BACKLOG: usize = 1024;
 
 /// How long the program's last output may take to reach whoever is joined
 /// once it has ended: a child it left running can keep its terminal open.
-const LAST_WORDS: Duration = Duration::from_millis(500);
+pub const LAST_WORDS: Duration = Duration::from_millis(500);
 
 /// The longest a resumed program may take to first draw before its
 /// resume is kept as having failed there: a pi coming back can take a
@@ -1028,8 +1028,8 @@ pub async fn hold(
         counted: record.counted(),
     };
     // Kept before the record goes, so nobody asking after the hold finds
-    // neither, and again once its last output is read, with its last
-    // words among it.
+    // neither, saying its last output unread, and again once that is
+    // read, with its last words among it.
     keeps(holding, &ended);
     // The terminal's other end goes with the program, so its last output
     // ends as it did, then whoever is joined is let go.
@@ -1046,10 +1046,9 @@ pub async fn hold(
     ended.tail = shown.last_words();
     ended.typed = shown.typed_in();
     // Only over what it kept first, as a hold started again as its id
-    // since keeps its own.
-    if ended != first
-        && let Err(error) = outcome::rewrite(holding.dir, &first, &ended)
-    {
+    // since keeps its own; and whether or not the tail moved, since
+    // the file then says it is whole.
+    if let Err(error) = outcome::rewrite(holding.dir, &first, &ended) {
         logs(&format!(
             "mycelium: {} ended, but its last words weren't kept: {error}",
             holding.id.as_bytes().escape_ascii(),
@@ -1078,7 +1077,7 @@ fn asked_of(last: Option<(ExitStatus, bool)>, marked: bool) -> bool {
 
 /// Keeps how the hold `holding` ended, saying on its log where it can't.
 fn keeps(holding: &Holding<'_>, ended: &Outcome) {
-    if let Err(error) = outcome::write(holding.dir, ended) {
+    if let Err(error) = outcome::write_unread(holding.dir, ended) {
         logs(&format!(
             "mycelium: {} ended, but how wasn't kept: {error}",
             holding.id.as_bytes().escape_ascii(),
@@ -2500,6 +2499,7 @@ fn size_of(size: Size) -> pty_process::Size {
 
 #[cfg(test)]
 mod tests {
+    mod kept_twice;
     mod named_again;
     mod resumes;
     mod viewers;

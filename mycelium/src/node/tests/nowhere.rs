@@ -475,7 +475,7 @@ async fn a_workers_line_for_a_session_long_out_of_reach_is_told() {
 /// Where the node of tern listens, a room no person works at that
 /// declares a worker, and the dial that reaches it as one, its link
 /// on `store`.
-fn room_of_tern(dir: &Path, store: &Memory) -> (PathBuf, PipedToWorker) {
+fn worker_machine_of_tern(dir: &Path, store: &Memory) -> (PathBuf, PipedToWorker) {
     let socket = socket_in(dir, "tern");
     let declared = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
     fs::write(socket.with_file_name("declared.json"), declared.to_string())
@@ -508,7 +508,7 @@ fn room_of_tern(dir: &Path, store: &Memory) -> (PathBuf, PipedToWorker) {
 async fn a_workers_line_whose_path_it_names_is_never_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let far_store = Memory::default();
-    let (far_socket, dial) = room_of_tern(dir.path(), &far_store);
+    let (far_socket, dial) = worker_machine_of_tern(dir.path(), &far_store);
     let _far = alone(&far_store, "tern", &far_socket);
     let store = Memory::default();
     let _node = node(

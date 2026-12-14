@@ -252,21 +252,78 @@ QtObject {
         expect("words given to one that takes none are said not kept too",
             Reached.offeredSaid("Home \u203a Speed Test", false, true),
             "Home \u203a Speed Test, ready for Return; the words given were not kept");
-        // Over a launcher he is in, an act is not offered, and the walk is
-        // told the call that works, as every refusal of a walk ends.
-        const inUse = Reached.offeredInUse("Home \u203a Speed Test");
-        expect("an act not offered over a launcher in use names its act and why",
-            inUse.startsWith("Home \u203a Speed Test: the launcher is in use"), true);
+        // Where his own Ask doesn't wait on it, an act is not offered, shut
+        // or open, and the walk is told the call that works, as every
+        // refusal of a walk ends. Neither half says his Return alone does
+        // it or that he is the one asked: a terminal's do asks whoever
+        // types there, and does it once sure (HBZALA, 2026-12-14).
+        const unasked = Reached.offeredUnasked("Home \u203a Speed Test");
+        expect("an act his Ask didn't ask for names its act and why it wasn't offered",
+            unasked.split(" \u00b7 ")[0],
+            "Home \u203a Speed Test: a run never does it, and offers it only where "
+                + "he waits on Ask for it, so it wasn't offered");
         expect("and ends, after a middle dot, by the call that works",
-            inUse.split(" \u00b7 ").slice(1),
-            ["the same run offers it once the launcher is shut"]);
+            unasked.split(" \u00b7 ").slice(1),
+            ["from a terminal, `launcher do` asks before it"]);
+        // Where his Ask does wait and he has gone on from the question,
+        // the walk is told that instead: told he doesn't wait on Ask,
+        // Ask's own tool passed on a cause untrue of the one caller that
+        // meets this ground (a council, 2026-12-14).
+        expect("an act asked for and gone on from says he has gone on",
+            Reached.offeredUnasked("Home \u203a Speed Test", true),
+            "Home \u203a Speed Test: a run offers it only on the question he put to Ask, and he"
+            + " has gone on from it, so it wasn't offered"
+            + " \u00b7 from a terminal, `launcher do` asks before it");
         // While his own Ask answers, an offer comes over the launcher he
         // asked in and waits in, Ask's tool making the walk for him; at
-        // any other stage of Ask's it waits for a shut launcher.
-        expect("an offer comes over a launcher in use only while Ask answers",
+        // any other stage of Ask's nothing is offered.
+        expect("an offer comes only while Ask answers",
             ["", "asking", "answering", "answered", "stopped", "failed"]
                 .map(stage => Reached.awaited(stage)),
             [false, true, true, false, false, false]);
+        // And only where he still stands on what he asked: at home, the
+        // line holding the question as he put it, Ask's reply to it the
+        // row under his Return. Gone from it, by a letter more, a step
+        // into anything or a move to another row his words found, an
+        // offer took his place while the question he had left still
+        // answered (two councils, 2026-12-14). His talk line up over the
+        // launcher has his keys, so he stands on nothing under it.
+        expect("an offer comes only where he stands on the question he put",
+            [["why so?", "why so?", 0, true, false], ["why so?", " why so? ", 0, true, false],
+                ["why so?", "why so? x", 0, true, false], ["why so?", "", 0, true, false],
+                ["why so?", "why so?", 1, true, false], ["", "", 0, true, false],
+                ["why so?", "why so?", 0, false, false], ["why so?", "why so?", 0, true, true],
+                ["why so?", "why so?", 0, true, undefined]]
+                .map(one => ({ posed: one[0], typed: one[1], deep: one[2], onReply: one[3],
+                    talking: one[4] }))
+                .map(stood => Reached.stoodOnAsked(stood)),
+            [true, true, false, false, false, false, false, false, false]);
+        // Ask's reply is the row under his Return where the answer that
+        // stands is Ask's own and the row selected is its first, which
+        // is Ask's while it asks, or one Ask answered. Each term was
+        // written into the launcher with no case of its own, where a
+        // fault of it stayed green (a hand fault, 2026-12-14).
+        const asks = { name: "ask" };
+        const first = { name: "first" };
+        const reply = { asker: asks };
+        expect("Ask's reply is under his Return only as its first row or one Ask answered",
+            [[reply, first, first], [reply, { answered: true }, first],
+                [reply, { name: "beside" }, first], [reply, { answered: false }, first],
+                [{ asker: { name: "meaning" } }, first, first], [null, first, first],
+                [reply, null, first], [reply, null, null]]
+                .map(one => Reached.onAsksReply(one[0], asks, one[1], one[2])),
+            [true, true, false, false, false, false, false, false]);
+        // Said offered only where the walk got and the act's row is the
+        // one under his Return: a place reached whose rows lack it leaves
+        // another selected, or none, which the answer would have him
+        // press Return on. No row there is said "".
+        expect("an offer stands where the walk got with its row under his Return",
+            [[["home", "net"], ["home", "net"], "speed", "speed"],
+                [["home", "net"], ["home", "net"], "other", "speed"],
+                [["home", "net"], ["home", "net"], "", "speed"],
+                [["home"], ["home", "net"], "speed", "speed"]]
+                .map(one => Reached.offeredAt(one[0], one[1], one[2], one[3])),
+            [true, false, false, false]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,

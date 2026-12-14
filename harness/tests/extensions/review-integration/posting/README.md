@@ -13,3 +13,6 @@ of the acts `typed.ts` beside it hears a typed line for.
   change.
 - `says-each-post.test.ts`: every post said as a landing, one a
   change a session, counted on at each.
+- `no-loose-comment.test.ts`: a top-level comment on a change the
+  person did not write is refused with the review named as the way,
+  while an answer in a thread and a comment on their own change go.

@@ -25,8 +25,8 @@
 
 use super::Gift;
 use super::look::BROKE;
+use crate::pause::one_line;
 use crate::pause::words::{near, whole};
-use crate::pause::{one_line, typed};
 
 /// A machine left out of one of Joel's stops on everything, its node
 /// having answered that the act isn't for it: asked for no copy of
@@ -146,7 +146,10 @@ pub(super) fn named_in(
 
 /// After `stands`, the drop a person ends by hand the copy `machine`
 /// holds of the stop kept here under `name`, asked in the realm
-/// `asked`: each word as a shell takes it and where it is typed, or,
+/// `asked`: each word as the line says a name where it opens
+/// ([`near`]), which of a whole name is as a shell takes it, one
+/// that reads as no name in quotes here as there, so the words to
+/// type show each name as the eye met it, and where it is typed; or,
 /// where a name isn't [`whole`], the drop without them
 /// ([`LeftOut::line`] says why). It is the one place the drop is
 /// worded: the line of a resume or an end a machine's node refused
@@ -155,14 +158,14 @@ pub(super) fn named_in(
 /// beside a drop named without its words says each again as
 /// [`marked`] gives it, where the words to type are read.
 pub(super) fn dropped(stands: &str, asked: Option<&str>, machine: &str, name: &str) -> String {
-    let realm = asked.map_or_else(String::new, |realm| format!(" --realm {}", typed(realm)));
+    let realm = asked.map_or_else(String::new, |realm| format!(" --realm {}", near(realm)));
     let told = asked.is_none_or(whole);
     if told && whole(machine) && whole(name) {
         return format!(
             "{stands} mycelium{realm} stops drop -- {} {}, typed on the \
              machine that made it, whose word alone its node takes",
-            typed(machine),
-            typed(name)
+            near(machine),
+            near(name)
         );
     }
     let within = match asked {

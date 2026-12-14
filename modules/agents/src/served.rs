@@ -3,9 +3,8 @@
 //! rows first served it): one kind, `row`, each record keyed
 //! `row:agents:<id>` with the row's fields under `row`, placed by a
 //! spaced `order` the shell never sorts. A fold holds its members' keys,
-//! each member saying the fold it's in, and how the sessions stand
-//! together is a record of its own kind, `summary`, read by its key, as
-//! each session's drawer is, `drawer`, watched by key while it's shown.
+//! each member saying the fold it's in, and each session's drawer is a
+//! record of its own kind, `drawer`, watched by key while it's shown.
 //! Each making is held against the last, so a change sends only the
 //! records that read differently and the keys gone, and a session whose
 //! step alone moved sends nothing.
@@ -23,10 +22,6 @@ pub use crate::spacing::SPACING;
 
 /// The launcher's place the rows are in.
 pub const PLACE: &str = "agents";
-/// The key of the record saying how the sessions stand together, its
-/// kind's own, since it's no row and is read where Agents' row is, home
-/// included.
-pub const SUMMARY: &str = "summary:agents";
 
 /// What moved from `was` to `now`: the records that read differently,
 /// whole, and the keys gone.
@@ -74,11 +69,10 @@ impl Moved {
 }
 
 /// One making: every row's record in the order they're shown, not yet
-/// given its `order`, and the summary's.
+/// given its `order`.
 #[derive(Debug, Default)]
 pub struct Made {
     rows: Vec<Value>,
-    summary: Value,
     /// Each session's drawer, a whole record, sent only to a watch that
     /// names its key (drawer.rs).
     drawers: Vec<Value>,
@@ -90,8 +84,6 @@ pub struct Made {
     /// records (landed.rs), shared with the making they were made in, so
     /// one that made none afresh serves the same (inputs.rs's landed).
     landed: Rc<Vec<Value>>,
-    /// Each closed orchestrator, a whole record (closed.rs).
-    closed: Vec<Value>,
     /// Which window each session here is in, a whole record (windows.rs).
     windows: Vec<Value>,
     /// Which live session each cell is now, a whole record (cells.rs).
@@ -130,12 +122,6 @@ impl Made {
         Self { landed, ..self }
     }
 
-    /// The same, with every closed orchestrator beside its rows.
-    #[must_use]
-    pub fn with_closed(self, closed: Vec<Value>) -> Self {
-        Self { closed, ..self }
-    }
-
     /// The same, with which window each session here is in.
     #[must_use]
     pub fn with_windows(self, windows: Vec<Value>) -> Self {
@@ -164,14 +150,6 @@ impl Made {
     #[must_use]
     pub fn with_starts(self, starts: Vec<Value>) -> Self {
         Self { starts, ..self }
-    }
-
-    /// The same, with the top level's rows after Agents' own (top.rs),
-    /// each given its `order` as theirs are.
-    #[must_use]
-    pub fn with_top(mut self, top: Vec<Value>) -> Self {
-        self.rows.extend(top);
-        self
     }
 }
 
@@ -247,19 +225,16 @@ fn laid(shown: &[Shown], fold: Option<&str>, rows: &mut Vec<Value>) {
     }
 }
 
-/// A making of every row shown, and how the sessions stand together.
-pub fn made(shown: &[Shown], summary: &str) -> Made {
+/// A making of every row shown.
+pub fn made(shown: &[Shown]) -> Made {
     let mut rows = Vec::new();
     laid(shown, None, &mut rows);
-    let summary = json!({"place": PLACE, "said": summary});
     Made {
         rows,
-        summary,
         drawers: Vec::new(),
         reopens: Vec::new(),
         recent: Vec::new(),
         landed: Rc::default(),
-        closed: Vec::new(),
         windows: Vec::new(),
         cells: Vec::new(),
         wants: Vec::new(),
@@ -329,16 +304,11 @@ impl Served {
             ]);
             records.insert(key, Value::Object(record));
         }
-        records.insert(
-            SUMMARY.to_owned(),
-            json!({"key": SUMMARY, "kind": "summary", "summary": made.summary}),
-        );
         let wholes = made
             .drawers
             .into_iter()
             .chain(made.reopens)
             .chain(made.recent)
-            .chain(made.closed)
             .chain(made.windows)
             .chain(made.cells)
             .chain(made.wants)
@@ -404,7 +374,6 @@ mod tests {
             gone: false,
             waits_on_joel: false,
             unwanted: None,
-            wants: None,
             state: "working",
             doing: "working".to_owned(),
             returns: "switch",
@@ -447,7 +416,7 @@ mod tests {
     #[test]
     fn a_row_is_served_in_the_launchers_form() {
         let mut served = Served::default();
-        served.take(made(&[row("P", "working")], "1 working"));
+        served.take(made(&[row("P", "working")]));
         let record = served.get("row:agents:P").expect("its row");
         assert_eq!(record["kind"], "row");
         let row = &record["row"];
@@ -476,7 +445,7 @@ mod tests {
             (one.mark, one.mark_hue) = ("shapeSquare", "warning");
         }
         let mut other = Served::default();
-        other.take(made(&[waiting], "1 needs you"));
+        other.take(made(&[waiting]));
         let worn = &other.get("row:agents:W").expect("its row")["row"];
         assert_eq!(
             [
@@ -502,17 +471,11 @@ mod tests {
             (one.state, one.unwanted) = ("needs", Some(crate::standing::Stands::Working));
         }
         let mut later = Served::default();
-        later.take(made(&[put_off], "1 working"));
+        later.take(made(&[put_off]));
         assert_eq!(
             later.get("row:agents:X").expect("its row")["row"]["held"]["rank"].as_u64(),
             Some(1),
             "put off, it ranks with those working, not those needing him"
-        );
-        assert_eq!(
-            served
-                .get(SUMMARY)
-                .map(|one| one["summary"]["said"].clone()),
-            Some(json!("1 working"))
         );
     }
 
@@ -521,25 +484,25 @@ mod tests {
         let landing = |at: &str| json!({"key": format!("landed:{at}"), "kind": "landed"});
         let once = Rc::new(vec![landing("o#1"), landing("o#2")]);
         let mut served = Served::default();
-        let first = served.take(made(&[], "").with_landed(Rc::clone(&once)));
-        assert_eq!(first.changed.len(), 3, "both landings and the summary");
-        let again = served.take(made(&[row("P", "working")], "").with_landed(Rc::clone(&once)));
+        let first = served.take(made(&[]).with_landed(Rc::clone(&once)));
+        assert_eq!(first.changed.len(), 2, "both landings");
+        let again = served.take(made(&[row("P", "working")]).with_landed(Rc::clone(&once)));
         assert_eq!(
             (again.changed.len(), again.gone.len()),
             (1, 0),
             "only the new row moved; the landings stay served"
         );
         assert!(served.get("landed:o#2").is_some(), "a landing kept over");
-        let anew = served
-            .take(made(&[row("P", "working")], "").with_landed(Rc::new(vec![landing("o#1")])));
+        let anew =
+            served.take(made(&[row("P", "working")]).with_landed(Rc::new(vec![landing("o#1")])));
         assert_eq!(
             (anew.changed.len(), anew.gone),
             (0, vec!["landed:o#2".to_owned()]),
             "made anew, the one no longer landed goes and the same one moves nothing"
         );
         let reworded = json!({"key": "landed:o#1", "kind": "landed", "what": "Reworded"});
-        let changed = served
-            .take(made(&[row("P", "working")], "").with_landed(Rc::new(vec![reworded.clone()])));
+        let changed =
+            served.take(made(&[row("P", "working")]).with_landed(Rc::new(vec![reworded.clone()])));
         assert_eq!(
             (changed.changed, changed.gone.len()),
             (vec![reworded], 0),
@@ -557,7 +520,7 @@ mod tests {
         let mut served = Served::default();
         let made = Made {
             windows: vec![window],
-            ..made(&[row("P", "working")], "").with_landed(Rc::new(vec![landing]))
+            ..made(&[row("P", "working")]).with_landed(Rc::new(vec![landing]))
         };
         served.take(made);
         let kinds = |records: Vec<&Value>| -> Vec<String> {
@@ -574,16 +537,11 @@ mod tests {
                 kinds(served.all().collect())
             ),
             (
-                vec![
-                    "agent-window".to_owned(),
-                    "row".to_owned(),
-                    "summary".to_owned()
-                ],
+                vec!["agent-window".to_owned(), "row".to_owned()],
                 vec![
                     "agent-window".to_owned(),
                     "landed".to_owned(),
-                    "row".to_owned(),
-                    "summary".to_owned()
+                    "row".to_owned()
                 ]
             ),
             "but Landed's, then all"
@@ -593,10 +551,10 @@ mod tests {
     #[test]
     fn a_fold_holds_its_members_keys_and_each_says_its_fold() {
         let mut served = Served::default();
-        served.take(made(
-            &[row("O", "working"), fold(vec![row("A", ""), row("B", "")])],
-            "",
-        ));
+        served.take(made(&[
+            row("O", "working"),
+            fold(vec![row("A", ""), row("B", "")]),
+        ]));
         let folded = &served.get("row:agents:fold:O").expect("the fold")["row"];
         assert_eq!(
             folded["held"]["members"],
@@ -617,19 +575,15 @@ mod tests {
     #[test]
     fn only_what_reads_differently_is_sent_again() {
         let mut served = Served::default();
-        let first = served.take(made(&[row("O", "working"), row("P", "")], ""));
-        assert_eq!(
-            first.changed.len(),
-            3,
-            "both rows and the summary, the first time"
-        );
+        let first = served.take(made(&[row("O", "working"), row("P", "")]));
+        assert_eq!(first.changed.len(), 2, "both rows, the first time");
         assert!(
             served
-                .take(made(&[row("O", "working"), row("P", "")], ""))
+                .take(made(&[row("O", "working"), row("P", "")]))
                 .is_empty(),
             "a making that reads the same sends nothing"
         );
-        let moved = served.take(made(&[row("O", "listening")], ""));
+        let moved = served.take(made(&[row("O", "listening")]));
         let keys: Vec<_> = moved.changed.iter().map(|one| one["key"].clone()).collect();
         assert_eq!(keys, [json!("row:agents:O")]);
         assert_eq!(moved.gone, ["row:agents:P"]);
@@ -638,8 +592,8 @@ mod tests {
     #[test]
     fn one_row_moving_sends_that_row_alone() {
         let mut served = Served::default();
-        served.take(made(&[row("A", ""), row("B", ""), row("C", "")], ""));
-        let moved = served.take(made(&[row("C", ""), row("A", ""), row("B", "")], ""));
+        served.take(made(&[row("A", ""), row("B", ""), row("C", "")]));
+        let moved = served.take(made(&[row("C", ""), row("A", ""), row("B", "")]));
         let keys: Vec<_> = moved.changed.iter().map(|one| one["key"].clone()).collect();
         assert_eq!(
             keys,
@@ -647,10 +601,12 @@ mod tests {
             "C moved to the front, A and B kept theirs"
         );
         assert_eq!(orders(&served, &["C", "A", "B"]), [0, 1024, 2048]);
-        served.take(made(
-            &[row("C", ""), row("D", ""), row("A", ""), row("B", "")],
-            "",
-        ));
+        served.take(made(&[
+            row("C", ""),
+            row("D", ""),
+            row("A", ""),
+            row("B", ""),
+        ]));
         assert_eq!(
             orders(&served, &["C", "D", "A", "B"]),
             [0, 512, 1024, 2048],
