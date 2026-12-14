@@ -35,6 +35,11 @@ Singleton {
     // (launcher/Now.qml's needsNow): all but the looks and the things to
     // try that only wait. The tray lights for these and says their number.
     property int needs: 0
+    // How many of those are somebody waiting on his answer, as Now last
+    // banded them (launcher/Now.qml's asksNow): what a session asks him,
+    // and what blocks one. The puppy on the ledge stands for these
+    // (pieces/ForYou.qml).
+    property int asks: 0
     // The looks' stream, which Now takes them from and asks to settle one.
     readonly property var lookStream: toDo
 

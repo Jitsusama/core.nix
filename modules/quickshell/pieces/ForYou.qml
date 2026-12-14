@@ -1,4 +1,7 @@
-// For You's in-tray in the margin, the one mark for what needs Joel now:
+// For You at the top of the screen, the letters beside the margin's cat
+// for what needs Joel now, one for each thing (Joel, 2026-12-14, of the
+// letters and the puppy: "i actually like that quite a bit more than what
+// i have now"; until then it was one tray among the margin's marks):
 // true while For You holds anything that does, a session's want, a
 // to-do, what a source gives him to do, a critical notice unread, a
 // session's own notice standing under it in What Needs Me, the sessions
@@ -14,7 +17,8 @@
 // among what For You holds. It says how many need him now, the number
 // For You's row says are to do (ForYouHolds.qml's needs). Pressing it
 // opens For You itself (`opens`). Now has no row of its own for it: it's
-// For You's (launcher/Now.qml's above).
+// For You's (launcher/Now.qml's above). The puppy leans on a letter while
+// any of them is somebody waiting on his answer (ForYouHolds.qml's asks).
 import qs
 import QtQuick
 
@@ -37,6 +41,8 @@ Piece {
     onNeedsChanged: hold()
     Component.onCompleted: hold()
     hue: "voice"
+    letters: needs
+    waited: ForYouHolds.asks > 0
     opens: "forYou"
     // How many, as For You's row says are to do.
     value: String(needs)

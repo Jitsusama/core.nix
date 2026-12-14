@@ -4275,6 +4275,17 @@ Provider {
         property: "needs"
         value: provider.needsNow
     }
+    // How many of what needs him now are somebody waiting on his answer:
+    // what a session asks him, and anything that blocks one. The puppy on
+    // the ledge stands while there's any (pieces/ForYou.qml's waited), so
+    // a letter with no puppy is something to read with nobody held up.
+    readonly property int asksNow: forYouBands.all
+        .filter(item => item.kind === "agent" || Number(item.thing?.blocks ?? 0) > 0).length
+    Binding {
+        target: ForYouHolds
+        property: "asks"
+        value: provider.asksNow
+    }
     // The notices standing under the cell that raised them, as For You
     // holds them while it's open (latelyNotices), so one read there stays
     // put; those of a cell wanting Joel, or whose want he put off, are its
@@ -5107,8 +5118,7 @@ Provider {
 
     function madeWaiting(glyph, hue, bands, side) {
         return member({
-            // Not `on:waiting`, which its rows within are keyed under
-            // (Marks.js's ROW_MARKS, which point both at For You's tray).
+            // Not `on:waiting`, which its rows within are keyed under.
             key: "on:waitingOnYou",
             verb: "more",
             stays: true,

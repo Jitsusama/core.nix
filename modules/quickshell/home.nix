@@ -84,20 +84,42 @@ let
   # outline dark enough to hold its shape over a bright window, a shade
   # that still reads as the voice.
   mix = import ../theme/mix.nix { inherit lib; };
-  tone =
+  tones =
     let
       dark = appearance == "dark";
       darkest = if dark then colours.deepest else colours.strong;
       lightest = if dark then colours.strong else colours.background;
+      shades = base: {
+        "#" = base;
+        "=" = mix 0.68 base darkest;
+        "+" = mix 0.45 lightest base;
+        "'" = mix 0.85 lightest base;
+      };
+      outline = mix 0.38 colours.voice darkest;
     in
     {
-      "#" = colours.voice;
-      "=" = mix 0.68 colours.voice darkest;
-      "@" = mix 0.38 colours.voice darkest;
-      "+" = mix 0.45 lightest colours.voice;
-      "'" = mix 0.85 lightest colours.voice;
-      "o" = darkest;
+      alive = shades colours.voice // {
+        "@" = outline;
+        "o" = darkest;
+      };
+      # The made things beside them (modules/theme/things.nix), for
+      # Theme.made: the same shades mixed from the text's colour, so a
+      # thing is never read as an animal, inside the animals' own outline,
+      # so the two are drawn by one hand. Its glass is the ground showing
+      # through, the deepest in a dark theme and the page in a light one,
+      # and what's lit on one wears the role that says it: a lamp the
+      # alert, what a screen or a seal shows the voice, and a charge
+      # running out the warning.
+      made = shades colours.text // {
+        "@" = outline;
+        "o" = if dark then colours.deepest else colours.background;
+        "!" = colours.alert;
+        "v" = colours.voice;
+        "w" = colours.warning;
+      };
     };
+  tone = tones.alive;
+  inherit (tones) made;
   # The marks the theme draws in pixels, for Theme.pixels.
   pixels = lib.mapAttrs (_: mark: mark.pixels) (lib.filterAttrs (_: mark: mark.pixels != [ ]) marks);
   slowed = milliseconds: builtins.floor (milliseconds * builtins.fromJSON motion.slowdown + 0.5);
@@ -1048,8 +1070,20 @@ in
     default = 15;
     description = ''
       How many seconds something on air (a camera, a share, a recording, a
-      call) stays in the margin, muted, once it has gone, so a camera let go
-      is still seen to have been on. Nothing else lingers.
+      call) stays in the margin's corner, its lamp out, once it has gone, so
+      a camera let go is still seen to have been on. Nothing else lingers.
+    '';
+  };
+
+  options.jitsusama.quickshell.margin.rest = lib.mkOption {
+    type = lib.types.ints.positive;
+    default = 2;
+    description = ''
+      How many seconds the keys and the pointer must rest before something
+      comes at the top of the screen: a letter beside the margin's cat, or
+      a thing in the corner that came true by itself, as a battery running
+      low. Nothing comes while Joel types. What's on air never waits, and
+      anything going goes at once.
     '';
   };
 
@@ -2453,12 +2487,14 @@ in
               // read: on a 12 by 12 grid, filled even-odd.
               readonly property var drawn: ${object drawn}
               // The marks drawn in pixels, the empty places' cat and the
-              // margin's animals: each row a string, # for ink (PixelMark.qml),
-              // and for the animals a letter for each shade.
+              // margin's animals and the things that stand beside them: each
+              // row a string, # for ink (PixelMark.qml), and for the animals
+              // and the things a letter for each shade.
               readonly property var pixels: ${object pixels}
               // The colour of each shade's letter in an animal's drawing
-              // (Pixels.toned).
+              // (Pixels.toned), and in a made thing's.
               readonly property var tone: ${object tone}
+              readonly property var made: ${object made}
               // The glyphs drawn turned a half turn about their ink's middle,
               // each true, for a shape the face draws one way up only.
               readonly property var turned: ${object turned}
