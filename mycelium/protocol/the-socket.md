@@ -760,7 +760,8 @@ only that it is longer than 240 bytes. A node says 512 such lines in
 any ten minutes and no more, whatever sessions they are of, since a
 session's id is its writer's to pick: one past them is held back,
 its session keeping its place, and the log is told how many were
-held back and counted in no such line before, once in ten minutes.
+held back and counted in no such line before since this node
+started, once in ten minutes.
 A line held back is said once it may be, the one held back longest
 first, where its session's presence stands and fails that way still;
 of a session that left first, that count is all the log holds. A
