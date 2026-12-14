@@ -267,6 +267,25 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_is_sent_to_on_this_host_however_its_path_was_asked() {
+        let folders = folders("host");
+        fs::create_dir_all(folders.config.documents.join("tide pool")).expect("a folder");
+        // A browser reads a place that opens `//` as another host's.
+        for (asked, to) in [
+            ("//mycelium", "/mycelium/"),
+            ("/%2fmycelium", "/mycelium/"),
+            ("//code", "/code/"),
+            ("/tide%20pool", "/tide%20pool/"),
+        ] {
+            assert_eq!(
+                find(&folders.config, asked),
+                Found::Folder(to.to_owned()),
+                "{asked}"
+            );
+        }
+    }
+
+    #[test]
     fn nothing_there_is_missing() {
         let folders = folders("missing");
         assert_eq!(find(&folders.config, "/mycelium/now.json"), Found::Missing);
