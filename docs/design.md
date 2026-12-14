@@ -540,9 +540,9 @@ shows and further apart as they grow:
 | ---- | ----- | ------ | -------------------------------------------------- |
 | xs   | 1     | 4      | the tie rung                                       |
 | s    | 2     | 8      | the mark rung                                      |
-| m    | 3     | 12     | the apart rung, the beat, niri's gap between tiles |
+| m    | 3     | 12     | the apart rung, the beat                           |
 | l    | 4     | 16     | the items rung                                     |
-| xl   | 6     | 24     | the inset rung, the large pitch                    |
+| xl   | 6     | 24     | the inset rung, the large pitch, niri's gap        |
 | xxl  | 8     | 32     | the frames rung                                    |
 | xxxl | 12    | 48     | the screen rung, a row of the launcher or a prompt |
 | huge | 16    | 64     | the bound past which empty room needs a reason     |
@@ -689,7 +689,7 @@ Nothing else gets the accent, so it always means "here". The wallpaper is
 never dimmed or faded to make room for text: text set straight on a picture
 is lifted off it by the theme's text shadows (`wallpaper.shadows`), a crisp
 one set off down and right and a soft one around it. The margin's marks,
-six pixels tall, take a shade of their own (`wallpaper.marks`): one pixel,
+twelve pixels tall, take a shade of their own (`wallpaper.marks`): one pixel,
 centred, so it's even on every side and stays in the mark's cell rather
 than spilling onto the window below. Text that may lie over a
 window as well gets no box either: the theme's halo
@@ -980,9 +980,10 @@ line, and about half as far from where Joel looks as a corner; with two
 windows side by side it sits where the gap between them meets the gap
 above. One coming or going slides the rest along to stay centred. A mark is
 drawn by the theme (its `drawn`, a path on a twelve by twelve
-grid), made simple enough to read at six pixels, since a font's glyph is
-drawn for text and goes to mush that small; six is also whole pixels at
-both of Joel's screens' scales. Every drawing touches its grid's top and
+grid), made simple enough to read at half the gap, since a font's glyph
+is drawn for text and goes to mush that small; half the gap is twelve
+pixels, a pixel to each of the grid's, and whole pixels at both of Joel's
+screens' scales. Every drawing touches its grid's top and
 bottom and is centred across it, so a row of them is level and nothing
 jumps when one comes. They read from the right by how much each asks:
 what's on air rightmost (a camera, a share, a recording, a call),
@@ -3486,6 +3487,20 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **The gap between windows is twenty-four pixels** (2026-12-14, at
+  Joel's word, of the margin's cat: "i think i want slight more padding
+  around windows to give her more room", and an hour on: "i am convinced
+  that i will want larger margins and in-between window padding to give
+  my kitty some more room to be expressive and for things to feel not so
+  tight"). It was twelve since 24 October, when sixteen read better in
+  the margin's mock but cost every window four pixels he wouldn't give;
+  he gives them now. Sixteen is the scale's next step and was "slight";
+  his second word asked for more than that, so it's `space.xl`, the
+  frame's own inset, round the screen and between windows alike, since
+  niri has one gap. The margin's marks, half the gap, go from six pixels
+  to twelve with it, a pixel to each cell of their grid. A machine that
+  wants another sets `jitsusama.theme.shape.gap`.
 
 - **A shutdown says what it waits on plainly, in the serif, and names the
   generation running** (2026-11-07, from Joel's photographs of a restart).
