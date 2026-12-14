@@ -1193,8 +1193,10 @@ node and said here, and never by a table.
 A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32
 lowercase letters, digits and `-`, a letter first, so it is a part of
-a path and a term's value both. `changes` is the node's own, and no
-table says it; nor does one say `sensed`, `mycelium` or `node`, which
+a path and a term's value both. `changes`, `cells` and `machines` are
+the node's own ([Cells and Machines Are Sensed
+Too](#cells-and-machines-are-sensed-too)), and no table says them; nor
+does one say `sensed`, `mycelium` or `node`, which
 no source goes by, since no receptor could be of one
 ([Receptors](#receptors)).
 
@@ -1553,3 +1555,53 @@ rested to that early time, and lets it go once the clock is set over a
 day ahead, each change then told as new when its receptor next says
 it. Nothing of the tray is served by the daemon interface or crosses a
 link.
+
+#### Cells and Machines Are Sensed Too
+
+Two sources are the node's own beside `changes`: `cells` and
+`machines`, what it lists of each cell and machine. No receptor reads
+them and no table says them. The node says their lines itself, as a
+session or a machine moves and once a minute besides, so a cell that
+would watch the network senses it once and is told, rather than asking
+the node for every session again and again. A unit goes by NODE, the
+machine whose node keeps the record, by the name `Machines` gives it,
+in the asker's own realm: `cells/NODE` is every cell that node lists
+and `cells/NODE/MACHINE/ADDRESS` one, `machines/NODE` every machine it
+lists and `machines/NODE/NAME` one, so a sense of `machines/tern` is
+told of a machine that arrives after it was said.
+
+| Source | Field | What it holds |
+| --- | --- | --- |
+| `cells` | `state` | `busy`, `idle`, `ended` or `unreachable`, as the cell's presence stands |
+| `cells` | `machine` | the machine it runs on, as a name |
+| `cells` | `quest` | the quest it works on, as a name, where it says one |
+| `cells` | `title` | its window's title, as a name, where it has one |
+| `machines` | `reach` | `ready`, `unreachable` or `stopped`, as its links reach it |
+| `machines` | `sessions` | how many sessions on it are busy or idle, a count |
+
+A name is kept as a check's name is: its first 100 letters, each letter
+outside a term's value kept as `_`, so a term compares with it and no
+cell is told a title as its writer wrote it. The node's own machine is
+`ready`, being the one that says so. A cell or a machine never ends as
+a change does; one the node no longer lists is said no more, and is
+let go a day after it was last said, as any unit no reader said is.
+
+Who may ask the node for its sessions and machines is told them, so a
+unit of either is open to every cell under any table, one that opens
+nothing too, and no list of the table opens or shuts one. A table that
+says `cells` or `machines` under `sources` is refused as one that says
+`changes` is. A saying of either from a receptor is refused, `cells is
+what the node says of its own records, and no receptor's to say`, and
+a line the node says of itself out of shape is its own fault, said in
+its log. A sense of either is refused as it is gathered where no line
+could answer it: a unit beneath a cell or a machine, a field the
+source has none of, or a term none of whose values its field could
+hold.
+
+The units kept of `cells` and `machines` are at most 2,048 together,
+counted apart from changes and from the sources a table says, so a
+busy network takes no place a change is kept in. A worker machine's
+node says what it lists itself, and asks the machine that made it,
+over the link, of the units its maker keeps (`cells/MAKER`,
+`machines/MAKER`), as it asks of any source no receptor here reads; a
+unit of another node is told nothing yet.
