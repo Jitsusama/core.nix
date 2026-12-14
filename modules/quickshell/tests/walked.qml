@@ -294,6 +294,12 @@ QtObject {
                 [["home"], ["home", "net"], "speed", "speed"]]
                 .map(one => Reached.offeredAt(one[0], one[1], one[2], one[3])),
             [true, false, false, false]);
+        // The row under his Return, by where the selection is among the
+        // rows: none selected, which is -1, and a place past the rows are
+        // no row. Bounded only above, none selected read a row that
+        // isn't there (a council, 2026-12-14).
+        expect("none selected is no row under his Return",
+            [-1, 0, 1, 2].map(at => Reached.selected(["a", "b"], at)), [null, "a", "b", null]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
