@@ -62,3 +62,28 @@ fn a_session_that_came_back_to_its_trees_is_told_nothing_of_them() {
         );
     }
 }
+
+// A why of pi-carry's own that only opens as that word does, or that
+// names another machine, is no word of a session come back: its trees
+// stay for good and its session is told so.
+#[test]
+fn trees_kept_by_a_why_that_only_opens_as_a_return_does_are_told_as_kept_for_good() {
+    let carry = carried_from("skiff", 30);
+    let held = Outcome::Held("a tree holds work".to_owned());
+    for why in [
+        "its session came back",
+        "its session came back to skiff's trees too late",
+        "its session came back to osprey",
+    ] {
+        let kept = Outcome::Kept(why.to_owned());
+        assert_eq!(
+            telling(&carry, Some(&held.said()), &kept),
+            Some(format!(
+                "The trees your carry from skiff to tern left on skiff weren't let go; \
+                 pi-carry said: {why}. They stay for good: take what's in them, or let \
+                 them go there by hand."
+            )),
+            "a session is told its trees stay for good, and why as pi-carry said it"
+        );
+    }
+}
