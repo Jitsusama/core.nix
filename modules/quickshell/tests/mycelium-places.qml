@@ -49,7 +49,9 @@ ShellRoot {
     }
     // Its drawer, served apart as every cell's is, and only once it's asked for by its key.
     readonly property var wreckDrawer: ({ key: "drawer:cell:WRCK01", kind: "drawer",
-        drawer: { title: "Reef Wreck", eyebrow: "on harbour \u00b7 cell" } })
+        drawer: { title: "Reef Wreck", eyebrow: "on harbour \u00b7 cell", reads: "talk-1" } })
+    // The cells whose answers a stay on their drawers read, as Agents is told them.
+    readonly property var reads: []
 
     // Whether the node doesn't answer, so each headline watched from then is served with
     // the side the daemon gives one: the realm gone silent, and since when. Away as the
@@ -146,6 +148,7 @@ ShellRoot {
         property var placed: []
         property var tagsBack: []
         property var walked: null
+        property var selected: null
 
         function enter(row) {
             held = held.concat([{ row: row }]);
@@ -246,6 +249,7 @@ ShellRoot {
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
             : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
         worded: row => root.worded(row)
+        read: address => root.reads.push(address)
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -283,6 +287,8 @@ ShellRoot {
             search();
         else if (waiting === "the found cell's drawer")
             foundDrawer();
+        else if (waiting === "the answer read")
+            answerRead();
         else if (waiting === "the ended's rows")
             ended();
         else if (waiting === "Health's rows")
@@ -496,6 +502,7 @@ ShellRoot {
             named(places.search("reef").rows, "Reef Wreck") === wreck, "another");
         Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
             [wreck.drawer(), wreck.drawerUnread()], [null, true]);
+        theLauncher.selected = wreck;
         root.waiting = "the found cell's drawer";
     }
 
@@ -508,6 +515,17 @@ ShellRoot {
             return;
         Expect.same("its drawer is the one served for it, with no line of acts",
             [drawer.title, drawer.acts, wreck.drawerUnread()], ["Reef Wreck", [], false]);
+        Expect.same("a drawer just come has read him nothing", root.reads, []);
+        root.waiting = "the answer read";
+    }
+
+    // Its drawer leads with an answer he hasn't read, so kept under the cursor two seconds
+    // it is read, which Agents is told by the cell's address.
+    function answerRead() {
+        if (root.reads.length === 0)
+            return;
+        Expect.same("a stay on its drawer reads what it answered, once", root.reads, ["WRCK01"]);
+        const wreck = named(places.search("reef").rows, "Reef Wreck");
         theLauncher.walked = null;
         wreck.run();
         Expect.same("it lands under Cells, from home as from Agents, and Cells offers it",

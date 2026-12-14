@@ -120,6 +120,7 @@ Provider {
         lent: ours => provider.lentTo(ours)
         leads: row => provider.placeLeads(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
+        read: address => provider.heard(address)
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
@@ -436,6 +437,9 @@ Provider {
             hue: "action",
             ask: Words.of(one.key).ask ?? "",
             chip: row.name ?? "",
+            // Kept by whom it goes to until its talk is delivered, as the tree's Talk kept
+            // them, so a switch of the shell loses nothing he was typing.
+            draft: String(one.ask.address).toUpperCase(),
             state: () => provider.told,
             talks: talk.talks,
             heard: talk.heard,

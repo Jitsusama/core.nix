@@ -34,6 +34,8 @@ Scope {
     // for an act's own row whose act it can't; its `unreturned` says the act left out was
     // Return's (SessionRow.js's worded).
     property var worded: null
+    // Tells the daemon he has read what the cell at an address answered him, `(address)`.
+    property var read: null
     // How often Home's record is told while the launcher is shut, in milliseconds.
     property int shutPace: 10000
 
@@ -210,7 +212,7 @@ Scope {
             stays: true,
             run: () => places.through(row, cells.place, false)
         }, cells.drawerNamed(served) === "" ? {} : {
-            drawer: () => places.foundDrawer(served),
+            drawer: () => places.foundDrawer(served, row.key),
             drawerUnread: () => places.foundDrawerHeld(served) === null
         });
         foundDoors[row.key] = { of: row, door: door, drawn: drawn };
@@ -230,7 +232,7 @@ Scope {
         const name = cells?.drawerNamed(key) ?? "";
         return name === "" ? null : home?.held?.[name] ?? null;
     }
-    function foundDrawer(key) {
+    function foundDrawer(key, drawn) {
         const at = foundLast.keys.indexOf(key);
         const near = (at < 0 ? [key] : foundLast.keys.slice(Math.max(0, at - 1), at + 2))
             .map(one => cells.drawerNamed(one)).filter(name => name !== "");
@@ -239,6 +241,7 @@ Scope {
                 places.foundAhead = near;
             });
         const served = foundDrawerHeld(key)?.drawer ?? null;
+        stays(drawn, served);
         return actless(Ready.drawerOf(served, Date.now(), cells.timeWords));
     }
     function foundDrawersHeard(keys) {
@@ -399,14 +402,15 @@ Scope {
             return lentRow(ready, row, key, Mycelium.ours(to));
         const cell = row.kind === "cell" ? { operands: acted(ready, row, key) } : {};
         if (how === "under")
-            return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell))), row);
+            return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
+                ready, row), row);
         if (how !== "door")
             return stood(ready.thing(row, key, cell), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
             run: () => places.door(ready, key, to, false)
-        })));
+        })), ready, row);
         if (door === null)
             return null;
         // Return is the first act where Agents makes it, which the row then says itself;
@@ -421,11 +425,74 @@ Scope {
     // A row that steps to a page names no acts on its drawer: the page holds each as a row
     // (the seam's "Where Today's Acts Go"), and the launcher names a row's verbs there
     // where its drawer gives none, which for a cell are its page's rows.
-    function paged(one) {
+    function paged(one, ready, row) {
         const drawn = one?.drawer;
         if (typeof drawn !== "function")
             return one;
-        return Object.assign(one, { drawer: () => places.actless(drawn()) });
+        // Its drawer as served, apart by its key or with its row.
+        const served = () => (typeof row.drawer === "string"
+            ? ready.held[row.drawer]?.drawer : row.drawer) ?? null;
+        return Object.assign(one, {
+            drawer: () => {
+                if (row.kind === "cell")
+                    places.stays(one.key, served());
+                return places.actless(drawn());
+            }
+        });
+    }
+
+    // Keeping a cell's drawer under the cursor two seconds is reading what it answered him,
+    // which the daemon says in the talk's own file; one only passed over on the way down
+    // isn't read, as a window must stay before the sorter holds it (VKCF3Z, 2026-11-12, on
+    // #3547). The stay is counted from when the drawer shows what it holds, which comes a
+    // moment after it's asked for, and it is a stay on the answer the drawer says its
+    // glance leads with (`reads`, the daemon's drawer.rs), and on none where it names none:
+    // one asking him at length folds its talk, and a stay there told an answer read that
+    // was never drawn. So it begins again when a drawer comes to lead with an answer under
+    // a cursor that never left (a council, 2026-12-11). `key` is the row's, the launcher's
+    // name for what is selected, a cell's being its address after `cellKeyed`; the cursor
+    // may have left it by the time this runs, as keys come in a burst.
+    readonly property string cellKeyed: "cell:"
+    function stays(key, served) {
+        const reads = String(served?.reads ?? "");
+        if (served && (staying.key !== key || staying.reads !== reads))
+            Qt.callLater(() => {
+                if ((staying.key === key && staying.reads === reads)
+                    || String(places.maker.launcher?.selected?.key ?? "") !== key)
+                    return;
+                staying.key = key;
+                staying.reads = reads;
+                staying.restart();
+            });
+    }
+    Timer {
+        id: staying
+
+        property string key: ""
+        // The talk whose answer the drawer leads with, unread; "" where it leads with
+        // none, and no stay is counted.
+        property string reads: ""
+
+        interval: 2000
+        onTriggered: {
+            const launcher = places.maker.launcher;
+            if (reads !== "" && launcher?.open && String(launcher.selected?.key ?? "") === key
+                && typeof places.read === "function")
+                places.read(key.slice(places.cellKeyed.length));
+        }
+    }
+    // The cursor leaving the row ends the stay, so coming back counts two seconds afresh.
+    Connections {
+        target: places.maker?.launcher ?? null
+
+        function onSelectedChanged() {
+            if (staying.key !== ""
+                && String(places.maker.launcher?.selected?.key ?? "") !== staying.key) {
+                staying.stop();
+                staying.key = "";
+                staying.reads = "";
+            }
+        }
     }
     function actless(drawer) {
         return drawer ? Object.assign({}, drawer, { acts: [] }) : drawer;
@@ -509,7 +576,7 @@ Scope {
         if (under === null)
             return [];
         const page = maker.thing(Object.assign({
-            key: `cell:${address}`,
+            key: `${cellKeyed}${address}`,
             thing: true,
             name: name,
             verb: "more",
