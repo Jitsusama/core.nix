@@ -400,6 +400,7 @@ describe("what a run of the command is asked", () => {
 			["back", "--marked", "1797066000000", "more"],
 			["back", "--marked", "9".repeat(17)],
 			["back", "--marked", "1797066000"],
+			["back", "--since", "1797066000000"],
 		]) {
 			const asked = deskAsked(args);
 			expect("wrong" in asked && asked.wrong).toContain("run `pi-here back`");
