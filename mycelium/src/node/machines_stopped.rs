@@ -1,12 +1,12 @@
 //! The person's stop of agents' starts, said where they work,
-//! reaching the rooms that machine's links reach.
+//! reaching the machines that machine's links reach.
 //!
 //! The person stops agents starting sessions by one word at the node
-//! of the machine they work at ([`Shared::starts_asked`]). A room's
-//! node takes that word only from the machine that made it
+//! of the machine they work at ([`Shared::starts_asked`]). A worker
+//! machine's node takes that word only from the machine that made it
 //! ([`super::starts_of`]), so until 10 December 2026 whatever stopped
-//! every room had to ask each by name, and again each time one
-//! linked, and nothing kept which rooms the person had stopped by
+//! every machine had to ask each by name, and again each time one
+//! linked, and nothing kept which machines the person had stopped by
 //! name before, so a resume of them all lifted those too.
 //!
 //! So the node that takes the person's stop asks each machine a link
@@ -14,19 +14,19 @@
 //! stands as it links ([`crate::link::starts::Asks::taken_moved`]); it keeps
 //! which it stopped, beside the stop's own mark, and at the person's
 //! resume asks those and no other to start again, one out of reach
-//! then as it links again. A room found stopped already, and one the
+//! then as it links again. A machine found stopped already, and one the
 //! person says a word of by name while the stop stands, is left as
-//! it is by both. The person's answer waits on no room, though the
-//! asks are begun before it goes: a room unreached, or kept for
+//! it is by both. The person's answer waits on no machine, though the
+//! asks are begun before it goes: a machine unreached, or kept for
 //! later, never turns their answer into a failure. Nothing is asked
-//! by time: a room is asked as the person says their word and as a
+//! by time: a machine is asked as the person says their word and as a
 //! link takes its asks, and never else.
 //!
 //! The person's answer names each machine the stop has to do with
-//! and how it stands there ([`Machines::listed`]), so a room the stop
+//! and how it stands there ([`Machines::listed`]), so a machine the stop
 //! hasn't reached is named to them and not to the log alone: the
 //! stop's own answer says each is asked, and their list says how
-//! each ask ended. A room this machine made that no link reaches is
+//! each ask ended. A machine made here that no link reaches is
 //! asked nothing, and is named too, from the book of its makes, as
 //! not known stopped ([`super::machines_made`]). One that book holds
 //! gone for good, that no link reaches, is named no more and kept
@@ -54,14 +54,14 @@ use stop_record::Unkept;
 /// How a write of the record ended: whole, or short ([`Unkept`]).
 type Written = Result<(), Unkept>;
 
-/// Whose word a room's starts stand by, as this node keeps it.
+/// Whose word a machine's starts stand by, as this node keeps it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Whose {
     /// This node stopped them with the person's stop said here, so
     /// the resume said here lets them go.
     Ours,
     /// The person said a word of them by name while the stop said
-    /// here stood, so neither that stop nor its resume asks the room
+    /// here stood, so neither that stop nor its resume asks the machine
     /// anything more.
     Theirs,
 }
@@ -76,7 +76,7 @@ impl Whose {
     }
 }
 
-/// What a room is owed now, by what is kept of it.
+/// What a machine is owed now, by what is kept of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Owed {
     /// Its starts stopped with this machine's; `ours` where this
@@ -87,38 +87,38 @@ enum Owed {
     Resume,
 }
 
-/// What a word the person said of a room by name changed in the
+/// What a word the person said of a machine by name changed in the
 /// record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ByName {
-    /// The room is the person's by name from here on.
+    /// The machine is the person's by name from here on.
     Theirs,
-    /// The room is owed no resume any more.
+    /// The machine is owed no resume any more.
     Unowed,
 }
 
-/// How the ask last put to a room fared, which the person's list
+/// How the ask last put to a machine fared, which the person's list
 /// names ([`Machines::listed`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Fared {
-    /// Put to the room's link, and not ended.
+    /// Put to the machine's link, and not ended.
     Asking,
-    /// The room said its starts are stopped, at this node's word
+    /// The machine said its starts are stopped, at this node's word
     /// now or before.
     Ours,
-    /// The room said its starts stood stopped, by another word.
+    /// The machine said its starts stood stopped, by another word.
     Left,
-    /// The room said its starts are let go.
+    /// The machine said its starts are let go.
     LetGo,
-    /// The ask ended without the room's saying so, in `word`
+    /// The ask ended without the machine's saying so, in `word`
     /// ([`Ended::word`]); `again` where that says nothing of the
-    /// room, as an ask unanswered or put to no link, so the
+    /// machine, as an ask unanswered or put to no link, so the
     /// person's next word here has it asked once more.
     Untold { word: &'static str, again: bool },
 }
 
 impl Fared {
-    /// An ask that `ended` without the room's saying what was hoped
+    /// An ask that `ended` without the machine's saying what was hoped
     /// of it.
     const fn untold(ended: &Ended) -> Self {
         let again = matches!(ended, Ended::Unknown { .. } | Ended::Unreached { .. });
@@ -126,13 +126,13 @@ impl Fared {
         Self::Untold { word, again }
     }
 
-    /// Whether the ask's ending said how the room stands, or that
+    /// Whether the ask's ending said how the machine stands, or that
     /// it takes none from here.
     const fn known(self) -> bool {
         !matches!(self, Self::Asking | Self::Untold { again: true, .. })
     }
 
-    /// The word the ask ended in, where the room didn't say what
+    /// The word the ask ended in, where the machine didn't say what
     /// was hoped of it.
     fn word(self) -> Option<String> {
         match self {
@@ -146,18 +146,18 @@ impl Fared {
 #[derive(Debug, Default)]
 struct Kept {
     /// Whether the person's stop, said at this node, stands: a stop
-    /// a room's node took from the machine that made it reaches no
-    /// machine past it, since that machine asks each itself.
+    /// a made machine's node took from its maker reaches no machine
+    /// past it, since that maker asks each itself.
     reaching: bool,
-    /// Each room a word is kept of.
+    /// Each machine a word is kept of.
     machines: BTreeMap<String, Whose>,
     /// How many times the person's word here changed whether the
-    /// stop stands, since this node started: what a room was asked
+    /// stop stands, since this node started: what a machine was asked
     /// under one is asked again under the next.
     said: u64,
-    /// What each room was last put ([`Put`]): that link is put
+    /// What each machine was last put ([`Put`]): that link is put
     /// nothing more under that word, however the ask ended. Never
-    /// written down: after a restart each room is asked once more
+    /// written down: after a restart each machine is asked once more
     /// as it links, and answers as it stands.
     asked: HashMap<String, Put>,
     /// Why the record couldn't be read as this node started, until
@@ -165,40 +165,40 @@ struct Kept {
     unread: Option<String>,
 }
 
-/// The link a room was last put what it is owed through, and the
-/// word it was put under. It is kept before the room is asked, so
-/// where other links take their machines' asks while a room answers
+/// The link a machine was last put what it is owed through, and the
+/// word it was put under. It is kept before the machine is asked, so
+/// where other links take their machines' asks while a machine answers
 /// nothing, the asks those takings begin find it put already and
-/// put it nothing more: a silent room is asked once a link, not
+/// put it nothing more: a silent machine is asked once a link, not
 /// once for each link any machine takes.
 #[derive(Debug, Clone, Copy)]
 struct Put {
     link: u64,
     said: u64,
-    /// How the ask fared. Where its ending didn't say how the room
+    /// How the ask fared. Where its ending didn't say how the machine
     /// stands, or that it takes none from here ([`Fared::known`]),
-    /// the person's next word here has the room asked once more,
+    /// the person's next word here has the machine asked once more,
     /// changed or not.
     fared: Fared,
 }
 
-/// The rooms the person's stop here reaches, kept beside the stop's
+/// The machines the person's stop here reaches, kept beside the stop's
 /// own mark.
 #[derive(Debug)]
 pub(super) struct Machines {
     /// `starts.stopped.rooms` in the node's state folder: `stop`
     /// where the person's stop said here stands, then a line for
-    /// each room, `ours MACHINE` or `theirs MACHINE`. A program able
-    /// to write there could have a resume pass a room over or lift
+    /// each machine, `ours MACHINE` or `theirs MACHINE`. A program able
+    /// to write there could have a resume pass a machine over or lift
     /// one, as it could lift the stop itself. The record is read
     /// from the name a later build keeps it under where that stands
     /// ([`stop_record::read`]), and written under this one alone.
     file: PathBuf,
     kept: Mutex<Kept>,
-    /// One turn a room, so a room is asked what it is owed, and a
+    /// One turn a machine, so a machine is asked what it is owed, and a
     /// word the person says of it by name, one after another.
     turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    /// What asks each room as it links, once it is begun.
+    /// What asks each machine as it links, once it is begun.
     watching: OnceLock<tokio::task::AbortHandle>,
     /// What is kept of the reads of the book of the machines made
     /// here, begun for the person's answer
@@ -206,7 +206,7 @@ pub(super) struct Machines {
     pub(super) reads: super::machines_made::Reads,
 }
 
-/// Whether `machine` can be a line's last word: no room is named
+/// Whether `machine` can be a line's last word: no machine is named
 /// with a space or a line's end, and such a name is kept by nothing
 /// here, so it can write no line of another's.
 fn named_plainly(machine: &str) -> bool {
@@ -243,7 +243,7 @@ impl Machines {
             Err(why) => kept.unread = Some(why),
         }
         if !kept.reaching {
-            // A room is the person's by name only while the stop said
+            // A machine is the person's by name only while the stop said
             // here stands ([`Self::reach`]), so a line that says so
             // with no stop standing says nothing.
             kept.machines.retain(|_, whose| *whose == Whose::Ours);
@@ -258,7 +258,7 @@ impl Machines {
     }
 
     /// Whether the person's stop said here stands as one that
-    /// reaches the rooms.
+    /// reaches the machines.
     fn reaching(&self) -> bool {
         self.lock().reaching
     }
@@ -299,11 +299,11 @@ impl Machines {
     }
 
     /// Keeps that the person's stop said here `stands` now. Their
-    /// resume lets go every room that was theirs by name: that held
+    /// resume lets go every machine that was theirs by name: that held
     /// only while the stop stood. A word that changes nothing, as a
-    /// stop said twice, changes nothing here but this: a room whose
+    /// stop said twice, changes nothing here but this: a machine whose
     /// last ask ended unknown is asked once more for it, and no
-    /// other room is.
+    /// other machine is.
     fn reach(&self, stands: bool) -> Written {
         let mut kept = self.lock();
         if kept.reaching == stands {
@@ -321,8 +321,8 @@ impl Machines {
     /// What `machine`, reached by the link numbered `link`, is owed
     /// now, and the word it is owed under, kept from here as put to
     /// that link under that word: nothing where it was put so
-    /// already, or the room is the person's by name, or nothing is
-    /// kept of it and no stop stands. Asked under the room's turn,
+    /// already, or the machine is the person's by name, or nothing is
+    /// kept of it and no stop stands. Asked under the machine's turn,
     /// by the one that then asks it.
     fn owed(&self, machine: &str, link: u64) -> Option<(Owed, u64)> {
         let mut kept = self.lock();
@@ -345,8 +345,8 @@ impl Machines {
 
     /// Keeps how the ask put to `link` of `machine` under the word
     /// `said` `fared`. One whose ending is known is kept whatever
-    /// stands, so the person's next word here asks the room nothing
-    /// more; one whose ending isn't is kept only where the room
+    /// stands, so the person's next word here asks the machine nothing
+    /// more; one whose ending isn't is kept only where the machine
     /// still stands as put so, since the person's word said again
     /// meanwhile has it asked once more.
     fn fared(&self, machine: &str, link: u64, said: u64, fared: Fared) {
@@ -366,15 +366,15 @@ impl Machines {
     /// while the stop stands, each machine `reached` now, by the
     /// link numbered so, each put an ask under that stop, in reach
     /// still or not, each this machine `made` that its book holds
-    /// standing, linked yet or not, and each room a word is kept
-    /// of; once it is resumed, each room still owed that resume;
+    /// standing, linked yet or not, and each machine a word is kept
+    /// of; once it is resumed, each machine still owed that resume;
     /// and so none where no stop was said and nothing is kept.
     ///
-    /// A room reads by how the ask last put to it under the word
+    /// A machine reads by how the ask last put to it under the word
     /// that stands fared, which is kept in memory alone. So a
     /// machine reached by another link than it was put through, or
     /// put nothing yet, reads as asked, which it is about to be;
-    /// and a room kept by a node before this one, or made here and
+    /// and a machine kept by a node before this one, or made here and
     /// not linked since the stop, with no link to ask it through,
     /// reads as not known stopped. One gone out of reach since it
     /// answered reads by that answer still, however old.
@@ -443,7 +443,7 @@ impl Machines {
         self.write(&kept)
     }
 
-    /// Whether a word is kept of any room: with no stop standing,
+    /// Whether a word is kept of any machine: with no stop standing,
     /// of one owed its resume.
     fn keeps(&self) -> bool {
         !self.lock().machines.is_empty()
@@ -457,9 +457,9 @@ impl Machines {
     /// still, as where its release failed, answers for itself and
     /// stays.
     ///
-    /// Taken under no room's turn, since the person's answer waits
-    /// on none: an ask of such a room out as this runs may keep it
-    /// again where the room answered before its link went, and the
+    /// Taken under no machine's turn, since the person's answer waits
+    /// on none: an ask of such a machine out as this runs may keep it
+    /// again where the machine answered before its link went, and the
     /// next answer lets that go.
     fn forget(&self, gone: &BTreeSet<String>, reached: &[(String, u64)]) -> (Vec<String>, Written) {
         let mut kept = self.lock();
@@ -511,7 +511,7 @@ impl Machines {
         Arc::clone(turns.entry(machine.to_owned()).or_default())
     }
 
-    /// Ends the asking of each room as it links, with the node.
+    /// Ends the asking of each machine as it links, with the node.
     pub(super) fn unwatched(&self) {
         if let Some(watching) = self.watching.get() {
             watching.abort();
@@ -522,7 +522,7 @@ impl Machines {
 impl<S: Store> Shared<S> {
     /// Takes the person's word, said at this node and done here
     /// already, that agents' starts are stopped (`stands`) or let
-    /// go, to each room a link here reaches, and from now to each as
+    /// go, to each machine a link here reaches, and from now to each as
     /// it links. It waits for none of them.
     pub(super) fn machines_reached(&self, stands: bool) {
         self.machines_kept(self.machines_stopped.reach(stands));
@@ -530,10 +530,10 @@ impl<S: Store> Shared<S> {
         self.machines_each_asked();
     }
 
-    /// Begins, once, the asking of each room as a link takes its
+    /// Begins, once, the asking of each machine as a link takes its
     /// asks ([`crate::link::starts::Asks::taken_moved`]), and asks those
     /// reached as it begins: a node that starts with the stop
-    /// standing asks each room as it links then too.
+    /// standing asks each machine as it links then too.
     pub(super) fn machines_watched(&self) {
         self.machines_stopped.watching.get_or_init(|| {
             let (watcher, mut moved) = (self.clone(), self.asks.taken_moved());
@@ -560,7 +560,7 @@ impl<S: Store> Shared<S> {
     /// says in one word that they may be fewer than the machines
     /// made ([`Shared::made_standing`]): the person's word is done
     /// and answered whatever the book is. No stop standing, no such
-    /// word is said, and the book is read only while a room is owed
+    /// word is said, and the book is read only while a machine is owed
     /// a resume, for the machines gone for good alone
     /// ([`Shared::made_gone`]).
     ///
@@ -611,19 +611,19 @@ impl<S: Store> Shared<S> {
     /// is owed now ([`Machines::owed`]), on its turn, and says in the
     /// log how that ended.
     ///
-    /// While the person's stop said here stands, a room nothing is
+    /// While the person's stop said here stands, a machine nothing is
     /// kept of is asked how its starts stand first. One that says
     /// they are stopped was stopped by another word, the person's by
     /// name before this stop, and is left to that word: the resume
     /// said here is not its resume. One that says they are allowed
     /// is kept as this node's and then asked to stop, kept first so
     /// a node that ends between the two still lets it go; it stays
-    /// kept unless the room says it stopped nothing. Once no stop
-    /// stands, each room kept as this node's is asked to start
+    /// kept unless the machine says it stopped nothing. Once no stop
+    /// stands, each machine kept as this node's is asked to start
     /// again and let go where it says it does.
     ///
-    /// A link is put what its room is owed once under one word,
-    /// however that ended. A room whose ask went unanswered or
+    /// A link is put what its machine is owed once under one word,
+    /// however that ended. A machine whose ask went unanswered or
     /// found no link is asked again as it next links itself, or at
     /// the person's next word here: by nothing else, not by
     /// another machine's linking, and never by time.
@@ -692,8 +692,8 @@ impl<S: Store> Shared<S> {
         self.machines_stopped.fared(&machine, link, said, fared);
     }
 
-    /// Says that the room said as `named` isn't known stopped with
-    /// this machine's starts, and how its ask `ended`.
+    /// Says that the worker machine said as `named` isn't known
+    /// stopped with this machine's starts, and how its ask `ended`.
     fn machine_unstopped(&self, named: &str, ended: &Ended) {
         said!(
             "starts of {named} aren't known stopped with {}'s, which the person stopped, so \
@@ -705,9 +705,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// Takes to the record that the person asked `act` of
-    /// `machine`'s starts by name and the room was asked it, however
+    /// `machine`'s starts by name and the machine was asked it, however
     /// that `ended` past its being put to the link: from then the
-    /// room is theirs by name while the stop said here stands, and
+    /// machine is theirs by name while the stop said here stands, and
     /// otherwise owed no resume of it. A list changes nothing.
     pub(super) fn machine_said_by_name(&self, machine: &str, act: StartsAct, ended: &Ended) {
         let put = matches!(
@@ -733,7 +733,7 @@ impl<S: Store> Shared<S> {
         self.machines_kept(written);
     }
 
-    /// Says where the record of the rooms reached couldn't be
+    /// Says where the record of the machines reached couldn't be
     /// written down, or was and the file under its later name
     /// couldn't be taken away after. What this node does goes on
     /// from what it holds, so only a restart reads the older record.

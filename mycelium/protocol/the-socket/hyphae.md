@@ -184,6 +184,7 @@ is answered the same.
 | `{"Kept": "Home"}` | its quest keeps its documents home |
 | `{"Kept": "Token"}` | it holds something shaped like a token |
 | `{"Kept": "Long"}` | it is longer than an answer may be |
+| `{"Piece": piece}` | one piece of it, to an ask for a piece |
 
 A kept document stays where it is, and the record says it is there,
 for its reader to ask whoever owns the quest. A later node may keep
@@ -266,8 +267,12 @@ one is asked for:
   handover's files ([Carrying a Quest](../carrying-a-quest.md#carrying-a-quest)), such as
   `research/the-tokens.md`; or whose text holds one of the shapes
   below.
-- An answer is capped. A document past 256 KiB isn't sent, and none
-  is ever cut short, since half a plan reads as a whole one.
+- An answer is capped. A document past 256 KiB isn't sent whole, and
+  none is ever cut short unsaid, since half a plan reads as a whole
+  one: it is sent only to an ask for a piece of it, each piece saying
+  where it begins and how long the whole is ([A Long Document, a
+  Piece an Ask](#a-long-document-a-piece-an-ask)). One past 4 MiB
+  isn't sent.
 - The node's log says who asked for which document of which quest and
   how it was answered, and never a word of what the document holds:
   one line an ask, the same line said once a minute however often it
@@ -356,6 +361,81 @@ for it. An ask that finds none within ten seconds is told to ask
 again, and so is one whose read hasn't ended ten seconds after its
 turn came, so a store that stops answering holds four threads and no
 asker.
+
+#### A Long Document, a Piece an Ask
+
+A document past 256 KiB is answered `{"Kept": "Long"}` to an ask for
+it, and is read by asking for it a piece at a time. On the node's own
+socket `{"HyphaPiece": {"quest": "QEST-20261116-KESTRL", "document":
+"plans/PLAN-20261116-HOVERS.md", "begins": 0}}` asks for the piece
+that begins `begins` bytes into its text, with `asked_by` beside them
+where the end of a link asks, as `Hypha` has it. It is answered as
+`Hypha` is, `{"Ok": {"Hypha": {"record", "document"}}}`, the document
+`{"Piece": {"text", "begins", "of", "hash"}}`:
+
+- `text`: the piece, which is the text from `begins`, as much of it
+  as is written as JSON in 256 KiB, ended after the last line's end
+  within that, or between two letters where no line ends there;
+- `begins`: where the piece begins, in bytes into the text, as asked;
+- `of`: how many bytes the text is, whole;
+- `hash`: the BLAKE3 hash of the text whole, in hex. It says what the
+  text holds and no time, so a text written back as it was hashes as
+  it did.
+
+The piece after it begins where it ended, at `begins` and the bytes
+of `text` together, and the text is whole once that comes to `of`.
+Each ask past the first says the hash the first piece gave, as
+`"hash"` beside `begins`. The node keeps nothing between pieces: for
+each ask it reads the text whole, judges it whole on every term above
+and hashes it, and sends no piece of a text that hashes otherwise
+than the ask says, so no reader puts half of one text beside half of
+another. The first piece is answered beside the quest's record, and
+each later one beside `"record": null`.
+
+Three refusals are a piece's own, `{"Err": why}`. Each names the
+document and its quest, and each ends
+``ask again with `begins` 0 and no `hash` ``, by which a reader knows
+to begin again from the text's start:
+
+- `<name> of <quest> was written since its first piece was read, so
+  no piece of the older text is sent`, where the text hashes
+  otherwise than the ask says, and where it is 256 KiB or less by
+  now and the ask isn't one at `begins` 0 that says no hash;
+- ``a piece of <name> of <quest> past its first is asked with the
+  `hash` its first piece gave, and this ask says none, so no piece
+  is sent``;
+- `no piece of <name> of <quest> begins at byte <begins>, so none is
+  sent`, where `begins` is the text's end or past it, or inside a
+  letter.
+
+A document that is 256 KiB or less by now is answered whole,
+`{"Said": text}`, to an ask at `begins` 0 that says no hash. One past
+4 MiB is answered `{"Kept": "Long"}` to an ask for a piece too. One
+kept for its quest's mark or for a token's shape is kept from an ask
+for a piece as from any, wherever the token stands in it. An ask for
+a piece waits its turn to read and is told to ask again as an ask
+for the document is, and the log says it as it says that ask, with
+where the piece began and never a word of its text:
+`…, of which the piece from byte 262144 was sent`, or
+`…, of which no piece was sent: it was written since its first piece
+was read`. The word of a quest's open view, `open`, names no document
+a piece is of: asked a piece of, it is refused as a document the
+hypha doesn't name.
+
+`mycelium hyphae show QUEST NAME` asks for the document by `Hypha`
+and, answered `{"Kept": "Long"}`, asks `HyphaPiece` from `begins` 0
+and on from where each piece ended, one ask at a time, and prints
+the text whole or none of it; its waits and its bounds are a row of
+RETRIES.md. A node from before this ask answers it `not a request:
+…`. The command then prints nothing of the document and says, in
+words of its own, that it is longer than one answer holds and that
+the node asked is from before a long document was read in pieces,
+ending on `mycelium hyphae show QUEST --open`, which reads what the
+quest leaves open. A worker machine's session asks its worker socket,
+by `Hyphae` with `begins` and `hash` beside the document. No worker
+socket knows the two words yet, so no worker machine's session reads
+a document past one answer: its socket refuses the ask as none of
+its own, and the command says that refusal in the same words.
 
 #### A Hold That Reads as Here
 

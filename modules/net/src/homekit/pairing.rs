@@ -127,14 +127,16 @@ impl Missed {
     /// a second ask a little later may land: HAP's busy and back-off
     /// errors, and the HTTP statuses that say the same (429 for too many
     /// asks of a kind, as while pairing with another, and the server's
-    /// own failings, 500 out of resources and 503 busy). HAP's too many
-    /// tries isn't one: an accessory that says it takes no more tries
-    /// until it's reset.
+    /// own failings, the 5xx alone, as 500 out of resources and 503 busy
+    /// are; a 501 that never mends is told of `forget here` beside a
+    /// second ask). A status of 600 or more is no server's failing, so
+    /// it's a refusal. HAP's too many tries isn't one: an accessory that
+    /// says it takes no more tries until it's reset.
     #[must_use]
     pub fn passing(&self) -> bool {
         match self {
             Missed::Said(code) => matches!(*code, Missed::BUSY | Missed::BACKOFF),
-            Missed::Answered { status, .. } => *status == 429 || *status >= 500,
+            Missed::Answered { status, .. } => *status == 429 || (500..600).contains(status),
             _ => false,
         }
     }

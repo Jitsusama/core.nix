@@ -57,7 +57,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::{Told, Window};
-use super::asking::Settled;
+use super::asking::Answers;
 use super::taken::{self, Followed};
 use crate::cells::{self, Cell};
 use crate::finder::Found;
@@ -106,7 +106,7 @@ pub(in crate::window) struct Beheld {
     /// What he picked an answer of whose session was told, which
     /// keeps a question he answered from being his again
     /// (asking.rs).
-    pub(super) settled: Settled,
+    pub(super) answers: Answers,
     /// Where the line that tells a session his press opened nothing
     /// of its look's file is sent, on a thread that waits on the
     /// node in the window's place.
@@ -373,7 +373,8 @@ impl<Out: Write> Window<Out> {
         // A thread that has gone tells nobody: the look stays.
         let said = match tell.map(|tell| self.lowers.send(tell)) {
             Ok(Ok(())) => {
-                self.beheld.settled.settles(drawn);
+                let now = (self.clock)();
+                self.beheld.answers.keeps(drawn, now);
                 format!("telling {by} you picked \"{label}\"")
             }
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
@@ -473,6 +474,7 @@ impl<Out: Write> Window<Out> {
                 }
                 // What he did is said as he did it: a choice by
                 // what it read as.
+                let pick = picked.is_some();
                 let did = picked.map_or_else(
                     || "saw it".to_owned(),
                     |label| format!("picked \"{}\"", cut(&label, PICKED)),
@@ -481,9 +483,12 @@ impl<Out: Write> Window<Out> {
                 if !told {
                     // A look whose session wasn't told stays listed,
                     // and his next coming to its cell tells it; a
-                    // question is his to answer again.
+                    // question its session wasn't told his pick of
+                    // is his to answer again, and no other is.
                     self.beheld.told.clear();
-                    self.beheld.settled.forgets();
+                    if pick {
+                        self.beheld.answers.gives_back(&by);
+                    }
                 }
                 // The node handed it on, which is not yet its
                 // session taking it (taken.rs).
@@ -500,7 +505,7 @@ impl<Out: Write> Window<Out> {
                 self.modes.note = Some(said.collect());
                 // Its session may have refused it already.
                 if let Ok(talk) = went {
-                    self.beheld.followed.follows(talk, by, did);
+                    self.beheld.followed.follows(talk, by, did, pick);
                     self.says_what_became();
                 }
                 return;

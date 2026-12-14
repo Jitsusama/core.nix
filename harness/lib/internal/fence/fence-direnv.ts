@@ -1,6 +1,6 @@
 /**
  * direnv inside the agent fence. The person's allow list stays
- * read-only there (`fence-home.ts`), so an `.envrc` a fenced command
+ * read-only there (`fence-read-only.ts`), so an `.envrc` a fenced command
  * approved never runs as the person in their own shell, where it would
  * run outside the fence. But that left every tree the work broker cut
  * unapproved inside, so `direnv exec .` in a new tree said it was

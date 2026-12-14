@@ -199,14 +199,19 @@ fn missed(name: &str, missed: Missed) -> Failure {
             Exit::Refused,
             format!("{name} refused {path}, answering HTTP {status}"),
         ),
+        // These three steer Joel to clear the accessory on its own
+        // screen, and come at pair-setup or verify, where nothing may
+        // have proved itself yet, so each is said as what answered says.
+        // Forget says remove-pairing's, inside the session, as the
+        // proven accessory's.
         Missed::Said(Missed::UNAVAILABLE) => Failure::new(
             Exit::Refused,
-            format!("{name} is paired with another HomeKit home"),
+            format!("what answered at {name}'s address says it's paired with another HomeKit home"),
         )
         .because("an accessory takes one; disconnect it from HomeKit on its own screen first"),
         Missed::Said(Missed::MAX_PEERS) => Failure::new(
             Exit::Refused,
-            format!("{name} holds as many pairings as it takes"),
+            format!("what answered at {name}'s address says it holds as many pairings as it takes"),
         )
         .because("disconnect it from HomeKit on its own screen to clear them"),
         Missed::Said(Missed::BACKOFF) => Failure::new(
@@ -215,9 +220,9 @@ fn missed(name: &str, missed: Missed) -> Failure {
         ),
         Missed::Said(Missed::MAX_TRIES) => Failure::new(
             Exit::Refused,
-            format!("{name} has had too many tries, and takes no more"),
+            format!("what answered at {name}'s address says it takes no more tries"),
         )
-        .because("it takes them again once it's reset on its own screen"),
+        .because("the accessory takes them again once it's reset on its own screen"),
         Missed::Said(Missed::BUSY) => Failure::new(
             Exit::TryAgain,
             format!("{name} is pairing with something else just now"),

@@ -70,7 +70,7 @@
  * command that renames a folder above its place, where that folder is
  * one a command may write: the place is hidden by its name, so the
  * next command reads it under the new one. A row within an entry the
- * fence keeps read-only (`READ_ONLY` in `fence-home.ts`) has no such
+ * fence keeps read-only (`READ_ONLY` in `fence-read-only.ts`) has no such
  * folder above it; the package's own rows under `~/.local/state` and
  * `~/.local/share` rest on the same. A config that tried to name
  * rows and can't be read hides nothing it can be trusted for, so
@@ -117,7 +117,10 @@
  * nothing and no probe would say so: it refuses too, judged against
  * the disk at each reading, by its closing stroke, a link at its
  * place and its spelling (`fence-hidden-rows.ts`, which says what
- * that costs).
+ * that costs). A row that is, or lies above, a place the fence lays
+ * itself refuses before that: the fence would empty what it bound
+ * there, a session's tree or its scratch among them
+ * (`fence-hidden-broad.ts`).
  * A history kept under another name
  * (a moved `HISTFILE`, `ZDOTDIR`, other consoles) is not hidden.
  * On both systems a history file missing as the command starts is not
@@ -153,6 +156,7 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
+import { broadRow, fencesOwn, type OwnPlace } from "./fence-hidden-broad.ts";
 import {
 	type FollowedReader,
 	followedOnDisk,
@@ -259,6 +263,8 @@ export interface MachineAsk {
 	readonly links?: LinkReader;
 	/** The settings a config home is named in, unless the process's. */
 	readonly env?: NodeJS.ProcessEnv;
+	/** What the fence lays under a home itself, unless its own list. */
+	readonly own?: (home: string) => readonly OwnPlace[];
 }
 
 /** What ends every refusal: who mends `what`, and who it doesn't stop. */
@@ -489,7 +495,8 @@ function standsAt(path: string): boolean {
  * reached through a link that leads nowhere or can't be followed, or,
  * to a config that is there, out of the home's settings, on through a
  * second link or back out of a folder its target names, the link
- * named; a row and
+ * named; a row is, or lies above, a place the fence lays itself
+ * (`fence-hidden-broad.ts`), which it would empty; a row and
  * the disk part, by its closing stroke, a link at its place or its
  * spelling, since the fence would hide nothing sure there; or the
  * config home this pi was started with
@@ -556,10 +563,35 @@ export function machineHidden(
 			};
 		}
 	}
+	const followed = ask.followed ?? followedOnDisk;
+	// Before the disk is held against the rows: what lies at a row
+	// named so is the fence's own, and the disk's refusal may name a
+	// command that takes a place away. The place said is the fence's own
+	// list's, never the row's text. A machine that names no rows asks
+	// nothing of where the fence's folders lie, which reads the disk.
+	const broad =
+		settled.places.length === 0
+			? undefined
+			: broadRow(
+					settled.places,
+					[...new Set([home, followed(home)])],
+					(ask.own ?? fencesOwn)(home),
+				);
+	if (broad !== undefined) {
+		const { at, what, set } = broad.place;
+		const mend =
+			set === undefined
+				? "Take the row out, and where something below it is to be hidden, name that place in a row of its own."
+				: `Take the row out, or start pi with ${set} naming a folder outside the row's place, and where something below the row is to be hidden, name that place in a row of its own.`;
+		return {
+			refused: `row ${broad.row} of the places this machine hides of its own ${broad.above ? "lies above" : "names"} ${at}, ${what} (${loaded.path}), so the fence would empty what it keeps or lays there itself and nothing fenced runs. ${mend} ${mendedOutside("row")}`,
+			read: settled.places,
+		};
+	}
 	const parted = partedFromDisk(settled.places, home, {
 		kind: ask.kind ?? kindOnDisk,
 		spelt: ask.spelt ?? speltOnDisk,
-		followed: ask.followed ?? followedOnDisk,
+		followed,
 	});
 	if (parted !== undefined) {
 		return {

@@ -1,0 +1,372 @@
+//! What the node's log says of the surface a sprout says asks it:
+//! proved of the one program its machine declares as proving its
+//! surfaces, in the unit declared for it, and dropped of any other,
+//! saying why. The kernel's folder of processes, the program and
+//! what the machine declares are stand-ins under a temporary folder,
+//! and each sprout names a machine no link reaches, so none starts.
+
+use std::os::unix::fs::symlink;
+
+use super::*;
+
+/// The process the stand-in kernel names at the connection.
+const ASKER: i32 = 61;
+
+/// When that process began, in clock ticks, as its `stat` tells.
+const BEGAN: u64 = 610;
+
+/// The unit skiff declares its surfaces are proved in.
+const UNIT: &str = "background.slice/agents.service";
+
+/// The folder the stand-in kernel tells of [`ASKER`] in, under `dir`.
+fn asker(dir: &Path) -> PathBuf {
+    dir.join("proc").join(ASKER.to_string())
+}
+
+/// Has the stand-in kernel under `dir` tell that [`ASKER`] runs in
+/// the control group `group`.
+fn grouped(dir: &Path, group: &str) {
+    fs::write(asker(dir).join("cgroup"), format!("0::{group}\n")).expect("its group is written");
+}
+
+/// Has the stand-in kernel under `dir` tell that [`ASKER`] runs the
+/// program `runs`, laid there as an empty file.
+fn running(dir: &Path, runs: &str) -> PathBuf {
+    let program = dir.join(runs);
+    fs::write(&program, "").expect("the program is laid");
+    let exe = asker(dir).join("exe");
+    let _ = fs::remove_file(&exe);
+    symlink(&program, exe).expect("its program is named");
+    program
+}
+
+/// Writes what skiff declares under `dir`: nothing but `proves`,
+/// what it proves a surface by, where it declares that.
+fn declaring(dir: &Path, proves: Option<Value>) {
+    let mut said = json!({"reach": [], "outlives": [], "costs_money": false, "taints": []});
+    if let (Some(proves), Some(said)) = (proves, said.as_object_mut()) {
+        said.insert("proves_surfaces".to_owned(), proves);
+    }
+    fs::write(dir.join("declared.json"), said.to_string()).expect("what it declares is written");
+}
+
+/// Skiff under `dir`, its asker judged `by`, answering [`ASKER`] as
+/// everything a surface is proved by stands: the kernel's stand-in
+/// tells it began at [`BEGAN`], runs in [`UNIT`] below the person's
+/// service manager and runs the program that the link skiff
+/// declares leads to.
+fn skiff_proving(dir: &Path, by: By) -> Shared<Memory> {
+    fs::create_dir_all(asker(dir)).expect("its folder is made");
+    fs::write(asker(dir).join("status"), "Name:\tagents\nPPid:\t1\n").expect("its status");
+    let stat = format!("{ASKER} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {BEGAN} 0\n");
+    fs::write(asker(dir).join("stat"), stat).expect("its stat is written");
+    grouped(
+        dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{UNIT}"),
+    );
+    let program = running(dir, "agents-in-the-store");
+    let link = dir.join("agents-in-the-profile");
+    symlink(program, &link).expect("the profile's link is laid");
+    declaring(dir, Some(json!({"unit": UNIT, "program": link})));
+    let mut skiff = forking_skiff(dir, &[], by);
+    skiff.processes = Arc::new(Processes::Folder(dir.join("proc")));
+    skiff.client = Some(ASKER);
+    skiff.client_started = Some(BEGAN);
+    skiff.declared = dir.join("declared.json");
+    skiff
+}
+
+/// The lines skiff's log says of a surface once it has answered a
+/// sprout that says `surface` asks it, where it says one, asked for
+/// tern, which no link reaches, so it is refused once its asker is
+/// judged.
+async fn said_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<String> {
+    let mut asked = json!({"words": ["make tea"], "folder": dir.join("harbour"), "on": "tern"});
+    if let (Some(surface), Some(asked)) = (surface, asked.as_object_mut()) {
+        asked.insert("surface".to_owned(), json!(surface));
+    }
+    let asked = serde_json::from_value::<Sprout>(asked);
+    let asked = asked.expect("a sprout may say which surface asks it");
+    let refused = answered(skiff, asked).await;
+    assert!(
+        !matches!(refused, Answer::Ok(_)),
+        "wanted no start, since no link reaches tern: {refused:?}"
+    );
+    crate::lines::said_holding("surface")
+}
+
+// Most sprouts name no surface: a session's, the command's, a
+// surface of a build from before the word. The log says nothing of
+// a surface for one, though everything would prove its asker.
+#[tokio::test]
+async fn a_sprout_that_names_no_surface_says_nothing_of_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let said = said_of(&skiff, &dir, None).await;
+    assert_eq!(
+        said,
+        Vec::<String>::new(),
+        "wanted no line of a surface where none was named"
+    );
+}
+
+/// How a line of a dropped word ends, whatever dropped it.
+const GOES_ON: &str = "; it goes on as one that named no surface";
+
+/// The one line of `said`, where it is the line of a word dropped
+/// for `why`: its cause alone, the words around it taken off.
+fn dropped_for(said: &[String]) -> &str {
+    let [line] = said else {
+        panic!("wanted one line of the surface: {said:?}");
+    };
+    line.strip_prefix("a sprout says the surface launcher asks it, and the word is dropped: ")
+        .and_then(|rest| rest.strip_suffix(GOES_ON))
+        .unwrap_or_else(|| panic!("wanted the line of a word dropped, saying why: {line}"))
+}
+
+// The launcher asks through one program, and the node takes that
+// program's word of the surface only where the kernel tells it runs
+// in the unit the machine declares, as the program the declared
+// link leads to. The log says so in one line, naming the surface
+// and the unit, though the sprout itself is refused.
+#[tokio::test]
+async fn a_surface_said_by_the_declared_program_in_its_unit_is_said_proved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout is asked by the surface launcher: its asker runs in the unit {UNIT} as \
+             the program this machine declares as proving its surfaces"
+        )],
+        "wanted the one line of a surface proved, naming it and the unit"
+    );
+}
+
+// Any process of the account may say the word. One in another unit
+// of the person's service manager is not the declared program's,
+// and the log names the unit found beside the one declared.
+#[tokio::test]
+async fn a_surface_said_from_another_unit_is_dropped_naming_the_unit_found() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let found = "app.slice/app-kitty-2830.scope";
+    grouped(
+        &dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{found}"),
+    );
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs in the unit {found}, not in {UNIT}, which this machine declares \
+             as proving its surfaces"
+        ),
+        "wanted the unit found named beside the one declared"
+    );
+}
+
+// A login over SSH runs below no unit of the person's service
+// manager, and the word said from there is dropped saying so.
+#[tokio::test]
+async fn a_surface_said_from_below_no_manager_is_dropped_saying_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    grouped(&dir, "/user.slice/user-1000.slice/session-4.scope");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs in no unit of the person's service manager, not in {UNIT}, which \
+             this machine declares as proving its surfaces"
+        ),
+        "wanted it said that its asker runs below no manager"
+    );
+}
+
+// The unit alone proves nothing: a command run in it that is not
+// the declared program is dropped, the log naming the program found
+// and where the declared link leads.
+#[tokio::test]
+async fn a_surface_said_by_another_program_in_the_unit_is_dropped_naming_the_program_found() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let found = running(&dir, "another-program");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs the program {}, not {}, where {} leads, which this machine declares \
+             as proving its surfaces",
+            found.display(),
+            dir.join("agents-in-the-store").display(),
+            dir.join("agents-in-the-profile").display()
+        ),
+        "wanted the program found named beside where the declared link leads"
+    );
+}
+
+// A switch moves the link before the program it starts again, and
+// a link may be laid that leads nowhere: the word is dropped and
+// the log says the declared path leads nowhere.
+#[tokio::test]
+async fn a_surface_is_dropped_where_the_declared_program_leads_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let link = dir.join("agents-in-the-profile");
+    fs::remove_file(&link).expect("the link is taken away");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(&said);
+    let opens = format!(
+        "{}, the program this machine declares as proving its surfaces, leads nowhere: ",
+        link.display()
+    );
+    assert!(
+        why.starts_with(&opens),
+        "wanted the declared path said to lead nowhere, then why: {why}"
+    );
+}
+
+// A process that ended as it asked leaves nothing of itself to
+// read: the word is dropped, the log saying which reading failed,
+// its unit's first and then its program's.
+#[tokio::test]
+async fn a_surface_is_dropped_where_the_askers_unit_or_program_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    fs::remove_file(asker(&dir).join("exe")).expect("its program is named no more");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(&said);
+    assert!(
+        why.starts_with("the program its asker runs couldn't be read: "),
+        "wanted the program said unread, then why: {why}"
+    );
+    fs::remove_file(asker(&dir).join("cgroup")).expect("its group is told no more");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(said.get(1..).unwrap_or_default());
+    assert!(
+        why.starts_with("the unit its asker runs in couldn't be read: "),
+        "wanted the unit said unread ahead of the program, then why: {why}"
+    );
+}
+
+// An agent's process is told by other marks, and nothing it says of
+// a surface is weighed further.
+#[tokio::test]
+async fn a_surface_said_by_an_agents_process_is_dropped_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Agent(crate::declared::Kind::Fence));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        "its asker is an agent's process",
+        "wanted an agent's word dropped as an agent's"
+    );
+}
+
+// A machine that declares nothing as proving its surfaces proves
+// none, whatever runs there.
+#[tokio::test]
+async fn a_surface_is_dropped_on_a_machine_that_declares_nothing_as_proving_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    declaring(&dir, None);
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        "this machine declares nothing as proving its surfaces",
+        "wanted it said that the machine declares none"
+    );
+}
+
+// A Mac's kernel names no unit of a process, so nothing there tells
+// the declared program from any other of the account.
+#[tokio::test]
+async fn a_surface_is_dropped_where_the_kernel_names_no_unit_of_a_process() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    skiff.processes = Arc::new(Processes::Listed(dir.join("nowhere")));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        "this machine's kernel names no unit of a process",
+        "wanted it said that the kernel names no unit"
+    );
+}
+
+// A connection the kernel names no process at has no asker to
+// prove.
+#[tokio::test]
+async fn a_surface_is_dropped_where_nothing_names_the_process_that_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    skiff.client = None;
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        "nothing names the process that asks it",
+        "wanted it said that nothing names its asker"
+    );
+}
+
+// A process's number is taken again once it ends. One that began at
+// another time than the process that connected is not proved, though
+// it runs the declared program in its unit.
+#[tokio::test]
+async fn a_surface_is_dropped_of_a_process_that_took_the_askers_number() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    skiff.client_started = Some(BEGAN - 1);
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        "the process that asked can't be told from one that took its number since",
+        "wanted a process that began at another time left unproved"
+    );
+}
+
+// What is said for a surface goes into the log only where it is a
+// word of lowercase letters, so nothing an asker writes there steers
+// a line or fills one: any other is dropped and never said back,
+// though everything else proves its asker.
+#[tokio::test]
+async fn a_surface_named_in_no_lowercase_word_is_dropped_and_never_said_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let long = "a".repeat(33);
+    for misnamed in [
+        "",
+        "Launcher",
+        "the launcher",
+        "launcher2",
+        "launch\ner",
+        &long,
+    ] {
+        let before = crate::lines::said_holding("surface").len();
+        let said = said_of(&skiff, &dir, Some(misnamed)).await;
+        assert_eq!(
+            said.get(before..),
+            Some(
+                &[format!(
+                    "a sprout names the surface that asks it in no word of lowercase letters, \
+                     32 at most, and the word is dropped{GOES_ON}"
+                )][..]
+            ),
+            "wanted one line that says none of {misnamed:?}"
+        );
+    }
+}

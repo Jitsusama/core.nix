@@ -318,11 +318,14 @@ fn liaisons(id: &str, team: &Team, teams: &BTreeMap<&str, Team>) -> Vec<Value> {
         .collect()
 }
 
-/// The newest of what any of the team's sessions landed, and which did.
+/// The newest change any of the team's sessions merged, and which did.
+/// A review one approved or a post one made is said as a landing for
+/// its person to read, and is nothing the team landed.
 fn landed(team: &Team) -> Value {
     team.members
         .iter()
         .flat_map(|member| member.landings.iter().map(move |landing| (member, landing)))
+        .filter(|(_, landing)| landing.approval.is_none() && landing.posted.is_none())
         .max_by(|(_, one), (_, other)| one.at.cmp(&other.at))
         .map_or(Value::Null, |(member, landing)| {
             json!({
@@ -343,6 +346,7 @@ mod tests {
     use super::teams;
     use crate::record::{Landing, Session, State, Want};
 
+    mod landed;
     mod paused;
 
     /// A session `id` standing as `state`, answering to `orchestrator`, on

@@ -54,13 +54,13 @@
 //! held moved after a count is known whether or not a cell was told.
 //! No unit's part names a file, and nothing here is served by the
 //! daemon interface. Only what a room is told crosses a link
-//! ([`rooms`]): the units the table opens to every cell, asked for
+//! ([`machines`]): the units the table opens to every cell, asked for
 //! by the end of a link the node keeps to that room.
 //!
 //! What a change holds is let go once no receptor has said it for a
 //! [`SAID_WITHIN`], as where its receptor stopped reading it without
 //! saying it ended, or neither a sense nor a room is of it any
-//! longer ([`rooms::Rooms`]): a field's value
+//! longer ([`machines::Machines`]): a field's value
 //! stands only as long as something still says the change. It is not
 //! let go as its last sense goes, since senses come and go with every
 //! gathering, one that stops among them, and a change let go then
@@ -162,7 +162,7 @@ struct Held {
     aside: aside::Aside,
     /// What each room this node tells last asked of, kept a while
     /// past its ask and never put to rest.
-    rooms: rooms::Rooms,
+    machines: machines::Machines,
     /// The senses of each place that senses this node now, held while
     /// it stays and never put to rest.
     asking: asked::Asking,
@@ -190,7 +190,7 @@ pub(super) struct Tray {
     /// Whether it last failed to be put to rest, so that is said once.
     failing: AtomicBool,
     /// The refusals of what a room senses the log said this run.
-    refusals: rooms::Refusals,
+    refusals: machines::Refusals,
     /// When the log last said, by the cell, that a read of it was
     /// kept from records of its own ([`Self::answered`]).
     said_held: Mutex<BTreeMap<String, i64>>,
@@ -219,7 +219,7 @@ impl Tray {
             told: watch::Sender::new(0),
             waiting: Mutex::default(),
             failing: AtomicBool::new(false),
-            refusals: rooms::Refusals::default(),
+            refusals: machines::Refusals::default(),
             said_held: Mutex::default(),
             kept_said: tokio::sync::Mutex::default(),
         };
@@ -705,11 +705,11 @@ mod asked;
 mod found;
 mod kept_said;
 mod lanes;
+mod machines;
 mod moved;
 mod record;
 mod rekeyed;
 mod rest;
-mod rooms;
 mod source;
 #[cfg(test)]
 mod tests;

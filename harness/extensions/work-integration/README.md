@@ -349,7 +349,7 @@ has its push carried by its road (`lib/core/work/push-road.ts`):
 and the branch as the last two words of its last command. It runs
 outside any fence, so name a program no fenced command can write:
 one in the store, or one under `~/.local/state/rooms`, which the
-fence keeps read-only for this (`lib/internal/fence/fence-home.ts`).
+fence keeps read-only for this (`lib/internal/fence/fence-read-only.ts`).
 That holds where the folder and the two above it are folders: laid
 as a link it is not kept, and every fenced command loses its writes
 to the home's state. It holds for fences laid by code that has the

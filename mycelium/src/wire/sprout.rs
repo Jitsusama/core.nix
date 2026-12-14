@@ -110,4 +110,51 @@ pub struct Sprout {
     /// named the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub once: Option<String>,
+    /// Which of the person's surfaces asks it, as its asker says: one
+    /// word of lowercase letters, such as `launcher`. The node keeps
+    /// the word only of an asker it proves to be the program its
+    /// machine declares as proving its surfaces
+    /// ([`crate::declared::ProvesSurfaces`]); any other's is dropped,
+    /// its log saying why, and the sprout goes on as one that named
+    /// none. Left out where it names none. A node from before it
+    /// refuses a sprout that says it, as any field it doesn't know,
+    /// naming the field, so its asker asks again without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Sprout;
+
+    // The launcher's sprout says it is the launcher's by one key,
+    // and a node that takes the sprout on to another writes it as
+    // it read it.
+    #[test]
+    fn a_sprout_says_the_surface_that_asks_it_and_is_written_as_it_was_read() {
+        let said = json!({"words": ["make", "tea"], "surface": "launcher"});
+        let read = serde_json::from_value::<Sprout>(said.clone());
+        let read = read.expect("a sprout may say which surface asks it");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted the surface written back under its key"
+        );
+    }
+
+    // A node from before the word refuses a sprout that holds the
+    // key, so one that names no surface must write none, or every
+    // sprout would be refused there.
+    #[test]
+    fn a_sprout_that_names_no_surface_writes_no_key_of_one() {
+        let said = json!({"words": ["make", "tea"]});
+        let read = serde_json::from_value::<Sprout>(said.clone()).expect("a sprout reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted nothing written beyond what was said"
+        );
+    }
 }

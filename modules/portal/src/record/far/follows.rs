@@ -1,8 +1,8 @@
-//! What a far record gains, heard as it is written. Once the whole
-//! record was read the node was asked every other second what it
-//! had gained, and each ask ran a reader on the machine that holds
-//! the log: the page stood up to two seconds behind its session,
-//! and a session at rest cost a reader at each look.
+//! What a far talk gains, heard as it is written. A node was
+//! asked every other second what a record had gained, and each
+//! ask ran a reader on the machine that holds the log: what
+//! showed it stood up to two seconds behind its session, and a
+//! session at rest cost a reader at each look.
 //!
 //! So the node is asked to follow (mycelium's PROTOCOL.md, Entries,
 //! `follow`): the same ask for what the record gained, with the
@@ -10,9 +10,8 @@
 //! it as any ask and then says each entry as the log gains it, and
 //! `"Quiet"` each quarter of a minute in which it gains none, so a
 //! node that says nothing for longer than that has stopped. What it
-//! says is read a little at a time between looks at the terminal,
-//! for a quarter of a second where nothing comes, which is as
-//! often as a log here is read.
+//! says is read a little at a time, for a quarter of a second
+//! where nothing comes, which is as often as a log here is read.
 //!
 //! A follow doesn't always stand. A node cuts one at a bound of
 //! its own, as it does every follow made over a link at five
@@ -26,7 +25,7 @@
 //! one that failed or went quiet. Each but the last says so, and
 //! its word ends the follow, whether or not it hangs up after:
 //! a node that kept the connection would else be heard for as
-//! one that follows, and the page stand still. The record is then
+//! one that follows, and the talk stand still. The record is then
 //! asked what it gained every other second as it was, and asked
 //! to follow again after a minute, by which a node that was
 //! started again or a follow that another gave up is found.
@@ -37,22 +36,21 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::Far;
 use super::newest::Wants;
-use super::wire::{Asked, HELD, LINE, Told, Wire, bytes};
+use super::wire::{Asked, HELD, LINE, Wire, bytes};
 use crate::node::waited::{line, waits_on};
 
 /// How long a follow is waited on for the node to say anything,
 /// each time it is heard: as long as a log here is left between
-/// reads, so the terminal is looked at as often beside either.
+/// reads, so an ask of the talk waits no longer on either.
 const BEAT: Duration = Duration::from_millis(250);
 
 /// How long it is waited on once more for what the node says next,
 /// having said a line: what is there already and no more.
 const MOMENT: Duration = Duration::from_millis(1);
 
-/// The most lines of a follow taken before the terminal is looked
-/// at again, some four mebibytes of a reader's where each is full.
+/// The most lines of a follow taken at one hearing, some four
+/// mebibytes of a reader's where each is full.
 const LINES: usize = 64;
 
 /// How long a node that followed nothing is left before it is
@@ -99,40 +97,20 @@ enum Ended {
     Later,
 }
 
-impl Far {
-    /// Whether the node is saying what the record gains as it is
-    /// written, so nothing is to be left between two reads of it.
-    pub fn followed(&self) -> bool {
-        self.follows.heard.is_some()
+impl Follows {
+    /// Whether the node is asked to follow the record now.
+    pub(super) fn asked(&self) -> bool {
+        self.heard.is_some()
     }
 
     /// Whether the node has answered an ask to follow and gone on
     /// with it, which is said of the record once.
-    pub fn stands(&self) -> bool {
+    pub(super) fn stands(&self) -> bool {
         let settled =
             |hearing: &Hearing| hearing.heard.is_some() && hearing.asked.elapsed() >= SETTLED;
-        self.follows.heard.as_deref().is_some_and(settled)
+        self.heard.as_deref().is_some_and(settled)
     }
 
-    /// Gives the page what a follow of the record says, and says
-    /// whether its lines changed. None where the record isn't
-    /// followed now, and is to be asked what it gained: while the
-    /// talk before the entries read is still to come, and until a
-    /// node that followed nothing is asked again.
-    pub(super) fn follows(&mut self) -> Option<bool> {
-        if self.earlier.is_some() {
-            return None;
-        }
-        let heard = self.follows.hears(&mut self.wire)?;
-        let mut changed = false;
-        for entry in heard {
-            changed |= self.takes(entry);
-        }
-        Some(changed)
-    }
-}
-
-impl Follows {
     /// Hears what a follow of the record asked by `wire` says,
     /// asking for one first where none stands and it is time to:
     /// the entries the record gained. None where it isn't followed
@@ -225,12 +203,7 @@ impl Hearing {
             // entry read whole.
             self.held.extend(bytes(piece).ok_or(Ended::Later)?);
             let last = wire.last.clone();
-            let told = wire.takes(&mut self.held, &Wants::Gained, &mut Asked::default());
-            let entry = |told| match told {
-                Told::Entry(entry) => Some(entry),
-                Told::Caught { .. } | Told::Piece => None,
-            };
-            gained.extend(told.into_iter().filter_map(entry));
+            gained.extend(wire.takes(&mut self.held, &Wants::Gained, &mut Asked::default()));
             self.gained |= wire.last != last;
             return if self.held.len() > HELD {
                 Err(Ended::Later)
@@ -265,18 +238,34 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::record::far::Afar;
     use crate::record::far::newest::NEWEST;
-    use crate::record::far::newest::tests::{answer, caught};
+    use crate::record::far::newest::tests::answer;
     use crate::record::far::tests::{Node, PAUSE, entering, entry, out};
-    use crate::record::tests::said;
+    use crate::record::talk::Gained;
     use crate::wrote::{replied, typed};
 
-    impl Far {
-        /// The record as one whose node followed nothing a moment
-        /// ago, for the cases of an ask for what it gained.
-        pub(in crate::record::far) fn unfollowed(mut self) -> Self {
-            self.follows.until = Some(Instant::now() + AGAIN);
-            self
+    /// A far talk as a case reads it, and the entries it has
+    /// said, each by its id.
+    struct Read {
+        afar: Afar,
+        held: Vec<String>,
+    }
+
+    impl Read {
+        /// Reads once for what the talk gained, and says whether
+        /// an entry came: none where the node gave no answer.
+        fn more(&mut self) -> Option<bool> {
+            let Ok(Some(Gained::Entries(gained))) = self.afar.gained() else {
+                return None;
+            };
+            self.held
+                .extend(gained.iter().map(|entry| entry.id.clone()));
+            Some(!gained.is_empty())
+        }
+
+        fn followed(&self) -> bool {
+            self.afar.follows.asked()
         }
     }
 
@@ -290,26 +279,29 @@ mod tests {
         ]
     }
 
-    /// The record of `s1` at `node`, read whole, waiting on the node
-    /// a minute for the first line of an answer and `quiet` for each
-    /// after it.
-    fn read(node: &Node, quiet: Duration) -> Far {
+    /// The talk of `s1` at `node`, its newest read, waiting on the
+    /// node a minute for the first line of an answer and `quiet`
+    /// for each after it, and asked as often as a case reads.
+    fn read(node: &Node, quiet: Duration) -> Read {
         let waits = (Duration::from_secs(60), quiet);
-        let far = Far::within(&node.socket(), "s1", waits, &mut |_| Ok(()));
-        far.expect("the node says the record")
+        let read = Afar::within(&node.socket(), "s1", waits, Duration::ZERO);
+        let (afar, newest) = read.expect("the node says the talk");
+        let held = newest.entries.iter().map(|entry| entry.id.clone());
+        let held = held.collect();
+        Read { afar, held }
     }
 
     /// Reads `far` for what it gained until `done` says it has all
     /// a case waits for, forty times at the most, which is ten
     /// seconds of a follow that says nothing.
-    fn until(far: &mut Far, done: impl Fn(&Far) -> bool) {
+    fn until(far: &mut Read, done: impl Fn(&Read) -> bool) {
         for _ in 0..40 {
             if done(far) {
                 return;
             }
             let _ = far.more();
         }
-        panic!("it never came: the page is {:?}", said(far.page()));
+        panic!("it never came: it said {:?}", far.held);
     }
 
     /// An ask to follow after the entry `after`.
@@ -324,9 +316,9 @@ mod tests {
 
     /// Whether the node has said a line of the follow that stands,
     /// by which it has said what it was asked.
-    fn answered(far: &Far) -> bool {
+    fn answered(far: &Read) -> bool {
         let heard = |hearing: &Hearing| hearing.heard.is_some();
-        far.follows.heard.as_deref().is_some_and(heard)
+        far.afar.follows.heard.as_deref().is_some_and(heard)
     }
 
     const MINUTE: Duration = Duration::from_secs(60);
@@ -350,12 +342,11 @@ mod tests {
         ];
         let node = Node::of("record-far-followed", vec![answer(&[one]), followed]);
         let mut far = read(&node, MINUTE);
-        assert!(!far.followed(), "nothing is followed before it is read");
-        until(&mut far, |far| said(far.page()).len() == 2);
+        assert!(!far.followed(), "nothing is followed before it is asked");
+        until(&mut far, |far| far.held.len() == 2);
         assert!(far.followed(), "the node goes on being heard");
-        until(&mut far, |far| said(far.page()).len() == 3);
-        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
-        assert_eq!(said(far.page()), held, "each entry, as it was said");
+        until(&mut far, |far| far.held.len() == 3);
+        assert_eq!(far.held, ["e1", "e2", "e3"], "each entry, as it was said");
         let asked = [newest(), follow("e1")];
         assert_eq!(node.asked(), asked, "one ask for all it gained");
     }
@@ -367,21 +358,22 @@ mod tests {
         let followed = vec![PAUSE.to_owned(), entering(), PAUSE.to_owned()];
         let node = Node::of("record-far-stands", vec![answer(&[one]), followed]);
         let mut far = read(&node, MINUTE);
-        assert!(!far.stands(), "no follow is asked for yet");
-        let asked = |far: &mut Far, at: Option<Instant>| {
-            let hearing = far.follows.heard.as_mut().expect("a follow stands");
+        let follows = |far: &Read| (far.afar.follows.stands(), far.afar.followed());
+        assert_eq!(follows(&far), (false, Some(false)), "none asked for yet");
+        let asked = |far: &mut Read, at: Option<Instant>| {
+            let hearing = far.afar.follows.heard.as_mut().expect("a follow stands");
             hearing.asked = at.expect("a clock that has run so long");
         };
-        assert_eq!(far.more().ok(), Some(false), "it is asked to follow");
+        assert_eq!(far.more(), Some(false), "it is asked to follow");
         asked(&mut far, Instant::now().checked_sub(SETTLED));
-        assert!(!far.stands(), "one the node hasn't answered");
+        assert_eq!(follows(&far), (false, None), "one the node hasn't answered");
         until(&mut far, answered);
         // A node that follows nothing has answered too, and hangs
         // up only a moment after.
         asked(&mut far, Some(Instant::now()));
-        assert!(!far.stands(), "one answered this moment");
+        assert_eq!(follows(&far), (false, None), "one answered this moment");
         asked(&mut far, Instant::now().checked_sub(SETTLED));
-        assert!(far.stands(), "one that has gone on a second");
+        assert_eq!(follows(&far), (true, Some(true)), "one gone on a second");
     }
 
     #[test]
@@ -398,14 +390,14 @@ mod tests {
         ];
         let node = Node::of("record-far-unfollowed", answers);
         let mut far = read(&node, MINUTE);
-        until(&mut far, |far| {
-            said(far.page()).len() == 2 && !far.followed()
-        });
-        assert_eq!(far.more().ok(), Some(true), "an entry gained, asked for");
-        assert_eq!(far.more().ok(), Some(false), "nothing gained");
+        until(&mut far, |far| far.held.len() == 2 && !far.followed());
+        assert_eq!(far.more(), Some(true), "an entry gained, asked for");
+        assert_eq!(far.more(), Some(false), "nothing gained");
         // The minute it is left for has gone.
-        far.follows.until = Some(Instant::now());
-        until(&mut far, |far| far.follows.until > Some(Instant::now()));
+        far.afar.follows.until = Some(Instant::now());
+        until(&mut far, |far| {
+            far.afar.follows.until > Some(Instant::now())
+        });
         let asked = [
             newest(),
             follow("e1"),
@@ -432,18 +424,19 @@ mod tests {
         ];
         let node = Node::of("record-far-follow-cut", answers);
         let mut far = read(&node, MINUTE);
-        until(&mut far, |far| far.follows.until.is_some());
-        assert_eq!(far.more().ok(), Some(false), "asked what it gained");
+        until(&mut far, |far| far.afar.follows.until.is_some());
+        assert_eq!(far.more(), Some(false), "asked what it gained");
         let asked = [newest(), follow("e1"), follow("e2"), json!({"after": "e2"})];
         assert_eq!(node.asked(), asked, "again at once only after an entry");
-        far.follows.until = None;
-        assert_eq!(far.more().ok(), Some(false), "it is asked to follow");
+        far.afar.follows.until = None;
+        assert_eq!(far.more(), Some(false), "it is asked to follow");
         let long = Instant::now().checked_sub(STOOD);
-        let hearing = far.follows.heard.as_mut().expect("a follow stands");
+        let hearing = far.afar.follows.heard.as_mut();
+        let hearing = hearing.expect("a follow stands");
         hearing.asked = long.expect("a clock that has run so long");
         let anew = |hearing: &Hearing| Some(hearing.asked) > long;
         until(&mut far, |far| {
-            answered(far) && far.follows.heard.as_deref().is_some_and(anew)
+            answered(far) && far.afar.follows.heard.as_deref().is_some_and(anew)
         });
         assert_eq!(node.asked(), [follow("e2"), follow("e2")], "again at once");
     }
@@ -471,12 +464,12 @@ mod tests {
         ];
         let node = Node::of("record-far-follow-refused", answers);
         let mut far = read(&node, Duration::from_millis(100));
-        until(&mut far, |far| said(far.page()).len() == 2);
-        far.follows.until = None;
-        until(&mut far, |far| far.follows.until.is_some());
-        assert_eq!(far.more().ok(), Some(false), "asked what it gained");
-        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
-        assert_eq!(said(far.page()), held, "a node let go is heard no more");
+        until(&mut far, |far| far.held.len() == 2);
+        far.afar.follows.until = None;
+        until(&mut far, |far| far.afar.follows.until.is_some());
+        assert_eq!(far.more(), Some(false), "asked what it gained");
+        let held = ["e1", "e2", "e3"];
+        assert_eq!(far.held, held, "a node let go is heard no more");
         let asked = [
             newest(),
             follow("e1"),
@@ -504,7 +497,7 @@ mod tests {
             let test = format!("record-far-follow-over-{which}");
             let node = Node::of(&test, vec![answer(std::slice::from_ref(&one)), said]);
             let mut far = read(&node, MINUTE);
-            assert_eq!(far.more().ok(), Some(false), "it is asked to follow");
+            assert_eq!(far.more(), Some(false), "it is asked to follow");
             // Its word may come a moment after its first line.
             for _ in 0..2 {
                 if far.followed() {
@@ -512,7 +505,8 @@ mod tests {
                 }
             }
             assert!(!far.followed(), "a follow the node ended: {which}");
-            assert!(far.follows.until.is_some(), "asked again later: {which}");
+            let later = far.afar.follows.until.is_some();
+            assert!(later, "asked again later: {which}");
         }
     }
 
@@ -523,36 +517,7 @@ mod tests {
         let followed = vec![entering(), odd, out(&two), PAUSE.to_owned()];
         let node = Node::of("record-far-follow-odd", vec![answer(&[one]), followed]);
         let mut far = read(&node, MINUTE);
-        until(&mut far, |far| far.follows.until.is_some());
-        assert_eq!(said(far.page()), ["Person e1: One"], "what came after");
-    }
-
-    #[test]
-    fn a_record_is_followed_only_once_the_talk_before_its_newest_is_read() {
-        let [one, two, three, _] = lines();
-        let answers = vec![
-            answer(&[three, caught("e3", true)]),
-            answer(&[two, caught("e2", true)]),
-            answer(&[]),
-            answer(&[one, caught("e1", false)]),
-            vec![entering(), PAUSE.to_owned()],
-        ];
-        let node = Node::of("record-far-follow-owed", answers);
-        let mut far = read(&node, MINUTE);
-        assert_eq!(far.more().ok(), Some(false), "a block, and more owed");
-        assert!(!far.followed(), "followed with the talk before owed");
-        assert_eq!(far.more().ok(), Some(true), "the record's first is read");
-        assert!(far.followed(), "it is followed once it is whole");
-        until(&mut far, answered);
-        let before = |entry: &str| json!({"lean": true, "last": 2000, "before": entry});
-        let asked = [
-            newest(),
-            before("e3"),
-            json!({"lean": true, "after": "e3"}),
-            before("e2"),
-            // Lean, as the reader answers.
-            json!({"lean": true, "after": "e3", "follow": true}),
-        ];
-        assert_eq!(node.asked(), asked, "what each ask was for");
+        until(&mut far, |far| far.afar.follows.until.is_some());
+        assert_eq!(far.held, ["e1"], "what came after");
     }
 }
