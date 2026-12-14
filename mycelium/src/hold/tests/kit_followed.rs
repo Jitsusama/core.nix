@@ -42,7 +42,7 @@ fn linked(folder: &Path, name: &str) -> PathBuf {
 /// node starts, against the accounts a test's folder is sealed to.
 fn as_its_node_carries(given: &Path) -> Kit {
     let declarers = [0, 65534, rustix::process::getuid().as_raw()];
-    crate::declared::kit_checked(given, &declarers)
+    crate::hold::kit::as_a_node_starts(given, &declarers)
 }
 
 /// A node's starter of holds that carries `kit`, its holder a

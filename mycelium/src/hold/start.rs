@@ -473,7 +473,7 @@ impl Starter {
         if login {
             holder.arg("--login");
             // A terminal's hold has the person's own path already.
-            if let Some(kit) = self.kit.as_ref().and_then(Kit::carried) {
+            if let Some(kit) = self.kit.as_ref().and_then(Kit::for_a_hold) {
                 holder.arg("--kit").arg(kit);
             }
         }
