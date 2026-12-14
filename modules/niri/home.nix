@@ -426,9 +426,14 @@ in
             color "${colours.accent}80"
         }
     }
+    // The border is a line round a window, never a slab behind it: niri
+    // draws it behind any window that keeps its own decorations, as kitty
+    // says it does to draw none, and a page that lets the picture through
+    // would be tinted by the border's colour instead.
     window-rule {
         geometry-corner-radius ${toString shape.radius}
         clip-to-geometry true
+        draw-border-with-background false
     }
     overview {
         backdrop-color "${colours.deepest}"

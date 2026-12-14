@@ -52,6 +52,7 @@ that day, in the look he took for Code (the web-design skill's
 | `outline.ts`   | the same cells as an outline, with balance and spend last   |
 | `outlining.ts` | the outline view on the kit's walk: its folds, its drawing  |
 | `tree.ts`      | the outline written into the page, and a row read back      |
+| `strip.ts`     | a group's marks on its line: fitted, named, opened, walked  |
 | `finder.ts`    | the find's line                                             |
 | `work.ts`      | new work's line, handing words to the launcher              |
 | `sprout.ts`    | the link new work hands the launcher, and what it offers    |
@@ -433,12 +434,13 @@ So:
   line of facts, its context and its turns.
 
 A receptor opens to the cells that took what it heard and a husk to the
-cells it made, each a cell's row, set as one is at rest in the outline:
-its own mark, its name in the names' weight at the reading size, and
-small and aside what that cell does, in the ink of who must act where it
-asks, and then held to two lines in the outline, as every row that asks
-is. That they took what the receptor heard is said once, in the fact
-under them. Who listens to a receptor is one line said aside, over that
+cells it made, each a cell's row, set as one that asks nothing is at
+rest in the outline: its own mark, its name light at the reading size,
+and small and aside what that cell does, in the ink of who must act
+where it asks; in the outline what it asks stands under its name, on two
+lines at the most, in the words' ink, as every row that asks does there.
+That they took what the receptor heard is said once, in the fact under
+them. Who listens to a receptor is one line said aside, over that
 fact: "heard by", the first two by name, each leading to its cell, and
 the rest counted, its mark a dotted line as the map draws one.
 
@@ -456,7 +458,7 @@ word's box, so no cut ends on it; and a text is given a box for each of
 its first 48 words and one for the rest, since a peer writes these words
 and no line shows more. So are a plan's
 title, what a cell is for on its two lines (`lined`), and in the outline
-a row's name and what it says. Two names said aside, cut to their first
+a row's name and what it asks, each on two lines. Two names said aside, cut to their first
 words already, stand whole on a desk's line; where a line is still too
 short the last gives way first, by the layout, so the room a cut leaves
 is at the names' end and never between two. On a phone the names keep
@@ -561,32 +563,99 @@ and g is the key its window's way out wears on an opened cell, as the
 drawing has it, so here g goes to no first row. The cursor's sprig is the
 kit's file, masked from `outline.css`.
 
-A row is one line, a target tall, in one grid the window wide to 72 rem,
-set from the page's edge as the title is: its mark, its name, what it
-says, and how long ago, the ages ending on one edge. Of what the marks
-and the ages leave, a name has five parts in eleven and what the row says
-the rest: about 30 rem of 72 at 1728 and 1280 px, and 25 of 61 at 1024. A
-name or a phrase longer than its column is cut at a word's end by the
-layout, so the page holds every word, and is whole one step in; a name
-ends a mark's column, 2 rem, short of what its row says, as it starts one
-in, so a name cut at its column's end never runs into the phrase. A row that asks
-something of him, or tells of trouble, says it to be read and not aside:
-at the reading size, upright, in the ink of who must act, on two lines
-where one can't hold it and only then cut, so such a row is taller by
-that line; a quiet row's note stays small and italic. A cell's row inside
-an opened machine asks in that ink too, where every other row inside says
-its phrase in the soft. A row's room is
-inside it, so two rows' words stand as far apart whatever each holds. An
-opened cell's row is its name, whole across the row, and its age; what
-it asks is the line under it (above). What
-a row holds once open stands a column in, in the same columns. A fold is
-set as the theme's label, a group's name, with room above the first; the
-row that counts the rest of a long list is one more row of that list. A
-machine's row says its name whole, how many cells it holds and why it
-wants tending, or that it is well, why being the page's own words, which
-wrap whole and are never cut; its figures are its facts, shown once
-it is open. Under 1024 px a row is its name, then what it says under it,
-each still one line, but for what it asks, on two at the most.
+The outline reads as the map does: marks first, words few and light. He
+read his fleet in it and found it not very nice: a cell's title cut at 45
+letters beside half an empty row while what it asked wrapped and was cut
+beside it; three voices of type, a bold serif title, a machine's name in
+the mono and tracked mono capitals for a fold; nothing of the map in it,
+so 118 of 122 cells were a number behind a chevron; a machine's whole
+name the heaviest thing on the page; and each age far off its row. So:
+
+- **One grid, on one measure.** The list is 46 rem wide at the most, the
+  column every redrawn page reads in, set from the page's edge as the
+  title is (`outline.css`). Every mark stands on one vertical line and
+  every first letter on the next, a mark's column in; a machine's name
+  ends on a third; and every age ends on the measure's far edge, a row's
+  inside a thing open too. Each line is its own grid of those columns,
+  the last two as wide as what they hold, which is set to one width. A
+  row's room is inside it, so two rows' words stand as far apart whatever
+  each holds: one rhythm between entries, and a wider one, a group's
+  room, between the three things the list holds, what needs him, the
+  groups and the two quiet rows, and before a group that follows the
+  cells another lists.
+- **A cell that needs him is one entry, read down.** Its mark is the
+  map's own, ringed in the ink of who must act, or of trouble where it is
+  stuck. Its name is whole on a line in the page's reading face, wraps to
+  a second before it is ever cut, and is cut only there, at a word's end
+  (`rows.ts`'s `lined`). Under it, on the name's edge, what it asks:
+  between the small step and the reading size, lighter, upright since it
+  is read, in the words' ink, on two lines at the most. The ring wears
+  the colour and the words none. Its age is small, in the mono's figures,
+  on the name's first line.
+- **One voice.** Every name and every sentence is in the reading face;
+  the mono is for figures and a machine's name: an age, a group's count,
+  what a cell spent, a machine. A group's name, and the two quiet rows',
+  is the serif's italic in sentence case, as the head sets its turn.
+- **A group shows its cells as marks.** Its line is its name, how many
+  cells it stands for, a figure, the word kept for a screen reader, and
+  after that a mark for each cell, in the order the group lists them,
+  drawn as the map draws its own by the same roles (`rows.ts`'s `marked`,
+  `outline.css`): filled at work, a ring where it waits, faint where it
+  talks with no one, a square for a receptor, ringed where it needs him.
+  They stand on one line, 12 px apart; those the line has no room for
+  are hidden and counted at the strip's end, `+37` (`strip.ts`'s `fit`,
+  again whenever the outline is written or its width changes). A mark is
+  the cell. The pointer on it, or the keys, rings it and says its name
+  beside it, in the page's colour on the ground's own, as the map names
+  the mark he is on, and only while he is: after the mark where the
+  window has room, else before it. A press, or Return, opens that cell:
+  under its group's line, alone, while the group is shut, since a group
+  opened for one cell would list eleven others; where it is listed, once
+  the group is open, the rest of a long list unfolded for it
+  (`outlining.ts`'s `pick`, `outline.ts`'s `foldOf`). Escape shuts the
+  row, and again lets the cell go, the cursor back on its group's line;
+  minus does the same, a layer a press. Tab on a group's line goes to its
+  marks, which are no Tab stops of their own: there the arrows and h and
+  l step from mark to mark, Home and End go to the first and the last,
+  Return opens, Escape or Shift and Tab give the keys back, and any other
+  key of the page's answers as on the line, the keys going back to the
+  outline with it. A reading that writes the outline again leaves the
+  keys on the mark they were on (`strip.ts`'s `fit`). A mark is a link
+  to its cell's own address, named to a screen reader as its mark on
+  the map is. The strip lies over its group's line and takes no press
+  but on a mark, so the line is pressed at its name and wherever no
+  mark stands. No chevron is drawn: every row of the outline opens, and
+  nothing else says a fold does.
+- **Opened, a group lists its cells a line each**: mark, name, the
+  machine it is on, and its age. One that asks nothing is named lighter
+  than one that needs him, in the words' ink, and draws no phrase: its
+  mark and its group say how it stands, and what it says is kept for a
+  screen reader. Its name wraps to a second line where one can't hold
+  it, since no row is cut while it has room to wrap: the one place this
+  parts from a line a cell.
+- **A machine's name is quiet and short**: the mono at the small step in
+  the soft ink, eight characters wide. Where it is longer it is cut at
+  its start and keeps its end, which tells one machine from the next:
+  its line is set from the right and the name set apart from that
+  direction (`rows.ts`'s `machineSaid`), whole in the markup, so a screen
+  reader hears it whole, and whole where it is rested on. A machine's or
+  a builder's own row leads with why it wants tending, the page's own
+  words in the reading face, never cut, its mark in the alert's ink, and
+  its name ends on the far edge; opened, its name stands whole under
+  those words, over its cells and its facts.
+- **On a phone** the grid is the same, a column fewer: a cell's machine
+  goes under its age, the two on one edge, so a name has the line's room
+  and every row of a group is two lines; a group's line shows the marks
+  it has room for and counts the rest.
+
+A cell's row inside an opened machine, and one a receptor fed, is a
+cell's row: one that asks says it under its name, in the words' ink. A
+row of what was spent today says what its cell spent where a machine
+would stand, a figure in the mono ending on the far edge. An opened
+cell's row is its name, whole across the row, and its age; what it asks
+is the line under it (above). What a row holds once open stands a column
+in, on the names' edge. The row that counts the rest of a long list is
+one more row of that list.
 
 The balance is drawn (`loads.ts`, `loads.css`). Closed, its row says one
 short sentence: "even", or what is uneven in the fewest words, each kind
@@ -665,8 +734,14 @@ quiet sentence and draws no figure.
   inside what says them; how a cell that
   asks nothing stands
   is the `.fact.stands`, and each fact a `.part` of the `.fact` after it;
-  an opened cell's row in the outline is of the class `whole`; the
-  outline view is `#outline`, a tree, shown
+  an opened cell's row in the outline is of the class `whole`, and a row
+  that asks or tells of trouble of the class `needs`; the machine a
+  cell's row names is its `.on`; a group's marks are the `.cells` after
+  its line, each an `a[data-cell]` of the class its cell is drawn in,
+  those its line has no room for `hidden` and counted in its `.rest`;
+  the name said beside the mark he is on is the `.beside` after the
+  outline, made when a mark is first named; the outline view is
+  `#outline`, a tree, shown
   while the root says `data-view="outline"`; the foot's line is `#asof`,
   the page's one live region.
 - The root says `data-bare` while the map's names are hidden. The

@@ -44,9 +44,14 @@
   padding-block: calc((var(--aside-row) - 1lh) / 2);
 }
 
-.ol .load .name {
-  margin-inline-end: 0;
-  font-size: 1em;
+/* A machine's name, in the mono and the strong ink, on one line. */
+.load .name {
+  overflow: hidden;
+  min-inline-size: 0;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--strong);
 }
 
 .bar {
@@ -113,7 +118,7 @@
     justify-content: stretch;
   }
 
-  .ol .load .name {
+  .load .name {
     grid-column: 1 / -1;
     overflow: visible;
     overflow-wrap: anywhere;

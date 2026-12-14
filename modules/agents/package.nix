@@ -33,6 +33,9 @@ rustPlatform.buildRustPackage rec {
       ../daemon-serve/src
       ../ready-rows/Cargo.toml
       ../ready-rows/src
+      # `system status`'s judgement of machines and links (src/health.rs).
+      ../system/Cargo.toml
+      ../system/src
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
     ];

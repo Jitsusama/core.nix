@@ -1,0 +1,466 @@
+//! One network's page (the place `network/<name>`): the parts that apply
+//! to a network in the one order (Cells, Networks, Machines, Spend,
+//! Footprint, Health, Landed), each a row whose figures stand under it,
+//! then what names it, then its acts. Its cells are a lens, another
+//! module's place; the networks it bridges to and the machines it runs
+//! on are lists as long as the realm, so each is a place of its own
+//! (`network/<name>/networks`, `network/<name>/machines`).
+//!
+//! What a network spends and holds is its cells' sum, each cell once.
+//! What it holds is said only when every cell has a reading: one
+//! missing makes it "…", never a smaller figure that reads as the whole.
+//! What it spent today sums the cells spend-watch has a figure for,
+//! since a cell that called no model today has none.
+
+use ready_rows::money::{dollars, maybe_about};
+use ready_rows::time::{Form, at};
+use serde_json::{Value, json};
+
+use crate::machines_place;
+use crate::networks_place::{self, Stood};
+use crate::page::{self, Row, figure, hued, kept, part, said};
+use crate::ready::{self, Made};
+use crate::spoken::Spoken;
+use crate::standing::Standing;
+use crate::survey::{self, Cell, Survey};
+
+/// What a network's drawer is keyed by, before its name.
+pub const DRAWER: &str = "drawer:network:";
+
+/// A network's page, or none where the node lists no such network.
+#[must_use]
+pub fn place(survey: &Survey, name: &str) -> Option<Made> {
+    let page = Page::of(survey, name)?;
+    let mut rows = vec![page.cells(), page.networks(), page.machines(), page.spend()];
+    rows.extend(page.spenders());
+    rows.extend(page.footprint());
+    rows.push(page.health());
+    rows.push(page.landed());
+    rows.extend(page.names());
+    rows.extend(page.map());
+    let side = page.stood.tally.side(survey.words);
+    Some(Made {
+        rows: rows.into_iter().map(Row::made).collect(),
+        beside: vec![page::named_head(&page.place, &page.stood.called(), &side)],
+    })
+}
+
+/// A network's drawer (`drawer:network:<name>`): its page at a glance,
+/// under what its shape is called.
+#[must_use]
+pub fn drawer(survey: &Survey, name: &str) -> Option<Value> {
+    let page = Page::of(survey, name)?;
+    let shape = page.stood.network["shape"].as_str().unwrap_or_default();
+    let eyebrow = networks_place::shaped(survey.spoken, shape);
+    let key = format!("{DRAWER}{}", page.name);
+    let made = place(survey, name)?;
+    Some(page::drawer(&key, &page.stood.called(), &eyebrow, &made))
+}
+
+/// The networks a network bridges to (`network/<name>/networks`): every
+/// other one a cell of its is in.
+#[must_use]
+pub fn networks(survey: &Survey, name: &str) -> Option<Made> {
+    let page = Page::of(survey, name)?;
+    let place = ready::named(&["network", name, "networks"]);
+    Some(Made {
+        rows: networks_place::listed(survey, &place, page.bridges()),
+        beside: Vec::new(),
+    })
+}
+
+/// The machines a network runs on (`network/<name>/machines`), each as
+/// Machines lists it.
+#[must_use]
+pub fn machines(survey: &Survey, name: &str) -> Option<Made> {
+    let page = Page::of(survey, name)?;
+    let place = ready::named(&["network", name, "machines"]);
+    Some(Made {
+        rows: machines_place::listed(survey, &place, &page.runs_on()),
+        beside: Vec::new(),
+    })
+}
+
+/// One network, with what its page is made from.
+struct Page<'s, 'a> {
+    survey: &'s Survey<'a>,
+    spoken: &'a Spoken,
+    stood: Stood<'a>,
+    name: &'a str,
+    place: String,
+    cells: Vec<&'a Cell<'a>>,
+}
+
+impl<'s, 'a> Page<'s, 'a> {
+    fn of(survey: &'s Survey<'a>, name: &str) -> Option<Self> {
+        let network = survey.network(name)?;
+        Some(Self {
+            survey,
+            spoken: survey.spoken,
+            stood: Stood::of(survey, network),
+            name: survey::name_of(network),
+            place: ready::named(&["network", name]),
+            cells: survey.cells_of(network),
+        })
+    }
+
+    fn part(&self, id: &str) -> Row {
+        part(self.spoken, &self.place, id)
+    }
+
+    fn none(&self) -> Vec<Value> {
+        vec![said(self.spoken.word("agents/none"))]
+    }
+
+    /// A figure under one of the page's parts.
+    fn under(&self, parent: &str, id: &str, name: &str, value: &str) -> Row {
+        let key = ready::key(&self.place, parent);
+        figure(&self.place, &format!("{parent}:{id}"), name, value).under(&key)
+    }
+
+    fn cells(&self) -> Row {
+        let tally = &self.stood.tally;
+        let side = if tally.live() == 0 {
+            self.none()
+        } else {
+            tally.side(self.survey.words)
+        };
+        let lens = ready::named(&["lens", "network", self.name]);
+        self.part("cells")
+            .side(side)
+            .with_some("graph", survey::strip(tally))
+            .acts(vec![page::step_to(&lens)])
+    }
+
+    /// Every other listed network a cell of this one is in.
+    fn bridges(&self) -> Vec<&'a Value> {
+        let listed = self.survey.listed().into_iter();
+        listed
+            .filter(|network| survey::name_of(network) != self.name)
+            .filter(|network| {
+                let cells = self.survey.cells_of(network);
+                cells
+                    .iter()
+                    .any(|cell| self.cells.iter().any(|mine| mine.address == cell.address))
+            })
+            .collect()
+    }
+
+    fn networks(&self) -> Row {
+        let bridges = self.bridges().len();
+        let side = if bridges == 0 {
+            self.none()
+        } else {
+            let count = self.spoken.whole(bridges);
+            vec![said(
+                self.spoken
+                    .say("agents:networks/bridges", &[("count", &count)]),
+            )]
+        };
+        let to = ready::named(&["network", self.name, "networks"]);
+        self.part("networks")
+            .side(side)
+            .acts(vec![page::step_to(&to)])
+    }
+
+    /// The machines its record says it runs on, by name.
+    fn runs_on(&self) -> Vec<&'a str> {
+        let machines = self.stood.network["machines"].as_array();
+        machines
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect()
+    }
+
+    fn machines(&self) -> Row {
+        let machines = self.runs_on().len();
+        let side = if machines == 0 {
+            self.none()
+        } else {
+            let key = if machines == 1 {
+                "onMachine"
+            } else {
+                "onMachines"
+            };
+            let count = self.spoken.whole(machines);
+            let on = format!("agents:networks/{key}");
+            vec![said(self.spoken.say(&on, &[("count", &count)]))]
+        };
+        let to = ready::named(&["network", self.name, "machines"]);
+        self.part("machines")
+            .side(side)
+            .acts(vec![page::step_to(&to)])
+    }
+
+    /// What each of its cells spent today, the costliest first.
+    fn spent(&self) -> Vec<(&'a Cell<'a>, f64, bool)> {
+        self.survey.costliest(&self.cells)
+    }
+
+    fn spend(&self) -> Row {
+        let spent = self.spent();
+        let total: f64 = spent.iter().map(|(_, dollars, _)| dollars).sum();
+        let estimated = spent.iter().any(|(.., estimated)| *estimated);
+        let side = if spent.is_empty() {
+            self.none()
+        } else {
+            let spent = maybe_about(dollars(total), estimated);
+            vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
+        };
+        self.part("spend").side(side)
+    }
+
+    /// Spend's figures: its costliest cells, each by what it spent today.
+    fn spenders(&self) -> Vec<Row> {
+        page::spenders(&self.place, &self.spent())
+    }
+
+    /// What its cells hold together, processors as cores and memory in
+    /// bytes, where every one of them has a reading.
+    fn held(&self) -> Option<(f64, u64)> {
+        if self.cells.is_empty() {
+            return None;
+        }
+        self.cells
+            .iter()
+            .try_fold((0.0, 0), |(cores, memory), cell| {
+                let hold = self.survey.holds.get(cell.session)?;
+                Some((cores + hold.cores, memory + hold.memory))
+            })
+    }
+
+    fn footprint(&self) -> Vec<Row> {
+        let spoken = self.spoken;
+        if self.cells.is_empty() {
+            return vec![self.part("footprint").side(self.none())];
+        }
+        let (cores, memory) = match self.held() {
+            Some((cores, memory)) => {
+                let cores = spoken.figure(cores);
+                (
+                    spoken.say("agents:footprint/cores", &[("count", &cores)]),
+                    spoken.bytes(memory),
+                )
+            }
+            None => (spoken.unread(), spoken.unread()),
+        };
+        let side = if cores == spoken.unread() {
+            vec![said(spoken.unread())]
+        } else {
+            vec![kept(cores.clone(), 2), kept(memory.clone(), 1)]
+        };
+        let name = |id: &str| spoken.name(&format!("agents:footprint:{id}"));
+        vec![
+            self.part("footprint").side(side),
+            self.under("footprint", "processor", &name("processor"), &cores),
+            self.under("footprint", "memory", &name("memory"), &memory),
+        ]
+    }
+
+    /// What is wrong in it: cells stuck, in warning, and machines it runs
+    /// on that are out of reach, in alert; else that all is well.
+    fn health(&self) -> Row {
+        let spoken = self.spoken;
+        let stuck = self.stood.tally.count(Standing::Stuck);
+        let runs_on = self.runs_on();
+        let away = runs_on
+            .iter()
+            .filter(|name| !self.survey.machine(name).is_none_or(survey::reached))
+            .count();
+        let mut side = Vec::new();
+        if away > 0 {
+            side.push(hued(spoken.count("away", away), "alert", None));
+        }
+        if stuck > 0 {
+            side.push(hued(spoken.count("stuck", stuck), "warning", None));
+        }
+        let (mark, hue) = match (away, stuck) {
+            (0, 0) => (None, page::PROGRAM),
+            (0, _) => (Some(page::CAUTION), "warning"),
+            _ => (Some(page::CAUTION), "alert"),
+        };
+        if side.is_empty() {
+            side.push(said(spoken.word("agents:health/allWell")));
+        }
+        // What it says is the whole of it: nothing stands under this row.
+        let health = self.part("health").side(side);
+        let health = health.with("hue", hue).acts(Vec::new());
+        health.with_some("glyph", mark.map(Value::from))
+    }
+
+    fn landed(&self) -> Row {
+        let landed: usize = self
+            .cells
+            .iter()
+            .map(|cell| (self.survey.landed)(cell.address))
+            .sum();
+        let side = if landed == 0 {
+            self.none()
+        } else {
+            let count = self.spoken.whole(landed);
+            vec![said(
+                self.spoken.say("agents/todayCount", &[("count", &count)]),
+            )]
+        };
+        // Its landings are Landed's to list; nothing stands under this row.
+        self.part("landed").side(side).acts(Vec::new())
+    }
+
+    /// What names it: its name as the mesh writes it, its shape, the
+    /// network it grew from and when it last changed.
+    fn names(&self) -> Vec<Row> {
+        let spoken = self.spoken;
+        let network = self.stood.network;
+        let name = figure(&self.place, "name", &spoken.name("agents:name"), self.name)
+            .after_a_gap()
+            .with("identifies", true);
+        let shape = network["shape"].as_str().unwrap_or_default();
+        let shaped = networks_place::shaped(spoken, shape);
+        let mut rows = vec![
+            name,
+            figure(&self.place, "shape", &spoken.name("agents:shape"), &shaped),
+        ];
+        if let Some(within) = network["within"]
+            .as_str()
+            .filter(|within| !within.is_empty())
+        {
+            let grew = self.survey.network(within);
+            let called = grew.map_or_else(
+                || within.to_owned(),
+                |grew| Stood::of(self.survey, grew).called(),
+            );
+            let branched = spoken.name("agents:branched");
+            rows.push(figure(&self.place, "branched", &branched, &called));
+        }
+        if let Some(heard) = network["heard"].as_i64().filter(|heard| *heard > 0) {
+            let name = spoken.name("agents:last-changed");
+            let heard = at(heard, Form::Moment);
+            rows.push(page::moment(&self.place, "last-changed", &name, &heard));
+        }
+        rows
+    }
+
+    /// Its place on the realm's map, where the daemon is told of one.
+    fn map(&self) -> Option<Row> {
+        let open = page::on_map(self.survey.map?, "network", self.name)["open"].take();
+        let does = json!({ "open": open });
+        let act = page::act(self.spoken, &self.place, "map", ("verb:agent:map", does));
+        Some(act.after_a_gap())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::survey::fixture::{Read, names};
+
+    #[test]
+    fn no_page_is_made_of_a_network_the_node_doesnt_list() {
+        let read = Read::new();
+        assert_eq!(place(&read.survey(), "ties.gone"), None);
+        assert_eq!(networks(&read.survey(), "ties.gone"), None);
+        assert_eq!(machines(&read.survey(), "ties.gone"), None);
+        assert_eq!(drawer(&read.survey(), "ties.gone"), None);
+    }
+
+    fn side<'a>(place: &'a Made, id: &str) -> &'a Value {
+        let key = format!(
+            "row:{}:{id}",
+            place.rows[0]["place"].as_str().unwrap_or_default()
+        );
+        let found = place.rows.iter().find(|row| row["key"] == key.as_str());
+        &found.unwrap_or_else(|| panic!("the page holds {key}"))["side"]
+    }
+
+    #[test]
+    fn its_bridges_and_its_machines_are_places_of_their_own() {
+        let read = Read::new();
+        let survey = read.survey();
+        let bridges = networks(&survey, "ties.reef02").expect("the network is listed");
+        assert_eq!(
+            names(&bridges),
+            ["kelp", "Tide Tables"],
+            "the two other networks its cells are in"
+        );
+        assert_eq!(
+            bridges.rows[0]["key"],
+            json!("row:network/ties.reef02/networks:network:repo.kelp")
+        );
+        let runs_on = machines(&survey, "ties.reef02").expect("the network is listed");
+        assert_eq!(names(&runs_on), ["osprey", "heron"]);
+    }
+
+    #[test]
+    fn a_networks_name_holding_a_colon_and_a_slash_is_escaped_in_its_place() {
+        let read = Read::new();
+        let tree = json!({
+            "name": "tree.kelp:jitsusama/tides", "shape": "tree", "short": "tides",
+            "cells": ["TIDE01"], "machines": ["heron"], "within": "repo.kelp",
+        });
+        let survey = read.survey();
+        let mut networks = survey.networks.clone();
+        networks.push(&tree);
+        let survey = Survey {
+            networks,
+            ..read.survey()
+        };
+        let made = place(&survey, "tree.kelp:jitsusama/tides").expect("the tree is listed");
+        let row = &made.rows[0];
+        assert_eq!(row["place"], json!("network/tree.kelp%3Ajitsusama%2Ftides"));
+        assert_eq!(
+            row["key"],
+            json!("row:network/tree.kelp%3Ajitsusama%2Ftides:cells")
+        );
+        assert_eq!(
+            row["acts"],
+            json!([{"key": "verb:more", "step": "rows",
+                "to": "lens/network/tree.kelp%3Ajitsusama%2Ftides"}])
+        );
+        assert_eq!(
+            side(&made, "name"),
+            &json!([{"said": "tree.kelp:jitsusama/tides"}]),
+            "its name is said and copied whole, as the mesh writes it"
+        );
+        assert_eq!(side(&made, "branched"), &json!([{"said": "kelp"}]));
+    }
+
+    #[test]
+    fn a_sum_missing_a_cells_reading_is_not_said_as_the_whole() {
+        let read = Read::new();
+        let mut holds = read.holds.clone();
+        holds.remove("s-nets01");
+        let survey = Survey {
+            holds: &holds,
+            ..read.survey()
+        };
+        let made = place(&survey, "ties.reef02").expect("the network is listed");
+        assert_eq!(side(&made, "footprint"), &json!([{"said": "\u{2026}"}]));
+        assert_eq!(
+            side(&made, "footprint:memory"),
+            &json!([{"said": "\u{2026}"}])
+        );
+    }
+
+    #[test]
+    fn a_network_of_no_cells_says_none_and_one_on_a_lost_machine_says_so() {
+        let read = Read::new();
+        let survey = read.survey();
+        let mail = place(&survey, "outside.mail").expect("the mail's network is listed");
+        for part in ["cells", "networks", "spend", "footprint", "landed"] {
+            assert_eq!(side(&mail, part), &json!([{"said": "none"}]), "{part}");
+        }
+        assert_eq!(side(&mail, "health"), &json!([{"said": "all well"}]));
+        let kelp = place(&survey, "repo.kelp").expect("kelp is listed");
+        assert_eq!(
+            side(&kelp, "health"),
+            &json!([
+                {"said": "1 out of reach", "hue": "alert"},
+                {"said": "1 stuck", "hue": "warning"},
+            ]),
+            "dory, which it runs on, is out of reach"
+        );
+    }
+}

@@ -496,9 +496,9 @@ async fn a_start_refused_where_it_went_holds_that_machine_alone() {
 
 /// `name`, ready with room for more as it said `at`, as tern is.
 fn with_room(name: &str, at: jiff::Timestamp) -> facts::Machine {
-    let mut room = tern_with_room(at);
-    name.clone_into(&mut room.name);
-    room
+    let mut machine = tern_with_room(at);
+    name.clone_into(&mut machine.name);
+    machine
 }
 
 /// The lines skiff's node keeps of a look a minute over the
@@ -517,9 +517,9 @@ async fn looks_at_two_machines(socket: &Path, to: &str, arose: &str) -> Vec<Valu
     let mut lines = Vec::new();
     for minute in 0..13 {
         let at = now - jiff::SignedDuration::from_mins(12 - minute);
-        for room in ["tern", "osprey"] {
+        for machine in ["tern", "osprey"] {
             (shared.store)
-                .put_machine(&with_room(room, at))
+                .put_machine(&with_room(machine, at))
                 .expect("what it said is kept");
         }
         let (line, _) = shared

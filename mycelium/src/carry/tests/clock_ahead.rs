@@ -3,7 +3,7 @@
 //! A machine asked to start a session that arrives from a sibling
 //! reads the carries the end that made it told. One dated further
 //! ahead than two clocks may stand apart lets nothing, and why goes
-//! back to the machine that asked, where «this machine» is the
+//! back to the machine that asked, where "this machine" is the
 //! asker's own. So the clock is said by the name of the machine that
 //! judges, the one the judging is handed.
 

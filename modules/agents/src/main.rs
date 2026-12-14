@@ -471,10 +471,13 @@ fn sprouts_for_the_shell(
     // Told asks the shell's systemd who the shell is, as a sprout does.
     // An answer waits on the node up to acts.rs's PATIENCE, so queued
     // behind the shell's other acts it could come back after the Talk lets
-    // a second go (TalkAnswers.js's SENT_STANDS_MS).
+    // a second go (TalkAnswers.js's SENT_STANDS_MS). A search of the
+    // mycelium's places waits on the loop (asks.rs), and would hold the
+    // next letter's search and a star behind it.
     shared.slow(&[
         "answer",
         "feedback",
+        "search",
         sprout::ASK,
         places::ASK,
         offers::ASK,
@@ -501,26 +504,6 @@ fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     }));
 }
 
-/// Follows the node: every kind of record it holds that Agents reads.
-/// Its sessions are followed with how their watch stands, so what was in
-/// reach is stamped as the node hangs up (sources.rs's `sessions_stand`).
-fn follow_node(node: &Path, to: &mpsc::Sender<Heard>) {
-    sources::follow_standing(
-        node.to_owned(),
-        json!({"kind": "session"}),
-        Heard::Sessions,
-        Heard::SessionsStand,
-        to.clone(),
-    );
-    sources::follow(node.to_owned(), "job", Heard::Jobs, to.clone());
-    sources::follow(node.to_owned(), "quest", Heard::Quests, to.clone());
-    sources::follow(node.to_owned(), "talk", Heard::Talks, to.clone());
-    sources::follow(node.to_owned(), "team", Heard::Teams, to.clone());
-    sources::follow(node.to_owned(), "network", Heard::Networks, to.clone());
-    sources::follow(node.to_owned(), "carry", Heard::Carries, to.clone());
-    sources::follow(node.to_owned(), "landing", Heard::Landings, to.clone());
-}
-
 /// Follows the windows daemon: its windows, its workspaces, and Screens'
 /// rows alone, for what each screen is, since a place names its screen
 /// by that rather than by a connector a dock can change.
@@ -544,13 +527,16 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
 /// most, or less where places are to be kept once the windows are still,
 /// a making owed is held by the floor between them (floor.rs), or a
 /// want's hour, a landing's day, a want's ride through its machine's
-/// redial or Joel's day ends ([`clock::wait_for`]).
-fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Duration {
+/// redial or Joel's day ends ([`clock::wait_for`]), or the places are
+/// `owed` a making from machines' measures they were held back from.
+type Waits<'a> = (&'a Still, &'a Floor, Option<Duration>);
+fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
     let now = clock::now_ms();
     let ms = i64::try_from(now).unwrap_or(i64::MAX);
     clock::wait_for(
         [still.wait(at), floor.wait(at)].into_iter().flatten().min(),
         &[
+            owed,
             inputs.put_off.wait(now),
             inputs.landed_due(ms),
             inputs.rides_end(ms),
@@ -563,10 +549,12 @@ fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Durat
 /// that wait ends, and an error once nothing can be said any more.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
-    waits: (&Still, &Floor),
+    (still, floor, places): (&Still, &Floor, &watching::Places),
     inputs: &Inputs,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
-    let first = match heard.recv_timeout(wait(waits, inputs, Instant::now())) {
+    let at = Instant::now();
+    let waits = (still, floor, places.due(inputs, at));
+    let first = match heard.recv_timeout(wait(waits, inputs, at)) {
         Ok(first) => Some(first),
         Err(RecvTimeoutError::Timeout) => None,
         Err(gone) => return Err(gone),
@@ -710,7 +698,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
-        follow_node(&node, &to);
+        agents::node::follow(&node, &to);
         starts_stopped::follow(node.clone(), starts_told);
     }
     sources::follow(args.to_do, "to-do", Heard::ToDos, to.clone());
@@ -741,7 +729,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut still = Still::default();
     let mut makings = Makings::from(Instant::now());
     let mut floor = Floor::default();
-    while let Ok(said) = hear(&heard, (&still, &floor), &inputs) {
+    while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
         // the node says each live session again as its presence is

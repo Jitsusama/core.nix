@@ -45,9 +45,8 @@ pub use out_of_reach::OutOfReach;
 pub use shape::Shape;
 
 pub(crate) use made::begun;
-pub use made::{
-    FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_roomed, subject_key, subjects,
-};
+pub use made::{FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_roomed};
+pub use made::{LIVE, LeadBy, TitleBy, subject_key, subjects};
 pub use shown::{cell, cells, network, overview};
 pub use subjects::Subjects;
 pub use unpicked::read_asked;
@@ -196,11 +195,9 @@ fn placed<'a, T>(
         .or_else(|| things.iter().find(|thing| named(thing) == name))
 }
 
-/// One network, and the cells it holds.
-#[derive(Debug, Clone, Serialize)]
+/// One network, and the cells it holds, said on its line as `made::said` says.
+#[derive(Debug, Clone)]
 pub struct Network {
-    /// Always `network`, for a reader of mixed lines.
-    pub kind: &'static str,
     /// Its name, as the mesh names its group, such as
     /// `orchestration.h2vyob`, `repo.world` or `machines`.
     pub name: String,
@@ -208,8 +205,14 @@ pub struct Network {
     pub shape: Shape,
     /// What a person types to reach it, such as `grow` or `world`.
     pub short: String,
-    /// What it is about, where something says.
+    /// What it is called, which each says: by what its `title_by` names.
     pub title: Option<String>,
+    /// Which gave its `title`.
+    pub title_by: TitleBy,
+    /// Which gave its lead, where it holds a session, so says one.
+    pub lead_by: Option<LeadBy>,
+    /// Where its lead stands among its `cells`: [`Network::lead`] says why a place.
+    pub(crate) lead: u32,
     /// The shape it is drawn by, such as `square`, where the node chose
     /// one: only an orchestration's, as its team's record says.
     pub glyph: Option<String>,
@@ -221,11 +224,9 @@ pub struct Network {
     pub machines: Vec<String>,
     /// The builders the machines' own network has beside its machines,
     /// by name, which are none of its `cells`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub builders: Vec<String>,
     /// Those of a network of ties' cells tied outside it by a third of
     /// their weight or more, by name, in the order of its `cells`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub bridges: Vec<String>,
     /// How many of its sessions stand as each, by the word each is counted
     /// by: a machine's network counts the sessions its machines run.
@@ -248,7 +249,7 @@ impl Network {
             _ => swarm::Naming {
                 address: &self.name,
                 short: Some(&self.short),
-                title: self.title.as_deref().unwrap_or_default(),
+                title: self.given().unwrap_or_default(),
             },
         }
     }
@@ -317,6 +318,9 @@ pub struct Cell {
     /// What it is called, where it says: a session's quest's title, where
     /// it works on one.
     pub title: Option<String>,
+    /// Whether its `title` is its quest's, as its presence names it.
+    #[serde(skip)]
+    pub quested: bool,
     /// A session's id, which stays the same as long as it lives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,

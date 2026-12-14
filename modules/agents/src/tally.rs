@@ -11,10 +11,12 @@ use crate::said::Said;
 use crate::standing::{STANDINGS, Standing};
 
 /// How many readings a strip holds at the most. A strip is drawn in a
-/// row's graph column, a few dozen cells wide, so more would ride every
-/// answer and draw as none; a longer list is read at even steps, which
-/// keeps its shape, the most urgent first.
-pub const STRIP_MOST: usize = 40;
+/// row's graph column, ten characters of two readings each, and the
+/// shell draws the first twenty of what it's given, so more would ride
+/// every answer and never be seen (B3QV1X's ruling, 2026-12-14); a
+/// longer list is read at even steps, which keeps its shape, the most
+/// urgent first.
+pub const STRIP_MOST: usize = 20;
 
 /// The cells of a list, counted by how they stand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -25,9 +27,15 @@ pub struct Tally {
 impl Tally {
     /// The count of `cells`.
     pub fn of<'a, 'c: 'a>(cells: impl IntoIterator<Item = &'a Cell<'c>>) -> Self {
+        Self::standing(cells.into_iter().map(|cell| cell.stands))
+    }
+
+    /// The count of cells standing as each of `stands` says one does, for
+    /// a list held by how its cells stand alone (survey.rs).
+    pub fn standing(stands: impl IntoIterator<Item = Standing>) -> Self {
         let mut tally = Self::default();
-        for cell in cells {
-            tally.counts[at(cell.stands)] += 1;
+        for stands in stands {
+            tally.counts[at(stands)] += 1;
         }
         tally
     }
@@ -80,8 +88,12 @@ impl Tally {
     /// how many are stuck, each only where some do and in its role, then
     /// how many of the live are moving, which gives way first. A list
     /// whose cells all stand one way at rest says that count alone, since
-    /// none of them moving says nothing of them.
+    /// none of them moving says nothing of them, and a list of no cell
+    /// says none.
     pub fn side(&self, words: &Said) -> Vec<Value> {
+        if self.all() == 0 {
+            return vec![json!({"said": words.word("none"), "keep": 1})];
+        }
         let alike = STANDINGS
             .into_iter()
             .find(|stands| self.count(*stands) == self.all() && self.all() > 0)
@@ -235,8 +247,8 @@ mod tests {
         );
         assert_eq!(
             json!(of(&[]).side(&words)),
-            json!([{"said": "0 of 0 moving", "keep": 1}]),
-            "a list of none still says so"
+            json!([{"said": "none", "keep": 1}]),
+            "a list of none says none, as every count of none does"
         );
     }
 
@@ -266,7 +278,7 @@ mod tests {
         let many = of(&[(Standing::Stuck, 10), (Standing::Quiet, 4_990)]);
         let strip = many.strip();
         let values = strip["values"].as_array().expect("a strip has values");
-        assert_eq!(values.len(), STRIP_MOST, "five thousand cells draw forty");
+        assert_eq!(values.len(), STRIP_MOST, "five thousand cells draw twenty");
         assert_eq!(values[0], 0.85, "the most urgent still lead");
         assert_eq!(
             strip["warn"], false,

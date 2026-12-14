@@ -26,8 +26,9 @@ pub const SUMMARY: &str = "waiting:summary";
 /// and its acts' asks say (acts.rs); an act on the folder's names none,
 /// and an `of` that is empty or no text is kept as empty, which no to-do
 /// is said by, so the act is refused rather than read as the folder's.
-/// `said` is what the to-do's row said when the act was given, which an
-/// act that names `of` carries too.
+/// `said` is what the to-do's row showed when the act was given, the
+/// count of that saying and then its words, which an act that names
+/// `of` carries too: one named without the other is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Act {
     pub word: String,
