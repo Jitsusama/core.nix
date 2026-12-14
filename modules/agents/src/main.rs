@@ -83,8 +83,8 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Value, json};
 
-/// The daemon as the launcher knows it: Agents' ready rows, how its
-/// sessions stand together, each session's drawer, and the sessions
+/// The daemon as the launcher knows it: Agents' ready rows, how the
+/// mycelium stands together, each session's drawer, and the sessions
 /// there are to reopen, with Sessions to Reopen's own words. A landing's
 /// drawer is told only to a watch naming it, as the shell does for the
 /// few it's about to draw (landed.rs), and a place of the mycelium's,

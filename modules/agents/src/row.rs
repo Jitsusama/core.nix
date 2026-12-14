@@ -180,10 +180,6 @@ pub struct Row {
     /// (`counts_as`). None when nothing it wants is put off.
     #[serde(skip)]
     pub unwanted: Option<Stands>,
-    /// The kind of want it has, Joel's or another's, as `Session::wants`
-    /// says; none where it wants nothing. Never served.
-    #[serde(skip)]
-    pub wants: Option<String>,
     pub state: &'static str,
     /// How it stands in words, among its side's items too: For You's
     /// heading over the cell says it alone, without its figures.
@@ -509,7 +505,6 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         gone: !session.reachable(),
         waits_on_joel,
         unwanted,
-        wants: session.wants().map(str::to_owned),
         state: stands.id(),
         doing: doing_said,
         // One standing at the top is gone to to be told something, the
@@ -538,12 +533,6 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
 }
 
 impl Row {
-    /// Whether it wants Joel but he put it off for the hour (`unwanted`).
-    #[must_use]
-    pub fn put_off(&self) -> bool {
-        self.unwanted.is_some()
-    }
-
     /// How it counts and ranks: as it would stand wanting nothing where
     /// Joel put its want off, so it lights nothing for its hour, else as
     /// it stands.
@@ -1009,7 +998,7 @@ mod tests {
                 row.hue,
                 row.mark_hue,
                 row.waits_on_joel,
-                row.put_off()
+                row.unwanted.is_some()
             )
         };
         assert_eq!(
@@ -1280,35 +1269,33 @@ mod tests {
                         "target": "https://example.com/a/b/pull/1",
                         "title": "A review posted"}}}}});
             let row = made(&record, Place::default(), &given());
-            (row.waits_on_joel, row.side, row.note, row.wants)
+            (row.waits_on_joel, row.side, row.note)
         };
-        let kept = Some("approval".to_owned());
         assert_eq!(
             [
                 look(json!([{"value": "seen", "label": "Just See"}])),
                 look(json!([{"value": "Post It"}, {"value": "Hold It"}])),
             ],
             [
-                (false, "listening".to_owned(), "x".to_owned(), kept.clone()),
+                (false, "listening".to_owned(), "x".to_owned()),
                 (
                     true,
                     "needs your yes".to_owned(),
-                    "Look: A review posted".to_owned(),
-                    kept
+                    "Look: A review posted".to_owned()
                 ),
             ],
             "one that only shows him something stands as it would wanting nothing, its note \
-             what it works on, though the node counts its want; one with choices needs his yes"
+             what it works on; one with choices needs his yes"
         );
     }
 
     #[test]
-    fn a_row_keeps_the_kind_of_any_want_whoever_it_is_put_to() {
+    fn a_row_waits_on_joel_by_the_kind_of_its_want_whoever_orchestrates_it() {
         let asking = |wants: Value| {
             let record = json!({"presence": {"addresses": ["B"], "orchestratedBy": "O",
                 "state": "listening", "wants": wants}});
             let row = made(&record, Place::default(), &given());
-            (row.waits_on_joel, row.wants)
+            row.waits_on_joel
         };
         assert_eq!(
             [
@@ -1319,18 +1306,10 @@ mod tests {
                 asking(json!({"kind": "secret-ask", "said": "a secret for gh"})),
                 asking(Value::Null),
             ],
-            [
-                (true, Some("question".to_owned())),
-                (false, Some("action".to_owned())),
-                (true, Some("approval".to_owned())),
-                (true, Some("want".to_owned())),
-                (false, Some("secret-ask".to_owned())),
-                (false, None),
-            ],
+            [true, false, true, true, false, false],
             "a question is Joel's though another orchestrates its session; an action he can't do \
-             now isn't, yet the node counts it as needing him, so the row keeps it; a want \
-             naming no kind is still one; a secret asked for is kept as the action is, since \
-             the node counts any want it leads with; none is none"
+             now isn't; an approval is; a want naming no kind is still one of his; a secret \
+             asked for is left to where it is asked; none is none"
         );
     }
 
@@ -1786,7 +1765,7 @@ mod tests {
             ["agent:O", "agent:A", "agents:fold:O"],
             "parked with his want open, it sorts first and stays out of the fold"
         );
-        // Home's summary counts it from the same answer (inputs.rs).
+        // Every place counts it from the same answer (standing.rs).
         assert_eq!(
             sessions
                 .iter()

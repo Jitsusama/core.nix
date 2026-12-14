@@ -39,7 +39,7 @@
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
 //! - `answered`: the sessions' answers to Joel's talks he hasn't read.
-//! - `talks`: Joel's talks with each session, as rows inside its step.
+//! - `talks`: Joel's talks with each session, the newest of each folded.
 //! - `windows`: which kitty pane and window each session here is in.
 //! - `cells`: which live session each cell is now, for a look to go to.
 //! - `arrangement`: where each session's window sat, kept to put it back.

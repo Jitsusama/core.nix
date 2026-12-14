@@ -1073,7 +1073,7 @@ impl Inputs {
             today: &today,
         };
         let called = |name: &str| session::called(sessions, name);
-        let drawers: Vec<Value> = sessions
+        sessions
             .iter()
             .map(|one| {
                 let orchestrates = orchestrating.contains(one.address());
@@ -1096,8 +1096,7 @@ impl Inputs {
                 drawer::talked(&mut drawn, first, unread);
                 drawn
             })
-            .collect();
-        drawers
+            .collect()
     }
 }
 
@@ -1137,7 +1136,7 @@ mod tests {
         let mut inputs = Inputs {
             words: Words::from_vocabulary(crate::said::LAUNCHERS)
                 .expect("the launcher's words read"),
-            spend: Some(json!({"agentsToday": "$214", "sessions": {"s-p": "$4"},
+            spend: Some(json!({"sessions": {"s-p": "$4"},
                 "families": {"QEST-O": {"all": "$9"}}})),
             orchestrators: Some(json!({"orchestrators": [
                 {"address": "O", "short": "kelp", "title": "Kelp", "quest": "QEST-O"}]})),

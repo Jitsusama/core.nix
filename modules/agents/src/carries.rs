@@ -257,7 +257,7 @@ mod tests {
         );
         assert_eq!(
             carry["name"], "Chart the Harbour",
-            "what it goes by, never its id"
+            "named as its place names it"
         );
         assert_eq!(said(&carry["side"]), ["arrived"]);
         assert_eq!(
@@ -292,7 +292,6 @@ mod tests {
     fn a_refusal_says_why_and_a_session_no_row_names_is_named_in_words() {
         let mut refused = record("GONE01", "2026-11-16T01:00:00Z", "refused");
         refused["refused"] = json!("it holds a lease");
-        refused["by"] = json!("NOBODY");
         assert_eq!(
             untitled(&refused),
             "A Session That Ended",
@@ -306,12 +305,11 @@ mod tests {
             "refused to go to tern \u{b7} it holds a lease"
         );
         let mut ordered = record("GONE01", "2026-11-16T01:00:00Z", "ordered");
-        ordered["by"] = json!("NOBODY");
         ordered["why"] = json!("");
         let carry = row(&ordered, "A Session on Its Way", None);
         assert_eq!(
             carry["note"], "carried to tern by an orchestrator",
-            "and no why, none said"
+            "a carrier its place could not name is an orchestrator, and no why, none said"
         );
         assert_eq!(said(&carry["side"]), ["about to go"]);
     }
@@ -333,13 +331,13 @@ mod tests {
     }
 
     #[test]
-    fn a_state_the_launcher_does_not_know_yet_still_shows_the_carry() {
+    fn a_state_the_launcher_does_not_know_yet_is_said_in_no_words() {
         let later = record("HARBOR", "2026-11-16T01:00:00Z", "paused");
         let carry = row(&later, "Chart the Harbour", None);
         assert_eq!(
             (said(&carry["side"]), worded(&later)),
             (Vec::<&str>::new(), false),
-            "listed, saying no state it can't word"
+            "its row says no state it can't word, and it counts in no group"
         );
     }
 
