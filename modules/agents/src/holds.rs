@@ -173,6 +173,9 @@ pub fn cores(before: u64, after: u64, between: Duration) -> Option<f64> {
 #[derive(Debug, Default)]
 pub struct Wanted {
     last: Mutex<Option<Instant>>,
+    /// When the run of makers saying so that `last` is of began: the
+    /// reader was asked to read from then, having rested before it.
+    since: Mutex<Option<Instant>>,
     said: Condvar,
 }
 
@@ -180,6 +183,9 @@ impl Wanted {
     /// A maker shows a hold at `now`, so the reader reads on.
     pub fn want(&self, now: Instant) {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if !Self::wanted(*last, now) {
+            *self.since.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+        }
         *last = Some(now);
         drop(last);
         self.said.notify_all();
@@ -191,6 +197,17 @@ impl Wanted {
     pub fn wanted_at(&self, now: Instant) -> bool {
         let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         Self::wanted(*last, now)
+    }
+
+    /// Since when makers have shown a hold without a rest between, where
+    /// one did within [`WANTED_FOR`] of `now`: what the reader holds was
+    /// asked of it then, and none where nothing is asked of it now.
+    #[must_use]
+    pub fn wanted_since(&self, now: Instant) -> Option<Instant> {
+        if !self.wanted_at(now) {
+            return None;
+        }
+        *self.since.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Whether a maker said so within [`WANTED_FOR`] of `now`.

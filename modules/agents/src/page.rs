@@ -20,6 +20,10 @@ use crate::survey::{Cell, SpendSeen};
 /// The mark of a check, and of Health's part, that isn't well.
 pub const CAUTION: &str = "caution";
 
+/// The role of what is unread, which says nothing is wrong and nothing
+/// is known well.
+pub const MUTED: &str = "muted";
+
 /// The most cells a page's AI Spend names, the costliest first.
 const COSTLIEST: usize = 5;
 
@@ -98,7 +102,8 @@ pub fn named_head(place: &str, name: &str, side: &[Value]) -> Value {
 
 /// What a place says of itself at a glance, as its part's row on Agents'
 /// top says it: the items at its right, the graph it draws and, where
-/// something in it is wrong, the hue that is said in.
+/// something in it is wrong, the hue that is said in, or [`MUTED`]
+/// where it isn't read.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Glance {
     pub side: Vec<Value>,
