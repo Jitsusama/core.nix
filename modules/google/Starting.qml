@@ -19,8 +19,9 @@
 // its letter lies already: there the puppy comes up from its start,
 // since people are then waiting on him (2026-12-14: "maybe even
 // introducing the puppy more for certain things"), until its call opens
-// or five minutes on, and only for a meeting he made or answered, since
-// nobody waits on him in one he was only invited to. Its letter and
+// or five minutes on, and only for one he's in with others (Calendar.js's
+// attending), whichever meeting is the one told, since nobody waits on
+// him in one he was only invited to or holds alone. Its letter and
 // the puppy are the margin's, which Do Not Disturb hushes no more than
 // it does For You's.
 import qs
