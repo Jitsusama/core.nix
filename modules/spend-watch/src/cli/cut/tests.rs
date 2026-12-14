@@ -272,11 +272,8 @@ fn a_tally_told_and_closed_is_heard() {
     }
 }
 
-// A watch answering a byte at a time is given the half second for the
-// whole answer, not for each read, and one past the cap is passed over
-// however soon it's told, though a line follows it.
-/// A watch whose first read is broken off, as by a signal's handler
-/// running, and whose next reads say `said`.
+/// A watch whose first read is broken off, as a signal breaks one off,
+/// and whose next reads say `said`.
 struct BrokenOff<'a> {
     broken: bool,
     said: &'a [u8],
@@ -311,6 +308,9 @@ fn a_read_broken_off_is_made_again_and_not_taken_for_no_answer() {
     );
 }
 
+// A watch answering a byte at a time is given the half second for the
+// whole answer, not for each read, and one past the cap is passed over
+// however soon it's told, though a line follows it.
 #[test]
 fn a_tally_told_slowly_or_at_length_is_passed_over() {
     let dir = tempfile::tempdir().expect("a folder");
