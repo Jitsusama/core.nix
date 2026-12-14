@@ -29,25 +29,34 @@ pub static NOTHING_HEARD: Net = Net {
     quiet: false,
 };
 
-/// How net's record stands: `old`, past `super::STALE_AFTER` unwritten,
-/// or `lost`, gone after it was there, which a net that stopped and took
-/// its runtime folder with it leaves. Either way net is quiet.
+/// The schema net names its record by, so a record of another, as a
+/// later net's beside a daemon not yet restarted, is refused rather than
+/// read as finding nothing wrong.
+const SCHEMA: &str = "net.network/1";
+
+/// How net's record stands: `old`, past `super::STALE_AFTER` unwritten;
+/// `lost`, gone after it was there, as when its folder is cleared under
+/// a live net, which writes it again within the minute (a stopped net
+/// leaves its record, which goes old); or `unread`, there but not to be
+/// read as net's. Each way net is quiet.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Standing {
     pub old: bool,
     pub lost: bool,
+    pub unread: bool,
 }
 
 impl Standing {
     pub fn quiet(self) -> bool {
-        self.old || self.lost
+        self.old || self.lost || self.unread
     }
 }
 
 /// What the journal says when net's record stands otherwise than at the
 /// last look: that it went quiet, that it's gone, or that it's back
-/// after either; nothing while it stands as it did, nor at a first look
-/// that finds it fresh or none.
+/// after any way of going quiet; nothing while it stands as it did, nor
+/// at a first look that finds it fresh or none. One that can't be read
+/// says why itself (`heard`).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Flip {
     Old,
@@ -78,13 +87,14 @@ pub fn stood(aged: u64, seen: Instant, awake: Instant) -> u64 {
 }
 
 /// What net's record at `record` says, read once for both the worst and
-/// the devices, and why it can't be read where it's there but can't be;
-/// nothing while there's no record to read, since net may not run here,
-/// quiet where it was there before. A `quiet` record says its devices as
-/// not answering and no worst, since what net found worst before it
-/// stopped isn't what's worst now, and says net quiet, so the map doesn't
-/// read as all clear.
-pub fn heard(record: &Path, quiet: bool) -> (Net, Option<String>) {
+/// the devices, and why it can't be read where it's there but can't be,
+/// or isn't net's; nothing while there's no record to read, since net may
+/// not run here, quiet where it was there before, or `there` at this
+/// look's own glance, so one gone between the two reads as gone. A
+/// `quiet` record says its devices as not answering and no worst, since
+/// what net found worst before it stopped isn't what's worst now, and
+/// says net quiet, so the map doesn't read as all clear.
+pub fn heard(record: &Path, quiet: bool, there: bool) -> (Net, Option<String>) {
     let unknown = Net {
         quiet: true,
         ..Net::default()
@@ -97,7 +107,7 @@ pub fn heard(record: &Path, quiet: bool) -> (Net, Option<String>) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return (
                 Net {
-                    quiet,
+                    quiet: quiet || there,
                     ..Net::default()
                 },
                 None,
@@ -109,6 +119,9 @@ pub fn heard(record: &Path, quiet: bool) -> (Net, Option<String>) {
         Ok(record) => record,
         Err(error) => return (unknown, Some(format!("it isn't JSON: {error}"))),
     };
+    if record["schema"] != SCHEMA {
+        return (unknown, Some(format!("it isn't a {SCHEMA} record")));
+    }
     let devices = Said::read(&record);
     let net = if quiet {
         Net {
@@ -138,3 +151,7 @@ fn worst(record: &Value) -> Option<String> {
         .as_str()
         .map(str::to_owned)
 }
+
+#[cfg(test)]
+#[path = "heard_tests.rs"]
+mod tests;
