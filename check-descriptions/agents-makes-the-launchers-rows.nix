@@ -142,6 +142,7 @@
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
   count out at none, a cell in line says its place where another says it is
-  moving, and the bounds at a thousand and five thousand cells are held
+  moving, one past four-fifths of its context says how full first, and the
+  bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

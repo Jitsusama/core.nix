@@ -246,8 +246,12 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   another says "moving", as today's row of it does; `held.standing`
   is `moving` all the same. A waiting job that says no place gives
   none to say, on the row or the cell's page, whose Queue says
-  "none"; where a later waiting job of its says one, that is said. A live cell holding an
-  answer he hasn't read says "answered" first, wherever it is listed,
+  "none"; where a later waiting job of its says one, that is said. A
+  cell at or past four-fifths of its context says how full first of
+  all ("84% full", `keep` 4, `hue` `warning`), whatever its standing,
+  so the warning its row may wear can be read; one ended or out of
+  reach says none. After it, a live cell holding an
+  answer he hasn't read says "answered", wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",
   "replying"), so what he said is seen to have landed. An ended cell
@@ -529,7 +533,9 @@ On a cell's page as the daemon makes it today:
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the record's `started_by`,
-  "…" where a node says none. After it, under the heading Started, come
+  else the cell its presence says orchestrates it, as the node reads
+  who started a session, neither where it is the cell's own address;
+  "…" where neither is said. After it, under the heading Started, come
   the live cells it orchestrates, which the part counts: each a cell's
   row and a door to that cell's page, in the one order of cells so the
   most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`
