@@ -458,6 +458,22 @@ let
       };
     }) true
   );
+  # The program that proves a surface, named as a module of the person's
+  # names its own: the unit below their service manager and the link to
+  # the program that only root writes.
+  proving = {
+    unit = "background.slice/agents.service";
+    program = "/etc/profiles/per-user/someone/bin/agents";
+  };
+  # What a machine of `bare` that declares says, naming `surfaces` so.
+  provenBy =
+    bare: surfaces:
+    saidBy (bare {
+      declares = declaring;
+      provesSurfaces = surfaces;
+    });
+  # Whether a Linux machine naming `surfaces` so can be read at all.
+  proven = surfaces: builtins.tryEval (builtins.deepSeq (provenBy linux surfaces) true);
   # The same name under `mkIf`: dropped before it is read when false, so
   # it isn't refused, and refused when true, so the false one isn't let
   # through only because `mkIf` drops everything.
@@ -4425,6 +4441,29 @@ onLinux {
         && refusesAgents (saying {
           elsewhere = "an-agent";
         })
+      );
+
+  # A machine names the program whose starts its node may read as the
+  # person's own apart from what it declares, so a module may name its own
+  # program and make no machine declare by it. The node holds both words
+  # whole against what the kernel says of whoever asks and reads no other
+  # shape as a program named, so a unit opening with a slash or a program
+  # that is no whole path is refused here, where its writer reads why,
+  # rather than written and passed over there. A Mac's node proves no
+  # surface, and nothing refuses the words on one.
+  mycelium-declares-what-proves-a-surface =
+    holds "mycelium-declares-what-proves-a-surface"
+      "The program a machine says proves a surface of the person's isn't written with what it declares as mycelium reads it, on Linux or on a Mac, is written where the machine names none, gives a machine that declares nothing a file, or is taken with a unit that opens with a slash, a program that is no whole path or either word missing."
+      (
+        (provenBy linux proving).proves_surfaces or null == proving
+        && (provenBy mac proving).proves_surfaces or null == proving
+        && !((declared linux) ? proves_surfaces)
+        && !((linux { provesSurfaces = proving; }).xdg.configFile ? "mycelium/declared.json")
+        && (proven proving).success
+        && !(proven (proving // { unit = "/background.slice/agents.service"; })).success
+        && !(proven (proving // { program = "bin/agents"; })).success
+        && !(proven { inherit (proving) unit; }).success
+        && !(proven { inherit (proving) program; }).success
       );
 
   # The locked mycelium reads the ceiling a machine kept lively says (as
