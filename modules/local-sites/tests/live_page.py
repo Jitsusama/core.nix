@@ -97,11 +97,12 @@ MOST_DRAWN = """() => {
 UNSEEN_MS = 1000
 CAPPED_MS = 10_000
 # What keeps a page from being measured, or nothing: a face on its way or one that failed, asked
-# of a page laid out, since a face is fetched only once layout wants it; or, unless it `may` be,
-# the page held unseen (index.html's `waits`), which can hold what a test waited for.
+# of a page laid out, as layout is what fetches a face, and no stand-in, which names a face of
+# the machine's own; or, unless it `may` be, the page held unseen (index.html's `waits`).
 HELD_BY = """(may) => {
   void document.body.offsetHeight;
-  const late = [...document.fonts].find((face) => ["loading", "error"].includes(face.status));
+  const kit = [...document.fonts].filter((face) => !face.family.includes("Stand-in"));
+  const late = kit.find((face) => ["loading", "error"].includes(face.status));
   if (late !== undefined) return `short the face ${late.family} (${late.status})`;
   return may || document.body.checkVisibility({ opacityProperty: true }) ? "" : "unseen";
 }"""
@@ -874,9 +875,8 @@ class Opened:
         """Give what the skill's `probe` answers in the page, run after what the probes share.
 
         seen.js holds the one answer seven of them ask for, so it goes before each as one text, a
-        semicolon between, since each file ends as an expression. An answer that is no list fails
-        here, naming the probe. A probe waits out a face and, with `unseen` False, a page held
-        unseen, failing with what held it at the wait's last look: asked anew, it may name nothing.
+        semicolon between. An answer that is no list fails here. A probe waits out a face and,
+        with `unseen` False, a page held unseen, and fails with what held it last: anew, none may.
         """
         where = f"at {self.size} in the {self.look} look"
         try:
