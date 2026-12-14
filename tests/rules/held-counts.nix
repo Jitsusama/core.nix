@@ -414,7 +414,7 @@
 # pressed to a lifted stop by no test: the agents daemon lifts it only for
 # the shell's own process in the shell's own unit, which only a machine
 # running the shell as its unit beside a real node has: VM tests' lines
-# rose by 29, and what is held by as many, to 49154.
+# rose by 32, and what is held by as many, to 49157.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -431,7 +431,7 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 49154;
+    vm-test-lines = 49157;
   };
   setOn = {
     duplicated-lines = "2026-12-14";
