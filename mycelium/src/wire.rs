@@ -2380,6 +2380,10 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
+        /// The surface the node proved asks it and laid on its line,
+        /// where it did. A node too old to say lays none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        surface: Option<String>,
     },
     /// The held session asked for, ended on `machine`.
     Ended {

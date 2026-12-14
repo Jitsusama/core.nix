@@ -25,6 +25,12 @@ pub struct Tell {
     /// before, and one that says it as one that doesn't.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
+    /// Which of the person's surfaces asks it, as its asker says
+    /// it: one word, kept only where the node proves the asker as
+    /// it proves a sprout's. Left out where it says none, so a
+    /// node built before it reads the steer as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
 }
 
 impl Tell {
@@ -36,6 +42,7 @@ impl Tell {
             address: address.into(),
             steer,
             proven: false,
+            surface: None,
         }
     }
 

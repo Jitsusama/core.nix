@@ -10,7 +10,7 @@ use serde_json::json;
 use super::super::reads;
 use super::rouse::{hold_of, parks_again};
 use crate::node::worker::Holdings;
-use crate::wire::Response;
+use crate::wire::{Response, Tell};
 
 #[tokio::test]
 async fn a_steer_asked_of_its_own_node_wakes_a_session_parked_on_a_worker_machine() {
@@ -27,7 +27,7 @@ async fn a_steer_asked_of_its_own_node_wakes_a_session_parked_on_a_worker_machin
     let (_, wake, _) = hold_of(&shared);
 
     let before = json!({"act": "park", "at": "2020-01-01T00:00:00Z", "from": "OAR001"});
-    let told = shared.steer("3WRKR5", &before, false).await;
+    let told = shared.steer(&Tell::to("3WRKR5", before)).await;
     assert!(
         matches!(told, Ok(Response::Steered { .. })),
         "a park dated before now is told: {told:?}"
@@ -41,7 +41,7 @@ async fn a_steer_asked_of_its_own_node_wakes_a_session_parked_on_a_worker_machin
         json!({"text": "carry on", "from": "OAR001"}),
         json!({"act": "wake", "from": "OAR001"}),
     ] {
-        let told = shared.steer("3WRKR5", &steer, false).await;
+        let told = shared.steer(&Tell::to("3WRKR5", steer.clone())).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
             "{steer} is told: {told:?}"

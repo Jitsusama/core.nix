@@ -33,21 +33,22 @@ pub(in crate::node) enum Read {
 }
 
 impl Read {
-    /// The one line the node's log says of it.
-    pub(in crate::node) fn line(&self) -> String {
-        /// How a sprout whose word is dropped goes on.
+    /// The one line the node's log says of it, of `ask`, the ask that
+    /// said it: a sprout or a steer.
+    pub(in crate::node) fn line(&self, ask: &str) -> String {
+        /// How an ask whose word is dropped goes on.
         const GOES_ON: &str = "it goes on as one that named no surface";
         match self {
             Self::Proved { surface, unit } => format!(
-                "a sprout is asked by the surface {surface}: its asker runs in the unit {unit} \
+                "a {ask} is asked by the surface {surface}: its asker runs in the unit {unit} \
                  as the program this machine declares as proving its surfaces"
             ),
             Self::Dropped { surface, why } => format!(
-                "a sprout says the surface {surface} asks it, and the word is dropped: {why}; \
+                "a {ask} says the surface {surface} asks it, and the word is dropped: {why}; \
                  {GOES_ON}"
             ),
             Self::Misnamed => format!(
-                "a sprout names the surface that asks it in no word of lowercase letters, \
+                "a {ask} names the surface that asks it in no word of lowercase letters, \
                  {} at most, and the word is dropped; {GOES_ON}",
                 Sprout::SURFACE_LONGEST
             ),

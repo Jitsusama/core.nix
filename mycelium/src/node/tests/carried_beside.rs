@@ -85,11 +85,16 @@ pub(super) async fn skiff_session_saying_a_host(
 
 /// Whether `told` says skiff's seat was told, and that its node
 /// carries the carry on where `carries_on`.
-fn told_carrying(told: &Answer, carries_on: bool) -> bool {
+pub(super) fn told_carrying(told: &Answer, carries_on: bool) -> bool {
     matches!(
         told,
-        Answer::Ok(Response::Steered { machine, by: None, carries_on: on, carries_with: false })
-            if machine == "skiff" && *on == carries_on
+        Answer::Ok(Response::Steered {
+            machine,
+            by: None,
+            carries_on: on,
+            carries_with: false,
+            surface: None,
+        }) if machine == "skiff" && *on == carries_on
     )
 }
 

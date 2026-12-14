@@ -37,6 +37,7 @@ async fn orders(socket: &Path, more: Value) {
             by: Some("WCJQSG".to_owned()),
             carries_on: true,
             carries_with: false,
+            surface: None,
         }),
         "ordered as the claim's address, and carried on by this node"
     );

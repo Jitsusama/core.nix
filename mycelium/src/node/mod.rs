@@ -180,6 +180,7 @@ pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_behind;
 mod start_unread;
+mod steer_surface;
 use start_unread::start_taken;
 mod start_refused;
 use start_refused::{
@@ -7934,7 +7935,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
 impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     async fn steer(&self, address: &str, said: &serde_json::Value) -> Result<String, String> {
         // The daemon interface's client says no link proved it.
-        match Shared::steer(self, address, said, false).await? {
+        match Shared::steer(self, &Tell::to(address, said.clone())).await? {
             Response::Steered { machine, .. } => Ok(machine),
             other => Err(format!(
                 "its machine answered {other:?}, not that it was steered"
@@ -12552,7 +12553,7 @@ impl<S: Store> Shared<S> {
         // The person was shown the machine it asked from, so its
         // answer is for the session there and no other.
         let there = Some(&ask.machine[..]);
-        match self.steer_where(&ask.address, &answer, there).await {
+        match self.steer_where(&ask.address, &answer, there, None).await {
             Ok(_) => said!("{sent}"),
             Err(error) => said!("{unsent}: {error}"),
         }
@@ -12635,7 +12636,7 @@ impl<S: Store> Shared<S> {
             // The person was shown the machine it asked from, so its
             // answer is for the session there and no other.
             let there = Some(&ask.machine[..]);
-            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+            let Err(error) = self.steer_where(&ask.address, &answer, there, None).await else {
                 said!("{sent}");
                 return;
             };
@@ -16601,11 +16602,17 @@ impl<S: Store> Shared<S> {
     /// and then only to a session here, as the carry that tells it
     /// found it. The log says so once it is told, or that it wasn't:
     /// it is the one record that this node took a link's word for the
-    /// person.
-    async fn steer(&self, address: &str, said: &serde_json::Value, proven: bool) -> Reply {
-        if self.told_by_its_link(said, proven).await? {
+    /// person. The surface it says asks it is proved first
+    /// ([`Self::surface_asking`]), so the log says its line whether the
+    /// steer is then told or refused.
+    async fn steer(&self, told: &Tell) -> Reply {
+        let (address, said) = (told.address.as_str(), &told.steer);
+        let asked = self.surface_asking(told.surface.as_deref()).await?;
+        if self.told_by_its_link(said, told.proven).await? {
             let here = self.machine.clone();
-            let told = self.steer_seen(address, said, Some(&here), true).await;
+            let told = self
+                .steer_seen(address, said, Some(&here), true, asked)
+                .await;
             // Quoted, since its asker names it.
             match &told {
                 Ok(_) => said!(
@@ -16619,7 +16626,7 @@ impl<S: Store> Shared<S> {
             }
             return told;
         }
-        self.steer_where(address, said, None).await
+        self.steer_where(address, said, None, asked).await
     }
 
     /// Whether `said` is told as the person's on the word of the link's
@@ -16750,12 +16757,14 @@ impl<S: Store> Shared<S> {
     /// goes by `address` there, whoever else goes by it elsewhere: once
     /// none does, it is refused, as what is said was meant for `only`
     /// alone. A carry is routed by its own rules, which `only` binds
-    /// none of.
+    /// none of, and the node writes its line itself, so it bears no
+    /// word of `asked`, the surface the node proved asks the steer.
     async fn steer_where(
         &self,
         address: &str,
         said: &serde_json::Value,
         only: Option<&str>,
+        asked: Option<String>,
     ) -> Reply {
         match said.get("act").and_then(serde_json::Value::as_str) {
             Some(ordered::ACT) => return self.ordered_carry(address, said).await,
@@ -16763,19 +16772,24 @@ impl<S: Store> Shared<S> {
             _ => {}
         }
         let checked = self.may_say(said).await?;
-        self.steer_seen(address, said, only, checked).await
+        self.steer_seen(address, said, only, checked, asked).await
     }
 
     /// Steers as [`Self::steer_where`] does what isn't a carry of the
     /// node's own routing, once who asks is judged: `checked` where the
     /// node saw the person's own login ask, or took a link's end's word
-    /// that the person did ([`Self::told_by_its_link`]).
+    /// that the person did ([`Self::told_by_its_link`]). Where the
+    /// node proved which surface `asked` it, the line it writes into
+    /// an inbox here bears who asked ([`Steer::asked_by`]) and the
+    /// answer names the surface; a steer a link takes to another
+    /// machine bears none, since no link carries the word.
     async fn steer_seen(
         &self,
         address: &str,
         said: &serde_json::Value,
         only: Option<&str>,
         checked: bool,
+        asked: Option<String>,
     ) -> Reply {
         let mut steer = Steer::new(address, said)?;
         steer.checked = checked;
@@ -16861,6 +16875,8 @@ impl<S: Store> Shared<S> {
         let beside = self.carries_beside(&steer, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
+        let at = jiff::Timestamp::now().as_millisecond();
+        let surface = asked.filter(|surface| steer.asked_by(surface, at));
         self.steer_here(&steer, &sessions)?;
         self.keep_told(&steer, &machine, None, person);
         let carries_on = beside.is_some();
@@ -16872,6 +16888,7 @@ impl<S: Store> Shared<S> {
             by: None,
             carries_on,
             carries_with: false,
+            surface,
         })
     }
 
@@ -26108,10 +26125,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
-        Ok(Request::Steer(told)) => shared
-            .steer(&told.address, &told.steer, told.proven)
-            .await
-            .into(),
+        Ok(Request::Steer(told)) => shared.steer(&told).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()
@@ -29002,6 +29016,7 @@ mod tests {
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "a session on another machine is steered there"
         );
@@ -36931,7 +36946,7 @@ esac
         shared.client = i32::try_from(std::process::id()).ok();
         asks_as_person(&socket);
         let words = json!({"text": "how goes it?", "from": "joel", "id": "t1"});
-        let told = shared.steer("HARBOR", &words, false).await;
+        let told = shared.steer(&Tell::to("HARBOR", words)).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
             "it is told: {told:?}"
@@ -41494,6 +41509,7 @@ esac
                 by: Some("HARBOR".to_owned()),
                 carries_on: true,
                 carries_with: false,
+                surface: None,
             }),
             "HARBOR's own session carries itself, needing no quest's record or orchestrator"
         );
@@ -41667,6 +41683,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on: true,
                 carries_with: false,
+                surface: None,
             }),
             "ordered as the claim's address, and carried on by this node"
         );
@@ -42081,6 +42098,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "its orchestrator, by the record, orders the carry"
         );
@@ -42187,6 +42205,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on,
                 carries_with,
+                surface: None,
             })
         };
         let to = |machine: &str| {
@@ -42264,6 +42283,7 @@ esac
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "the person carries it"
         );
@@ -42367,6 +42387,7 @@ esac
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "the person carries it"
         );
@@ -47576,6 +47597,7 @@ exec sleep 30 >/dev/null 2>&1
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "its words go to it there all the same"
         );
@@ -47622,6 +47644,7 @@ exec sleep 30 >/dev/null 2>&1
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
         };
         says(&mut tern.writing, &[took]).await;
