@@ -391,3 +391,254 @@ fn a_landing_that_says_an_approval_is_served_as_that_and_not_as_a_post() {
         "its approval, no post, and the ask that takes the review back"
     );
 }
+
+/// The launcher's words, as the daemon is handed them.
+fn launchers() -> Words {
+    Words::from_vocabulary(crate::said::LAUNCHERS)
+        .expect("the vocabulary the daemon is handed reads")
+}
+
+/// The value of the fact `label` names among `shown`, none where it
+/// isn't drawn.
+fn fact<'a>(shown: &'a [Value], label: &str) -> Option<&'a str> {
+    let named = shown.iter().find(|one| one["label"] == label)?;
+    named["value"].as_str()
+}
+
+/// What the drawer says of the reason a post went out on where its
+/// record says `on`, in the launcher's words.
+fn reason_of(on: &Value, words: &Words) -> Option<String> {
+    let shown = facts(
+        &json!({"kind": "review", "change": "tide#12", "on": on}),
+        words,
+    );
+    fact(&shown, "Recorded Reason").map(str::to_owned)
+}
+
+#[test]
+fn a_posts_drawer_says_its_author_its_reason_and_how_many_it_stands_for() {
+    let words = launchers();
+    let shown = facts(
+        &json!({"kind": "review", "change": "tide#12", "author": "rowan", "on": "line",
+            "posts": 3}),
+        &words,
+    );
+    let labels: Vec<&str> = shown
+        .iter()
+        .filter_map(|one| one["label"].as_str())
+        .collect();
+    assert_eq!(
+        labels,
+        ["Author", "Recorded Reason", "Posts"],
+        "the three facts, in their order, each by the launcher's name for it"
+    );
+    assert_eq!(fact(&shown, "Author"), Some("rowan"), "its author");
+    assert_eq!(
+        fact(&shown, "Recorded Reason"),
+        Some(words.landed.word("postedLine")),
+        "its reason, in the launcher's phrase"
+    );
+    assert_eq!(fact(&shown, "Posts"), Some("3"), "how many it stands for");
+    let lone = facts(
+        &json!({"kind": "remark", "change": "tide#12", "on": "own", "posts": 1}),
+        &words,
+    );
+    let labels: Vec<&str> = lone
+        .iter()
+        .filter_map(|one| one["label"].as_str())
+        .collect();
+    assert_eq!(
+        labels,
+        ["Recorded Reason"],
+        "one post isn't counted, and an author unsaid is no fact"
+    );
+    assert!(
+        facts(&Value::Null, &words).is_empty(),
+        "a landing that serves no post draws none of them"
+    );
+}
+
+#[test]
+fn each_reason_a_record_may_hold_is_said_in_the_launchers_own_phrase() {
+    let words = launchers();
+    // Written out here and not read from the list the code picks by, so a
+    // word paired with another's phrase there is caught.
+    let pairs = [
+        ("own", "postedOwn"),
+        ("list", "postedList"),
+        ("line", "postedLine"),
+        ("start", "postedStart"),
+        ("word", "postedWord"),
+    ];
+    assert_eq!(REASONS.len(), pairs.len(), "the words a record may hold");
+    for (word, key) in pairs {
+        let phrase = words.landed.word(key);
+        assert!(
+            !phrase.is_empty() && !phrase.contains('{'),
+            "the vocabulary the daemon is handed has a whole phrase for {word}: {phrase:?}"
+        );
+        assert_eq!(
+            reason_of(&json!(word), &words).as_deref(),
+            Some(phrase),
+            "{word} is said by {key}"
+        );
+    }
+    let unknown = words.landed.word("postedUnknown");
+    assert!(
+        unknown.contains("{word}"),
+        "the phrase for a word unknown has a place for it: {unknown:?}"
+    );
+    let unshown = words.landed.word("postedUnshown");
+    assert!(
+        !unshown.is_empty() && !unshown.contains('{'),
+        "the phrase for a word that can't be shown has none: {unshown:?}"
+    );
+    for label in FACTS {
+        assert!(
+            !words.names.word(label).is_empty(),
+            "the vocabulary names {label}"
+        );
+    }
+    // A word is matched whole and as written, and never as a key: one that
+    // names a phrase of the launcher's own picks none by it.
+    for near in ["Own", "LINE", "lines", "unknown", "unshown", "postedOwn"] {
+        assert_eq!(
+            reason_of(&json!(near), &words),
+            Some(crate::said::fill(unknown, &[("word", near)])),
+            "{near} is on no list, so it is quoted as unknown"
+        );
+    }
+}
+
+#[test]
+fn a_reason_with_no_phrase_is_quoted_and_never_speaks_as_the_launcher() {
+    let words = launchers();
+    let unknown = words.landed.word("postedUnknown");
+    let marks = |text: &str| text.chars().filter(|letter| quotes(*letter)).count();
+    let long = "a".repeat(65);
+    let cut = format!("{}\u{2026}", "a".repeat(23));
+    for (on, wanted) in [
+        // A claim written to close the launcher's quotation and speak after it.
+        (
+            "x\", the change being your own. \"",
+            "x', the change being yo\u{2026}",
+        ),
+        ("\u{201c}mine\u{201d} \u{ab}so\u{bb}", "'mine' 'so'"),
+        ("$' and $&", "$' and $&"),
+        ("one\ntwo\u{202e}three\u{1f600}four", "one two three four"),
+        ("exactly twenty-four long", "exactly twenty-four long"),
+        (" two  \t blanks ", "two blanks"),
+        (
+            "a word cut at the edge here and on",
+            "a word cut at the edge\u{2026}",
+        ),
+        (long.as_str(), cut.as_str()),
+    ] {
+        let told = reason_of(&json!(on), &words).expect("a reason is said");
+        assert_eq!(
+            told,
+            crate::said::fill(unknown, &[("word", wanted)]),
+            "{on:?} is quoted on one line, cut, with no mark of its own that closes a quotation"
+        );
+        assert_eq!(
+            marks(&told),
+            marks(unknown),
+            "the only quotation marks are the launcher's own: {told}"
+        );
+    }
+    // Nothing to quote, or no text at all: the phrase with no place to fill.
+    for none in [
+        json!(""),
+        json!("  \u{200b} "),
+        json!("\u{65e5}\u{672c}"),
+        json!(7),
+        Value::Null,
+        json!(["own"]),
+    ] {
+        assert_eq!(
+            reason_of(&none, &words).as_deref(),
+            Some(words.landed.word("postedUnshown")),
+            "{none} can't be shown, and is said so"
+        );
+    }
+}
+
+#[test]
+fn a_vocabulary_short_a_phrase_or_a_name_says_no_fact_and_never_the_records_word() {
+    // Every fact named; no phrase for a known word, and the phrase for an
+    // unknown one with no place to fill.
+    let short = Words::from_vocabulary(
+        r#"{"things": [
+            {"id": "agents:approval-author", "in": "agents", "name": "Author"},
+            {"id": "agents:posted-on", "in": "agents", "name": "Recorded Reason"},
+            {"id": "agents:posted-count", "in": "agents", "name": "Posts"},
+            {"id": "agents:landed", "in": "agents", "name": "Landed",
+                "said": {"postedUnknown": "one with no place"}}]}"#,
+    )
+    .expect("a short vocabulary reads");
+    for on in ["line", "anything else"] {
+        let shown = facts(
+            &json!({"kind": "review", "change": "tide#12", "author": "rowan", "on": on,
+                "posts": 2}),
+            &short,
+        );
+        let labels: Vec<&str> = shown
+            .iter()
+            .filter_map(|one| one["label"].as_str())
+            .collect();
+        assert_eq!(
+            labels,
+            ["Author", "Posts"],
+            "{on}: no phrase, so no reason is said, and the rest stands"
+        );
+        assert!(
+            !shown.iter().any(|one| one["value"] == on),
+            "{on} is never said bare"
+        );
+    }
+    assert!(
+        facts(
+            &json!({"kind": "review", "change": "tide#12", "author": "rowan", "on": "line",
+                "posts": 2}),
+            &Words::default(),
+        )
+        .is_empty(),
+        "with no name for a fact none is drawn"
+    );
+}
+
+#[test]
+fn the_drawer_of_a_listed_post_holds_its_facts() {
+    let session = json!({"standing": "running", "presence": {"session": "s", "addresses": ["SKIFF"],
+        "landings": [said(AT, &json!({"on": "start", "posts": 4}))]}});
+    let (mut records, _) = landed(
+        std::iter::empty(),
+        &[Session(&session)],
+        &Reading::default(),
+        SOON,
+    );
+    let words = launchers();
+    drawn(
+        &mut records,
+        &words,
+        &HashMap::<&str, &str>::new(),
+        &Carried::default(),
+    );
+    let drawer = records
+        .iter()
+        .find(|one| one["kind"] == "landed-drawer")
+        .map(|one| &one["drawer"])
+        .expect("the post's drawer");
+    let shown: Vec<Value> = drawer["facts"].as_array().cloned().unwrap_or_default();
+    assert_eq!(
+        fact(&shown, "Author"),
+        Some("rowan"),
+        "the author: {drawer}"
+    );
+    assert_eq!(
+        fact(&shown, "Recorded Reason"),
+        Some(words.landed.word("postedStart")),
+        "the reason: {drawer}"
+    );
+    assert_eq!(fact(&shown, "Posts"), Some("4"), "the count: {drawer}");
+}

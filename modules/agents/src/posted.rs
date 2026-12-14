@@ -19,9 +19,20 @@
 //! The words are the session's own and so a stranger's: each is cut and
 //! then blanked of what draws nothing, and the change is opened only
 //! where it is a page.
+//!
+//! Its drawer says three facts of it ([`facts`]): its author, the
+//! reason its record gives for its going out, and how many posts it
+//! stands for. The reason is one bare word of the record's, and the
+//! launcher says it in its own words, picked from a closed list: a word
+//! not on it is quoted after the launcher's own, cut and with no quote
+//! mark of its own, so nothing a session wrote reads as the launcher's
+//! voice (Y2YBTS's round on the words, 14 December).
 
 use serde_json::{Value, json};
 use terminal_kit::layout::blanked;
+
+use crate::row::Words;
+use crate::said::Said;
 
 /// The most characters kept of a change's page or label.
 const CHANGE_MOST: usize = 300;
@@ -38,6 +49,107 @@ const WORD_MOST: usize = 64;
 fn worded(value: &Value, most: usize) -> String {
     let cut: String = value.as_str().unwrap_or("").chars().take(most).collect();
     blanked(&cut).trim().to_owned()
+}
+
+/// The facts a post's drawer may draw, by the names the launcher's
+/// words give them under `agents:`, in the order they are drawn.
+pub(crate) const FACTS: [&str; 3] = ["approval-author", "posted-on", "posted-count"];
+
+/// The words a post's record may give for its going out, each beside the
+/// key of the launcher's phrase for it under Landed's own.
+const REASONS: [(&str, &str); 5] = [
+    ("own", "postedOwn"),
+    ("list", "postedList"),
+    ("line", "postedLine"),
+    ("start", "postedStart"),
+    ("word", "postedWord"),
+];
+
+/// The most shown of a reason the launcher has no phrase for, the mark
+/// of a cut among them.
+const REASON_MOST: usize = 24;
+
+/// Whether `letter` opens or closes a quotation to the eye.
+fn quotes(letter: char) -> bool {
+    matches!(letter, '"' | '\u{ab}' | '\u{bb}' | '\u{201c}'..='\u{201f}')
+}
+
+/// Whether a line of the launcher's may hold `letter` as it is, by the
+/// list its own lines keep to (Landed.js's plain): a printable ASCII
+/// character, a Latin letter or mark past it, or a dash, a curled quote
+/// or a row of dots. A list of what may pass, so nothing unseen passes
+/// for want of a name in a list of what to keep out.
+fn plain(letter: char) -> bool {
+    matches!(
+        letter,
+        ' '..='~' | '\u{a1}'..='\u{ac}' | '\u{ae}'..='\u{24f}' | '\u{2010}'..='\u{2027}'
+    )
+}
+
+/// A reason the launcher has no phrase for, as it may stand inside the
+/// launcher's own quotation: on one line, each mark that would close the
+/// quotation made a single one, every letter that isn't plain a blank,
+/// each run of blanks one and none at its ends, and cut with a mark
+/// where it ran on.
+fn quoted(reason: &str) -> String {
+    let line: String = reason
+        .chars()
+        .map(|letter| match letter {
+            mark if quotes(mark) => '\'',
+            kept if plain(kept) => kept,
+            _ => ' ',
+        })
+        .collect();
+    let whole = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if whole.chars().count() <= REASON_MOST {
+        return whole;
+    }
+    let cut: String = whole.chars().take(REASON_MOST - 1).collect();
+    format!("{}\u{2026}", cut.trim_end())
+}
+
+/// What the drawer says of the reason `posted`'s record gives for its
+/// going out, in the launcher's words (`said`, Landed's): the phrase
+/// of the word where it is one of the five a record may hold, matched
+/// whole; else the launcher's phrase for one it has no words for, with
+/// the word quoted in it, or its phrase for one it can't show where
+/// there is no word to quote. Nothing where the launcher lacks the
+/// phrase, since the record's word alone is never said as the launcher's.
+fn reason(posted: &Value, said: &Said) -> String {
+    let on = posted["on"].as_str().unwrap_or("");
+    if let Some((_, phrase)) = REASONS.iter().find(|(word, _)| *word == on) {
+        return said.word(phrase).to_owned();
+    }
+    let shown = quoted(on);
+    let unknown = said.word("postedUnknown");
+    if shown.is_empty() || !unknown.contains("{word}") {
+        return said.word("postedUnshown").to_owned();
+    }
+    crate::said::fill(unknown, &[("word", &shown)])
+}
+
+/// What a landing's drawer says of the post it served as `posted`: its
+/// author, the reason its record gives, and how many posts the landing
+/// stands for where that is more than one. Each only where it has
+/// something to say and the vocabulary names it, and none of a landing
+/// that serves no post.
+pub fn facts(posted: &Value, words: &Words) -> Vec<Value> {
+    if !posted.is_object() {
+        return Vec::new();
+    }
+    let many = posted["posts"].as_u64().filter(|posts| *posts > 1);
+    // In FACTS' order.
+    let values = [
+        posted["author"].as_str().map(str::to_owned),
+        Some(reason(posted, &words.landed)),
+        many.map(|posts| posts.to_string()),
+    ];
+    let named = FACTS.into_iter().zip(values).filter_map(|(id, value)| {
+        let label = words.names.word(id);
+        let value = value.filter(|value| !value.is_empty() && !label.is_empty())?;
+        Some(json!({"label": label, "value": value}))
+    });
+    named.collect()
 }
 
 /// The post `one` says, a landing as its session said it, as Landed
