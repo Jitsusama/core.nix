@@ -12,9 +12,9 @@ use super::*;
 const FAR: (&str, &str) = ("wren", "h-far");
 
 /// Tells `starts` each session the node holds a presence of at
-/// `now`, by its id, with the hold it names where it names one. The
-/// one place these tests say it, so they stand on the code from
-/// before the book kept a session, which is told nothing here.
+/// `now`, by its id, with the hold it names where it names one, as
+/// the node does each time it judges its sessions. The one place
+/// these tests say it.
 fn present(starts: &Starts, sessions: &[(&str, Option<(&str, &str)>)], now: i64) {
     _ = starts.names(sessions.iter().copied(), now);
 }
@@ -196,5 +196,99 @@ fn a_start_is_held_by_a_session_present_that_names_no_hold() {
         past(&starts),
         [LIVE.1],
         "three days on, held by the presence of the session it keeps"
+    );
+}
+
+// A hold that lives for days begins a session anew many times, so
+// its eight places would fill with sessions that ended and leave the
+// one that runs unkept. A ninth takes the place of the one named
+// longest ago that is present no more, and the file says which, so
+// a book read back keeps the same eight.
+#[test]
+fn a_ninth_session_takes_the_place_of_the_one_named_longest_ago_that_is_present_no_more() {
+    let (_dir, file) = file_naming(&[]);
+    let starts = Starts::at(file.clone());
+    let named: Vec<String> = (1..=8).map(|one| format!("s-{one}")).collect();
+    for (at, session) in (0..).zip(&named) {
+        present(&starts, &[(session.as_str(), Some(LIVE))], NOW + at);
+    }
+    let still: Vec<(&str, Option<(&str, &str)>)> = ["s-1", "s-4", "s-5", "s-6", "s-7", "s-8"]
+        .into_iter()
+        .map(|session| (session, None))
+        .chain([("s-9", Some(LIVE))])
+        .collect();
+
+    let ninths = starts.names(still.iter().copied(), LATER);
+
+    assert_eq!(ninths, [], "wanted no session left out, so none to say");
+    let found = |book: &Starts, session: &str| book.strictest(FAR.0, FAR.1, Some(session));
+    let wanted = [("s-9", true), ("s-2", false), ("s-3", true), ("s-1", true)];
+    for (session, kept) in wanted {
+        assert_eq!(
+            found(&starts, session).is_some(),
+            kept,
+            "wanted s-9 in the place of s-2, the one named longest ago of the two present no \
+             more, with s-3 and s-1 kept still: {session}"
+        );
+    }
+    let text = std::fs::read_to_string(&file).expect("the book");
+    let (machine, held) = LIVE;
+    let line = format!(
+        "{{\"names\":{{\"machine\":\"{machine}\",\"held\":\"{held}\",\"session\":\"s-9\",\
+         \"in_place_of\":\"s-2\"}}}}"
+    );
+    assert_eq!(
+        text.lines().last(),
+        Some(line.as_str()),
+        "wanted the naming's line to say whose place it took"
+    );
+    let again = Starts::at(file.clone());
+    for (session, kept) in wanted {
+        assert_eq!(
+            found(&again, session).is_some(),
+            kept,
+            "wanted the book read back to keep the same eight: {session}"
+        );
+    }
+    let order = json!(["s-9", "s-8", "s-7", "s-6", "s-5", "s-4", "s-3", "s-1"]);
+    for (book, which) in [
+        (&starts, "the book that took it"),
+        (&again, "the book read back"),
+    ] {
+        let written = book.write_whole(&book.lock());
+        assert!(
+            written.is_ok(),
+            "wanted the file written whole: {written:?}"
+        );
+        let whole = std::fs::read_to_string(&file).expect("the book");
+        let lines: Vec<Value> = (whole.lines())
+            .map(|line| serde_json::from_str(line).expect("a line of JSON"))
+            .collect();
+        let [start] = lines.as_slice() else {
+            panic!("wanted one line, the start's, and none of a naming: {whole}")
+        };
+        assert_eq!(
+            start["session"], order,
+            "wanted the eight newest first, the one that took a place the first, in {which}"
+        );
+    }
+
+    let plain = line.replace("s-9", "s-10").replace("s-2", "s-0");
+    let twice = line.replace("s-2", "s-3");
+    std::fs::write(&file, format!("{text}{plain}\n{twice}\n")).expect("two lines more");
+    let third = Starts::at(file);
+    assert_eq!(
+        found(&third, "s-10"),
+        None,
+        "wanted a naming in the place of one its start doesn't keep read as a plain naming, \
+         which a start that keeps eight has no place for"
+    );
+    assert!(
+        found(&third, "s-9").is_some(),
+        "wanted the eight kept as they were under a plain naming with no place"
+    );
+    assert!(
+        found(&third, "s-3").is_some(),
+        "wanted a naming of a session its start keeps already to take nobody's place"
     );
 }
