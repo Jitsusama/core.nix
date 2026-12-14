@@ -275,14 +275,14 @@ pub(crate) fn marked(theme: &Theme, names: &[&str], role: &str) -> Option<Span> 
 
 /// The mark a standing wears and the role it's drawn in: what needs Joel
 /// in the alert's, as everything waiting on him is, a stuck cell in the
-/// warning's, and one that's quiet or dormant muted.
+/// warning's, and one quiet, dormant or out of reach muted.
 pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'static str) {
     match standing {
         Standing::NeedsYou => (&["waitsOnJoel", "on"], "alert"),
         Standing::Stuck => (&["caution"], "warning"),
         Standing::Moving => (&["running"], "program"),
         Standing::Quiet | Standing::Unsaid => (&["pending"], "muted"),
-        Standing::Dormant => (&["stopped"], "muted"),
+        Standing::Dormant | Standing::Unreachable => (&["stopped"], "muted"),
     }
 }
 

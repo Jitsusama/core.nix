@@ -52,7 +52,8 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, the far end of a link it dialled
   having said no word that it takes one, is none of the count its
-  record ends with.
+  record ends with; one that end said it takes is counted as it
+  goes on to the link, though no command there reads it.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
@@ -442,7 +443,7 @@ areas sharing one would hide one from a reader:
   hold is over is answered with no presence of it, and one parked
   before this boot is ended whatever marker names it. An ask names
   256 ids at most.
-- `seated.rs`: a run a room's seat asks to its end on the room beside
+- `run_whole.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
   other room dialled, let by that room's own end, and said back whole.
@@ -653,7 +654,9 @@ areas sharing one would hide one from a reader:
 - `who_asked.rs`: who a room keeps as having asked a start relayed to
   it. What its maker's node says is kept only of a relay the room
   reads for itself as its maker's, whoever works there, and of no
-  other; one it can't read costs the start that word alone.
+  other; one it can't read costs the start that word alone. One
+  that says no hash of a seed is kept of a cell's start whose
+  asker said the person is behind it.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps
@@ -824,6 +827,29 @@ areas sharing one would hide one from a reader:
   A carry's line keeps the steps its session's harness says it
   believes, over any word handed it, and of them only those this
   node knows.
+- `dated_before.rs`: a told session at rest here whose done file
+  is dated before its carry was ordered, as that carry fails at its
+  push. Whoever ordered the carry is told how the file is dated,
+  what it may be where the clock went back and is where it didn't,
+  and the call that starts the session, held whole after what the
+  carry said; on a worker machine, that no call from another
+  machine does yet while no other session of its quest runs or is
+  parked there, and where the done file stays; the log says it
+  once. One at rest is told of behind one told beside it that runs
+  here still or whose done file was started from, and each of two
+  at rest is. One whose done file is written again while its
+  judging is made, dated before the carry still, is told of by the
+  date it says then. One no judgement tells of has nothing more
+  said of it, and the log alone says it may rest closed; of two
+  such it says so of each. One whose session runs here still, one
+  seen on another machine, one whose done file was started from
+  before the look, and one whose done file is started from, or
+  written afresh, while its judging is made, have nothing more
+  said of them, nor has the log of the last two. One that runs
+  here still is judged once at the most, and one whose done file
+  was started from before the look not at all. One whose done file
+  is dated since the carry, or at its order's own instant, has no
+  look made for it.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed
@@ -874,7 +900,7 @@ areas sharing one would hide one from a reader:
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
   by it; and nobody an order or a presence only names.
-- `seat_stopped.rs`: a seat's own carry under the person's stop of
+- `carry_stopped.rs`: a seat's own carry under the person's stop of
   agents' starts. Refused while the stop stands, before its room
   beside is asked, and carried once the person resumes them; a stop
   made while that room was asked is seen before the seat is told.
@@ -1158,8 +1184,11 @@ areas sharing one would hide one from a reader:
 - `names_a_hold.rs`: the sessions that name a hold, as a node tells
   its book of starts at each judgement. A session that named a hold
   the book started is found by that start from a hold the book
-  never started; the naming is one line of the book's file, once;
-  and a hold keeps eight sessions, the ninth said once in the log.
+  never started; the naming is one line of the book's file, once,
+  which the tests' reader of starts passes over as the node writes
+  it; a hold keeps eight sessions, the ninth said once in the log;
+  and a naming the file can't be told is said once with what
+  follows, the session found by its start meanwhile.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
@@ -1568,7 +1597,7 @@ areas sharing one would hide one from a reader:
   judgement, where one of this machine's saying the same in its
   presence says neither. A node asked of a session come back says
   the holds it stood in before, as its row does.
-- `unseated.rs`: the row of a session a boot ended where no presence
+- `boot_ended.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
   that finds it as it was tells nothing; it says it was asked while

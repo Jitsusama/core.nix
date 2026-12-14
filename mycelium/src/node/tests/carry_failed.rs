@@ -832,7 +832,7 @@ async fn word_seen(skiff: &Shared<Memory>, failing: &mut (impl Future<Output = (
 
 /// What skiff's node told WCJQSG, who ordered the carry, once: the
 /// words after how the carry ended.
-fn told_orderer(skiff: &Shared<Memory>) -> String {
+pub(super) fn told_orderer(skiff: &Shared<Memory>) -> String {
     let said = said_to(skiff, "WCJQSG");
     let [told] = said.as_slice() else {
         panic!("its orderer is told once: {said:?}");
@@ -2709,7 +2709,7 @@ async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
         let target = listed(&machine, "01b2");
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
         let extra = json!({"itself": true, "carryFailedSteps": ["start-unsent", "any"]});
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         let (_, _, kept) = judged.await.expect("the carry is judged");
         assert_eq!(
@@ -2747,7 +2747,7 @@ async fn a_carrys_line_keeps_of_its_harnesss_steps_only_those_this_node_knows() 
         machine.read_sessions();
         let target = listed(&machine, "01b2");
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, json!({}));
         let (_, _, kept) = judged.await.expect("the carry is judged");
         assert_eq!(

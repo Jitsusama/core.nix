@@ -191,3 +191,54 @@ async fn a_session_is_told_its_asker_said_the_person_is_behind_it_beside_how_tha
         "once it named another ({named}): {answer}"
     );
 }
+
+// A session's own pi starts another by a plain start, whose command
+// hands the new session no seed, so its line keeps no hash of one.
+// Its node tells it how its asker's hold stood and that asker's
+// word that the person is behind it all the same, and tells no
+// `words` rather than a hash of nothing.
+#[tokio::test]
+async fn a_session_whose_start_handed_it_no_seed_is_told_its_askers_hold_and_no_hash() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let session = worker_machine(dir.path(), Some("\"fence\""));
+    let unseeded = json!({
+        "at": AT, "by": {"Agent": "strict"}, "started_by": "OSPREY",
+        "asked": {"by": {"cell": "OSPREY"}, "at": AT, "joined": 1, "behind": true},
+    });
+    booked(&session, unseeded, "skiff", "5e551011");
+
+    let answer = told(&session).await;
+
+    let own = &answer["Ok"]["StartedOwn"];
+    let stood = json!({"address": "OSPREY", "at": AT, "joined": 1});
+    assert_eq!(
+        own["asked_of"], stood,
+        "how its asker's hold stood, with no hash of a seed: {answer}"
+    );
+    assert_eq!(
+        own.get("behind"),
+        Some(&json!(true)),
+        "and its asker's word beside it: {answer}"
+    );
+
+    // Its maker's relay of such a start is told the same, naming
+    // the machine whose node read the hold, and no `asked`: that
+    // is there to tell a seed by, and says no hash of nothing.
+    let relayed = json!({
+        "at": AT + 1, "by": "Person", "started_by": null, "relayed_from": "kestrel",
+        "asked": {"by": {"cell": "HERON1"}, "at": AT + 1, "joined": 2, "behind": true},
+    });
+    booked(&session, relayed, "skiff", "5e551011");
+    let answer = told(&session).await;
+    let own = &answer["Ok"]["StartedOwn"];
+    let stood = json!({"address": "HERON1", "at": AT + 1, "joined": 2, "from": "kestrel"});
+    assert_eq!(
+        own["asked_of"], stood,
+        "as kestrel's node read it: {answer}"
+    );
+    assert_eq!(
+        own.get("asked"),
+        None,
+        "and no word of a seed's hash where the line keeps none: {answer}"
+    );
+}

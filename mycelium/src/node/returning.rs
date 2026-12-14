@@ -29,7 +29,7 @@
 //! and no row to say its return on. So the book keeps beside each
 //! word the row its line makes ([`row_of`]), and the judgement
 //! sets that row where no presence makes one
-//! ([`Book::unseated`]): it gives way to the presence's row once
+//! ([`Book::with_no_session`]): it gives way to the presence's row once
 //! the session is back, and goes with its line.
 //!
 //! It is the session's own machine's word alone: a link carries no
@@ -168,7 +168,7 @@ impl Book {
     }
 
     /// The row of each session a line an earlier boot left is still
-    /// kept of and `seated` says no presence here made a session
+    /// kept of and `made` says no presence here made a session
     /// of, saying of its return what `returns` says
     /// ([`on_row`], with `held` the holds that lie on `machine`):
     /// none of a session let go, whose line is gone.
@@ -176,17 +176,17 @@ impl Book {
     /// What it gives: a session the boot ended says it is coming
     /// back where its presence did not outlast the boot, as on
     /// every machine whose node keeps the presences itself.
-    pub(super) fn unseated(
+    pub(super) fn with_no_session(
         &self,
         returns: &HashMap<String, Returning>,
-        seated: impl Fn(&str) -> bool,
+        made: impl Fn(&str) -> bool,
         machine: &str,
         held: &[hold::Held],
     ) -> Vec<Session> {
         let rows = self.rows.lock();
         let rows = rows.unwrap_or_else(PoisonError::into_inner);
-        let unseated = rows.iter().filter(|(session, _)| !seated(session));
-        unseated
+        let with_no_session = rows.iter().filter(|(session, _)| !made(session));
+        with_no_session
             .filter_map(|(_, row)| {
                 let says = on_row(returns, row, machine, held)?;
                 (says.state != Returns::LetGo).then(|| Session {

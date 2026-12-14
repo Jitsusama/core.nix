@@ -16,19 +16,38 @@ use crate::realm::Realm;
 /// The ask's name.
 pub const ASK: &str = "named";
 
+/// The name `said` asks by, where it is one: text that isn't empty.
+/// An ask with none is answered as no network's without the loop.
+pub fn asked(said: &Value) -> Option<&str> {
+    said["network"].as_str().filter(|name| !name.is_empty())
+}
+
 /// The answer to `said`: the network it names and that network's place,
 /// or that no network goes by it. A name is matched letter for letter
 /// as the node says it, since a place is named by it and another
-/// spelling would be another place.
+/// spelling would be another place. Until the node's watch of its
+/// networks has answered (`unheard`) the answer is that it can't be
+/// told yet, never that there is none.
 pub fn answer(realm: &Realm, said: &Value) -> Value {
-    let name = said["network"].as_str().unwrap_or("");
-    let held = !name.is_empty()
-        && (realm.inputs.networks.records()).any(|(_, network)| network["name"] == name);
+    let name = asked(said).unwrap_or("");
+    let mut networks = realm.inputs.networks.records();
+    let held = !name.is_empty() && networks.any(|(_, network)| network["name"] == name);
     if held {
         json!({"network": name, "place": ready::named(&["network", name])})
+    } else if !name.is_empty() && unheard(realm) {
+        json!({"network": name, "error": {"code": "unread",
+            "message": "the node's networks aren't read yet"}})
     } else {
         json!({ "network": null })
     }
+}
+
+/// Whether this machine's node is yet to say its networks: it runs
+/// one, and its watch of them hasn't answered. Once it has, no network
+/// held is a mycelium with none, as a machine with no node has none:
+/// either is answered as no network's, however long it is asked.
+fn unheard(realm: &Realm) -> bool {
+    !realm.named.is_empty() && !realm.inputs.networks_read
 }
 
 #[cfg(test)]
@@ -42,9 +61,9 @@ mod tests {
         let now = contract::now_ms();
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, now);
-            let asked = |name: Value| answer(&realm, &json!({"ask": ASK, "network": name}));
+            let named = |name: Value| answer(&realm, &json!({"ask": ASK, "network": name}));
             assert_eq!(
-                asked(json!("repo.kelp")),
+                named(json!("repo.kelp")),
                 json!({"network": "repo.kelp", "place": "network/repo.kelp"}),
                 "a name the node says is a network's, with the place of its page"
             );
@@ -56,11 +75,59 @@ mod tests {
                 Value::Null,
             ] {
                 assert_eq!(
-                    asked(other.clone()),
+                    named(other.clone()),
                     json!({ "network": null }),
                     "{other} is no network's name, letter for letter"
                 );
             }
         });
+    }
+
+    #[test]
+    fn a_name_with_a_colon_or_a_slash_answers_its_place_as_it_is_watched() {
+        const NAME: &str = "tree.kelp:jitsusama/tides";
+        let inputs = contract::inputs_but(|realm| {
+            realm["network"][NAME] = json!({"name": NAME, "shape": "tree", "cells": []});
+        });
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms());
+            assert_eq!(
+                answer(&realm, &json!({"ask": ASK, "network": NAME})),
+                json!({"network": NAME, "place": "network/tree.kelp%3Ajitsusama%2Ftides"}),
+                "the place is the name written as a place's part is"
+            );
+        });
+    }
+
+    #[test]
+    fn until_the_nodes_networks_have_answered_a_name_cant_be_told_yet() {
+        // The node has said its machines, and its networks' watch is
+        // yet to answer: the gap a name must not be answered none in.
+        let mut unheard = contract::inputs_but(|realm| realm["network"] = json!({}));
+        unheard.networks_read = false;
+        let no_networks = contract::inputs_but(|realm| realm["network"] = json!({}));
+        let asked = json!({"ask": ASK, "network": "repo.kelp"});
+        let said = |inputs: &crate::inputs::Inputs, node: &'static str| {
+            inputs.knowing(0, |known| {
+                let realm = Realm::of(inputs, known, contract::now_ms()).named(node);
+                answer(&realm, &asked)
+            })
+        };
+        let yet = said(&unheard, "tide");
+        assert_eq!(
+            (&yet["network"], &yet["error"]["code"]),
+            (&json!("repo.kelp"), &json!("unread")),
+            "with nothing heard of the node's networks it isn't answered as none: {yet}"
+        );
+        assert_eq!(
+            said(&no_networks, "tide"),
+            json!({ "network": null }),
+            "a node whose networks' watch answered with none has none by that name"
+        );
+        assert_eq!(
+            said(&unheard, ""),
+            json!({ "network": null }),
+            "and a machine that runs no node has no network to name, however long it waits"
+        );
     }
 }

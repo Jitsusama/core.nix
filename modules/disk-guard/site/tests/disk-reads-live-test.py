@@ -334,10 +334,10 @@ PRESSED_AT = """(nth) => {
 # One more is room but for its first 65 bytes, which the foot's sentence for a daemon that took
 # the connection and hasn't answered took, and 860 more, which the kit's list of keys holding
 # focus itself took: a merge of main that touched no file of this page's own has moved the visit
-# by tens of bytes, so with no room a kit change elsewhere would fail this page's check. It had
-# 99 bytes left, so one more is room, 1,123: a line more in a kit module passes, and a module or a
-# face more doesn't. As measured with them: 32 files, 475.9 KB (487,325 bytes) and 245 elements.
-BUDGET = Budget(files=32, kilobytes=477, elements=250)
+# by tens of bytes, so with no room a kit change elsewhere would fail this page's check. One more
+# was room again, and two more are the list's groups stood in columns, 2,172 bytes with 568 over
+# as room. As measured with them: 32 files, 478.4 KB (489,928 bytes) and 224 elements.
+BUDGET = Budget(files=32, kilobytes=479, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)

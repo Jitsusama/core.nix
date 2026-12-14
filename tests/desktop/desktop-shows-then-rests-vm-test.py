@@ -22,6 +22,7 @@ from desktop_session import (
     NOTICES,
     for_you_lit,
     for_you_read,
+    margin_forgets,
     retry,
 )
 
@@ -202,7 +203,7 @@ def test_the_microphone_shows_when_it_mutes_then_goes(desktop: Desktop) -> None:
     since = desktop.mark()
     desktop.as_account("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0")
     print(desktop.as_account("wpctl get-volume @DEFAULT_AUDIO_SOURCE@"))
-    desktop.reported("holds margin", lambda rest: "muted" not in rest.split(), since)
+    desktop.reported("sets margin ", margin_forgets("muted"), since)
 
 
 def pick(desktop: Desktop, share: int) -> None:

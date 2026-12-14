@@ -86,6 +86,7 @@ import {
 	type QuestToolParams,
 	refuse,
 } from "./shared.ts";
+import { spawnSaying } from "./spawn-behind.ts";
 import {
 	carryingModel,
 	namingSession,
@@ -101,7 +102,6 @@ import {
 	type LeftIdle,
 	machineByDefault,
 	machineFor,
-	spawnHeld,
 	startsPi,
 	swappedAgents,
 	swapsAgent,
@@ -845,7 +845,7 @@ async function spawnNaming(
 			spawnsPi &&
 			runsAsAsked(spawned.command, agents) &&
 			restarting === undefined;
-		const held = await spawnHeld({
+		const held = await spawnSaying(ctx, {
 			machine: heldOn,
 			needs,
 			fence,

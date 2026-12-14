@@ -37,7 +37,7 @@ import {
 } from "../../../../lib/internal/session/signing.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import { HostClientUnloaded } from "../../../../lib/mesh/host-control.ts";
-import { fakePi } from "../../../support/fake-pi.ts";
+import { fakePi, typedTo } from "../../../support/fake-pi.ts";
 import { installTestHost } from "../../../support/session-host.ts";
 import { createEnvGuard } from "../_helpers.ts";
 
@@ -1758,12 +1758,12 @@ describe("spawn into a host", () => {
 		const { id } = await questNamed("Alpha");
 		const fresh = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		try {
-			await handle(fresh, fakePi(), fakeCtx("spawner"), {
+			await handle(fresh, fakePi(), fakeCtx("spawner", typedTo("spawner")), {
 				action: "spawn",
 				id,
 			});
 			expect(starts(node)).toMatchObject([
-				{ Start: { made_by: { cell: "SPAWNER" } } },
+				{ Start: { made_by: { cell: "SPAWNER" }, behind: true } },
 			]);
 		} finally {
 			await node.close();

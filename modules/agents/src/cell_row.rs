@@ -20,7 +20,7 @@ use crate::figures;
 use crate::ready;
 use crate::realm::{Cell, Realm};
 use crate::row::{self, Place, Row};
-use crate::session::Session;
+use crate::session::{self, Session};
 use crate::standing::{self, Standing, Stands, Stuck};
 
 /// Every act a cell's row may offer, in the order every kind keeps: its
@@ -239,6 +239,29 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
     }
 }
 
+/// How a cell's row says it stands, first on its side: its standing's
+/// word, in the standing's role where that says something is wrong. One
+/// waiting its turn in the machine's queue says its place in line where
+/// another says it is moving, as today's row of it does: how long it
+/// waits reads from where it stands, and its page isn't always open.
+fn stood(realm: &Realm, cell: &Cell) -> Value {
+    let (session, words) = (cell.session, &realm.inputs.words.agents);
+    let jobs = realm.known.jobs;
+    // Only of one that stands moving for it: one that needs him, or is
+    // stuck, says that.
+    let waits =
+        cell.stands == Standing::Moving && session.stands_wanting_nothing(jobs) == Stands::InLine;
+    let queued = (session::place_in_line(jobs, session.id()))
+        .filter(|_| waits)
+        .map(|place| words.fill("inLine", &[("place", &session::ordinal(place))]));
+    let said = queued.unwrap_or_else(|| words.word(cell.stands.id()).to_owned());
+    let mut stands = json!({"said": said, "keep": 2});
+    if let Some(wrong) = cell.stands.hue().filter(|hue| *hue != "muted") {
+        stands["hue"] = json!(wrong);
+    }
+    stands
+}
+
 /// The role a cell's row wears: its standing's where that says something
 /// is wrong or it isn't live, the warning's for a live one whose context
 /// is four-fifths full, and else a program's.
@@ -286,15 +309,11 @@ fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
         (_, "favourite") => cell.session.at_top().is_none(),
         // Offered only where it would park now and nothing in sight
         // refuses it: one busy parks only once its turn ends, one
-        // paused or parked has no turn to end, and one with an ask
-        // open for him is held awake by it (park-workflow's rule), so
-        // its Park would only be refused in its own window.
-        (_, "park") => {
-            let asks = (cell.session.presence())
-                .and_then(|presence| presence.get("wants"))
-                .is_some_and(Value::is_object);
-            cell.stands == Standing::Quiet && !asks
-        }
+        // paused or parked has no turn to end, and one with a want
+        // open, whoever it is put to, may be held awake by it
+        // (park-workflow's rule of an open prompt), so its Park could
+        // only be refused in its own window.
+        (_, "park") => cell.stands == Standing::Quiet && cell.session.wants().is_none(),
         (Standing::Needs, "answer") | (_, "switch" | "details" | "more") => true,
         _ => old.acts.contains(&id),
     };
@@ -342,10 +361,7 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     let name = name_of(realm, address, &old.name);
     let note = held_by(realm, cell)
         .unwrap_or_else(|| vec![json!({"said": noted(realm, cell, &old.name)})]);
-    let mut stands = json!({"said": words.agents.word(cell.stands.id()), "keep": 2});
-    if let Some(wrong) = cell.stands.hue().filter(|hue| *hue != "muted") {
-        stands["hue"] = json!(wrong);
-    }
+    let stands = stood(realm, cell);
     // One ended says when it ended, a moment the shell words as Recent
     // did; any other how long it has stood as it does.
     let form = if cell.stands == Standing::Ended {

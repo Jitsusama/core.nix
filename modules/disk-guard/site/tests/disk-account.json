@@ -58,6 +58,7 @@
             "name": "the yard's git store",
             "own_bytes": 153867203379,
             "shared_bytes": 429496730,
+            "kept_unread_bytes": 0,
             "made_by": "the yard's checkouts, one store for them all",
             "for": "every object the yard's trees are cut from",
             "items": []
@@ -66,6 +67,7 @@
             "name": "swap files",
             "own_bytes": 137438953472,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "",
             "for": "",
             "items": []
@@ -74,6 +76,7 @@
             "name": "rest of home",
             "own_bytes": 97925254349,
             "shared_bytes": 2254857830,
+            "kept_unread_bytes": 0,
             "made_by": "the accounts",
             "for": "everything in a home that no other class names",
             "items": []
@@ -82,6 +85,7 @@
             "name": "Nix store",
             "own_bytes": 72692321485,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "Nix",
             "for": "every program, build and generation the machine holds",
             "items": []
@@ -90,6 +94,7 @@
             "name": "cargo's builds",
             "own_bytes": 48640504627,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "cargo, on the filesystem the machine gives its builds",
             "for": "every workspace's intermediates, which the guard clears by use",
             "items": []
@@ -98,64 +103,79 @@
             "name": "quests' scratch",
             "own_bytes": 29313151795,
             "shared_bytes": 644245094,
+            "kept_unread_bytes": 166429982,
             "made_by": "agents' quests",
             "for": "a quest's clones, builds and temporary files, removed when it ends",
             "items": [
               {
                 "own_bytes": 3328599654,
-                "shared_bytes": 644245094
+                "shared_bytes": 644245094,
+                "kept_unread_bytes": 166429982
               },
               {
                 "own_bytes": 3113851290,
-                "shared_bytes": 644245094
+                "shared_bytes": 644245094,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 3006477107,
-                "shared_bytes": 644245094
+                "shared_bytes": 644245094,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2791728742,
-                "shared_bytes": 536870912
+                "shared_bytes": 536870912,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2576980378,
-                "shared_bytes": 536870912
+                "shared_bytes": 536870912,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2469606195,
-                "shared_bytes": 536870912
+                "shared_bytes": 536870912,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2362232013,
-                "shared_bytes": 429496730
+                "shared_bytes": 429496730,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2147483648,
-                "shared_bytes": 429496730
+                "shared_bytes": 429496730,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2040109466,
-                "shared_bytes": 429496730
+                "shared_bytes": 429496730,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 1717986918,
-                "shared_bytes": 322122547
+                "shared_bytes": 322122547,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 1503238554,
-                "shared_bytes": 322122547
+                "shared_bytes": 322122547,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 1181116006,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 751619277,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 322122547,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               }
             ]
           },
@@ -163,6 +183,7 @@
             "name": "pi's session logs",
             "own_bytes": 21796959027,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "pi, a log for each session opened in it",
             "for": "what each session said and did, to resume it, mine it and count what it spent",
             "items": []
@@ -171,40 +192,49 @@
             "name": "caches",
             "own_bytes": 20830591386,
             "shared_bytes": 322122547,
+            "kept_unread_bytes": 332859965,
             "made_by": "each program, in a folder of its name",
             "for": "what a program can fetch or make again",
             "items": [
               {
                 "own_bytes": 6657199309,
-                "shared_bytes": 1288490189
+                "shared_bytes": 1288490189,
+                "kept_unread_bytes": 332859965
               },
               {
                 "own_bytes": 4402341478,
-                "shared_bytes": 858993459
+                "shared_bytes": 858993459,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 3543348019,
-                "shared_bytes": 751619277
+                "shared_bytes": 751619277,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 2576980378,
-                "shared_bytes": 536870912
+                "shared_bytes": 536870912,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 1610612736,
-                "shared_bytes": 322122547
+                "shared_bytes": 322122547,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 966367642,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 644245094,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 429496730,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               }
             ]
           },
@@ -212,32 +242,39 @@
             "name": "checkouts",
             "own_bytes": 20293720474,
             "shared_bytes": 1288490189,
+            "kept_unread_bytes": 397284474,
             "made_by": "the accounts",
             "for": "checkouts of the repositories an account works on",
             "items": [
               {
                 "own_bytes": 7945689498,
-                "shared_bytes": 1610612736
+                "shared_bytes": 1610612736,
+                "kept_unread_bytes": 397284474
               },
               {
                 "own_bytes": 5583457485,
-                "shared_bytes": 1073741824
+                "shared_bytes": 1073741824,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 3328599654,
-                "shared_bytes": 644245094
+                "shared_bytes": 644245094,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 1932735283,
-                "shared_bytes": 429496730
+                "shared_bytes": 429496730,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 966367642,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 536870912,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               }
             ]
           },
@@ -245,6 +282,7 @@
             "name": "call transcriber's models",
             "own_bytes": 16535624090,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "the call transcriber",
             "for": "the models it compiled, for hearing a call and for summing it up",
             "items": []
@@ -253,52 +291,64 @@
             "name": "the yard's trees",
             "own_bytes": 8160437862,
             "shared_bytes": 4187593114,
+            "kept_unread_bytes": 69793218,
             "made_by": "the yard's sessions, a tree for a piece of work",
             "for": "a checkout of the yard cut from its git store",
             "items": [
               {
                 "own_bytes": 1395864371,
-                "shared_bytes": 322122547
+                "shared_bytes": 322122547,
+                "kept_unread_bytes": 69793218
               },
               {
                 "own_bytes": 966367642,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 966367642,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 858993459,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 858993459,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 751619277,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 644245094,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 644245094,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 536870912,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 322122547,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 214748365,
-                "shared_bytes": 0
+                "shared_bytes": 0,
+                "kept_unread_bytes": 0
               }
             ]
           },
@@ -306,40 +356,49 @@
             "name": "agents' work trees",
             "own_bytes": 6227702579,
             "shared_bytes": 2362232013,
+            "kept_unread_bytes": 59055800,
             "made_by": "agents' sessions, one for a piece of work",
             "for": "a checkout a session works in, and what it built there",
             "items": [
               {
                 "own_bytes": 1181116006,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 59055800
               },
               {
                 "own_bytes": 966367642,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 858993459,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 858993459,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 751619277,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 644245094,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 536870912,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 429496730,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               }
             ]
           },
@@ -347,6 +406,7 @@
             "name": "rest of system",
             "own_bytes": 6227702579,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "the machine",
             "for": "what's kept outside the store and the homes",
             "items": []
@@ -355,6 +415,7 @@
             "name": "the yard's tools",
             "own_bytes": 3435973837,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "the yard's own installer",
             "for": "the tools the yard's work is done with",
             "items": []
@@ -363,6 +424,7 @@
             "name": "accounts' containers",
             "own_bytes": 3006477107,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "an account's container engine",
             "for": "the accounts' images, layers and volumes",
             "items": []
@@ -371,6 +433,7 @@
             "name": "logs and journal",
             "own_bytes": 2899102925,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "systemd's journal and the programs that log beside it",
             "for": "what happened, kept to read after",
             "items": []
@@ -379,20 +442,24 @@
             "name": "agents' packages",
             "own_bytes": 2254857830,
             "shared_bytes": 107374182,
+            "kept_unread_bytes": 64424509,
             "made_by": "pi-packages",
             "for": "what the agents run, and the stores it installs from",
             "items": [
               {
                 "own_bytes": 1288490189,
-                "shared_bytes": 214748365
+                "shared_bytes": 214748365,
+                "kept_unread_bytes": 64424509
               },
               {
                 "own_bytes": 644245094,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               },
               {
                 "own_bytes": 322122547,
-                "shared_bytes": 107374182
+                "shared_bytes": 107374182,
+                "kept_unread_bytes": 0
               }
             ]
           },
@@ -400,6 +467,7 @@
             "name": "package stores",
             "own_bytes": 214748365,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "go, npm and pnpm",
             "for": "every version of a package a build fetched, kept for the next build",
             "items": []
@@ -408,6 +476,7 @@
             "name": "in no class",
             "own_bytes": 107374182,
             "shared_bytes": 0,
+            "kept_unread_bytes": 0,
             "made_by": "",
             "for": "",
             "items": []
@@ -426,6 +495,7 @@
         "read_at": 1796911507,
         "count_notes": 0,
         "shared_between_classes_bytes": 1073741824,
+        "kept_unread_bytes": 1089847948,
         "uncounted_bytes": 0,
         "swap_files": [
           {

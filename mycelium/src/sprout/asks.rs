@@ -53,6 +53,7 @@ pub fn start(
         // ([`super::starting`]), and the node that counts the start
         // says it where the sprout was asked from a hold it keeps so.
         unattended: crate::wire::Unattended::Unsaid,
+        behind: false.into(),
     };
     if let Some(note) = note {
         told_too(&mut start.command, note, &mut left_out);

@@ -149,6 +149,32 @@
       "name": "Its Answer"
     },
     {
+      "id": "agents:approval-author",
+      "in": "agents",
+      "name": "Author"
+    },
+    {
+      "id": "agents:approval-withdrawn",
+      "in": "agents",
+      "name": "Session Says Withdrawn"
+    },
+    {
+      "id": "agents:approval-not-withdrawn",
+      "in": "agents",
+      "name": "Session Says Not Withdrawn"
+    },
+    {
+      "id": "verb:agents:landed:withdraw",
+      "command": "withdraw",
+      "in": "agents:landed",
+      "name": "Withdraw",
+      "verb": "withdraw",
+      "glyph": "dismiss",
+      "said": {
+        "outside": "the launcher takes a review back only at your own word in it: Return on Withdraw writes its line, which asks once · nothing asked from outside does, and the review can be dismissed on the change's own page"
+      }
+    },
+    {
       "id": "agents:spent",
       "in": "agents",
       "name": "Spent Today"
@@ -408,19 +434,22 @@
       "in": "agents",
       "name": "Landed",
       "said": {
-        "approvedOn": "on your words: {words}",
+        "approvedOn": "your last line to its session: {words}",
         "count": "{count} landed",
         "kind": "landing",
         "noMesh": "not sent: the mesh isn't running",
         "none": "none today",
-        "notWithdrawn": "not withdrawn",
+        "notWithdrawn": "session says not withdrawn: {why}",
+        "notWithdrawnUnsaid": "session says not withdrawn, and not why",
         "read": "read",
         "sending": "sending",
+        "sessionEnded": "its session ended: dismiss the review on the change, which Return opens",
         "sent": "sent to {to}",
         "sentAway": "sent to whoever landed it",
         "toNoOne": "no one to tell: the landing names no quest or session",
         "today": "{count} today",
         "unsent": "not sent: {why}",
+        "withdrawing": "withdrawing",
         "withdrawn": "session says withdrawn",
         "yesterday": "yesterday"
       },

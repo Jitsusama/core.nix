@@ -106,6 +106,7 @@ pub mod places;
 pub mod plan;
 pub mod pmset;
 pub mod pool;
+pub mod proc_files;
 pub mod procargs;
 pub mod reclaim;
 pub mod replaced;

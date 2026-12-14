@@ -11,7 +11,7 @@ launcher and takes the keys. Refused the first time, as a dismissed prompt is, t
 the next time it opens. Once in, GitHub leads as a favourite, its username at its side, its Return
 types its password into the window the launcher opened over, through the daemon once the launcher
 has gone; its Copy the Password copies it through the daemon to the clipboard and the launcher
-goes, the margin wearing the clipboard's mark and the foot, opened again, saying when it clears;
+goes, the margin holding it for the launcher and the foot, opened again, saying when it clears;
 resting on it reads it in full, its drawer never saying its password, and stepped into, it holds
 its acts in the design's order, Type the Password leading while there's a window to type into.
 Open the Website, Chrome's a stand-in that writes down what it's given, hands Chrome GitHub's
@@ -272,7 +272,7 @@ def test_an_entrys_return_types_its_password_into_the_window_under_it(shell: She
 
 
 def test_copy_the_password_copies_it_and_the_foot_says_when_it_clears(shell: Shell) -> None:
-    """Copy the Password copies it and goes, its mark in the margin till it clears."""
+    """Copy the Password copies it and goes, held by the margin for the launcher till it clears."""
     let_in(shell)
     opened(shell)
     shell.launcher_until(lambda shown: shown["rows"][:2] == ["GitHub", "Bank Card"])
@@ -289,18 +289,24 @@ def test_copy_the_password_copies_it_and_the_foot_says_when_it_clears(shell: She
         lambda shown: "One-Time Code" in str((shown["selected"] or {}).get("drawer") or {})
     )
     # The launcher goes as it copies, as every copy does, so Joel can paste at once, and the
-    # margin wears the clipboard's mark until the copy clears.
+    # margin holds it, nothing at the top, for the launcher to say until the copy clears.
     shell.step_in("ctrl-bracketright")
     shell.launcher_until(lambda shown: "Copy the Password" in shown["rows"])
     shell.down_to("Copy the Password")
     since = shell.mark()
     shell.send_key("ret")
     shell.launcher_until(lambda shown: not shown["open"])
-    shell.reported("holds margin ", lambda marks: "clipboard" in marks.split(), since)
-    # wl-copy takes the clipboard a moment after the shell's mark, and wl-paste fails on one
+    shell.reported(
+        "sets margin ",
+        lambda rest: any(
+            thing["mark"] == "clipboard" and thing["as"] == "" for thing in json.loads(rest)
+        ),
+        since,
+    )
+    # wl-copy takes the clipboard a moment after the shell says so, and wl-paste fails on one
     # still empty, so it's read until the copy lands rather than once.
     shell.launcher_until(lambda _: shell.execute("wl-paste --no-newline") == (0, STAND_IN))
-    # Opened again, the margin's mark says it's on the clipboard, so the row and the foot say
+    # Opened again, the clipboard's own piece says it's there, so the row and the foot say
     # no copy of it, the row its username alone (VKCF3Z, 2026-11-08); nothing on screen says
     # the password: not the row, nor its drawer, nor the foot.
     opened(shell)

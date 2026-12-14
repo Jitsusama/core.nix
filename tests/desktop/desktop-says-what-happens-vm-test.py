@@ -1027,7 +1027,9 @@ def test_a_click_on_a_notice_about_nothing_to_open_puts_it_away(desktop: Desktop
         "journalctl --user --unit=quickshell --no-pager --output=cat"
         f" --after-cursor={shlex.quote(since)}"
     )
-    assert not re.search("holds margin [^\\n]*\\bforYou\\b", said), (
+    # Read from everything the margin held, since what it shows names a letter only once
+    # the keys have rested, and the click just before is a key.
+    assert not re.search('sets margin [^\\n]*"mark":"forYou"', said), (
         "the margin flashed For You's tray for a notice"
     )
 

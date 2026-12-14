@@ -232,10 +232,9 @@ one copy for every live site at `/local-sites/web/`, so the browser
 fetches the fonts once for them all. Its page, served one folder deep,
 loads the same lines from there, preloads included, and the build refuses
 a page still loading its own `kit/`. Its head's sheet is
-`quiet-head.css`, the head he took, which all five live pages link.
-That sheet draws the quiet head (`interface.md`, The Look He Accepted),
-and has no rule for the older head written out further down, which only
-`head.css` draws:
+`quiet-head.css`, the head he took (`interface.md`, The Look He
+Accepted). That sheet has no rule for the older head written out further
+down, which only `head.css` draws. All five live pages link it:
 
 ```html
 <link rel="stylesheet" href="../local-sites/web/theme.css">
@@ -280,16 +279,17 @@ come in this order, each said once:
 </header>
 ```
 
-- **The "?"** is the first thing in the head and drawn in the page's top
-  corner by `head.css`, on the strip's line, a target's size and muted,
-  in the same place on every page. Under `quiet-head.css` it is the word
-  Keys with its key after it, at the far end of the mark's line, as the
+- **The "?"** is the first thing in that older head and drawn in the
+  page's top corner by `head.css`, on the strip's line, a target's size
+  and muted, in the same place on every page. Under `quiet-head.css` it
+  is the word Keys with its key after it, at the far end of the mark's line, as the
   five live pages write it, a `button` of class `way-keys` holding the
   word and a `kbd`. Either names the list in `popovertarget="keys"` and
   so shows the page's list of keys,
   `<div class="keylist" id="keys" popover>`, by the browser's own doing,
   and the kit draws that list as a card low in the window, the look its
-  last line. No keycap and no switch stands in the head.
+  last line. No switch stands in the head, and no keycap but one on a
+  control, which is that control's own key.
 - **The eyebrow** is two short phrases, what this is · whose or where,
   never a sentence or three clauses.
 - **The title** is Title Case, Joel's word (`rulings.md`), with one italic

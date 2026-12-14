@@ -3,7 +3,7 @@
 //! minute's look staying as the sweep that mends one missed.
 
 use super::begins_again::{asked, begun, booted, left_by_a_boot, looks_and_begins_none};
-use super::comes_back::{goes, holds, keeping, line, stands_in, stands_unseated};
+use super::comes_back::{goes, holds, keeping, line, stands_in, stands_unheld};
 use super::*;
 
 // What the event rests on: a judgement that finds every seat as the
@@ -67,7 +67,7 @@ async fn a_hold_first_found_naming_a_session_no_hold_holds_has_its_line_kept_wit
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let skiff = keeping(dir.path(), &store);
-    stands_unseated(&store, dir.path(), ("s-c1", "LANE01"));
+    stands_unheld(&store, dir.path(), ("s-c1", "LANE01"));
     skiff.read_sessions();
     assert!(line(dir.path(), "c1").is_none(), "no hold yet, so no line");
 
@@ -273,10 +273,10 @@ async fn a_line_let_go_as_a_hold_resumes_its_session_is_laid_as_that_holds_line_
     );
     skiff.read_sessions();
     skiff.tell_idle();
-    let seated = line(dir.path(), "n1").expect("its line stands as its session does");
+    let laid = line(dir.path(), "n1").expect("its line stands as its session does");
     assert!(
-        seated["session"] == "s-one" && seated["took"] == "o1" && seated["ran"] == "fence",
-        "and the session standing there keeps it: {seated}"
+        laid["session"] == "s-one" && laid["took"] == "o1" && laid["ran"] == "fence",
+        "and the session standing there keeps it: {laid}"
     );
 }
 

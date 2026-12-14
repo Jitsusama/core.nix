@@ -1865,26 +1865,26 @@ CARD_TURNS = 1.0
 def plug_in_the_ergodox(desktop: Desktop) -> None:
     """Plug the stand-in ErgoDox in, and say its layer as its watcher does once it's there.
 
-    keyboard-lights hears it come, so the shell lists it, and locked, the layer's mark stands
-    in the margin, where a mode Joel can forget is held.
+    keyboard-lights hears it come, so the shell lists it, and locked, the margin holds its
+    layer for the launcher to say.
     """
     machine = desktop.machine
     since = desktop.mark()
     desktop.as_account(f"echo {shlex.quote(LOCKED)} > $XDG_RUNTIME_DIR/keyboard-layer")
     machine.succeed(f"systemd-run --unit=ergodox {desktop.values['ergodox']}")
     machine.wait_for_file("/run/ergodox.device", timeout=timedelta(seconds=30))
-    desktop.reported("holds margin ", lambda rest: "layer" in rest.split(), since)
+    desktop.reported("sets margin ", desktop_session.margin_spares("layer"), since)
 
 
 def unplug_the_ergodox(desktop: Desktop) -> None:
-    """Unplug the stand-in ErgoDox, its layer's mark going with it.
+    """Unplug the stand-in ErgoDox, its layer going from the margin with it.
 
     Its watcher's last word is left standing, so only the keyboards connected now can say it's
     gone, as keyboard-lights hears it go.
     """
     since = desktop.mark()
     desktop.machine.succeed("systemctl stop ergodox")
-    desktop.reported("holds margin ", lambda rest: "layer" not in rest.split(), since)
+    desktop.reported("sets margin ", desktop_session.margin_forgets("layer"), since)
 
 
 def the_card_showing(desktop: Desktop, layer: str, since: str) -> int:
@@ -1949,7 +1949,7 @@ def keyboards_listed(desktop: Desktop, scale: str, plugged: str) -> list[str]:
 
 # A keyboard that isn't plugged in is shown nowhere (Joel, 2026-11-07: "we shouldn't be showing
 # keyboard shortcuts for keyboards that are not plugged in"): unplugging the ErgoDox turns its
-# open layout to the laptop's own in place, the margin lets its layer's mark go, and the
+# open layout to the laptop's own in place, the margin lets its layer go, and the
 # launcher neither finds its keys nor lists it among the keyboards; Super+K then shows the
 # laptop's, and plugging it back in turns the open card to the board's again (VKCF3Z,
 # 2026-11-07). With it back, its drawer and every other new drawer are shot

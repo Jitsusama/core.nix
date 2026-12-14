@@ -19,6 +19,7 @@ use std::path::Path;
 
 use clap::CommandFactory as _;
 use mycelium::place;
+use mycelium::wire::NO_SUCH_ASK;
 
 use super::{
     Action, Attaching, Command, ForgeAct, Holds, LendAct, ReceptorAct, ReceptorsAsked, Tree,
@@ -303,6 +304,32 @@ fn words(taken: Taken, word: &str, machine: &str, worker: &Path) -> Option<Strin
         )),
         Taken::Read | Taken::Begun | Taken::Held | Taken::Apart => None,
     }
+}
+
+/// What `mycelium run` says where the socket it asked sent its run
+/// nowhere, saying `why`. A socket named by `--socket` is asked
+/// whatever it is, and a worker socket asked a run as a node's own
+/// socket takes one refuses it in its parser's words, of a field the
+/// asker never typed. Those follow what the socket is, and the
+/// words end on the one run it takes ([`RUN`]), which a session its
+/// node holds asks with no socket named. Any other `why` is said as
+/// it came.
+pub(super) fn run_refused(why: String) -> String {
+    if !why.starts_with(NO_SUCH_ASK) {
+        return why;
+    }
+    format!(
+        "the socket asked is a worker socket, and this run was asked of it as a node's own \
+         socket takes one, so it ran nowhere ({why}). A worker socket takes a run only from \
+         a session its node holds, asked with no socket named, of one machine by name and \
+         nothing more: {RUN}"
+    )
+}
+
+/// Tells whoever ran `mycelium run` what was `said` of it, a
+/// refusal read as [`run_refused`] reads one.
+pub(super) fn tells_run(said: String) {
+    mycelium::lines::tell(&format!("mycelium: {}", run_refused(said)));
 }
 
 /// What refuses `mycelium holds kept` to a session on `machine` that

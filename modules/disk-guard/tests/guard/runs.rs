@@ -42,7 +42,7 @@ fn runs_are_kept_in_the_order_of_the_disk_each_once_for_a_place() {
         run(8 * BLOCK, 3 * BLOCK, 1),
         run(1 << 40, 32_768 * BLOCK, 0),
     ];
-    let wrote = write(&path, Some(&places), &mut runs).unwrap();
+    let wrote = write(&path, Some(&places), &mut runs, &mut Vec::new()).unwrap();
     assert_eq!(wrote, 4, "a run a place's files name twice is kept once");
     let kept = Kept::open(&path).unwrap();
     assert_eq!(kept.places.as_deref(), Some(&places[..]), "by name");
@@ -70,7 +70,7 @@ fn a_file_of_one_places_runs_names_no_place_and_reads_as_place_nought() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("260.0.runs");
     let mut runs = vec![run(3 * BLOCK, BLOCK, 7), run(BLOCK, BLOCK, 9)];
-    write(&path, None, &mut runs).unwrap();
+    write(&path, None, &mut runs, &mut Vec::new()).unwrap();
     assert!(
         Kept::open(&path).unwrap().places.is_none(),
         "its reader knows"
@@ -87,7 +87,7 @@ fn runs_that_arent_whole_blocks_are_kept_to_the_byte() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("odd.runs");
     let mut runs = vec![run(4097, 513, 0), run(u64::MAX - 5000, 4999, 0)];
-    write(&path, None, &mut runs).unwrap();
+    write(&path, None, &mut runs, &mut Vec::new()).unwrap();
     assert_eq!(
         read(&path),
         [run(4097, 513, 0), run(u64::MAX - 5000, 4999, 0)]
@@ -99,7 +99,7 @@ fn a_file_cut_short_within_a_run_is_damage_rather_than_fewer_runs() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("cut.runs");
     let mut runs = vec![run(BLOCK, BLOCK, 0), run(900 * BLOCK, 700 * BLOCK, 0)];
-    write(&path, None, &mut runs).unwrap();
+    write(&path, None, &mut runs, &mut Vec::new()).unwrap();
     let whole = fs::read(&path).unwrap();
     // The second run's length, spoiled where it stands: its top bit
     // says more follows, and the file ends.
@@ -122,7 +122,7 @@ fn a_file_that_isnt_as_long_as_its_opening_says_is_damage_wherever_it_was_cut() 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("cut.runs");
     let mut runs = vec![run(BLOCK, BLOCK, 0), run(900 * BLOCK, 700 * BLOCK, 0)];
-    write(&path, None, &mut runs).unwrap();
+    write(&path, None, &mut runs, &mut Vec::new()).unwrap();
     let whole = fs::read(&path).unwrap();
     let opening = whole.iter().position(|&byte| byte == b'\n').unwrap() + 1;
     // The first run takes two bytes, so this ends between two runs,
@@ -175,7 +175,7 @@ fn a_file_longer_than_one_part_is_read_whole() {
     let wrote: Vec<Run> = (0..20_000)
         .map(|index| run(index * 1000 * BLOCK, (index % 300 + 1) * BLOCK, 0))
         .collect();
-    write(&path, None, &mut wrote.clone()).unwrap();
+    write(&path, None, &mut wrote.clone(), &mut Vec::new()).unwrap();
     assert!(
         fs::metadata(&path).unwrap().len() > 3 * (8 << 10),
         "more than three parts of 8 KiB"
@@ -191,7 +191,7 @@ fn source(dir: &Path, name: &str, places: &[u32], runs: &[Run]) -> Source {
         .iter()
         .map(|place| self::place("class", Some(&place.to_string())))
         .collect();
-    write(&path, Some(&named), &mut runs.to_vec()).unwrap();
+    write(&path, Some(&named), &mut runs.to_vec(), &mut Vec::new()).unwrap();
     Source {
         kept: Kept::open(&path).unwrap(),
         places: places.to_vec(),

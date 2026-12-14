@@ -53,6 +53,12 @@ fn state_of(
     STATES.iter().find(|(word, ..)| record["state"] == *word)
 }
 
+/// Whether `record` stands in a state these words know, and so is
+/// counted by `group_side`.
+pub fn worded(record: &Value) -> bool {
+    state_of(record).is_some()
+}
+
 /// A side item saying `said`, kept `keep`, in `hue` where it has one.
 fn item(said: &str, keep: u8, hue: &str) -> Value {
     if hue.is_empty() {
@@ -346,6 +352,11 @@ mod tests {
         assert_eq!(said(&made[0]), ["1 arrived"]);
         let carry = &made[1];
         assert_eq!(carry["parent"], "row:agents-top:carried");
+        assert_eq!(
+            (&carry["depth"], &carry["place"]),
+            (&json!(1), &json!("agents-top")),
+            "a step under the group, in the old place still"
+        );
         assert_eq!(
             carry["name"], "Chart the Harbour",
             "its session's title, never its id"

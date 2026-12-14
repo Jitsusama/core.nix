@@ -130,7 +130,9 @@ first, from `held.reopen`: the record `reopen:agents:<session>` holds
 today, its `way` and its `session`. An ended cell the node still holds
 says `held.folder` and `held.quest` for the same. What the daemon does is
 served: Forget It (`verb:agents:to-reopen:forget`, asking `forget` of the
-session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
+session) on each, with `"costly": false` on one whose folder is gone,
+which can't be reopened anyway and so is forgotten without asking
+first; and Not Now (`verb:agents:to-reopen:notNow`, asking
 `put-off`) on those from the last boot, which it puts off together. The
 first ended cell after them has `gap`. While any wait, the lens leads
 with one row of kind `act`, `row:lens/standing/ended:act:reopen-all`,
@@ -239,7 +241,11 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
   `at` where it says one: when its machine last wrote of it, which is
-  near when it closed for one closed cleanly. A live cell holding an
+  near when it closed for one closed cleanly. One whose job waits in
+  the machine's queue says its place in line ("2nd in line") where
+  another says "moving", as today's row of it does; `held.standing`
+  is `moving` all the same. A waiting job that says no place gives
+  none to say, on the row or the cell's page. A live cell holding an
   answer he hasn't read says "answered" first, wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",
@@ -264,10 +270,10 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   its Return is Peek. A cell standing at the top, as The Void does, leads
   the favourites always, so it has no Favourite to give or take, and its
   Talk is served ahead of its Go To, so Return on it talks. Park is
-  offered only on a cell in reach that stands quiet and has no ask open
-  for him: one busy would park only once its turn ends, one paused or
-  parked has no turn to end, and an open ask holds a cell awake, so its
-  Park would be refused. The node parks it by a steer, as it pauses and
+  offered only on a cell in reach that stands quiet and has no want
+  open, whoever it is put to: one busy would park only once its turn
+  ends, one paused or parked has no turn to end, and an open prompt
+  holds a cell awake, so its Park would be refused. The node parks it by a steer, as it pauses and
   wakes one, and answers once the steer is left for the cell; the cell
   may still refuse it (where parking is off, or nothing would wake it)
   and says why in its own window alone, so the act's answer is that it
@@ -428,7 +434,7 @@ Four groups, each after a gap:
    Where more say so, the three are those on this machine, then by the
    name each stands as: the same three however each stands.
 3. **Lately**: the cells holding an answer he hasn't read, the newest
-   answer first, a time ahead of the clock counting as now; then the
+   answer first by its session's own word of when; then the
    cells he spoke to, went to or answered, newest
    first, 20 at most and none older than seven days. Past twenty unread
    answers Home counts more than Lately lists; the rest come up as he
@@ -445,7 +451,17 @@ Four groups, each after a gap:
 
 `search` matches the start of a word of the title or short name, then the
 address, quest, folder, machine and repository, then words of its mission
-and of the line it tells its peers; ended cells too; 50 at most.
+and of the line it tells its peers; ended cells too; 50 at most. A
+closed orchestrator is found by it too, by its name and its title, as
+today's rows find one: no cell, so its row is the one Networks rests
+under Orchestrations (kind `closed-orchestrator`, `held.closed` whole,
+no act of the daemon's), keyed `row:cells:closed:<ADDRESS>`, among the
+cells by how well it is found and after a cell found as well. One
+whose own cell the same words find, running, parked, out of reach or
+ended, is listed as that cell and not again as closed; where the words
+find the closed one alone, as when its ended cell goes by another
+name, it is listed closed. Networks rests it either way, and its row
+there holds what a reopening needs (`held.closed`).
 
 The asks Cells answers, each on the daemon's socket:
 
@@ -650,7 +666,15 @@ for letter, and `{"network": null}` where none does; the shell walks to
 the place or says there is none. It is answered by the loop on its next
 turn, on the road a search takes, so one not answered in two seconds is
 answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
-late answer dropped.
+late answer dropped. Until this machine's node has answered the
+daemon's watch of its networks, as just after the daemon starts, the
+answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
+can't be told yet, which is not that there is none. A node that never
+answers that watch, as one that refuses the kind, is answered `unread`
+for as long as the daemon runs, so an asker bounds its own asking
+again. A node that answered with no network, and a machine that runs no node, have none
+by any name and answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
+`{"network": null}` at once.
 
 ## Machines
 
@@ -751,9 +775,10 @@ stood a quarter of an hour, which the file doesn't say.
 Budgets is unread while the file is absent, of a version other than 1,
 or stamped (`at`) over eleven minutes ago or ahead of the clock, and
 while no allowance is ill and one that has a limit has no share read:
-an ill known is said, a well not known isn't. A cap that says only
-what was spent limits nothing, so it has no share and holds nothing
-back. Eleven minutes
+an ill known is said, a well not known isn't. A cap in dollars that
+says only what was spent limits nothing, so it has no share and holds
+nothing back; any other with no share does, one of a unit the daemon
+doesn't know among them. Eleven minutes
 is the age `spend-watch budgets` holds its file to; that command asks
 too that its daemon still listens, which the agents' doesn't, so a
 spend-watch that stops is read as now for up to eleven minutes. A file
@@ -784,11 +809,15 @@ shut the summary's Health counts neither of cadence's, so it may say
 less than the top does once Agents opens. A headline bears no time,
 so one cadence-spec served before it stopped answering, its socket
 still open, is read as it stands while Agents shows. Why the watch
-isn't held is said in the daemon's journal, once as it goes and once
-as it answers again. Its socket and open work's file are found where
+isn't read is said in the daemon's journal, once for each cause and
+once as it answers again: cadence not there, its refusal in its own
+words, or a cadence-spec that took the watch and hasn't answered it
+two waits on. Its socket and open work's file are found where
 systemd puts them for the units that write them, the runtime folder's
 `daemons/cadence-spec.sock` and the state folder's
-`open-work-page/count.json`, read from the daemon's environment.
+`open-work-page/count.json`, read from the daemon's environment; one
+that names no whole path of either folder is said in the journal as
+the daemon starts.
 
 Open work joins Asked For: `active` in the Open Work page's
 `count.json`, how many open items of quests marked driving or active
@@ -813,13 +842,20 @@ at all.
 
 The place `carried` is every carry the node keeps, a day of them: the
 sessions an orchestrator or Joel carried to another machine. Health's
-Carried steps in to it, and typing finds its rows. It is made only
-while watched, from the `carry` records the daemon already hears.
+Carried steps in to it, and typing finds among the rows it shows. It
+is made only while watched, from the `carry` records the daemon
+already hears.
 
 Rows of kind `carry`, keyed `row:carried:<session>:<at>`, with `thing`
-`carry:<session>:<at>`, at depth 0 under nothing, fifty at the most. A
-carry that is `stuck` or `refused` leads, its row in `alert`; the rest
-come newest first. Each is named as its cell's row is where the realm
+`carry:<session>:<at>`, at depth 0 under nothing. A carry that is
+`stuck` or `refused` leads, its row in `alert`; then one `ordered` or
+`carrying` for over ten minutes, in `warning`, by the one rule Health's
+Carried calls worth a look by; the rest come newest first. Fifty rows at
+the most: past that, forty-nine carries and a last row of kind
+`heading`, `row:carried:heading:more`, saying how many more ("24
+More") with no act, since nothing searches the carries. It is muted,
+or wears `alert` or `warning` where one it stands for does. The
+headline still counts every one. Each is named as its cell's row is where the realm
 holds the cell, else by its quest's title, else "A Session on Its Way"
 or "A Session That Ended". Its side is how it stands and when it was
 ordered (`as: came`); its note who carried it where and why, or the
@@ -833,7 +869,10 @@ back to Carried.
 
 `head:carried` is named Carried and says how many stand each way, the
 ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
-day of none, when the place holds its headline alone.
+day of none, when the place holds its headline alone. Carries in a
+state these words don't know are listed, and counted last as so many
+more ("1 arrived · 1 more"); where a day holds only such the headline
+says how many ("1 today").
 
 ## What the Shell Does
 

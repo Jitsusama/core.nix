@@ -4,19 +4,23 @@
 // say, and a cell's whole link, mycelium:cell/<ADDRESS>@<machine>, lands as
 // its address alone. The map draws no machine and no builder, so
 // #machine=<name> and #builder=<name>, which other pages link, land on that
-// one's row in the outline, as #balance and #spend land on those rows. And
-// what the page has said or landed of its address so far (`Address`), so a
-// reading that changes nothing lands nowhere twice.
+// one's row in the outline, as #balance and #spend land on those rows. A
+// network is no place on the page: #network=<its name>, which the launcher
+// opens the map at, lands as that network held (network.ts), and stays in
+// the address while it is, a cell opened taking its place until it is
+// shut. And what the page has said or landed of its address so far
+// (`Address`), so a reading that changes nothing lands nowhere twice.
 
 import { addressIn } from "../../local-sites/kit/cell.ts";
 import type { Now } from "./model.ts";
 import { cellAddress } from "./opened.ts";
 import { BALANCE, SPEND } from "./outline.ts";
 
-/** Where an address lands: a cell on the map, or a row of the outline. */
+/** Where an address lands: a cell on the map, a row of the outline, or a network held. */
 type Landing =
   | { readonly kind: "cell"; readonly id: string }
-  | { readonly kind: "row"; readonly id: string };
+  | { readonly kind: "row"; readonly id: string }
+  | { readonly kind: "network"; readonly name: string };
 
 // Only the first = parts the kind from its value, since a name may hold one too.
 const SAID = /^#(?<kind>[^=]*)=(?<raw>.*)$/su;
@@ -44,6 +48,9 @@ function landing(hash: string): Landing | undefined {
     // A receptor's name is no session's address, and lands as it is written.
     return { kind: "cell", id: addressIn(said) ?? said };
   }
+  if (kind === "network") {
+    return { kind: "network", name: said };
+  }
   if (kind === "machine") {
     return { kind: "row", id: `m:${said}` };
   }
@@ -53,7 +60,7 @@ function landing(hash: string): Landing | undefined {
 /** What a landing is held against: the marks the web holds, and the reading it was made of. */
 interface Told {
   readonly marks: { has: (id: string) => boolean };
-  readonly now: Pick<Now, "machines" | "builders">;
+  readonly now: Pick<Now, "machines" | "builders" | "networks">;
 }
 
 /**
@@ -62,11 +69,16 @@ interface Told {
  * row once the reading names it. The builders are watched apart from the
  * cells and answer a reading later, so a link followed as the page loads
  * waits for its row as it does for its cell. The balance and what was
- * spent have a row whatever the node says.
+ * spent have a row whatever the node says. A network lands once the node
+ * has said its networks, whether or not one is named so: one that names
+ * none is said to, and waits for nothing.
  */
 function told(at: Landing, { marks, now }: Told): boolean {
   if (at.kind === "cell") {
     return marks.has(at.id);
+  }
+  if (at.kind === "network") {
+    return (now.networks ?? null) !== null;
   }
   const name = at.id.slice(2);
   if (at.id.startsWith("m:")) {
@@ -75,18 +87,27 @@ function told(at: Landing, { marks, now }: Told): boolean {
   return !at.id.startsWith("b:") || now.builders.some((builder) => builder.name === name);
 }
 
-/** The address of the cell `open`, or the bare page with none open. */
-function addressed(open: string | null): string {
-  return open === null ? "" : cellAddress(open);
+/**
+ * The address of the cell `open`; with none open, of the `network` held;
+ * and the bare page with neither.
+ */
+function addressed(open: string | null, network: string | null = null): string {
+  if (open !== null) {
+    return cellAddress(open);
+  }
+  return network === null ? "" : `#network=${encodeURIComponent(network)}`;
 }
 
 /** The page's address as it stands: what was last said in it, or landed from it. */
 class Address {
   #landed = "";
 
-  /** Says what is `open` in the address, so a link or a reload opens it again; bare at rest. */
-  says(open: string | null): void {
-    const address = addressed(open);
+  /**
+   * Says what is `open` in the address, or else the `network` held, so a link or a reload
+   * opens it again; bare at rest.
+   */
+  says(open: string | null, network: string | null = null): void {
+    const address = addressed(open, network);
     if (location.hash !== address) {
       history.replaceState(
         null,

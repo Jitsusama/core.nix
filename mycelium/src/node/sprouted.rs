@@ -125,6 +125,7 @@ impl<S: Store> Shared<S> {
         let says = asking_hold::Words {
             typed: asked.typed.take(),
             behind: std::mem::take(&mut asked.behind),
+            ask: asking_hold::Ask::Sprout,
         };
         let held = self.held.clone();
         // Its name is laid on the start it makes once that is judged,

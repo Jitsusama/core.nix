@@ -34,6 +34,8 @@ What proves the map, each in the cheapest tier that can show it.
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
 | `worded.test.ts`           | words the page may cut: capped, a stop off the ellipsis    | `mycelium-site-holds`      |
 | `stacked.test.ts`          | the outline's rows: an entry stacked, a group's marks      | `mycelium-site-holds`      |
+| `unreached.test.ts`        | a cell out of reach: read, drawn, worded, grouped, counted | `mycelium-site-holds`      |
+| `network.test.ts`          | one network held: read, fitted to, said, addressed, led    | `mycelium-site-holds`      |
 | `asides.test.ts`           | what is said aside: its maker, its talk, words, a folder   | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
@@ -58,6 +60,8 @@ What proves the map, each in the cheapest tier that can show it.
 | `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
 | `lets-go-live-test.py`     | a cell let go, names hidden at a key, the balance drawn    | `mycelium-site-reads-live` |
 | `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
+| `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
+| `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
 | `reading.ts`               | a reading that holds nothing but what a test says of it    |                            |
@@ -72,7 +76,7 @@ What proves the map, each in the cheapest tier that can show it.
 
 Many entries because a module of the map that is tried alone has a test
 file of its own name, which the site's build finds as `tests/*.test.ts`;
-what only hears the page or writes it is held by the live tests. The seven
+what only hears the page or writes it is held by the live tests. The nine
 live tests, what they stand on and the realms both tiers read are beside them,
 so a module's test is found by its name with no folder to guess.
 
@@ -160,7 +164,31 @@ balance opens to a figure at three sizes in both looks, and that a
 receptor keeps a faint line to each cell that listens;
 `listens-live-test.py`, that under a receptor's name the map says who
 listens and whom it fed, and that an opened receptor says who listens
-aside. The page fades each tie to the millisecond it reads, which moves
+aside. `out-of-reach-live-test.py` tells that realm, as each case
+starts, that osprey no longer answers, so its three sessions stand
+`unreachable`, and takes pictures of the page as the browser drew it:
+the mark of a cell out of reach differs in its pixels from a mark at
+work, one that waits, one that talks with no one and an ended maker's,
+each drawn where it stands, at a desk and at a phone's smallest mark
+in both looks; its ring is cut in two, in the soft ink; it keeps its
+place and its tie; it says "out of reach" under its name, to a screen
+reader and once opened, with since when as the feed passes it; and the
+outline lists it in a group of its own, every cell counted once.
+`one-network-live-test.py` opens the page at `#network=NAME`, as the
+launcher does, on the fleet, whose middle is a network of ties and whose
+one tree is named with a colon and slashes, and on node.json's realm,
+each telling networks with more fields than the feed passes: every cell
+of the network stands inside the window, clear of the head's words and
+the foot, at his own window, a desk's and a phone's; every other mark
+is drawn at under half the strength of the network's own, and a tie off
+it painted at under half what it is with no network held, read off the
+canvas; the keys stand on its lead, or on no cell where the map draws
+none for it; the foot says which network and no control is added;
+Escape, a press on open ground and minus let go a layer a press, the
+address following; a name no network bears is said so over the whole
+map; the address changing is followed and a reading keeps the network;
+and the outline keeps it, its cells leading each list. The page fades
+each tie to the millisecond it reads, which moves
 the layout, so a fleet read by the day's own clock was another picture
 at each run, and a case that failed on one could not be made again.
 Every page that reads the fleet therefore comes through `map_live.py`'s
