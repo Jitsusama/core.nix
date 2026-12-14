@@ -563,6 +563,13 @@ ShellRoot {
         const footprint = named(rows, "Footprint");
         Expect.same("a figure nothing reads yet does nothing, where the part holding it does",
             [named(footprint.verbs(), "Traffic")?.idle, footprint.idle], [true, undefined]);
+        // Return on it is held still with why, by the launcher's own rule for a held row
+        // (Arming.js's holdsStill: still, and no run), where it shut the launcher; the part
+        // holding it, which Return steps into, is never held.
+        const traffic = named(footprint.verbs(), "Traffic");
+        Expect.same("so Return on it holds still and says there's nothing more",
+            [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
+            [true, "nothing more here", "undefined", undefined]);
         const quest = named(named(rows, "Work").verbs(), "Quest");
         Expect.same("a figure whose place the launcher holds none for copies",
             [quest.figure, quest.watches === undefined], [true, true]);

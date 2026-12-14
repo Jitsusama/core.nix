@@ -61,6 +61,8 @@ Scope {
     readonly property string socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
     // What a step says it holds until its place's rows come, a round trip after it's held.
     readonly property string unread: String(Words.of("agents").said?.unread ?? "")
+    // What the foot says at Return on a served row that holds no act and nothing under it.
+    readonly property string nothingMore: String(Words.of("agents").said?.nothingMore ?? "")
 
     // The top: eight parts, never more and never re-ordered, watched while the launcher is
     // open and held meanwhile, so an opening draws them at once and is brought up to now a
@@ -674,8 +676,12 @@ Scope {
                 ready, row), row);
         // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
         // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
-        // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14).
-        const idle = first === null && typeof cell.verbs !== "function" ? { idle: true } : {};
+        // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14). Its
+        // Return holds still, the launcher open and the cursor where it was, and the foot
+        // says there's nothing more: Return shut the launcher on a line he'd only come to
+        // read, as on any row with no act (B3QV1X, 2026-12-14).
+        const idle = first === null && typeof cell.verbs !== "function"
+            ? { idle: true, still: true, stillWhy: places.nothingMore } : {};
         if (how !== "door")
             return stood(ready.thing(row, key, Object.assign(idle, ending(first, cell))), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {

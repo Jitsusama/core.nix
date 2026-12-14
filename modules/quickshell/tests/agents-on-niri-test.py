@@ -1448,6 +1448,31 @@ def test_a_part_that_does_nothing_wears_its_mark_as_quietly_as_those_beside_it(
     assert marks["Traffic"] == marks["Queue"], f"Traffic alone wears a colour: {marks}"
 
 
+def test_return_on_a_row_with_no_act_holds_still_and_says_why(shell: Shell) -> None:
+    """Return on Footprint's Traffic leaves the launcher open on it, and the foot says why.
+
+    It holds no act and nothing under it, so Return has nothing to do there. It shut the
+    launcher on a line he had only come to read; held still, the launcher stays open with
+    its cursor where it was and the foot says "nothing more here" where Return's verb would
+    stand (B3QV1X, 2026-12-14).
+    """
+    opened(shell)
+    shell.down_to("Footprint")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Footprint"] and "Traffic" in shown["rows"]
+    )
+    shell.down_to("Traffic")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: "nothing more here" in " ".join(shown["saying"]).replace("\xa0", " ")
+    )
+    shown = shell.showing()
+    assert shown["open"], f"Return on a row with no act shut the launcher: {shown}"
+    stands = (shown["held"], (shown["selected"] or {}).get("name"))
+    assert stands == (["agents", "Footprint"], "Traffic"), f"the cursor moved: {shown}"
+
+
 def two_found(shell: Shell) -> tuple[str, str]:
     """Find the cells by the word their quests share, and give the first two the daemon found.
 
