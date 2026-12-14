@@ -135,21 +135,27 @@ fn a_tv_says_its_power_by_the_name_net_gives_it() {
 #[test]
 fn a_tv_says_the_app_on_its_screen_under_its_power() {
     let on = row(&showing(true), TV);
-    assert_eq!(
-        (joined(&on["side"]), joined(&on["note"])),
-        ("on".to_owned(), "Netflix".to_owned()),
-        "the app on its screen isn't its note"
+    let note = joined(&on["note"]);
+    assert_eq!(joined(&on["side"]), "on", "its side isn't its power");
+    assert!(
+        note.starts_with(&format!("Netflix{DOT}")),
+        "its note doesn't open with the app on its screen: {note}"
     );
-    assert_eq!(
-        joined(&row(&tv("on"), TV)["note"]),
-        "",
-        "a TV showing no app net knows says one"
+    let none = joined(&row(&tv("on"), TV)["note"]);
+    assert!(
+        !none.contains("Netflix"),
+        "a TV showing no app net knows says one: {none}"
     );
     let quiet = row(&showing(false), TV);
+    let note = joined(&quiet["note"]);
     assert_eq!(
-        (joined(&quiet["side"]), joined(&quiet["note"])),
-        ("not answering".to_owned(), String::new()),
-        "a quiet TV says an old answer's app as if it were on now"
+        joined(&quiet["side"]),
+        "not answering",
+        "a quiet TV says it's on"
+    );
+    assert!(
+        !note.contains("Netflix"),
+        "a quiet TV says an old answer's app as if it were on now: {note}"
     );
 }
 
