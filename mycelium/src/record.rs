@@ -14,6 +14,7 @@ use crate::group::Group;
 pub mod arrangement;
 pub mod bidding;
 mod landing;
+mod letters;
 pub mod stuck;
 mod want;
 

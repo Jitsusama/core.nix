@@ -13,6 +13,8 @@ that file grows no further:
 - `landing.rs`: what a session says it landed, a change merged, an
   item of its plan done, an approving review it posted on another's
   change or what else it posted on one, as its record keeps it.
+- `letters.rs`: the bound a part holds a word it keys or keeps by,
+  in letters: one empty or past it is refused, and none is cut.
 - `stuck.rs`: that a session is stuck, as its record says it: why,
   in one of a closed set of words, since when, whose word it is and
   what it is stuck on. A node lays it on the record of a session it
