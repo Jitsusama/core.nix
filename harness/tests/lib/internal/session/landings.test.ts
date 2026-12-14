@@ -355,6 +355,21 @@ describe("a session's posts on a change said as a landing", () => {
 		).toBe(true);
 	});
 
+	it.each(["own", "line", "start", "list"])(
+		"is a landing where a remark went on %s",
+		(on) => {
+			const { verdict: _verdict, ...remark } = posted;
+
+			expect(
+				isLanding({
+					...landing("world#3101 posts"),
+					posted: { ...remark, kind: "remark", on },
+				}),
+				`a remark that went on ${on} read as no landing`,
+			).toBe(true);
+		},
+	);
+
 	it.each([
 		["no record", "yes"],
 		["one of no kind", { ...posted, kind: "merge" }],
