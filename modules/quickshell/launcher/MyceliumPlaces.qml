@@ -434,6 +434,7 @@ Scope {
             const [left] = heldLately.splice(at, 1);
             watched[left].destroy();
             delete watched[left];
+            delete actsHeld[left];
         }
     }
 
@@ -495,6 +496,38 @@ Scope {
         return typeof actMade === "function" ? actMade(ready, key, one, row) ?? null : null;
     }
 
+    // A cell's acts, kept by its place and key with the served row they're made of. A row
+    // is made again as its drawer comes, of the row served before, and a drawer comes for
+    // the rows beside the selection as an arrow asks for it: its acts made again with it
+    // were owed in the path of the very key that lands there next, eight rows a cell paid
+    // by an arrow in a turn of the keeps-up test where nothing changed (2026-12-14). So a
+    // row made of the served row it was made of before keeps the acts it had, owed again
+    // only where they aren't made yet. A row told anew is another served row, and `remade`
+    // forgets them all, what an act of the shell's is made of having changed. Those of
+    // rows no longer served go once a place holds past `actsKept`.
+    readonly property var actsHeld: ({})
+    function cellActs(ready, served, row, key) {
+        actsHeld[ready.place] = actsHeld[ready.place] ?? {};
+        const held = actsHeld[ready.place];
+        if (held[key]?.of !== served) {
+            const one = { of: served, made: false, acts: null };
+            const acts = acted(ready, row, key);
+            one.acts = () => {
+                one.made = true;
+                return acts();
+            };
+            held[key] = one;
+            const keys = Object.keys(held);
+            if (keys.length > actsKept)
+                for (const kept of keys)
+                    if (!(kept in ready.held))
+                        delete held[kept];
+        }
+        if (!held[key].made)
+            owes(ready, key, held[key].acts);
+        return held[key].acts;
+    }
+
     // A cell's acts are made as its row is first landed on, eight rows a cell, so a held
     // arrow paid for 40 in one frozen turn of the keeps-up test, its cells told again before
     // it (2026-12-14), where the tree's rows were wrapped ahead of the key that would pay
@@ -508,6 +541,8 @@ Scope {
     property int actsEachFrame: 2
     readonly property int actsKept: 512
     function owes(ready, key, acts) {
+        if (actsOwed.some(owed => owed.acts === acts))
+            return;
         actsOwed.push({ place: ready.place, key: key, acts: acts });
         if (actsOwed.length > actsKept)
             actsOwed.shift();
@@ -585,11 +620,9 @@ Scope {
         // it reads (foundDoor). One that leads with its drawer has none: a door to its page
         // says more than the drawer beside it.
         const first = ready.actsOf(row)[0] ?? null;
-        const cell = row.kind === "cell" ? { operands: acted(ready, row, key),
+        const cell = row.kind === "cell" ? { operands: cellActs(ready, served, row, key),
             returnsFirst: first !== null && first.to !== to && first.step !== "drawer" }
             : beneath(ready, row, key);
-        if (row.kind === "cell")
-            owes(ready, key, cell.operands);
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
@@ -789,6 +822,8 @@ Scope {
     function remade() {
         const readies = [top].concat(Object.keys(watched).map(place => watched[place]));
         const early = readies.reduce((sum, ready) => sum + Object.keys(ready.made).length, 0);
+        for (const place of Object.keys(actsHeld))
+            delete actsHeld[place];
         for (const ready of readies)
             ready.remade();
         moved += 1;

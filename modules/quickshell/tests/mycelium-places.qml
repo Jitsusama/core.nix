@@ -504,6 +504,17 @@ ShellRoot {
             said(["verb:agent:answer", "verb:agent:switch"]));
         Expect.same("which landing on its row makes none of, made ahead as they were",
             theAgents.tally.rows - ahead, 0);
+        // A row is made again of the row served before as its drawer comes, which an arrow
+        // beside it asks for: its acts made again were owed in the path of that arrow's
+        // next key, which paid for them. Its row is made, and its Return with it.
+        const servedBy = Object.keys(places.cells.made)
+            .find(key => places.cells.made[key] === tide);
+        const acts = tide.operands();
+        places.cells.letGo([servedBy]);
+        const again = named(root.cellsRow.verbs(), "Tide Tables");
+        Expect.same("a row made again of the row served before keeps the acts it had",
+            [again !== tide, again.operands().every((row, at) => row === acts[at]),
+                theAgents.tally.rows - ahead], [true, true, 2]);
         Expect.same("a count steps to its lens", named(rows, "Moving").watches,
             "lens/standing/moving");
         Expect.same("the catalogue lists Cells whole and a lens only as a place",
