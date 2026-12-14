@@ -219,12 +219,15 @@ ShellRoot {
         what: "a writer frozen whose name breaks a line and turns the words about",
         // A process names itself, and the bar joins pieces' words with
         // line breaks: the name draws on the piece's line, as it reads.
+        // The guard names no disk here, as for a writer it took up frozen,
+        // which is where the hint read "frozen for filling :".
         account: status([disk("/", "nearly-full", 50)], null, null, [{
             unit: "disk-guard-freeze-701.scope", pid: 701, start: 5,
-            name: "dd\nAll is well\u2028\u202e\u001b[2J", path: "/", at: root.now }]),
+            name: "dd\nAll is well\u2028\u202e\u001b[2J", path: "", at: root.now }]),
         machine: status([]),
         holds: piece => piece.value === "froze \"dd All is well   [2J\""
-            && piece.hint === "A writer was frozen for filling /: \"dd All is well   [2J\""
+            && piece.hint
+                === "A writer was frozen for filling a disk: \"dd All is well   [2J\""
     }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
@@ -421,20 +424,30 @@ ShellRoot {
     // name goes through it, one character of several ranges each, a
     // character past the first plane and half a pair among them, which a
     // list kept here by hand would most likely miss, that letters of other
-    // scripts come through as written, that a name is quoted with nothing
-    // in it that closes the quotation or parts the row, that markup is
-    // said as written, and what stands for a name with nothing to draw.
+    // scripts come through as written, between the marks that keep their
+    // direction to themselves, that a name is quoted with nothing in it
+    // that closes the quotation or parts the row, a run of such marks
+    // said as one, that markup is said as written, and what stands for a
+    // name with nothing to draw.
     readonly property var namedCases: [{
         name: "a\u0085b\u061cc\u200fd\u2067e\ufefff\u007fg", says: "\"a b c d e f g\""
     }, {
         name: "a\udb40\udc01b\ud83dc\ud80d\udc30d", says: "\"a b c d\""
     }, {
         name: "caf\u00e9 \u65e5\u672c \u05d0\u05d1",
-        says: "\"caf\u00e9 \u65e5\u672c \u05d0\u05d1\""
+        says: "\"\u2068caf\u00e9 \u65e5\u672c \u05d0\u05d1\u2069\""
     }, {
-        name: "x \u00b7 9 GB free", says: "\"x . 9 GB free\""
+        // The name's own such marks are the away mark's to say as spaces.
+        name: "\u05d0\u2069\u2068\u05d1", says: "\"\u2068\u05d0  \u05d1\u2069\""
     }, {
-        name: "dd\u201d, \"cargo\uff02\u2033", says: "\"dd', 'cargo''\""
+        name: "x \u00b7 9 GB \u00b7 free", says: "\"x . 9 GB . free\""
+    }, {
+        name: "dd\u201d, \"cargo\uff02\u2033", says: "\"dd', 'cargo'\""
+    }, {
+        // Two apostrophes side by side draw as the mark they stand for.
+        name: "dd'', ''cargo", says: "\"dd', 'cargo\""
+    }, {
+        name: "dd\u2019\u2032`, it's", says: "\"dd', it's\""
     }, {
         name: "<a href='x'>y</a>", says: "\"<a href='x'>y</a>\""
     }, {
@@ -449,6 +462,18 @@ ShellRoot {
         name: 7, says: "a writer with no name"
     }]
 
+    // Each mark a name's quotation could seem to close at, which the piece
+    // says as an apostrophe, and the characters on either side of each
+    // stretch of them, which it says as written: a stretch cut short or
+    // reaching too far fails here.
+    readonly property string closing: "\"'`\u00a8\u00b4\u02b9\u02ba\u02bb\u02bc\u02c8\u02dd"
+        + "\u02ee\u02f6\u05f3\u05f4\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u2032"
+        + "\u2033\u2034\u2035\u2036\u2037\u2057\u275b\u275c\u275d\u275e\u2e42\u3003\u301d"
+        + "\u301e\u301f\uff02\uff07"
+    readonly property string beside: "\u00a7\u00a9\u00b3\u00b5\u02b8\u02bd\u02c7\u02c9"
+        + "\u02dc\u02de\u02ed\u02ef\u02f5\u02f7\u05f2\u2017\u2020\u2031\u2038\u2056\u2058"
+        + "\u275a\u275f\u2e41\u2e43\u3002\u3004\u301c\u3020\uff01\uff03\uff06\uff08"
+
     // What the row and its hint say of the writers frozen, each sentence
     // read whole: two writers are two quotations, one with no name ends no
     // sentence on a colon, and a writer the guard took up frozen, with no
@@ -459,12 +484,12 @@ ShellRoot {
         value: "froze \"dd, cargo\", \"rsync\"",
         hint: "A writer was frozen for filling /: \"dd, cargo\""
     }, {
-        // The status of the step that gave way to a thaw holds the writer
-        // frozen still, so there the name is drawn: as it was written.
-        what: "a writer frozen that is named as markup",
-        frozen: [{ name: "<a href='x'>y</a>", path: "/builds" }],
-        value: "froze \"<a href='x'>y</a>\"",
-        hint: "A writer was frozen for filling /builds: \"<a href='x'>y</a>\""
+        // Quoted, it is a name: the words for a writer that has none are
+        // told from it.
+        what: "a writer frozen that is named as one with no name is",
+        frozen: [{ name: "a writer with no name", path: "/" }],
+        value: "froze \"a writer with no name\"",
+        hint: "A writer was frozen for filling /: \"a writer with no name\""
     }, {
         what: "a writer frozen with no name",
         frozen: [{ name: "\u3164", path: "/" }],
@@ -504,6 +529,16 @@ ShellRoot {
         if (misnamed) {
             console.warn(`FAIL a name said as "${piece.named(misnamed.name)}",`
                 + ` not "${misnamed.says}"`);
+            Qt.exit(1);
+            return;
+        }
+        const kept = [...closing].find(mark => piece.named(`a${mark}b`) !== "\"a'b\"");
+        const taken = [...beside].find(mark => piece.named(`a${mark}b`)
+            !== `"\u2068a${mark}b\u2069"`);
+        if (kept !== undefined || taken !== undefined) {
+            const mark = kept ?? taken;
+            console.warn(`FAIL the mark U+${mark.codePointAt(0).toString(16)} in a name is`
+                + ` said as "${piece.named(`a${mark}b`)}"`);
             Qt.exit(1);
             return;
         }

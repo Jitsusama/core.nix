@@ -124,7 +124,10 @@ Piece {
     title: "Disks"
     // The piece's own words lead: a line takes its direction from its
     // first letter, and a name that opened it in a script read from the
-    // right would lay the whole hint out from the right.
+    // right would lay the whole hint out from the right. Only an arrival's
+    // notice says a piece's hint (Arrivals.qml), and this piece sends
+    // none, so no screen draws these words: they are held to the same
+    // reading as the row's for whatever reads a piece's hint.
     hint: frozen.length > 0 ? frozenFor(frozen[0])
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
@@ -166,18 +169,28 @@ Piece {
     // list the Marked Away piece keeps of them (AwayMark.js), which a list
     // kept here would fall short of. The name is said between quotation
     // marks, since said bare its own words read on as the piece's and a
-    // comma in it as a second writer. A mark in it that would close the
-    // quotation to the eye, the plain one and those that look like it, is
-    // said as an apostrophe, and a middle dot as a full stop, since a row
-    // parts its side at one between spaces and gives the parts up from
-    // the last back. A row draws its words as plain text, and a notice its
-    // summary, so what a name holds of markup is said as written.
+    // comma in it as a second writer. A run of marks in it that would
+    // close the quotation to the eye is said as one apostrophe: the plain
+    // mark, those that look like it, and the apostrophe and its like too,
+    // since two of those side by side draw as the mark. Which marks look
+    // so is the face's to say, so the list is a best effort and no proof.
+    // A middle dot is said as a full stop, since a row parts its side at
+    // one between spaces and gives the parts up from the last back. A
+    // name with a letter past the plain ones is set between marks that
+    // keep its direction to itself (U+2068, U+2069): two names of a script
+    // read from the right would else be laid out as one run, the second
+    // drawn first and each inside the other's quotation. A row draws its
+    // words as plain text, so what a name holds of markup is said as
+    // written.
     function named(name) {
-        const said = AwayMark.plain(typeof name === "string" ? name : "");
-        const closes = new RegExp("[\"\\uff02\\u201c-\\u201f\\u301d-\\u301f\\u02ba\\u2033"
-            + "\\u2036\\u02ee\\u02dd\\u02f6\\u05f4\\u3003]", "g");
-        return said === "" ? nameless
-            : `"${said.replace(closes, "'").replace(/\u00b7/g, ".")}"`;
+        const plain = AwayMark.plain(typeof name === "string" ? name : "");
+        const closes = new RegExp("[\"'`\\u00a8\\u00b4\\u02b9-\\u02bc\\u02c8\\u02dd"
+            + "\\u02ee\\u02f6\\u05f3\\u05f4\\u2018-\\u201f\\u2032-\\u2037\\u2057"
+            + "\\u275b-\\u275e\\u2e42\\u3003\\u301d-\\u301f\\uff02\\uff07]+", "g");
+        const said = plain.replace(closes, "'").replace(/\u00b7/g, ".");
+        return plain === "" ? nameless
+            : /[^\u0020-\u007e]/.test(said) ? `"\u2068${said}\u2069"`
+            : `"${said}"`;
     }
     // What the row says of the `writers` frozen: each by its name.
     function froze(writers) {
