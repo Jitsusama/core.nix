@@ -571,9 +571,10 @@ fn here<'a>(last: &LastPass, status: &'a Status) -> Option<&'a FilesystemStatus>
 /// The band the disk of `last` is told in by `status`: the worse of
 /// the status's band and the worst a measure of the pass's own found,
 /// until a step measures the disk after the pass, and the status's
-/// alone from then. The status's is the step's, taken before the pass
-/// ran, and a disk can fill under a pass that runs for hours; once a
-/// step has measured since, the pass's is the older, and a disk that
+/// alone from then. The status's is by the last measure the pass
+/// made, or the step's from before it where the pass made none, and a
+/// disk can fill and ease under a pass that runs for hours; once a
+/// step has measured since, the pass's are the older, and a disk that
 /// eased under a hold was told for hours as the pass had found it.
 /// The band the pass says it saw holds its aim too, and a forecast
 /// aims a reach at nearly full on a disk that measures filling. Only
@@ -586,7 +587,8 @@ fn told_in(last: &LastPass, status: &Status) -> Band {
     let here = here(last, status).map(|here| here.band);
     // A pass that is the last no longer is told by the status alone:
     // the step after it measures every disk before any pass begins,
-    // and until then the status holds what its own step measured.
+    // and until then the status holds the disk as that pass's last
+    // measure left it, or as its step measured it.
     if status.remeasured || status.last.as_ref() != Some(last) {
         return here.unwrap_or(Band::Healthy);
     }

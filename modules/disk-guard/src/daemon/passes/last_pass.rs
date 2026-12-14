@@ -3,7 +3,8 @@
 //! which are each near 800 lines.
 
 use super::super::Watched;
-use crate::band::Band;
+use crate::band::{Band, Space, Thresholds};
+use crate::config::Bands;
 use crate::giving_way::Way;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -36,10 +37,10 @@ pub struct LastPass {
     #[serde(flatten)]
     pub gave_way: Option<Way>,
     /// The worst band a measure of the pass's own found its disk in,
-    /// where it measured. The status's band of the disk is the step's,
-    /// from before the pass, and a disk can fill under one; `band`
-    /// holds the pass's aim as well. So a notice tells a pass by the
-    /// worse of this and the status's.
+    /// where it measured. The status's band of the disk is by the last
+    /// of those measures once the pass ends, and a disk can fill and
+    /// ease under one; `band` holds the pass's aim as well. So a
+    /// notice tells a pass by the worse of this and the status's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub measured: Option<Band>,
 }
@@ -87,6 +88,30 @@ impl LastPass {
             .filter(|disk| disk.path == self.path)
             .peekable();
         here.peek().is_none() || here.any(|disk| disk.measured_since)
+    }
+
+    /// Leaves this pass's disk, among `watched`, as the pass ended: no
+    /// step has measured it since, and it is held as `left`, the last
+    /// measure the pass made of it, found it by `bands`. A step
+    /// measures its disk before any pass of it, so without this the
+    /// status said, until the next step, the room a disk had before a
+    /// pass cleared it, and a writer was frozen at the very step whose
+    /// pass had brought its disk out of critically full. A pass that
+    /// measured nothing leaves the step's measure, the only one there
+    /// is.
+    pub(in crate::daemon) fn leaves_its_disk(
+        &self,
+        watched: &mut BTreeMap<u64, Watched>,
+        bands: &Bands,
+        left: Option<Space>,
+    ) {
+        for disk in watched.values_mut().filter(|disk| disk.path == self.path) {
+            disk.measured_since = false;
+            if let Some(space) = left {
+                disk.band = Thresholds::new(bands, space.total).band(&space, disk.band);
+                disk.space = Some(space);
+            }
+        }
     }
 
     /// Whether this pass ends what `failed` told of its disk: it freed

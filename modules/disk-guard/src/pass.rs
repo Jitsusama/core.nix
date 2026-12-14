@@ -224,6 +224,11 @@ pub struct Report {
     /// full the disk came to be: a forecast aims a reach at nearly full
     /// on a disk that measures filling.
     pub measured: Option<Band>,
+    /// The disk's space as the last of those measures found it, or
+    /// none where it measured nothing. A step measures its disk before
+    /// any pass of it, so this is the newer once the pass ends, and
+    /// the guard holds the disk by it until a step measures again.
+    pub space: Option<Space>,
     /// Free space gained, measured.
     pub freed: u64,
     /// The listed size of what it took since it last measured, where the
@@ -256,10 +261,12 @@ pub struct Report {
 
 impl Report {
     /// Takes in `space`, a measure the pass made of its disk, for the
-    /// worst band any of them found by `thresholds` alone.
+    /// worst band any of them found by `thresholds` alone, and as the
+    /// last it made.
     fn found(&mut self, thresholds: &Thresholds, space: &Space) {
         let found = thresholds.band(space, Band::Healthy);
         self.measured = self.measured.max(Some(found));
+        self.space = Some(*space);
     }
 
     /// A pass that has done nothing yet, begun on a disk last in `band`.
@@ -268,6 +275,7 @@ impl Report {
             end: End::Exhausted,
             band,
             measured: None,
+            space: None,
             freed: 0,
             unmeasured: 0,
             settles: 0,
