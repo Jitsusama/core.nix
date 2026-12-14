@@ -218,7 +218,7 @@ another place, named as it is watched: `cells`, `cell/TIDE01`,
 thing's own, the step is a door, which the shell follows as Ctrl+] does,
 so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
 serves from elsewhere, which the shell follows to its own: `spend`,
-`landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
+`landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
 `quest/<id>`, `repository/<key>` and `budget/<name>`. A repository's key
 is the one Code keys its row by, less `row:code:`, as a cell's tree names
 it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
@@ -230,13 +230,22 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   The Standings); what it is doing while it moves; else what it last
   landed, else the line it tells its peers. A list of items, as a side
   is: words, and for a job past its time an instant after them.
+- `note`, of a cell whose ask he put off: the ask still, as Needs You
+  says it, while the cell stands as it would wanting nothing. A put-off
+  has no undo, so typing the cell's name finds what it asks on its row.
+  One stuck says why instead, and one out of reach what it last asked.
 - `note`, of an ended cell: where it ran, its machine and its repository
   or folder, as Recent's row of it said.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
-  `at` where it says one. A cell holding an answer he hasn't read says
-  "answered" first, wherever it is listed, until he reads it. In a lens
-  with a figure, the figure follows.
+  `at` where it says one: when its machine last wrote of it, which is
+  near when it closed for one closed cleanly. A live cell holding an
+  answer he hasn't read says "answered" first, wherever it is listed,
+  until he reads it; else, while a talk of his to it is on its way, how
+  far that has come, in Talks' words ("delivered", "reading",
+  "replying"), so what he said is seen to have landed. An ended cell
+  that went by a live one's address says neither. In a lens with a
+  figure, the figure follows.
 - No graph: a title is long and the graph's column would cut it.
 - `held`: `address`, `session`, `machine`, `standing`, `favourite`.
 - `acts`, as its standing allows, in the order every kind keeps: its ask
@@ -255,9 +264,14 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   its Return is Peek. A cell standing at the top, as The Void does, leads
   the favourites always, so it has no Favourite to give or take, and its
   Talk is served ahead of its Go To, so Return on it talks. Park is
-  offered only on a cell in reach that listens (it stands quiet), since
-  one busy would lose its turn and one paused or parked has none to end;
-  the node parks it by a steer, as it pauses and wakes one. One that
+  offered only on a cell in reach that stands quiet and has no ask open
+  for him: one busy would park only once its turn ends, one paused or
+  parked has no turn to end, and an open ask holds a cell awake, so its
+  Park would be refused. The node parks it by a steer, as it pauses and
+  wakes one, and answers once the steer is left for the cell; the cell
+  may still refuse it (where parking is off, or nothing would wake it)
+  and says why in its own window alone, so the act's answer is that it
+  was asked, never that the cell parked. One that
   parked while paused stands paused and is offered a parked one's acts:
   Wake leaves it paused, and then Resume is offered.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
@@ -414,8 +428,11 @@ Four groups, each after a gap:
    Where more say so, the three are those on this machine, then by the
    name each stands as: the same three however each stands.
 3. **Lately**: the cells holding an answer he hasn't read, the newest
-   answer first; then the cells he spoke to, went to or answered, newest
-   first, 20 at most and none older than seven days. A cell in an
+   answer first, a time ahead of the clock counting as now; then the
+   cells he spoke to, went to or answered, newest
+   first, 20 at most and none older than seven days. Past twenty unread
+   answers Home counts more than Lately lists; the rest come up as he
+   reads. A cell in an
    earlier group is not said again.
 4. **By standing**: seven rows of kind `count` that always stand: Stuck,
    Paused, Moving, Quiet, Dormant, Out of Reach, Ended, each stepping in
@@ -531,7 +548,10 @@ On a cell's page as the daemon makes it today:
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
   `reads`: a stay on the drawer reads it, said by the ask the shell
-  sends today (`{"ask": "heard", "address": "KELP01"}`).
+  sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
+  writes that one as `drawer:cell:KELP01`. While a talk of his is still
+  on its way it leads with You Asked and How It Went instead, the stage
+  in Talks' words, and names nothing to read.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
@@ -620,6 +640,17 @@ and then by urgency, without the headings.
 `head:networks` says how many networks have a cell moving, of how many,
 with a strip of one stroke a network by the worst any of its cells
 stands.
+
+**A network by its name.** Something outside may name a network (`qs
+ipc call launcher network <name>`), and the shell holds no list of every
+network to know one by. It asks `{"ask": "named", "network": "<name>"}`
+on the daemon's socket, answered `{"network": "<name>", "place":
+"network/<name>"}` where the node says a network of that name, letter
+for letter, and `{"network": null}` where none does; the shell walks to
+the place or says there is none. It is answered by the loop on its next
+turn, on the road a search takes, so one not answered in two seconds is
+answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
+late answer dropped.
 
 ## Machines
 
@@ -767,6 +798,32 @@ is ill, it says "…": nothing ill is then not all well. Another check
 unread holds nothing back, since its source may not be on this machine
 at all.
 
+## Carried
+
+The place `carried` is every carry the node keeps, a day of them: the
+sessions an orchestrator or Joel carried to another machine. Health's
+Carried steps in to it, and typing finds its rows. It is made only
+while watched, from the `carry` records the daemon already hears.
+
+Rows of kind `carry`, keyed `row:carried:<session>:<at>`, with `thing`
+`carry:<session>:<at>`, at depth 0 under nothing, fifty at the most. A
+carry that is `stuck` or `refused` leads, its row in `alert`; the rest
+come newest first. Each is named as its cell's row is where the realm
+holds the cell, else by its quest's title, else "A Session on Its Way"
+or "A Session That Ended". Its side is how it stands and when it was
+ordered (`as: came`); its note who carried it where and why, or the
+node's reason where it went wrong; `held` is the carry's `address`,
+`state`, `from`, `to`, `quest`, `at` and `by`.
+
+Its acts: Carry Back (`verb:carry:back`, its ask whole) where it
+arrived, then a step to `cell/<ADDRESS>` where the realm holds that
+cell. That step is a door, another thing's own place, so Ctrl+O comes
+back to Carried.
+
+`head:carried` is named Carried and says how many stand each way, the
+ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
+day of none, when the place holds its headline alone.
+
 ## What the Shell Does
 
 The shell draws what is served and words only clocks. Whatever it would
@@ -782,7 +839,7 @@ finds itself doing one of those asks for the row instead.
   network's list, a machine on a cell's page) it is followed as Ctrl+] is,
   so Ctrl+O and Ctrl+T come back to where it was pressed. A `to` the
   launcher serves itself goes to that place of the launcher's: `spend`,
-  `landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
+  `landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
   `quest/<id>`, `repository/<key>` and `budget/<name>`.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,

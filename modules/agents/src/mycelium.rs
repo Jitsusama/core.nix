@@ -298,7 +298,12 @@ fn row(realm: &Realm, listed: &Listed, part: Part) -> Value {
         "acts": [cells_place::step(listed.to)],
     });
     // A drawer only where it says more than the row does.
-    if says_more(realm, listed, &part.facts) {
+    let drawn = if listed.id == "cells" {
+        &cells_drawn(realm)
+    } else {
+        &part.facts
+    };
+    if says_more(realm, listed, drawn) {
         row["drawer"] = json!(format!("{DRAWER}{}", listed.id));
         if let Some(acts) = row["acts"].as_array_mut() {
             acts.push(json!({"key": "verb:details", "step": "drawer"}));
@@ -442,13 +447,13 @@ fn cells_drawn(realm: &Realm) -> Vec<Value> {
     facts
 }
 
-/// Whether the part `listed`'s drawer says more than its row: Cells'
-/// while it names anyone, and any other's while it holds a fact beyond
-/// the one named as the part, which only says its row's side again
-/// (B3QV1X's ruling, 2026-12-14).
+/// Whether the part `listed`'s drawer, holding `facts`, says more than
+/// its row: Cells' while it names anyone, and any other's while it
+/// holds a fact beyond the one named as the part, which only says its
+/// row's side again (B3QV1X's ruling, 2026-12-14).
 fn says_more(realm: &Realm, listed: &Listed, facts: &[Value]) -> bool {
     if listed.id == "cells" {
-        return !cells_drawn(realm).is_empty();
+        return !facts.is_empty();
     }
     let name = realm.inputs.words.names.word(listed.word);
     facts.iter().any(|fact| fact["name"] != name)
@@ -485,7 +490,8 @@ mod tests {
 
     #[test]
     fn the_top_is_made_as_the_contract_writes_it() {
-        contract::holds(PLACE, &[SUMMARY, "drawer:mycelium:cells"]);
+        let drawers = [SUMMARY, "drawer:mycelium:cells", "drawer:mycelium:spend"];
+        contract::holds(PLACE, &drawers);
     }
 
     #[test]
@@ -521,6 +527,38 @@ mod tests {
             said(&one),
             "1 answer \u{b7} 3 of 12 moving \u{b7} $612 today",
             "one he read is counted no more"
+        );
+        let none = contract::inputs_but(|realm| realm["talk"] = json!({}));
+        assert_eq!(
+            said(&none),
+            "3 of 12 moving \u{b7} $612 today",
+            "and with none unread the count is left out"
+        );
+        // Lately leads with them newest first: SKIF01 answered a minute
+        // after KELP01, LAMP02's answer says a time a year ahead, which
+        // counts as now, and REEF02's says none, so it comes last.
+        let ahead = json!({"stage": "replied", "at": "2027-12-14T12:00:00.000Z", "text": "Lit."});
+        let untimed = json!({"stage": "replied", "text": "Counted."});
+        let four = contract::inputs_but(|realm| {
+            talk(realm, "SKIF01", &[asked.clone(), replied.clone()]);
+            talk(realm, "LAMP02", &[asked.clone(), ahead.clone()]);
+            talk(realm, "REEF02", &[asked.clone(), untimed.clone()]);
+        });
+        let cells = contract::made_of(&four, "cells", &[]);
+        let mut answered: Vec<(i64, &str)> = cells
+            .values()
+            .map(|record| &record["row"])
+            .filter(|row| row["side"][0]["said"] == "answered")
+            .filter_map(|row| Some((row["order"].as_i64()?, row["held"]["address"].as_str()?)))
+            .collect();
+        answered.sort_unstable();
+        assert_eq!(
+            answered
+                .iter()
+                .map(|(_, address)| *address)
+                .collect::<Vec<_>>(),
+            ["LAMP02", "SKIF01", "KELP01", "REEF02"],
+            "the newest answer first, one ahead of the clock as now, one with no time last"
         );
     }
 

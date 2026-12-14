@@ -500,6 +500,27 @@ mod tests {
     }
 
     #[test]
+    fn an_ended_cell_that_went_by_a_live_ones_address_answered_nothing() {
+        let inputs = contract::inputs_but(|realm| {
+            let mut twin = realm["session"]["s-oldc01"].clone();
+            twin["presence"]["addresses"] = json!(["KELP01"]);
+            twin["presence"]["session"] = json!("s-oldk01");
+            realm["session"]["s-oldk01"] = twin;
+        });
+        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
+        let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
+        assert_eq!(
+            row["side"][0]["said"], "ended",
+            "the unread answer is the live cell's, and the ended one's row says none: {row}"
+        );
+        let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
+        assert_eq!(
+            live["side"][0]["said"], "answered",
+            "while the live one still says it answered"
+        );
+    }
+
+    #[test]
     fn the_costliest_come_first_as_the_contract_writes_them() {
         contract::holds("lens/costliest", &[]);
     }
