@@ -11,7 +11,7 @@
 // so it is drawn as written and never judged as the page's.
 
 import { loadsDrawn } from "./loads.ts";
-import type { Aside, Opened, Row, Way } from "./opened.ts";
+import { type Aside, cellAddress, type Opened, type Row, type Way } from "./opened.ts";
 import type { Line } from "./outline.ts";
 import type { Drawn } from "./web.ts";
 
@@ -55,7 +55,7 @@ function cellMark(drawn: Drawn, tone: Line["tone"]): string {
 
 /** The mark of each kind of row the outline holds besides a cell's. */
 const LINE_MARKS: Readonly<Record<Exclude<Line["kind"], "cell">, string>> = {
-  fold: sketch('<path d="M5 3l5 5-5 5"/>'),
+  fold: "",
   machine: sketch('<rect x="2.5" y="3.5" width="11" height="7.5" rx="1"/><path d="M5.5 13.5h5"/>'),
   builder: sketch('<path d="M3 13V6l5-3 5 3v7M6.5 13V9.5h3V13"/>'),
   balance: sketch('<path d="M8 3v10M3 6h10M3 6l-1.5 4h3zM13 6l-1.5 4h3z"/>'),
@@ -332,31 +332,90 @@ interface Drawing {
   readonly deepest: string | undefined;
 }
 
+/**
+ * A machine's name as a row says it, quiet and short: whole in the markup,
+ * for a screen reader and for a copy, and what resting on it says; the
+ * sheet shows its end, which tells one machine from the next, and cuts it
+ * at its start by setting it from the right, the name itself set apart
+ * from that direction (bdi) so its letters keep their order.
+ */
+function machineSaid(name: string, more: string): string {
+  const whole = escaped(name);
+  return `<span class="${more} code" translate="no" title="${whole}"><bdi>${whole}</bdi></span>`;
+}
+
+/** How a count's figure is parted from the word it counts, as in "16 cells". */
+const COUNTED = /^(?<figure>\S+)(?<counted>\s.*)$/u;
+
+/**
+ * How many cells a group stands for: the figure, and what it counts kept
+ * for a screen reader, since the marks after it draw a cell each.
+ */
+function counted(says: string): string {
+  const { figure, counted: what } = COUNTED.exec(says)?.groups ?? {};
+  return figure === undefined || what === undefined
+    ? escaped(says)
+    : `<span class="n">${escaped(figure)}</span><span class="sr">${escaped(what)}</span>`;
+}
+
+/**
+ * A group's cells as marks, after its line: a link a cell, drawn as the
+ * map draws its mark, by the class it wears, and named to a screen reader
+ * as that mark is. No Tab stops on one: the keys reach them from the
+ * group's own line (strip.ts), which also hides those a line has no room
+ * for and counts them in the part that ends the strip.
+ */
+function marked(marks: Line["marks"]): string {
+  const dots = marks.map((each) => {
+    const tone = each.tone === "" ? "" : ` ${each.tone}`;
+    return (
+      `<a class="${each.drawn}${tone}" href="${escaped(cellAddress(each.cell))}" tabindex="-1"` +
+      ` data-cell="${escaped(each.cell)}" aria-label="${escaped(each.says)}"></a>`
+    );
+  });
+  return dots.length === 0
+    ? ""
+    : `<span class="cells">${dots.join("")}<span class="rest" hidden></span></span>`;
+}
+
+/** What a row's line says after its mark: its name, what it says, its machine and its age. */
+function lineSaid(row: Line, holds: boolean, whole: boolean): string {
+  // A row at rest is cut by the sheet only once it has wrapped, at a word's end; one that
+  // is open says its name whole, as it was written.
+  const rests = !holds && row.open !== null;
+  const tone = row.tone === "" ? "" : ` ${row.tone}`;
+  const named = rests && row.kind === "cell" ? lined(row.name) : escaped(row.name);
+  const name = row.code ? machineSaid(row.name, "name") : `<span class="name">${named}</span>`;
+  const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
+  const on = row.machine === "" || holds ? "" : machineSaid(row.machine, "on");
+  if (whole) {
+    // An opened cell says what it says under its name, whole (inside), so its own line is
+    // its name, across the row, and its age.
+    return `${name}${when}`;
+  }
+  if (row.quiet) {
+    return `${name}<span class="says sr">${escaped(row.says)}</span>${on}${when}`;
+  }
+  // What a cell asks is its own words, held to two lines; a group's count is its figure;
+  // why a machine or a builder wants tending is the page's, which is never cut, and nor
+  // is a figure, as what a cell spent.
+  let says = escaped(row.says);
+  if (row.marks.length > 0) {
+    says = counted(row.says);
+  } else if (rests && row.kind === "cell" && row.tone !== "") {
+    says = lined(row.says);
+  }
+  return `${name}<span class="says${tone}">${says}</span>${when}`;
+}
+
 /** One row of the outline at `level`, and under it what it holds once open. */
 function node(row: Line, level: number, drawing: Drawing): string {
   const mark = row.kind === "cell" ? cellMark(row.drawn ?? "idle", row.tone) : LINE_MARKS[row.kind];
-  const tone = row.tone === "" ? "" : ` ${row.tone}`;
   // A fold holds nothing: opened, the rows it stands for follow it at its own level.
   const holds = row.open === true && row.kind !== "fold";
-  // A row at rest is cut by the sheet where it is too long, at a word's end, what it asks
-  // on two lines; one that is open, or holds nothing to open, wraps whole, as it was written.
-  const plain = holds || row.open === null;
-  const said = plain ? escaped : worded;
-  const name = row.code
-    ? `<span class="name code" translate="no">${said(row.name)}</span>`
-    : `<span class="name">${said(row.name)}</span>`;
-  const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
-  // What a cell asks is its own words, held to two lines; why a machine or a builder wants
-  // tending is the page's, which is never cut, so it wraps whole.
-  const toned = row.kind === "cell" ? lined : escaped;
-  const asked = plain || row.tone === "" ? said : toned;
-  const says = `<span class="says${tone}">${asked(row.says)}</span>`;
   const detail = row.cell === null || !holds ? undefined : drawing.opened(row.cell);
-  // An opened cell says what it says under its name, whole (inside), so its own line is its
-  // name, across the row, and its age.
   const whole = detail !== undefined;
-  const cells = `<span class="g">${mark}</span>${name}${whole ? "" : says}${when}`;
-  const deepest = drawing.deepest === row.id;
+  const cells = `<span class="g">${mark}</span>${lineSaid(row, holds, whole)}`;
   // The balance's figure, where the row draws one, stands before its line of facts.
   const figure = row.figure === null ? "" : loadsDrawn(row.figure, escaped);
   // A fold heads the cells it stands for; the row that counts the rest of a long list is one
@@ -365,10 +424,11 @@ function node(row: Line, level: number, drawing: Drawing): string {
     "node",
     row.kind,
     row.small ? "small" : "",
+    row.tone === "" ? "" : "needs",
     row.id.startsWith(REST) ? "more" : "",
     row.open ? "open" : "",
     whole ? "whole" : "",
-    deepest ? "deepest" : "",
+    drawing.deepest === row.id ? "deepest" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -379,9 +439,10 @@ function node(row: Line, level: number, drawing: Drawing): string {
     : "";
   // A fold that counts what a find left out stands for no rows, so it says neither.
   const expanded = row.open === null ? "" : ` aria-expanded="${row.open}"`;
+  const line = `<button type="button" class="${level === 1 ? "line" : "kid"}" tabindex="-1">`;
   return (
     `<div class="${classes}" role="treeitem" data-id="${escaped(row.id)}" aria-level="${level}"` +
-    `${expanded} aria-selected="false"><button type="button" class="${level === 1 ? "line" : "kid"}" tabindex="-1">${cells}</button>${held}</div>`
+    `${expanded} aria-selected="false">${line}${cells}</button>${marked(row.marks)}${held}</div>`
   );
 }
 

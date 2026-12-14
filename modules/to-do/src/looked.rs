@@ -59,7 +59,7 @@ pub fn settle_look(
 
 /// `at` milliseconds as JavaScript's `toISOString` writes them, as every
 /// time in a look is written.
-fn iso(at: i64) -> String {
+pub(crate) fn iso(at: i64) -> String {
     jiff::Timestamp::from_millisecond(at).map_or_else(
         |_| String::new(),
         |time| time.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),

@@ -1426,7 +1426,15 @@ fn a_nearly_full_store_s_garbage_goes_under_a_writers_hold_that_stood_before_its
     fs::write(store.root.join("listed"), "").unwrap();
     let mark = marked(&store);
     let mut guard = store.guard(store.config_keeping("100%", "100%", &writer_holds(&mark)));
-    step_later_until(&store, &mut guard, 0.0, &CALM, |_, _| !old.exists());
+    // Until the garbage goes, or its own pass ends stopped: one that
+    // gave way takes none, and showed only as this wait running out.
+    let cut = |store: &Store| {
+        let passes = store.passes();
+        (passes.iter()).any(|pass| pass["why"] == "garbage" && pass["end"] == "stopped")
+    };
+    step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| {
+        !old.exists() || cut(store)
+    });
     // By the garbage's own pass, run whole: a reach takes garbage too,
     // and heeds no hold there whatever this pass does.
     let row = last_pass(&store, "garbage");
@@ -1560,11 +1568,37 @@ fn a_store_s_garbage_that_gave_way_before_its_first_batch_rests_none() {
 // garbage as reclaimed and went on to its own dearer files.
 #[test]
 fn a_collect_that_gave_way_before_its_first_batch_is_answered_as_waiting() {
+    let reply = answer_to_a_collect_that_gave_way("0%");
+    assert!(
+        reply.contains(disk_guard::pass::WAITING),
+        "a collect that gave way and took no garbage was answered as having taken it: {reply}"
+    );
+}
+
+// The answer turns on the band the collect was asked in, as the hold
+// that would have kept it off does: asked while filling of a store
+// that measures nearly full, it gives way and waits all the same.
+// Judged by the band measured it was answered stopped, and its asker
+// journalled the garbage as taken.
+#[test]
+fn a_collect_that_gave_way_is_answered_by_the_band_it_was_asked_in() {
+    let reply = answer_to_a_collect_that_gave_way("100%");
+    assert!(
+        reply.contains(disk_guard::pass::WAITING),
+        "a collect asked while filling was answered by the band its store measures: {reply}"
+    );
+}
+
+/// What a collect asked while filling is answered where a writers'
+/// hold begins between its expiry and its first batch, on a store
+/// nearly full from `nearly_full` free: it gave way, having taken none.
+fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> String {
     let store = Store::new();
     store.profile("system", &[(1, 40.0), (2, 30.0), (3, 20.0)], 3);
     let old = store.dead("aaa-old", 10.0 * DAY, 4096);
     let mark = store.root.join("velocity-hold/disk-writers");
-    let mut guard = store.guard(store.config_keeping("100%", "0%", &writer_holds(&mark)));
+    let holds = writer_holds(&mark);
+    let mut guard = store.guard(store.config_keeping("100%", nearly_full, &holds));
     let asking = store.spoken_for(&mut guard, Duration::ZERO);
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| {
         kept(store).is_some()
@@ -1586,10 +1620,7 @@ fn a_collect_that_gave_way_before_its_first_batch_is_answered_as_waiting() {
         (1, true, Some("stopped")),
         "the collect didn't give way between its expiry and its first batch: {row}"
     );
-    assert!(
-        reply.contains(disk_guard::pass::WAITING),
-        "a collect that gave way and took no garbage was answered as having taken it: {reply}"
-    );
+    reply
 }
 
 #[test]

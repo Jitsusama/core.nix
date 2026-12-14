@@ -34,7 +34,13 @@ pub fn field_of(act: &str) -> Result<&'static str, Refused> {
     match act {
         "done" => Ok("done"),
         "notNow" => Ok("notNow"),
-        _ => Err(refused("bad-act", format!("no act {act:?} on a to-do"))),
+        _ => Err(refused(
+            "bad-act",
+            format!(
+                "no act {act:?} is taken on a to-do, so nothing was kept: ask with the act \
+                 done or notNow"
+            ),
+        )),
     }
 }
 

@@ -1,16 +1,15 @@
 //! What a worker's end tells a machine held by its reach, no more
 //! than a worker is told until an answer judges it, with what the
-//! hold may not take: a session it was told before, and any line;
-//! and what an end whose own machine is held tells and keeps of a
-//! worker that didn't make it: every session, through the hold and
-//! as it lifts.
+//! hold may not take, a session it was told before; and what an end
+//! whose own machine is held tells and keeps of a worker that
+//! didn't make it: every session, through the hold and as it lifts.
 
 use super::*;
 
 /// Starts on `store` one session more than a worker tells another,
 /// `tide000` on, each saying a model and a fence, and gives the last
 /// by its id.
-fn one_more_than_few(store: &Memory) -> String {
+pub(super) fn one_more_than_few(store: &Memory) -> String {
     for n in 0..=stubs::MOST_FROM {
         let tide = format!("tide{n:03}");
         let lane = json!({
@@ -23,7 +22,7 @@ fn one_more_than_few(store: &Memory) -> String {
 
 /// What a machine that costs money declares: a worker whatever its
 /// judge's node guards.
-fn costs() -> Value {
+pub(super) fn costs() -> Value {
     json!({"reach": [], "outlives": [], "costs_money": true, "taints": []})
 }
 
@@ -84,16 +83,15 @@ async fn a_workers_end_tells_a_machine_held_by_its_reach_few_and_the_rest_once_i
 }
 
 // A session a worker's end leaves a held machine untold of is told
-// once an answer lifts the hold, so a line it said meanwhile is
-// remembered as a living sayer's is, and goes again behind its
-// presence: tern, held, may have let it go for want of one. The
-// last of skiff's 65 by its id says a line while tern is held,
-// to an address no presence skiff holds answers to: a machine
-// held by its reach is sent such a line, as any end not a
-// worker's is. A session started after tern is told ends the
+// once an answer lifts the hold, and a line it said meanwhile goes
+// once, behind its presence: it is held from tern for the hold,
+// since tern, held, would let it go for want of that presence, and
+// nothing says it again after. The last of skiff's 65 by its id
+// says a line while tern is held, to an address no presence skiff
+// holds answers to. A session started after tern is told ends the
 // reading, since nothing else says the line has had its time.
 #[tokio::test]
-async fn a_line_of_a_session_left_untold_for_a_hold_goes_again_once_the_hold_lifts() {
+async fn a_line_of_a_session_left_untold_for_a_hold_goes_once_behind_it_as_the_hold_lifts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
     let last = one_more_than_few(&store);
@@ -106,7 +104,6 @@ async fn a_line_of_a_session_left_untold_for_a_hold_goes_again_once_the_hold_lif
     heard.extend(heard_until(&mut lines, answers_the_steer).await);
     let (own, said) = line_to(0, "TIDE64", "@TERN07");
     store.send_here(&own, said);
-    heard.extend(heard_until(&mut lines, |frame| message_of(frame, &own)).await);
     assert!(
         !heard.iter().any(|frame| presence_of(frame, &last)),
         "tern, held by its reach, was told of the last of skiff's 65 sessions: {heard:?}"
@@ -128,7 +125,7 @@ async fn a_line_of_a_session_left_untold_for_a_hold_goes_again_once_the_hold_lif
         went.len() == 1 && came.is_some_and(|came| came < went[0]),
         "the line a session said while tern was held and left untold of it went as frames \
          {went:?} once the hold lifted, and the session's presence as frame {came:?}, where \
-         the line is owed once more, behind that presence: {told:?}"
+         the line is owed once, behind that presence: {told:?}"
     );
 }
 
@@ -211,7 +208,7 @@ async fn a_workers_end_tells_a_machine_held_by_its_reach_as_one_beside_it_until_
 }
 
 /// The steer [`a_steer`] is, numbered `ask`.
-fn a_steer_numbered(ask: u64) -> Frame {
+pub(super) fn a_steer_numbered(ask: u64) -> Frame {
     match a_steer() {
         Frame::Steer {
             address,
@@ -324,50 +321,6 @@ async fn a_machine_told_each_session_and_then_held_by_its_reach_is_said_none_end
              that makes it a worker that keeps no more"
         );
     }
-}
-
-// A hold keeps no line from a machine: it may be one of the
-// person's own, and a line kept from it would have to outlast its
-// hour, its link and this end to cost it nothing once the hold
-// lifts. So tern, held by its reach, is sent a line for a group no
-// session of its hears, which a worker is not, as it was before a
-// reach held any machine; and one skiff held from it while it had
-// yet to say its machine, as from any end that may be a worker,
-// goes as tern says its reach.
-#[tokio::test]
-async fn a_machine_held_by_its_reach_is_sent_each_line_as_it_was_before_its_hold() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
-    let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "groups": ["#crew"]});
-    store.start_here("tide01", tide, true);
-    let (mut lines, mut far, _starting) =
-        skiff_unanswered(dir.path(), store.clone(), costs(), &answers).await;
-
-    heard_until(&mut lines, |frame| presence_of(frame, "tide01")).await;
-    let (before, first) = (recent(0, "TIDE01", 1), recent(0, "TIDE01", 2));
-    said(&store, &before, "#crew");
-    said(&store, &first, "#nobody");
-    let unheard = heard_until(&mut lines, |frame| message_of(frame, &first)).await;
-    assert!(
-        !went(&unheard, &[&before]),
-        "an end yet to say its machine may be a worker, so the line is held from it: \
-         {unheard:?}"
-    );
-    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
-    let turned = heard_until(&mut lines, answers_the_steer).await;
-    assert!(
-        went(&turned, &[&before]),
-        "tern says a reach and is held by it, and is sent the line held from it as it \
-         was before a reach held any machine: {turned:?}"
-    );
-    let (after, second) = (recent(0, "TIDE01", 3), recent(0, "TIDE01", 4));
-    said(&store, &after, "#crew");
-    said(&store, &second, "#nobody");
-    let held = heard_until(&mut lines, |frame| message_of(frame, &second)).await;
-    assert!(
-        went(&held, &[&after]),
-        "and a line said while the hold stands goes to it too: {held:?}"
-    );
 }
 
 // The other end of the same link, and a whole end run with its own

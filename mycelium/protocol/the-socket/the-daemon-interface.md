@@ -128,13 +128,24 @@ by the very model `mycelium networks` draws, of the node's teams,
 sessions, machines, receptors and builders, with its fields: its
 `shape` (`ties`, `orchestration`, `project`, `repository`, `tree`,
 `files`, `group`, `machines` or `outside`), the `short` name a person
-types, its `title` and `glyph` where something says them, the network
+types, its `title`, which every network says, on one line of at most
+120 characters, and `title_by`, which gave it: `given` (what says what
+it is about), else `quests` (the title most of its cells' quests
+bear), else `repository` (the plain name of the one most of its cells
+work in), else `name` (its short name, a network of ties' without
+`ties.`), only a `given` one finding it or drawn in a terminal;
+its `lead`, the name of the one of its cells that stands for it, and
+`lead_by`, which gave it: `named` (its team names that cell's session)
+or `standing` (its session that has stood longest), both left out
+where it holds no session, as the machines' and a source's hold none,
+and each of the four among the fields that change while a network
+lives; its `glyph` where its team says one, the network
 it is `within`, its `cells` and the `machines` they run on, the
 machines' own network's `builders` beside its machines, a network of
 ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
-`moving`, `quiet` and `dormant`. A network of ties is each `woven`
-record two sessions or more of the realm's, dormant ones among them,
-are in, named
+`moving`, `quiet`, `dormant` and `unreachable`. A network of ties is
+each `woven` record two sessions or more of the realm's, dormant ones
+among them, are in, named
 `ties.<name>` where no other network has that name, holding only
 those sessions, each once, in the order woven, and its bridges among
 them; a mesh group named `ties.<name>` is a group. A network of ties
@@ -171,7 +182,8 @@ stays one while any cell shares it. Each machine keeps its own copy, so
 one is known by its key alone, such as `quest:<id>` for a quest's
 scratch folder: its name is `files.<key>`, its short name the key, and
 its title what more of its cells say it is `for` than say anything
-else, or none where two things are said as often or none says. A key
+else, or none given where two things are said as often or none
+says. A key
 is 3 to 96 letters, digits, colons, dashes and underscores, beginning
 with a letter or digit and saying its kind, a colon and what it is of,
 as `quest:<id>`, so its short name is never a group's, as no group's
@@ -268,8 +280,18 @@ when the person can, or `alert`, a look now; it names no ink, which
 is the viewer's to choose, and buys no place, a part giving way by
 its rank alone; one with any other key or any other tone, or past a
 bound, is not said at all, and its cell says the rest
-as it would), `standing` (`needs-you`, `stuck`,
-`moving`, `quiet` or `dormant`), `doing`, `asks`, `asked` (the whole
+as it would), `standing` (`needs-you`, `stuck`, `moving`, `quiet`,
+`dormant` or `unreachable`: a session whose record's `state` is
+`unreachable`, and whose presence says no `ended`, stands
+`unreachable` whether it ran or had parked, since no wake reaches it
+and nothing says how it stands there; beside it the cell says
+`unreachable_since`, the mark its presence bears as RFC 3339, left
+out where it bears none, or one that is no whole number or no time,
+and `parked`, true and said only of such a session that had parked;
+a list of cells drawn says `out of reach` on such a cell's line,
+while the tables head no column for it and `--standing` names no
+`unreachable`; `unreachable_since` and `parked` change while a cell
+lives, as `standing` does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
 characters to end in a space and `[...]`), `repo`,
@@ -280,7 +302,8 @@ and no accent composed first, so one written as its own mark is a
 subject apart, as is one that only looks like another in a different
 script; the rest are dropped without a word,
 though the session's presence keeps them all), `usage`, the networks it
-`leads`, `machine`, `since`, `quest`, `started_by` (the cell its
+`leads` (those its team names it to lead only, never one it leads by
+`standing`), `machine`, `since`, `quest`, `started_by` (the cell its
 session's record says a book of starts names, else the orchestrator it
 names, each only as an address other than its own) with
 `started_by_from` (`book` or `presence`; only `book` is a node's word,
@@ -334,7 +357,9 @@ passed for a reader to draw, and no table of `mycelium networks`
 shows it; a session may say another, so it too changes while a cell
 lives), `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
-receptor's `state`, a machine's `busy` and the sessions it `runs`, a
+receptor's `state`, a machine's `busy`, the sessions it `runs`, which
+leave out those out of reach, and how many of its sessions are
+`unreachable`, a key left out of a machine with none out of reach, a
 receptor's `counts` and how many units are `wanted` of it, the
 `networks` it joined, a session's `doubles` (only where there are
 any, the other living sessions working on its quest, by id, the least
@@ -371,6 +396,15 @@ such subjects would spend about 115 MB on them, some 107 MB more than
 the same count of 30-character subjects. The `hub` kind holds each
 different subject again in records of its own, which these figures
 leave out.
+
+A list read on a machine linked as a worker is thinner than the one
+its maker reads, and nothing on it says so. Such a machine is told
+most sessions of another machine as a stub (A Link), which holds no
+`mission`; it is told no `usage` of a session of the machine that
+made it, stub or whole; and no link carries `made_by` or `asked_by`,
+which each node says of its own book of starts alone. So there a cell
+that says none of the four may have one all the same, and a reader
+rests nothing on its being left out.
 
 The `tie` kind holds who talked with whom in the last day, made from the
 messages the node holds: never what a message said, nor its id, only

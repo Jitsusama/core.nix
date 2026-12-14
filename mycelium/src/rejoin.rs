@@ -757,7 +757,7 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio::time::Instant;
 
-    use super::listed::{FOLLOWED_AFTER_PART, Seat, led_on};
+    use super::listed::{FOLLOWED_AFTER_PART, SessionListed, led_on};
     use super::over::Stopped;
     use super::windows::{Learnt, listed_in, spread};
     use super::*;
@@ -2697,7 +2697,7 @@ mod tests {
             id: "win1".to_owned(),
             parent: 1,
             judged: true,
-            seat: None,
+            session: None,
             learning: None,
             elsewhere: None,
             gone: 0,
@@ -2799,7 +2799,7 @@ mod tests {
         let seen = over
             .windows
             .as_ref()
-            .and_then(|windows| windows.seat.as_ref());
+            .and_then(|windows| windows.session.as_ref());
         assert_eq!(seen, None, "no session was seen");
         assert!(
             !hold::named::seat(dir.path(), "win1").exists(),
@@ -2848,9 +2848,9 @@ mod tests {
         let seen = over
             .windows
             .as_ref()
-            .and_then(|windows| windows.seat.as_ref());
+            .and_then(|windows| windows.session.as_ref());
         assert_eq!(
-            seen.map(|seat| (seat.id.as_str(), seat.name.as_str())),
+            seen.map(|session| (session.id.as_str(), session.name.as_str())),
             Some(("0e50", "Harbour work")),
             "the session its node had listed was seen, by its title"
         );
@@ -2935,9 +2935,9 @@ mod tests {
         let seen = over
             .windows
             .as_ref()
-            .and_then(|windows| windows.seat.as_ref());
+            .and_then(|windows| windows.session.as_ref());
         assert_eq!(
-            seen.map(|seat| (seat.id.as_str(), seat.unreached.as_deref())),
+            seen.map(|session| (session.id.as_str(), session.unreached.as_deref())),
             Some(("0e50", Some("kestrel"))),
             "the move was taken as due, to a machine it can't follow to"
         );
@@ -2957,7 +2957,7 @@ mod tests {
     // and the case passed all the same since the newer is written
     // last (our council 000154).
     #[tokio::test(start_paused = true)]
-    async fn a_seat_unwritten_is_written_as_the_session_known_since() {
+    async fn a_session_unlisted_is_written_as_the_session_known_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut over, _tell) = join_of_a_hold(dir.path());
         let mut windows = over.windows.take().expect("the hold's windows");
@@ -2969,12 +2969,12 @@ mod tests {
         std::fs::create_dir(&writing).expect("the seat's first name is taken");
         // What writes it again tries each 30 to 59 seconds.
         let again = Duration::from_secs(30);
-        windows.seat = Some(Seat::of("0e50", "Harbour work".to_owned()));
+        windows.session = Some(SessionListed::of("0e50", "Harbour work".to_owned()));
         windows.learns(&node, "skiff", &target, again);
         tokio::time::sleep(again * 5 / 2).await;
         assert!(!seat.exists(), "the seat couldn't be written");
 
-        windows.seat = Some(Seat::of("0e51", "Harbour work".to_owned()));
+        windows.session = Some(SessionListed::of("0e51", "Harbour work".to_owned()));
         std::fs::remove_dir(&writing).expect("the name is free again");
         windows.learns(&node, "skiff", &target, again);
         let due = again + spread(again);
@@ -3008,7 +3008,7 @@ mod tests {
         let mut watch = node_of_one_watch(dir.path(), Some(listed));
         let (mut over, tell) = join_of_a_hold(dir.path());
         let mut windows = over.windows.take().expect("the hold's windows");
-        windows.seat = Some(Seat::of("0e50", "Harbour work".to_owned()));
+        windows.session = Some(SessionListed::of("0e50", "Harbour work".to_owned()));
         let (node, target) = (over.node.clone(), over.target.clone());
         let seat = hold::named::seat(dir.path(), "win1");
         let hour = Duration::from_secs(3600);
@@ -3075,7 +3075,7 @@ mod tests {
         let mut watch = node_of_one_watch(dir.path(), Some(listed));
         let (mut over, tell) = join_of_a_hold(dir.path());
         let mut windows = over.windows.take().expect("the hold's windows");
-        windows.seat = Some(Seat::of("0e50", "Harbour work".to_owned()));
+        windows.session = Some(SessionListed::of("0e50", "Harbour work".to_owned()));
         let (node, target) = (over.node.clone(), over.target.clone());
         let seat = hold::named::seat(dir.path(), "win1");
         std::fs::create_dir_all(seat.join("full")).expect("the seat's name is taken");

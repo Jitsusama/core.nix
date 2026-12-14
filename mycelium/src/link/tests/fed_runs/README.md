@@ -23,3 +23,10 @@ module of it that shares its helpers:
   program shares, so each case that reads those lines asks of
   machines no other case is refused for, and the one that counts
   to sixteen first of tern, the one machine the others are.
+- `untaken.rs`: a fed run whose far end says no word that it takes
+  a piece of its input for 180 seconds, on a clock the cases hold
+  still. What feeds the run waits that long for its first word and
+  as long again after each piece it said, and no longer; the run
+  is then stopped at the far end and its asker reads as its end
+  that tern's end of the link said no word, for how long and
+  whether a piece went before.

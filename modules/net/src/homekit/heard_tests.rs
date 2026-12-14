@@ -167,9 +167,9 @@ fn a_minute_eero_cant_be_read_asks_none_and_forgets_none() {
     );
 }
 
-/// Tells a file's change time, made up: `at` seconds past the epoch.
-fn changed_at(at: u64) -> impl FnOnce() -> Option<SystemTime> {
-    move || Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(at))
+/// A file's change time, made up: `at` seconds past the epoch.
+fn changed_at(at: u64) -> Option<SystemTime> {
+    SystemTime::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(at))
 }
 
 fn never_opened() -> Result<Option<Pairing>, Unopened> {
@@ -177,7 +177,7 @@ fn never_opened() -> Result<Option<Pairing>, Unopened> {
 }
 
 #[test]
-fn a_pairing_is_opened_once_and_kept() {
+fn a_pairing_is_opened_once_while_its_file_stays_as_it_was() {
     let mut heard = Heard::default();
     let kept = kept::tests::pairing();
     let first = opened(&mut heard, THERMOSTAT, changed_at(1), || {
@@ -186,10 +186,29 @@ fn a_pairing_is_opened_once_and_kept() {
     .expect("it opens")
     .clone();
     assert_eq!(first, kept, "the pairing opened is the one kept");
-    let again = opened(&mut heard, THERMOSTAT, changed_at(2), never_opened)
+    // Whatever the accessory answered between, refused or silent, the
+    // next minute uses the pairing held.
+    let again = opened(&mut heard, THERMOSTAT, changed_at(1), never_opened)
         .expect("it's kept")
         .clone();
     assert_eq!(again, kept, "the next minute used the one it holds");
+}
+
+#[test]
+fn a_pairing_made_anew_is_opened_the_next_minute() {
+    let mut heard = Heard::default();
+    let kept = kept::tests::pairing();
+    opened(&mut heard, THERMOSTAT, changed_at(1), || {
+        Ok(Some(kept.clone()))
+    })
+    .expect("it opens");
+    let mut tried = false;
+    opened(&mut heard, THERMOSTAT, changed_at(2), || {
+        tried = true;
+        Ok(Some(kept.clone()))
+    })
+    .expect("it opens again");
+    assert!(tried, "a pairing whose file changed wasn't opened again");
 }
 
 #[test]

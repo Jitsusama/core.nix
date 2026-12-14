@@ -33,7 +33,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 
 /// How many sessions a room holds here: more than the sixty-four one
 /// worker told another before.
-const SEATS: usize = 70;
+const SESSIONS: usize = 70;
 
 /// How many of them are told whole.
 const WHOLE: usize = 64;
@@ -254,11 +254,11 @@ fn linked_saying(home: &Path, machine: &str, words: &[&str], told: &[(&str, &str
     far
 }
 
-/// Writes into `kept` the presence of each of the [`SEATS`] sessions
+/// Writes into `kept` the presence of each of the [`SESSIONS`] sessions
 /// kestrel holds, each its harness's while this test runs.
 fn seated(kept: &Path) {
     let owner = json!({"pid": std::process::id()});
-    for nth in 1..=SEATS {
+    for nth in 1..=SESSIONS {
         let mut body = presence("kestrel", nth);
         body["owner"] = owner.clone();
         let file = format!("{}.json", session("kestrel", nth));
@@ -275,9 +275,9 @@ fn settles(far: &Far, told: &mut BTreeMap<String, Value>, sessions: usize) {
 
 /// Hears the end as [`settles`] does, until the first `whole` of the
 /// sessions are told whole and the rest as who they are.
-fn settles_with(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize, whole: usize) {
+fn settles_with(far: &Far, told: &mut BTreeMap<String, Value>, sessions: usize, whole: usize) {
     let settled = |told: &BTreeMap<String, Value>| {
-        told.len() == seats
+        told.len() == sessions
             && told
                 .values()
                 .enumerate()
@@ -286,7 +286,7 @@ fn settles_with(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize, who
     let by = Instant::now() + PATIENCE;
     while !settled(told) {
         let waited = format!(
-            "{} of its {seats} sessions were told, {} of them whole",
+            "{} of its {sessions} sessions were told, {} of them whole",
             told.len(),
             told.values()
                 .filter(|body| body.get("model").is_some())
@@ -317,9 +317,9 @@ fn a_machine_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
     far.works_beside("osprey");
 
     let mut told = BTreeMap::new();
-    settles(&far, &mut told, SEATS);
+    settles(&far, &mut told, SESSIONS);
 
-    let last = &told[&session("kestrel", SEATS)];
+    let last = &told[&session("kestrel", SESSIONS)];
     assert_eq!(
         (&last["addresses"], &last["title"]),
         (&json!(["KES070"]), &json!("the seat 70 of kestrel")),
@@ -341,11 +341,11 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
     let mut far = linked(home, "osprey");
     far.works_beside("osprey");
     let mut told = BTreeMap::new();
-    settles(&far, &mut told, SEATS);
+    settles(&far, &mut told, SESSIONS);
 
     let first = format!("{}.json", session("kestrel", 1));
     fs::remove_file(kept.join(first)).expect("its first session ends");
-    settles(&far, &mut told, SEATS - 1);
+    settles(&far, &mut told, SESSIONS - 1);
 
     assert!(
         !told.contains_key(&session("kestrel", 1)),
@@ -373,7 +373,7 @@ fn a_machine_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_the
     let mut far = linked(home, "osprey");
 
     let mut told = BTreeMap::new();
-    settles_with(&far, &mut told, SEATS, 0);
+    settles_with(&far, &mut told, SESSIONS, 0);
     let first = &told[&session("kestrel", 1)];
     assert_eq!(
         (&first["addresses"], &first["title"]),
@@ -382,7 +382,7 @@ fn a_machine_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_the
     );
 
     far.works_beside("osprey");
-    settles(&far, &mut told, SEATS);
+    settles(&far, &mut told, SESSIONS);
 }
 
 // The end that hears held to sixty-four too, whatever it was told, so
@@ -395,7 +395,7 @@ fn a_machine_keeps_each_session_a_sibling_tells_past_the_first() {
     let _node = kestrel(home);
     let mut far = linked(home, "osprey");
 
-    for nth in 1..=SEATS {
+    for nth in 1..=SESSIONS {
         let frame = json!({"Presence": {
             "session": session("osprey", nth),
             "body": presence("osprey", nth),
@@ -404,14 +404,14 @@ fn a_machine_keeps_each_session_a_sibling_tells_past_the_first() {
         far.say(&frame);
     }
 
-    let last = kept.join(format!("{}.json", session("osprey", SEATS)));
+    let last = kept.join(format!("{}.json", session("osprey", SESSIONS)));
     made(home, &last, PATIENCE);
     let held = fs::read_dir(&kept)
         .expect("the presences are read")
         .filter_map(Result::ok)
         .filter(|entry| entry.file_name().to_string_lossy().starts_with("osprey-"))
         .count();
-    assert_eq!(held, SEATS, "each session the sibling told is kept");
+    assert_eq!(held, SESSIONS, "each session the sibling told is kept");
 }
 
 // Home told a room a stub of each session living on a sibling, though

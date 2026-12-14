@@ -43,5 +43,58 @@
   journal each hour what the makings took of its thread and how many the second would have
   held; and an answer of his naming a talk is steered with it, one naming a talk that's no
   answer's refused, and how its session says its newest answers went is served beside its
-  talks, the newest three
+  talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
+  in one order, coloured only where something is wrong: needing Joel only where its want is
+  his to answer now and not put off, stuck and out of reach only as the node says, his own
+  pause paused and never taken for stuck, one whose job waits its turn moving, one out of
+  reach asking nothing, the node's word for it read ahead of any want, one that parked
+  while paused still paused, and one the node closed or passed over, or with no presence,
+  ended; and a place of the mycelium's is named by its parts with
+  no colon of its own, made only while a watch holds its rows or its headline, a second page
+  beside the first, its first answer holding its rows, and let go whole once its watch ends
+  or never came to be held, a record watched by key likewise, one of two watches of a place
+  being held leaving the other's claim standing, and only a watch beginning on one of these
+  places heard as Joel's own, not another's nor any ending; and Cells and each lens of
+  cells are made of one made-up realm's records exactly as the contract with the shell
+  writes their rows, a cell's row the same wherever it's listed, every count of cells said
+  one way, none said as none, and its strip never past twenty readings, a fold of cells
+  awake named for how many more in the worst's role, the cells he starred kept in the
+  order starred behind three at the most that stand at the top and those he was with
+  newest first, once each and for a week; a star given or taken and a going to are kept
+  and wake the loop only where they change something, a desk file that can't be read is
+  set aside, whom he spoke to is read from the daemon's own answer and only where the
+  node took it, a portal turning to a cell is with it once and one open as the daemon
+  starts isn't, and a search asked on the socket is answered from the loop's realm with
+  each found cell's row, by its name before what names it before what it works on, its
+  late answer dropped; and the
+  top of the mycelium is eight rows however many cells there are, made as the contract
+  writes them but for the parts nothing reads yet, which say so and keep their rows,
+  with no amount said in any place while the screen is shared, and a node that doesn't
+  answer said beside every headline and leading Home's row; and a cell's page is made as
+  the contract writes it, with the same parts and figures whatever its cell has to say,
+  and none for a cell the realm doesn't hold nor by another spelling of its address; the
+  contract's graphs draw shares and no two of a place's rows share an order; the ended
+  lead with the sessions to reopen, each holding what it's reopened from, and the costliest come first with
+  what each spent, as the heaviest do with what each holds of its machine, which a
+  cell's page says too where its hold was read; and at a thousand cells and at five
+  thousand the top is still eight rows, Cells with nothing typed is within fifty and at
+  a full desk is exactly fifty, a lens shows twelve and its fold, a fold's place and a
+  search list fifty, and a cell's page holds the same rows, twelve of whom it talks with;
+  and each line he typed to a cell is read once from the harness's record, whole, of
+  the last two days' plain files named for their day, a megabyte a look, never a link, a
+  fifo or a line handed over at a start, only where it names an address of an address's
+  shape, and kept as his being with that cell when he wrote, never ahead of now;
+  and Networks, Machines, Health and Footprint, a network's page and a machine's and
+  the drawer of each are made as the contract writes them: the networks under their
+  shapes' headings with those at rest folded and the closed orchestrators among
+  them, this machine first with the idle and those out of reach folded, nine checks
+  in one order each judged as its own source judges, the machines as `system status`
+  does, the node's receptors by the state it says of each and the budgets as
+  spend-watch's own row does, one whose source is silent or too old or that a node
+  away last said saying so in its row, a hold or a measure summed only where
+  every cell or machine has a reading, no list past fifty rows, the node's machines
+  followed for the fields a row shows and made from ten seconds apart while no place
+  is on screen, a node that doesn't answer said beside each of their headlines with
+  since when and its last figures left standing, and the agents' slice read only
+  while a page or a drawer shows a hold
 ''

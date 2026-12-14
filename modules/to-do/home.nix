@@ -41,12 +41,14 @@
 # listed beside this machine's own, sixteen of one presence and 256 in
 # all at most, its words held to a bound, and nothing of one is run here.
 # An account in no realm follows no node and lists this machine's alone.
-# What it doesn't do yet: the session that said one is told nothing of
-# what is found of it here nor of Joel's word on it, which the daemon
-# keeps in memory alone, apart from settled.json, until it starts again
-# (src/acts.rs); only the home realm's node is followed, and none of a
-# realm the machine also joins; and while the node is away the to-dos it
-# last said stay listed, until it answers again.
+# His done on one is handed to its session through the node, and sent
+# again while it stays unsent (src/sends.rs). What it doesn't do yet:
+# the session that said one is told nothing of what is found of it here
+# nor of his put-off, and his word on one is kept in memory alone, apart
+# from settled.json, until the daemon starts again (src/acts.rs); only
+# the home realm's node is followed, and none of a realm the machine
+# also joins; and while the node is away the to-dos it last said stay
+# listed, until it answers again.
 #
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {

@@ -1362,17 +1362,60 @@ The lines are:
    reach: a worker it didn't make tells it as it tells a worker
    beside it, few and as far as its own work, until an answer judges
    it. A hold may lift within the minute and the machine may be the
-   person's own, so it ends nothing there and keeps no line from it.
-   Each session this link already told it keeps its place, past the
-   few, read for as long as the hold stands as a worker beside reads
-   one; it is said ended only once an answer makes the machine a
-   worker, where it is past what a worker is told then: 64, or 256
-   at an end whose hello says `many`, which is told each past 64 as
-   who it is. Each line goes to it as it went before a reach held
-   any machine, and one held back from it while it had yet to say
-   its machine goes as it says its reach. One judged the person's
-   own is then told each session whole, on no pace, as it next says
-   what it declares after that answer, though nothing of them moved.
+   person's own, so it ends nothing there and holds for it what it
+   keeps from it. Each session this link already told it keeps its
+   place, past the few, read for as long as the hold stands as a
+   worker beside reads one; it is said ended only once an answer makes
+   the machine a worker, where it is past what a worker is told then:
+   64, or 256 at an end whose hello says `many`, which is told each
+   past 64 as who it is. It is sent no line a worker can't use, of
+   those said on this machine or, at an end that passes on what it
+   hears, of those it heard; and none said on this machine whose
+   sayer it has yet to be told of, living or not, which an end that
+   hears a worker lets go for want of that presence. One that names
+   no sayer, or that a node's name signs, waits on none, and neither
+   does a word this end heard. One held for want of its sayer goes
+   at the keep after the machine is told of that sayer, the hold
+   still standing.
+   Each such line is held for it, as many as 4096 a link, the first
+   to come. Each is
+   read again once a minute, and at each `Have` the machine sends as
+   every line a link holds is, and at no move of a presence there, and
+   set aside by no hour: by the week alone, past which no record names
+   a line, or, where its id is stamped ahead of this machine's clock,
+   a week past that stamp. It is named in the record each keep writes,
+   and in one written as a hold begins where this end told the machine
+   few before and held any line from it, so the link after is handed
+   it where this
+   one ends in order or its end is killed past that writing; one said
+   since is within that link's reach. That link's opening comes before
+   the machine says its reach there. Until it does, a line handed on
+   is held as from any end yet to say its machine, by its hour again,
+   so a link that ends before the machine says its reach may keep
+   one past its hour for no link after; one held for want of its
+   sayer's presence alone is sent at that opening, and may be let go
+   there; a machine whose first word there declares nothing is
+   sent each as one of the person's own is; and an end whose node has
+   yet to say its own machine a worker as that link opens sends each
+   handed line, as it sends every line. One that comes while 4096
+   are held so is held as from a worker, an hour and for no link
+   after. The log says, as the first hold of a link begins, what the
+   machine is told and sent meanwhile and who to ask, and while a
+   hold stands a keep says how many lines are held and, where 4096
+   are, that they are the most and how many more are held as from a
+   worker. A line held back from the machine before its hold began,
+   one a keep had set aside among them, is held for the hold from
+   the moment it begins, within the 4096, where this end told the
+   machine few before; where it did not, as an end yet to say its own
+   machine a worker, what a keep had set aside waits for the lift. A
+   hold
+   lifts as an answer judges the machine, and as the machine itself
+   declares what no reach holds: that it reaches none, or what makes
+   it a worker with no answer. Each line is judged again then: one
+   judged the person's own is told each session whole, on no pace, as
+   it next says what it declares after that answer, though nothing of
+   them moved, and then sent each line; one judged a worker is sent
+   what a worker can use, the rest held from then as from a worker.
    An end whose own machine is so held tells and keeps as one yet to
    learn what its machine declares: every session whole, to a worker
    and of one, for as long as its node gives no answer.
@@ -1882,15 +1925,28 @@ The lines are:
     to that node, and the asking end says
     `{"Feed": {"ask", "feed"}}`, `feed` a `{"Piece": base64}` or
     `"End"` as at the socket, only against that word: one piece for
-    each, the first too. So a run the far node refused was sent none
-    of its input, one piece at most is on its way, and the end asked
-    waits on its node for none. A `Feed` said with no `FeedTaken`
+    each, the first too. So where the end asked says that word only
+    as its node takes a piece, a run the far node refused was sent
+    none of its input, one piece at most is on its way, and the end
+    asked waits on its node for none; a word said sooner is paid as
+    any other, since nothing tells the asking end which it is. A
+    `Feed` said with no `FeedTaken`
     before it stops the run, its asker told why. A `FeedTaken` said
     again is paid as a `fed` written again is (The Socket, `Carry`):
     nothing more while the asking end waits on its asker for the
     piece the first is owed, and the next piece once that one went.
-    No clock bounds the
-    wait for a `FeedTaken`: the run's end or the link's ends it, and
+    An end of this build counts one piece owed however often it said
+    the word, so the piece a second word is paid reaches it out of
+    turn and stops the run, in words that say a piece was sent before
+    the end that runs it said it takes one.
+    The asking end waits 180 seconds (`SILENT_AFTER`, the time a
+    link may be silent) for each `FeedTaken`, the first from when it
+    asks the run and each after from the piece it said, on a link
+    that stands; then it stops the run with an `Unrun`,
+    and the run's asker reads as its end which machine's end said no
+    word, for how long, and whether a piece went before, so whether
+    the run may have acted on one. The run's end or the link's ends
+    the wait sooner, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a worker
     machine beside the end asked asks is refused where it is fed, before

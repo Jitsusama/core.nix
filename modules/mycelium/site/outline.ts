@@ -15,6 +15,7 @@ import { type MachineFacts, machineFacts, machineHealth, machineTrouble } from "
 import { type Figure, loadsOf } from "./loads.ts";
 import type { Now } from "./model.ts";
 import { saysOf } from "./opened.ts";
+import { described } from "./scene.ts";
 import { bySpend, cellSpendWords, restWords, shownAndRest } from "./spend.ts";
 import type { Drawn, Mark, Web } from "./web.ts";
 import { age } from "./when.ts";
@@ -40,6 +41,17 @@ const FOUND = 40;
 /** What a row of the outline is. */
 type Kind = "cell" | "fold" | "machine" | "builder" | "balance" | "spend";
 
+/** A cell as its group's line draws it: one small mark, which names it and opens it. */
+interface Dot {
+  /** The cell it opens to, by its address. */
+  readonly cell: string;
+  readonly name: string;
+  /** What a screen reader hears of it, as of its mark on the map. */
+  readonly says: string;
+  readonly drawn: Drawn;
+  readonly tone: Line["tone"];
+}
+
 /** One row of the outline, and what it holds once open. */
 interface Line {
   readonly id: string;
@@ -50,6 +62,15 @@ interface Line {
   readonly says: string;
   /** Whether what it says asks something of him, or tells of trouble. */
   readonly tone: "asks" | "alert" | "";
+  /**
+   * Whether what it says is heard and not drawn: of a cell that asks nothing, its mark and
+   * the group it is listed in draw how it stands.
+   */
+  readonly quiet: boolean;
+  /** The machine a cell's row says at its line's end, quiet and cut to its end; none said, "". */
+  readonly machine: string;
+  /** The cells a group stands for, each a mark on its line, in the order it lists them. */
+  readonly marks: readonly Dot[];
   readonly when: string;
   /** How its mark is drawn, for a cell's row. */
   readonly drawn: Drawn | null;
@@ -73,6 +94,8 @@ interface Shown {
   readonly unfolded: ReadonlySet<string>;
   /** What the find holds, which narrows the outline to the cells named like it. */
   readonly query: string;
+  /** The cell a mark on a group's line was pressed for, by its row's id: listed though folded. */
+  readonly picked: string | null;
   /** The machine or builder another page's link names, by its row's id, drawn though it is well. */
   readonly named: string | null;
 }
@@ -92,6 +115,9 @@ function line(id: string, kind: Kind, name: string, more: Partial<Line> = {}): L
     code: false,
     says: "",
     tone: "",
+    quiet: false,
+    machine: "",
+    marks: [],
     when: "",
     drawn: null,
     open: null,
@@ -104,31 +130,36 @@ function line(id: string, kind: Kind, name: string, more: Partial<Line> = {}): L
   };
 }
 
+/** A mark that is a cell's. */
+type Held = Mark & { readonly cell: Cell };
+
 /** The marks of `web` that are cells, husks left out. */
-function cellMarks(web: Web): (Mark & { readonly cell: Cell })[] {
-  return [...web.marks.values()].filter(
-    (mark): mark is Mark & { readonly cell: Cell } => mark.cell !== null,
-  );
+function cellMarks(web: Web): Held[] {
+  return [...web.marks.values()].filter((mark): mark is Held => mark.cell !== null);
 }
 
-/** A cell's row, under the row `holder` where it isn't at the top. */
-function cellLine(
-  mark: Mark & { readonly cell: Cell },
-  at: string,
-  shown: Shown,
-  holder = "",
-): Line {
+/** Whether what `cell` says asks something of him, or tells of trouble. */
+function toneOf(cell: Cell): Line["tone"] {
+  if (cell.standing === "asks") {
+    return "asks";
+  }
+  return cell.standing === "stuck" ? "alert" : "";
+}
+
+/**
+ * A cell's row, under the row `holder` where it isn't at the top. One that
+ * asks nothing says its machine and keeps what it says for a screen
+ * reader; a machine's own cells say no machine again.
+ */
+function cellLine(mark: Held, at: string, shown: Shown, holder = ""): Line {
   const { cell } = mark;
   const id = `${holder}c:${cell.address}`;
-  let tone: Line["tone"] = "";
-  if (cell.standing === "asks") {
-    tone = "asks";
-  } else if (cell.standing === "stuck") {
-    tone = "alert";
-  }
+  const tone = toneOf(cell);
   return line(id, "cell", cell.short, {
     says: saysOf(cell),
     tone,
+    quiet: tone === "",
+    machine: tone === "" && holder === "" ? (cell.machine ?? "") : "",
     when: age(cell.usage?.last_turn ?? cell.since, at),
     drawn: mark.drawn,
     open: shown.path.includes(id),
@@ -136,13 +167,25 @@ function cellLine(
   });
 }
 
+/** A cell as the mark its group's line draws of it. */
+function dotOf(mark: Held): Dot {
+  const { cell } = mark;
+  return {
+    cell: cell.address,
+    name: cell.short,
+    says: described(mark),
+    drawn: mark.drawn,
+    tone: toneOf(cell),
+  };
+}
+
 /** Cells in the order a list gives them: the busiest first, then by name. */
-function busiestFirst(one: Mark & { readonly cell: Cell }, other: Mark & { readonly cell: Cell }) {
+function busiestFirst(one: Held, other: Held) {
   return other.degree - one.degree || collate(one.cell.short, other.cell.short);
 }
 
 /** Cells in the order a machine lists them: worst first, then the busiest. */
-function worstFirst(one: Mark & { readonly cell: Cell }, other: Mark & { readonly cell: Cell }) {
+function worstFirst(one: Held, other: Held) {
   const by = STANDINGS.indexOf(one.cell.standing) - STANDINGS.indexOf(other.cell.standing);
   return by || busiestFirst(one, other);
 }
@@ -153,7 +196,7 @@ function worstFirst(one: Mark & { readonly cell: Cell }, other: Mark & { readonl
  * after it at the same level, as every outline's fold does.
  */
 function listed(
-  marks: readonly (Mark & { readonly cell: Cell })[],
+  marks: readonly Held[],
   list: string,
   at: string,
   { shown, holder = "", small = false }: { shown: Shown; holder?: string; small?: boolean },
@@ -180,11 +223,21 @@ const FOLDS: readonly (readonly [string, string, (cell: Cell) => boolean])[] = [
   ["f:receptor", "Receptors", (cell) => cell.receptor],
 ];
 
-/** The folds, each one row saying how many cells it stands for, and those rows once opened. */
+/** The cells of `web` that the fold whose cells `holds` picks stands for, as it lists them. */
+function heldBy(web: Web, holds: (cell: Cell) => boolean): Held[] {
+  return cellMarks(web)
+    .filter((mark) => holds(mark.cell))
+    .sort(busiestFirst);
+}
+
+/**
+ * The folds, each one row saying how many cells it stands for and drawing
+ * a mark for each, and those rows once opened. Shut, a fold still lists
+ * the one cell a press on its mark picked, alone under its line.
+ */
 function folds(web: Web, shown: Shown): Line[] {
-  const marks = cellMarks(web);
   return FOLDS.flatMap(([id, name, holds]) => {
-    const held = marks.filter((mark) => holds(mark.cell)).sort(busiestFirst);
+    const held = heldBy(web, holds);
     if (held.length === 0) {
       return [];
     }
@@ -198,11 +251,29 @@ function folds(web: Web, shown: Shown): Line[] {
     }
     const fold = line(id, "fold", name, {
       says: plural(held.length, "cell"),
+      marks: held.map(dotOf),
       when: age(lately || null, web.at),
       open,
     });
-    return open ? [fold, ...listed(held, id, web.at, { shown, small: true })] : [fold];
+    const picked = held.filter((mark) => `c:${mark.cell.address}` === shown.picked);
+    const rows = open ? held : picked;
+    return [fold, ...listed(rows, id, web.at, { shown, small: true })];
   });
+}
+
+/**
+ * Where the cell at `address` is listed among the folds: the fold that
+ * stands for it, and whether it is past the rows that fold lists before
+ * it counts the rest. Nothing for a cell no fold stands for.
+ */
+function foldOf(web: Web, address: string): { fold: string; rest: boolean } | undefined {
+  for (const [fold, , holds] of FOLDS) {
+    const at = heldBy(web, holds).findIndex((mark) => mark.cell.address === address);
+    if (at !== -1) {
+      return { fold, rest: at >= LISTED };
+    }
+  }
+  return undefined;
 }
 
 /** What a machine's row says where nothing of it wants tending. */
@@ -304,6 +375,7 @@ function spendLine(web: Web, shown: Shown): Line {
             ...cellLine(mark, web.at, shown, `${SPEND}/`),
             says: cellSpendWords(cell),
             tone: "" as const,
+            quiet: false,
             when: "",
           },
         ];
@@ -359,5 +431,5 @@ function flat(lines: readonly Line[]): Line[] {
   return lines.flatMap((each) => [each, ...flat(each.kids)]);
 }
 
-export type { Kind, Line, Shown };
-export { BALANCE, flat, found, outlineOf, SPEND };
+export type { Dot, Kind, Line, Shown };
+export { BALANCE, flat, foldOf, found, outlineOf, SPEND };

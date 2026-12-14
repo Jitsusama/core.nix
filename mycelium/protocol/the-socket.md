@@ -91,6 +91,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
+| `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
@@ -513,7 +514,8 @@ end took the run to ask, its `reply` an `Ok`, and again as each
 piece leaves it for that end, and the node writes
 `{"feed": ask, "piece": piece}`, `piece` a `{"Piece": base64}` or
 `"End"` as at the socket, only against that word, the first too.
-So one piece at most waits in the link's process, ahead of the
+So, of a link that writes that word only as it takes a piece,
+one piece at most waits in the link's process, ahead of the
 other machine's word that it takes one; where that machine's node
 refuses the run, that piece reached the link's process and none
 crossed the link. A fed run's input so goes to whoever holds that
@@ -526,16 +528,30 @@ asker told that the run was stopped before its input ended, may
 have acted on what it read till then, and who to tell: only the
 node's own code can write such a piece. One for a run that ended
 or was let go is dropped. A `fed` written of a run the link
-hasn't answered is paid no piece. One
+hasn't answered is paid no piece, and the node's log says so once
+a run. One
 written again while the node still waits on its asker for the piece
 the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
 the piece: the word names no piece, so the node can't tell a word
 said twice from the next turn. One read as that piece goes is paid
-either. No clock
-bounds the wait for a `fed`: the run's end, its asker's hang-up or
-the connection's ends it, and the node then lets go where the input
-came, whether or not its asker says a piece more. A node from before
+either. A link's process of this build counts one piece owed
+however often it wrote the word, so the piece a second word is
+paid reaches it out of turn and it lets the run go, in words that
+say the node sent a piece before the link said it takes one.
+The node waits 180 seconds (`SILENT_AFTER`, the time a link
+may be silent) for each `fed`, the first from when it hands the link
+the run and each after from the piece it said; then it has the link
+let the run go, and the run's asker
+reads as its end that the machine's end of the link, which stood,
+said no word, for how long, and whether a piece went before, so
+whether the run may have acted on one. A run the link never
+answers doesn't wait so long: its asker is answered first that the
+machine didn't answer, and the run is let go at the link then.
+The run's end, its
+asker's hang-up or the connection's ends the wait sooner, and the
+node then lets go where the input came, whether or not its asker
+says a piece more. A node from before
 the word hands a link
 no fed run, so no link writes it a `fed`. A link says
 `takes` as it connects too, since one older can't read a `Take`,
@@ -1833,7 +1849,18 @@ is changed),
 out of what it reads), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `updated` is how its last
+can't be read is `null`, never a guess. Its `booted` is when it booted
+and what its network has carried since, as its kernel says them: `at`,
+the second it booted, and `received` and `sent`, the bytes that came
+and went since over each interface a default route of its leaves by,
+summed, each interface once and the loopback never. The two counts
+are absent together where it has no default route or its kernel
+counts none of those interfaces, and `booted` itself on macOS, from a
+node built before the word, and where a node hears a word in no shape
+it knows. The kernel counts `at` back from its clock, so a clock set
+moves it by as much and it is no name for a boot; a count is its
+interface's own, so one made again since the boot begins at nought.
+Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
 macOS), and absent where none is kept, as after a reboot. It carries `at`,
@@ -2481,7 +2508,35 @@ said on as it was said, so its network keeps its name and reads as the
 machine says it reached);
 `outlives`, what a session held there outlives (`window_close`,
 `node_restart`, `sleep`, `reboot`; a word a reader doesn't know is left
-out of what it reads); `costs_money`;
+out of what it reads); `costs_money`; and, where said, `costs`, what
+an hour of work there costs, in an offer's own words,
+`{"hourly": "0.47", "currency": "USD"}`, and `called`, a name a person
+can say for the machine, one line of at most 64 characters. Of a
+machine a node made, that node says both, the cost its offer said and
+the name its make gave, and that word stands over the machine's own;
+where its make gave no name the machine's own stands, and of a
+machine it didn't make, reached by a `--via` whose `--via-marks` say a
+cost, that cost stands the same way. Of any other machine its own
+configuration may say them, and a node that neither made a machine
+nor marks it so says of it only what the machine says itself. Of a
+machine whose make a node can't be sure of, one named by what is left
+of a line it couldn't read, or one it keeps a make of while its book
+can't be read, that node says neither; a machine it keeps no make of
+says its own while the whole book can't be read. A machine that
+declares nothing is given neither for its cost or its name alone: one
+whose marks, its make's or its `--via-marks`, say a reach or a taint
+is already said to declare those, and carries its maker's cost and
+name beside them. So does one that carried the world taint and keeps
+it once the doubt of its make has lifted: it is said to declare that
+taint. One whose make is still in doubt is said to declare the taint
+too, and neither its cost nor its name, as above.
+One nobody says is left out, and so is one said in a
+shape a reader doesn't read, a cost that is no decimal written out in
+a three-letter currency or a name that is empty, longer, of more than
+a line or of a character that isn't drawn, with all else the machine
+declares still read, and the reader's log says once, for each way one
+can be unread, which it left out and why: whoever shows a machine
+shows that none is said, never a guess;
 `taints`, what it refuses, each a `key` work tolerates it by, an
 `effect` (`never`, or `prefer_not` while anywhere else will do; a word
 a reader doesn't know reads as `never`, and is said on so) and
@@ -4567,7 +4622,13 @@ from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
 where it is, as `--via` names it, the name its node will say for
-itself, and when its provider ends it whatever else happens. The node
+itself, and when its provider ends it whatever else happens; and, where
+it has one, `"called"`, a name a person can say for the machine, which
+its `declared` then says as its maker's word. A node from before that
+key refuses a line that holds it, the machine already made, so a
+program says it only to a node that reads it. A name in a shape that
+isn't read leaves the machine made and kept with none, said in the
+node's log by machine. The node
 dials it as it would `--via PROGRAM:PLACE`, waits up to five minutes
 for it to link, places the work again by the machine's own facts, and
 starts it there. It lets the machine go, with `PROGRAM release PLACE`,
@@ -4587,7 +4648,8 @@ out of reach is no work. A start
 whose needs a shared machine with room meets goes to it before any make.
 Each make and release is kept as a JSON line in `made.jsonl` in
 mycelium's folder, `{"at", "made", "realm"}` with the machine, its
-place, shape, provider, `until`, hourly cost, the `sessions_at_most` its
+place, shape, provider, `until`, hourly cost, what it is `called` where
+its make said, the `sessions_at_most` its
 offer's `declared` promised, where it promised any, and its `marks`, the
 `reach` and `taints` that `declared` named, and
 `{"at", "released", "realm"}` with why, so what was made and for how
@@ -6531,6 +6593,12 @@ and a node from before then refuses it so still; `mycelium sprout`
 says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
 no place from where it stands. A
+zone's path that no manifest lists begins as a zone does where zones
+lie under it, as `//areas/kit` holds `//areas/kit/wren`, or where a
+folder stands at it in a checkout that names zones, and exactly one
+checkout has it: in that folder where one stands, and else at its
+checkout's top, as a zone not checked out begins. A path in a checkout
+that names no zone is no place, nor is one two checkouts have. Else a
 zone's path that names no place begins in the one place that ends in
 the most of its last steps, two at least, as `//system/tools/reef`
 begins in `//areas/tools/reef` where no other place ends in
@@ -6539,8 +6607,28 @@ node for that place by its own name. Where one place ends as it does in
 its last step alone, or several end so, it is refused as
 `no_such_place` naming the first eight: in `why`, and as a list
 `nearest` beside `code` and `why`, each place by its whole name, for a
-program to offer without reading words. The list is left out where no
-place ends as the path does, and from every other refusal. A launcher
+program to offer without reading words. Where no place ends as it
+does, and of one plain name that names none, the list holds the places
+whose last step is the fewest edits from its own, each a letter
+added, dropped or changed, whatever the case of their letters: two
+edits at most, one where either has fewer than five letters, and any
+number where one holds the other and both have four letters at least;
+and of those only the ones under the steps it says before its last,
+where any is. None so listed is taken for it. `why` names no
+command: it is `no checkout
+or zone here is named NAME: the nearest is PLACE` of one; of several
+that end as it does `no checkout or zone here is named NAME, and
+several end as it does, so say which: A, B`; of several near by their
+last step `no checkout or zone here is named NAME; the nearest are A,
+B, so say which`; and `no checkout or zone here is named NAME, and
+none here is named near it` where the list is left out. One plain name
+that several places share is refused as `several_places` with the list
+too, of the places it names. The list is left out of every other
+refusal. Until 14 December 2026 a path that holds zones was refused as
+no place, the list held only places ending as a zone's path does,
+`several_places` carried none, and `why` ended on `mycelium places`,
+the call that lists every place, where no place was near and after the
+one nearest. A launcher
 that offered the places on `needs_folder` is answered it only for a
 folder named home. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it
@@ -6764,19 +6852,20 @@ machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
 of the person's lasting machines; what a worker's end tells a
-held machine of its own sessions, unless that machine made the
-worker: no more of them than it tells a worker, each as a worker
-beside it reads one, until an answer judges the machine, which is
-then told the rest, a session it was told before the hold ending
-there for no hold, and which saves what is said and guards
-nothing, a machine that says no reach being told whole; and in
-placement its refusal of work that names no worker and the pin of
-work asked on it. Not held by
-it is what a worker's end sends a held machine of its sessions'
-lines: each goes to it as it went before a reach held any
-machine, since a line kept from it would have to outlast its
-hour, its link and that end to cost it nothing once the hold
-lifts. Nor is what an end keeps of a machine that is itself held: each
+held machine of its own sessions and sends it of their lines,
+unless that machine made the worker: no more of them than it tells
+a worker, each as a worker beside it reads one, and no line a
+worker can't use or whose sayer it is left untold of, until an
+answer judges the machine or it declares what no reach holds,
+which is then told and sent the rest
+where it is judged one of the person's own and no more where it is
+judged a worker, a session it was told before the hold ending
+there for no hold and a line kept from it held by no hour within
+the count the link's page gives, and which saves what is said and
+guards nothing, a machine that says no reach being told whole; and
+in placement its refusal of work that names no worker and the pin
+of work asked on it. Not held by it is what an end keeps of a
+machine that is itself held: each
 session that machine says is kept as told until an answer judges
 it, since nothing asks it again for one left out. Nor is what an
 end whose own machine is held tells and keeps: it tells every

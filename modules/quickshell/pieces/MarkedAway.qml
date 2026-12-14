@@ -170,14 +170,14 @@ Piece {
     // him all day, with only the journal to say why (a council,
     // 2026-12-13). Each coming back is one a shell sees: a shell started
     // again has asked for none. How long it is left to grows with each
-    // ask in a row that ended so (`keysTries`, and when the last was
-    // asked, `keysAskedAt`; AwayKeys.js's leftTo), and another coming back
-    // starts the count anew: an answer of the door's own ends the asking
-    // for its coming back, so nothing is counted after one.
+    // ask in a row that ended so (`keysTries`), in whole minutes from
+    // the one it ended in (AwayKeys.js's leftTo), and another coming
+    // back starts the count anew (its tried): an answer of the door's
+    // own ends the asking for its coming back, a press's answer too, so
+    // nothing is counted after one.
     property bool byKeys: false
     property real keysAsked: 0
     property real keysAgain: 0
-    property real keysAskedAt: 0
     property int keysTries: 0
     // The coming back whose keys were last held back while the node was
     // unheard, which the journal is told of once (`keyed`).
@@ -198,8 +198,19 @@ Piece {
     property var keysTally: null
     // The time `keyed` last read the clock at, which a clock since set
     // back reads behind: the tally is dropped then (AwayKeys.js's
-    // clocked).
+    // clocked), and the coming back whose drop the journal was last
+    // told of, which is told once (`dropTold`).
     property real keysSeen: 0
+    property real keysDropped: 0
+    // Whether his keys may ask the door at all: a mark stands, the door
+    // is there, the machine keeps a mark and nothing has said him back.
+    // An ask of theirs sits behind it, and so does the journal's line
+    // for minutes dropped, which says they are asked for anew and names
+    // the press: read by the ask alone, the line was written on a
+    // machine with no door found, where the row offers no press, and
+    // after the door had said him back (a council, 2026-12-14).
+    readonly property bool keysMay: active && there && !never && press?.kind !== "back"
+        && (door.says ?? []).length > 0
     // Whether the row offers the press: while the mark stands, the door
     // is there, none is being asked and none has said him back, the mark
     // then only waiting for the node's word; and where the vocabulary
@@ -283,11 +294,14 @@ Piece {
     // use from before the lid closed were counted with nobody there.
     // The clock is read at every call, a tick with no key in use among
     // them, so one set back is seen within the minute and the minutes
-    // kept under its old reading are dropped (AwayKeys.js's clocked).
+    // kept under its old reading are dropped (AwayKeys.js's clocked),
+    // which the journal is told where his keys still waited on them
+    // (`dropTold`).
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
         const now = keyedAt();
+        dropTold(now);
         keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
         keysSeen = now;
         if (Still.inUse !== true || Still.locked === true)
@@ -295,10 +309,9 @@ Piece {
         const counted = AwayKeys.counts(ticked, keysFrom, now);
         if (counted > 0)
             keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);
-        const words = door.says ?? [];
-        if (!active || !there || never || asking || press?.kind === "back"
-            || words.length === 0)
+        if (!keysMay || asking)
             return;
+        const words = door.says ?? [];
         const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
         if (!AwayKeys.asks(since, keysAsked, keysAgain, now))
             return;
@@ -308,12 +321,27 @@ Piece {
             keysHeld = since;
             return;
         }
-        if (since !== keysAsked)
-            keysTries = 0;
+        keysTries = AwayKeys.tried(keysTries, since, keysAsked);
         keysAsked = since;
         keysAgain = 0;
-        keysAskedAt = now;
         ask(AwayKeys.over(words, Sessions.markedSince), true);
+    }
+    // Tells the journal that the minutes his keys were heard in are
+    // dropped for a clock read behind at `now` (AwayKeys.js's behind),
+    // where they still waited on them: the tally is of the coming back
+    // that stands, after the mark (its counting), his keys may ask the
+    // door (`keysMay`) and may yet ask it for that coming back (its
+    // yet). Once for a coming back: with keys in use, each further
+    // read behind found the minute the last one left and wrote the
+    // line again (a council, 2026-12-14).
+    function dropTold(now) {
+        const dropped = AwayKeys.behind(keysTally, keysSeen, now);
+        const since = AwayKeys.counting(keysTally, Still.all?.state, Sessions.markedSince);
+        if (dropped === "" || !keysMay || since === keysDropped
+            || !AwayKeys.yet(since, keysAsked, keysAgain))
+            return;
+        keysDropped = since;
+        console.warn(dropped);
     }
     // Asks the door, for a press or for his keys (`keys`).
     function ask(words, keys) {
@@ -365,16 +393,24 @@ Piece {
     // as it was, and the journal alone says why. A door that was gone
     // or a program that failed is no answer of the door's, so his
     // keys may ask again, a minute on and then later each time
-    // (AwayKeys.js's retries and leftTo).
+    // (AwayKeys.js's retries and leftTo), timed from when this one
+    // ended. A press the door answered is its word for that coming
+    // back, so a time his keys were left to ends with it: left
+    // standing, they asked the door again with no press, after its
+    // own answer to one (a council, 2026-12-14). An ask of theirs that
+    // say-back made bare, the door taking no mark's time, is written
+    // as that (AwayKeys.js's bare).
     function concluded(code, out, err, signalled) {
         const became = AwayMark.pressed(code, out, err, signalled);
         if (became.doorless === true)
             there = false;
         if (byKeys && AwayKeys.retries(became)) {
             keysTries += 1;
-            keysAgain = AwayKeys.leftTo(keysAskedAt, keysTries);
+            keysAgain = AwayKeys.leftTo(keyedAt(), keysTries);
         }
-        const says = AwayMark.written(code, became, byKeys);
+        if (!byKeys && !AwayKeys.retries(became))
+            keysAgain = 0;
+        const says = AwayMark.written(code, became, byKeys, AwayKeys.bare(err));
         if (says.warns)
             console.warn(says.text);
         else

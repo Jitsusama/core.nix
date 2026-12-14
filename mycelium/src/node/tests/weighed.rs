@@ -12,7 +12,8 @@
 use super::carried::{carried, heard};
 use super::carried_beside::{as_its_links_end, tells_its_session};
 use super::carries_itself::{
-    Seated, asks as session_asks, carry_to, listed, skiff_given_a_session_alone, told_its_session,
+    PlayedSession, asks as session_asks, carry_to, listed, skiff_given_a_session_alone,
+    told_its_session,
 };
 use super::room_eases::{its_session_to_tern, shares_its_quest};
 use super::seated::QUEST;
@@ -98,7 +99,7 @@ pub(super) fn heron_given(dir: &Path) {
 /// heron each answer an arrival skiff weighs that they would let
 /// it ([`weighs_beside`]): the room every test of a carry between
 /// rooms stands in, but those of the ask itself.
-pub(super) async fn skiff_given_a_session(dir: &Path, store: &Memory) -> Seated {
+pub(super) async fn skiff_given_a_session(dir: &Path, store: &Memory) -> PlayedSession {
     let machine = skiff_given_a_session_alone(dir, store).await;
     for beside in ["tern", "heron"] {
         drop(weighs_beside(&machine, beside, Some(WEIGHED)).await);
@@ -645,7 +646,7 @@ const FAULTS: [(&str, &str); 3] = [
 /// Skiff with its seat and tern's end answering yes, where a
 /// record skiff tells its rooms beside by reads with `fault`, one
 /// of [`FAULTS`] by its name.
-async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> Seated {
+async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> PlayedSession {
     let machine = skiff_given_a_session_alone(dir, store).await;
     drop(weighs_beside(&machine, "tern", Some(WEIGHED)).await);
     let state = dir.join("places").join("state");
@@ -771,7 +772,7 @@ async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_besid
 // room two reads ahead of this one keep the seat for these faults;
 // a node that is held to no such read comes to it first, as here.
 #[tokio::test]
-async fn a_look_keeps_a_seat_from_a_machine_it_cant_tell_is_a_room_beside() {
+async fn a_look_keeps_a_session_from_a_machine_it_cant_tell_is_a_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_unread(dir.path(), &store, "unkept").await;

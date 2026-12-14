@@ -53,7 +53,7 @@ fn said(output: &[u8]) -> String {
 // and nothing printed; `holds ID` rc 1, "nothing is held as ID"),
 // since the folder of holds there is the node's alone.
 #[test]
-fn a_rooms_seat_lists_the_hold_it_runs_in() {
+fn a_worker_machines_session_lists_the_hold_it_runs_in() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
 

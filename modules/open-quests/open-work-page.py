@@ -32,7 +32,14 @@ pass ran, how many items the record's first line counts as open with no live own
 whether the record has stopped coming. It gives a count only of the record the page shows
 with no word against it: none of one that stopped coming, none where a record sent since
 was turned away, and none of a first line that doesn't read as that count, so the row says
-a figure only where the page would say the same and no more.
+a figure only where the page would say the same and no more. Beside it, as `active`, goes how
+many of those items the record's second line counts as of quests marked driving or active,
+both marks together, for what judges the work that should go on apart from what is benched:
+none where the first line gave no count, none of a record that writes no such line, and none
+of a part that can't be one of that whole. A second line that is there and gives no part is
+said on the pass's own line of output, since the file says the same of it as of a record that
+never wrote one. A reader holds the key unread where it is absent too, as a file an older
+pass wrote has none, and by the file's time and `stopped` as it holds `items`.
 """
 
 import argparse
@@ -65,7 +72,11 @@ EARLIEST = 1_577_836_800
 # A record's first line, as the machine that keeps it writes one: what it counts, and how
 # many. The launcher's row says the figure as open with no owner, so a line headed otherwise,
 # or one that counts in another shape, gives it none.
-COUNTS = re.compile(rb"OPEN WORK WITH NO LIVE OWNER: ([0-9]{1,9}) items? in [0-9]{1,9} quests?")
+COUNTS = re.compile(rb"OPEN WORK WITH NO LIVE OWNER: ([0-9]{1,9}) items? in ([0-9]{1,9}) quests?")
+# A record's second line, where the machine that keeps it writes one: how many of the first
+# line's items are of quests marked driving or active. A line in any other shape gives none,
+# so an older record, which goes straight to a blank line, is counted as it was.
+AMONG = re.compile(rb"DRIVING OR ACTIVE AMONG THEM: ([0-9]{1,9}) items? in ([0-9]{1,9}) quests?")
 # Whitespace a page shows as written; every other control and format character is left out.
 SHOWN = {"\n", "\t"}
 HIDDEN = {"Cc", "Cf", "Zl", "Zp"}
@@ -258,15 +269,49 @@ def keep(path: pathlib.Path, holds: bytes, came: float) -> None:
         raise UnkeptError(why.strerror) from why
 
 
-def counted(holds: bytes) -> int | None:
-    """Give how many items a record's first line counts, where it reads as that count."""
-    found = COUNTS.fullmatch(holds.split(b"\n", maxsplit=1)[0])
-    return int(found[1]) if found else None
+def part(second: bytes, items: int, quests: int) -> int | None:
+    """Give how many of a record's items its second line counts as driving or active.
+
+    None where the line reads as no such count, or as one that can't be a part of that whole:
+    more items or more quests than the whole has, more quests than items, since each quest
+    counted holds an item, or items in no quest.
+    """
+    among = AMONG.fullmatch(second)
+    if not among:
+        return None
+    of_items, of_quests = int(among[1]), int(among[2])
+    within = of_items <= items and of_quests <= quests
+    true = of_quests <= of_items and bool(of_items) == bool(of_quests)
+    return of_items if within and true else None
 
 
-def tell(path: pathlib.Path, now: float, items: int | None, *, stopped: bool) -> None:
-    """Write when this pass ran, the record's count where it has one, and whether it stopped."""
-    said_now = {"heartbeat": int(now), "items": items, "stopped": stopped}
+def counted(holds: bytes) -> tuple[int | None, int | None, bool]:
+    """Give a record's count, how many of it are driving or active, and whether that was refused.
+
+    The first is what the record's first line counts, where it reads as that count. The second
+    is what its second line counts among them, where the first gave a count. The third is
+    whether a second line is there, other than the blank an older record goes straight to or
+    the record's end, and gave no part: a line meant as one and not read as one.
+    """
+    first, second, *_ = [*holds.split(b"\n", maxsplit=2), b"", b""]
+    found = COUNTS.fullmatch(first)
+    if not found:
+        return None, None, False
+    items = int(found[1])
+    active = part(second, items, int(found[2]))
+    return items, active, active is None and second not in (b"", ENDS.rstrip(b"\n"))
+
+
+def tell(
+    path: pathlib.Path,
+    now: float,
+    counts: tuple[int | None, int | None],
+    *,
+    stopped: bool,
+) -> None:
+    """Write when this pass ran, the record's counts where it has them, and whether it stopped."""
+    items, active = counts
+    said_now = {"heartbeat": int(now), "items": items, "active": active, "stopped": stopped}
     try:
         lay(path, f"{json.dumps(said_now)}\n".encode())
     except OSError as why:
@@ -291,7 +336,7 @@ def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
                 "a page that shows no record is laid" if changed else "the page stands: no record"
             )
             try:
-                tell(told.count, now, None, stopped=False)
+                tell(told.count, now, (None, None), stopped=False)
             except UntoldError as failed:
                 failed.turned = none
                 raise
@@ -308,8 +353,11 @@ def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
     # Neither waits on the other: a count that can't be written loses no record, and a record
     # that can't be kept is still counted as the page shows it. Where both fail, both are said.
     untold: UntoldError | None = None
+    items, active, refused = (None, None, False) if unsaid else counted(holds)
+    if refused:
+        print("the record's second line counts no part of its first, so none is said")
     try:
-        tell(told.count, now, None if unsaid else counted(holds), stopped=stopped)
+        tell(told.count, now, (items, active), stopped=stopped)
     except UntoldError as why:
         untold = why
     if turned is None:

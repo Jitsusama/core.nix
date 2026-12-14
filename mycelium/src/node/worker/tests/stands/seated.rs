@@ -122,7 +122,7 @@ fn carried(machine: &Shared<Memory>, session: &str) {
 // any session's seat to its own hold for two asks and a presence: a
 // line that it left was forgotten, and that hold's end was its end.
 #[tokio::test]
-async fn a_command_a_held_program_named_for_its_hold_seats_no_session() {
+async fn a_command_a_held_program_named_for_its_hold_gives_it_no_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(1);
     let lines = [left_for_kestrel(&victim)];
@@ -201,7 +201,7 @@ async fn a_session_that_left_is_kept_as_left_though_said_here_before_the_node_lo
 // running, made its session stand: a line that it left was
 // forgotten with no presence in its seat at all.
 #[tokio::test]
-async fn a_turn_for_a_session_whose_seat_is_over_forgets_no_line_that_it_left() {
+async fn a_turn_for_a_session_whose_hold_is_over_forgets_no_line_that_it_left() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(3);
     let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
@@ -275,7 +275,7 @@ async fn an_old_holds_end_ends_no_session_running_in_a_hold_the_list_leaves_out(
 // session kept as having left, at that look, had it seated in its
 // own hold, and the line forgotten.
 #[tokio::test]
-async fn the_first_look_of_all_seats_no_session_kept_as_having_left() {
+async fn the_first_look_of_all_gives_a_hold_no_session_kept_as_having_left() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(5);
     let lines = [left_for_kestrel(&victim)];
@@ -336,32 +336,34 @@ async fn a_hold_its_program_named_is_so_still_past_a_gap_in_the_list_and_a_node_
 // lives on a while, as a seat whose program went and whose holder
 // waits, had that line forgotten by a turn another hold asked.
 #[tokio::test]
-async fn a_turn_forgets_no_line_that_its_session_left_while_its_seat_lives() {
+async fn a_turn_forgets_no_line_that_its_session_left_while_its_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = fresh(7);
+    let session = fresh(7);
     let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
-        let _present = says(&machine, &seat);
+        let _present = says(&machine, &session);
         looks(&machine);
         // Its program ends in its seat, carried on, and the hold lives.
         let said = (machine.store.presences().into_iter())
-            .find(|kept| kept.session == seat)
+            .find(|kept| kept.session == session)
             .expect("its presence");
-        machine.store.start_here(&seat, (*said.body).clone(), false);
-        carried(&machine, &seat);
+        machine
+            .store
+            .start_here(&session, (*said.body).clone(), false);
+        carried(&machine, &session);
         looks(&machine);
-        let kept = line_of(&file, &seat).expect("it is kept");
+        let kept = line_of(&file, &session).expect("it is kept");
         assert!(kept["until"].is_string(), "as having left: {kept}");
         machine.read_sessions();
         let sessions = machine.lock().state.sessions();
         let _asked = {
             let mut inner = machine.lock();
-            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+            (inner.turns).ask(&session, &sessions, tokio::time::Instant::now())
         };
-        assert!(machine.lock().turns.holds(&seat), "it has a turn");
+        assert!(machine.lock().turns.holds(&session), "it has a turn");
         looks(&machine);
-        let kept = line_of(&file, &seat);
+        let kept = line_of(&file, &session);
         assert!(
             kept.as_ref().is_some_and(|kept| kept["until"].is_string()),
             "it is kept as having left still: {kept:?}"
@@ -440,7 +442,7 @@ async fn a_hold_is_marked_as_it_is_found_whatever_becomes_of_the_naming() {
 // hold whose program named its command, so it took every command as
 // its starter's word.
 #[tokio::test]
-async fn seats_that_cant_be_read_have_no_holds_command_seat_a_session() {
+async fn sessions_held_that_cant_be_read_have_no_holds_command_give_it_a_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(13);
     let lines = [left_for_kestrel(&victim)];
@@ -472,7 +474,7 @@ async fn seats_that_cant_be_read_have_no_holds_command_seat_a_session() {
 // while the hold that is to start it lives, whatever becomes of its
 // presence there.
 #[tokio::test]
-async fn an_old_seats_end_ends_no_session_a_living_holds_command_names() {
+async fn an_old_holds_end_ends_no_session_a_living_holds_command_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(9);
     let (machine, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
@@ -517,7 +519,7 @@ async fn an_old_seats_end_ends_no_session_a_living_holds_command_names() {
 #[tokio::test]
 async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = fresh(10);
+    let session = fresh(10);
     let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let scratch = dir.path().join("scratch");
     machine.scratch = Some(scratch.clone());
@@ -526,25 +528,25 @@ async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_en
     looks(&machine);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
-        let present = says(&machine, &seat);
+        let present = says(&machine, &session);
         looks(&machine);
-        carried(&machine, &seat);
-        let refusal = json!({"session": seat, "why": "it holds a lease",
+        carried(&machine, &session);
+        let refusal = json!({"session": session, "why": "it holds a lease",
                              "at": jiff::Timestamp::now().to_string()});
-        let refused = handover.join(format!("{seat}.refused.json"));
+        let refused = handover.join(format!("{session}.refused.json"));
         fs::write(&refused, refusal.to_string()).expect("a refusal");
         over(&machine, "5e551011");
         drop(present);
-        gone(&machine.store, &seat);
+        gone(&machine.store, &session);
         looks(&machine);
-        let kept = line_of(&file, &seat).expect("it is kept");
+        let kept = line_of(&file, &session).expect("it is kept");
         assert_eq!(kept["why"], "ended", "as ended, having refused: {kept}");
         fs::remove_file(&refused).expect("its refusal is cleared away");
         runs_below(&folder, P4343);
-        let _present = says(&machine, &seat);
+        let _present = says(&machine, &session);
         looks(&machine);
         assert_eq!(
-            line_of(&file, &seat),
+            line_of(&file, &session),
             None,
             "it runs here, so it is forgotten"
         );
@@ -558,26 +560,28 @@ async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_en
 #[tokio::test]
 async fn a_turn_lets_a_session_stand_whose_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = fresh(11);
+    let session = fresh(11);
     let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
-        let _present = says(&machine, &seat);
+        let _present = says(&machine, &session);
         looks(&machine);
         let said = (machine.store.presences().into_iter())
-            .find(|kept| kept.session == seat)
+            .find(|kept| kept.session == session)
             .expect("its presence");
-        machine.store.start_here(&seat, (*said.body).clone(), false);
+        machine
+            .store
+            .start_here(&session, (*said.body).clone(), false);
         machine.read_sessions();
         let sessions = machine.lock().state.sessions();
         let _asked = {
             let mut inner = machine.lock();
-            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+            (inner.turns).ask(&session, &sessions, tokio::time::Instant::now())
         };
-        assert!(machine.lock().turns.holds(&seat), "it has a turn");
+        assert!(machine.lock().turns.holds(&session), "it has a turn");
         looks(&machine);
         assert_eq!(
-            line_of(&file, &seat),
+            line_of(&file, &session),
             None,
             "it comes back through its turn"
         );
@@ -594,33 +598,35 @@ async fn a_turn_lets_a_session_stand_whose_hold_lives() {
 #[tokio::test]
 async fn a_turn_forgets_the_end_of_a_session_whose_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = fresh(14);
+    let session = fresh(14);
     let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
-        let mut said = presence(&seat, "7WRKR1");
+        let mut said = presence(&session, "7WRKR1");
         said["at"] = json!(jiff::Timestamp::now().to_string());
         let mut present = client_of(&machine);
         let answered = present.ask(&json!({"Presence": {"presence": said}}));
-        assert_eq!(answered, json!({"Ok": "Present"}), "{seat} is present");
+        assert_eq!(answered, json!({"Ok": "Present"}), "{session} is present");
         looks(&machine);
         let said = (machine.store.presences().into_iter())
-            .find(|kept| kept.session == seat)
+            .find(|kept| kept.session == session)
             .expect("its presence");
-        machine.store.start_here(&seat, (*said.body).clone(), false);
+        machine
+            .store
+            .start_here(&session, (*said.body).clone(), false);
         looks(&machine);
-        let noted = line_of(&file, &seat).expect("with no turn its end is noted");
+        let noted = line_of(&file, &session).expect("with no turn its end is noted");
         assert_eq!(noted["why"], "ended", "as ended: {noted}");
         machine.read_sessions();
         let sessions = machine.lock().state.sessions();
         let _asked = {
             let mut inner = machine.lock();
-            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+            (inner.turns).ask(&session, &sessions, tokio::time::Instant::now())
         };
-        assert!(machine.lock().turns.holds(&seat), "it has a turn");
+        assert!(machine.lock().turns.holds(&session), "it has a turn");
         looks(&machine);
         assert_eq!(
-            line_of(&file, &seat),
+            line_of(&file, &session),
             None,
             "it comes back through its turn"
         );

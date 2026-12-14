@@ -36,6 +36,10 @@
   with no command read whatever the item says, a key the folder says left the folder's, what
   is found of one and Joel's word on one in no file, neither standing for the folder's to-do
   that takes its key nor the file's word for one, his word told only of the to-do of the
-  session it was given on and an act on one that changed hands refused, one said twice
-  heard from the session that still runs, and gone once unsaid
+  session it was given on and of that saying of it, an act on one that changed hands or says
+  something else by now refused, one whose session goes by no address offered its put-off
+  alone, each marked as said elsewhere, his done on one handed to its session through the
+  node by its address and sent again by itself once refused, told no longer once a minute
+  unsent with its record saying it is owed, one said twice heard from the session that still
+  runs, and gone once unsaid
 ''

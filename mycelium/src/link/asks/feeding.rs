@@ -2,11 +2,16 @@
 //! end that runs it says when it takes a piece ([`Frame::FeedTaken`]),
 //! first once its node has answered the run as running and again as
 //! each piece is written to that node; the asking end says a piece
-//! ([`Frame::Feed`]) only against that word, so one piece at most is
-//! on its way, a keep or a steer crosses between any two, and a run
-//! the far node refused was sent none of its input. A piece that
-//! comes out of turn stops its run.
+//! ([`Frame::Feed`]) only against that word. So of an end that says
+//! it only as its node takes a piece, one piece at most is on its
+//! way, a keep or a steer crosses between any two, and a run the far
+//! node refused was sent none of its input; a word said sooner is
+//! paid as any other, since nothing here tells which it is. A piece that
+//! comes out of turn stops its run, and so does a word that doesn't
+//! come: the asking end waits [`SILENT_AFTER`] for each, on a link
+//! that stands, and then stops the run and says why as its end.
 //!
+//! [`SILENT_AFTER`]: crate::link::SILENT_AFTER
 //! [`Frame::Feed`]: crate::link::Frame::Feed
 //! [`Frame::FeedTaken`]: crate::link::Frame::FeedTaken
 
@@ -14,9 +19,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tokio::sync::mpsc;
 
-use crate::link::End;
 use crate::link::asks::running::Runs;
 use crate::link::runs::RunSaid;
+use crate::link::{End, SILENT_AFTER};
 use crate::run::fed::{Feed, Pieces};
 use crate::store::Store;
 use crate::wire::Ran;
@@ -46,14 +51,35 @@ impl Runs {
 impl<S: Store> End<S> {
     /// Feeds the run asked of the other machine as `ask` its
     /// `pieces` as that end takes them ([`feeding`]), until they
-    /// end, the run does or it is let go.
+    /// end, the run does or it is let go. Where that end's word
+    /// doesn't come in time the link's loop is told, and stops the
+    /// run ([`Self::unfed`]).
     pub(in crate::link) fn feeds(&mut self, ask: u64, pieces: Pieces) {
         let (turn, turns) = mpsc::channel(1);
         self.runs.feeding.insert(ask, turn);
-        let saying = self.runs.saying.clone();
+        let (saying, waited) = (self.runs.saying.clone(), self.runs.saying.clone());
         // The link outlives what it carries, or nobody needs this.
         let says = move |feed| saying.send(RunSaid::Feed(ask, feed)).is_ok();
-        tokio::spawn(feeding(pieces, turns, says));
+        tokio::spawn(async move {
+            if let Ended::Unasked { sent } = feeding(pieces, turns, says).await {
+                let _ = waited.send(RunSaid::Unfed(ask, sent));
+            }
+        });
+    }
+
+    /// Stops the run asked of the other machine as `ask`, whose
+    /// input that end said no word that it takes for
+    /// [`SILENT_AFTER`], `sent` saying whether a piece of it went:
+    /// its asker hears why as the run's end. Answers whether the
+    /// run still stood, so the other end is told to let it go; one
+    /// that ended or was let go meanwhile has nothing to stop.
+    pub(in crate::link) fn unfed(&mut self, ask: u64, sent: bool) -> bool {
+        let stood = self.runs.asked.contains_key(&ask);
+        if stood {
+            let why = crate::run::fed::untaken(&self.other, sent);
+            self.runs.ran(ask, Ran::Failed(why));
+        }
+        stood
     }
 
     /// Takes `piece`, a piece of the input of the run the other end
@@ -73,6 +99,20 @@ impl<S: Store> End<S> {
     }
 }
 
+/// How the feeding of a run's input ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::link) enum Ended {
+    /// Its input ended, its run ended or was let go, or nobody hears
+    /// what it says.
+    Out,
+    /// The end that takes it said no word that it takes a piece for
+    /// [`SILENT_AFTER`]; `sent` says whether a piece went before.
+    Unasked {
+        /// Whether a piece of the input was said before the wait.
+        sent: bool,
+    },
+}
+
 /// Says each of `pieces`, and then their end, through `says` as the
 /// input of a run asked of another machine, one each time `turns`
 /// says the end that takes it takes one, the first too, until
@@ -87,29 +127,43 @@ impl<S: Store> End<S> {
 /// nothing more: its asker has let the run go, which stops it there
 /// unfed an end. A link this machine dialled and the node's end of
 /// one the other machine dialled feed a run alike by it.
+///
+/// Each wait for a word of `turns`, the first from when this begins
+/// and each after from when a piece was said, ends in
+/// [`SILENT_AFTER`]: a link whose end is gone says so itself within
+/// that time, so one that stands and says no word for as long holds
+/// a run that nothing else would end. The wait for its asker's
+/// piece has no clock, since input comes as its asker has it.
 pub(in crate::link) async fn feeding(
     mut pieces: Pieces,
     mut turns: mpsc::Receiver<()>,
     says: impl Fn(Feed) -> bool + Send,
-) {
-    while turns.recv().await.is_some() {
+) -> Ended {
+    let mut sent = false;
+    loop {
+        match tokio::time::timeout(SILENT_AFTER, turns.recv()).await {
+            Ok(Some(())) => {}
+            Ok(None) => return Ended::Out,
+            Err(_) => return Ended::Unasked { sent },
+        }
         let piece = loop {
             tokio::select! {
                 biased;
                 // A word said again buys nothing; none left ends it.
                 turn = turns.recv() => if turn.is_none() {
-                    return;
+                    return Ended::Out;
                 },
                 piece = pieces.recv() => break piece,
             }
         };
         let Some(piece) = piece else {
-            return;
+            return Ended::Out;
         };
         let feed = piece.map_or(Feed::End, |bytes| Feed::Piece(STANDARD.encode(bytes)));
         let ends = feed == Feed::End;
         if !says(feed) || ends {
-            return;
+            return Ended::Out;
         }
+        sent = true;
     }
 }

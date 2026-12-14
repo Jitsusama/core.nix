@@ -26,6 +26,8 @@ use crate::share::exchange::Places;
 use crate::share::tree::content;
 use crate::wire::{Reply, Request, Response, Start, Started, Taking};
 
+mod may_be_given;
+
 /// How long between looks at what a carry waits for.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 
@@ -423,7 +425,7 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// machine's gifts, as a person's word that gives the quest holds
 /// them.
 /// No seat is given on a quest no worker's link is served, or one
-/// whose handover here can't be told free of secrets ([`seatable`]):
+/// whose handover here can't be told free of secrets ([`may_be_given::a_session`]):
 /// the carry is asked all the same, and the log says why and that
 /// what is written where it lands stays there. The quest's ledger is
 /// held from that judging until the seat is marked, so no end or
@@ -462,7 +464,7 @@ pub fn session_for_asked(
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    let held = match seatable(shares, quest) {
+    let held = match may_be_given::a_session(shares, quest) {
         Ok(held) => held,
         Err(why) => {
             said!(
@@ -960,59 +962,6 @@ pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owe
         crate::declared::controls_escaped(from)
     );
     said
-}
-
-/// `quest`'s ledger, held, where a worker may be given a seat on it
-/// for a carry this node asks, or why none is. A quest this machine
-/// doesn't share, one that ended and stopped among them, is served
-/// to no link, so a seat on it would bring nothing home, and no end
-/// of it would take the seat back ([`Places::take_back_from_all`]
-/// runs as a shared quest's end stops it). A ledger's file alone
-/// doesn't say a worker's link is served the quest: one a person
-/// stopped sharing here is served to none, whatever ledger of it is
-/// left, and one shared only for the quests under it is withheld
-/// from every worker. A machine seated on the quest may ask by name
-/// any file of a scratch folder the quest's ledger shares, this
-/// machine's handover of it among them. Only that handover is looked
-/// through for a file that names a secret ([`secrets::first_in`]),
-/// once, as the seat is given, as a carry made from here looks
-/// through it and gives no worker such a handover: none is seated
-/// while one is found, nor while that can't be told. That look is
-/// made once, of the handover alone; what is written there after,
-/// and each other folder it may ask, is judged by name as it is
-/// asked and as it is sent
-/// ([`crate::share::exchange::Exchange::stays_home`]). The ledger is held while all that is read, and handed
-/// back held, so it stands until the seat is marked; no lock is
-/// made for a quest that has no ledger.
-fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, String> {
-    let unshared = || "this machine doesn't share it".to_owned();
-    let ledgers = shares.ledgers();
-    if !crate::share::ledger::is_quest(quest) || !ledgers.shares(quest) {
-        return Err(unshared());
-    }
-    let held = match ledgers.hold_shared(quest) {
-        Ok(Some(held)) => held,
-        Ok(None) => return Err(unshared()),
-        Err(error) => return Err(format!("its ledger can't be held: {error}")),
-    };
-    if ledgers.unshared(quest) {
-        return Err("a person stopped sharing it here".to_owned());
-    }
-    if held.ledger.above {
-        return Err("it is shared here only for the quests under it".to_owned());
-    }
-    let handover = shares.scratch.join(quest).join("handover");
-    match secrets::first_in(&handover) {
-        Ok(None) => Ok(held),
-        Ok(Some(secret)) => Err(format!(
-            "{} in its handover here names a secret, which a machine seated on it \
-             could ask for by name",
-            secret.display()
-        )),
-        Err(error) => Err(format!(
-            "its handover here can't be told free of secrets: {error}"
-        )),
-    }
 }
 
 impl Through {
@@ -5367,7 +5316,7 @@ mod tests {
     // record where it lands, and the node that asked the carry takes
     // nothing a worker says of a quest it wasn't given.
     #[test]
-    fn a_carry_asked_of_another_node_seats_the_worker_it_goes_to() {
+    fn a_carry_asked_of_another_node_gives_the_worker_it_goes_to_a_session() {
         use super::{Places, session_for_asked};
         use crate::declared::Declared;
         use crate::facts;
@@ -5461,7 +5410,7 @@ mod tests {
     // was carried to kept what its session wrote of the record, so it
     // is seated as one that began the quest too.
     #[test]
-    fn a_carry_asked_seats_only_a_shared_quest_and_a_begun_one_as_begun_there() {
+    fn a_carry_asked_gives_a_session_on_only_a_shared_quest_and_a_begun_one_as_begun_there() {
         use super::{Places, session_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -5556,7 +5505,7 @@ mod tests {
     // began the quest, on a guess. Nothing then says by whose word the
     // quest is here, so no seat is given until that can be told.
     #[test]
-    fn a_carry_asked_seats_no_quest_whose_begun_marks_cant_be_looked_at() {
+    fn a_carry_asked_gives_a_session_on_no_quest_whose_begun_marks_cant_be_looked_at() {
         use super::{Places, session_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -6062,7 +6011,7 @@ mod tests {
     // quest by name, with none of the look for secrets a carry made
     // from here gives a worker.
     #[test]
-    fn a_carry_asked_seats_no_quest_stopped_kept_as_one_above_or_handing_over_a_secret() {
+    fn a_carry_asked_gives_a_session_on_none_stopped_kept_as_one_above_or_handing_over_a_secret() {
         use super::{Places, session_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -6154,7 +6103,11 @@ mod tests {
         assert!(
             says([anchor, "a person stopped sharing it here"])
                 && says([beacon, "only for the quests under it"])
-                && says([harbour, "id_ed25519 in its handover here names a secret"])
+                && says([
+                    harbour,
+                    "id_ed25519 in its handover here names a secret, which a machine given a \
+                     session on it could ask for by name",
+                ])
                 && says([lagoon, "can't be told free of secrets"]),
             "the log says why each seat is withheld: {said:?}"
         );

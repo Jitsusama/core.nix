@@ -10,6 +10,31 @@ use std::time::Duration;
 
 use super::*;
 
+/// How long a case that lays a pipe may run. It ends in well under a
+/// second where no read waits, and a read that waits on a pipe with
+/// no writer never ends, so a minute tells the two apart on a machine
+/// however busy.
+pub(super) const PIPE_WITHIN: Duration = Duration::from_secs(60);
+
+/// Runs `case` on a thread of its own and holds that it ends within
+/// `bound`: what it asserts fails as it would here, and one that
+/// still runs fails by these words where it would hang the run.
+pub(super) fn ended_within(bound: Duration, case: fn()) {
+    let (ended, waits) = mpsc::channel();
+    let ran = std::thread::spawn(move || {
+        case();
+        _ = ended.send(());
+    });
+    let waited = waits.recv_timeout(bound) == Err(mpsc::RecvTimeoutError::Timeout);
+    assert!(
+        !waited,
+        "wanted the case ended within {bound:?}: a read in it waits"
+    );
+    if let Err(failed) = ran.join() {
+        std::panic::resume_unwind(failed);
+    }
+}
+
 /// Where skiff's node, told that its sessions' harness keeps its
 /// state in `harness`, finds the work trees.
 pub(super) fn found(harness: &Path) -> Trees {
@@ -235,6 +260,13 @@ fn the_root_under_a_folder_told_makes_a_tree_only_of_a_folder_its_account_owns()
 // without end would be read until the node is killed.
 #[test]
 fn records_under_a_folder_told_are_read_without_waiting_by_no_link_and_no_further_than_a_bound() {
+    ended_within(PIPE_WITHIN, each_is_read_so_or_not_at_all);
+}
+
+/// What the case of a pipe, a link and a record without end among
+/// the records holds, on whichever thread runs it: the node lists
+/// them as it is made, before any judging.
+fn each_is_read_so_or_not_at_all() {
     let machine = Arc::new(Machine::new());
     let (harness, apart) = a_workers_harness(&machine);
     works_apart(&harness, OTHER);

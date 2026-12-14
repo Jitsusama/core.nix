@@ -448,21 +448,25 @@ for (const mark of document.querySelectorAll("svg a[href^='#']")) {
 
 A drawing shrunk to a phone puts its labels under the floor of 12 px, so
 it is drawn again for a narrow column from the same data, and the two
-are switched by the room there is:
+are switched by the room there is. The kit's `parts.css` holds the
+switch (`sites.md`, The Kit): a wrapper of class `twice`, and in it the
+two forms, `wide` and `narrow`, turning at 32 rem of the wrapper's own
+line. A drawing that needs another width writes its own query, after
+the kit's sheet:
 
 ```css
-.plate { container-type: inline-size; }
-.plate .wide { display: none; }
-@container (min-width: 600px) {
-  .plate .wide { display: block; }
-  .plate .narrow { display: none; }
+@container (inline-size < 54rem) {
+  .twice.loop .wide { display: none; }
+  .twice.loop .narrow { display: block; }
 }
 ```
 
-Set `container-type` on a wrapper of the drawing's own: on a figure that
-is also a subgrid item it ends the subgrid. Each form is a `role="group"`
-with the same label, and the one not shown is `display: none`, so a
-screen reader meets the drawing once.
+The wrapper is the drawing's own, never its figure: a figure that is
+measured and is also a subgrid item ends the subgrid. What is measured
+takes no width from what it holds, so the kit gives the wrapper its
+whole line; a site that narrows it sets a width, never `fit-content`.
+Each form is a `role="group"` with the same label, and the one not
+shown is `display: none`, so a screen reader meets the drawing once.
 
 ## Disclosure That Looks Like a Door
 

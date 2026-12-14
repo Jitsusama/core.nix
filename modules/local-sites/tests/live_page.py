@@ -97,7 +97,8 @@ MOST_DRAWN = """() => {
 # long, since a loaded builder's frames come late, and says nothing of when the cap came.
 UNSEEN_MS = 1000
 CAPPED_MS = 10_000
-BODY_SHOWN = "() => document.body.checkVisibility({ opacityProperty: true })"
+FACES_IN = "document.fonts.status === 'loaded'"
+SHOWN_WHOLE = f"() => {FACES_IN} && document.body.checkVisibility({{ opacityProperty: true }})"
 # A page's cap held still, so only what a test does can show a page held unseen, however
 # slowly a loaded builder runs it, and a page shown anyway was shown by the act and not the
 # clock. Kept on the document itself, so it holds from the first paint.
@@ -849,23 +850,22 @@ class Opened:
     def passes_the_skills_checks(self, *, fed: bool = True) -> None:
         """Hold the page to the web-design skill's checks, each finding nothing.
 
-        What the page shows at rest is read first, before a check presses or opens anything,
-        and held to the rules it still breaks (AT_REST_STILL, and AT_REST_AT_TIMES for one
-        that comes and goes with its data). A test that opens the page
-        with nothing feeding it, its daemon away or its node quiet, says `fed=False`: the
-        page may then break no rule but those listed, and owes none of them, since a list
-        that isn't drawn can't be cut. The head's "?" is then held to the page's top corner,
-        the same place on every page, and its list to edging the keys that act when pressed
-        and no others.
+        What the page shows at rest is read first, before a check presses or opens anything, and
+        held to the rules it still breaks (AT_REST_STILL, and AT_REST_AT_TIMES for one that comes
+        and goes with its data). A test that opens the page with nothing feeding it, its daemon away
+        or its node quiet, says `fed=False`: the page may then break no rule but those listed, and
+        owes none of them, since a list that isn't drawn can't be cut. The head's "?" is then held
+        to the page's top corner, the same place on every page, and its list to edging the keys that
+        act when pressed and no others.
         """
         where = f"at {self.size} in the {self.look} look"
         self.unfolded = True
-        # A page held unseen until it draws (index.html's `waits`) can hold what a test
-        # waited for before it is shown, and rest.js measures only what is.
+        # rest.js measures what is there: a page held unseen (index.html's `waits`) can hold what
+        # a test waited for before it is shown, and a face on its way leaves a stand-in's widths.
         try:
-            self.page.wait_for_function(BODY_SHOWN, timeout=CAPPED_MS)
+            self.page.wait_for_function(SHOWN_WHOLE, timeout=CAPPED_MS)
         except PlaywrightTimeoutError:
-            message = f"the page was still unseen past its cap, {CAPPED_MS} ms, {where}"
+            message = f"the page was unseen or short a face past its cap, {CAPPED_MS} ms, {where}"
             raise AssertionError(message) from None
         self.holds_at_rest(self.probed("rest.js"), fed=fed)
         for held in (HELP_CORNER, KEYS_EDGED):

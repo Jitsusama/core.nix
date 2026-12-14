@@ -11,14 +11,17 @@
 # the press whose door ended after its mark was said again, and none
 # for the press made while one was being asked or for those a walk from
 # outside made; and, in words of their own, a line for each time his
-# keys asked the door with no press, one that took it, two that refused,
-# the line of a press a signal ended after them,
-# one asked at the minute's tick, two whose program a signal ended and
-# the one that refused after them, one the door refused for nobody at
-# the keys and one for a mark said since, one that found the door gone and the
-# one that took it a minute on, and one a machine that keeps no mark
-# answered, none for a key that asked nothing, and the press's own line
-# for a press a key came under. The
+# keys asked the door with no press, whatever it became: taken,
+# refused, ended by a signal, asked wrongly, asked bare, the door
+# gone, a machine that keeps no mark, each beside the presses made
+# between them, in the order the cases make them. The list below gives
+# them whole and this comment counts none: counted here, it was eleven
+# lines short after one change and eight after the next (two councils,
+# 2026-12-14). One line more is for the coming back whose keys were
+# held back while the node was unheard, and one for each tally dropped
+# for a clock read behind that his keys could still have counted by.
+# Each case that sets the clock back says its name to the log, read
+# here above the line it left, or above none where none is owed. The
 # test's own cases read what the row and its drawer say; a press whose
 # door refused changes nothing else, so only its line tells afterwards
 # why the mark still stood.
@@ -267,8 +270,9 @@ fi
 # grep exits 1 where it finds none, which is an answer here.
 press="launcher: (said back at the desk|the press to say he's back ended"
 press="$press|said back by keys in use|saying he's back by his keys ended"
-press="$press|his keys say he's back, but)"
-grep -a -o -E "${press}[^[:cntrl:]]*" heard > said || true
+press="$press|his keys say he's back, but|the clock reads behind)"
+lay="marked-away: a clock read behind,"
+grep -a -o -E "(${press}|${lay})[^[:cntrl:]]*" heard > said || true
 end="launcher: the press to say he's back ended"
 keys="launcher: saying he's back by his keys ended"
 # What the stood-in door's line ends with where it was told a mark's
@@ -278,6 +282,21 @@ told=", asked --marked 1797139536000"
 # while the node that says the mark was unheard: two keys came so.
 held="launcher: his keys say he's back, but this machine's node hasn't answered, so the door"
 held="$held isn't asked over a mark that may have been said again: Say You're Back takes it off"
+# What is written beside the exit of an ask of his keys that say-back
+# made bare, the door taking no mark's time.
+barely="(the door takes no mark's time, so it was asked as a press asks)"
+# What is written where the minutes his keys were heard in are dropped
+# for a clock read behind: once for a coming back, and only for
+# minutes his keys could still have counted by, those of the coming
+# back that stands, after the mark, where the door may yet be asked.
+# Each lay that sets the clock back is named above what it left
+# (\$lay, then the name the test said): a tick finding it and a key
+# leave the line, and the seven lays beside them leave none. A lay
+# that only starts before the time the one before it last read is of
+# another coming back, and leaves none either.
+behind="launcher: the clock reads behind where it was last read, so the minutes his keys"
+behind="$behind were heard in count for nothing and are asked for anew, the longer the"
+behind="$behind further it was set back: Say You're Back takes the mark off"
 if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
@@ -291,8 +310,19 @@ stdout: pi-here: on the other stream
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$lay with no mark standing
+$lay found by a tick
+$behind
+$lay again for the same coming back
+$lay found by a key
+$behind
+$lay keys in use from before the mark
+$lay no door found
+$lay a machine that keeps no mark
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z$told
+$lay after the door said him back
 $keys 20: nothing was marked: nobody is there$told
+$lay a coming back the door refused
 $keys 20: nothing was marked: nobody is there$told
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z$told
@@ -300,8 +330,21 @@ $held
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys 20: nothing was marked: nobody is there$told
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys 20: nothing was marked: nobody is there$told
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$end 20: nothing was marked: asked between
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys 20: nothing was marked: nobody is there$told
 $keys 23: nothing was marked: nobody is at the keys$told
 $keys 22: nothing was marked: a mark said since stands$told
+$keys 2 by a fault: pi-here: that time is none this door knows$told; stdout: on the other stream
+launcher: said back by keys in use ten minutes $barely: marked here at 2026-12-14T04:29:00.000Z
 $keys 69: this machine's pi has no door for a press yet: tell a session
 launcher: said back by keys in use ten minutes: marked here at 2026-12-14T03:50:00.000Z$told
 $end 20: nothing was marked: asked by a press

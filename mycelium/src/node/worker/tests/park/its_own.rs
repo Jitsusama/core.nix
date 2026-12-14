@@ -103,7 +103,7 @@ async fn told_once_named(machine: &Shared<Memory>, session: &str) -> Value {
 // another program in it. Where a hold's command names no session,
 // only the seat taken first there is its own.
 #[tokio::test]
-async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
+async fn a_session_held_after_its_holds_first_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = started_by(dir.path(), None);
     let (first, next) = two_looks();
@@ -143,7 +143,7 @@ async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
 // the hold was started for is then nobody's to tell. Neither is
 // its own.
 #[tokio::test]
-async fn sessions_first_seated_in_a_hold_at_one_look_are_neither_that_holds_own() {
+async fn sessions_first_held_in_a_hold_at_one_look_are_neither_that_holds_own() {
     for named in [0, 1] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let session = unseated(dir.path());
@@ -164,7 +164,7 @@ async fn sessions_first_seated_in_a_hold_at_one_look_are_neither_that_holds_own(
 // one a process below the host said, is no session the hold was
 // started for either.
 #[tokio::test]
-async fn a_session_seated_after_a_hosts_conversation_is_not_that_holds_own() {
+async fn a_session_held_after_a_hosts_conversation_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = unseated(dir.path());
     let (first, next) = two_looks();
@@ -219,7 +219,7 @@ async fn the_session_its_holds_command_names_is_that_holds_own_before_any_look()
 // session, no seat taken there is its own in that session's place,
 // though it was the first and alone at its look.
 #[tokio::test]
-async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_seated_first() {
+async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_held_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = unseated(dir.path());
     let (first, _) = two_looks();
@@ -434,7 +434,7 @@ async fn a_first_session_moved_away_or_hosted_no_more_leaves_the_open_ends_the_p
 // after it marks the hold by naming itself, the one the hold was
 // started for as any other.
 #[tokio::test]
-async fn a_session_seated_alone_where_no_seat_stood_is_its_holds_own_at_any_look() {
+async fn a_session_held_alone_where_no_session_stood_is_its_holds_own_at_any_look() {
     let (first, next) = two_looks();
     let last = next + jiff::SignedDuration::from_mins(1);
     let (made, later) = (minted(next, 1), minted(last, 2));
@@ -494,7 +494,7 @@ async fn a_session_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_af
 // hold no session of its own, and a third seated a look later is
 // none either: the pair stands before it.
 #[tokio::test]
-async fn a_session_seated_after_two_taken_at_one_look_is_not_that_holds_own() {
+async fn a_session_held_after_two_taken_at_one_look_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = unseated(dir.path());
     let (first, next) = two_looks();
@@ -513,7 +513,7 @@ async fn a_session_seated_after_two_taken_at_one_look_is_not_that_holds_own() {
 // the first as the second. An open end PROTOCOL.md says, held as it
 // is: it costs the session the hold was started for its asker.
 #[tokio::test]
-async fn sessions_seated_at_two_looks_of_one_moment_are_neither_that_holds_own() {
+async fn sessions_held_at_two_looks_of_one_moment_are_neither_that_holds_own() {
     for named in [0, 1] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let session = unseated(dir.path());
@@ -556,12 +556,12 @@ async fn a_session_taken_at_a_look_whose_clock_was_set_back_is_its_holds_first()
 // long after it began, marks its hold by naming itself; so does one
 // named before any look.
 #[tokio::test]
-async fn a_session_present_and_never_seated_marks_a_hold_whose_command_names_none() {
+async fn a_session_present_and_never_held_marks_a_hold_whose_command_names_none() {
     let (first, _) = two_looks();
     let old = minted(first - jiff::SignedDuration::from_hours(1), 1);
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let machine = unseated(dir.path());
     let command = ["pi".to_owned()];
     let found = seats::Found {
         session: &old,
@@ -575,18 +575,22 @@ async fn a_session_present_and_never_seated_marks_a_hold_whose_command_names_non
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    seat.seats
+    machine
+        .seats
         .look(&[found], &[hold], &[], first)
         .expect("a look");
-    assert!(!seat.seats.sits(&old, "5e551011"), "present, and no seat");
     assert!(
-        marks_its_hold(&seat, &old).await,
+        !machine.seats.sits(&old, "5e551011"),
+        "present, and no seat"
+    );
+    assert!(
+        marks_its_hold(&machine, &old).await,
         "present and never seated"
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
-    assert!(marks_its_hold(&seat, &old).await, "before any look");
+    let machine = unseated(dir.path());
+    assert!(marks_its_hold(&machine, &old).await, "before any look");
 }
 
 // The same round (000112 F5 and F11): «at any look» rested on seats

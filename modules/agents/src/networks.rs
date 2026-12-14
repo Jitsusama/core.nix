@@ -109,14 +109,14 @@ pub(crate) fn shown(network: &Value) -> bool {
         .any(|(shape, _, _)| network["shape"] == *shape)
 }
 
-/// What a network's row and its drawer are called: its own name, as the
-/// mesh names it, the machines' too, whose title is a sentence for its
-/// drawer (VKCF3Z, 692362f1).
+/// What a network's row and its drawer are called: a title something gave it,
+/// never one the node reckoned or the machines' sentence, else its short name.
 pub(crate) fn called(network: &Value) -> String {
     let name = network["name"].as_str().unwrap_or("");
+    let by = network["title_by"].as_str().unwrap_or("given");
     network["title"]
         .as_str()
-        .filter(|_| network["shape"] != "machines")
+        .filter(|_| by == "given" && network["shape"] != "machines")
         .or_else(|| network["short"].as_str())
         .unwrap_or(name)
         .to_owned()

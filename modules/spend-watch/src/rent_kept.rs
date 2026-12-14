@@ -12,8 +12,11 @@ use crate::rent::{Renting, Sample, UNSEEN, hours};
 use crate::report::Period;
 use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
 use rusqlite::params;
+use rustix::fs::{Mode, OFlags};
+use rustix::io::{Errno, retry_on_intr};
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::{Read, Seek, SeekFrom};
 
 /// Each clock hour's rent for each machine, the loose disks' under no
@@ -28,17 +31,46 @@ const SEEN: &str = "CREATE TABLE IF NOT EXISTS rent_seen \
 
 /// The keys kept beside them: the last sample counted, as its line; how
 /// far into the file was read, in bytes; where the last line read
-/// begins, and how it opens; and how many lines didn't read.
+/// begins, and how it opens; how many lines didn't read; and how long
+/// the file was as its last reading from its start began.
 const LAST: &str = "rent_last";
 const READ: &str = "rent_read";
+const ANEW: &str = "rent_read_anew";
 const LINE_AT: &str = "rent_read_line_at";
 const LINE: &str = "rent_read_line";
 const UNREAD: &str = "rent_unread";
 
-/// How many bytes of the last line's opening are kept, which hold when
-/// it was read, to tell the file read from one cut short or written
-/// anew since.
+/// How many bytes of the last line's opening are kept, as hex, which
+/// hold when it was read, to tell the file read from one cut short or
+/// written anew since.
 const OPENING: usize = 48;
+
+/// The most of the file one pass takes in, a month of samples and more;
+/// what's left waits for the next pass, so a file grown huge is never
+/// held whole in memory.
+const MOST: u64 = 8 * 1024 * 1024;
+
+/// How far ahead of the clock a sample may be stamped and still be
+/// taken. One stamped further ahead is passed over as a line that
+/// didn't read: taken, it would be the last counted, and every true
+/// sample after it would be passed over until the clock caught up. It
+/// is held against the clock as each pass begins, so a pass whose clock
+/// is wrong loses the samples it reads then; the sampler and the watch
+/// share one machine's clock.
+const AHEAD: f64 = 300.0;
+
+/// How many clock hours of rent are kept: this month's and the month
+/// before's, and no row older.
+const KEPT: i64 = 62 * 24;
+
+/// How many names of things the table doesn't price are said, and how
+/// many characters of each: they come from the file as it was written.
+const NAMED: usize = 8;
+const NAME: usize = 40;
+
+/// How many characters of why the samples weren't taken in are said,
+/// its last ones: the reason ends it, after the path the config names.
+const WHY: usize = 200;
 
 /// How many of the latest clock hours are said one by one.
 const SAID_HOURS: i64 = 20;
@@ -95,69 +127,137 @@ pub struct Said {
 }
 
 /// A pass's rent: what the samples gained taken in, and what the hours
-/// then say. Best effort, as every reading beside the bill is: a file
-/// that can't be read is said in the journal and says no rent.
+/// then say. Best effort, as every reading beside the bill is: samples
+/// that aren't taken in, unread or unkept, are said in the journal,
+/// whether or not the hours then sum, and in the notes, with the end of
+/// why, where the reason is, and the hours kept before still say their
+/// rent.
 pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64) -> Option<Rent> {
     let renting = renting?;
-    if let Err(error) = take(history, renting) {
-        eprintln!("reading the machines' samples: {error}");
-    }
-    rent(history, renting, zone, now)
+    let failed = take(history, renting, now, MOST)
+        .inspect_err(|error| eprintln!("taking in the machines' samples: {error}"))
+        .err();
+    let mut rent = rent(history, renting, zone, now)
         .map_err(|error| eprintln!("summing the machines' rent: {error}"))
-        .ok()
-        .flatten()
+        .ok()?;
+    if let Some(error) = failed {
+        // Cut at its front it opens with a mark, so the end of a path
+        // isn't read as a whole one.
+        let past = error.chars().count().saturating_sub(WHY);
+        let cut = if past > 0 { "…" } else { "" };
+        let why: String = error.chars().skip(past).collect();
+        rent.notes.push(format!(
+            "The samples weren't taken in this pass, so nothing new is counted: {cut}{why}."
+        ));
+    }
+    Some(rent)
 }
 
-/// Takes in what the samples file has gained since it was last read, and
-/// says how many spans it counted. A file that no longer holds, where
-/// reading stopped, what was read there was cut or written anew, so it
-/// is read from its start, and a sample no later than the last one
-/// counted is passed over. A line that doesn't read is counted and
-/// passed over; one not yet ended waits for the next pass.
+/// `bytes` as hex, so the opening of a line that's no text is kept too.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut said, byte| {
+        let _ = write!(said, "{byte:02x}");
+        said
+    })
+}
+
+/// The two tables, made where they aren't there.
+fn tables(history: &History) -> Result<(), String> {
+    history.db.execute_batch(HOURS).map_err(sql)?;
+    history.db.execute_batch(SEEN).map_err(sql)
+}
+
+/// Takes in what the samples file has gained since it was last read, at
+/// most `most` bytes of it, and says how many spans it counted. A file
+/// that no longer holds, where reading stopped, what was read there was
+/// cut or written anew, so it is read from its start, its lines that
+/// don't read counted anew, as they are for a file that's gone, and a
+/// sample no later than the last one counted is passed over. A last
+/// sample kept from a pass whose clock was wrong, ahead of the clock
+/// now, is let go where the reading goes on from where it stopped, so
+/// the true ones after it are counted; where the file is read from its
+/// start it stands whatever the clock says, as the one mark of what was
+/// counted, or a clock gone back would count the file's spans again.
+/// It stands so through every pass such a reading takes, until the
+/// length the file had as the reading began is passed: what the file
+/// gains after that is read as any other. A file met part-written and
+/// grown since can't be told from one that gained samples, so under a
+/// clock gone back what it grew by is counted again.
+/// Only a plain file is read: the path is opened without waiting and
+/// what was opened is asked what it is, so a pipe there, which would
+/// wait for its writer and with it the whole watch, is never waited on;
+/// a writer waiting on such a pipe is let through and finds no reader.
+/// A terminal there isn't made the watch's own, which would let whoever
+/// holds its other end signal the watch, and an opening a signal broke
+/// off is made again.
+/// A line that doesn't read, as one that's no
+/// text or no sample or is stamped ahead of the clock, is counted and
+/// passed over; one not yet ended waits for the next pass, unless it
+/// fills all a pass takes, which is passed over as a line that didn't
+/// read so that no line however long stops the reading for good.
 ///
 /// # Errors
 ///
-/// When the file is there and can't be read, or the history can't be
-/// written.
-pub fn take(history: &History, renting: &Renting) -> Result<usize, String> {
+/// When the file is there and is no plain file or can't be read, or the
+/// history can't be written.
+pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result<usize, String> {
     let fail = |error: std::io::Error| format!("{}: {error}", renting.samples.display());
-    history.db.execute_batch(HOURS).map_err(sql)?;
-    history.db.execute_batch(SEEN).map_err(sql)?;
-    let mut file = match std::fs::File::open(&renting.samples) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
-        Err(error) => return Err(fail(error)),
+    tables(history)?;
+    let unwaiting = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let opened = retry_on_intr(|| rustix::fs::open(&renting.samples, unwaiting, Mode::empty()));
+    let mut file = match opened {
+        Ok(opened) => std::fs::File::from(opened),
+        Err(Errno::NOENT) => {
+            anew(history)?;
+            return Ok(0);
+        }
+        Err(error) => return Err(fail(error.into())),
     };
-    let length = file.metadata().map_err(fail)?.len();
+    let found = file.metadata().map_err(fail)?;
+    if !found.is_file() {
+        return Err(format!("{} isn't a plain file", renting.samples.display()));
+    }
+    let length = found.len();
     let kept = |key: &str| {
         history
             .meta(key)
             .and_then(|value| value.parse::<u64>().ok())
     };
     let read = read_to(history, &mut file, length).map_err(fail)?;
+    if read == 0 {
+        anew(history)?;
+    }
     if read == length {
         return Ok(0);
     }
     file.seek(SeekFrom::Start(read)).map_err(fail)?;
-    let mut gained = String::new();
-    file.read_to_string(&mut gained).map_err(fail)?;
-    let whole = gained.rfind('\n').map_or(0, |end| end + 1);
-    if whole == 0 {
-        return Ok(0);
-    }
+    let mut gained = Vec::new();
+    file.take(most).read_to_end(&mut gained).map_err(fail)?;
+    let full = u64::try_from(gained.len()).is_ok_and(|length| length >= most);
+    let whole = match gained.iter().rposition(|byte| *byte == b'\n') {
+        Some(end) => end + 1,
+        None if full => gained.len(),
+        None => return Ok(0),
+    };
+    // A reading from the file's start goes on, over as many passes as it
+    // takes, until the length the file had as it began is passed.
+    let until = if read == 0 {
+        length
+    } else {
+        kept(ANEW).unwrap_or(0)
+    };
     let mut last: Option<Sample> = history
         .meta(LAST)
-        .and_then(|line| serde_json::from_str(&line).ok());
+        .and_then(|line| serde_json::from_str::<Sample>(&line).ok())
+        .filter(|last| read < until || parse(&last.at).is_some_and(|at| at <= now + AHEAD));
     let mut unread = kept(UNREAD).unwrap_or(0);
     history.within(|| {
         let mut counted = 0;
-        for line in gained[..whole]
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-        {
-            let sample = serde_json::from_str::<Sample>(line).ok();
-            let Some((at, sample)) = sample.and_then(|sample| Some((parse(&sample.at)?, sample)))
-            else {
+        let lines = gained[..whole].split(|byte| *byte == b'\n');
+        for line in lines.filter(|line| !line.trim_ascii().is_empty()) {
+            let sample = serde_json::from_slice::<Sample>(line).ok();
+            let timed = sample.and_then(|sample| Some((parse(&sample.at)?, sample)));
+            let Some((at, sample)) = timed.filter(|(at, _)| *at <= now + AHEAD) else {
                 unread += 1;
                 continue;
             };
@@ -180,17 +280,38 @@ pub fn take(history: &History, renting: &Renting) -> Result<usize, String> {
             history.set_meta(LAST, &line)?;
         }
         history.set_meta(UNREAD, &unread.to_string())?;
-        let begins = gained[..whole - 1].rfind('\n').map_or(0, |end| end + 1);
-        let mut opening = whole.min(begins + OPENING);
-        while !gained.is_char_boundary(opening) {
-            opening -= 1;
+        if read == 0 {
+            history.set_meta(ANEW, &length.to_string())?;
         }
+        let ended = gained[..whole - 1].iter().rposition(|byte| *byte == b'\n');
+        let begins = ended.map_or(0, |end| end + 1);
         let bytes = |count: usize| read + u64::try_from(count).unwrap_or(0);
-        history.set_meta(LINE, &gained[begins..opening])?;
+        let opening = hex(&gained[begins..whole.min(begins + OPENING)]);
+        history.set_meta(LINE, &opening)?;
         history.set_meta(LINE_AT, &bytes(begins).to_string())?;
         history.set_meta(READ, &bytes(whole).to_string())?;
+        let oldest = hour_of(now) - KEPT;
+        for table in ["rent_hours", "rent_seen"] {
+            let gone = format!("DELETE FROM {table} WHERE hour < ?1");
+            history.db.execute(&gone, [oldest]).map_err(sql)?;
+        }
         Ok(counted)
     })
+}
+
+/// Forgets how far the file was read and how many of its lines didn't
+/// read, as for one gone, emptied or written anew: the count is of the
+/// file as it stands, and one written again as it was is read again,
+/// the last sample counted passing over what it counted before. It
+/// writes only what isn't so yet, since a file that stays away is met
+/// every pass.
+fn anew(history: &History) -> Result<(), String> {
+    for key in [UNREAD, READ] {
+        if history.meta(key).as_deref() != Some("0") {
+            history.set_meta(key, "0")?;
+        }
+    }
+    Ok(())
 }
 
 /// How far into `file`, `length` bytes long, was read before: nothing
@@ -206,9 +327,9 @@ fn read_to(history: &History, file: &mut std::fs::File, length: u64) -> std::io:
     let (Some(read), Some(at)) = (kept(READ).filter(|read| *read <= length), kept(LINE_AT)) else {
         return Ok(0);
     };
-    let mut there = vec![0; opening.len()];
+    let mut there = vec![0; opening.len() / 2];
     file.seek(SeekFrom::Start(at))?;
-    let same = file.read_exact(&mut there).is_ok() && there == opening.as_bytes();
+    let same = file.read_exact(&mut there).is_ok() && hex(&there) == opening;
     Ok(if same && at < read { read } else { 0 })
 }
 
@@ -246,46 +367,52 @@ fn keep(
     Ok(())
 }
 
-/// What the hours kept say of rent at `now`; none before a first sample.
+/// What the hours kept say of rent at `now`. Before a first sample it
+/// says nothing spent and no rate, and its notes say why, so a config
+/// that names a file nobody writes isn't taken for machines that cost
+/// nothing. A last sample kept ahead of the clock says nothing of now,
+/// and the notes say its stamp, not that no sample was read.
 ///
 /// # Errors
 ///
 /// When the history can't be read.
-pub fn rent(
-    history: &History,
-    renting: &Renting,
-    zone: &Zone,
-    now: f64,
-) -> Result<Option<Rent>, String> {
-    let last = history
+pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Result<Rent, String> {
+    tables(history)?;
+    let kept = history
         .meta(LAST)
-        .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
-    let Some((seen, last)) = last.and_then(|last| Some((parse(&last.at)?, last))) else {
-        return Ok(None);
-    };
+        .and_then(|line| serde_json::from_str::<Sample>(&line).ok())
+        .and_then(|last| Some((parse(&last.at)?, last)));
+    let ahead = kept.as_ref().map(|(seen, _)| *seen);
+    let ahead = ahead.filter(|seen| *seen > now + AHEAD);
+    let last = kept.filter(|(seen, _)| *seen <= now + AHEAD);
     let (spent, by_hour) = sums(history, zone, now)?;
     let (spent_today, spent_month) = spent
         .values()
         .fold((0.0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
-    let loose = renting.loose(&last);
-    let machines: BTreeMap<String, Rented> = last
-        .machines
-        .iter()
-        .map(|machine| {
-            let (today, month) = spent.get(&machine.name).copied().unwrap_or_default();
-            let rented = Rented {
-                rate: renting.rate(machine),
+    let loose = last.as_ref().map_or(0.0, |(_, last)| renting.loose(last));
+    let mut machines: BTreeMap<String, Rented> = BTreeMap::new();
+    for machine in last.iter().flat_map(|(_, last)| &last.machines) {
+        let (today, month) = spent.get(&machine.name).copied().unwrap_or_default();
+        let (rate, running) = (renting.rate(machine), machine.state == "RUNNING");
+        // Machines of one name, as two zones may hold, are one here as
+        // they are in the hours: their rates summed, the first's making.
+        machines
+            .entry(machine.name.clone())
+            .and_modify(|rented| {
+                rented.rate += rate;
+                rented.running |= running;
+            })
+            .or_insert_with(|| Rented {
+                rate,
                 today,
                 month,
-                running: machine.state == "RUNNING",
+                running,
                 asked_by: renting.asker(&machine.name),
                 since: parse(&machine.made).map_or_else(|| machine.made.clone(), rfc3339),
-            };
-            (machine.name.clone(), rented)
-        })
-        .collect();
-    let rate =
-        (now - seen <= UNSEEN).then(|| loose + machines.values().map(|one| one.rate).sum::<f64>());
+            });
+    }
+    let listed = last.as_ref().filter(|(seen, _)| now - seen <= UNSEEN);
+    let rate = listed.map(|_| loose + machines.values().map(|one| one.rate).sum::<f64>());
     let first: Option<i64> = history
         .db
         .query_row("SELECT MIN(hour) FROM rent_seen", [], |row| row.get(0))
@@ -299,26 +426,31 @@ pub fn rent(
     };
     let said = Said {
         rate: rate
-            .map(|rate| format!("{} an hour", about(rate)))
+            .map(about)
+            .filter(|said| !said.is_empty())
+            .map(|said| format!("{said} an hour"))
             .unwrap_or_default(),
         today: about(spent_today),
         month: about(spent_month),
     };
-    let notes = notes(history, renting, &last, zone, (seen, now));
-    Ok(Some(Rent {
+    let notes = notes(history, renting, (last.as_ref(), ahead), zone, now);
+    Ok(Rent {
         rate,
         today: spent_today,
         month: spent_month,
         hours: by_hour,
         machines,
         loose,
-        seen: rfc3339(seen),
+        seen: last
+            .as_ref()
+            .map(|(seen, _)| rfc3339(*seen))
+            .unwrap_or_default(),
         from: first
             .map(|hour| rfc3339(hour_start(hour)))
             .unwrap_or_default(),
         said,
         notes,
-    }))
+    })
 }
 
 /// Each name's rent today and this month, the loose disks' under no
@@ -359,18 +491,48 @@ fn sums(history: &History, zone: &Zone, now: f64) -> Result<(Spent, Vec<f64>), S
     Ok((spent, by_hour))
 }
 
-/// What the figures leave out or rest on, a sentence each.
+/// What the figures leave out or rest on, a sentence each, of the last
+/// sample counted, or where that is kept ahead of the clock, of when it
+/// is stamped.
 fn notes(
     history: &History,
     renting: &Renting,
-    last: &Sample,
+    (last, ahead): (Option<&(f64, Sample)>, Option<f64>),
     zone: &Zone,
-    (seen, now): (f64, f64),
+    now: f64,
 ) -> Vec<String> {
     let mut notes = vec![
         "Priced by a table of rates and not read from a bill, so every figure is about.".to_owned(),
         "A machine that started or stopped between two samples counts half that span.".to_owned(),
     ];
+    let found = std::fs::metadata(&renting.samples);
+    if found.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
+        notes.push("The samples file isn't there, so nothing new is counted.".to_owned());
+    }
+    let unread = history
+        .meta(UNREAD)
+        .and_then(|count| count.parse::<u64>().ok());
+    if let Some(unread) = unread.filter(|unread| *unread > 0) {
+        notes.push(format!(
+            "Lines of the samples as they stand that didn't read, or were stamped ahead of \
+             the clock: {unread}."
+        ));
+    }
+    let Some((seen, last)) = last else {
+        notes.push(ahead.map_or_else(
+            || "No sample has been read yet, so nothing is counted.".to_owned(),
+            |at| {
+                format!(
+                    "The last sample counted is stamped {}, ahead of the clock: nothing is \
+                     said of now, and a file read from its start counts nothing older than \
+                     that.",
+                    zone.clock(at, now)
+                )
+            },
+        ));
+        return notes;
+    };
+    let seen = *seen;
     if now - seen > UNSEEN {
         notes.push(format!(
             "The machines were last listed at {}, so what they cost an hour now isn't said.",
@@ -393,18 +555,21 @@ fn notes(
              and count nothing."
         ));
     }
-    let unpriced: Vec<String> = renting.unpriced(last).into_iter().collect();
-    if !unpriced.is_empty() {
+    let unpriced = renting.unpriced(last);
+    let named: Vec<String> = unpriced
+        .iter()
+        .take(NAMED)
+        .map(|name| name.chars().take(NAME).collect())
+        .collect();
+    if !named.is_empty() {
+        let more = match unpriced.len() - named.len() {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
         notes.push(format!(
-            "The table has no rate for {}, which counts as nothing.",
-            unpriced.join(", ")
+            "The table has no rate for {}{more}, which counts as nothing.",
+            named.join(", ")
         ));
-    }
-    let unread = history
-        .meta(UNREAD)
-        .and_then(|count| count.parse::<u64>().ok());
-    if let Some(unread) = unread.filter(|unread| *unread > 0) {
-        notes.push(format!("Lines of the samples that didn't read: {unread}."));
     }
     notes
 }
@@ -412,3 +577,7 @@ fn notes(
 #[cfg(test)]
 #[path = "rent_kept_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "rent_kept_odd_tests.rs"]
+mod odd_tests;

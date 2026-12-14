@@ -26,15 +26,20 @@ pub const SUMMARY: &str = "waiting:summary";
 /// and its acts' asks say (acts.rs); an act on the folder's names none,
 /// and an `of` that is empty or no text is kept as empty, which no to-do
 /// is said by, so the act is refused rather than read as the folder's.
+/// `said` is what the to-do's row showed when the act was given, the
+/// count of that saying and then its words, which an act that names
+/// `of` carries too: one named without the other is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Act {
     pub word: String,
     pub item: String,
     pub of: Option<String>,
+    pub said: Option<String>,
 }
 
 /// The act an ask says, if it's one: `{"ask": "act", "act", "item"}`,
-/// with `of` where it is on a to-do a session on another machine said.
+/// with `of` and `said` where it is on a to-do a session on another
+/// machine said.
 pub fn act_of(said: &Value) -> Option<Act> {
     (said["ask"] == "act").then(|| {
         let field = |name: &str| said[name].as_str().unwrap_or("").to_owned();
@@ -42,6 +47,7 @@ pub fn act_of(said: &Value) -> Option<Act> {
             word: field("act"),
             item: field("item"),
             of: said.get("of").map(|_| field("of")),
+            said: said.get("said").map(|_| field("said")),
         }
     })
 }
@@ -114,7 +120,8 @@ mod tests {
             Some(Act {
                 word: "done".into(),
                 item: "QEST-1:sign-in".into(),
-                of: None
+                of: None,
+                said: None
             }),
             "an act on a to-do"
         );

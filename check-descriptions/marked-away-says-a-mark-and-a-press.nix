@@ -27,7 +27,12 @@
   once they have been back in use ten minutes after a stillness that ended since the mark
   was said, the five newest minutes with a key in them following one another, each within
   two of the next, and the newest this minute or the one before, a tally dropped once the
-  clock reads behind the last time it was read at, never while
+  clock reads behind the last time it was read at or either time is none, the journal's
+  line of that made only for a tally that held minutes at a clock read behind, by times
+  that are numbers, naming no count of minutes, a tally counting only for the coming back
+  that stands where it is of that one and that one came after a mark that bears a time,
+  and his keys left to ask only for a coming back not asked for or left to ask again; they
+  say him back never while
   still, in use from before it or from as it was said, with a coming back that bears no
   time, over a mark with no time, by a time that is none, or by a tally of fewer minutes,
   of minutes further back than ten, of another coming back or of none; a start that found
@@ -39,7 +44,11 @@
   left to; their ask says a press's words and then the time of the mark they were read
   over, whole milliseconds as digits alone; a door that found nobody at the keys, or a
   mark said since, is a refusal with the door's line, and only a program that failed and a
-  door gone let the same coming back ask again, a minute after
-  its ask, then two, four and so on, an hour at most; and what the journal says of that
-  names his keys and never a press
+  door gone let the same coming back ask again, never a 2 the door says under its name,
+  a minute after
+  the minute its ask ended in began, then two, four and so on, an hour at most, the count
+  of those kept for one coming back and begun anew for another; and what the journal
+  says of that
+  names his keys and never a press, and says that the ask was made bare where say-back's
+  line of that stands on stderr, under another line of say-back's too, and only there
 ''

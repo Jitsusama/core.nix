@@ -1122,13 +1122,13 @@ async fn a_session_its_makers_node_carried_to_ease_itself_leaves_a_machine_by_th
         // The seat as it stands in that hold once it has arrived,
         // among the room's sessions, so the one claim of its hold is
         // read as the carry reads it.
-        let seat = Session {
+        let arrived = Session {
             held: Some(held),
             ..on_quest(session, "HARBOR", "skiff", "idle", QUEST)
         };
         let stood = link.lock().state.sessions();
-        link.lock().state.set_sessions(vec![seat.clone()]);
-        left.push((booked, link.starter_left(&seat)));
+        link.lock().state.set_sessions(vec![arrived.clone()]);
+        left.push((booked, link.starter_left(&arrived)));
         link.lock().state.set_sessions(stood);
     }
     let starter = ("starter".to_owned(), json!("OSPREY"));
@@ -1372,12 +1372,12 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let node = skiff_given_a_session(dir.path(), &store).await;
-    let seat = listed(&node, "01b2");
+    let arrived = listed(&node, "01b2");
     assert_eq!(
-        seat.held.as_deref(),
+        arrived.held.as_deref(),
         Some("5e551011"),
         "its node sees its seat run in the hold it started: {:?}",
-        seat.presence
+        arrived.presence
     );
     // The room's book names KESTRL as starting that hold.
     let mut asked = as_its_links_end(dir.path(), &node);
@@ -1538,7 +1538,7 @@ async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_b
 // of one that says a host holds it keeps no starter. Held before
 // the mend, which reads the seat of such a one.
 #[tokio::test]
-async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starter() {
+async fn a_session_saying_a_host_whose_hold_holds_another_too_leaves_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
@@ -1571,7 +1571,7 @@ async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starte
 // of that hold, as of one that ended there before this one began.
 // The mend reads the seat only where the presence names no hold.
 #[tokio::test]
-async fn a_seat_saying_no_host_keeps_its_starter_though_its_hold_seated_another_before() {
+async fn a_session_saying_no_host_keeps_its_starter_though_its_hold_held_another_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let node = skiff_given_a_session(dir.path(), &store).await;

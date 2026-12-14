@@ -74,7 +74,7 @@ it("a thermostat's and a TV's own figures are read from their devices, and no on
       { name: "Kitchen", temperatureC: 22.4, occupied: true },
     ],
   });
-  assert.deepEqual(of(IDS.tv)?.television, { power: "on", answering: true });
+  assert.deepEqual(of(IDS.tv)?.television, { power: "on", answering: true, app: undefined });
   assert.deepEqual(
     [of(IDS.kestrel)?.thermostat, of(IDS.kestrel)?.television],
     [undefined, undefined],

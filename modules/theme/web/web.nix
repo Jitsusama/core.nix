@@ -1,7 +1,7 @@
 # The theme, for a website: a folder a site copies whole, holding the
 # theme's colours, type and space as CSS custom properties (theme.css,
 # written here from the theme), the defaults every page of Joel's sets on top
-# of them (base.css, written by hand beside this file), four parts a page to
+# of them (base.css, written by hand beside this file), five parts a page to
 # read is built from (parts.css, by hand too), and the theme's two faces cut
 # small enough to send (fonts.py). Before it, every site copied the
 # theme's hex values by hand, and each drifted from it: the old text colour

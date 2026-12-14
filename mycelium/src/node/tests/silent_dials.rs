@@ -19,13 +19,13 @@ async fn ways_that_hang_hold_a_turn_three_seconds_and_those_that_answer_are_up_a
     let began = tokio::time::Instant::now();
     let hangs = Fails::Dialling(Duration::from_secs(240));
     let mut node = keeping(27, hangs, Bringing::default());
-    for room in 27..56 {
-        node.keep_reached(&format!("room-{room:02}"));
+    for number in 27..56 {
+        node.keep_reached(&format!("room-{number:02}"));
     }
     tokio::time::sleep(Duration::from_secs(60)).await;
     let dialled = node.dialled(began);
     let up: Vec<Duration> = (dialled.iter())
-        .filter(|(room, _)| *room == ANOTHER)
+        .filter(|(machine, _)| *machine == ANOTHER)
         .map(|(_, at)| *at)
         .collect();
     assert_eq!(
@@ -38,7 +38,10 @@ async fn ways_that_hang_hold_a_turn_three_seconds_and_those_that_answer_are_up_a
         up.iter().max() <= Some(&Duration::from_secs(39)),
         "and the last of them inside the 39 seconds they took that day: {up:?}"
     );
-    let hung = dialled.iter().filter(|(room, _)| *room != ANOTHER).count();
+    let hung = dialled
+        .iter()
+        .filter(|(machine, _)| *machine != ANOTHER)
+        .count();
     assert_eq!(
         hung, 27,
         "while each way that hangs was dialled once and is waited on still: {dialled:?}"

@@ -325,6 +325,32 @@ in
       };
     };
 
+    window = {
+      opacity = lib.mkOption {
+        type = number;
+        # The least a page can clear and still hint (Joel, 2026-12-14: "the
+        # slightest amount of transparency, to just vaguely hint at my
+        # wallpaper"). At 0.92 the woods' sky and its trees stand 4 to 7
+        # levels of 255 apart through a page, a shape to notice and nothing
+        # to read round. A terminal's words keep Lc 75 through it over any
+        # picture, white included (76.0), and fall under at 0.90 (74.9).
+        # What's made to just hold on the page itself gives a little up
+        # where the picture is bright, and isn't held through it: muted, at
+        # Lc 60.8 there, reads 60.1 over the woods' sky and 58.7 inside the
+        # moon's disc; a program's blue, yellow and bright black, at 4.5:1
+        # to 4.8:1, read 3.8:1 to 4.1:1 there and 3.6:1 to 3.9:1 over white;
+        # and the page another machine is drawn on, lighter by its tint,
+        # keeps its words at Lc 75.0 there and 73.9 over white.
+        default = given "window" "opacity" "0.92";
+        description = ''
+          How opaque the ground of a window that lets the desktop's picture
+          through is, a terminal's page: clear enough to hint at the picture,
+          with its text and marks drawn whole. Every other window is opaque,
+          and so is a terminal's where the theme has no picture.
+        '';
+      };
+    };
+
     wallpaper =
       let
         picture =
@@ -482,6 +508,7 @@ in
       motion
       shape
       floating
+      window
       wallpaper
       appearance
       icons

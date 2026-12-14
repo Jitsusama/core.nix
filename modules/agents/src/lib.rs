@@ -4,7 +4,8 @@
 //! SessionRow.js worked out in its JavaScript is worked out here once,
 //! as each session changes, and the launcher shows what it's given.
 //!
-//! - `standing`: how a session stands, its acts and what Return does.
+//! - `standing`: how a session stands, its acts and what Return does,
+//!   and the one rule of how a cell stands for the mycelium's places.
 //! - `tree`: sessions laid under their orchestrators, the waiting folded.
 //! - `figures`: what a row says at its right, and its drawer's figures.
 //! - `summary`: how the sessions stand together.
@@ -58,35 +59,86 @@
 //!   running system carries.
 //! - `kept_titles`: the title of a quest kept home, read from its README
 //!   here.
+//! - `realm`: the realm as one making reads it, each cell judged once.
+//! - `ready`: the mycelium's places, each made only while it's watched.
+//! - `watching`: which of those places the watches name, as each begins.
+//! - `desk`: the cells Joel starred and was with lately, kept by address.
+//! - `tally`: how many cells of a list stand each way, and how it's said.
+//! - `cell_row`: a cell's row, the same in every place that shows one.
+//! - `cells_place`: the place Cells, three groups of cells then counts.
+//! - `lens`: one list of cells for a holder, twelve rows then a fold.
+//! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
+//! - `cell_page`: one cell's page, its parts and figures, and its drawer.
+//! - `cells_search`: what's typed in Cells, the cells it finds out.
+//! - `asks`: the places' own asks: a star, a going to, a search.
+//! - `typed`: whom Joel wrote to, from the harness's record of his lines.
+//! - `contract`: the seam with the shell, as the cases hold it.
+//! - `scale`: the places held to their rows at thousands of cells.
+//! - `spoken`: the launcher's words for the places below, by a thing's id.
+//! - `page`: the rows a page and a list are built of, and a place's head.
+//! - `survey`: the realm as those places read it, a plain view of it.
+//! - `surveyed`: those places made from the realm, each by its name.
+//! - `networks_place`: the place Networks, each under its shape's heading.
+//! - `network_page`: one network's page, part by part.
+//! - `machines_place`: the place Machines, this one first, the idle folded.
+//! - `machine_page`: one machine's page, part by part.
+//! - `health`: the place Health, nine checks, each by its source's judgement.
+//! - `signs`: what Health reads of what other programs already judge.
+//! - `footprint`: the place Footprint, what the whole takes of its machines.
+//! - `node`: the node followed, every kind of record Agents reads of it.
+//! - `measured`: the node's machines and the agents' holds, as last told.
+//! - `holds`: what each held session takes of this machine, by its scope.
 
 pub mod acts;
 pub mod address;
 pub mod answered;
 pub mod arrangement;
 pub mod asker;
+pub mod asks;
 pub mod carried;
 pub mod carries;
+pub mod cell_page;
+pub mod cell_row;
 pub mod cells;
+pub mod cells_place;
+pub mod cells_search;
 pub mod clock;
 pub mod closed;
+#[cfg(test)]
+pub mod contract;
+pub mod desk;
 pub mod drawer;
 pub mod feedback;
 pub mod figures;
 pub mod file;
 pub mod floor;
+pub mod footprint;
+pub mod health;
+pub mod holds;
 pub mod inboxes;
 pub mod inputs;
 pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
 pub mod landed;
+pub mod lens;
+pub mod machine_page;
+pub mod machines_place;
 pub mod makings;
+pub mod measured;
 pub mod mission;
+pub mod mycelium;
 pub mod network_drawer;
+pub mod network_page;
 pub mod networks;
+pub mod networks_place;
+pub mod node;
 pub mod offers;
+pub mod page;
 pub mod places;
 pub mod portals;
+pub mod ready;
+pub mod realm;
 pub mod receipts;
 pub mod recent;
 pub mod reopen;
@@ -94,22 +146,31 @@ pub mod returning;
 pub mod ride;
 pub mod row;
 pub mod said;
+#[cfg(test)]
+mod scale;
 pub mod seen;
 pub mod served;
 pub mod session;
 pub mod shape;
 pub mod shut;
+pub mod signs;
 pub mod sources;
 pub mod spacing;
+pub mod spoken;
 pub mod sprout;
 pub mod standing;
 pub mod starts;
 pub mod starts_stopped;
 pub mod summary;
+pub mod survey;
+pub mod surveyed;
 pub mod talks;
+pub mod tally;
 pub mod tell;
 pub mod top;
 pub mod tree;
+pub mod typed;
 pub mod unjoined;
 pub mod wants;
+pub mod watching;
 pub mod windows;

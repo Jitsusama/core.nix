@@ -24,12 +24,14 @@ import type {
 	ExtensionToolContext,
 } from "@earendil-works/pi-coding-agent";
 import type { BoundTarget } from "../../../lib/core/review/index.ts";
+import { keepPosted } from "../../../lib/core/review/posting/posted.ts";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { endWords, toldOfWord, wordsEnded } from "../asked.ts";
 import {
 	actingFor,
 	type PostingHere,
+	postedFacts,
 	postingFor,
 	postRefused,
 } from "../posting.ts";
@@ -187,6 +189,14 @@ export async function saySomething(
 			threads,
 			items,
 			word,
+			// What lands is written down for the person, whatever let it go.
+			(landed) =>
+				keepPosted(ctx.sessionManager.getSessionId(), {
+					change: change.label,
+					what: "remark",
+					landed,
+					...postedFacts(remarks),
+				}),
 		);
 		// A `/merge` comment sends the change to World's queue, which
 		// merges it later, so it is watched until it lands (queued.ts).

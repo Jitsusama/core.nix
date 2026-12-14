@@ -1,0 +1,186 @@
+//! Cells' search: what's typed in, the cells it finds out, fifty at the
+//! most. No place lists every cell, so a cell not among those Cells
+//! shows is reached by typing, and an ended one too. Each found comes as
+//! its whole row, since no watch serves a row for a cell that isn't
+//! shown.
+//!
+//! A cell is found by the start of a word of its name first, then by
+//! what names it (its address, quest, folder, machine and repositories),
+//! then by the words of what it's for and of the line it tells its
+//! peers, matched by the launcher's one matcher (ready-rows' fuzzy).
+//! Within each, the better match first, then the one order of cells.
+//! Nothing is kept between searches: with five thousand cells a search
+//! reads each once, and only the fifty it lists are made in to rows.
+
+use ready_rows::fuzzy::{Item, Typed};
+use serde_json::{Map, Value, json};
+
+use crate::cells_place::PLACE;
+use crate::realm::{Cell, Realm};
+use crate::{cell_row, mission};
+
+/// How many cells an answer lists at the most.
+pub const FOUND_MOST: usize = 50;
+
+/// What a cell is found by, the nearest to its name first.
+fn found_by(realm: &Realm, cell: &Cell) -> [String; 3] {
+    let session = cell.session;
+    let presence = session.presence();
+    let (title, folder) = session.named();
+    let short =
+        (realm.known.listed)(session.address()).map_or_else(String::new, |(short, _)| short);
+    let repositories: Vec<&str> = presence
+        .and_then(|presence| presence.get("trees"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|tree| tree["repo"].as_str())
+        .collect();
+    let addresses: Vec<&str> = session.addresses().collect();
+    let works = presence
+        .and_then(|presence| presence["worksOn"].as_str())
+        .unwrap_or("");
+    [
+        format!("{title} {short}"),
+        format!(
+            "{} {} {folder} {} {}",
+            addresses.join(" "),
+            session.quest(),
+            session.machine(),
+            repositories.join(" ")
+        ),
+        format!("{} {works}", mission::purpose(session)),
+    ]
+}
+
+/// The answer to a search ask, without its id: what its `words` find of
+/// Cells, the best first, as the keys of at most `FOUND_MOST` (or the
+/// `most` it says, where that's fewer) with each one's row beside them
+/// by key, how many were found in all, and the grade the launcher's
+/// searches answer with. An ask of another place is refused, saying so.
+pub fn answer(realm: &Realm, said: &Value) -> Value {
+    let words = said["words"].as_str().unwrap_or("");
+    let place = said["place"].as_str().unwrap_or(PLACE);
+    if place != PLACE {
+        return json!({
+            "words": words,
+            "error": {"code": "unknown-place", "message": format!("no place {place:?} here")},
+        });
+    }
+    let most = said["most"]
+        .as_u64()
+        .and_then(|most| usize::try_from(most).ok())
+        .filter(|most| *most > 0)
+        .map_or(FOUND_MOST, |most| most.min(FOUND_MOST));
+    let typed = Typed::of(words);
+    let mut found: Vec<(usize, i32, &Cell)> = if typed.is_empty() {
+        Vec::new()
+    } else {
+        realm
+            .cells()
+            .iter()
+            .filter_map(|cell| {
+                let (tier, score) = found_by(realm, cell)
+                    .iter()
+                    .enumerate()
+                    .find_map(|(tier, text)| Some((tier, Item::of(text).score(&typed)?)))?;
+                Some((tier, score, cell))
+            })
+            .collect()
+    };
+    // A stable sort, so those alike keep the one order of cells.
+    found.sort_by(|one, other| one.0.cmp(&other.0).then(other.1.cmp(&one.1)));
+    let rows: Vec<Value> = found
+        .iter()
+        .take(most)
+        .map(|(_, _, cell)| cell_row::row(realm, cell, PLACE, None))
+        .collect();
+    let keys: Vec<&str> = rows.iter().filter_map(|row| row["key"].as_str()).collect();
+    let by_key: Map<String, Value> = rows
+        .iter()
+        .filter_map(|row| Some((row["key"].as_str()?.to_owned(), row.clone())))
+        .collect();
+    json!({
+        "keys": keys, "rows": by_key, "found": found.len(),
+        "grade": if keys.is_empty() { 3 } else { 0 }, "words": words,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract;
+
+    /// What typing `words` in Cells finds of the contract's realm, by
+    /// address, with how many it found in all.
+    fn finds(words: &str) -> (Vec<String>, u64) {
+        let inputs = contract::inputs();
+        let now = contract::now_ms();
+        let answer = inputs.knowing(0, |known| {
+            answer(
+                &Realm::of(&inputs, known, now),
+                &json!({"ask": "search", "place": "cells", "words": words}),
+            )
+        });
+        let keys = answer["keys"]
+            .as_array()
+            .expect("an answer lists keys")
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|key| key.rsplit(':').next())
+            .map(str::to_owned)
+            .collect();
+        (keys, answer["found"].as_u64().unwrap_or(0))
+    }
+
+    #[test]
+    fn a_cell_is_found_by_its_name_before_what_names_it_before_what_it_is_for() {
+        assert_eq!(
+            finds("reef").0,
+            ["REEF01", "REEF02"],
+            "two named for the reef, in the one order"
+        );
+        assert_eq!(
+            finds("lamp").0,
+            ["LAMP01", "LAMP02"],
+            "one named for the lamp, once, before one whose address says it"
+        );
+        assert_eq!(finds("slip").0, ["DORY01"], "by what it works on");
+        assert_eq!(finds("tern").0, ["KELP01"], "by its machine");
+        assert_eq!(
+            finds("oldc").0,
+            ["OLDC01"],
+            "an ended cell too, by its address"
+        );
+        assert_eq!(finds("kelp").1, 7, "every cell in a folder is found by it");
+        assert_eq!(finds("  ").1, 0, "nothing typed finds nothing");
+        assert_eq!(
+            finds("zzz").0,
+            Vec::<String>::new(),
+            "nor does a word of none"
+        );
+    }
+
+    #[test]
+    fn an_answer_holds_each_found_cells_row_and_refuses_another_place() {
+        let inputs = contract::inputs();
+        let now = contract::now_ms();
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, now);
+            let found = answer(&realm, &json!({"place": "cells", "words": "void"}));
+            assert_eq!(found["keys"], json!(["row:cells:cell:VOID01"]));
+            assert_eq!(
+                found["rows"]["row:cells:cell:VOID01"]["name"], "The Void",
+                "its row comes with the answer"
+            );
+            assert_eq!(
+                (&found["grade"], &found["words"]),
+                (&json!(0), &json!("void"))
+            );
+            let none = answer(&realm, &json!({"place": "cells", "words": "zzz"}));
+            assert_eq!(none["grade"], 3, "nothing found grades as nothing");
+            let other = answer(&realm, &json!({"place": "quests", "words": "void"}));
+            assert_eq!(other["error"]["code"], "unknown-place");
+        });
+    }
+}

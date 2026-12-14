@@ -237,7 +237,7 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
 // that other now, which until now only the log said. Its lead is told
 // at once, by what the presence said before it went.
 #[tokio::test(start_paused = true)]
-async fn a_seat_whose_hold_comes_up_as_another_session_is_told_at_once() {
+async fn a_session_whose_hold_comes_up_as_another_session_is_told_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
@@ -395,13 +395,13 @@ pub(super) fn presents<'a>(
     holdings: &'a Holdings,
     (session, address, lead): (&str, &str, &str),
 ) -> Present<'a, Memory> {
-    let seat = connects(shared, holdings, Some(500));
+    let present = connects(shared, holdings, Some(500));
     let mut said = presence(session, address);
     said["orchestratedBy"] = json!(lead);
-    let answer = seat.be(said);
+    let answer = present.be(said);
     assert!(answer.is_ok(), "{session} is present: {answer:?}");
     answers(shared, lead);
-    seat
+    present
 }
 
 // What became of a seat is told once a close. One told at five

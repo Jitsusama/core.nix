@@ -26,7 +26,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use mycelium::share::exchange::SeatShared;
+use mycelium::share::exchange::SessionShared;
 use serde_json::{Value, json};
 
 mod room;
@@ -92,11 +92,11 @@ fn line_of(ran: &Output) -> Option<(Value, String)> {
 /// Which of the states a share stands in `stood` is, counted from
 /// none. No arm takes whatever is left: a state the code gains
 /// doesn't build here until its sentence is held below.
-fn state_of(stood: &SeatShared) -> usize {
+fn state_of(stood: &SessionShared) -> usize {
     match stood {
-        SeatShared::Now(_) => 0,
-        SeatShared::Already { above: false, .. } => 1,
-        SeatShared::Already { above: true, .. } => 2,
+        SessionShared::Now(_) => 0,
+        SessionShared::Already { above: false, .. } => 1,
+        SessionShared::Already { above: true, .. } => 2,
     }
 }
 
@@ -113,12 +113,12 @@ fn all_of(ran: &Output) -> String {
 #[test]
 fn each_sentence_of_a_share_its_node_made_ends_0_holding_the_letters_read() {
     let stands = [
-        SeatShared::Now("its scratch's handover".to_owned()),
-        SeatShared::Already {
+        SessionShared::Now("its scratch's handover".to_owned()),
+        SessionShared::Already {
             above: false,
             held: Some(2),
         },
-        SeatShared::Already {
+        SessionShared::Already {
             above: true,
             held: None,
         },

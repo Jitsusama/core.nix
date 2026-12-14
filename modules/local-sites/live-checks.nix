@@ -146,7 +146,8 @@ onLinux {
   # where the browser has no command for it, an arrow on the theme switch chooses a look and leaves the
   # cursor, the look holds to the next visit, its mark takes each look's tint, a
   # document under a hero answers a tap on its keys, and the web-design
-  # skill's page checks pass at two widths in both looks with nothing logged.
+  # skill's page checks pass at two widths in both looks with nothing logged,
+  # measuring nothing while a face is still on its way.
   # Chromium builds only on Linux.
   home-answers-its-keys = readsLive "home-answers-its-keys" {
     WEB_KIT = "${webKit}";
@@ -189,12 +190,8 @@ onLinux {
   # Node says once here so its cases and the browser's read one fleet: 131
   # cells named in a long line, fifty machines named in 37 characters, 370
   # pairs with a dense middle. The map's own test holds its names and
-  # going closer on that fleet; this one the
-  # list a row a line, a target tall, at 1728, 1280 and 1024 px, cut by the
-  # layout and whole once open, a fold set apart, a machine's row its trouble
-  # alone, a phone's row a name over its phrase, a row that asks saying it
-  # to be read in the ink of who must act, inside an opened machine too, and
-  # a row opened low in the window scrolled into it whole; and an opened
+  # going closer on that fleet; this one
+  # a row opened low in the window scrolled into it whole, and an opened
   # cell in the order of the eye, its name whole at one size on the map and
   # in the list, what it asks and its ways out before what is said aside,
   # the ways wrapped as whole ways with none alone, a plan's bars and count
@@ -204,13 +201,28 @@ onLinux {
   # screen reader, its outline with no part through another, nothing past
   # its side, clear of the foot and of every name, and the foot's line
   # never ending on a dot.
+  # And the outline read as the map is, on that fleet
+  # (list-reads-live-test.py), at those windows, his own 1260 px and a
+  # phone's: every mark, first letter and age on one line, to a pixel, on
+  # a measure of 46 rem from the title's edge; a cell that needs him one
+  # entry read down, its name whole, what it asks under it, smaller,
+  # lighter and in no colour, its mark's ring wearing that; no name cut
+  # while it could wrap and none inside a word; one face for names and
+  # sentences, the mono for figures and a machine's name; a group's name
+  # in sentence case and a mark for each of its cells, the rest counted;
+  # a mark named only while the pointer or the keys are on it, a press or
+  # Return on it opening its cell under its group's line, Tab reaching the
+  # marks from that line; a machine's name short, cut at its start; a
+  # wider rhythm between the three things the list holds; and no chevron,
+  # box or band.
   # And on that fleet gone quiet, as a real one stands most hours
   # (names-rest-live-test.py): a name starting by no mark but its own and a
   # line's room from every other, one mark in four named two steps closer;
   # and on the fleet as told, a step by key one glide, plus with a cell open
   # saying why it moved nothing, two names said aside read as a list, a
   # plan's title, what a cell is for and a row's name and ask cut at a
-  # word's end, and a phone's place broken only between its two parts.
+  # word's end, a phone's rows of an opened group among them, and a
+  # phone's place broken only between its two parts.
   # And the view's steps (view-steps-live-test.py): no name going as he
   # comes closer by key, the names he left shown as a cell is stepped out
   # of, every cell that needs him said in words, the scale of the view's
@@ -257,7 +269,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

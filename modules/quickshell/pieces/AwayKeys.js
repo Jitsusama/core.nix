@@ -1,6 +1,6 @@
 // When his keys back in use say him back over a mark that he is away
 // (MarkedAway.qml's `keyed`), worked out here, where a case reaches it
-// (tests/away-mark.qml). It stood in AwayMark.js until that file had
+// (tests/away-keys.qml). It stood in AwayMark.js until that file had
 // room for no more.
 .pragma library
 
@@ -75,9 +75,55 @@ function heard(before, still, at) {
 // after he left followed them as the next minute (a council,
 // 2026-12-14). `heard` sees a clock set back only where the next key
 // lands on a kept minute or before one. Dropped so, five minutes of
-// keys that follow one another are asked for anew.
+// keys that follow one another are asked for anew. A time that is
+// none drops it too, as `heard` and `back` refuse one: kept through
+// one, a clock set back across that reading went unseen (a council,
+// 2026-12-14). The piece's own clock gives no such time; a case
+// does.
 function clocked(tally, last, now) {
-    return now < last ? null : tally;
+    return [last, now].every(Number.isFinite) && now >= last ? tally : null;
+}
+
+// What the journal is told where a tally that holds minutes is
+// dropped for a clock read behind, and "" where none is, or where
+// a time is none and so read behind nothing: the mark then stands
+// longer than his keys would have had it, and nothing said why, where
+// every other place his keys are held back writes a line (a council,
+// 2026-12-14). Whether it is dropped is `clocked`'s own answer, so
+// the two can't move apart. It names no count of minutes: the coming
+// back's own time stays under the old reading, so his keys wait for
+// the clock to pass ten minutes after it again, an hour and more
+// where it was set back an hour, and "five more" was untrue of that
+// (a council, 2026-12-14). It ends on what does take the mark off.
+const BEHIND = "launcher: the clock reads behind where it was last read, so the minutes "
+    + "his keys were heard in count for nothing and are asked for anew, the longer the "
+    + "further it was set back: Say You're Back takes the mark off";
+function behind(tally, last, now) {
+    const holds = Array.isArray(tally?.keyed) && tally.keyed.length > 0;
+    const read = [last, now].every(Number.isFinite);
+    return holds && read && clocked(tally, last, now) === null ? BEHIND : "";
+}
+
+// The coming back a tally's minutes could still say him back by, and 0
+// where there is none: the one the shell says stands (`still`), where
+// the tally is of it and it came after the mark said at `marked`. The
+// journal's line for minutes dropped is for these alone. Keys in use
+// from before the mark, a mark with no time and a tally of an older
+// coming back say nothing of him whatever the clock reads (`back`), so
+// of those the line said minutes were asked for anew where none ever
+// counted (a council, 2026-12-14).
+function counting(tally, still, marked) {
+    const since = still?.word === "here" ? still.since : 0;
+    const after = [since, marked].every(Number.isFinite) && marked > 0 && since > marked;
+    return after && tally?.since === since ? since : 0;
+}
+
+// Whether his keys, back in use since `since`, may yet ask the door
+// for that coming back: one not asked for (`asked`), or one left to
+// ask again (`again`, none while 0). One the door answered waits on
+// no minutes of theirs.
+function yet(since, asked, again) {
+    return since !== 0 && (since !== asked || again > 0);
 }
 
 // Whether the tally is hands at the keys at `now`: the five newest
@@ -134,22 +180,53 @@ function over(words, marked) {
 // same coming back ask again: a door that was gone, a program that
 // failed. Any answer of the door's own is its word for that coming
 // back, nobody at the keys among them: the door's keeper says to ask
-// that again only at his press (AwayMark.js's KINDS).
+// that again only at his press (AwayMark.js's KINDS). So is the
+// door's word that it was asked wrongly (`wrongly`), a fault of ours
+// that the same ask a minute on doesn't mend: read as a program that
+// failed, it was asked again for as long as he typed (a council,
+// 2026-12-14).
 function retries(became) {
-    return became.doorless === true || became.kind === "fault";
+    return became.doorless === true || (became.kind === "fault" && became.wrongly !== true);
 }
 
-// From when the same coming back may ask again, its ask at `asked`
-// having been the `tries`th in a row to end so: a minute on, then two,
-// four, and so on to an hour at most. Timed from the ask and not from
-// its end, a tick's ask was asked again two ticks on and not one; and
-// with a minute between each, a door broken for good was started, and
-// the journal told so, at every minute he typed (a council,
-// 2026-12-14).
+// What the journal says beside the exit of an ask of his keys that
+// say-back made bare, and nothing where it made none so: a door from
+// before it took a mark's time is asked as a press asks, the mark
+// coming off unweighed, and the journal's line for that read as a
+// weighed ask's (a council, 2026-12-14). say-back says it did on
+// stderr (`err`) in a line under its name (../say-back.sh), known by
+// how it opens (BARE; tests/say-back-marks-first.sh reads the pattern
+// from this file and holds it to the line a run wrote, so it stays on
+// the one line and between its slashes).
+const BARE = /^say-back:\s+this door takes no mark's time\b/;
+const BARELY = "the door takes no mark's time, so it was asked as a press asks";
+function bare(err) {
+    return String(err ?? "").split("\n").some(one => BARE.test(one.trim())) ? BARELY : "";
+}
+
+// From when the same coming back may ask again, its ask having ended
+// at `ended`, the `tries`th in a row to end so: a minute on from the
+// start of the minute it ended in, then two, four, and so on to an
+// hour at most. With a minute between each, a door broken for good
+// was started, and the journal told so, at every minute he typed (a
+// council, 2026-12-14). It runs from the minute's start so that the
+// tick after a tick's ask asks again however soon in its minute it
+// is handled: run from the ask to the millisecond, that tick asked
+// only where it was handled no sooner than the last, and run from
+// the ask at all, a door slower to fail than it was left was asked
+// again the moment it ended (a council, 2026-12-14).
 const AGAIN_AT_MOST = 60 * MINUTE;
-function leftTo(asked, tries) {
+function leftTo(ended, tries) {
     const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
-    return asked + Math.min(AGAIN_AT_MOST, doubled);
+    return Math.floor(ended / MINUTE) * MINUTE + Math.min(AGAIN_AT_MOST, doubled);
+}
+
+// How many asks in a row ended so (`tries`) as his keys, back in use
+// since `since`, ask again: counted on for the coming back last asked
+// for (`asked`), and from none for another, whose first failure is
+// left a minute as any first is.
+function tried(tries, since, asked) {
+    return since === asked ? tries : 0;
 }
 
 // Since when his keys have been back in use, where at `now` that says

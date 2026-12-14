@@ -11835,7 +11835,7 @@ fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     asked_of_worker(worker, &ask).map_err(|error| {
         let why = error.to_string();
         if why.starts_with(NO_SUCH_ASK) {
-            io::Error::other(mycelium::share::exchange::SeatShared::untaken(&why))
+            io::Error::other(mycelium::share::exchange::SessionShared::untaken(&why))
         } else {
             error
         }

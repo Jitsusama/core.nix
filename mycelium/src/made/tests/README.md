@@ -7,3 +7,8 @@ module of that file's `mod tests`, whose helpers it shares.
 for agents to share, which has two names while one gives way to the
 other: a book reads both as one list, writes a machine to the
 earlier, and takes one out of each that stands.
+
+`called.rs` holds the cases of the name a make's line gives its
+machine: the book keeps one that reads as a name, and one that
+doesn't leaves the machine made and kept with none, the log told
+which machine's.

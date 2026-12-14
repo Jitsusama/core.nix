@@ -186,6 +186,9 @@ pub struct Inputs {
     /// The node's `carry` records, each carry an orchestrator ordered
     /// over the last day, as it stands.
     pub carries: Held,
+    /// The node's machines and what the agents hold of this one, which
+    /// only the mycelium's places read.
+    pub measured: crate::measured::Measured,
     /// The to-do daemon's `to-do` records.
     pub to_dos: Held,
     /// The windows daemon's `window` records.
@@ -394,8 +397,11 @@ impl Inputs {
 
     /// The titles of what a quest waits on Joel for, as For You says them:
     /// what he can do now, then what he can't yet, each in the to-do
-    /// daemon's order, and nothing done.
-    fn needs(&self, quest: &str) -> Vec<String> {
+    /// daemon's order, and nothing done. Whose quest a to-do counts for is
+    /// `joels::quest_of`'s to say, as for who waits on him: one a session
+    /// on another machine said counts only where that session keeps the
+    /// quest.
+    pub(crate) fn needs(&self, quest: &str) -> Vec<String> {
         let mut waiting: Vec<(bool, i64, String)> = self
             .to_dos
             .records()
@@ -403,7 +409,7 @@ impl Inputs {
                 let said = |path| record.pointer(path).and_then(Value::as_str);
                 let state = said("/state")?;
                 let title = said("/item/title").filter(|title| !title.is_empty())?;
-                (state != "done" && said("/item/quest") == Some(quest)).then(|| {
+                (state != "done" && crate::joels::quest_of(record) == Some(quest)).then(|| {
                     let order = record.get("order").and_then(Value::as_i64).unwrap_or(0);
                     (state != "now", order, title.to_owned())
                 })
@@ -883,7 +889,7 @@ impl Inputs {
 
     /// Every closed orchestrator's record, the one last live first
     /// (closed.rs), each folder it names looked for as it's made.
-    fn closed(&self) -> Vec<Value> {
+    pub fn closed(&self) -> Vec<Value> {
         let listed = self
             .orchestrators
             .as_ref()
@@ -940,6 +946,13 @@ impl Inputs {
 
     /// The same, judged at `now_ms`, which the cases pass in.
     pub fn made_as(&self, now_ms: u128) -> served::Made {
+        self.knowing(now_ms, |known| self.made_knowing(known, now_ms))
+    }
+
+    /// Hands `read` what every row is made knowing at `now_ms`, beyond a
+    /// session's own record, so the mycelium's places (ready.rs) judge a
+    /// cell by what these rows do.
+    pub fn knowing<R>(&self, now_ms: u128, read: impl FnOnce(&Known) -> R) -> R {
         let joel_can = JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record))
             .at(i64::try_from(now_ms).unwrap_or(i64::MAX))
             .joining(&self.joined)
@@ -967,6 +980,12 @@ impl Inputs {
             map: self.map.as_deref(),
             home: self.home(),
         };
+        read(&known)
+    }
+
+    /// Every record served, made knowing `known` at `now_ms`.
+    fn made_knowing(&self, known: &Known, now_ms: u128) -> served::Made {
+        let (joel_can, jobs, put_off) = (known.joel_can, known.jobs, known.put_off);
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);
         // With them, the boot they're of, and the places kept.
@@ -982,12 +1001,12 @@ impl Inputs {
         // its row's hue and the networks' counts do.
         let states: Vec<_> = sessions
             .iter()
-            .map(|one| match one.stands_to_joel(&joel_can, &jobs) {
-                Stands::Needs if put_off(*one) => one.stands_wanting_nothing(&jobs),
+            .map(|one| match one.stands_to_joel(joel_can, jobs) {
+                Stands::Needs if put_off(*one) => one.stands_wanting_nothing(jobs),
                 stands => stands,
             })
             .collect();
-        let mut rows = row::rows(&sessions, &known, &self.words);
+        let mut rows = row::rows(&sessions, known, &self.words);
         let answers = self.answers();
         let answering: HashSet<&str> = answers
             .iter()
@@ -1037,11 +1056,7 @@ impl Inputs {
                 .map(|(_, one)| Session(one))
                 .collect::<Vec<_>>(),
         ))
-        .with_wants(wants::records(
-            &sessions,
-            &joel_can,
-            (&self.put_off, now_ms),
-        ))
+        .with_wants(wants::records(&sessions, joel_can, (&self.put_off, now_ms)))
         .with_talks(self.talks_served())
         .with_starts(self.starts.records())
     }
@@ -2289,6 +2304,31 @@ mod tests {
              "item": {"title": "Elsewhere", "quest": "QEST-B"}}
         ]}));
         assert_eq!(inputs.needs("QEST-O"), ["Now", "Later"]);
+    }
+
+    #[test]
+    fn a_quests_needs_leave_out_what_a_session_elsewhere_said_that_isnt_its_keeper() {
+        let mut inputs = inputs();
+        inputs.to_dos.took(&json!({"records": [
+            {"key": "to-do:QEST-20261107-HARBOR:a", "state": "now", "order": 1,
+             "far": true, "of": "SKIFF1/s-skiff",
+             "item": {"title": "Skiff's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:b", "state": "later", "order": 2,
+             "far": true, "of": "HARBOR/s-harbor",
+             "item": {"title": "Its Keeper's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:c", "state": "now", "order": 3,
+             "far": true, "of": "/s-nobody",
+             "item": {"title": "Nobody's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:d", "state": "now", "order": 4,
+             "item": {"title": "The Folder's", "quest": "QEST-20261107-HARBOR"}}
+        ]}));
+        assert_eq!(
+            inputs.needs("QEST-20261107-HARBOR"),
+            ["The Folder's", "Its Keeper's"],
+            "a quest's drawer and its Close count the folder's to-dos and those its keeper \
+             said elsewhere, and none a session elsewhere said that isn't its keeper: the \
+             quest on such a record is that session's own word"
+        );
     }
 
     #[test]

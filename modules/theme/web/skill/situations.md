@@ -150,6 +150,31 @@ It's a proposal other people will weigh, with the plan as its spine:
   improved, where each thing goes, who acts, and how anyone would know
   they did.
 
+The rebuild was six pages, the first a case set out by topic in some
+2,500 words. Of it: "[the rebuild] works, but it still
+needs improvements. it needs to be more of a narrative, needs to show how
+it will help, ensure that nothing important will be missed, that various
+levels of importance will get treated in a way that if effective, that it
+will give people what they need with minimal mental effort &etc."
+(2026-12-14). The next told one real morning twice and then the plan, in
+terse third person, with labelled rows under nearly every part, and by
+its builder's count ran longer. Of it: "the website needs to connect with
+people more and use less walls of cryptic text. any text needs to be
+approachable, understandable, and serve a specific person to help a person
+understand and connect with it." (2026-12-14). The first of the two
+passed the walls probe: its words had drawings among them.
+
+- **It's a story one reader follows.** A real day, told as it goes today
+  and as it would go, and the plan as what makes the second one true. A
+  case argued topic by topic is still not a narrative.
+- **It shows that it helps, and that nothing important is missed.** What
+  each level of importance gets, and what catches a miss, are drawn on
+  the first page, since that is the fear a quieter system raises.
+- **Every sentence is for one person**, said to them: what you'll see,
+  what you'll do, what stops reaching you. Rows stay where a reader looks
+  something up, and nowhere else. Terse rows about roles and routes,
+  under every part, read as cryptic however few words each holds.
+
 ## A Change to How We Work, Put to Him
 
 He decides, and wants to be shown that the thinking was done. Of a page
@@ -199,6 +224,28 @@ enough thought through. i don't want to disable the animals playing."
 and giving me fully baked ideas rather than making me make a ton of micro
 decisions" (2026-12-12).
 
+The next page for the same idea answered those words with more to read
+and more to work: 1,635 words in seven parts, a film a button started,
+and a stage of three looks and eight buttons. Of it: "the site is shit to
+interact with, i don't like the words they feel off, it does not spark joy
+at all. the whole site is confusing and hard for me to understand what you
+are trying to show." Then: "the end result needs to look amazing, not like
+shit. it needs to follow my aeshtetics. i prefer iconography way more, and
+having it not feel cheap and shitty." And: "It HAS to at least look more
+refined than what I have. i have insanely high requirements for looks, and
+feel, and beauty, and whimsy and joy." (all 2026-12-14). The one after it,
+582 words in four parts, has no word of his.
+
+The fifth opened on today's strip over the proposed one, both at their
+true size, the new one playing one round by itself: 652 words in four
+parts, one button, to pause, and every mark in the animals' own grid and
+shading (`examples/sketch.md`). Of it: "i actually like that quite a bit more than what i have
+now. I'm not yet convinced about super+o, but the rest seems nice. I think
+super+o needs a lot more thinking and refinement." (2026-12-14). Super O,
+the list a key opens, was the one part the page called "a shape, not a
+design". Its builder's reading of what moved him: true size first, beside
+today's; one family of drawings; far fewer words.
+
 - **The thing first, at its true size, in its own drawings.** His current
   art and marks, never an older set scaled up, on a sketch of his own
   screen at the size he sees it. He judges what's drawn.
@@ -216,6 +263,18 @@ decisions" (2026-12-12).
 - **The next version answers his words line by line**, each part opening
   from the sentence it answers.
 - **It asks where a sketch is wrong**, never which one.
+- **The page is held to the look it proposes.** A sketch of something
+  beautiful that is itself plain, wordy or fiddly has already answered
+  him. It looks more refined than what he has now, and it's drawn in the
+  thing's own pictures before any sentence explains them.
+- **It shows before it's worked.** What the idea does plays by itself on
+  the first screen. A stage to operate, a film to start and looks to
+  switch between each ask him to do the showing.
+- **The true size is the one that counts**, drawn crisp on his screen: a
+  drawn pixel a whole number of his panel's, at whole-pixel origins. The
+  close-ups are the key to it and follow it.
+- **A part shown before it's designed is judged as shown.** Saying it is
+  only a shape doesn't spare it. Leave it for its own page, or design it.
 
 ## A Page That Says How Things Stand
 
@@ -238,6 +297,16 @@ were built and judged by the sessions leading them, so hold it lightly.
   him for five hours after it didn't.
 - **It's laid out for the days it hasn't had yet**: tried with more rows
   than it holds today.
+
+## One This File Doesn't Hold
+
+An invitation, an announcement, a page that asks two hundred people for
+ten seconds and one click: some situations have no part here and no
+study. Say so in the five lines, and name it yourself. Take a first
+screen's composition from the nearest loved page and nothing else of its
+form: its chapters, its argument and its length answer a reader this page
+doesn't have. Once he has judged the page, its situation goes in here
+with his words.
 
 ## The Ones That Have a Study
 

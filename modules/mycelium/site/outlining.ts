@@ -12,8 +12,9 @@ import { type Marking, rowsOf } from "../../local-sites/kit/outline.ts";
 import { type Layer, minus, Walk } from "../../local-sites/kit/walk.ts";
 import type { Now } from "./model.ts";
 import { openedOf } from "./opened.ts";
-import { flat, type Line, outlineOf } from "./outline.ts";
+import { flat, foldOf, type Line, outlineOf } from "./outline.ts";
 import { outline } from "./rows.ts";
+import { Strips } from "./strip.ts";
 import { lineOf, markOf, write } from "./tree.ts";
 import { needing, type Web } from "./web.ts";
 
@@ -35,7 +36,10 @@ class Outlining {
   readonly #tree: HTMLElement;
   readonly #find: Layer;
   readonly #unfolded = new Set<string>();
+  readonly #strips: Strips;
   #named: string | null = null;
+  // The cell a mark on a group's line was pressed for: its row, and the fold it is listed in.
+  #picked: { readonly id: string; readonly fold: string } | null = null;
   #lines: readonly Line[] = [];
   #drawn: Drawn | undefined;
 
@@ -49,11 +53,19 @@ class Outlining {
       hides: () => this.#drawn?.query.trim() !== "",
       unfold: (id) => this.#unfold(id),
       part: markOf,
+      // With nothing open, stepping out lets go of the cell picked by its mark, then of a name.
       letGo: () => {
+        if (this.#letPicked()) {
+          return true;
+        }
         const was = held();
         letGo();
         return was;
       },
+    });
+    this.#strips = new Strips(tree, {
+      nameOf: (cell) => this.#drawn?.web.marks.get(cell)?.cell?.short,
+      open: (cell) => this.#pick(cell),
     });
     this.#hear(tree);
   }
@@ -74,7 +86,7 @@ class Outlining {
     let hovered = "";
     tree.addEventListener("pointermove", (event) => {
       const at = `${event.clientX} ${event.clientY}`;
-      const id = lineOf(event.target)?.dataset["id"];
+      const id = lineOf(event.target, true)?.dataset["id"];
       if (at !== hovered && id !== undefined) {
         this.pointAt(id);
       }
@@ -84,11 +96,80 @@ class Outlining {
 
   /**
    * The keys that walk the outline. Minus steps out a layer a press: of `first`, then of a row
-   * open, then of the name being found, and goes up only with none of them there.
+   * open, then of the cell picked by its mark, then of the name being found, and goes up only
+   * with none of them there.
    */
   keys(first: Layer): Actions {
     const row: Layer = [() => this.walk.path.length > 0, () => this.walk.stepOut()];
-    return { ...this.walk.keys(), "-": minus(first, row, this.#find) };
+    const picked: Layer = [() => this.#lone() !== null, () => this.#letPicked()];
+    return { ...this.walk.keys(), "-": minus(first, row, picked, this.#find) };
+  }
+
+  /**
+   * The cell picked by its mark while it stands alone under its group's line: none once its
+   * group is opened, which lists it with the rest, nor while a name is found.
+   */
+  #lone(): { readonly id: string; readonly fold: string } | null {
+    const [picked, drawn] = [this.#picked, this.#drawn];
+    if (picked === null || drawn === undefined || drawn.query.trim() !== "") {
+      return null;
+    }
+    return this.#unfolded.has(picked.fold) ? null : picked;
+  }
+
+  /**
+   * The picked cell in the group `drawn` lists it in, which a reading may have moved it to,
+   * so what lets it go follows it there; none once no group lists it.
+   */
+  #followed(drawn: Drawn): { readonly id: string; readonly fold: string } | null {
+    const picked = this.#picked;
+    if (picked === null) {
+      return null;
+    }
+    const at = foldOf(drawn.web, picked.id.slice(2));
+    return at === undefined ? null : { id: picked.id, fold: at.fold };
+  }
+
+  /**
+   * Lets go of the cell picked by its mark, so its row goes from under its group's line,
+   * the cursor going to that line where it stood on the row; false where none stands so.
+   */
+  #letPicked(): boolean {
+    const lone = this.#lone();
+    this.#picked = null;
+    if (lone === null) {
+      return false;
+    }
+    if (this.walk.cursor === lone.id) {
+      this.walk.putOn(lone.fold);
+    }
+    this.walk.redraw({ arriving: true, scroll: true });
+    return true;
+  }
+
+  /**
+   * Opens the cell a mark on a group's line stands for, the keys back in the outline. Under
+   * a group that is shut its row stands alone under the group's line, and opens there; in
+   * one that is open it opens where it is listed, the rest of a long list unfolded for it.
+   */
+  #pick(cell: string): void {
+    const at = this.#drawn === undefined ? undefined : foldOf(this.#drawn.web, cell);
+    if (at === undefined) {
+      return;
+    }
+    const id = `c:${cell}`;
+    this.#picked = { id, fold: at.fold };
+    if (at.rest && this.#unfolded.has(at.fold)) {
+      this.#unfolded.add(`more:${at.fold}`);
+    }
+    this.#tree.focus({ preventScroll: true });
+    this.walk.redraw(AS_IT_STANDS);
+    if (this.walk.path.at(-1) === id) {
+      this.walk.putOn(id);
+      this.walk.mark({ arriving: true, scroll: true });
+    } else {
+      this.walk.toggle(id);
+    }
   }
 
   /** The cell open deepest, by its address, or none. */
@@ -104,6 +185,7 @@ class Outlining {
    */
   draw(drawn: Drawn, marking: Marking = AS_IT_STANDS): void {
     this.#drawn = drawn;
+    this.#picked = this.#followed(drawn);
     this.walk.redraw(marking);
   }
 
@@ -119,21 +201,31 @@ class Outlining {
       unfolded: this.#unfolded,
       query: drawn.query,
       named: this.#named,
+      picked: this.#picked?.id ?? null,
     });
-    write(
-      this.#tree,
-      outline(this.#lines, {
-        opened: (cell) => openedOf(drawn.web, cell),
-        deepest: path.at(-1),
-      }),
-    );
+    const rows = outline(this.#lines, {
+      opened: (cell) => openedOf(drawn.web, cell),
+      deepest: path.at(-1),
+    });
+    // What was written anew has every mark of each group: they are fitted to their lines,
+    // and the keys stay on the mark that had them.
+    const held = this.#strips.held;
+    if (write(this.#tree, rows)) {
+      this.#strips.fit(held);
+    }
     return true;
   }
 
-  /** Opens the fold named `id` to the rows it stands for, after it at its level, or shuts it. */
+  /**
+   * Opens the fold named `id` to the rows it stands for, after it at its level, or shuts it.
+   * A group opened or shut lists the cell picked by its mark with the rest, and alone no more.
+   */
   #unfold(id: string): void {
     if (!this.#unfolded.delete(id)) {
       this.#unfolded.add(id);
+    }
+    if (this.#picked?.fold === id) {
+      this.#picked = null;
     }
     this.walk.redraw({ arriving: false, scroll: true });
   }

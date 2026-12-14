@@ -138,11 +138,11 @@ began_at=$(date -u +%s)
 here=$(uname -n 2> /dev/null) || here=${HOSTNAME}
 aged=
 {
-  date -u +%FT%TZ
+  date -u +%FT%TZ 2>> "${out}/said.date"
   echo "${here}"
-  nproc
-  uptime
-} > "${L}" 2>&1
+  nproc 2>> "${out}/said.nproc"
+  uptime 2>> "${out}/said.uptime"
+} > "${L}"
 # What the shell that asked this names for the run's steps is said where
 # it names anything: where main is fetched from, where that isn't
 # origin, and the program red-first runs as cargo, where the name isn't
@@ -325,12 +325,12 @@ fi
 # sieved all the same, and one a sed can't read is left out with a line
 # that says so: nothing git says ends a run. Git names a place as it
 # was handed, so each line a program this asks says of its errand is
-# kept by that program's name beside the log and said under the name
-# ahead of a step, a red and the run's end, one that holds a byte that
-# is no plain one as bash writes it: none reads as this run's own.
+# kept by that program's name beside the log and said once under the
+# name ahead of a step, a red and the run's end, one that holds a byte
+# that is no plain one as bash writes it: none reads as the run's own.
 heard() {
   local who one LC_ALL=C
-  for who in git bash grep cargo; do
+  for who in git bash grep cargo date nproc uptime; do
     [[ -s ${out}/said.${who} ]] || continue
     while IFS= read -r one || [[ -n ${one} ]]; do
       [[ ${one} != *[![:print:]]* ]] || printf -v one '%q' "${one}"
@@ -435,14 +435,14 @@ fi
 # A folder used before says nothing of that run while this one runs.
 rm -f "${out}/rc" "${out}/rc.txt" "${out}"/fetch-*.words
 end() {
-  heard
   {
-    date -u +%FT%TZ
-    uptime
+    date -u +%FT%TZ 2>> "${out}/said.date"
+    uptime 2>> "${out}/said.uptime"
+    heard
     echo "seconds=${SECONDS}"
     [[ -z ${aged} ]] || echo "head-age=${aged}"
     echo "rc=$1"
-  } >> "${L}" 2>&1
+  } >> "${L}"
   echo "rc=$1" > "${out}/rc"
   echo "rc=$1" > "${out}/rc.txt"
   echo "writers-gate: rc=$1, said in ${L}"
@@ -690,6 +690,7 @@ elif [[ -f ${asks} ]] && ! step format "${K}/rf" "${dev[@]}" -c bash "${asks}"; 
   exit 1
 fi
 bad=0
+heard
 echo "the tests run at the head ${H:0:12}: what main gained since ${base:0:12} is not run" \
   "against it" >> "${L}"
 step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" &

@@ -141,7 +141,7 @@ def test_a_page_never_shown_fails_naming_its_window_and_look(
     """A bare timeout names neither, and which of a page's four tabs stayed unseen is the lead."""
     opened = tab("shoals/", PHONE)
     monkeypatch.setattr(opened, "page", StandIn(shown=False), raising=False)
-    unseen = r"still unseen past its cap, 10000 ms, at \(390, 844\) in the dark look"
+    unseen = r"unseen or short a face past its cap, 10000 ms, at \(390, 844\) in the dark look"
     with pytest.raises(AssertionError, match=unseen):
         opened.passes_the_skills_checks()
 

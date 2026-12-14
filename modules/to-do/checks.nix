@@ -73,12 +73,17 @@ onLinux {
   # for here, its owner said with its machine, what is found
   # of one and Joel's word on one in no file, neither standing for the
   # folder's to-do that takes its key nor the file's word for one, his
-  # word told only of the to-do of the session it was given on and an
-  # act on one that changed hands refused, its check worded as its
-  # session's with no
-  # command read whatever the item says, a key the folder says left the
-  # folder's, one said twice heard from the session that still runs,
-  # and gone once its session says it no more.
+  # word told only of the to-do of the session it was given on and of
+  # that saying of it, an act on one that changed hands or says
+  # something else by now refused, one whose session goes by no address
+  # offered its put-off alone, each marked as said elsewhere, his done
+  # on one handed to its session through the node by its address and
+  # sent again by itself once refused, told no longer once a minute
+  # unsent with its record saying it is owed, its check
+  # worded as its session's with no command read whatever the item
+  # says, a key the folder says left the folder's, one said twice heard
+  # from the session that still runs, and gone once its session says it
+  # no more.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
@@ -120,8 +125,8 @@ onLinux {
         { home-manager.users.someone.jitsusama.mycelium.realm = "harbour"; }
       ]);
       # The node the unit `name` of the account `of` is started to follow,
-      # the word after its --node, or null where it passes none. The socket
-      # itself is typed out once, in the agents daemon's check, and this
+      # the word after its --node, or null where it passes none. Of this
+      # pair the agents daemon's check types the socket out, and this
       # one's is held equal to that unit's rather than typed again.
       nodeOf =
         of: name:

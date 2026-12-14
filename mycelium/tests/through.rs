@@ -364,10 +364,10 @@ fn a_machine_asked_from_a_terminal_holds_it_raw_for_the_join_and_as_found_where_
             found.local_modes.contains(cooked) && found.input_modes.contains(steered),
             "a terminal is found cooked"
         );
-        let mut room = mycelium(dir.path(), &socket);
-        room.args(["ssh", "--from", "kestrel"])
+        let mut ssh = mycelium(dir.path(), &socket);
+        ssh.args(["ssh", "--from", "kestrel"])
             .env("SSH_ORIGINAL_COMMAND", asked);
-        let ended = pty_process::blocking::Command::from(room)
+        let ended = pty_process::blocking::Command::from(ssh)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn(pts)

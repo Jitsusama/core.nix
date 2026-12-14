@@ -20,26 +20,29 @@ fn a_devices_days_are_let_go_at_a_turn_since_its_number_may_be_another_disks_nex
     // what is plugged in next: its days aren't set by, so they are
     // never taken up as those of whatever has the number then.
     let mut kept = Least::default();
-    assert!(note(&mut kept, DECEMBER_9, DATA, OTHER, 5 * GIB), "a day");
+    assert!(
+        note(&mut kept, DECEMBER_9, DATA, OTHER, 5 * GIB).is_some(),
+        "a day"
+    );
     let other = OTHER + 16;
     assert!(
-        note(&mut kept, DECEMBER_9 + 60.0, DATA, other, 6 * GIB),
+        note(&mut kept, DECEMBER_9 + 60.0, DATA, other, 6 * GIB).is_some(),
         "read as another device"
     );
     let place = &kept.places[DATA];
     assert_eq!(place.disk, other, "{place:?}");
     assert_eq!(place.days, days(&[("2026-12-09", 6 * GIB)]), "{place:?}");
     assert_eq!(place.before, [], "no day of the first is set by");
+    // Less than the device before had in use: its most isn't this
+    // one's, nor its least.
     assert!(
-        note(&mut kept, DECEMBER_9 + 120.0, DATA, OTHER, 7 * GIB),
+        note(&mut kept, DECEMBER_9 + 120.0, DATA, OTHER, 4 * GIB).is_some(),
         "the first number again"
     );
     let place = &kept.places[DATA];
-    assert_eq!(
-        place.days,
-        days(&[("2026-12-09", 7 * GIB)]),
-        "only what is read of it now: {place:?}"
-    );
+    let only = days(&[("2026-12-09", 4 * GIB)]);
+    assert_eq!(place.days, only, "only what is read of it now: {place:?}");
+    assert_eq!(place.most, only, "its most too: {place:?}");
     assert_eq!(place.before, [], "{place:?}");
 }
 
@@ -64,7 +67,7 @@ fn a_devices_days_a_file_holds_set_by_are_neither_taken_up_nor_said() {
         "whatever has the number now, the days aren't said as its"
     );
     assert!(
-        note(&mut kept, DECEMBER_9 + 60.0, DATA, other, 6 * GIB),
+        note(&mut kept, DECEMBER_9 + 60.0, DATA, other, 6 * GIB).is_some(),
         "read on that number"
     );
     let place = &kept.places[DATA];
@@ -93,10 +96,13 @@ fn days_under_a_number_with_its_top_bit_set_are_set_by_only_on_the_machine_it_na
     // letting a container's days go.
     let names = named_on(cfg!(target_os = "linux"), ONE);
     let mut kept = Least::default();
-    assert!(note(&mut kept, DECEMBER_9, DATA, ONE, 5 * GIB), "a day");
+    assert!(
+        note(&mut kept, DECEMBER_9, DATA, ONE, 5 * GIB).is_some(),
+        "a day"
+    );
     let two = ONE + 16;
     assert!(
-        note(&mut kept, DECEMBER_9 + 60.0, DATA, two, 6 * GIB),
+        note(&mut kept, DECEMBER_9 + 60.0, DATA, two, 6 * GIB).is_some(),
         "read on another such number"
     );
     let place = &kept.places[DATA];
@@ -112,7 +118,7 @@ fn days_under_a_number_with_its_top_bit_set_are_set_by_only_on_the_machine_it_na
     let mut held = least(&[(DATA, two, &[("2026-12-09", 6 * GIB)])]);
     held.places.get_mut(DATA).unwrap().before = vec![set_by];
     assert!(
-        note(&mut held, DECEMBER_9 + 60.0, DATA, ONE, 7 * GIB),
+        note(&mut held, DECEMBER_9 + 60.0, DATA, ONE, 7 * GIB).is_some(),
         "read on the number they are set by under"
     );
     let place = &held.places[DATA];
@@ -127,7 +133,7 @@ mod between_pools {
     use super::super::least::{
         DATA, DAY, DECEMBER_9, GIB, HOME, ONE, as_kept, days, keeping, seen,
     };
-    use disk_guard::least::{BEFORE, Days, Earlier, FILE, Least, note, of};
+    use disk_guard::least::{BEFORE, Days, Due, Earlier, FILE, Least, STEP, load, note, of};
     use std::fs;
     use std::path::Path;
 
@@ -137,11 +143,26 @@ mod between_pools {
     #[test]
     fn a_place_on_another_disk_has_its_days_set_by_and_none_of_them_said_of_that_disk() {
         let mut kept = Least::default();
-        assert!(note(&mut kept, DECEMBER_9, DATA, TWO, 5 * GIB), "a day");
         assert!(
-            note(&mut kept, DECEMBER_9 + DAY, DATA, TWO, 6 * GIB),
+            note(&mut kept, DECEMBER_9, DATA, TWO, 5 * GIB).is_some(),
+            "a day"
+        );
+        assert!(
+            note(&mut kept, DECEMBER_9 + DAY, DATA, TWO, 6 * GIB).is_some(),
             "another"
         );
+        assert_eq!(
+            note(
+                &mut kept,
+                DECEMBER_9 + DAY + 30.0,
+                DATA,
+                TWO,
+                6 * GIB + STEP
+            ),
+            Some(Due::Soon),
+            "a step over it, so the day's most is not its least"
+        );
+        let highs = days(&[("2026-12-09", 5 * GIB), ("2026-12-10", 6 * GIB + STEP)]);
         let dir = tempfile::tempdir().unwrap();
         let write = |kept: &Least| {
             fs::write(dir.path().join(FILE), serde_json::to_string(kept).unwrap()).unwrap();
@@ -173,23 +194,34 @@ mod between_pools {
         // A beat that meets the place on another disk, as between its
         // disk's unmounting and the guard's next look, sets its days by.
         assert!(
-            !note(&mut kept, DECEMBER_9 + DAY + 60.0, DATA, TWO, 6 * GIB),
+            note(&mut kept, DECEMBER_9 + DAY + 60.0, DATA, TWO, 6 * GIB).is_none(),
             "the same disk, the same least: nothing changes"
         );
         assert!(
-            note(&mut kept, DECEMBER_9 + DAY + 120.0, DATA, ONE, 6 * GIB),
+            note(&mut kept, DECEMBER_9 + DAY + 120.0, DATA, ONE, 6 * GIB).is_some(),
             "another disk at the place is a change, though the day has that least"
         );
         let set_by = Earlier {
             disk: TWO,
             days: both.clone(),
+            most: highs.clone(),
             ..Earlier::default()
         };
+        let beneath = days(&[("2026-12-10", 6 * GIB)]);
         let place = &kept.places[DATA];
         assert_eq!(place.disk, ONE, "{place:?}");
-        assert_eq!(place.days, days(&[("2026-12-10", 6 * GIB)]), "{place:?}");
+        assert_eq!(place.days, beneath, "{place:?}");
+        assert_eq!(
+            place.most, beneath,
+            "the disk beneath's most is its own reading, not the other disk's: {place:?}"
+        );
         assert_eq!(place.before, [set_by], "the other disk's days are kept");
         write(&kept);
+        assert_eq!(
+            load(dir.path()),
+            kept,
+            "and written and read back with each day's most"
+        );
         assert_eq!(
             of(TWO, &states, today, |_: &Path| Some(TWO)),
             both,
@@ -202,20 +234,31 @@ mod between_pools {
         );
         // Back on its disk, the place goes on from the days set by: a
         // change to write though today has that least already.
-        assert!(
+        assert_eq!(
             note(&mut kept, DECEMBER_9 + DAY + 180.0, DATA, TWO, 6 * GIB),
-            "taken up again"
+            Some(Due::Now),
+            "taken up again, to write at that beat"
         );
         let place = &kept.places[DATA];
         assert_eq!((place.disk, &place.days), (TWO, &both), "{place:?}");
+        assert_eq!(place.most, highs, "each day's most with its day: {place:?}");
         assert_eq!(place.before.len(), 1, "the disk beneath's day set by");
         assert_eq!(place.before[0].disk, ONE, "{place:?}");
-        // Only the disks it was on last are kept, the one left longest ago
-        // going first.
+        assert_eq!(place.before[0].most, beneath, "with its most: {place:?}");
+    }
+
+    #[test]
+    fn only_the_disks_a_place_was_on_last_have_their_days_set_by() {
+        let mut kept = Least::default();
+        assert!(
+            note(&mut kept, DECEMBER_9, DATA, TWO, 5 * GIB).is_some(),
+            "a day"
+        );
+        // The one left longest ago goes first.
         let pool = |disk: u64| 1 << 63 | disk;
         for disk in 1..=5_u64 {
             assert!(
-                note(&mut kept, DECEMBER_9 + DAY + 240.0, DATA, pool(disk), GIB),
+                note(&mut kept, DECEMBER_9 + 60.0, DATA, pool(disk), GIB).is_some(),
                 "{disk}"
             );
         }
@@ -431,7 +474,7 @@ fn of_two_places_no_longer_watched_and_read_last_on_one_day_the_first_by_path_go
     let mut kept = Least::default();
     for place in 0..PLACES {
         assert!(
-            note(&mut kept, DECEMBER_9, &mount(place), OTHER, GIB),
+            note(&mut kept, DECEMBER_9, &mount(place), OTHER, GIB).is_some(),
             "{place}"
         );
     }

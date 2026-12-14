@@ -346,6 +346,41 @@ pub fn out_of_turn() -> String {
     )
 }
 
+/// What stops a fed run asked over a link to `machine` whose end
+/// there said no word that it takes a piece of the run's input for
+/// as long as a link may be silent, while the link stood. `sent`
+/// says whether a piece went before that wait: the run may have
+/// acted on one that did.
+#[must_use]
+pub fn untaken(machine: &str, sent: bool) -> String {
+    let waited = crate::link::SILENT_AFTER.as_secs();
+    let (stopped, piece) = if sent {
+        (
+            "before its input ended, and may have acted on what it read till then",
+            "the next piece of that input",
+        )
+    } else {
+        ("before any of its input was sent", "a piece of it")
+    };
+    format!(
+        "the run was stopped {stopped}: for {waited} seconds {machine}'s end of the link, \
+         which stood, said no word that it takes {piece}: {UNMENDED}"
+    )
+}
+
+/// What the log says of a word that the link to `machine` takes a
+/// piece of a fed run's input, said before that link answered the
+/// run: the word is paid no piece, and the run's wait goes on.
+#[must_use]
+pub fn taken_early(machine: &str) -> String {
+    let waited = crate::link::SILENT_AFTER.as_secs();
+    format!(
+        "{machine}'s end of the link said it takes a piece of a fed run's input before it \
+         answered that run, so that word is dropped and no piece is sent for it: the run's \
+         wait for the next such word ends in {waited} seconds if none comes"
+    )
+}
+
 /// What stops a fed run a piece of whose input the asking machine's
 /// node wrote to its link's process before that process said it
 /// takes one, for a link that reaches `machine`. The process knows

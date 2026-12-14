@@ -16,6 +16,9 @@ let
 
   color = lib.types.strMatching "#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?";
 
+  # How opaque a terminal's page is, as a number.
+  opacity = builtins.fromJSON cfg.window.opacity;
+
   pigment =
     name:
     cfg.palette.${name} or (throw "The theme names a pigment, ${name}, that its palette doesn't have.");
@@ -212,7 +215,14 @@ let
   # on the selection too, as a floating surface draws it: the selection at
   # its opacity over the deepest shade. Its text stays with WCAG alone, since
   # the raised surface and the terminal's selection are drawn translucent
-  # over what changes.
+  # over what changes. A terminal's page lets the picture through, where the
+  # theme has one behind the desktop, and draws its words on its ground
+  # mixed with whatever the picture holds there, so the terminal's
+  # foreground is held through its background over white and over black,
+  # the lightest and the darkest a picture can be. Nothing else is: a
+  # program's own colours and muted are made to just hold on the page
+  # itself, and the page another machine is drawn on is lighter by its tint
+  # (home.nix, window.opacity, says what each gives up).
   dim =
     let
       grounds = [
@@ -233,6 +243,15 @@ let
         "warning"
       ];
       selected = mix (builtins.fromJSON cfg.floating.selection) cfg.colours.selection cfg.colours.deepest;
+      through = behind: mix (1 - opacity) behind.colour cfg.terminal.background;
+      inherit (import ./behind.nix) lightest darkest;
+      # With no picture, or at 1, the page is whole and nothing comes
+      # through it, and one more than whole is refused by name below, where
+      # mixing it would only fail.
+      pictures = lib.optionals (cfg.wallpaper.desktop != null && opacity < 1) [
+        lightest
+        darkest
+      ];
     in
     lib.filter (pair: apca.lightness pair.fg pair.bg < pair.least) (
       map (name: {
@@ -241,6 +260,12 @@ let
         fg = cfg.colours.${name};
         bg = selected;
       }) marks
+      ++ map (behind: {
+        least = 75;
+        name = "terminal foreground on a page letting ${behind.name} through";
+        fg = cfg.terminal.foreground;
+        bg = through behind;
+      }) pictures
       ++
         lib.concatMap
           (
@@ -338,9 +363,23 @@ in
       message = ''
         The theme draws text or marks too dim to read by APCA. Text needs Lc 75,
         muted Lc 60 and a mark's hue Lc 45:
-        ${lib.concatMapStringsSep "\n" (
-          pair: "  ${pair.name}: Lc ${apca.show (apca.lc pair.fg pair.bg)}, under ${toString pair.least}"
-        ) dim}
+        ${
+          lib.concatMapStringsSep "\n" (
+            pair: "  ${pair.name}: Lc ${apca.show (apca.lc pair.fg pair.bg)}, under ${toString pair.least}"
+          ) dim
+        }${
+          lib.optionalString (lib.any (pair: lib.hasInfix "letting" pair.name) dim) ''
+
+            A page lets the picture through as far as jitsusama.theme.window.opacity
+            says, ${cfg.window.opacity} here: nearer 1 it clears less, and at 1 not at all.''
+        }
+      '';
+    }
+    {
+      assertion = opacity <= 1;
+      message = ''
+        jitsusama.theme.window.opacity is ${cfg.window.opacity}: a page is whole at 1, and can't
+        be more.
       '';
     }
   ];

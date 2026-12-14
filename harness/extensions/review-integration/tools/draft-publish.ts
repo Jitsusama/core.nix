@@ -24,6 +24,10 @@ import {
 	type ReviewTarget,
 	type StackPublishEntry,
 } from "../../../lib/core/review/index.ts";
+import {
+	keepPosted,
+	type Posted,
+} from "../../../lib/core/review/posting/posted.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { holdsWordsOut } from "../asked.ts";
@@ -34,7 +38,7 @@ import {
 	dependenciesAsked,
 	workingsComplaint,
 } from "../in-his-name.ts";
-import { postingFor, postRefused, withWord } from "../posting.ts";
+import { postedFacts, postingFor, postRefused, withWord } from "../posting.ts";
 import { queuesMerge } from "../queued.ts";
 import {
 	bodiesIn,
@@ -83,8 +87,24 @@ export async function planOrPublish(
 			? postRefused(GUARDS.reviewPublish.name, label, posting.why)
 			: refuse(posting.why);
 	}
+	// What lands is written down for the person, whatever let it go:
+	// its verdict read now, since what lands leaves the draft.
+	const verdict = verdictOf(draft.state);
+	const went = (count: number) =>
+		keepPosted(ctx.sessionManager.getSessionId(), {
+			change: label,
+			what: "review",
+			landed: count,
+			...postedFacts(posting),
+			...verdict,
+		});
 	const granted = posting.granted;
-	if (!granted) return planned(bound, draft, action, ctx, signal, UNTOLD);
+	if (!granted) {
+		return planned(bound, draft, action, ctx, signal, {
+			sending: () => {},
+			landed: went,
+		});
+	}
 	// No record holds a word a review went on from the send until it
 	// is over, whichever word of the person's lets this one go: a pi
 	// that starts again in between takes none back, and sends the
@@ -104,6 +124,7 @@ export async function planOrPublish(
 			},
 			landed: (count) => {
 				landed = count;
+				went(count);
 			},
 		});
 	} finally {
@@ -116,6 +137,14 @@ export async function planOrPublish(
 		if (landed > 0) notePosted(ctx, draft.state.id);
 	}
 	return withWord(answer, word);
+}
+
+/** What the record keeps of a review beside its change and count. */
+type Kept = Pick<Posted, "on" | "author" | "verdict">;
+
+/** A draft's verdict, as the record keeps it, where it gives one. */
+function verdictOf(draft: DraftState): Pick<Posted, "verdict"> {
+	return draft.verdict === undefined ? {} : { verdict: draft.verdict };
 }
 
 /**
@@ -159,8 +188,6 @@ interface SendTold {
 	sending(): void;
 	landed(count: number): void;
 }
-
-const UNTOLD: SendTold = { sending: () => {}, landed: () => {} };
 
 /** {@link planOrPublish}, once the change may be posted on. */
 async function planned(
@@ -350,6 +377,8 @@ async function publishEach(
 	// Kept so the gate can show each remark against the code it points at,
 	// using the diff already fetched to plan with rather than a second one.
 	const diffs = new Map<string, DiffModel | undefined>();
+	// What each change's review goes on, for the record of what landed.
+	const on = new Map<string, Kept>();
 
 	for (const node of stack.nodes) {
 		if (node.change === undefined) continue;
@@ -392,6 +421,7 @@ async function publishEach(
 			);
 		}
 		if (posting.granted) granted.set(node.ref, posting.granted);
+		on.set(node.ref, { ...postedFacts(posting), ...verdictOf(one.state) });
 		// Handed over with its plan, so what lands leaves the draft and
 		// publishing the stack again sends only what is left.
 		entries.push({ ref: node.ref, change, plan, draft: one });
@@ -461,7 +491,14 @@ async function publishEach(
 	// As for one change: no record holds a word while the stack is sent.
 	const sent = holdsWordsOut(ctx);
 	try {
-		return await sendAcross(bound, ctx, signal, granted, sending, skipped);
+		return await sendAcross(
+			bound,
+			ctx,
+			signal,
+			{ granted, on },
+			sending,
+			skipped,
+		);
 	} finally {
 		sent();
 	}
@@ -472,7 +509,10 @@ async function sendAcross(
 	bound: BoundTarget,
 	ctx: ExtensionToolContext,
 	signal: AbortSignal | undefined,
-	granted: Map<string, TypedGrant>,
+	{
+		granted,
+		on,
+	}: { granted: Map<string, TypedGrant>; on: ReadonlyMap<string, Kept> },
 	sending: readonly StackPublishEntry[],
 	skipped: readonly string[],
 ): Promise<Answer> {
@@ -489,10 +529,17 @@ async function sendAcross(
 				const word = granted
 					.get(one.ref)
 					?.done(GUARDS.reviewPublish.name, landed);
-				const went = sending.find((entry) => entry.ref === one.ref)?.draft;
+				const sent = sending.find((entry) => entry.ref === one.ref);
+				const went = sent?.draft;
 				if (word !== undefined && landed > 0 && went) {
 					notePosted(ctx, went.state.id);
 				}
+				keepPosted(ctx.sessionManager.getSessionId(), {
+					change: sent?.change.label ?? one.ref,
+					what: "review",
+					landed,
+					...(on.get(one.ref) ?? { on: { by: "list" } }),
+				});
 				granted.delete(one.ref);
 				return [
 					`${one.ref}: ${outcomeNarration(one.outcome)}`,

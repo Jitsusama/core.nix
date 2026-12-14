@@ -357,7 +357,7 @@ label put all three on most of them.
   its new name, which `looksMeant` can't excuse, so that browser needs
   one of its local faces first: Courier New, Liberation Mono or Cousine.
 
-**Four parts a page to read starts from** are in `parts.css`, beside
+**Five parts a page to read starts from** are in `parts.css`, beside
 `base.css` in the kit and linked after it by a page that uses them
 (`kit/parts.css` in a site that stands alone, `../local-sites/web/parts.css`
 in a live one). The sheet is in a kit only once its machine is built from a
@@ -370,10 +370,13 @@ file and the machine's kit at `~/.local/share/jitsusama/web/` holds it, the
 copy is old: recopy the folder. Where the machine's kit lacks it too, or a
 live site's server does, stop and tell Joel the machine's core predates the
 sheet: building or switching a machine is his step, never a page's. Each is
-read only under its own class. They are what the
+read only under its own class. The first four are what the
 Forest Floor drew by hand (`examples/diagnosis.md`), and a site turns each to
 its own world: its hues for how things stand and what they become, its scale,
-its ornament.
+its ornament. The fifth, one drawing in two forms, is what four later sites
+each wrote by hand, each with its own names and its own turn (`craft.md`,
+Drawn Twice, Wide and Narrow). A kit whose `parts.css` predates it draws
+both forms at once, so look for `.twice` in the file before using the part.
 
 ```html
 <!-- The pages of one site, the same line on every page. -->
@@ -402,6 +405,15 @@ its ornament.
   <div><dt>Retires</dt><dd>Nine timers that carry lines by hand.</dd></div>
   <div><dt>Known when</dt><dd>A line crosses and the laptop never holds it.</dd></div>
 </dl>
+
+<!-- One drawing in two forms: for a wide line, and for a narrow one. -->
+<div class="twice">
+  <figure>
+    <svg class="wide" viewBox="0 0 880 360"><!-- Laid out across. --></svg>
+    <svg class="narrow" viewBox="0 0 360 520"><!-- Laid out down. --></svg>
+    <figcaption>What the drawing shows, said once for both.</figcaption>
+  </figure>
+</div>
 ```
 
 A site names properties, never a value. Where it needs one the kit lacks,

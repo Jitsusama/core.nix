@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use super::asked::Asking;
 use super::record::Record;
 use super::source::{Reads, counted};
 use super::{Held, Kept, Tray, at, let_go, rooms};
@@ -58,9 +59,13 @@ impl Found {
 }
 
 /// Whether some sense of `records` is of `unit` or of one above it,
-/// or some room of `rooms` asks of it.
-fn sensed(records: &BTreeMap<(String, String), Record>, rooms: &rooms::Rooms, unit: &Unit) -> bool {
-    records.values().any(|record| record.senses(unit)) || rooms.sense(unit)
+/// or some ask of `rooms` or of `asking` is.
+fn sensed(
+    records: &BTreeMap<(String, String), Record>,
+    (rooms, asking): (&rooms::Rooms, &Asking),
+    unit: &Unit,
+) -> bool {
+    records.values().any(|record| record.senses(unit)) || rooms.sense(unit) || asking.senses(unit)
 }
 
 /// Why a unit of the source `reads` reads isn't kept where the tray
@@ -146,12 +151,13 @@ impl Tray {
             units,
             records,
             rooms,
+            asking,
             unrested,
             ..
         } = &mut *held;
         rooms.let_go();
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
-        let mut roused = false;
+        let (mut roused, mut asked) = (false, false);
         for line in lines {
             let said = match reads.line(line) {
                 Ok(said) => said,
@@ -160,7 +166,7 @@ impl Tray {
                     continue;
                 }
             };
-            if !sensed(records, rooms, &said.unit) {
+            if !sensed(records, (&*rooms, &*asking), &said.unit) {
                 found.unwanted += 1;
                 continue;
             }
@@ -186,7 +192,7 @@ impl Tray {
             if was.is_none() && room == 0 && !full {
                 // Those neither a sense nor a room is of any longer go
                 // first, once a saying.
-                units.retain(|unit, _| sensed(records, rooms, unit));
+                units.retain(|unit, _| sensed(records, (&*rooms, &*asking), unit));
                 (room, full) = (reads.room(units.keys()), true);
             }
             if was.is_none() && room == 0 {
@@ -198,6 +204,7 @@ impl Tray {
             }
             room -= usize::from(was.is_none());
             found.moved += 1;
+            asked |= asking.senses(&said.unit);
             let event = Event {
                 unit: Some(said.unit.clone()),
                 changed,
@@ -227,8 +234,9 @@ impl Tray {
         *unrested |= let_go(units, now);
         drop(held);
         // Only a record that moved is a word to a cell that waits, and
-        // one a lane moved that may now wake its cell to the node.
-        if !found.fed.is_empty() || roused {
+        // one a lane moved that may now wake its cell to the node; a
+        // unit a place senses that moved is a word to that place.
+        if !found.fed.is_empty() || roused || asked {
             self.told.send_modify(|told| *told += 1);
         }
         Ok(found)

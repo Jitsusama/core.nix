@@ -1,65 +1,100 @@
 {
   "things": [
     {
-      "id": "agents",
-      "name": "Agents",
-      "term": "Agents/agent",
-      "noun": "agents",
-      "what": "agent",
-      "glyph": "agent",
-      "parts": ["quests", "jobs", "runs", "spend", "agents:budgets", "agents:spec"],
       "ask": "which session?",
       "empty": "No sessions running.",
+      "glyph": "agent",
+      "id": "agents",
+      "name": "Agents",
       "none": "none running",
+      "noun": "agents",
+      "parts": ["quests", "jobs", "runs", "spend", "agents:budgets", "agents:spec"],
       "said": {
-        "today": "{spent} today",
-        "needs": "needs you",
-        "needCount": "{count} need you",
-        "needsCount": "1 needs you",
+        "allDormant": "all dormant",
+        "allMoving": "all moving",
+        "allOf": "{spent} in all",
+        "allQuiet": "all quiet",
+        "allStuck": "all stuck",
+        "and": "and",
         "answerCount": "1 answer",
-        "answersCount": "{count} answers",
         "answered": "answered",
-        "workingCount": "{count} working",
-        "inLineCount": "{count} in line",
-        "working": "working",
-        "inLine": "{place} in line",
-        "listening": "listening",
-        "paused": "paused",
-        "parked": "parked",
+        "answersCount": "{count} answers",
+        "askHeld": "what it asks can't be shown here",
+        "cacheRead": "{share}% read",
+        "cellCount": "1 cell",
+        "cellsCount": "{count} cells",
         "closed": "closed",
         "closedAt": "closed {time}",
-        "closedOn": "closed {day} {time}",
-        "allOf": "{spent} in all",
         "closedCount": "{count} closed",
-        "stuckCount": "{count} stuck",
-        "movingCount": "{count} moving",
-        "quietCount": "{count} quiet",
+        "closedOn": "closed {day} {time}",
+        "contextOf": "{used} of {limit}",
+        "doneOf": "{count} of {all} done",
+        "dormant": "dormant",
         "dormantCount": "{count} dormant",
-        "machinesCount": "{count} machines",
-        "moreCount": "{count} More",
-        "allStuck": "all stuck",
-        "allMoving": "all moving",
-        "allQuiet": "all quiet",
-        "allDormant": "all dormant",
-        "workingOf": "{count} of {all} working",
-        "since": "since {at}",
-        "under": "under {address}",
-        "stays": "its {kept} stays.",
-        "stay": "its {kept} stay.",
-        "tree": "worktree",
+        "ended": "ended",
+        "endedCount": "{count} ended",
+        "firstToken": "{took} first token",
         "folder": "folder",
-        "and": "and",
+        "full": "{share}% full",
+        "inLine": "{place} in line",
+        "inLineCount": "{count} in line",
+        "listening": "listening",
+        "machineCount": "1 machine",
+        "machinesCount": "{count} machines",
+        "more": "{count} more",
+        "moreCount": "{count} More",
+        "moreToDos": "{count} more",
+        "moving": "moving",
+        "movingCount": "{count} moving",
+        "movingOf": "{count} of {all} moving",
+        "needCount": "{count} need you",
+        "needs": "needs you",
+        "needsCount": "1 needs you",
+        "networkCount": "1 network",
+        "networksCount": "{count} networks",
+        "next": "next: {item}",
+        "none": "none",
+        "noneToday": "none today",
+        "nothing": "nothing",
+        "onceToday": "once today",
+        "parked": "parked",
+        "paused": "paused",
+        "pausedCount": "{count} paused",
+        "planIn": "plan in {stage}",
+        "quiet": "quiet",
+        "quietCount": "{count} quiet",
+        "runningCount": "{count} running",
+        "runningToday": "{running} running · {count} today",
+        "runningWaiting": "{running} running · {waiting} waiting",
+        "since": "since {at}",
+        "startedCount": "started {count}",
+        "stay": "its {kept} stay.",
+        "stays": "its {kept} stays.",
+        "stuck": "stuck",
+        "stuckCount": "{count} stuck",
+        "talksWith": "talks with {count}",
+        "thisTurn": "this turn {time}",
+        "timesToday": "{count} times today",
         "toDo": "{count} to-do",
         "toDos": "{count} to-dos",
-        "moreToDos": "{count} more",
-        "askHeld": "what it asks can't be shown here",
-        "full": "{share}% full",
-        "contextOf": "{used} of {limit}",
-        "turnTook": "{took} \u00b7 {out} out",
-        "firstToken": "{took} first token",
-        "tokensOf": "{sent} in \u00b7 {out} out",
-        "cacheRead": "{share}% read"
-      }
+        "today": "{spent} today",
+        "todayCount": "{count} today",
+        "tokensOf": "{sent} in · {out} out",
+        "tree": "worktree",
+        "turnTook": "{took} · {out} out",
+        "under": "under {address}",
+        "unreachable": "out of reach",
+        "unreachableCount": "{count} out of reach",
+        "unread": "…",
+        "waitingCount": "{count} waiting",
+        "working": "working",
+        "workingCount": "{count} working",
+        "workingOf": "{count} of {all} working",
+        "you": "you"
+      },
+      "systemPart": "mycelium",
+      "term": "Agents/agent",
+      "what": "agent"
     },
     {
       "id": "agents:machine",
@@ -69,9 +104,9 @@
       "said": {
         "on": "on {machine}",
         "away": "{machine}, out of reach",
-        "unheld": "not joined \u00b7 {machine} can't hand it over",
-        "unreached": "not joined \u00b7 {machine} is out of reach",
-        "hosted": "not opened \u00b7 its host gave no way to view it",
+        "unheld": "not joined · {machine} can't hand it over",
+        "unreached": "not joined · {machine} is out of reach",
+        "hosted": "not opened · its host gave no way to view it",
         "untold": "not told, {why}",
         "unanswered": "the node didn't answer, so it may not have been told"
       }
@@ -134,9 +169,31 @@
       "name": "Closed"
     },
     {
+      "glyph": "networks",
       "id": "agents:networks",
       "in": "agents",
-      "name": "Networks"
+      "name": "Networks",
+      "said": {
+        "bridges": "bridges to {count}",
+        "feeds": "feeds {count}",
+        "onMachine": "on 1 machine",
+        "onMachines": "on {count} machines",
+        "shape:file": "file",
+        "shape:group": "group",
+        "shape:orchestration": "orchestration",
+        "shape:outside": "outside",
+        "shape:quest": "quest",
+        "shape:repository": "repository",
+        "shape:ties": "working together",
+        "shape:tree": "tree"
+      },
+      "term": "Agents/network"
+    },
+    {
+      "id": "agents:start-new-work",
+      "in": "agents",
+      "name": "Start New Work",
+      "glyph": "agent"
     },
     {
       "id": "agents:repositories",
@@ -154,9 +211,21 @@
       "name": "Groups"
     },
     {
+      "glyph": "computer",
       "id": "agents:machines",
       "in": "agents",
-      "name": "Machines"
+      "name": "Machines",
+      "said": {
+        "coresOf": "{share}% of {cores} cores",
+        "down": "{count} down",
+        "holdCells": "{count} hold cells",
+        "holdsCells": "1 holds cells",
+        "laptop": "a laptop",
+        "linksTo": "links to {count}",
+        "made": "made by a provider",
+        "what": "{first} · {second}"
+      },
+      "term": "Machine/machine"
     },
     {
       "id": "agents:carried",
@@ -181,7 +250,7 @@
         "backCount": "{count} back",
         "to": "carried to {machine} by {by}",
         "refusedTo": "refused to go to {machine}",
-        "note": "{lead} \u00b7 {why}",
+        "note": "{lead} · {why}",
         "ended": "A Session That Ended",
         "travelling": "A Session on Its Way",
         "someone": "an orchestrator",
@@ -214,7 +283,7 @@
         "refusedCount": "{count} refused",
         "someone": "an agent",
         "asking": "{by} asked for {program}",
-        "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt \u00b7 no walk and no session starts them",
+        "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt · no walk and no session starts them",
         "unanswered": "the node didn't answer in time, so they may start already"
       },
       "tells": {
@@ -248,7 +317,8 @@
     {
       "id": "agents:standing",
       "in": "agents",
-      "name": "Standing"
+      "name": "Standing",
+      "term": "Agents/standing"
     },
     {
       "id": "agents:busiest",
@@ -333,28 +403,29 @@
       "term": "Agents/quest"
     },
     {
+      "glyph": "done",
       "id": "agents:landed",
       "in": "agents",
       "name": "Landed",
-      "term": "Agents/Landed",
-      "verb": "more",
-      "glyph": "done",
       "said": {
-        "today": "{count} today",
+        "count": "{count} landed",
+        "kind": "landing",
+        "noMesh": "not sent: the mesh isn't running",
         "none": "none today",
         "read": "read",
-        "kind": "landing",
-        "yesterday": "yesterday",
         "sending": "sending",
         "sent": "sent to {to}",
         "sentAway": "sent to whoever landed it",
         "toNoOne": "no one to tell: the landing names no quest or session",
-        "noMesh": "not sent: the mesh isn't running",
-        "unsent": "not sent: {why}"
+        "today": "{count} today",
+        "unsent": "not sent: {why}",
+        "yesterday": "yesterday"
       },
       "tells": {
         "holding": "What sessions landed in the past 30 days, newest first."
-      }
+      },
+      "term": "Agents/Landed",
+      "verb": "more"
     },
     {
       "id": "agents:repo",
@@ -386,6 +457,11 @@
       "in": "agents",
       "name": "Working On",
       "term": "Agents/Working on"
+    },
+    {
+      "id": "agents:repo",
+      "in": "agents",
+      "name": "Repository"
     },
     {
       "id": "agents:hears",
@@ -463,13 +539,22 @@
         "byPress": "ran in a fence, so only your Reopen brings it back",
         "byUnsaid": "its node doesn't say who begins it, so only your Reopen brings it back",
         "byUnknown": "its node says {word}, so only your Reopen brings it back",
-        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in \u00b7 Forget It clears its row",
-        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence \u00b7 Forget It clears its row",
-        "unknownUnsaid": "can't be reopened here: its node says {word}, and no fence it ran in \u00b7 Forget It clears its row",
-        "unknownDiffers": "can't be reopened here: its node says {word}, and its record names another fence \u00b7 Forget It clears its row",
+        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in · Forget It clears its row",
+        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence · Forget It clears its row",
+        "unknownUnsaid": "can't be reopened here: its node says {word}, and no fence it ran in · Forget It clears its row",
+        "unknownDiffers": "can't be reopened here: its node says {word}, and its record names another fence · Forget It clears its row",
         "wordNamed": "{word}, a word this launcher doesn't know",
         "wordUnnamed": "a word this launcher doesn't know"
       }
+    },
+    {
+      "id": "verb:agents:to-reopen:all",
+      "command": "reopen",
+      "range": "%",
+      "in": "agents:to-reopen",
+      "name": "Reopen Them All",
+      "verb": "reopen",
+      "glyph": "resume"
     },
     {
       "id": "verb:agents:to-reopen:one",
@@ -505,7 +590,7 @@
         "didNot": "didn't talk",
         "leadless": "a network has no one lead",
         "answerAsk": "your answer?",
-        "answerWalked": "what {name} asks is answered by you alone, at your own Return here or in its own window \u00b7 no walk answers it, and no session answers for you",
+        "answerWalked": "what {name} asks is answered by you alone, at your own Return here or in its own window · no walk answers it, and no session answers for you",
         "answeredAlready": "you answered this already, and {name} takes only your first answer",
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
         "asks": "{name} asks you",
@@ -545,7 +630,7 @@
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
         "already": "its quest is already being carried home",
-        "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
+        "outside": "the launcher carries a quest only at your own Return · from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
       }
     },
     {
@@ -594,6 +679,813 @@
       "glyph": "close",
       "act": "ending",
       "ends": "close"
+    },
+    {
+      "id": "agents:address",
+      "in": "agents",
+      "name": "Address",
+      "states": {
+        "several": {
+          "name": "Addresses"
+        }
+      },
+      "term": "Agents/address"
+    },
+    {
+      "id": "agents:at-rest",
+      "in": "agents",
+      "name": "At Rest",
+      "term": "Agents/at rest"
+    },
+    {
+      "id": "agents:standing:stuck",
+      "in": "agents:standing",
+      "name": "Stuck",
+      "term": "Agents/stuck"
+    },
+    {
+      "id": "agents:standing:paused",
+      "in": "agents:standing",
+      "name": "Paused"
+    },
+    {
+      "id": "agents:standing:moving",
+      "in": "agents:standing",
+      "name": "Moving"
+    },
+    {
+      "id": "agents:standing:quiet",
+      "in": "agents:standing",
+      "name": "Quiet"
+    },
+    {
+      "id": "agents:standing:dormant",
+      "in": "agents:standing",
+      "name": "Dormant"
+    },
+    {
+      "id": "agents:standing:unreachable",
+      "in": "agents:standing",
+      "name": "Out of Reach",
+      "term": "Agents/out of reach"
+    },
+    {
+      "id": "agents:standing:ended",
+      "in": "agents:standing",
+      "name": "Ended"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:cells",
+      "in": "agents",
+      "name": "Cells",
+      "said": {
+        "cell": "on {machine} · cell",
+        "eyebrow": "on {realm} · cells",
+        "lastAsked": "last asked: {ask}",
+        "toFind": "{count} more · type to find",
+        "toReopen": "{count} to reopen"
+      },
+      "term": "Agents/cell",
+      "verb": "more"
+    },
+    {
+      "id": "agents:cells:need-you",
+      "in": "agents:cells",
+      "name": "Need You"
+    },
+    {
+      "id": "agents:cells:lately",
+      "in": "agents:cells",
+      "name": "Lately",
+      "term": "Agents/lately"
+    },
+    {
+      "id": "agents:work",
+      "in": "agents",
+      "name": "Work"
+    },
+    {
+      "glyph": "cost",
+      "id": "agents:spend",
+      "in": "agents",
+      "name": "AI Spend",
+      "said": {
+        "aTurn": "{usual} · {high} at the 95th",
+        "anHour": "{rate} an hour",
+        "asUsual": "as usual",
+        "itsCells": "its cells {spent}",
+        "overUsual": "{share}% over the usual",
+        "thisHour": "{spent} this hour",
+        "underUsual": "{share}% under the usual",
+        "week": "week {share}%"
+      },
+      "term": "Agents/AI spend",
+      "verb": "more"
+    },
+    {
+      "id": "agents:spend:today",
+      "in": "agents:spend",
+      "name": "Today"
+    },
+    {
+      "id": "agents:spend:hour",
+      "in": "agents:spend",
+      "name": "This Hour"
+    },
+    {
+      "id": "agents:spend:week",
+      "in": "agents:spend",
+      "name": "Week"
+    },
+    {
+      "id": "agents:spend:month",
+      "in": "agents:spend",
+      "name": "Month"
+    },
+    {
+      "id": "agents:spend:runs",
+      "in": "agents:spend",
+      "name": "Its Runs"
+    },
+    {
+      "id": "agents:spend:turn",
+      "in": "agents:spend",
+      "name": "A Turn"
+    },
+    {
+      "glyph": "processor",
+      "id": "agents:footprint",
+      "in": "agents",
+      "name": "Footprint",
+      "said": {
+        "aDay": "{size} a day",
+        "atPeak": "{size} at its peak",
+        "busy": "{busy} of {cores} cores busy",
+        "busyOf": "{busy} of {cores} cores",
+        "busyToday": "{time} today",
+        "cores": "{count} cores",
+        "disk": "disk {share}%",
+        "held": "{size} held",
+        "noneShort": "none short",
+        "of": "{used} of {all}",
+        "readWritten": "{read} read · {written} written",
+        "share": "{share}%",
+        "shareOf": "{share}% of {all}",
+        "short": "{count} short",
+        "slice": "{cores} cores · {memory}",
+        "two": "{first} · {second}",
+        "written": "{size} written"
+      },
+      "term": "Agents/footprint",
+      "verb": "more"
+    },
+    {
+      "glyph": "processor",
+      "id": "agents:footprint:processor",
+      "in": "agents:footprint",
+      "name": "Processor",
+      "term": "Machine/processor"
+    },
+    {
+      "glyph": "memory",
+      "id": "agents:footprint:memory",
+      "in": "agents:footprint",
+      "name": "Memory",
+      "term": "Machine/memory"
+    },
+    {
+      "glyph": "disk",
+      "id": "agents:footprint:disk",
+      "in": "agents:footprint",
+      "name": "Disk",
+      "term": "Disk/disk"
+    },
+    {
+      "glyph": "traffic",
+      "id": "agents:footprint:traffic",
+      "in": "agents:footprint",
+      "name": "Traffic",
+      "term": "Network/traffic"
+    },
+    {
+      "id": "agents:footprint:processes",
+      "in": "agents:footprint",
+      "name": "Processes"
+    },
+    {
+      "id": "agents:footprint:trees",
+      "in": "agents:footprint",
+      "name": "Its Trees"
+    },
+    {
+      "id": "agents:footprint:log",
+      "in": "agents:footprint",
+      "name": "Its Log"
+    },
+    {
+      "glyph": "fine",
+      "id": "agents:health",
+      "in": "agents",
+      "name": "Health",
+      "said": {
+        "allWell": "all well",
+        "worst": "{check} {said}"
+      },
+      "term": "Agents/health",
+      "verb": "more"
+    },
+    {
+      "id": "agents:this-turn",
+      "in": "agents",
+      "name": "This Turn"
+    },
+    {
+      "id": "agents:since",
+      "in": "agents",
+      "name": "Since"
+    },
+    {
+      "id": "agents:last-spoke",
+      "in": "agents",
+      "name": "Last Spoke"
+    },
+    {
+      "id": "agents:mission",
+      "in": "agents",
+      "name": "Mission"
+    },
+    {
+      "id": "agents:plan",
+      "in": "agents",
+      "name": "Plan",
+      "term": "Agents/plan"
+    },
+    {
+      "id": "agents:tree",
+      "in": "agents",
+      "name": "Tree"
+    },
+    {
+      "id": "agents:runs",
+      "in": "agents",
+      "name": "Runs",
+      "term": "Agents/run"
+    },
+    {
+      "id": "agents:queue",
+      "in": "agents",
+      "name": "Queue",
+      "term": "Machine/queue"
+    },
+    {
+      "id": "agents:talks-with",
+      "in": "agents",
+      "name": "Talks With"
+    },
+    {
+      "id": "agents:started-by",
+      "in": "agents",
+      "name": "Started By"
+    },
+    {
+      "id": "agents:folder",
+      "in": "agents",
+      "name": "Folder"
+    },
+    {
+      "command": "answer",
+      "glyph": "reply",
+      "id": "verb:agent:answer",
+      "in": "agents",
+      "name": "Answer",
+      "verb": "answer"
+    },
+    {
+      "command": "favourite",
+      "glyph": "favourite",
+      "id": "verb:agent:favourite",
+      "in": "agents",
+      "name": "Favourite",
+      "states": {
+        "favourite": {
+          "verb": "unstar"
+        }
+      },
+      "term": "Agents/favourite",
+      "verb": "star"
+    },
+    {
+      "id": "agents:working-together",
+      "in": "agents",
+      "name": "Working Together"
+    },
+    {
+      "id": "agents:trees",
+      "in": "agents",
+      "name": "Trees"
+    },
+    {
+      "id": "agents:files",
+      "in": "agents",
+      "name": "Files"
+    },
+    {
+      "id": "agents:orchestrations",
+      "in": "agents",
+      "name": "Orchestrations",
+      "term": "Agents/orchestration"
+    },
+    {
+      "id": "agents:outside",
+      "in": "agents",
+      "name": "Outside"
+    },
+    {
+      "id": "agents:machines:idle",
+      "in": "agents:machines",
+      "name": "Idle"
+    },
+    {
+      "id": "agents:machines:unreachable",
+      "in": "agents:machines",
+      "name": "Out of Reach",
+      "term": "Agents/out of reach"
+    },
+    {
+      "asked": "Pause Every Agent",
+      "glyph": "pause",
+      "id": "agents:pause-all",
+      "in": "agents",
+      "name": "Pause All Agents",
+      "said": {
+        "arms": "pauses every agent",
+        "pausing": "pausing every agent",
+        "unsure": "some may not have stopped: For You says which did"
+      },
+      "term": "Agents/pause all agents",
+      "verb": "pause",
+      "words": ["stop every agent", "freeze the agents"]
+    },
+    {
+      "glyph": "processor",
+      "id": "agents:footprint:processors",
+      "in": "agents:footprint",
+      "name": "Processors",
+      "term": "Machine/processor"
+    },
+    {
+      "glyph": "timed",
+      "id": "agents:footprint:queue",
+      "in": "agents:footprint",
+      "name": "Queue",
+      "term": "Machine/queue"
+    },
+    {
+      "glyph": "computer",
+      "id": "agents:footprint:idle",
+      "in": "agents:footprint",
+      "name": "Idle"
+    },
+    {
+      "glyph": "computer",
+      "id": "agents:footprint:by-machine",
+      "in": "agents:footprint",
+      "name": "By Machine"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:footprint:by-cell",
+      "in": "agents:footprint",
+      "name": "By Cell"
+    },
+    {
+      "glyph": "disk",
+      "id": "agents:footprint:holds-disk",
+      "in": "agents:footprint",
+      "name": "What Holds Disk"
+    },
+    {
+      "id": "agents:footprint:slice",
+      "in": "agents:footprint",
+      "name": "Agents' Slice"
+    },
+    {
+      "id": "agents:health:cells",
+      "in": "agents:health",
+      "name": "Cells",
+      "said": {
+        "good": "none stuck"
+      },
+      "term": "Agents/cell"
+    },
+    {
+      "id": "agents:health:machines",
+      "in": "agents:health",
+      "name": "Machines",
+      "said": {
+        "good": "all in reach",
+        "holding": "1 out of reach holds a cell",
+        "holdingMany": "{count} out of reach hold cells"
+      },
+      "term": "Machine/machine"
+    },
+    {
+      "id": "agents:health:links",
+      "in": "agents:health",
+      "name": "Links",
+      "said": {
+        "down": "{count} down",
+        "good": "all up"
+      },
+      "term": "Agents/link"
+    },
+    {
+      "id": "agents:health:queue",
+      "in": "agents:health",
+      "name": "Queue",
+      "term": "Machine/queue"
+    },
+    {
+      "id": "agents:health:receptors",
+      "in": "agents:health",
+      "name": "Receptors",
+      "said": {
+        "bad": "{count} not taking in",
+        "good": "all taking in"
+      },
+      "term": "Agents/receptor"
+    },
+    {
+      "id": "agents:health:starts",
+      "in": "agents:health",
+      "name": "Starts",
+      "said": {
+        "good": "starting",
+        "stopped": "stopped"
+      }
+    },
+    {
+      "id": "agents:health:carried",
+      "in": "agents:health",
+      "name": "Carried",
+      "said": {
+        "good": "none today"
+      }
+    },
+    {
+      "id": "agents:health:budgets",
+      "in": "agents:health",
+      "name": "Budgets",
+      "said": {
+        "good": "none near its allowance"
+      },
+      "term": "Agents/budget"
+    },
+    {
+      "id": "agents:health:spec",
+      "in": "agents:health",
+      "name": "Spec",
+      "said": {
+        "good": "all in spec",
+        "out": "{count} out of spec"
+      },
+      "term": "Agents/Spec"
+    },
+    {
+      "id": "agents:health:asked-for",
+      "in": "agents:health",
+      "name": "Asked For",
+      "said": {
+        "bad": "{count} with no one on it",
+        "good": "all with someone on it"
+      },
+      "term": "Agents/Asked For"
+    },
+    {
+      "id": "agents:name",
+      "in": "agents",
+      "name": "Name"
+    },
+    {
+      "id": "agents:shape",
+      "in": "agents",
+      "name": "Shape"
+    },
+    {
+      "command": "yank",
+      "glyph": "copy",
+      "id": "verb:copy",
+      "in": "computer",
+      "name": "Copy It",
+      "verb": "copy"
+    },
+    {
+      "answers": ["disk", "space"],
+      "glyph": "disk",
+      "id": "machine:disk",
+      "name": "Disk",
+      "once": ["Drive", "SSD", "Storage"],
+      "parts": [
+        "machine:disk:space",
+        "machine:disk:filling",
+        "machine:disk:speed",
+        "machine:disk:pressure",
+        "machine:disk:busy",
+        "machine:disk:latency",
+        "machine:disk:queue",
+        "machine:disk:temperature",
+        "machine:disk:health",
+        "machine:disk:file-systems",
+        "machine:disk:model"
+      ],
+      "provider": "machine",
+      "question": "disk",
+      "said": {
+        "critically-full": "critically full",
+        "filling": "filling",
+        "head": "{free} free on {mount}",
+        "nearly-full": "nearly full",
+        "since-asked": "since you last asked",
+        "since-boot": "since the machine started",
+        "since-now": "just now",
+        "unwatched": "nothing watched"
+      },
+      "term": "Disk/disk"
+    },
+    {
+      "answers": ["machines"],
+      "ask": "which machine?",
+      "empty": "No machine is linked.",
+      "glyph": "computer",
+      "id": "machines",
+      "name": "Machines",
+      "noun": "machines",
+      "parts": [
+        "machines:pressure:cpu",
+        "machines:pressure:memory",
+        "machines:pressure:io",
+        "machines:memory",
+        "machines:charge",
+        "machines:takes",
+        "machines:disk",
+        "machines:commit",
+        "machines:core",
+        "machines:step",
+        "machines:reboot",
+        "machines:measured",
+        "machines:processor",
+        "machines:accelerators",
+        "machines:system",
+        "machines:model",
+        "machines:kind:macos",
+        "machines:kind:linux",
+        "machines:kind:machine"
+      ],
+      "said": {
+        "and": "{first} and {last}",
+        "asOf": "as of {time}",
+        "battery": "on battery {charge}%",
+        "build": "{count} build",
+        "builds": "{count} builds",
+        "busy": "busy",
+        "charging:battery": "{charge}% · on battery",
+        "charging:charger": "{charge}% · on the charger",
+        "cores": "{count} cores",
+        "count": "{count} reached",
+        "cpu": "processors",
+        "freeOf": "{free} free of {total}",
+        "gone": "{count} out of reach",
+        "gpu": "graphics",
+        "here": "this machine",
+        "memory": "memory",
+        "notUpdated": "couldn't update {name}: {why}",
+        "npu": "NPU",
+        "on": "on {realm} · machine",
+        "reaches": "reached",
+        "ready": "ready",
+        "sameCore": "{commit}, as this machine's",
+        "short": "short of {what}",
+        "since": "since {time}",
+        "sized": "{total} in all",
+        "unanswered": "its node didn't answer",
+        "unlisted": "the link named a machine Machines doesn't list",
+        "unlistedWhy": "no node of yours has said it holds it, or none has answered since the desktop last started",
+        "unreachable": "out of reach",
+        "unreaches": "not reached",
+        "updated:done": "{name} updated to {commit}",
+        "updated:done:bare": "{name} updated",
+        "updated:failed": "{name} didn't update",
+        "updated:refused": "{name} refused the update",
+        "updated:unchanged": "{name} was on main already",
+        "updating": "updating",
+        "vmTest": "{count} VM test",
+        "vmTests": "{count} VM tests",
+        "yesterday": "yesterday"
+      },
+      "term": "Machine/machine",
+      "what": "machine"
+    },
+    {
+      "id": "machines:pressure:cpu",
+      "in": "machines",
+      "name": "Processor Pressure",
+      "term": "Machine/processor pressure"
+    },
+    {
+      "id": "machines:pressure:memory",
+      "in": "machines",
+      "name": "Memory Pressure",
+      "term": "Machine/memory pressure"
+    },
+    {
+      "id": "machines:pressure:io",
+      "in": "machines",
+      "name": "Disk Pressure",
+      "term": "Machine/disk pressure"
+    },
+    {
+      "id": "machines:memory",
+      "in": "machines",
+      "name": "Memory",
+      "term": "Machine/memory"
+    },
+    {
+      "id": "machines:charge",
+      "in": "machines",
+      "name": "Charge"
+    },
+    {
+      "id": "machines:takes",
+      "in": "machines",
+      "name": "Takes"
+    },
+    {
+      "id": "machines:disk",
+      "in": "machines",
+      "name": "Disk",
+      "term": "Disk/disk"
+    },
+    {
+      "id": "machines:commit",
+      "in": "machines",
+      "name": "Commit"
+    },
+    {
+      "id": "machines:core",
+      "in": "machines",
+      "name": "Core",
+      "term": "The Library/core"
+    },
+    {
+      "glyph": "update",
+      "id": "machines:step",
+      "in": "machines",
+      "name": "Last Update"
+    },
+    {
+      "id": "machines:reboot",
+      "in": "machines",
+      "name": "Reboot",
+      "term": "Machine/reboot"
+    },
+    {
+      "id": "machines:measured",
+      "in": "machines",
+      "name": "Measured"
+    },
+    {
+      "id": "machines:processor",
+      "in": "machines",
+      "name": "Processor",
+      "term": "Machine/processor"
+    },
+    {
+      "id": "machines:accelerators",
+      "in": "machines",
+      "name": "Accelerators"
+    },
+    {
+      "id": "machines:system",
+      "in": "machines",
+      "name": "System"
+    },
+    {
+      "id": "machines:model",
+      "in": "machines",
+      "name": "Model",
+      "term": "Machine/model"
+    },
+    {
+      "id": "machines:kind:macos",
+      "in": "machines",
+      "name": "Mac"
+    },
+    {
+      "id": "machines:kind:linux",
+      "in": "machines",
+      "name": "Linux"
+    },
+    {
+      "id": "machines:kind:machine",
+      "in": "machines",
+      "name": "Machine",
+      "term": "Machine/machine"
+    },
+    {
+      "command": "new",
+      "glyph": "agent",
+      "id": "verb:machines:start",
+      "in": "machines",
+      "name": "Start a Session Here",
+      "verb": "start"
+    },
+    {
+      "asked": "Update {name}",
+      "command": "install",
+      "glyph": "update",
+      "id": "verb:machines:update",
+      "in": "machines",
+      "name": "Update It",
+      "verb": "update"
+    },
+    {
+      "command": "yank",
+      "glyph": "copy",
+      "id": "verb:machines:copy-name",
+      "in": "machines",
+      "name": "Copy the Name",
+      "verb": "copy"
+    },
+    {
+      "act": "do",
+      "glyph": "read",
+      "id": "verb:details",
+      "in": "passwords",
+      "name": "Read the Details",
+      "verb": "read"
+    },
+    {
+      "answers": ["receptors"],
+      "ask": "which receptor?",
+      "empty": "No receptor is listed.",
+      "glyph": "receptor",
+      "id": "receptors",
+      "name": "Receptors",
+      "noun": "receptors",
+      "parts": [
+        "receptors:state",
+        "receptors:read",
+        "receptors:every",
+        "receptors:hour",
+        "receptors:today",
+        "receptors:addressed",
+        "receptors:wanted",
+        "receptors:since",
+        "receptors:machine",
+        "receptors:process",
+        "receptors:source:slack",
+        "receptors:source:mail",
+        "receptors:source:calendar",
+        "receptors:source:calls",
+        "receptors:source:reviews",
+        "receptors:source:github",
+        "receptors:source:changes",
+        "receptors:source:messages"
+      ],
+      "said": {
+        "addressed": "{count} for you",
+        "asOf": "as of {time}",
+        "count:failing": "{count} failing",
+        "count:off": "{count} off",
+        "count:other": "{count} other",
+        "count:quiet": "{count} quiet",
+        "count:reading": "{count} reading",
+        "count:silent": "{count} not answering",
+        "failing": "failing",
+        "hour": "{count} this hour",
+        "lastRead": "last read {time}",
+        "minutes": "every {count} min",
+        "off": "off",
+        "on": "on {realm} · receptor",
+        "quiet": "quiet",
+        "reading": "reading",
+        "realmSilent": "{realm} not answering",
+        "seconds": "every {count} s",
+        "silent": "not answering",
+        "today": "{count} today",
+        "yesterday": "yesterday"
+      },
+      "states": {
+        "partial": {
+          "empty": "No receptor is listed by the nodes answering."
+        },
+        "silent": {
+          "empty": "Not answering."
+        }
+      },
+      "term": "Agents/receptor",
+      "what": "receptor"
     }
   ]
 }

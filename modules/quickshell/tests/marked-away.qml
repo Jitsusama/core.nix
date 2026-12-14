@@ -43,7 +43,9 @@
 // leaves the row as it was, a press of his that then ends by a fault
 // changing nothing of that, one that finds nobody at the keys or a
 // mark said since among them, one that failed or was gone is asked
-// again a minute on, then two, then four, timed from the ask, and
+// again a minute on, then two, then four, timed in whole minutes
+// from the one its ask ended in, and never after a press the door
+// answered, and
 // from one anew for another coming back; and the minute's tick reads
 // keys in use
 // with no key newly come, counting the minute a second before it.
@@ -519,22 +521,39 @@ ShellRoot {
         }
         return asked;
     }
+    // A clock read behind over a tally that holds minutes: his keys
+    // heard in three minutes of a coming back at `since`, then a key a
+    // minute before it. Each such lay says its name to the log, where
+    // marked-away-said.sh reads it and the journal's line under it, or
+    // that none follows: lines alike and unnamed couldn't say which lay
+    // left them, and six were left by the order the cases ran in (a
+    // council, 2026-12-14).
+    function setBack(name, since) {
+        console.info(`marked-away: a clock read behind, ${name}`);
+        typed("here", since, 0, 3);
+        return typed("here", since, -1, 1);
+    }
 
     // Nothing is asked of the door until his keys have been back in use
     // ten minutes after a stillness that ended once the mark was said,
-    // with a key in five of those minutes or more: "here since" ten
+    // with a key in five minutes that follow one another: "here since" ten
     // minutes old was all that was first asked, which a mouse nudged three
     // times in a night met (HBZALA, 2026-12-13).
     function keysWait() {
         Options.backDoor = door(true, 0, "marked here at 2026-12-13T19:29:00.000Z");
         marked(false, 0, answers);
+        // With no mark standing, minutes dropped for a clock read behind
+        // are told to nobody: the line ends on a press that takes a mark
+        // off, and there is none. Written all the same, every case
+        // passed.
+        setBack("with no mark standing", root.saidAway + 100 * root.minute);
         marked(true, root.saidAway, answers);
         const asked = [];
         asked.push(typed("still", root.came, 60, 6));
         asked.push(typed("here", root.saidAway - root.minute, 900, 6));
         const nudged = root.saidAway + 180 * root.minute;
         asked.push([1, 8, 12, 19].some(at => typed("here", nudged, at, 1)));
-        // The five minutes lie among the last ten: counted over all the
+        // The five minutes follow one another: counted over all the
         // minutes since his keys came back, six touches nine minutes apart
         // took the mark off, and so did five minutes of his own keys with
         // one stray touch after he had left (a council, 2026-12-13).
@@ -544,7 +563,7 @@ ShellRoot {
         // minutes of his own keys one touch in the eleventh still took
         // the mark off, with nobody there since the fifth: a key must
         // have come in one of the two minutes before it too. A touch in
-        // the fourteenth finds two keyed minutes of ten. Both lie inside
+        // the fourteenth is nine after the last of his. Both lie inside
         // ten minutes of his last key, as a desk gives them: the case
         // that stood here laid eleven with none, which the shell says as
         // a stillness and no key ever follows (a council, 2026-12-14).
@@ -554,11 +573,6 @@ ShellRoot {
         const gone = root.saidAway + 430 * root.minute;
         typed("here", gone, 1, 5);
         asked.push(typed("here", gone, 14, 1));
-        // The ten are ten: with a key in the first, eighth, ninth, tenth
-        // and eleventh minutes, four lie among the last ten at the
-        // eleventh, where a count over eleven found five.
-        const wide = root.saidAway + 460 * root.minute;
-        asked.push([1, 8, 9, 10, 11].some(at => typed("here", wide, at, 1)));
         // Asked for one more key in the two minutes before the newest,
         // two touches two minutes apart did the same, five minutes after
         // three of his own: the five newest keyed minutes must follow
@@ -581,15 +595,47 @@ ShellRoot {
         typed("here", stepped, 0, 9);
         Still.inUse = false;
         piece.keyedAt = () => stepped + 4 * root.minute;
+        console.info("marked-away: a clock read behind, found by a tick");
         piece.stoodAt = piece.readAt + 60000;
         piece.stoodAt = Number.NaN;
         asked.push(typed("here", stepped, 10, 1));
+        // The line is said once for a coming back: with keys in use,
+        // each further read behind found the minute the last one left
+        // and wrote it again (a council, 2026-12-14).
+        console.info("marked-away: a clock read behind, again for the same coming back");
+        typed("here", stepped, 9, 1);
+        // The same, found first by a key: nine minutes of keys, a tick
+        // with none in use reading the fourteenth minute, the clock set
+        // back four, and one touch before the next tick. Dropped only
+        // where a tick read the clock behind, the touch followed his
+        // nine as the tenth minute and asked, five and a half minutes
+        // after he left, and every case passed (a council, 2026-12-14).
+        const touched = root.saidAway + 580 * root.minute;
+        typed("here", touched, 0, 9);
+        Still.inUse = false;
+        piece.keyedAt = () => touched + 14 * root.minute;
+        piece.stoodAt = piece.readAt + 60000;
+        piece.stoodAt = Number.NaN;
+        console.info("marked-away: a clock read behind, found by a key");
+        asked.push(typed("here", touched, 10, 1));
         // Keys at a locked screen are nobody known to be him, so the nine
         // minutes of them count for nothing once it is unlocked.
         const shut = root.saidAway + 300 * root.minute;
         typed("here", shut, 1, 9, true);
         keysAt("here", shut, shut + 10 * root.minute);
         asked.push(key());
+        // The line says minutes are asked for anew and names the press.
+        // Written wherever a mark stood, it said so of keys in use from
+        // before the mark, which no minutes turn into an ask, and on a
+        // machine whose door wasn't found or that keeps no mark, where
+        // the row offers no press (a council, 2026-12-14).
+        setBack("keys in use from before the mark", root.saidAway - 30 * root.minute);
+        piece.there = false;
+        setBack("no door found", root.saidAway + 320 * root.minute);
+        piece.there = true;
+        piece.never = true;
+        setBack("a machine that keeps no mark", root.saidAway + 340 * root.minute);
+        piece.never = false;
         // The key that does ask, further down, is the fifth keyed minute,
         // each two after the last: the widest five that follow one
         // another, where a step of one alone finds a gap in each.
@@ -610,10 +656,10 @@ ShellRoot {
         Expect.same("his keys ask nothing of the door while they are still, while in use "
             + "from before he said he's away, where a key came in only four minutes of "
             + "twenty, in six minutes each nine after the last, in five and then one six "
-            + "minutes on or nine, in four of the last ten with a fifth one before them, "
+            + "minutes on or nine, "
             + "in three and then two touches five and seven minutes on, in five that "
             + "follow one another before the tenth minute back, in nine and one more "
-            + "after a clock set back, or "
+            + "after a clock set back, which a tick finds or the touch itself, or "
             + "in nine of ten at a locked screen, inside their first ten minutes "
             + "back, at a locked screen, with no key come, over a mark that bears no time, "
             + "over a time no mark stands by, or where no door was found",
@@ -624,6 +670,9 @@ ShellRoot {
         root.after("his keys to say him back", () => piece.press !== null && !piece.asking, () => {
             const saidBack = "said back, waiting for this machine's node to say so";
             const same = key();
+            // Said back, the mark waits on the node's word alone, and
+            // on no minutes of his keys.
+            setBack("after the door said him back", root.came + 200 * root.minute);
             const next = root.came + 20 * root.minute;
             const nextAsked = typed("here", next, 6, 4);
             keysAt("here", next, next + 10 * root.minute);
@@ -651,6 +700,10 @@ ShellRoot {
         const first = key();
         root.after("his keys' door to refuse", () => !piece.asking, () => {
             const again = key();
+            // The door has answered for this coming back, so his keys
+            // ask it no more and no minutes of theirs are waited for.
+            console.info("marked-away: a clock read behind, a coming back the door refused");
+            typed("here", second, 9, 1);
             const later = root.came + 90 * root.minute;
             const soon = typed("here", later, 6, 4);
             keysAt("here", later, later + 10 * root.minute);
@@ -783,8 +836,9 @@ ShellRoot {
         marked(true, root.saidAway, answers);
         const first = key();
         // The door ends half a minute after it was asked. The minute it
-        // is left runs from the ask: run from its end, a tick's ask was
-        // asked again two ticks on, and nothing here told the two apart.
+        // is left runs from the start of the minute it ended in: run
+        // from its end to the millisecond, a tick's ask was asked again
+        // two ticks on, and nothing here told the two apart.
         piece.keyedAt = () => fault + 10 * root.minute + 30000;
         root.after("his keys' door to fail", () => !piece.asking, () => {
             const same = key();
@@ -803,13 +857,136 @@ ShellRoot {
                     Expect.same("his keys ask nothing while the node is unheard, when the "
                         + "drawer says the press alone takes the mark off; a door "
                         + "whose program failed leaves the row as it was and is asked "
-                        + "again by the same coming back a minute from its ask, not sooner, then "
+                        + "again by the same coming back a minute from the minute its ask "
+                        + "ended in, not sooner, then "
                         + "two minutes after it failed again, not one, and no more once "
                         + "it refused",
                         [unheard, first, same, short, again, soon, third, key()],
                         [[false, [[act], holds, alone]], true, false,
                             [false, null, [[act], holds, pressing]], true, false, true, false]);
-                    keysNobody();
+                    keysLeftWhole();
+                });
+            });
+        });
+    }
+
+    // The time a failed ask leaves the same coming back runs in whole
+    // minutes, from the one it ended in. Timed from the ask to the
+    // millisecond, the tick after a tick's ask asked again only where
+    // it was handled no sooner in its minute than the last, and a door
+    // slower to fail than it was left was asked again by the next key
+    // (a council, 2026-12-14). The ticks here are handled thirty
+    // milliseconds into a minute and then five, and the second ask ends
+    // five minutes after it was made, his keys in use throughout.
+    function keysLeftWhole() {
+        Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const whole = root.came + 420 * root.minute;
+        typed("here", whole, 5, 5);
+        const tick = at => {
+            piece.keyedAt = () => at;
+            piece.stoodAt = piece.readAt + 60000;
+            return piece.asking;
+        };
+        const first = tick(whole + 10 * root.minute + 30);
+        root.after("the tick's door to fail", () => !piece.asking, () => {
+            const next = tick(whole + 11 * root.minute + 5);
+            typed("here", whole, 12, 4);
+            piece.keyedAt = () => whole + 16 * root.minute + 5;
+            root.after("the next tick's door to fail, five minutes on", () => !piece.asking, () => {
+                Options.backDoor = door(true, 20, "nothing was marked: nobody is there");
+                keysAt("here", whole, whole + 16 * root.minute + 10);
+                const atOnce = key();
+                keysAt("here", whole, whole + 18 * root.minute - 1);
+                const short = key();
+                keysAt("here", whole, whole + 18 * root.minute);
+                const due = key();
+                root.after("his keys' door to refuse once it was left", () => !piece.asking, () => {
+                    Expect.same("a tick's ask that failed is asked again at the next tick, "
+                        + "handled sooner in its minute than the last was; a door that "
+                        + "took five minutes to fail, the second in a row, is asked "
+                        + "nothing more at the key after its end, nor a millisecond "
+                        + "short of two minutes from the minute it ended in, and is "
+                        + "asked then",
+                        [first, next, atOnce, short, due], [true, true, false, false, true]);
+                    piece.stoodAt = Number.NaN;
+                    Still.inUse = false;
+                    keysPressedBetween();
+                });
+            });
+        });
+    }
+
+    // A press the door answered is its word for that coming back, his
+    // keys' too: a retry left standing by an ask of theirs that failed
+    // outlived the press, and the door was asked again with no press
+    // after its own answer to one, up to an hour on (a council,
+    // 2026-12-14). A press that ended by a fault is no answer of the
+    // door's, so the retry stands through one: ended by any press, a
+    // door that failed under his press too was asked no more by his
+    // keys, and every case passed.
+    function keysPressedBetween() {
+        const failing = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
+        Options.backDoor = failing;
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const between = root.came + 440 * root.minute;
+        typed("here", between, 6, 4);
+        keysAt("here", between, between + 10 * root.minute);
+        const first = key();
+        root.after("his keys' door to fail before a press", () => !piece.asking, () => {
+            press(failing, () => {
+                const faulted = piece.press.kind;
+                keysAt("here", between, between + 11 * root.minute);
+                const still = key();
+                root.after("his keys' door to fail after a press that did", () => !piece.asking,
+                    () => press(door(true, 20, "nothing was marked: asked between"), () => {
+                        keysAt("here", between, between + 13 * root.minute);
+                        Expect.same("a press that ended by a fault, after his keys' ask did, "
+                            + "leaves them asking again when they were left to; a press the "
+                            + "door refused ends their asking for that coming back: the time "
+                            + "they were left to comes and nothing is asked",
+                            [first, faulted, still, piece.press.kind, key()],
+                            [true, "fault", true, "refused", false]);
+                        keysTriedAnew();
+                    }));
+            });
+        });
+    }
+
+    // Another coming back starts the count of asks that failed anew,
+    // which only the order of these cases held: with the count kept, a
+    // later case's wait ran out and named no cause (a council,
+    // 2026-12-14). Two asks fail under one coming back and one under
+    // the next, which is then left a minute and not four.
+    function keysTriedAnew() {
+        Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const twice = root.came + 540 * root.minute;
+        typed("here", twice, 6, 4);
+        keysAt("here", twice, twice + 10 * root.minute);
+        const first = key();
+        root.after("his keys' door to fail a first time", () => !piece.asking, () => {
+            keysAt("here", twice, twice + 11 * root.minute);
+            const second = key();
+            root.after("his keys' door to fail a second time", () => !piece.asking, () => {
+                const anew = root.came + 580 * root.minute;
+                typed("here", anew, 6, 4);
+                keysAt("here", anew, anew + 10 * root.minute);
+                const other = key();
+                root.after("the next coming back's door to fail", () => !piece.asking, () => {
+                    Options.backDoor = door(true, 20, "nothing was marked: nobody is there");
+                    keysAt("here", anew, anew + 11 * root.minute);
+                    const minuteOn = key();
+                    root.after("the next coming back's door to refuse", () => !piece.asking, () => {
+                        Expect.same("two asks that failed under one coming back leave the "
+                            + "next one's first failure a minute, as a first is left, "
+                            + "and not the four a third in a row is",
+                            [first, second, other, minuteOn], [true, true, true, true]);
+                        keysNobody();
+                    });
                 });
             });
         });
@@ -858,9 +1035,60 @@ ShellRoot {
                     [first, row, again, answered, newer, stood, key()],
                     [true, [false, null, [[act], holds, pressing]], false, false, true,
                         [null, [[act], holds, pressing]], false]);
-                keysDoorGone();
+                keysAskedWrongly();
             });
         });
+    }
+
+    // A door that says under its name that it was asked wrongly has
+    // answered too: the same ask a minute on is as wrong. Read as a
+    // program that failed, his keys asked it again at one minute, two,
+    // four and on to an hour for as long as he typed (a council,
+    // 2026-12-14). The journal still says it as a fault of ours.
+    function keysAskedWrongly() {
+        Options.backDoor = door(true, 2, "that time is none this door knows");
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const wrongly = root.came + 530 * root.minute;
+        typed("here", wrongly, 6, 4);
+        keysAt("here", wrongly, wrongly + 10 * root.minute);
+        const first = key();
+        root.after("his keys' door to say it was asked wrongly", () => !piece.asking, () => {
+            const row = [piece.press, told()];
+            keysAt("here", wrongly, wrongly + 11 * root.minute);
+            const again = key();
+            keysAt("here", wrongly, wrongly + 13 * root.minute);
+            Expect.same("a door that says his keys asked it wrongly leaves the row as it "
+                + "was, the press offered, and is asked no more by the same coming back",
+                [first, row, again, key()],
+                [true, [null, [[act], holds, pressing]], false, false]);
+            keysAskedBare();
+        });
+    }
+
+    // A door from before it took a mark's time is asked bare, as a
+    // press asks, which say-back says under its name (../say-back.sh).
+    // The journal says so beside what the door answered: its line for
+    // a mark taken off unweighed read as one a weighed ask left (a
+    // council, 2026-12-14). The row says nothing of it.
+    function keysAskedBare() {
+        const bare = "say-back: this door takes no mark's time, so it is asked as a press asks";
+        Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c",
+            `echo "${bare}" >&2; echo "pi-here: marked here at 2026-12-14T04:29:00.000Z"`] };
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const older = root.came + 560 * root.minute;
+        typed("here", older, 6, 4);
+        keysAt("here", older, older + 10 * root.minute);
+        const first = key();
+        root.after("his keys to say him back by a door asked bare",
+            () => piece.press !== null && !piece.asking, () => {
+                Expect.same("a door asked bare that took the mark off says him said back "
+                    + "at the row as any does, the journal alone saying how it was asked",
+                    [first, piece.press.kind, piece.press.line],
+                    [true, "back", "marked here at 2026-12-14T04:29:00.000Z"]);
+                keysDoorGone();
+            });
     }
 
     // A door swapped under his keys' ask is looked for at once, as

@@ -436,14 +436,14 @@ async fn next(asked: &mut mpsc::UnboundedReceiver<String>) -> Option<String> {
 async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_five_minutes() {
     let take = a_build();
     let path = take.path.display().to_string();
-    let rooms = Arc::new(Mutex::new(vec!["osprey".to_owned(), "tern".to_owned()]));
-    let comes = |room: &str| {
-        let mut rooms = rooms.lock().expect("the rooms");
-        rooms.push(room.to_owned());
+    let played = Arc::new(Mutex::new(vec!["osprey".to_owned(), "tern".to_owned()]));
+    let comes = |machine: &str| {
+        let mut played = played.lock().expect("the machines");
+        played.push(machine.to_owned());
     };
     let (machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
-    let reached = Arc::clone(&rooms);
+    let reached = Arc::clone(&played);
     let whom = move || Ok(reached.lock().expect("the rooms").clone());
     let passing = tokio::spawn(passes(take, moved, whom, asks));
 
@@ -467,10 +467,10 @@ async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_fiv
     tokio::time::advance(Duration::from_secs(1)).await;
     assert_eq!(next(&mut asked).await, None, "the passing is over");
     passing.await.expect("it ends");
-    let of = |room: &str| {
+    let of = |machine: &str| {
         [
-            format!("take passed on to {room}: mycelium at {path}, which this node proved"),
-            format!("take passed on to {room} ended: mycelium at {path}: restarting"),
+            format!("take passed on to {machine}: mycelium at {path}, which this node proved"),
+            format!("take passed on to {machine} ended: mycelium at {path}: restarting"),
         ]
     };
     let mut said = said_of_passing();

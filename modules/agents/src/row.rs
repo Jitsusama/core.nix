@@ -49,6 +49,17 @@ pub struct Words {
     /// How a talk went, by its stage, and its parts' names (talks.rs).
     pub talk_stages: Said,
     pub talk_parts: Said,
+    /// What the mycelium's places say of cells, of what a cell spends
+    /// and of what it holds (`agents:cells`, `agents:spend` and
+    /// `agents:footprint`), and the marks their parts wear, by their
+    /// ids (`spend` is cost).
+    pub cells: Said,
+    pub spend: Said,
+    pub footprint: Said,
+    pub part_glyphs: Said,
+    /// The words of the places of Networks, Machines, Health and
+    /// Footprint, each read by its thing's id (spoken.rs).
+    pub places: crate::spoken::Spoken,
 }
 
 impl Words {
@@ -71,6 +82,11 @@ impl Words {
             carry: Said::of_thing(text, "verb:agent:carry")?,
             talk_stages: Said::of_thing(text, "orchestrators:talk")?,
             talk_parts: Said::names_under(text, "orchestrators:talk")?,
+            cells: Said::of_thing(text, "agents:cells")?,
+            spend: Said::of_thing(text, "agents:spend")?,
+            footprint: Said::of_thing(text, "agents:footprint")?,
+            part_glyphs: Said::glyphs_under(text, "agents")?,
+            places: crate::spoken::Spoken::from_vocabulary(text)?,
         })
     }
 }

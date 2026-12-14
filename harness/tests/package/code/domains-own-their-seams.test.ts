@@ -88,6 +88,8 @@ describe("bus names are declared by a library, not an extension", () => {
 			"budget:register-provider:v1",
 			"budget:request:v1",
 			"budget:settled:v1",
+			"change-reads:ready:v1",
+			"change-reads:register-host:v1",
 			"compaction:outcome:v1",
 			"compaction:ready:v1",
 			"compaction:register-provider:v1",
@@ -149,6 +151,7 @@ describe("bus names are declared by a library, not an extension", () => {
 	it("names a domain, then a topic, then a version", () => {
 		const domains = new Set([
 			"budget",
+			"change-reads",
 			"compaction",
 			"jobs",
 			"mesh",

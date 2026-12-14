@@ -6,6 +6,10 @@ its length, each a module of it:
 - `fells.rs`: a machine declares the program that takes down a tree
   its cut made, beside the cut and the maker of a sprout's own folder;
   one that is no whole path is left out alone, and the rest stands.
+- `for_a_person.rs`: a machine declares what an hour of it costs and
+  what it is called, for a person to read; one said in a shape that
+  isn't read is left out alone, the rest stands, and the log is told
+  once.
 - `on_no_pipe.rs`: a machine's declaring is read from a plain file
   alone: a pipe laid in its place declares nothing and is never waited
   on, a file that isn't there says nothing, as a link that leads

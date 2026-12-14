@@ -470,9 +470,9 @@ Programs run beside the repository rather than built into the command:
   said as handed. Git's own words of a fetch reach the log once the
   fetch has ended, with what was left out of the address left out
   of them too, and an address not said whole. Each line git, bash,
-  grep or cargo says for the run is said under its name, as
-  `git said: `, an empty one left out and one that holds a byte that
-  is no plain one as bash writes it, so none reads as the run's. The log
+  grep, cargo, date, nproc or uptime says on its error stream is
+  said once under its name, as `git said: `, an empty one left out
+  and one with a byte that is no plain one as bash writes it. The log
   says that `WRITERS_GATE_FROM` named the address where it did, what
   `RED_FIRST_CARGO` names
   where it names a program, what each name cargo takes a compiler

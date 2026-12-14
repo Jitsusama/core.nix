@@ -156,6 +156,16 @@ rule below exists.
   without visuals" and "there is a lot of text and tables on that"
   (2026-12-13). No screen of a page to read is words alone, and a new
   point joins the part it belongs to before it earns one of its own.
+  `walls.js` names the stretches that run too long with nothing drawn
+  (`checks.md`).
+- **Words are for one person, and plain.** "the website needs to connect
+  with people more and use less walls of cryptic text. any text needs to
+  be approachable, understandable, and serve a specific person to help a
+  person understand and connect with it." (2026-12-14), of a plan told in
+  terse labelled rows, whose build before had passed the walls probe. Say
+  it to the
+  reader it's for, in the words they'd use, and keep labelled rows for
+  what is looked up (`situations.md`, A Plan to Change How People Work).
 - **A part opens by saying what it's about.** "each section needs some
   short text that introduces them to the concept of that section, right
   now they get dropped in to an image and a list which are not super
@@ -818,6 +828,17 @@ bind any page or interface that shows a network or lets him steer one.
   forest floor itself stays that site's world. Start a diagnosis, the
   order of a repair or any case of counts and changes from it.
 
+- **Letters on the Ledge, a sketch of marks for his desktop.** "i
+  actually like that quite a bit more than what i have now. I'm not yet
+  convinced about super+o, but the rest seems nice." (2026-12-14), of the
+  fifth page for one idea, after three he turned down (`situations.md`, A
+  Sketch of Something He Would See or Use). Its first screen is today's
+  strip over the proposed one at true size, the new one playing by
+  itself; then the same held close, how it behaves in the cases that
+  break it, and what isn't finished. Every mark is drawn on his animals'
+  grid. The part he wasn't convinced by is the one the page hadn't
+  designed. Start a sketch of anything on his screen from it.
+
 - **The Rehearsal, a proposal that asks to be argued with.** "i love the
   site." (2026-12-13), of seven pages proposing a tool to the people who
   would use it, before any of it was built (`examples/buy-in.md`). Its
@@ -892,6 +913,11 @@ Each is a verdict on a real site; the rule it gave is above.
   of words that are better read by an agent not a person" (2026-12-14).
 - Three options along one axis where he wanted one idea thought through,
   and a mock drawn in old art: "only a light derivation" (2026-12-14).
+- The page after it, a film to start and a stage to work under 1,635
+  words: "the site is shit to interact with ... it does not spark joy at
+  all", and "It HAS to at least look more refined than what I have"
+  (2026-12-14; `situations.md`, A Sketch of Something He Would See or
+  Use).
 - A part for every ask, a part for what isn't proven, a comparison with
   a today nobody could vouch for, and a sentence at the top for one
   audience (2026-12-11 to 2026-12-13).

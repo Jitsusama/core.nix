@@ -108,8 +108,17 @@ left Landed naming the change before.
 - A session that merged a change and let that turn and one more end
   with the Landed line neither naming the change nor said since is
   told once which change and when, read by its next request, or by
-  its next run where the run ended there. A ticked plan item, which
-  lands too, is never told.
+  its next run where the run ended there. The note asks where the
+  change is, merged and still to reach the person's machine or live
+  on it, since they read Landed as something to use now, and names
+  a Waiting on line said before the landing. A ticked plan item,
+  which lands too, is never told.
+- A call that says what landed and nothing of a Waiting on line set
+  earlier is answered with that line and its time, to clear, or to
+  leave where it still holds: what was waited on most often came
+  with the landing, and nothing else ends the line. The tool never
+  clears it, since a session lands one thing while it waits on
+  another.
 - A Now line the session's own work has passed says so on the strip,
   before its words: "31 turns ago: ...". Work has passed it once
   thirty turns have ended since it was said and those turns worked

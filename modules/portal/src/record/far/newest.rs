@@ -80,6 +80,18 @@ impl Far {
         self.earlier.is_some() && self.stumbles == 0
     }
 
+    /// Whether the node gave the record's newest entries first, as
+    /// one that knows the words that ask for less does.
+    pub fn newest_first(&self) -> bool {
+        self.lean
+    }
+
+    /// Whether all of the record is read, none of the talk before
+    /// the entries read being still to come.
+    pub fn whole(&self) -> bool {
+        self.earlier.is_none()
+    }
+
     /// Counts a block the node gave, or one it `failed` to, and
     /// says whether the page's first line changed: it says that
     /// the talk before couldn't be read once enough have failed

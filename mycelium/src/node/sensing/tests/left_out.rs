@@ -4,10 +4,9 @@
 
 use super::*;
 
-// A reading that read one presence file as none, its file still
-// there, was judged as all there was, since only a short one stopped
-// the gathering: the cell of that file read as gone, and all it
-// sensed was lowered.
+// A presence file still there that a reading read as none is no
+// leaving: its cell is not gone, so what it senses stays, though the
+// reading came up whole and not short.
 #[tokio::test]
 async fn a_cell_a_whole_reading_read_as_none_senses_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");

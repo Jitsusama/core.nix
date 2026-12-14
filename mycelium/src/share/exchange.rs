@@ -52,11 +52,11 @@ mod kept_word;
 mod made_here;
 mod passed_by;
 mod quest_looked;
-mod seat_shared;
+mod session_shared;
 mod spent;
 
 use quest_looked::shares_said;
-pub use seat_shared::{How, SeatShared};
+pub use session_shared::{How, SessionShared};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -1571,7 +1571,7 @@ impl Places {
     /// As [`Self::give`], or when the mark can't be written.
     pub fn give_a_session(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
-        self.seat_by_hand(worker, id)?;
+        self.session_by_hand(worker, id)?;
         self.stands_held(worker, id)?;
         // Either mark is left as it stands, as a writer's is.
         let stands = self.given_a_session(worker, id) || self.given_to_write(worker, id);
@@ -1641,7 +1641,7 @@ impl Places {
     /// again, and says so: the seat is served as it was, and the
     /// carry it was given for, landing nowhere, takes it back no
     /// more. Any other mark, or none, is left.
-    fn seat_by_hand(&self, worker: &str, id: &str) -> io::Result<()> {
+    fn session_by_hand(&self, worker: &str, id: &str) -> io::Result<()> {
         if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(());
         }
@@ -2784,7 +2784,7 @@ impl Places {
     /// the README that names one is the seat's to write, and a
     /// link there, or a person's stop of that one, is judged by no
     /// ask of the quest under it. Its handover is judged before
-    /// anything is kept ([`Self::seat_handover`]), and the asks one
+    /// anything is kept ([`Self::handover_for_a_session`]), and the asks one
     /// process answers wait their turn, so in it no other ask
     /// changes what one judged before it has shared; a link's walk
     /// of the quests made here waits in that turn only where the
@@ -2805,7 +2805,7 @@ impl Places {
         &self,
         id: &str,
         maker: &str,
-    ) -> io::Result<Result<SeatShared, String>> {
+    ) -> io::Result<Result<SessionShared, String>> {
         static IN_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _turn = IN_TURN
             .lock()
@@ -2848,7 +2848,7 @@ impl Places {
                 files.values().filter(kept).count()
             });
             let above = ledger.above;
-            return Ok(Ok(SeatShared::Already { above, held }));
+            return Ok(Ok(SessionShared::Already { above, held }));
         }
         // What a seat's asks grow in this node's state ends where the
         // machine that made it would hear no more of them.
@@ -2871,11 +2871,11 @@ impl Places {
                  shares one quest: ask for {first} first"
             )));
         }
-        if let Err(why) = self.seat_handover(id) {
+        if let Err(why) = self.handover_for_a_session(id) {
             return Ok(Err(format!("{id} isn't shared, since {why}")));
         }
         let (with, _) = self.offered(id, &[], Some(above))?;
-        Ok(Ok(SeatShared::Now(with)))
+        Ok(Ok(SessionShared::Now(with)))
     }
 
     /// The quest the README of quest `at` names above it, read for a
@@ -2916,7 +2916,7 @@ impl Places {
     /// `config` and `HEAD`, is read only where `.git` is a folder
     /// and each is a plain file or not there, since a pipe's read
     /// never ends.
-    fn seat_handover(&self, id: &str) -> Result<(), String> {
+    fn handover_for_a_session(&self, id: &str) -> Result<(), String> {
         let scratch = self.scratch.join(id);
         match fs::symlink_metadata(&scratch) {
             Ok(held) if held.file_type().is_symlink() => {
@@ -3005,7 +3005,7 @@ impl Places {
                 ),
             )
         })?;
-        self.seat_by_hand(to, quest).map_err(|error| {
+        self.session_by_hand(to, quest).map_err(|error| {
             io::Error::new(
                 error.kind(),
                 format!(
@@ -16437,7 +16437,7 @@ mod tests {
     // each second, for as long as the file stood: no quest of that room's
     // reached home, and the journal said so 60 times a minute.
     #[test]
-    fn a_folder_a_seat_keeps_to_itself_costs_sharing_only_itself() {
+    fn a_folder_a_session_keeps_to_itself_costs_sharing_only_itself() {
         use super::super::tree::shut::Shut;
         let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
         shared(&tern, KEPT_FIRST, "# The first\n");
@@ -26034,7 +26034,7 @@ mod tests {
     // that says nothing of writing leaves it, and given the quest to
     // write whole, the worker is sent the rest.
     #[test]
-    fn a_share_that_seats_gives_writing_and_sends_no_handover() {
+    fn a_share_that_gives_a_session_gives_writing_and_sends_no_handover() {
         let (skiff, _) = read_by_tern(&[("note.md", 6)]);
         let large = gallery(&skiff, 1, false);
         let mark = skiff.places.given_to("tern").join(QUEST);
@@ -26818,7 +26818,7 @@ mod tests {
     // a file only as it changes, so what it said before the gift
     // was heard by nobody.
     #[test]
-    fn what_a_reader_said_it_changed_is_asked_for_as_it_is_given_a_seat() {
+    fn what_a_reader_said_it_changed_is_asked_for_as_it_is_given_a_session() {
         let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
         tern.write(TERNS_NOTES, "tern's notes\n");
         for _ in 0..4 {
@@ -27411,7 +27411,7 @@ mod tests {
         assert_eq!(said.len(), 2, "each link's log holds the finding: {said:?}");
     }
 
-    /// The quest two above [`QUEST`] in [`seated_under_two`], and the
+    /// The quest two above [`QUEST`] in [`given_a_session_under_two`], and the
     /// one between them.
     const TWO_ABOVE: &str = "QEST-20261007-WCJQSG";
     const ONE_ABOVE: &str = "QEST-20261115-5XF89V";
@@ -27420,7 +27420,7 @@ mod tests {
     /// [`TWO_ABOVE`], whose record holds more than its README, and
     /// tern, a worker given a seat on [`QUEST`], with each one's end
     /// of their link, having talked once.
-    fn seated_under_two() -> (Machine, Machine, Exchange, Exchange) {
+    fn given_a_session_under_two() -> (Machine, Machine, Exchange, Exchange) {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let quests = &skiff.places.quests;
@@ -27454,8 +27454,8 @@ mod tests {
     // no gift of a quest brought a worker anything above it, and the
     // room had been started with no quest of that line shared by name.
     #[test]
-    fn a_seats_gift_serves_the_readme_alone_of_each_quest_above_it() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+    fn a_sessions_gift_serves_the_readme_alone_of_each_quest_above_it() {
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         assert_eq!(
             there(&tern, ONE_ABOVE, "README.md"),
             there(&skiff, ONE_ABOVE, "README.md"),
@@ -27501,7 +27501,7 @@ mod tests {
 
     #[test]
     fn a_worker_served_a_readme_above_is_sent_no_other_file_of_that_quest() {
-        let (_skiff, _tern, mut near, _far) = seated_under_two();
+        let (_skiff, _tern, mut near, _far) = given_a_session_under_two();
         let mut wants = |file: &str| {
             near.hear(Say::Want {
                 quest: TWO_ABOVE.to_owned(),
@@ -27525,8 +27525,8 @@ mod tests {
     // A worker that writes a quest writes its README, so the quest it
     // names there as the one above is its own word.
     #[test]
-    fn a_seat_that_rewrites_its_readmes_parent_is_served_nothing_new() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+    fn a_session_that_rewrites_its_readmes_parent_is_served_nothing_new() {
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         assert!(
             there(&tern, ONE_ABOVE, "README.md").is_some(),
             "the README above is on the worker"
@@ -27566,7 +27566,7 @@ mod tests {
     // it leaves still writes it, README and all.
     #[test]
     fn a_second_worker_given_a_quest_another_writes_is_served_what_that_one_is() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         let other = "QEST-20261026-IZH11J";
         shared(&skiff, other, "---\nparent: null\n---\n# Another's\n");
         let renamed = format!("---\nparent: {other}\n---\n# Seated\n");
@@ -27601,7 +27601,7 @@ mod tests {
 
     #[test]
     fn a_gift_taken_back_to_read_serves_what_stood_above_no_longer() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         assert_eq!(
             there(&tern, TWO_ABOVE, "README.md").as_deref(),
             Some(TOP_README),
@@ -27627,7 +27627,7 @@ mod tests {
     // it is taken back and given again.
     #[test]
     fn a_quest_given_a_new_parent_here_is_served_the_new_line_once_given_again() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         let other = "QEST-20261026-IZH11J";
         shared(&skiff, other, "---\nparent: null\n---\n# The new line\n");
         let moved = format!("---\nparent: {other}\n---\n# Seated\n");
@@ -27657,7 +27657,7 @@ mod tests {
 
     // An orchestrator's quest is shared here by name as well, whole.
     #[test]
-    fn a_quest_above_shared_here_by_name_reaches_a_seat_by_its_readme_alone() {
+    fn a_quest_above_shared_here_by_name_reaches_a_session_by_its_readme_alone() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let quests = &skiff.places.quests;
@@ -27692,7 +27692,7 @@ mod tests {
 
     // The other two gifts that let a worker write a quest.
     #[test]
-    fn a_quest_given_whole_or_for_a_carry_is_served_the_readme_above_as_a_seat_is() {
+    fn a_quest_given_whole_or_for_a_carry_is_served_the_readme_above_as_a_session_is() {
         // Each on a machine of its own, so neither is kept what the
         // other was.
         for carried in [false, true] {
@@ -27718,8 +27718,8 @@ mod tests {
     // A session that journals by id into a quest above its own writes
     // a file this machine takes of no quest served for its README.
     #[test]
-    fn a_seats_journal_in_a_quest_above_stays_on_it_and_the_log_says_so() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+    fn a_sessions_journal_in_a_quest_above_stays_on_it_and_the_log_says_so() {
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         let before = crate::lines::said().len();
         let journal = "attachments/journey/2026-12-09-from-tern.md";
         let on_tern = format!("{TWO_ABOVE}/{journal}");
@@ -27838,7 +27838,7 @@ mod tests {
     // leaves each worker's mark, which until this rule served nothing.
     #[test]
     fn a_quest_shared_here_no_longer_serves_nothing_above_it_though_its_mark_stands() {
-        let (skiff, tern, mut near, mut far) = seated_under_two();
+        let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         assert_eq!(
             there(&tern, TWO_ABOVE, "README.md").as_deref(),
             Some(TOP_README),
@@ -27872,7 +27872,7 @@ mod tests {
     // one made since on a quest two rooms write.
     #[test]
     fn a_gift_beside_a_writer_that_kept_nothing_is_served_what_another_kept() {
-        let (skiff, _tern, _near, _far) = seated_under_two();
+        let (skiff, _tern, _near, _far) = given_a_session_under_two();
         let marks = skiff.places.state.join("given/osprey");
         fs::create_dir_all(&marks).expect("a folder of marks");
         fs::write(marks.join(QUEST), "write\n").expect("a mark that kept nothing");
@@ -27955,7 +27955,7 @@ mod tests {
     }
 
     #[test]
-    fn a_seat_on_a_quest_a_worker_began_is_served_nothing_above_it() {
+    fn a_session_on_a_quest_a_worker_began_is_served_nothing_above_it() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         under_top(&skiff, TWO_ABOVE, QUEST);
@@ -27986,7 +27986,7 @@ mod tests {
     }
 
     #[test]
-    fn an_end_that_never_said_it_is_a_worker_is_served_nothing_above_a_seat() {
+    fn an_end_that_never_said_it_is_a_worker_is_served_nothing_above_a_session() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         under_top(&skiff, TWO_ABOVE, QUEST);
@@ -28013,7 +28013,7 @@ mod tests {
     }
 
     #[test]
-    fn a_seat_is_served_nothing_above_where_who_began_its_quest_cant_be_read() {
+    fn a_session_is_served_nothing_above_where_who_began_its_quest_cant_be_read() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         under_top(&skiff, TWO_ABOVE, QUEST);
@@ -28044,8 +28044,8 @@ mod tests {
     // A quest served for its README alone is none given: no outbox
     // file of it is asked for, where one of the seat's own quest is.
     #[test]
-    fn a_seats_outbox_file_of_a_quest_above_is_asked_for_no_more_than_before() {
-        let (skiff, _tern, mut near, _far) = seated_under_two();
+    fn a_sessions_outbox_file_of_a_quest_above_is_asked_for_no_more_than_before() {
+        let (skiff, _tern, mut near, _far) = given_a_session_under_two();
         outbox_from(&skiff, "tern\n");
         let asked = |near: &mut Exchange, id: &str| {
             let key = format!("scratch/{HANDOVER}/outbox/page.html");
@@ -28079,7 +28079,7 @@ mod tests {
     // What a room does for a room beside goes by which machines its
     // maker says were given a quest: none is said of a quest above.
     #[test]
-    fn a_seat_is_named_no_machine_given_a_quest_above_its_own() {
+    fn a_session_is_named_no_machine_given_a_quest_above_its_own() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         under_top(&skiff, TWO_ABOVE, QUEST);
@@ -28116,7 +28116,7 @@ mod tests {
     // though it stands above its seat too: its own journal there is
     // taken, as of any quest it is given only to read.
     #[test]
-    fn a_quest_above_a_seat_that_is_given_by_name_too_is_served_as_that_gift_says() {
+    fn a_quest_above_a_session_that_is_given_by_name_too_is_served_as_that_gift_says() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         under_top(&skiff, TWO_ABOVE, QUEST);
@@ -29113,7 +29113,7 @@ mod tests {
     // folder the quest shares, and the look for one naming a secret
     // was made once, as the seat was given, and of the handover alone.
     #[test]
-    fn a_machine_seated_for_a_carry_is_sent_no_file_naming_a_secret_it_asks_by_name() {
+    fn a_machine_given_a_session_for_a_carry_is_sent_no_file_naming_a_secret_it_asks_by_name() {
         const PLAN: &str = "scratch/notes/plan.md";
         const LOGIN: &str = "scratch/notes/auth.json";
         const LISTED: &str = "scratch/notes/credentials/list.md";
@@ -29188,7 +29188,7 @@ mod tests {
     // on once that gift was taken back and the seat was a carry's
     // own; and a mark that couldn't be read was judged as a person's.
     #[test]
-    fn a_name_a_persons_gift_answered_is_judged_again_once_the_seat_is_a_carrys() {
+    fn a_name_a_persons_gift_answered_is_judged_again_once_the_session_is_a_carrys() {
         use std::os::unix::fs::PermissionsExt;
         const LOGIN: &str = "scratch/notes/auth.json";
         let skiff = Machine::new("skiff");
@@ -29271,7 +29271,7 @@ mod tests {
     // told nothing of a refusal, and the one line the log says of it
     // named no way to have the file sent.
     #[test]
-    fn a_name_refused_for_naming_a_secret_says_the_word_that_gives_the_seat() {
+    fn a_name_refused_for_naming_a_secret_says_the_word_that_gives_the_session() {
         const LOGIN: &str = "scratch/notes/auth.json";
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
@@ -29301,7 +29301,7 @@ mod tests {
     // a node stopped between the two left a gift nobody made, which
     // its next start took for a person's.
     #[test]
-    fn a_carrys_seat_that_cant_be_written_whole_is_marked_not_at_all() {
+    fn a_carrys_session_that_cant_be_written_whole_is_marked_not_at_all() {
         let skiff = Machine::new("skiff");
         shared(&skiff, QUEST, "# Given\n");
         let aside = skiff.places.state.join("given.new");
@@ -36706,7 +36706,7 @@ mod tests {
     // The same council: a carry's own taking back of the seat it gave
     // kept the time too, and was then read as a person's word.
     #[test]
-    fn a_carrys_own_taking_back_of_its_seat_keeps_no_time() {
+    fn a_carrys_own_taking_back_of_its_session_keeps_no_time() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
@@ -36926,7 +36926,7 @@ mod tests {
     // nothing for it, and neither when the quest was taken back nor
     // what gives it again.
     #[test]
-    fn a_seats_own_refused_as_its_mark_is_made_is_told_when_and_what_gives_it_again() {
+    fn a_sessions_own_refused_as_its_mark_is_made_is_told_when_and_what_gives_it_again() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
@@ -36983,7 +36983,7 @@ mod tests {
     // as the mark is, so with it gone, or with a seat's own marked as
     // a told carry is, every test passed.
     #[test]
-    fn a_seats_own_mark_is_made_only_under_a_persons_gift_since_the_taking_back() {
+    fn a_sessions_own_mark_is_made_only_under_a_persons_gift_since_the_taking_back() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");

@@ -8,7 +8,7 @@
 //! `mission/verdicts.json` says it; `joel`, his word from the shell's
 //! `mission/settled.json`, done or not now, or of a to-do a session on
 //! another machine said, his word as the daemon alone keeps it, with
-//! `of`, who says that to-do (acts.rs); `state`, For You's list
+//! `far` and `of`, who says that to-do (acts.rs); `state`, For You's list
 //! for it, worked out as Waiting.js does: `done` once found done or Joel
 //! says so, `now` once ready and not put off, `later` otherwise; and
 //! `order`, its place in that list, as Waiting.js's `before` puts it. An
@@ -44,7 +44,7 @@ use crate::words::Words;
 /// written as JavaScript writes them (`as_javascript`); an object among
 /// them would have its keys sorted, where `JSON.stringify` keeps them as
 /// written, but `mesh_wait` writes none there.
-const SAID: [&str; 10] = [
+pub(crate) const SAID: [&str; 10] = [
     "title", "why", "detail", "when", "ready", "minutes", "window", "steps", "at", "deadline",
 ];
 
@@ -74,7 +74,7 @@ impl Settled {
     /// say, by key, and `far`'s for those. A session elsewhere can name
     /// any key, so his word on its to-do never stands for the folder's
     /// that takes the key, nor the file's for one said elsewhere.
-    pub fn beside(&self, far: &Settled, afar: &BTreeMap<String, String>) -> Settled {
+    pub fn beside<T>(&self, far: &Settled, afar: &BTreeMap<String, T>) -> Settled {
         let told = |file: &Map<String, Value>, far: &Map<String, Value>| {
             let (file, far) = (file.iter(), far.iter());
             let file = file.filter(|(key, _)| !afar.contains_key(*key));

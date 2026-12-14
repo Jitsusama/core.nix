@@ -375,24 +375,51 @@ in
   # #777777 on white just misses 4.5:1; Osaka Jade's own muted, at 2.90:1, is
   # the faint text it was made to catch. APCA's black on white is Lc 106.0
   # and white on black 107.9, its own reference values; Osaka Jade's old
-  # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text.
+  # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text. A
+  # terminal's page clear by a tenth draws Osaka Jade's words at Lc 74.9 over
+  # a white picture, where the 0.92 it ships with keeps 76.0, and with no
+  # picture it clears nothing and is refused nothing; dark words on a light
+  # page are dimmed by a black picture and not by a white one; and a page
+  # more than whole is refused by name.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
       apca = import ./apca.nix { inherit lib; };
-      refused =
-        colours:
+      refusedOf =
+        theme:
         map (check: check.message) (
           lib.filter (check: !check.assertion)
             (account (bareNixos [
               {
                 home-manager.users.someone = {
                   imports = [ ./home.nix ];
-                  jitsusama.theme = { inherit colours; };
+                  jitsusama.theme = theme;
                 };
               }
             ])).assertions
         );
+      refused = colours: refusedOf { inherit colours; };
+      tooClear = refusedOf { window.opacity = "0.9"; };
+      clearOverNothing = refusedOf {
+        window.opacity = "0.9";
+        wallpaper.desktop = null;
+      };
+      clearAndLight = refusedOf {
+        window.opacity = "0.5";
+        terminal = {
+          background = "#ffffff";
+          foreground = "#000000";
+        };
+      };
+      tooWhole = refusedOf { window.opacity = "1.5"; };
+      # Words that pass 4.5:1 on the page and are Lc 67.6 there are held
+      # through a page that clears, and aren't through one that's whole.
+      clearAndDim = refusedOf { terminal.foreground = "#C1C497"; };
+      wholeAndDim = refusedOf {
+        window.opacity = "1";
+        terminal.foreground = "#C1C497";
+      };
+      words = "terminal foreground on a page";
       faint = refused { muted = "#53685B"; };
       dim = refused { text = "#C1C497"; };
       faintMark = refused { person = "#D2689C"; };
@@ -405,7 +432,7 @@ in
       faintAlert = refused { alert = "#FF5345"; };
       faintWarning = refused { warning = "#FF5345"; };
     in
-    holds "a-faint-theme-is-refused" "A theme with text too faint to read wasn't refused." (
+    holds "a-faint-theme-is-refused" "A faint theme wasn't refused, or one that reads was." (
       contrast.show (contrast.ratio "#000000" "#ffffff") == "21.00"
       && contrast.show (contrast.ratio "#777777" "#ffffff") == "4.47"
       && lib.any (lib.hasInfix "muted on background: 2.90:1") faint
@@ -419,6 +446,17 @@ in
       && lib.any (lib.hasInfix "alert on background: Lc 42.5, under 45") faintAlert
       && lib.any (lib.hasInfix "alert on a selected row: Lc 39.2, under 45") faintAlert
       && lib.any (lib.hasInfix "warning on a selected row: Lc 39.2, under 45") faintWarning
+      && lib.any (lib.hasInfix "${words} letting white through: Lc 74.9, under 75") tooClear
+      && !lib.any (lib.hasInfix "letting black through") tooClear
+      && lib.any (lib.hasInfix "says, 0.9 here: nearer 1 it clears less") tooClear
+      && !lib.any (lib.hasInfix "nearer 1") dim
+      && lib.any (lib.hasInfix "${words} letting white through") clearAndDim
+      && wholeAndDim == [ ]
+      && clearOverNothing == [ ]
+      && lib.any (lib.hasInfix "${words} letting black through") clearAndLight
+      && !lib.any (lib.hasInfix "letting white through") clearAndLight
+      && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
+      && !lib.any (lib.hasInfix "letting") tooWhole
       && refused { } == [ ]
     );
 
@@ -466,7 +504,8 @@ in
   # purpose, for a site's reader to choose; the-web-kit-carries-the-theme
   # proves its own side follows the machine's theme. gh's markdown style is
   # read too, though no home file holds it: glamour finds it by the session
-  # variable naming it.
+  # variable naming it. Flexoki Light has no picture behind the desktop, so
+  # its terminal's page is whole, where Osaka Jade's lets its picture through.
   a-theme-changes-everything =
     let
       osakaJade = (builtins.fromTOML (builtins.readFile ./osaka-jade.toml)).palette;
@@ -477,9 +516,14 @@ in
       ];
       home = account machine;
       colours = pkgs.writeText "osaka-jade-colours" (lib.concatLines (lib.attrValues osakaJade));
+      page = home.xdg.configFile."kitty/theme.conf".source;
+      # Said where the page isn't whole; a Flexoki Light that gained a picture
+      # would say it too, and this would want a theme without one.
+      clear = "Flexoki Light has no desktop picture, and its terminal's page isn't whole.";
     in
     pkgs.runCommandLocal "a-theme-changes-everything" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
       test ${lib.escapeShellArg home.jitsusama.theme.colours.background} = '#FFFCF0'
+      grep -qx 'background_opacity 1' ${page} || { echo ${lib.escapeShellArg clear}; exit 1; }
       $BASH ${./a-theme-changes-everything-test.sh} ${./a-theme-changes-everything.sh} ${colours}
       $BASH ${./a-theme-changes-everything.sh} ${colours} \
         ${home.home-files}/ ${home.home.sessionVariables.GLAMOUR_STYLE}
