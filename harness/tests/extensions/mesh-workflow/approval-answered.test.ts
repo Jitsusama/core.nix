@@ -1,9 +1,11 @@
 /**
  * An answer from away that names an approval a session said: the
- * person's Withdraw on another machine. The session that said the
- * approval as a landing asks, on pi's bus, for it to be taken back,
- * once; an answer that names none it said, or one taken back already,
- * does nothing and says so on their list.
+ * person's Withdraw on another machine. The session whose own log
+ * says it posted that approval asks, on pi's bus, for it to be taken
+ * back, however long ago it was and whatever its presence still
+ * lists; an answer that names none its log holds, one taken back
+ * already, or one nothing on the bus hears does nothing and says so
+ * on their list.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +24,8 @@ const TALK = "said-1-ab";
 const ASKED = "session:approval-withdraw:v1";
 const GONE =
 	"this session holds no approval said then that still stands, so nothing was taken back";
+const UNHEARD =
+	"this session's review tools aren't there to take an approval back, so it stands";
 
 let roots: string[] = [];
 afterEach(() => {
@@ -48,24 +52,47 @@ const approved = (over: object = {}) => ({
 	},
 });
 
-/** A session whose presence keeps `landings`, and what it said on the bus. */
-function sessionThatSaid(landings: readonly object[]) {
+/** The log's entry of an approval its session posted. */
+const posted = (landing: object) => ({
+	type: "custom",
+	customType: "review-approved",
+	data: landing,
+});
+
+/** The log's entry of a try at taking the approval of {@link AT} back. */
+const tried = (how: string) => ({
+	type: "custom",
+	customType: "review-withdrawn",
+	data: { approval: AT, at: "2026-12-14T07:00:00.000Z", how },
+});
+
+/**
+ * A session whose log holds `log` and whose presence keeps `presence`,
+ * and what it said on the bus, where the review tools hear it or not.
+ */
+function sessionThatSaid(
+	log: readonly object[],
+	{ presence = [] as readonly object[], hears = true } = {},
+) {
 	const asked: { event: string; data: unknown }[] = [];
 	const told: string[] = [];
 	const state = {
-		peer: { addresses: [ADDRESS], session: SESSION, landings },
+		peer: { addresses: [ADDRESS], session: SESSION, landings: presence },
 		paths: {},
 		ctx: {
 			isIdle: () => true,
 			hasUI: true,
 			ui: { notify: (text: string) => told.push(text) },
-			sessionManager: { getSessionId: () => SESSION },
+			sessionManager: { getSessionId: () => SESSION, getEntries: () => log },
 		},
 		pi: {
 			on: () => undefined,
 			events: {
 				emit: (event: string, data: unknown) => {
-					asked.push({ event, data });
+					asked.push({ event, data: { ...(data as object) } });
+					if (hears && event === ASKED) {
+						(data as { heard: boolean }).heard = true;
+					}
 				},
 				on: () => () => undefined,
 			},
@@ -102,47 +129,75 @@ function answered(
 }
 
 describe("an answer from away that names an approval", () => {
-	it("asks once for the approval this session said then to be taken back", () => {
+	it("asks once for the approval its log says it posted then, whatever its presence lists", () => {
 		const said = approved();
 		const one = sessionThatSaid([
-			{ at: "2026-12-14T05:00:00.000Z", ref: "core.nix#9", what: "merged" },
-			said,
+			{ type: "message", message: { role: "user", content: "approve it" } },
+			posted(said),
 		]);
 
 		const marks = answered(one, { value: "withdraw" });
 
-		expect(one.asked()).toEqual([{ event: ASKED, data: said }]);
+		expect(one.asked()).toEqual([
+			{ event: ASKED, data: { approved: said, heard: false } },
+		]);
 		expect(one.told, "nothing is said in its window").toEqual([]);
 		expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
 	});
 
+	it("asks again for one its host refused to take back", () => {
+		const one = sessionThatSaid([
+			posted(approved()),
+			tried("HTTP 403: Forbidden"),
+		]);
+
+		const marks = answered(one, { value: "withdraw" });
+
+		expect(one.asked()).toHaveLength(1);
+		expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
+	});
+
+	it("says the approval stands where nothing on the bus hears the ask", () => {
+		const one = sessionThatSaid([posted(approved())], { hears: false });
+
+		const marks = answered(one, { value: "withdraw" });
+
+		expect(one.asked()).toHaveLength(1);
+		expect(one.told).toEqual([
+			`An answer from outside this window came to take back an approval: ${UNHEARD}.`,
+		]);
+		expect(marks).toEqual([{ stage: "failed", why: UNHEARD }]);
+	});
+
+	const merged = { at: AT, ref: "world#3101", what: "merged" };
+
 	it.each([
 		[
 			"an approval said at another time",
-			[approved()],
+			[posted(approved())],
 			"approval:2026-12-14T06:00:00.001Z",
 			{ value: "withdraw" },
 		],
 		[
 			"one taken back already",
-			[approved({ withdrawn: { at: AT, how: "dismissed" } })],
+			[posted(approved()), tried("HTTP 502"), tried("dismissed")],
 			`approval:${AT}`,
 			{ value: "withdraw" },
 		],
 		[
-			"a landing that is no approval",
-			[{ at: AT, ref: "world#3101", what: "merged" }],
+			"a landing its log keeps as no approval",
+			[posted(merged)],
 			`approval:${AT}`,
 			{ value: "withdraw" },
 		],
-		["no time", [approved()], "approval:", { value: "withdraw" }],
+		["no time", [posted(approved())], "approval:", { value: "withdraw" }],
 		[
 			"a value that takes nothing back",
-			[approved()],
+			[posted(approved())],
 			`approval:${AT}`,
 			{ value: "keep" },
 		],
-		["words", [approved()], `approval:${AT}`, { other: "withdraw" }],
+		["words", [posted(approved())], `approval:${AT}`, { other: "withdraw" }],
 	] as const)(
 		"does nothing for an answer that names %s",
 		(_, held, want, given) => {
@@ -157,4 +212,13 @@ describe("an answer from away that names an approval", () => {
 			expect(marks).toEqual([{ stage: "failed", why: GONE }]);
 		},
 	);
+
+	it("does nothing for an approval only its presence lists", () => {
+		const one = sessionThatSaid([], { presence: [approved()] });
+
+		const marks = answered(one, { value: "withdraw" });
+
+		expect(one.asked(), "nothing is asked to be taken back").toEqual([]);
+		expect(marks).toEqual([{ stage: "failed", why: GONE }]);
+	});
 });

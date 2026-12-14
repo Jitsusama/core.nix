@@ -427,6 +427,41 @@ describe("posting a review", () => {
 	});
 });
 
+describe("taking a review back", () => {
+	it("dismisses the review by its id, saying why, through a payload file", async () => {
+		const { gh, calls } = provider([
+			{ when: ["reviews/77/dismissals"], stdout: '{"id":77}' },
+		]);
+
+		await gh.conversation?.dismissReview?.(ref, "77", "Withdrawn.");
+
+		const call = callMatching(calls, "dismissals");
+		expect(call?.args).toEqual(
+			expect.arrayContaining([
+				"PUT",
+				"repos/Harbour/world/pulls/123/reviews/77/dismissals",
+			]),
+		);
+		expect(JSON.parse(call?.input ?? "{}")).toEqual({
+			message: "Withdrawn.",
+			event: "DISMISS",
+		});
+	});
+
+	it.each(["", "77/../../../issues/1", "abc", "7 7"])(
+		"asks its host nothing for %j, which is no review id of its own",
+		async (id) => {
+			const { gh, calls } = provider([]);
+
+			await expect(
+				gh.conversation?.dismissReview?.(ref, id, "Withdrawn."),
+			).rejects.toThrow("is no review id of this host's");
+
+			expect(calls).toEqual([]);
+		},
+	);
+});
+
 describe("replying, resolving and reacting", () => {
 	/** The comment the thread opens with, which the reaction test reacts to. */
 	const question: Message = {
