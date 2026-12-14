@@ -52,8 +52,8 @@
 //! in memory alone, apart from what is found of the folder's: it goes
 //! in no file, so a done found of one never stands for a to-do of this
 //! machine's that takes its key, and it is judged again as the daemon
-//! starts (main.rs's `tick`). Its session isn't told yet, nor of Joel's
-//! word on it.
+//! starts (main.rs's `tick`). Its session isn't told what is found,
+//! nor of his put-off; his done alone is handed to it (sends.rs).
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -166,6 +166,26 @@ impl Said {
     /// otherwise.
     pub fn heard(&mut self, answer: &Value) -> bool {
         self.sessions.took_moving(answer) && self.weighed()
+    }
+
+    /// The addresses of the sessions on other machines that `heard`, an
+    /// answer of the sessions' watch already taken, says anew or again
+    /// as a change: the node hears a session elsewhere only over the
+    /// link to its machine, so that machine is reached. Records said
+    /// whole are what the node holds, heard lately or not, and say
+    /// nothing of it.
+    pub fn spoke(&self, heard: &Heard) -> Vec<String> {
+        let Heard::Sessions(answer) = heard else {
+            return Vec::new();
+        };
+        let changed = answer.get("changed").and_then(Value::as_array);
+        let keys = changed.into_iter().flatten();
+        let keys = keys.filter_map(|one| one.get("key")?.as_str());
+        let far = |session: &&Value| session.get("here") == Some(&Value::Bool(false));
+        let sessions = keys.filter_map(|key| self.sessions.get(key)).filter(far);
+        let addresses = sessions.map(|session| text_at(session, "/address"));
+        let addresses = addresses.filter(|address| shaped(address));
+        addresses.map(str::to_owned).collect()
     }
 
     /// Takes an answer of the node's watch of the realm's machines, and

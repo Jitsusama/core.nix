@@ -11,21 +11,31 @@
 //! settled.json is read by key, by the shell and by the agents: written
 //! there, his done on its words would stand for the folder's to-do that
 //! later takes the key, which would land done by a word he never gave
-//! it. So a far to-do's record and each of its acts' asks say who says
-//! it (`of`, [`sayer`]) and what it says (`said`); an act that names
-//! one is kept here only while the to-do told under its key is still
-//! that one's and still says what its row said, and is told only of
-//! that saying of that one's to-do: never of the folder's, of another
-//! session's that takes the key, nor of one the same session raises
-//! anew. An act that names nobody is on the folder's, as
-//! the shell asks of what it lists itself, and goes in the file whatever
-//! is told under its key. The loop is woken to tell a word kept here,
-//! as a write of the file wakes it.
+//! it. So a far to-do's record says that it is one (`far`) and who
+//! says it (`of`, [`sayer`]), and each of its acts' asks says that and
+//! what its row shows (`said`: the count of that saying, then its
+//! words); an act that names them is kept here only while the to-do told
+//! under its key is still that one's and still shows what its row did,
+//! and is told only of that saying of that one's to-do: never of the
+//! folder's, of another session's that takes the key, nor of one the
+//! same session raises anew. A done holds while the saying's words
+//! stay, whether or not the to-do has turned ready since; where its
+//! session gives no address and name, only a put-off is taken. An act
+//! that names nobody is on the folder's, as the shell asks of what it
+//! lists itself, and goes in the file whatever is told under its key.
+//! The loop is woken to tell a word kept here, as a write of the file
+//! wakes it.
+//!
+//! A done kept here is owed the session that said the to-do, and is
+//! handed to it through the node (sends.rs, owed.rs). One still not
+//! handed over a minute on is told as his word no longer: its to-do
+//! waits again, its record saying the done is `owed`, and a done there
+//! sends it anew.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use daemon_serve::asks::error;
@@ -33,9 +43,11 @@ use daemon_serve::serve::Own;
 use serde_json::{Value, json};
 
 use crate::interface::{Act, DOMAIN, LookSettled, act_of, look_settled_of};
-use crate::looked::settle_look;
+use crate::looked::{iso, settle_look};
+use crate::owed::Done;
+use crate::sends::{self, Sends};
 use crate::settle::{field_of, settle};
-use crate::stream::{Settled, said};
+use crate::stream::{SAID, Settled, said};
 
 /// What wakes the daemon's loop to tell the shell again.
 pub type Wake = Box<dyn Fn() + Send + Sync>;
@@ -74,6 +86,9 @@ pub struct Acts {
     /// (`bare`), and of one refused for naming its to-do's sayer or its
     /// row's words in none (`unread`).
     journal: Mutex<BTreeMap<&'static str, String>>,
+    /// What hands his done on a far to-do to its session, where the
+    /// daemon follows a node.
+    sends: OnceLock<Arc<Sends>>,
     wake: Wake,
 }
 
@@ -81,12 +96,14 @@ pub struct Acts {
 /// it this is, the count that session gives (far.rs's `said`), 0 where
 /// it gives none; whether that session is `named`: it gives both an
 /// address and a name, so his done on its to-do has somewhere to be
-/// told; and what the to-do says (stream.rs's `said`).
+/// told; whether it is `gone`, ended as the node says it, so nothing
+/// reaches it; and what the to-do says (stream.rs's `said`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
     pub of: String,
     pub raised: u64,
     pub named: bool,
+    pub gone: bool,
     pub said: String,
 }
 
@@ -118,8 +135,23 @@ pub fn sayer(item: &Value) -> Sayer {
         of: format!("{address}/{session}"),
         raised: item["said"].as_u64().unwrap_or(0),
         named: !address.is_empty() && !session.is_empty(),
+        gone: word("state") == "ended",
         said: said(item),
     }
+}
+
+/// A saying's words (stream.rs's `said`) without whether the to-do is
+/// ready, which its session's harness turns under one saying: his done
+/// holds through that.
+fn steady(said: &str) -> String {
+    let Ok(mut words) = serde_json::from_str::<Vec<Value>>(said) else {
+        return said.to_owned();
+    };
+    let ready = SAID.iter().position(|name| *name == "ready");
+    if let Some(ready) = ready.filter(|ready| *ready < words.len()) {
+        words.remove(ready);
+    }
+    Value::Array(words).to_string()
 }
 
 /// Marks each to-do's record whose key is in `afar` as one a session on
@@ -140,12 +172,16 @@ pub fn marked(records: &mut [Value], afar: &Afar) {
         };
         record["far"] = json!(true);
         let shown = sayer.shown();
-        if let Some(acts) = record["acts"].as_array_mut().filter(|_| !sayer.named) {
-            acts.retain(|act| act["ask"]["act"] == "notNow");
-        }
-        for act in record["acts"].as_array_mut().into_iter().flatten() {
-            act["ask"]["of"] = json!(sayer.of);
-            act["ask"]["said"] = json!(shown);
+        // One served without the launcher's words has no acts, and
+        // gains none here.
+        if let Some(acts) = record.get_mut("acts").and_then(Value::as_array_mut) {
+            if !sayer.named {
+                acts.retain(|act| act["ask"]["act"] == "notNow");
+            }
+            for act in acts {
+                act["ask"]["of"] = json!(sayer.of);
+                act["ask"]["said"] = json!(shown);
+            }
         }
         record["of"] = json!(sayer.of);
     }
@@ -163,24 +199,90 @@ impl Acts {
             told: Mutex::default(),
             far: Mutex::new(BTreeMap::new()),
             journal: Mutex::default(),
+            sends: OnceLock::new(),
             wake,
         })
+    }
+
+    /// Has a done kept on a far to-do handed to its session by `sends`
+    /// from now on; the first given stays.
+    pub fn sending(&self, sends: Arc<Sends>) {
+        let _ = self.sends.set(sends);
+    }
+
+    /// Takes that the node said the session going by `address` again,
+    /// so a done owed it is sent sooner.
+    pub fn reached(&self, address: &str) {
+        if let Some(sends) = self.sends.get() {
+            sends.reached(address);
+        }
+    }
+
+    /// Which dones are owed their sessions for so long that their rows
+    /// are back (sends.rs), by key and by who says the to-do.
+    fn late(&self) -> Vec<(String, String)> {
+        let late = self.sends.get().map(|sends| sends.late());
+        late.unwrap_or_default()
+    }
+
+    /// Makes `records` ready to tell and takes them as told: each to-do
+    /// of `afar` marked as one said elsewhere ([`marked`]), one whose
+    /// done is owed and late saying so, and all of them kept for the
+    /// acts to come.
+    pub fn tell(&self, records: &mut [Value], afar: &Afar) {
+        marked(records, afar);
+        self.owing(records);
+        self.told(records, afar);
+    }
+
+    /// Marks each record whose done is owed its session and late with
+    /// `owed`: since when he gave it, and on which machine that session
+    /// runs where the node says one, so its row says his done hasn't
+    /// reached its session. A done there sends it anew.
+    fn owing(&self, records: &mut [Value]) {
+        let late = self.late();
+        if late.is_empty() {
+            return;
+        }
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        for record in records {
+            let key = record["key"]
+                .as_str()
+                .and_then(|key| key.strip_prefix("to-do:"));
+            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
+                continue;
+            };
+            let at = (key.to_owned(), of.to_owned());
+            let word = far.get(&at).filter(|word| word.field == "done");
+            let Some(word) = word.filter(|_| late.contains(&at)) else {
+                continue;
+            };
+            let mut owed = json!({"since": iso(i64::try_from(word.at).unwrap_or(0))});
+            if let Some(machine) = record["item"]["owner"]["machine"].as_str() {
+                owed["machine"] = json!(machine);
+            }
+            record["owed"] = owed;
+        }
     }
 
     /// Joel's word as the to-dos are told it now: `file`'s, settled.json's,
     /// for each key but those of `afar`, the to-dos sessions on other
     /// machines say now with who says each, and for those what he said
     /// here of that very saying of that very one's to-do: a done only
-    /// while the to-do still says the words it was given on, and a
+    /// while the to-do still says the words it was given on, ready or
+    /// not, and not while it is owed its session and late; and a
     /// put-off as the file's is told, current while it says the same.
     pub fn word(&self, file: &Settled, afar: &Afar) -> Settled {
+        let late = self.late();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let mut here = Settled::default();
-        for ((key, of), word) in &*far {
+        for (at, word) in &*far {
+            let (key, of) = at;
+            let done = word.field == "done";
             let says = afar.get(key);
             let same = |says: &&Sayer| &says.of == of && says.raised == word.raised;
-            let read = |says: &Sayer| word.field != "done" || says.said == word.said;
-            if says.filter(same).is_some_and(read) {
+            let read = |says: &Sayer| !done || steady(&says.said) == steady(&word.said);
+            if says.filter(same).is_some_and(read) && !(done && late.contains(at)) {
                 here.say(word.field, key, &word.said, word.at);
             }
         }
@@ -189,7 +291,7 @@ impl Acts {
 
     /// Takes the records told, keeping the to-dos of them, and `afar`,
     /// which of their keys sessions on other machines say, with who.
-    pub fn told(&self, records: &[Value], afar: &Afar) {
+    fn told(&self, records: &[Value], afar: &Afar) {
         let to_dos = records
             .iter()
             .filter_map(|record| {
@@ -197,6 +299,36 @@ impl Acts {
                 (DOMAIN.kind_of(key) == Some("to-do")).then(|| (key.to_owned(), record.clone()))
             })
             .collect();
+        // A done is owed only while its session still says that saying
+        // of the to-do in the words he answered: one it says no longer
+        // has taken it or is gone, and one worded otherwise under the
+        // same count was never what he pressed done on.
+        if let Some(sends) = self.sends.get() {
+            // A session that has ended takes nothing: what was owed it
+            // is sent no more and stays his word, as a done given once
+            // it had ended does.
+            let ended = |done: &Done| {
+                let says = afar.get(&done.key).filter(|says| says.of == done.of);
+                says.is_some_and(|says| says.gone)
+            };
+            sends.keep(|done| !ended(done));
+            let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+            let unsent = sends.keep(|done| {
+                let says = afar.get(&done.key).filter(|says| says.of == done.of);
+                let word = far.get(&(done.key.clone(), done.of.clone()));
+                says.zip(word).is_some_and(|(says, word)| {
+                    says.raised == done.raised && steady(&says.said) == steady(&word.said)
+                })
+            });
+            // One that ends without reaching its session is his word no
+            // longer: were it kept, a to-do left out of one telling and
+            // said again after would be told done with nothing sent and
+            // no row to come back.
+            for done in unsent {
+                far.remove(&(done.key, done.of));
+            }
+            drop(far);
+        }
         let afar = afar.clone();
         *self.told.lock().unwrap_or_else(PoisonError::into_inner) = Told { to_dos, afar };
     }
@@ -266,21 +398,44 @@ impl Acts {
                 );
                 error(&Value::Null, "bad-act", &nobody)
             }
-            Ok(field) => {
-                let word = Far {
-                    raised: says.raised,
-                    field,
-                    said: now,
-                    at: now_ms(),
-                };
-                let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
-                far.insert((item.clone(), of.clone()), word);
-                drop(far);
-                (self.wake)();
-                json!({"done": true})
-            }
+            Ok(field) => self.kept(item, says, field, now),
             Err(refused) => error(&Value::Null, refused.code, &refused.message),
         }
+    }
+
+    /// Keeps his word `field` on the to-do `item` of `says`, which says
+    /// `said` now, and answers done. A done is owed its session too
+    /// (sends.rs), unless that session is gone, which nothing reaches; a
+    /// put-off is his view alone, and ends a done owed before it. One
+    /// let go to keep to the most owed is his word no longer, so its
+    /// to-do waits again.
+    fn kept(&self, item: &str, says: &Sayer, field: &'static str, said: String) -> Value {
+        let at = now_ms();
+        let word = Far {
+            raised: says.raised,
+            field,
+            said,
+            at,
+        };
+        let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        far.insert((item.to_owned(), says.of.clone()), word);
+        if let Some(sends) = self.sends.get() {
+            sends.keep(|done| (done.key.as_str(), &done.of) != (item, &says.of));
+            let owed = (field == "done" && !says.gone).then(|| Done {
+                key: item.to_owned(),
+                of: says.of.clone(),
+                address: says.of.split('/').next().unwrap_or_default().to_owned(),
+                raised: says.raised,
+                at,
+            });
+            if let Some(let_go) = owed.and_then(|done| sends.owe(done)) {
+                eprintln!("{}", sends::let_go(&let_go));
+                far.remove(&(let_go.key, let_go.of));
+            }
+        }
+        drop(far);
+        (self.wake)();
+        json!({"done": true})
     }
 
     /// What an act that names nobody is answered with: it is on the
@@ -327,15 +482,17 @@ impl Acts {
         self.journal("unread", || {
             format!(
                 "an act on {item:?} named who says the to-do, or what its row said, in no \
-                 words and was refused, which is a fault of what sent it: both are sent as \
-                 the to-do's record gives them; no more of these are told of until the \
-                 to-do daemon starts again"
+                 words, or named one of the two and not the other, and was refused, which \
+                 is a fault of what sent it: both are sent as the to-do's record gives \
+                 them, and neither where it gives none; no more of these are told of \
+                 until the to-do daemon starts again"
             )
         });
         let unread = format!(
             "the act on {item} named who says the to-do, or what its row said, in no words, \
-             so nothing was kept: no press mends it, and what sent it must send both as \
-             the to-do's record gives them"
+             or named one of the two and not the other, so nothing was kept: no press \
+             mends it, and what sent it must send both as the to-do's record gives them, \
+             and neither where it gives none"
         );
         error(&Value::Null, "bad-ask", &unread)
     }
