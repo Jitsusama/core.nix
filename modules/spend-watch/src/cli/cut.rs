@@ -226,7 +226,9 @@ fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<V
 /// says more than that before a line's end, or can't be read. A read
 /// broken off said nothing, whatever broke it off, and is made again:
 /// taken for no answer, the history was read in the watch's place,
-/// slower and unsaid. The ask's whole time still bounds it.
+/// slower and unsaid. This has no bound of its own on reads broken off
+/// again and again: the asker waits on it no longer than the ask's
+/// whole time, and the thread left behind ends with the command.
 fn first_line(stream: &mut impl std::io::Read) -> Option<Vec<u8>> {
     let mut answer = Vec::new();
     let mut chunk = [0_u8; 8 << 10];
