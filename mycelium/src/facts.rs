@@ -2303,6 +2303,9 @@ mod tests {
     // one nobody attends.
     mod keeps_the_word;
 
+    // When a machine booted and what its network carried since.
+    mod says_its_boot;
+
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
