@@ -381,6 +381,7 @@ Scope {
             for (const key of Object.keys(store))
                 delete store[key];
         }
+        afresh.stamp = null;
         timed = 0;
         eachMinute = 0;
         keys = [];
@@ -459,7 +460,14 @@ Scope {
         // search that finds among more than these keeps what it found
         // while it's asked again (`foundMoved`).
         const rerank = Found.reranks(before, keys, said.concat(dropped));
-        if (findsApart && rerank)
+        // A found row no watch serves tells nothing as it changes, so the headline's stamp
+        // says it for them all (Found.stamped): a cell found outside Cells' own rows kept
+        // the money it was found with until the next letter typed.
+        const stamp = held[`head:${place}`]?.head?.moved ?? null;
+        const stamped = findsApart && Found.stamped(afresh.stamp, stamp);
+        if (findsApart && stamp !== null)
+            afresh.stamp = stamp;
+        if (findsApart && (rerank || stamped))
             foundMoved();
         else if (rerank && (found.words !== null || foundKept.size > 0))
             letFoundGo();
@@ -625,9 +633,10 @@ Scope {
     // again, quietly, and the answer is drawn only where it differs (`foundAfresh`).
     property bool findsApart: false
     // How that asking again stands, kept in place: whether an ask is out, whether the rows
-    // moved since it was made, so it's made once more as it's answered, and whether they
-    // moved under a key's own ask, whose answer may then be older than the change.
-    readonly property var afresh: ({ out: false, again: false, under: false })
+    // moved since it was made, so it's made once more as it's answered, whether they
+    // moved under a key's own ask, whose answer may then be older than the change, and
+    // the headline's stamp last heard, null with none heard since it was last watched.
+    readonly property var afresh: ({ out: false, again: false, under: false, stamp: null })
     // The last few answers that aren't `found`, by their words: one `found` gave way to, and
     // one that came with nothing asked. Words searched that one of them answered take it
     // (`foundTakes`) rather than ask again, so typing back over what was typed lists at once,

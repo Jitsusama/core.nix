@@ -986,6 +986,13 @@ QtObject {
             [true, true]);
         Expect.same("a found row served whole with no order, or a drawer, leaves it standing",
             Found.reranks(["a"], ["a"], ["far", "drawer:taken:a"]), false);
+        Expect.same("a headline's stamp unlike the one held says what's found among changed, "
+            + "an earlier one as a later",
+            [Found.stamped(5000, 5001), Found.stamped(5000, 4000)], [true, true]);
+        Expect.same("the same stamp, none said and the first one heard say nothing moved",
+            [Found.stamped(5000, 5000), Found.stamped(5000, undefined),
+                Found.stamped(5000, null), Found.stamped(null, 5000)],
+            [false, false, false, false]);
         // A search that finds among more than its watch's rows is asked again as they
         // move, and its answer is drawn only where it found something else.
         const cell = side => ({ keys: ["c"], rows: { c: { name: "Cell", side: side } } });

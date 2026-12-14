@@ -91,3 +91,13 @@ function reranks(before, now, moved) {
     const either = new Set(before.concat(now));
     return moved.some(key => either.has(key));
 }
+
+// Whether a place's headline says the things its search finds among changed since the
+// stamp held: its `moved`, the daemon's clock when something it heard last changed them
+// (the seam's Cells), read only for whether it differs, never as more or less, since a
+// daemon begun again may say an earlier one. A headline with none says nothing moved, and
+// the first one heard, with none held, only says where the stamp stands: what was found
+// was asked for no earlier than the watch that says it.
+function stamped(held, said) {
+    return said !== undefined && said !== null && held !== null && said !== held;
+}

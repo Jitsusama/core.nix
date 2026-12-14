@@ -479,6 +479,32 @@ ShellRoot {
             afresh(["row:calendar:own"]);
             borrower.ended();
             borrower.link.took([], ["row:calendar:mover"]);
+            // A found row no watch serves tells nothing as it changes, so the place's
+            // headline says a stamp for them all, read only for whether it differs: a
+            // cell found outside Cells' own rows kept the money it was found with until
+            // the next letter typed.
+            const headed = head => borrower.link.took(
+                [{ key: "head:calendar", kind: "head", head }], []);
+            asked("cell")();
+            const stampFrom = link.asked;
+            headed({ moved: 5000 });
+            const stampFirst = link.asked - stampFrom;
+            headed({ moved: 5000 });
+            const stampSame = link.asked - stampFrom;
+            headed({ moved: 4000 });
+            Expect.same("a headline's stamp unlike the one held asks the words found again, an "
+                + "earlier one too; the first heard and one said again ask nothing",
+                [stampFirst, stampSame, link.asked - stampFrom], [0, 0, 1]);
+            afresh(["row:calendar:own"]);
+            headed({});
+            headed({ moved: 4000 });
+            Expect.same("a headline with no stamp says nothing moved, nor the one held after it",
+                link.asked - stampFrom, 1);
+            borrower.ended();
+            headed({ moved: 6000 });
+            Expect.same("and with the search ended, a stamp moving asks nothing",
+                link.asked - stampFrom, 1);
+            borrower.link.took([], ["head:calendar"]);
             borrower.findsApart = false;
             // A place that never says its search ended, as Programs, Code and Capture don't,
             // ends it by its rows going undrawn: what it found and kept stood for the shell's
