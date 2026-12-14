@@ -10,10 +10,10 @@ use super::{PATIENCE, away, back, own_page, served, stands, watch};
 
 /// How long after the server could first ask a watch, in milliseconds,
 /// the stand-in may be done with it for its hang-up to reach the server
-/// inside the ten seconds after the last break told in which a break is
-/// the same outage's: those ten, less the two the server waits before it
-/// asks again, which the stand-in counts from.
-const SAME_OUTAGE: u64 = 8000;
+/// inside the ten seconds after the watch came live in which a break is
+/// the same outage's: the watch comes live on the stand-in's answer, no
+/// sooner than the server asked.
+const SAME_OUTAGE: u64 = 10_000;
 
 #[test]
 fn a_daemon_that_answers_and_fails_again_is_said_broken_since_its_first_break() {

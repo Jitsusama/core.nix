@@ -26,7 +26,7 @@
 //! is held back, and told once they have passed if a try still ends for
 //! it. One that answers and then fails, try after try, is told live and
 //! broken in turn, which is what it is, each break since the first: a
-//! break within ten seconds of the last one told is the same outage
+//! break within ten seconds of the watch coming live is the same outage
 //! (state.rs holds both rules).
 //!
 //! A page is told three things, each a JSON line carrying its watch's id:
@@ -167,16 +167,19 @@ impl Followed {
     /// Takes in that the watch is broken for `reason` now, telling every
     /// reader where [`State::broken_for`] says they are to be told.
     fn broke(&mut self, reason: String) {
-        let at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |at| at.as_millis());
-        if let Some(broken) = self.state.broken_for(reason, at) {
+        if let Some(broken) = self.state.broken_for(reason, now()) {
             self.state = broken;
             let state = self.state.clone();
             self.readers
                 .retain(|_, reader| reader.tell(state.told(&reader.id)));
         }
     }
+}
+
+/// Now, in milliseconds since the epoch, as a page is told a `since`.
+fn now() -> u128 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |now| now.as_millis())
 }
 
 /// A daemon watch's name: its feed and its kind.
@@ -341,7 +344,7 @@ fn follow(
                                 clock.stop(number);
                             }
                             now.held.took(&answer);
-                            if let Some(live) = now.state.answered() {
+                            if let Some(live) = now.state.answered(self::now()) {
                                 now.state = live;
                                 let state = now.state.clone();
                                 now.readers
