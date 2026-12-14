@@ -524,7 +524,7 @@ ShellRoot {
 
     // Nothing is asked of the door until his keys have been back in use
     // ten minutes after a stillness that ended once the mark was said,
-    // with a key in five of those minutes or more: "here since" ten
+    // with a key in five minutes that follow one another: "here since" ten
     // minutes old was all that was first asked, which a mouse nudged three
     // times in a night met (HBZALA, 2026-12-13).
     function keysWait() {
@@ -536,7 +536,7 @@ ShellRoot {
         asked.push(typed("here", root.saidAway - root.minute, 900, 6));
         const nudged = root.saidAway + 180 * root.minute;
         asked.push([1, 8, 12, 19].some(at => typed("here", nudged, at, 1)));
-        // The five minutes lie among the last ten: counted over all the
+        // The five minutes follow one another: counted over all the
         // minutes since his keys came back, six touches nine minutes apart
         // took the mark off, and so did five minutes of his own keys with
         // one stray touch after he had left (a council, 2026-12-13).
@@ -546,7 +546,7 @@ ShellRoot {
         // minutes of his own keys one touch in the eleventh still took
         // the mark off, with nobody there since the fifth: a key must
         // have come in one of the two minutes before it too. A touch in
-        // the fourteenth finds two keyed minutes of ten. Both lie inside
+        // the fourteenth is nine after the last of his. Both lie inside
         // ten minutes of his last key, as a desk gives them: the case
         // that stood here laid eleven with none, which the shell says as
         // a stillness and no key ever follows (a council, 2026-12-14).
@@ -556,11 +556,6 @@ ShellRoot {
         const gone = root.saidAway + 430 * root.minute;
         typed("here", gone, 1, 5);
         asked.push(typed("here", gone, 14, 1));
-        // The ten are ten: with a key in the first, eighth, ninth, tenth
-        // and eleventh minutes, four lie among the last ten at the
-        // eleventh, where a count over eleven found five.
-        const wide = root.saidAway + 460 * root.minute;
-        asked.push([1, 8, 9, 10, 11].some(at => typed("here", wide, at, 1)));
         // Asked for one more key in the two minutes before the newest,
         // two touches two minutes apart did the same, five minutes after
         // three of his own: the five newest keyed minutes must follow
@@ -586,6 +581,19 @@ ShellRoot {
         piece.stoodAt = piece.readAt + 60000;
         piece.stoodAt = Number.NaN;
         asked.push(typed("here", stepped, 10, 1));
+        // The same, found first by a key: nine minutes of keys, a tick
+        // with none in use reading the fourteenth minute, the clock set
+        // back four, and one touch before the next tick. Dropped only
+        // where a tick read the clock behind, the touch followed his
+        // nine as the tenth minute and asked, five and a half minutes
+        // after he left, and every case passed (a council, 2026-12-14).
+        const touched = root.saidAway + 580 * root.minute;
+        typed("here", touched, 0, 9);
+        Still.inUse = false;
+        piece.keyedAt = () => touched + 14 * root.minute;
+        piece.stoodAt = piece.readAt + 60000;
+        piece.stoodAt = Number.NaN;
+        asked.push(typed("here", touched, 10, 1));
         // Keys at a locked screen are nobody known to be him, so the nine
         // minutes of them count for nothing once it is unlocked.
         const shut = root.saidAway + 300 * root.minute;
@@ -612,10 +620,10 @@ ShellRoot {
         Expect.same("his keys ask nothing of the door while they are still, while in use "
             + "from before he said he's away, where a key came in only four minutes of "
             + "twenty, in six minutes each nine after the last, in five and then one six "
-            + "minutes on or nine, in four of the last ten with a fifth one before them, "
+            + "minutes on or nine, "
             + "in three and then two touches five and seven minutes on, in five that "
             + "follow one another before the tenth minute back, in nine and one more "
-            + "after a clock set back, or "
+            + "after a clock set back, which a tick finds or the touch itself, or "
             + "in nine of ten at a locked screen, inside their first ten minutes "
             + "back, at a locked screen, with no key come, over a mark that bears no time, "
             + "over a time no mark stands by, or where no door was found",

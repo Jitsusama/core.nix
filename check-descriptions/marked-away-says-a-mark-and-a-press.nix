@@ -27,7 +27,8 @@
   once they have been back in use ten minutes after a stillness that ended since the mark
   was said, the five newest minutes with a key in them following one another, each within
   two of the next, and the newest this minute or the one before, a tally dropped once the
-  clock reads behind the last time it was read at, never while
+  clock reads behind the last time it was read at or either time is none, the journal's
+  line of that made only for a tally that held minutes at a clock read behind, never while
   still, in use from before it or from as it was said, with a coming back that bears no
   time, over a mark with no time, by a time that is none, or by a tally of fewer minutes,
   of minutes further back than ten, of another coming back or of none; a start that found

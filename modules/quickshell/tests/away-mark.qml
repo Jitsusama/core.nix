@@ -526,24 +526,21 @@ QtObject {
         // tenth minute made it, so a mouse nudged three times in a night
         // took the mark off, and every bell rang until morning (HBZALA,
         // 2026-12-13). So a key must have come in five minutes, which hands
-        // at the keys give and a nudge doesn't; and in five of the last ten,
-        // since counted over all the minutes since they came back, six
-        // touches nine minutes apart gave five as well, and so did five
-        // minutes of his own keys with one stray touch ten minutes after he
-        // left (a council, 2026-12-13).
-        Expect.same("keys heard in fewer than five of the last ten minutes, or heard only "
+        // at the keys give and a nudge doesn't. How the five must lie is
+        // the next case's.
+        Expect.same("keys heard in fewer than five minutes up to this one, or heard only "
             + "of another coming back or of none, say nothing of him back",
             [back(here, said, hour, keyedAgo(came, hour, [3, 2, 1, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [8, 6, 4, 2, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [10, 6, 4, 2, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [45, 36, 27, 18, 9, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [15, 14, 13, 12, 11, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [3, 2, 1, 0, -1])),
                 back(here, said, hour, keyedAgo(came - minute, hour)),
                 back(here, said, hour, { since: came, keyed: 5 }),
                 back(here, said, hour, { since: came, minutes: 5, last: 0 }),
                 back(here, said, hour, null), back(here, said, hour, {})],
-            [0, came, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            [0, 0, 0, 0, 0, 0, 0]);
+        // Counted over all the minutes since they came back, six touches
+        // nine minutes apart gave five, and so did five minutes of his
+        // own keys with one stray touch ten minutes after he left (a
+        // council, 2026-12-13).
         // The key that asks is itself one of the five, so five minutes of
         // his own keys and one stray touch five or six minutes after he
         // left still took the mark off (a council, 2026-12-14). Asked for
@@ -566,22 +563,48 @@ QtObject {
                 back(here, said, hour, keyedAgo(came, hour, [9, 4, 3, 2, 1, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [5, 4, 3, 2, 1])),
                 back(here, said, hour, keyedAgo(came, hour, [8, 7, 6, 5, 4, 1])),
-                back(here, said, hour, keyedAgo(came, hour, [6, 5, 4, 3, 2]))],
-            [0, 0, 0, 0, 0, 0, came, came, came, 0, 0]);
+                back(here, said, hour, keyedAgo(came, hour, [6, 5, 4, 3, 2])),
+                back(here, said, hour, keyedAgo(came, hour, [8, 6, 4, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [10, 6, 4, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [45, 36, 27, 18, 9, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [15, 14, 13, 12, 11, 0]))],
+            [0, 0, 0, 0, 0, 0, came, came, came, 0, 0, came, 0, 0, 0]);
         // A clock set back leaves the minutes kept reading nearer than
         // they were: eight minutes of his keys, the clock set back seven,
         // and one touch eight minutes after he left followed them as
         // the tenth minute (a council, 2026-12-14). So the tally is
         // dropped whole whenever the clock reads behind the last time it
-        // was read at, by a millisecond as by an hour.
+        // was read at, by a millisecond as by an hour. A time that is
+        // none drops it too: kept through one, as it was, the guard that
+        // decides whether a tally stands was the one of this file that
+        // didn't default shut (a council, 2026-12-14).
         const kept = keyedAgo(came, hour);
         Expect.same("a tally is kept while the clock reads on from the last time it was "
-            + "read at, or the same, and is none once it reads behind it",
+            + "read at, or the same, and is none once it reads behind it, or where "
+            + "either time is none",
             [AwayKeys.clocked(kept, hour, hour + 1), AwayKeys.clocked(kept, hour, hour),
                 AwayKeys.clocked(kept, 0, hour), AwayKeys.clocked(kept, hour, hour - 1),
                 AwayKeys.clocked(kept, hour, hour - 60 * minute),
-                AwayKeys.clocked(null, hour, hour + 1)],
-            [kept, kept, kept, null, null, null]);
+                AwayKeys.clocked(null, hour, hour + 1),
+                AwayKeys.clocked(kept, hour, Number.NaN),
+                AwayKeys.clocked(kept, Number.NaN, hour),
+                AwayKeys.clocked(kept, undefined, hour)],
+            [kept, kept, kept, null, null, null, null, null, null]);
+        // A tally dropped so was told to nobody, so a mark that stood
+        // five minutes longer had no line saying why, where every other
+        // place his keys are held back writes one (a council,
+        // 2026-12-14). Only a tally that holds minutes is told of.
+        const behind = "launcher: the clock reads behind where it was last read, so the "
+            + "minutes his keys were heard in count for nothing and five more are waited "
+            + "for: Say You're Back takes the mark off";
+        Expect.same("the journal is told where a tally that holds minutes is dropped for a "
+            + "clock read behind, ending on what takes the mark off, and nothing where "
+            + "the clock reads on, where no tally stands or where it holds no minute",
+            [AwayKeys.behind(kept, hour, hour - 1), AwayKeys.behind(kept, hour, hour),
+                AwayKeys.behind(null, hour, hour - 1),
+                AwayKeys.behind({ since: came, keyed: [] }, hour, hour - 1),
+                AwayKeys.behind({ since: came }, hour, hour - 1)],
+            [behind, "", "", "", ""]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
