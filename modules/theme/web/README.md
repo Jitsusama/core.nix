@@ -41,7 +41,8 @@ What the theme module gives a website, on every machine:
   Keys list; `first.js` a first screen that doesn't reach what
   explains the page, or spends room on a reader's way around it; and
   `rest.js` what an interface shows at rest that it shouldn't: a legend
-  on its working surface, a thing said twice in one window, a head past
+  on its working surface, which a foot that only wraps its status is
+  not, a thing said twice in one window, a head past
   the window's first quarter, a row off the title's left edge, a cursor
   drawn as a band, a boxed control and a drawn word over another.
   `seen.js` is run in the page before any of them: it holds the one
