@@ -762,9 +762,10 @@ session's id is its writer's to pick: one past them is held back,
 its session keeping its place, and the log is told how many were
 held back and counted in no such line before since this node
 started, once in ten minutes.
-A line held back is said once it may be, where its session's
-presence stands and fails that way still; of a session that left
-first, that count is all the log holds. A node keeps what it said of
+A line held back is said once it may be, the one held back longest
+first, where its session's presence stands and fails that way still;
+of a session that left first, that count is all the log holds. A
+node keeps what it said of
 1,024 sessions at once and no more: while it keeps that many it says
 no other session's, saying so once, and again only after it has had
 room and filled again, ten minutes or more from when it last said
