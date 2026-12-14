@@ -335,6 +335,15 @@ mod tests {
     }
 
     #[test]
+    fn the_daemon_listens_under_the_login_s_runtime_folder_and_nowhere_where_none_is_named() {
+        let under = |folder: &str| listens(Some(folder.into()));
+        let there = PathBuf::from("/run/user/1000/daemons/agents.sock");
+        assert_eq!(under("/run/user/1000"), Some(there), "under the login's");
+        assert_eq!(under(""), None, "under a folder named as nothing");
+        assert_eq!(listens(None), None, "with no folder named");
+    }
+
+    #[test]
     fn work_is_asked_of_the_daemon_in_its_words_and_a_start_read_as_the_node_said_it() {
         let started = json!({"machine": "kestrel", "held": "fc4a5671",
             "address": "GATE02", "no_starter": false});
@@ -563,12 +572,12 @@ mod tests {
         // Nor is work it refused, which a second ask could start.
         let over = json!({"id": 1, "error": {"code": "unsprouted",
             "message": "kestrel is over its room for now"}});
-        let refuses = self::door("refused", Does::Says(vec![over]));
-        let socket = Some(refuses.socket.as_path());
+        let full = self::door("refused", Does::Says(vec![over]));
+        let socket = Some(full.socket.as_path());
         let refused = by_either(socket, kestrel(), &journal, work(), &mend(), None);
         let why = ["not sprouted", "kestrel is over its room for now"].map(str::to_owned);
         assert_eq!(refused, Err(why.to_vec()), "the daemon's refusal");
-        drop(refuses.asked());
+        drop(full.asked());
         assert_eq!(
             next(&heard),
             None,
