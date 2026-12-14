@@ -197,6 +197,22 @@ ShellRoot {
         return theAgents.thing({ key: one.key, name: one.key, stays: true, run: () => {} });
     }
 
+    // What Agents does of an act a newer daemon serves that the shell has no words for
+    // (SessionRow.js's worded, held by tests/session-row.qml): the act left out, an act's
+    // own row no row, and a row whose Return it was saying so.
+    property string unsaid: ""
+    function worded(row) {
+        const acts = row.acts ?? [];
+        if (root.unsaid === "" || !acts.some(one => one.key === root.unsaid))
+            return row;
+        if (row.kind === "act")
+            return null;
+        return Object.assign({}, row, {
+            acts: acts.filter(one => one.key !== root.unsaid),
+            unreturned: acts[0].key === root.unsaid
+        });
+    }
+
     Launcher.MyceliumPlaces {
         id: places
 
@@ -211,6 +227,7 @@ ShellRoot {
         leads: row => row.held?.act === root.reopensAll
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
             : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
+        worded: row => root.worded(row)
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -276,6 +293,8 @@ ShellRoot {
             return;
         Expect.same("the top's eight parts, in the daemon's order", names(rows), ["Cells",
             "Networks", "Machines", "AI Spend", "Footprint", "Health", "Landed", "Start New Work"]);
+        Expect.same("their names are read from the daemon's records, as Home lists them",
+            places.names(), names(rows));
         Expect.same("only the top and Home's record are watched, unpaced while it's open",
             watching(), ["row of mycelium", "summary of mycelium"]);
         const cells = rows[0];
@@ -481,10 +500,30 @@ ShellRoot {
         Expect.expect("Agents makes Reopen of the row that holds it",
             made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`)
                 && made.includes(`${root.reopensAll} `), made.join(", "));
+        walked();
         root.healthRow = named(places.rows(), "Health");
         root.waiting = "Health's rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         theLauncher.enter(root.healthRow);
+    }
+
+    // A link's walk to a cell Cells doesn't list: Cells, then its page, which Cells offers
+    // through the step into it and until the page is left.
+    function walked() {
+        const walk = places.cellWalk("WRCK01", "Reef Wreck");
+        Expect.same("a link's walk to a cell is Cells, then its page, keyed as its rows are",
+            [walk.map(row => row.key), walk[1].name, walk[1].watches],
+            [["row:mycelium:cells", "cell:WRCK01"], "Reef Wreck", "cell/WRCK01"]);
+        const offered = () => places.rowsOf("cells").some(row => row === walk[1]);
+        const into = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
+        theLauncher.held = [into[0]];
+        theLauncher.held = into;
+        Expect.expect("Cells offers the page through the step into Cells", offered(),
+            names(places.rowsOf("cells")));
+        theLauncher.held = into.concat([{ row: walk[1] }]);
+        theLauncher.held = into;
+        Expect.expect("and no more once the page was held and is left", !offered(),
+            names(places.rowsOf("cells")));
     }
 
     // Health: each check steps where its trouble is, to a place of the
@@ -526,8 +565,28 @@ ShellRoot {
         Expect.expect("each made from the machine its ask names",
             made.includes("verb:machines:start ") && made.includes("verb:machines:update "),
             made.join(", "));
+        unsaidActs();
         root.waiting = "the shut watch";
         theLauncher.open = false;
+    }
+
+    // An act the shell has no words for is on no row, and where it was Return's, Return
+    // steps to the page rather than doing the act after it.
+    function unsaidActs() {
+        root.unsaid = "verb:agent:switch";
+        Expect.expect("every row made is let go, to be made again as it's next read",
+            places.remade() > 0, "none was let go");
+        const tide = named(places.rowsOf("cells"), "Tide Tables");
+        Expect.same("a cell whose Return act can't be said steps to its page by Return",
+            [tide.returns === undefined, tide.verb, tide.watches,
+                tide.operands().some(row => (row.wordsId ?? row.key) === root.unsaid)],
+            [true, "more", "cell/TIDE01", false]);
+        const page = places.rowsOf("cell/TIDE01");
+        Expect.same("the act's own row on its page is no row", named(page, "Go To"), null);
+        const inside = named(named(page, "Cells").verbs(), "Reef Survey");
+        Expect.same("and a door to such a cell is gone through by Return",
+            [inside.lands, inside.returns === undefined], [true, true]);
+        root.unsaid = "";
     }
 
     // Shut, the launcher watches Home's one record, paced.

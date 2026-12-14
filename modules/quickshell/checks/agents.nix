@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 27 checks are
+# Long because Agents is the launcher's largest place: its 26 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -25,10 +25,7 @@
   # the agents daemon's, made from the realm's own node's sessions, as a
   # workstation's are (modules/quickshell/tests/agents-on-niri-test.py). The
   # clipboard's history serves what Super+S's line attaches by Ctrl+R * and
-  # Ctrl+R +. Its last case holds the shell to wrapping the rows that moved
-  # while it was shut a few a frame, each share in a frame of its own or on
-  # the fallback's timer, the run asked as a kept opening's whose frame is
-  # drawn already, by the counts, frames and word it says. The daemon is
+  # Ctrl+R +. The daemon is
   # told of the realm's map, so a session's Map act, a step inside it,
   # has a link, and a stand-in for xdg-open, which the sandbox has none
   # of, writes what it was asked to open where the cases read it. The
@@ -263,41 +260,6 @@
       touch $out
     '';
 
-  # The rows of Agents that moved while the launcher was shut are wrapped a
-  # few a frame once home is drawn, each frame asked of what's owed then, so
-  # a placing between frames wraps no row twice and begins nothing again, a
-  # turn at home under a key just heard wraps nothing and asks no frame, a
-  # run the launcher shut or left home on wraps nothing more, and one a row
-  # threw in or whose frame ran at once leaves the next ask a run, one whose
-  # rows stay owed stops past its bound, and a turn is run once by the frame
-  # or by the fallback that stands in where niri sends none, left out only
-  # beside the first frame of an opening not yet drawn, as
-  # modules/quickshell/tests/wrap-ahead.qml holds launcher/WrapAhead.js to it
-  # in Qt's own engine, drawing each frame and firing the fallback itself,
-  # by counts alone. That the shell's frames run so, and that a kept
-  # opening asks its run as one drawn already, is
-  # an-agents-return-does-its-harmless-act-on-niri's to show. The view's
-  # own timer is held by neither: no case here makes niri hold a frame
-  # back while Agents' rows are owed. Its reading of when a key was last
-  # heard is that niri check's too, by a case that holds the quiet open
-  # and judges no time. The file is handed the wait before a held key
-  # repeats (modules/keyboard/repeat.nix), which the quiet must outlast.
-  agents-wraps-a-few-rows-a-frame-ahead =
-    let
-      qt = pkgs.qt6.qtdeclarative;
-    in
-    pkgs.runCommandLocal "agents-wraps-a-few-rows-a-frame-ahead" { } ''
-      cp ${../tests/wrap-ahead.qml} wrap-ahead.qml
-      cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "launcher/WrapAhead.js" ]}
-      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
-      ${shellFolderLint}
-      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wrap-ahead.qml \
-        -- ${toString (import ../../keyboard/repeat.nix).delay}
-      touch $out
-    '';
-
   # The launcher's talkTo, as a cell on the realm's map asks it, opens a talk
   # only on whom its first word names, a network told apart, as
   # modules/quickshell/tests/talk-to.qml holds launcher/TalkTo.js to it in Qt's
@@ -446,8 +408,8 @@
       touch $out
     '';
 
-  # Starts Stopped's Return steps in rather than lifting the stop, and only
-  # Joel's own Return asks Let Them Start, never a walk from outside, as
+  # Only Joel's own Return asks Let Them Start, the one act that lifts
+  # Starts Stopped, never a walk from outside, as
   # modules/quickshell/tests/starts-stopped.qml holds launcher/StartsStopped.js
   # to it in Qt's own engine.
   starts-stopped-lifts-only-on-joels-return =

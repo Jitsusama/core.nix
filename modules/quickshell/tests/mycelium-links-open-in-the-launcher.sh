@@ -177,8 +177,7 @@ fi
 # session isn't held, from whether any was heard: it asks and does nothing.
 shown_by='carryTo carryWalk carryless concat find freshen goneSaid goTo info intoAgentsToTell
 inUse join landed linked map name of reached steadyId String toldGone toldThat typedShown'
-walked_by='carryWalk heldAt includes keyServed map named offered rowAt served toUpperCase
-walkedTo'
+walked_by='carryServed carryWalk cellWalk footName heldAt named toUpperCase'
 told_by='carryless of'
 carries='\?\.\(|\]\(|\)\(|(^|[^A-Za-z])node\.|carryHome|carryBack|CarryBack\.carry([^A-Za-z]|$)'
 # Whether what stands at "$1" in the launcher's file "$2", named "$3", is
@@ -200,7 +199,7 @@ only_calls() {
 }
 only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
 only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
-only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
+only_calls 'carryless()' "$agents" "Agents' carryless" "$told_by"
 # toldGone, which carryTo asks for a session no longer here, is held
 # whole, each statement as it stands, with what it asks beneath it: it
 # words that the session is gone and hands the word to toldNothing, which

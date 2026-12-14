@@ -68,7 +68,6 @@ import "TalkReceipts.js" as TalkReceipts
 import "TalkTo.js" as TalkTo
 import "Wheres.js" as Wheres
 import "Wanted.js" as Wanted
-import "WrapAhead.js" as WrapAhead
 
 Provider {
     id: provider
@@ -79,47 +78,21 @@ Provider {
     // helpers and spend are its parts there.
     collection: Words.collection("agents")
 
-    // Every session's row, in its place in the tree, as the agents daemon
-    // makes them ready (modules/agents): how each stands, its words, its
-    // depth under its orchestrator and its place in the one order every
-    // list of sessions keeps are all the daemon's, so nothing here sorts,
-    // words or lays out a session (Joel, 2026-11-10: "the daemons need to
-    // be the data layer, and they need to serve the launcher"). Its rows
-    // are held by key as the daemon tells each change (rowsKind), each
-    // wrapped with its acts and drawer only as it changes, and laid out
-    // only while they're wanted (Provider.qml's wanted).
-    readonly property var all: opened() && provider.wanted ? (topServed ? top.rows() : laidOut())
-        : []
-
-    // The tree's rows as they were before the daemon served the top level:
-    // laid out only while wanted and open, so a shut launcher makes none.
-    function treeRows() {
-        return opened() && provider.wanted ? laidOut() : [];
-    }
-
-    // Agents' top level as the agents daemon serves it, ready: one row per
-    // orchestration, named for its quest, saying how its sessions stand
-    // and what they spent, what needs Joel first and then the newest, with
-    // Closed one row at the end; Talk to It first, then Peek, then a step
-    // in to its members, each served under it (VKCF3Z, 2026-11-11
-    // [3a742b67], after Joel drove the mock: "for agents, definitely
-    // improvement"; KP0L6A's place "agents-top"). While the daemon serves
-    // none, as before its half is switched in, the tree below stands as
-    // it was. Typing still finds every session, leaves included, from the
-    // tree's rows, until the daemon serves those ranked too. Shut, it's
-    // watched at the same pace as the tree's rows.
+    // The top the daemon served before the places (KP0L6A's place
+    // "agents-top"), read now for one row alone: Carried, with each carry
+    // under it and its Carry Back, which Health's step is lent until the
+    // daemon serves carries a place of their own (carriedLent). Its other
+    // rows are held as served and never made, since a row is made only as
+    // it's asked for. Shut, it's watched at the same pace as the sessions'
+    // rows.
     ReadyRows {
         id: top
 
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
         place: "agents-top"
-        // Its drawers are its sessions', read where the tree's are
-        // (topDrawer), not watched again here: each one told here remade
-        // its row, so arrows that only moved made 45 to 509 rows (keeps-up,
-        // 2026-11-13).
         watching: provider.opened() ? ({}) : ({ every: provider.shutPace })
         // Unpaced as the launcher opens, it's watched again once the
-        // opening's frame is drawn, as the tree's rows are.
+        // opening's frame is drawn, as the sessions' rows are.
         paced: provider.launcher
         make: (row, key) => provider.topMade(row, key)
         actMade: (key, one, row) => provider.topTalk(top, key, one, row)
@@ -129,13 +102,12 @@ Provider {
         maker: provider
         drawn: provider.launcherOpen
     }
-    readonly property bool topServed: top.keys.length > 0
 
-    // Agents as the daemon serves it rebuilt: eight parts at its top, each
-    // stepping to a place watched while it's held, a cell's page among them
-    // (MyceliumPlaces.qml, modules/agents/contract/README.md). While the
-    // daemon serves no such top, as one built before the places, the rows
-    // above stand as they were.
+    // Agents as the daemon serves it: eight parts at its top, each stepping
+    // to a place watched while it's held, a cell's page among them
+    // (MyceliumPlaces.qml, modules/agents/contract/README.md). Nothing
+    // here sorts, words or lays out a cell (Joel, 2026-11-10: "the daemons
+    // need to be the data layer, and they need to serve the launcher").
     MyceliumPlaces {
         id: places
 
@@ -145,6 +117,7 @@ Provider {
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
         leads: row => provider.placeLeads(row)
+        worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
@@ -152,9 +125,7 @@ Provider {
     onSpecChanged: places.lentMoved()
     onCarriedLentChanged: places.lentMoved()
 
-    // Carried as the top before the places serves it, with each carry under
-    // it and its Carry Back, lent to Health's step until the daemon serves
-    // carries a place of their own.
+    // Carried as the top before the places serves it, lent to Health's step.
     readonly property var carriedLent: {
         void top.placings;
         return top.served("row:agents-top:carried") ? top.rowAt("row:agents-top:carried")
@@ -169,7 +140,7 @@ Provider {
     // and those the top's rows had before.
     function placeAct(ready, key, one, row) {
         return placeAnswer(one, row) ?? placeWake(one) ?? placeReopen(one, row)
-            ?? placeMachine(one) ?? placePauseAll(one)
+            ?? placeClosed(key, one, row) ?? placeMachine(one) ?? placePauseAll(one)
             ?? topTalk(ready, key, one, row) ?? topGoTo(one)
             ?? topCarryBack(ready, key, one, row) ?? topLetStart(ready, key, one);
     }
@@ -187,6 +158,8 @@ Provider {
         // can do none of it: its one act is the shell's.
         if (row?.kind === "act" && held.act === reopensAll)
             return { key: reopensAll, ask: { ask: "reopen" } };
+        if (row?.kind === "closed-orchestrator")
+            return closedLeads(held.closed);
         const session = String(held.session ?? "");
         if (row?.kind !== "cell" || held.standing !== "ended" || session === "")
             return null;
@@ -228,6 +201,37 @@ Provider {
             const [gone, reopened] = ReopenTally.told(now, said);
             provider.launcher?.tellOnOpen([[...gone, Theme.alert], reopened], false,
                 "reopen them all");
+        });
+    }
+    // A closed orchestrator at rest under Orchestrations is served with no
+    // act and its record, which the shell reopens it from: Reopen, or Start
+    // Afresh in its quest's start folder where the folder it ran in is gone
+    // (Orchestrators.qml's goneFrom), and neither where that's gone too.
+    function closedLeads(one) {
+        const gone = one ? source("orchestrators")?.goneFrom(one) ?? null : null;
+        if (!one || (gone !== null && !gone.afresh))
+            return null;
+        return { key: `verb:orchestrator:${gone === null ? "reopen" : "afresh"}`,
+            ask: { ask: "reopen" } };
+    }
+    function placeClosed(key, one, row) {
+        const closed = row?.held?.closed;
+        if (!/^verb:orchestrator:(?:reopen|afresh)$/u.test(one.key) || !closed)
+            return null;
+        const orchestrators = source("orchestrators");
+        return thing({
+            key: `${one.key}:${closed.address}`,
+            verb: Words.verb(one.key),
+            name: Words.name(one.key),
+            glyph: Words.glyph(one.key),
+            hue: "action",
+            run: () => {
+                const afresh = orchestrators?.goneFrom(closed)?.afresh ?? null;
+                if (afresh !== null)
+                    afresh();
+                else if (orchestrators)
+                    provider.reopenNow(closed, orchestrators, key);
+            }
         });
     }
     function placeReopen(one, row) {
@@ -325,8 +329,7 @@ Provider {
     // don't know, which worded gives as no row.
     function topMade(served, key) {
         const row = SessionRow.worded(served, provider.topSaid, provider.topKept);
-        return row === null ? null : topStood(top.thing(row, key, Object.assign(topReopens(row),
-            topDrawer(row), topNetwork(row), topStepOnly(row))), row);
+        return row === null ? null : top.thing(row, key, {});
     }
 
     // The realm's node, asked only Carry Back (CarryBack.js), on a
@@ -344,104 +347,32 @@ Provider {
         connects: socket !== ""
     }
 
-    // Yet its sessions' rows are wrapped as the shell starts, in Agents'
-    // turn of it (Launcher.qml's warmNext), and kept by key (wrapped), so
-    // the first letter typed at home finds them wrapped and a change since
-    // wraps only the row it changed. Wrapped by that letter instead, 85
-    // rows held it on Joel's laptop (his journal, 2026-11-11 23:10;
-    // RCTRF8's d181771a).
+    // Landed's rows are kept as the shell starts, in Agents' turn of it
+    // (Launcher.qml's warmNext).
     onWarmingChanged: {
         if (!provider.warming)
             return;
-        laidOut();
         landedWarming.from = 0;
         landedWarming.start();
-        topWarmed = true;
     }
 
-    // Whether warming has reached Agents since the shell started, and whether
-    // the top level's rows may be made ahead: once it has, the daemon serves
-    // them, and the node's sessions are heard. A session's row made before
-    // its session was heard took its acts, a step inside, with no session
-    // known, its Go To the daemon's own, which does nothing, until the
-    // daemon told the row again (its Go To has found its session as it's
-    // pressed since, topGoTo; its Talk still reads it as made); and the
-    // daemon later than a count of turns left them all to the first opening
-    // with nothing said (the round on #9114). Whichever comes last begins it.
-    property bool topWarmed: false
-    readonly property bool topMakes: topWarmed && topServed && Sessions.heard
-    onTopMakesChanged: {
-        if (!topMakes)
-            return;
-        topWarming.made = 0;
-        topWarming.turns = 0;
-        topWarming.start();
-    }
-    // A row an opening made before the sessions were heard, in the shell's first
-    // moments or while the node was down, took its acts so as well, and nothing made
-    // it again: its Go To, a step inside, said "not done" until the daemon next told
-    // the row (the round on #9124; older than the rows made ahead). As the sessions are
-    // first heard, the rows made by then are let go, so each is made again with its
-    // session known, ahead by the timer below or as it's next drawn: its Talk then
-    // answers what its session asks (topTalk). Its Go To needs none of this now, finding
-    // its session as it's pressed (topGoTo), which a row he had stepped into by then,
-    // or one whose session was heard after the rest, wanted too.
+    // A row an opening made before the sessions were heard, in the shell's
+    // first moments or while the node was down, took the acts the shell
+    // makes of a session (its answer, its Wake, its Talk) with no session
+    // known, and nothing made it again until the daemon next told the row
+    // (the round on #9124). As the sessions are first heard, the rows made
+    // by then are let go, so each is made again with its session known as
+    // it's next read. Its Go To needs none of this, finding its session as
+    // it's pressed (topGoTo).
     Connections {
         target: Sessions
 
         function onHeardChanged() {
-            const early = Object.keys(top.made).length;
-            if (!Sessions.heard || early === 0)
+            if (!Sessions.heard)
                 return;
-            top.remade();
-            Report.say(`top rows let go as the sessions were heard: ${early}`);
-        }
-    }
-
-    // The top level's rows, which only home reads, are made as the shell
-    // starts too, a few milliseconds a frame while the launcher's shut, so
-    // the first opening since finds them made. Made by that opening
-    // instead, eight a frame (wrapSoon), all 141 of the lab's were made
-    // over its first 18 frames, 3 to 10 ms of each, which was in the
-    // longest stall of every first opening still slow once the foot's
-    // verbs were weighed ahead: 9 of 70 past 30 ms to usable (LAB_WHOLE =
-    // "kept", 2026-12-09), as Joel's first after the 23:08 switch stalled
-    // 36 ms with it (8 December). The launcher open or opening, it waits,
-    // and what it hasn't made by an opening that opening makes, as before.
-    // It ends after `most` turns whatever is left, so a row whose making
-    // throws doesn't have it throw sixty times a second for the shell's life.
-    Timer {
-        id: topWarming
-
-        property int made: 0
-        property int turns: 0
-        readonly property real budget: 4
-        readonly property int most: 600
-
-        interval: 16
-        repeat: true
-        onTriggered: {
-            if (provider.launcher?.open || provider.launcher?.opening)
-                return;
-            turns += 1;
-            if (turns > most) {
-                stop();
-                console.warn(`Agents: ${provider.topOwed().length} top rows were still to make `
-                    + `${most} turns after the shell started: left to an opening`);
-                return;
-            }
-            const owed = provider.topOwed();
-            const began = KeyTimes.now();
-            let at = 0;
-            while (at < owed.length && KeyTimes.now() - began < budget) {
-                top.rowAt(owed[at]);
-                at += 1;
-            }
-            made += at;
-            if (at < owed.length)
-                return;
-            stop();
-            Report.say(`top rows made as the shell started: ${made}`);
+            const early = places.remade();
+            if (early > 0)
+                Report.say(`rows let go as the sessions were heard: ${early}`);
         }
     }
 
@@ -518,21 +449,6 @@ Provider {
                     ?.replace("{name}", row.name ?? "") ?? "";
             }
         });
-    }
-
-    // Starts Stopped's Return steps in among its acts, as the right arrow
-    // does, where its drawer is no step this launcher takes
-    // (StartsStopped.stepsIn), as PastNotices.qml's Return steps in for the
-    // same reason. So does a session's row whose Return act this shell
-    // has no word for and left out (SessionRow.worded), so Return does
-    // none of the acts after it. Any other row is as made.
-    function topStood(one, row) {
-        if (one === null || !(StartsStopped.stepsIn(row, provider.launcher)
-            || SessionRow.unreturned(row)))
-            return one;
-        return Object.assign(one, { verb: "more", now: false, later: false, stays: true,
-            targets: one.verbs, wordsId: undefined, returns: undefined,
-            run: () => provider.launcher?.enter(one) });
     }
 
     // Let Them Start lifts Joel's stop on agents' starts, so only his own
@@ -688,86 +604,6 @@ Provider {
         return sessionAct(sessionAt(address) ?? { address: address, unheard: true }, "switch");
     }
 
-    // A served row naming its session's drawer, "drawer:agents-top:<address>",
-    // is drawn as the tree's session rows draw it (drawerOf, SessionDrawer.js),
-    // from the drawer the tree's watch holds: the daemon serves a session's
-    // eyebrow as items and its facts as labels and values, not as
-    // ready-rows.md's drawer, so read as one it said "[object" over blank
-    // facts (finds-sessions, 2026-11-13). Its acts are named as served,
-    // Return's by ↵, except where they step into its members. What y takes
-    // is its quest, else its address, as the tree's session rows give it
-    // (sessionRow's operands): read for the foot from its acts instead,
-    // each row an arrow first chose made its four act rows, 89 in a frozen
-    // turn of 90 keys (keeps-up, 2026-11-13). A network's drawer,
-    // "drawer:agents-top:network:<name>", is no session's: it's served in
-    // ready-rows.md's own shape and drawn as any ready-rows drawer is, as
-    // Starts Stopped's is, "drawer:agents-top:starts-stopped".
-    function topDrawer(row) {
-        const address = /^drawer:agents(?:-top)?:(?!network:|starts-stopped$)(.+)$/u
-            .exec(String(row?.drawer ?? ""))?.[1];
-        if (address === undefined)
-            return {};
-        return {
-            drawer: () => {
-                const acts = top.actsOf(row);
-                const steps = acts.some(one => one.step === "rows");
-                const drawer = provider.drawerOf(address);
-                // Those that stand on its line: Map and Carry Home are a step inside
-                // (SessionRow.lined).
-                const lined = steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
-                    top.actsNamed(drawer, acts, null), acts.map(one => one.key));
-                // None marked as Return's where Return does none of them.
-                return SessionRow.unreturned(row) ? SessionRow.unmarked(lined) : lined;
-            },
-            operands: () => {
-                const quest = QuestId.of(provider.sessionAt(address));
-                return [quest !== "" ? provider.copyOperand("fact:agent:quest", quest)
-                    : provider.copyOperand("fact:agent:address", address)];
-            }
-        };
-    }
-
-    // What's served inside an orchestration that its drawer's line leaves
-    // to the step inside: Map and Carry Home, of its acts (SessionRow.lined), and each
-    // talk Joel had with it. The drawer names a row stepping into rows by
-    // what's inside it (Showing.acted), so the row says so itself. A talk
-    // is no act: the Void's line of acts ran on into every line he had
-    // said to it, twenty under "Talk Go To Pause Close" with no gap,
-    // reading as the drawer's own words (WCJQSG's ruling [d769b455]).
-    function topStepOnly(row) {
-        const stepped = row?.kind === "talk"
-            || (row?.kind === "act" && !SessionRow.lined(String(row.thing ?? "")));
-        return stepped ? { stepOnly: true } : {};
-    }
-
-    // A network's row in Networks, whose y copies its short name, the one
-    // its cells are told by (VKCF3Z, 2026-11-14 [e1eb0ebe]): its acts step
-    // into its cells and peek, so y is read from what it holds instead.
-    function topNetwork(row) {
-        const short = row?.kind === "network" ? String(row?.held?.short ?? "") : "";
-        if (short === "")
-            return {};
-        return { operands: () => [provider.copyOperand("fact:network:short", short)] };
-    }
-
-    // A closed orchestrator the daemon serves under Closed, with no acts
-    // of its own: reopened as the tree's are (closedRow), from the record
-    // it holds, until the daemon reopens through the node (KP0L6A,
-    // 2026-11-11 [155d2b08]).
-    function topReopens(row) {
-        const one = row?.held?.closed;
-        if (row?.kind !== "closed-orchestrator" || !one)
-            return {};
-        const orchestrators = source("orchestrators");
-        const acts = () => provider.closedActs(one, orchestrators);
-        return {
-            verb: Words.verb("verb:orchestrator:reopen"),
-            run: () => provider.reopenNow(one, orchestrators),
-            verbs: acts,
-            targets: acts
-        };
-    }
-
     function opened() {
         const launcher = provider.launcher;
         return !!launcher && (launcher.open || launcher.cataloguing);
@@ -805,8 +641,8 @@ Provider {
     // takes up the slice's budget, in Now's when Now's is short.
     readsHome: true
 
-    // Agents' own rows after its sessions' (toReopen, landed, recent, start
-    // and budgets), as each was last made while anything could read it
+    // Agents' own rows (toReopen, landed, start, startNewWork and
+    // budgets), as each was last made while anything could read it
     // (readable): at home, in Agents, or its catalogue walked, and Sessions
     // to Reopen in Now too (reopenRead). Shut,
     // or opened into another place, nothing does, so
@@ -858,8 +694,7 @@ Provider {
             id: agentsRows
 
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
-            kind: ["row", "summary", "recent", "landed", "landed-days", "try", "closed",
-                "want", "talks", "start"]
+            kind: ["row", "landed", "landed-days", "try", "want", "talks", "start"]
             watching: provider.opened() ? ({ place: "agents" })
                 : ({ place: "agents", every: provider.shutPace })
             paced: provider.launcher
@@ -896,7 +731,6 @@ Provider {
             onHeard: () => provider.landedDayMoves += 1
         }
     }
-    readonly property string summaryKey: "summary:agents"
 
     function tellSharing() {
         if (rowsKind?.state === "answering")
@@ -910,11 +744,9 @@ Provider {
         }
     }
 
-    // The keys of its rows in the order the daemon gives them, each put in
-    // its place by its `order` as it changes, never the list sorted; and
-    // each row as last wrapped, by key. Plain, so keeping them notifies
-    // nothing; `placings` says they moved.
-    readonly property var placing: ({ keys: [] })
+    // Each session's row as last wrapped, by its record's key, for Now and
+    // Ask, which show one (made). Plain, so keeping them notifies nothing;
+    // `placings` says they moved.
     readonly property var wrapped: ({})
     // What each row was wrapped from, all but its order, so a row the
     // daemon tells again only for its place, as a session turning moves
@@ -925,36 +757,27 @@ Provider {
         return served ? JSON.stringify(Object.assign({}, served, { order: 0 })) : "";
     }
     property int placings: 0
-    // Says Recent's records moved, so only Recent is made again.
-    property int recentMoves: 0
-    // Says the closed orchestrators' records moved.
-    property int closedMoves: 0
     // Says a session's talks moved, as the field showing them reads them.
     property int talksMoves: 0
 
-    // Takes what the daemon said moved: each row's key gone or changed let
-    // go, and each changed put back where its order places it. A drawer or
-    // the summary moves no row, so places nothing. Its lists come through
-    // the signal converted, so they're read by index.
+    // Takes what the daemon said moved: each row's wrap let go where its
+    // record is gone or says other than it was wrapped from. A drawer
+    // moves no row. Its lists come through the signal converted, so
+    // they're read by index.
     function placed(changed, gone) {
         const held = rowsKind?.held ?? {};
-        const placedKeys = placing.keys;
         const rowKey = key => String(key).startsWith("row:");
         const moved = [];
         for (let at = 0; at < changed.length; at += 1)
             moved.push(changed[at]);
         for (let at = 0; at < gone.length; at += 1)
             moved.push(gone[at]);
-        if (moved.some(key => String(key).startsWith("recent:")))
-            recentMoves += 1;
         // A landing's drawer told apart moves no landing, so it makes none
         // of Landed's rows again: its drawer, drawn, reads it as it comes.
         if (moved.some(key => /^landed(?:-days)?:/u.test(String(key))))
             landedMoves += 1;
         if (moved.some(key => String(key).startsWith("try:")))
             triesMoves += 1;
-        if (moved.some(key => String(key).startsWith("closed:")))
-            closedMoves += 1;
         if (moved.some(key => String(key).startsWith("talks:"))) {
             talksMoves += 1;
             for (const key of moved.filter(each => String(each).startsWith("talks:agents:")))
@@ -969,256 +792,8 @@ Provider {
                 delete wrapped[key];
                 delete wrappedFrom[key];
             }
-            const at = placedKeys.indexOf(key);
-            if (at >= 0)
-                placedKeys.splice(at, 1);
-        }
-        for (let at = 0; at < changed.length; at += 1) {
-            const key = changed[at];
-            const order = held[key]?.row?.order;
-            if (typeof order !== "number")
-                continue;
-            let low = 0;
-            let high = placedKeys.length;
-            while (low < high) {
-                const middle = (low + high) >> 1;
-                if ((held[placedKeys[middle]]?.row?.order ?? 0) < order)
-                    low = middle + 1;
-                else
-                    high = middle;
-            }
-            placedKeys.splice(low, 0, key);
         }
         placings += 1;
-        wrapAhead("");
-    }
-
-    // While Agents' rows are shown, what moved is wrapped the frame after
-    // it's drawn rather than by the next key. Unseen, as at home, which
-    // reads only Agents' count, nothing is, since a row made for nobody is
-    // work a held key waits on (vm-desktop-launcher-keeps-up, ZINAWZ,
-    // 2026-11-12). The first letter at home makes only the rows whose words
-    // changed meanwhile, as a row moved only in order keeps its wrap: it
-    // once made 176 to 185 of them, 11 to 17 ms of letters that took 56 to
-    // 81 (RCTRF8, 2026-11-12). `opening` says how the launcher stands
-    // where its opening is what asks (wrapOpened), and nothing for a
-    // placing.
-    function wrapAhead(opening) {
-        if (provider.wanted && provider.launcher?.open)
-            wrapSoon("shown", opening);
-    }
-
-    // As the launcher opens at home, what typing will find is wrapped the
-    // frame after home is drawn, so a session that came or changed while
-    // it was shut is made then, not by the first letter: its row, its
-    // Talk and its top level's row were that letter's five (KP0L6A,
-    // 2026-11-13). The rows that kept their words keep their wraps, so
-    // this makes only those. Opened into a place, typing searches that
-    // place alone, so nothing is.
-    function wrapForTyping(opening) {
-        if (atHome())
-            wrapSoon("typing", opening);
-    }
-    // How the launcher stands as it opens (WrapAhead.js's opened): drawn
-    // already where a kept opening's fill is what opens it, by the fill it
-    // names, which the launcher holds only while that fill opens it; made
-    // whole, or opened any other way, its own frame is still to come. An
-    // opening not yet drawn wraps its first rows on that frame alone, and
-    // one drawn has the fallback from the first, since the frame after a
-    // fill is one niri may not send (WrapAhead.js's later).
-    function wrapOpened() {
-        const launcher = provider.launcher;
-        return WrapAhead.opened(launcher?.fillOpening === true ? launcher.openFilledBy : "");
-    }
-    function atHome() {
-        const launcher = provider.launcher;
-        return !!launcher?.open && (launcher.held?.length ?? 0) === 0 && !launcher.entering;
-    }
-
-    // Either wraps a few rows each frame (WrapAhead.js), never all in the
-    // one after it was asked: the rows that moved while the launcher was
-    // shut held 20 to 86 ms of eight of Joel's openings so, the tree's and
-    // the top level's about evenly (his journal, 2026-12-03 and 04; the
-    // keys lab, 2026-12-05). One run of frames serves both, so a placing or
-    // an opening asking while it runs starts no second: each frame takes
-    // what is owed then, which a row told again since is and one wrapped
-    // isn't. The run is kept plain, notifying nothing.
-    readonly property var wrapping: WrapAhead.none()
-    function wrapSoon(way, opening) {
-        if (typeof provider.launcher?.afterFrame === "function")
-            WrapAhead.ask(wrapping, way, wrapWays, opening);
-    }
-
-    // What a run asks of the launcher and of Agents' rows (WrapAhead.js's
-    // frame and later). Each turn asks again what its run was asked for:
-    // the tree's rows and the closed orchestrators' while Agents is shown,
-    // and at home the top level's too, which typing finds. The launcher
-    // shut, or gone from both, the run ends and the rest is left to whoever
-    // reads them next, as all of it was before. A turn waits for the frame
-    // the launcher draws next, or for wrapFallback where none comes: niri
-    // sends no frame to a surface it doesn't need drawn, which held a
-    // waking opening's second slice 6,962 ms until a key drew one
-    // (Launcher.qml's wakeLater, 2026-11-13), and a run held so would leave
-    // all but its first rows to the first letter. At home a turn is given
-    // to a key heard within wrapQuiet of it, as the launcher times every
-    // key that acts or moves (its keyHeardAt), so an arrow held there
-    // shares no frame with rows nobody sees; the first a run gives is told
-    // to a case.
-    readonly property var wrapWays: ({
-        most: WrapAhead.EACH,
-        turns: WrapAhead.turns(),
-        shown: () => provider.opened() && provider.wanted,
-        home: () => provider.atHome(),
-        keyed: () => WrapAhead.justHeard(KeyTimes.now(), provider.launcher.keyHeardAt,
-            provider.wrapQuiet, provider.wrapQuietFrom),
-        gave: () => Report.say("agents wrapping gave a turn to a key"),
-        owed: () => provider.wrapOwed(),
-        wrap: now => provider.wrapNow(now),
-        frame: then => provider.launcher.afterFrame(then),
-        wait: armed => provider.wrapWait(armed),
-        felt: work => provider.felt("wrapping", work),
-        ended: (said, run, left) => provider.wrapEnded(said, run, left)
-    })
-    function wrapWait(armed) {
-        if (armed)
-            wrapFallback.restart();
-        else
-            wrapFallback.stop();
-    }
-
-    // How long after a key a run at home gives its turns to keys, and what
-    // a case asks of it: the quiet held open however long, so a run after
-    // a key the launcher timed gives way whenever its turn comes, says so,
-    // and goes on once the quiet is set back (0), a case judging no time.
-    // Held open, it counts only keys heard since it was asked
-    // (wrapQuietFrom): the keys that shut the launcher before would give
-    // every later run's turns away, whatever the case then pressed.
-    // Only a shell that reports takes it, as the launcher's
-    // arrowsSayEachMove.
-    property int wrapQuiet: WrapAhead.QUIET
-    property real wrapQuietFrom: -Infinity
-    IpcHandler {
-        target: "agents"
-
-        function wrapQuietFor(ms: int): string {
-            if (!Options.reports) {
-                console.info("launcher: agents wrapQuietFor refused, as this shell doesn't report");
-                return "refused";
-            }
-            // What it was is said too, its length and which keys it
-            // counted, so a case reads the quiet the shell began with,
-            // which nothing else tells it.
-            const was = WrapAhead.quietOf(provider.wrapQuiet, provider.wrapQuietFrom);
-            provider.wrapQuiet = ms > 0 ? ms : WrapAhead.QUIET;
-            provider.wrapQuietFrom = ms > 0 ? KeyTimes.now() : -Infinity;
-            const held = WrapAhead.quietOf(provider.wrapQuiet, provider.wrapQuietFrom);
-            return `quiet for ${held}, from ${was}`;
-        }
-    }
-    // Stands in for a frame niri doesn't send, and is no time judged: two
-    // frames at 60 Hz, as the launcher's own fallback for a waking opening
-    // waits.
-    Timer {
-        id: wrapFallback
-
-        interval: 33
-        onTriggered: WrapAhead.timed(provider.wrapping, provider.wrapWays)
-    }
-
-    // The rows owed a wrap now, in the order a turn takes them: those
-    // wrapped wherever Agents' rows are read (`shown`), the tree's, each
-    // not wrapped whose session Sessions holds, then the closed
-    // orchestrators whose record moved; and those only home reads
-    // (`home`), the top level's rows not made. The sessions held are read
-    // once, not sought for each row, and by the address a row is made
-    // from (sessionAt), so no row is owed that rowOf wouldn't wrap. The
-    // lists after the tree's are worked out only once a turn has room for
-    // them, after the run's first, which counts them all (WrapAhead.js's
-    // frame).
-    function wrapOwed() {
-        const held = rowsKind?.held ?? {};
-        const orchestrators = source("orchestrators");
-        const here = WrapAhead.addressed(Sessions.running.concat(Sessions.parked));
-        return {
-            shown: [WrapAhead.owed(placing.keys,
-                key => key in wrapped || !wrappable(held[key]?.row, here),
-                key => held[key]?.row?.kind === "fold"),
-                () => orchestrators ? shutOrchestrators.filter(one =>
-                    wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators)) : []],
-            home: [() => topOwed()]
-        };
-    }
-    // The top level's rows not made yet, those under no other row, which
-    // only home reads.
-    function topOwed() {
-        return topServed ? top.keys.filter(key =>
-            !(key in top.made) && !top.served(key)?.parent) : [];
-    }
-    function wrapNow(now) {
-        const held = rowsKind?.held ?? {};
-        const orchestrators = source("orchestrators");
-        for (const key of now[0])
-            rowOf(key, held);
-        for (const one of now[1])
-            closedKept(one, orchestrators);
-        for (const key of now[2])
-            top.rowAt(key);
-    }
-
-    // The run's end, said where it wrapped any: to a case as each turn's
-    // count and where it ran, and in the journal beside the opening's
-    // lines, so a stall of Joel's naming "agents wrapping" says how many
-    // rows its turns shared, whether niri held frames back and whether a
-    // key read the rest first. An opening's run is said to a case though
-    // it wrapped none, so a case that holds an arrow at home waits on the
-    // opening's own share being over, and on no time
-    // (vm-desktop-launcher-keeps-up).
-    function wrapEnded(said, run, left) {
-        if (said !== null || run.opening !== "")
-            Report.say(`agents wrapped ahead: ${WrapAhead.reported(run, wrapWays.most, left)}`);
-        if (said !== null && WrapAhead.written(run))
-            console.info(`launcher: ${said}`);
-    }
-
-    // Every row at the tree's top, in the daemon's order, a fold holding
-    // its members, then the closed orchestrators.
-    function laidOut() {
-        void placings;
-        const held = rowsKind?.held ?? {};
-        const rows = placing.keys.filter(key => !held[key]?.row?.held?.fold)
-            .map(key => rowOf(key, held)).filter(row => row !== null);
-        const orchestrators = source("orchestrators");
-        if (!orchestrators)
-            return rows;
-        return rows.concat(shutOrchestrators.map(one => closedKept(one, orchestrators)));
-    }
-
-    // A closed orchestrator's row, kept while it and its folder say the
-    // same, as its sessions' are; kept by a key of its own, since the
-    // daemon's record of it is told as moved whenever any closed one is.
-    function closedKept(one, orchestrators) {
-        const key = `shut:${one.address}`;
-        const sign = closedSign(one, orchestrators);
-        if (wrappedFrom[key] !== sign) {
-            wrapped[key] = closedRow(one, orchestrators);
-            wrappedFrom[key] = sign;
-        }
-        return wrapped[key];
-    }
-    function closedSign(one, orchestrators) {
-        const gone = orchestrators.goneFrom(one);
-        return JSON.stringify([one, gone?.side ?? null, !!gone?.afresh]);
-    }
-
-    // The closed orchestrators, as the daemon serves them (closed.rs): each
-    // the harness lists that no running or parked session answers to, the
-    // one last live first, with what reopening it needs.
-    readonly property var shutOrchestrators: {
-        void closedMoves;
-        const held = rowsKind?.held ?? {};
-        return Order.sorted(Object.keys(held).filter(key => key.startsWith("closed:"))
-            .map(key => held[key]), Order.smaller(one => one.order ?? 0))
-            .map(one => one.closed);
     }
 
     // The session a row is of, by its address, running or parked.
@@ -1227,15 +802,9 @@ Provider {
             ?? Sessions.parked.find(one => one.address === address) ?? null;
     }
 
-    // A row of the daemon's, wrapped with what doing it needs: a fold's
-    // Return steps in to its members, each wrapped as it changed; a
-    // session's acts and drawer are read from its session as they're
-    // shown. None for a session Sessions doesn't hold yet, which
-    // `wrappable` says of a row served without making any, given the
-    // addresses of the sessions held (`here`).
-    function wrappable(served, here) {
-        return !!served && (served.kind === "fold" || addressServed(served) in here);
-    }
+    // A session's row of the daemon's, wrapped with what doing it needs:
+    // its acts and drawer are read from its session as they're shown. None
+    // for a session Sessions doesn't hold yet.
     function addressServed(served) {
         return String(served.row).replace(/^agent:/, "");
     }
@@ -1244,30 +813,8 @@ Provider {
     }
     function rowOf(key, held) {
         const served = held[key]?.row;
-        if (!served)
+        if (!served || served.kind === "fold")
             return null;
-        if (served.kind === "fold") {
-            const members = (served.held?.members ?? []).map(one => rowOf(one, held))
-                .filter(row => row !== null);
-            // Kept as its members are, and handed them afresh, which makes
-            // no row.
-            if (key in wrapped) {
-                wrapped[key].held = members;
-                return wrapped[key];
-            }
-            const row = thingRow({
-                key: served.row,
-                name: served.name,
-                glyph: Theme.glyph[served.glyph] ?? Theme.glyph.agent,
-                hue: served.hue,
-                copiesNothing: true,
-                depth: served.depth
-            }, () => row.held);
-            row.held = members;
-            wrapped[key] = row;
-            wrappedFrom[key] = wrapSign(served);
-            return row;
-        }
         if (!(key in wrapped)) {
             const session = sessionServed(served);
             if (session === null)
@@ -1278,79 +825,6 @@ Provider {
         return wrapped[key];
     }
 
-    // The names its row says after its own, its rows' names in their
-    // order, read from the daemon's rows, never from what's made of them,
-    // so Home names them without laying any out.
-    function memberNames() {
-        if (topServed)
-            return top.keys.filter(key => !top.served(key)?.parent)
-                .map(key => top.served(key).name)
-                .concat([toReopen, landed, recent].filter(row => row !== null)
-                    .map(row => row.name));
-        void placings;
-        const held = rowsKind?.held ?? {};
-        return placing.keys.filter(key => !held[key]?.row?.held?.fold)
-            .map(key => held[key].row.name)
-            .concat(shutOrchestrators.map(one => one.name),
-                [toReopen, landed, recent].filter(row => row !== null).map(row => row.name));
-    }
-
-    // A closed orchestrator's row: its glyph muted, as one paused is, its
-    // name in text (the harness's short name first), "closed" at its right
-    // with what its whole orchestration spent when the daemon says it, which
-    // it doesn't while the screen is shared, its quest's title as its note,
-    // and Return reopening it where it left off. One whose folder is gone
-    // says so in alert, and starts afresh in its quest's start folder
-    // (Orchestrators.qml's goneFrom), or, with none, steps in to its talks.
-    function closedRow(one, orchestrators) {
-        const items = SessionRow.side(word("closed"),
-            one.spent ? word("allOf", { spent: one.spent }) : "");
-        const gone = orchestrators.goneFrom(one);
-        const row = member({
-            thing: true,
-            key: `orchestrator:${one.address}`,
-            kind: SessionRow.KIND,
-            name: one.name,
-            also: Fuzzy.prepare(`${one.address} ${one.quest ?? ""} ${one.title ?? ""}`),
-            glyph: Theme.glyph.agent,
-            hue: SessionRow.hue("off"),
-            side: items.map(item => item.said).join(" \u00b7 "),
-            sideItems: items,
-            note: one.title ?? "",
-            depth: 0,
-            verb: Words.verb("verb:orchestrator:reopen"),
-            run: () => provider.reopenNow(one, orchestrators),
-            verbs: () => provider.closedActs(one, orchestrators)
-        });
-        if (gone !== null)
-            Object.assign(row, {
-                side: gone.side,
-                sideItems: [{ said: gone.side, keep: 3 }],
-                alerts: true,
-                hue: "alert",
-                verb: gone.afresh ? Words.verb("verb:orchestrator:afresh") : "more",
-                run: gone.afresh ? gone.afresh : () => provider.launcher?.enter(row)
-            });
-        return row;
-    }
-
-    // A closed orchestrator's acts: Reopen, or Start Afresh where its
-    // folder is gone, then its talks, newest first.
-    function closedActs(one, orchestrators) {
-        const act = (id, run) => thing({
-            key: `verb:orchestrator:${id}`,
-            verb: Words.verb(`verb:orchestrator:${id}`),
-            name: Words.name(`verb:orchestrator:${id}`),
-            glyph: Words.glyph(`verb:orchestrator:${id}`),
-            hue: "action",
-            run: run
-        });
-        const gone = orchestrators.goneFrom(one);
-        const reopen = () => provider.reopenNow(one, orchestrators);
-        const first = gone === null ? [act("reopen", reopen)]
-            : gone.afresh ? [act("afresh", gone.afresh)] : [];
-        return first.concat(orchestrators.talksOf(one.address));
-    }
     // Said as every row it shows moves, the sessions' and those after
     // them, so a step held in Landed loses a landing as it's read; and
     // only while they're wanted, so a change nobody sees refreshes
@@ -1367,12 +841,6 @@ Provider {
     onEveryRowChanged: {
         if (everyRow !== null)
             changedTo(everyRow);
-    }
-
-    // Every session's row, those folded too, as typing searches them.
-    function sessionRows(rows) {
-        return rows.reduce((every, row) => every.concat(row.held ? sessionRows(row.held)
-            : [row]), []);
     }
 
     // How a session stands as the agents daemon's row says it, in the one
@@ -2141,57 +1609,51 @@ Provider {
             said: went ? "" : provider.refusedSaid };
     }
 
-    // The key the daemon serves a network's row by, among the rows the Networks row holds
-    // (modules/agents' networks.rs).
+    // The key the daemon serves a network's row by in the top it served before the places
+    // (modules/agents' networks.rs), which is held while the launcher is shut, so a link is
+    // told at once whether it names a network.
     function networkKey(name) {
         return `row:${top.place}:network:${name}`;
     }
 
-    // The rows a walk into Agents takes to the network `said` names, as `qs ipc call launcher
-    // network` asks it (Launcher.qml's showNetwork): Networks, the fold it's under where its
-    // heading holds more than a dozen, and its own row last, each as the place made it. Only the
-    // first word said names one (TalkTo.js). `name` is that word, and `rows` is empty for a
-    // name no network has.
+    // The walk into Agents to the network `said` names, as `qs ipc call launcher network`
+    // asks it (Launcher.qml's showNetwork): `rows`, Networks alone, and `spot`, the
+    // network's row there, by the key every row of it is made with, which its place says a
+    // round trip after it's held. One at rest under a fold is no row of Networks' own, so
+    // the walk then rests in Networks. Only the first word said names one (TalkTo.js).
+    // `name` is that word, and `rows` is empty for a name no network has, or where the
+    // daemon serves no Networks.
     function networkWalk(said) {
         const name = TalkTo.named(said);
-        const rows = [];
-        for (let key = networkKey(name); top.served(key) !== null;
-            key = top.served(key).parent ?? "")
-            rows.unshift(top.rowAt(key));
-        return { name, rows: rows.includes(null) ? [] : rows };
+        const networks = networkKey(name) in (top.held ?? {}) ? places.partRow("networks")
+            : null;
+        return { name, rows: networks === null ? [] : [networks], spot: `network:${name}` };
     }
 
     // The rows a walk into Agents takes to the Carry Home of the session `said` names, as `qs
-    // ipc call launcher carryTo` asks it (Launcher.qml's carryTo): each row above its own as
-    // the top level made it, its own last, and `spot`, the act's row a step into that one,
-    // keyed as every row of the act is (topCarryBack). Only the first word said names one
-    // (TalkTo.js), by its address in either case. `session` is null for nobody here, and
-    // `rows` is empty where no walk reaches a Carry Home of it (CarryBack.walkedTo): its row
-    // serves none, as one that runs on this machine or one the daemon has no name of this
-    // machine to carry to, no step into its row lists the act, or the daemon serves no top
-    // level; `unlisted` says, of an empty walk, that its row does serve one, which no step
-    // reaches. Nothing is carried or asked: the rows are only made.
+    // ipc call launcher carryTo` asks it (Launcher.qml's carryTo): Cells, then its page,
+    // and `spot`, the act's row on that page, by the key the daemon serves it with. Only the
+    // first word said names one (TalkTo.js), by its address in either case. `session` is
+    // null for nobody here, and `rows` is empty where no walk reaches a Carry Home of it:
+    // its row serves none (carryServed), as one that runs on this machine or one the daemon
+    // has no name of this machine to carry to, or the daemon serves no Cells. Nothing is
+    // carried or asked: the rows are only made.
     function carryWalk(said) {
         const session = heldAt(TalkTo.named(said).toUpperCase());
         if (session === null)
-            return { session: null, rows: [], spot: "", unlisted: false };
-        const made = CarryBack.walkedTo(session.address, top.place, key => top.served(key))
-            .map(key => top.rowAt(key));
-        const rows = made.includes(null) ? [] : made;
-        return { session, rows,
-            spot: KeysServed.keyServed("verb:agent:carry", top.servedBy),
-            unlisted: rows.length === 0
-                && CarryBack.offered(session.address, top.place, key => top.served(key)) };
+            return { session: null, rows: [], spot: "" };
+        return { session,
+            rows: carryServed(session) === undefined ? []
+                : places.cellWalk(session.address, footName(session)),
+            spot: `row:cell/${session.address}:act:carry` };
     }
 
     // What the foot says when carryTo names a session with no Carry Home a walk could open:
     // that the link named one with none to open, and all that must hold for Agents to list
-    // one, or, where its row serves one no step reaches (`unlisted`), that, in the act's own
-    // words.
-    function carryless(unlisted) {
+    // one, in the act's own words.
+    function carryless() {
         const said = Words.of("verb:agent:carry").said ?? {};
-        return unlisted ? { what: said.unlisted ?? "", why: said.unlistedWhy ?? "" }
-            : { what: said.unoffered ?? "", why: said.unofferedWhy ?? "" };
+        return { what: said.unoffered ?? "", why: said.unofferedWhy ?? "" };
     }
 
     // What the foot says when talkTo names a network: that it didn't talk, and why, since a
@@ -2271,18 +1733,15 @@ Provider {
         const id = String(session.presence?.session ?? "");
         const asleep = word("parked");
         const awake = word("listening");
-        // Its row as Agents lays it out, folded or not, made as it's asked
-        // for while Agents isn't shown, as at home or held in Now, so the
-        // waking row keeps what it spent.
-        const now = sessionRows(everything()).find(row => row.key === key);
+        // Its row as Now and Ask show it, where the daemon has said it, so
+        // the waking row keeps what it spent. A cell's row in a place is
+        // the daemon's alone, which says it awake as it wakes.
+        const now = made(session);
         const items = now ? now.sideItems.map(item => (item.said === asleep
             ? Object.assign({}, item, { said: awake }) : item))
             : SessionRow.side(awake, "");
         // How full it is, as its row from the agents daemon says it: the
-        // shell isn't told what a session used (PiSource.qml). One whose
-        // row isn't among these, as a member's inside an orchestration
-        // while the top level is served, wakes in a program's hue until
-        // the daemon's row says how it stands.
+        // shell isn't told what a session used (PiSource.qml).
         const warns = SessionRow.saysFull(now?.sideItems, Words.of("agents").said?.full);
         provider.becomes(key, {
             side: items.map(item => item.said).join(" \u00b7 "),
@@ -2337,12 +1796,12 @@ Provider {
     // starting a second while the first is still loading. One with no
     // session to resume starts afresh on its quest, under a new address;
     // one up and parked since is up too.
-    function reopenNow(one, orchestrators) {
+    function reopenNow(one, orchestrators, key) {
         const its = session => session.address === one.address
             || (!!one.quest && session.presence?.quest === one.quest);
         const up = () => Sessions.running.find(its);
         const awake = word("listening");
-        provider.becomes(`orchestrator:${one.address}`, {
+        provider.becomes(key, {
             side: awake,
             sideItems: [{ said: awake, keep: 3 }],
             hue: SessionRow.hue("listening", false),
@@ -2577,16 +2036,14 @@ Provider {
         places.searchRests();
     }
 
-    // Starting a session, Agents' own last row, after the sessions running
-    // (Joel, 2026-10-28: "i'm also not able to start an orchestrator agent
+    // Starting a session on a quest, Start New Work's second row (Joel,
+    // 2026-10-28: "i'm also not able to start an orchestrator agent
     // session from the launcher ... it is also a bit non-intuitive"): one
     // row listing the unfinished quests with no session, each the quest's
     // own row, whose Return starts one on it and whose step in holds Start
     // Here, then Orchestrate (Quests.qml), so whether it orchestrates is
     // an act, never a question asked first (VKCF3Z, 2026-11-07
-    // [9a4b1dd0]). A closed orchestrator reopens on its own row. Found by
-    // its name from anywhere, and folded, so home names the sessions,
-    // never it.
+    // [9a4b1dd0]).
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
     }
@@ -2601,7 +2058,7 @@ Provider {
         // 2026-11-11 22:00), never the quests, which may be many; a thing,
         // so it's drawn, as Capture's acts are.
         const words = Words.of("agents:start");
-        return Object.assign(thingRow({
+        return thingRow({
             key: "agents:start",
             name: Words.name("agents:start"),
             thing: true,
@@ -2612,17 +2069,15 @@ Provider {
             }),
             glyph: Theme.glyph.agent,
             hue: "action"
-        }, quests), {
-            folded: true
-        });
+        }, quests);
     }
 
-    // Start New Work, after Start a Session (Joel, 16 November: starting new
-    // work was too hard to do at all): From a Link, then one row for each
+    // Start New Work (Joel, 16 November: starting new work was too hard to
+    // do at all): From a Link, On a Quest, then one row for each
     // repository the open quests work in, each asking for a link or a few
     // words and asking the agents daemon to sprout them (Sprouting.js), a
     // quest of its own whose session starts held, its window opened for him
-    // once it's up (openSprouted). Folded, found by its name, as Start a Session is.
+    // once it's up (openSprouted). Folded, found by its name.
     // Its rows are made only when it's stepped into (inside), so it costs
     // the first letter typed at home one folded row.
     readonly property var startNewWork: readNow ? ownKept("startNewWork",
@@ -2633,7 +2088,8 @@ Provider {
             provider.askPlaces();
             const named = Words.name("verb:agents:start-new-work:in");
             return [newWorkAct("link", "", Words.name("verb:agents:start-new-work:link"))]
-                .concat(provider.cloudOffers.length > 0 ? [inTheCloud()] : [])
+                .concat(provider.start !== null ? [provider.start] : [],
+                    provider.cloudOffers.length > 0 ? [inTheCloud()] : [])
                 .concat(Wheres.acts(provider.startKept, startWheres(),
                     [Words.all, provider.weight], one => newWorkAct("in", one.folder,
                         named.replace("{folder}", () => one.name), one.start)));
@@ -3670,9 +3126,6 @@ Provider {
         target: provider.launcher
 
         function onOpenChanged() {
-            const opening = provider.wrapOpened();
-            provider.wrapAhead(opening);
-            provider.wrapForTyping(opening);
             // Offers are a provider or two, asked at most every ten minutes
             // (Cloud.stale), so unlike the places they're asked at an opening:
             // In the Cloud is then listed the first time Start New Work opens.
@@ -4477,70 +3930,6 @@ Provider {
         return given;
     }
 
-    // Agents' Recent: the sessions that closed this boot, newest first, as
-    // the agents daemon serves them ready (modules/agents/src/recent.rs),
-    // never one Agents already shows, a closed orchestrator at the tree's
-    // end, one of Sessions to Reopen or one running again. The last boot's
-    // are Sessions to Reopen's alone. It always stands, after Landed and
-    // before Start, its names in its drawer and how many at its right, and
-    // Return on one reopens it where it left off, by its id (VKCF3Z,
-    // 2026-11-08). Made again only as the daemon says its records moved,
-    // or the day turns, which rewords when each closed: Sessions had made
-    // every closed session anew as any one changed, and compared nine of
-    // Joel's, about 30,000 characters, each time (2026-11-10).
-    // What it holds changes in place, which recentMoves counts; rowsKind's
-    // held is a part too since a reload of rowsLink gives another.
-    readonly property var recent: readNow ? ownKept("recent", [Words.all, provider.weight,
-        recentMoves, Calendars.today, rowsKind?.held], recentMade) : madeBefore("recent")
-    function recentMade() {
-        const held = Object.values(rowsKind?.held ?? {})
-            .filter(one => one?.kind === "recent" && one.recent);
-        const listed = Order.sorted(held, Order.smaller(one => one.order))
-            .map(one => ({ row: one.recent }));
-        const words = Words.of("agents:recent");
-        // What its place says of them comes worded by the agents daemon
-        // (recent.rs's place): how many, and their names once each.
-        const place = rowsKind?.held?.["recent:agents"]?.place ?? {};
-        const said = Words.of("agents").said ?? {};
-        const now = new Date();
-        const home = Sessions.home;
-        const homely = folder => folder === home || folder.startsWith(`${home}/`)
-            ? `~${folder.slice(home.length)}` : folder;
-        // Here, never where a boot kept it (reopenThemAll), so it opens
-        // alone in the folder its record ran in, as one of Sessions to
-        // Reopen does.
-        const reopen = one => Sessions.reopen(Object.assign({}, one,
-            { machine: undefined, cwd: String(one.cwd ?? "") }),
-            cwd => provider.launcher?.tellOnOpen([[homely(cwd), String(
-                (Words.of("verb:agents:to-reopen:one").said ?? {}).isGone ?? ""), Theme.alert]]));
-        const row = one => thing({
-            thing: true,
-            key: `agents:recent:${one.id}`,
-            name: String(one.name ?? ""),
-            also: Fuzzy.prepare(`${one.address ?? ""} ${one.folder ?? ""} ${one.quest ?? ""}`),
-            side: SessionRow.closedAt(one.ended, now, said,
-                date => Qt.formatDate(date, "ddd")),
-            note: String(one.note ?? ""),
-            verb: Words.verb("verb:agents:to-reopen:one"),
-            glyph: Theme.glyph.agent,
-            hue: SessionRow.hue("off"),
-            later: true,
-            run: () => reopen(one)
-        });
-        return Object.assign(thingRow({
-            key: "agents:recent",
-            name: Words.name("agents:recent"),
-            glyph: Words.glyph("agents:recent"),
-            hue: "program",
-            side: String(place.side ?? ""),
-            heldNames: place.held ?? [],
-            ask: "which?",
-            empty: words.empty
-        }, () => listed.map(one => row(one.row))), {
-            stays: true
-        });
-    }
-
     // What each budget the sessions draw on stands at, the last of its
     // parts, beside AI Spend, wherever the tree is and however many
     // sessions it holds, since a place's rows keep their places (VKCF3Z,
@@ -4622,7 +4011,7 @@ Provider {
         }, () => place.axes());
     }
 
-    things: [toReopen, landed, budgets, spec, recent, start, startNewWork]
+    things: [toReopen, landed, budgets, spec, startNewWork]
         .filter(row => row !== null)
 
     // Asked while they aren't wanted, as a step into Agents asks before it's
@@ -4633,6 +4022,12 @@ Provider {
     readsAfreshUnwanted: readNow
     function everything() {
         return opened() ? places.rows() : [];
+    }
+    // The names its row says after its own, the top's parts in the
+    // daemon's order, read from its records, never from what's made of
+    // them, so Home names them without making any.
+    function memberNames() {
+        return places.names();
     }
 
     // How they stand together, "1 needs you \u00b7 3 working \u00b7 $214

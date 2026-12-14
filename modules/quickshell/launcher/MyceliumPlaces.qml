@@ -30,6 +30,10 @@ Scope {
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
     property var leads: null
+    // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
+    // for an act's own row whose act it can't; its `unreturned` says the act left out was
+    // Return's (SessionRow.js's worded).
+    property var worded: null
     // How often Home's record is told while the launcher is shut, in milliseconds.
     property int shutPace: 10000
 
@@ -56,6 +60,12 @@ Scope {
     readonly property bool served: top.keys.length > 0
     function rows() {
         return top.rows();
+    }
+    // The parts' names in the daemon's order, read from its records, which makes no row.
+    function names() {
+        void top.placings;
+        return top.keys.filter(key => !top.served(key)?.parent)
+            .map(key => String(top.served(key)?.name ?? ""));
     }
 
     // Home's row: the one record watched while the launcher is shut, told once a pace then,
@@ -177,8 +187,9 @@ Scope {
 
     // A cell found by typing is a door: it is met outside its own place, so Tab and Ctrl+]
     // go to its page under Cells, from home as from Agents, and Return is what its row's
-    // is: its first act where Agents makes that, else the door. Each is kept by its key while the row it stands for is the
-    // same one, so a list made again for the next letter holds the rows it held.
+    // is: its first act where Agents makes that, else the door. Each is kept by its key
+    // while the row it stands for is the same one, so a list made again for the next
+    // letter holds the rows it held.
     readonly property var foundDoors: ({})
     function foundDoor(row) {
         if (!row.watches)
@@ -215,10 +226,15 @@ Scope {
             maker.answerDropped(true);
     }
 
-    // What was found let go, as the launcher closing ends its search.
+    // What was found let go, as the launcher closing ends its search, and with it a page a
+    // walk from outside offered and never reached.
     function searchRests() {
         for (const key of Object.keys(foundDoors))
             delete foundDoors[key];
+        for (const part of Object.keys(walked)) {
+            delete walked[part];
+            delete doors[part];
+        }
         cells?.ended();
     }
 
@@ -242,7 +258,9 @@ Scope {
         }
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
         for (const part of Object.keys(doors)) {
-            if (!held.includes(doors[part].key))
+            if (held.includes(doors[part].key))
+                delete walked[part];
+            else if (!walked[part])
                 delete doors[part];
         }
         while (heldLately.length > keptMost) {
@@ -301,27 +319,45 @@ Scope {
     // within reach of its row, everything else as served.
     function made(ready, served, key) {
         const led = typeof leads === "function" ? leads(served) ?? null : null;
-        const row = led === null ? served
+        const whole = led === null ? served
             : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
+        const row = typeof worded === "function" ? worded(whole, ready) : whole;
+        if (row === null)
+            return null;
         const to = Mycelium.stepTo(ready.actsOf(row))?.to ?? "";
         const how = to === "" ? "" : Mycelium.taken(ready.place, row.thing, to);
         if (how === "ours")
             return lentRow(ready, row, key, Mycelium.ours(to));
         const cell = row.kind === "cell" ? { operands: acted(ready, row, key) } : {};
         if (how === "under")
-            return ready.thing(row, key, Object.assign(stepping(to), cell));
+            return stood(ready.thing(row, key, Object.assign(stepping(to), cell)), row);
         if (how !== "door")
-            return ready.thing(row, key, cell);
+            return stood(ready.thing(row, key, cell), row);
         const door = ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
             run: () => places.door(ready, key, to, false)
         }));
+        if (door === null)
+            return null;
         // Return is the first act where Agents makes it, which the row then says itself;
-        // else what `returned` says, said here so no row makes its acts to be drawn.
-        if (door !== null && door.returns === undefined)
+        // else what `returned` says, said here so no row makes its acts to be drawn. A row
+        // whose Return act the shell can't say has none, so its Return steps to its page.
+        if (row.unreturned === true)
+            door.returns = undefined;
+        else if (door.returns === undefined)
             door.returns = returned(ready, row, key, to, cell.operands);
         return door;
+    }
+    // A row whose Return act the shell can't say, and left out, steps in among the acts it
+    // has, as the right arrow does, so Return does none of the acts after it. Any other
+    // row is as made.
+    function stood(one, row) {
+        if (one === null || row.unreturned !== true)
+            return one;
+        return Object.assign(one, { verb: "more", now: false, later: false, stays: true,
+            targets: one.verbs, wordsId: undefined, returns: undefined,
+            run: () => places.maker.launcher?.enter(one) });
     }
 
     // A row of the launcher's own, standing where the daemon serves its step: the row that
@@ -355,14 +391,55 @@ Scope {
     // The rows lent are made again, as the launcher's own row for one changes: the top's,
     // and those of each place held, where Health and a cell's page stand on them too.
     function lentMoved() {
-        top.remade();
-        for (const place of Object.keys(watched))
-            watched[place].remade();
+        remade();
+    }
+    // Every row made is let go, so each is made again as it's next read, from what its
+    // making reads as that now stands: the launcher's own row lent for it, or the session
+    // an act of the shell's is made of. Says how many it let go.
+    function remade() {
+        const readies = [top].concat(Object.keys(watched).map(place => watched[place]));
+        const early = readies.reduce((sum, ready) => sum + Object.keys(ready.made).length, 0);
+        for (const ready of readies)
+            ready.remade();
         moved += 1;
+        return early;
     }
 
     // The page each door stands on, by the part of the top it stands under.
     readonly property var doors: ({})
+    // The parts whose page a walk from outside offered and hasn't stepped into yet, so the
+    // step into the part on its way there doesn't let the page go.
+    readonly property var walked: ({})
+
+    // A part of the top's own row, by the name the daemon keys it with, or null where it
+    // serves none.
+    function partRow(name) {
+        return top.served(`row:mycelium:${name}`) ? top.rowAt(`row:mycelium:${name}`) : null;
+    }
+
+    // The rows a walk from outside takes to the page of the cell at `address`: Cells, then
+    // its page, offered there as a door's is and keyed as every row of the cell is, so the
+    // walk finds it whether or not Cells lists the cell. No row of it is served to make it
+    // of, so it says `name` until its page's rows come. None where the daemon serves no
+    // Cells.
+    function cellWalk(address, name) {
+        const under = partRow("cells");
+        if (under === null)
+            return [];
+        const page = maker.thing(Object.assign({
+            key: `cell:${address}`,
+            thing: true,
+            name: name,
+            verb: "more",
+            glyph: Theme.glyph.agent,
+            hue: "program",
+            stays: true
+        }, stepping(`cell/${address}`)));
+        doors.cells = page;
+        walked.cells = true;
+        moved += 1;
+        return [under, page];
+    }
 
     // A door is another thing's page, met in a place that is some thing's: it is followed
     // as Ctrl+] is, so it stands under its own part of the top and Ctrl+O and Ctrl+T come
@@ -399,8 +476,7 @@ Scope {
         const launcher = maker.launcher;
         if (!launcher)
             return;
-        const under = top.served(`row:mycelium:${part}`) ? top.rowAt(`row:mycelium:${part}`)
-            : null;
+        const under = partRow(part);
         if (under === null) {
             launcher.enter(page);
             return;

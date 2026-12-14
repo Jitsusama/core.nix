@@ -1885,16 +1885,16 @@ Scope {
 
     // Opens Agents on the Carry Home of the session `said` names, selected, as `qs ipc call
     // launcher carryTo` asks, the way Carry It Home on a room's cell on the realm's map does
-    // (mycelium-link's `carry` step): stepped into its row as the right arrow on each row above
+    // (mycelium-link's `carry` step): stepped through Cells into its page as Return on each
     // would step, so - climbs back out the same way. It carries nothing: the act is his own
     // Return's on that row, which what a link opens holds until he's typed a key (Prompt.qml's
     // linked) and which carries only from him (CarryBack.carry's own), so a page can put the act
     // under his hand and no more. Only the first word said names one (Agents' carryWalk). A
     // session no longer here opens Agents saying so, as goToCell does, and so does one with no
-    // Carry Home a walk could open, as one running here, one the daemon can't name this machine
-    // for or one whose act no step lists (CarryBack.walkedTo), in the act's own words, never the
-    // link's, so his click never goes nowhere unsaid. Like talkTo, it does nothing over a launcher
-    // in use. Says what it did as JSON, as talkTo does.
+    // Carry Home a walk could open, as one running here or one the daemon can't name this
+    // machine for, in the act's own words, never the link's, so his click never goes nowhere
+    // unsaid. Like talkTo, it does nothing over a launcher in use. Says what it did as JSON,
+    // as talkTo does.
     function carryTo(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         console.info("launcher: asked from outside to show the carry home of "
@@ -1902,14 +1902,14 @@ Scope {
         if (inUse())
             return inUseSaid;
         const walk = agents ? agents.carryWalk(said)
-            : { session: null, rows: [], spot: "", unlisted: false };
+            : { session: null, rows: [], spot: "" };
         if (walk.session === null) {
             const gone = goneSaid();
             toldGone();
             return { done: false, said: `${gone.gone}: ${gone.why}` };
         }
         if (walk.rows.length === 0) {
-            const none = agents.carryless(walk.unlisted === true);
+            const none = agents.carryless();
             toldThat(none.what, none.why);
             intoAgentsToTell();
             prompt.linked();
@@ -2132,10 +2132,10 @@ Scope {
 
     // Opens Agents' Networks on the row of the network `said` names, selected, as `qs ipc call
     // launcher network` asks, the way a network on the realm's map does (XUBK2E, 2026-11-15
-    // [2b5c927a]): stepped into as Return on Networks, and on the fold it's under, would step,
-    // so - climbs back out the same way. Only the first word said names one (Agents'
-    // networkWalk). Says what it did as JSON, as talkTo does, a name no network has as an id
-    // the catalogue hasn't, opening nothing.
+    // [2b5c927a]): stepped into as Return on Networks would step, so - climbs back out the
+    // same way. Only the first word said names one (Agents' networkWalk). Says what it did as
+    // JSON, as talkTo does, a name no network has as an id the catalogue hasn't, opening
+    // nothing.
     function showNetwork(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         const walk = agents ? agents.networkWalk(said) : { name: String(said ?? ""), rows: [] };
@@ -2147,8 +2147,8 @@ Scope {
             return inUseSaid;
         // Walked as the catalogue's run walks a place, since Agents makes the rows a step
         // finds only while the launcher is open or walked from outside.
-        const trail = ["collection:agents"].concat(walk.rows.slice(0, -1).map(row => steadyId(row)));
-        const spot = steadyId(walk.rows[walk.rows.length - 1]);
+        const trail = ["collection:agents"].concat(walk.rows.map(row => steadyId(row)));
+        const spot = walk.spot;
         cataloguing = true;
         try {
             freshen();
@@ -2163,7 +2163,8 @@ Scope {
         // Its row may come a read later, so the cursor lands on it then.
         landOn = row => steadyId(row) === spot;
         landed();
-        return { done: true, said: `opened ${walk.rows.map(row => row.name).join(" \u203a ")}` };
+        return { done: true,
+            said: `opened ${walk.rows.map(row => row.name).concat([walk.name]).join(" \u203a ")}` };
     }
 
     // Opens Machines on the row of the machine `said` names, selected, as `qs ipc call launcher

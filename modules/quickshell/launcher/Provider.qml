@@ -659,7 +659,7 @@ Scope {
     }
 
     // The names its row says after its own: each thing it holds, but for
-    // one folded into it, as Agents' Start a Session does something there
+    // one folded into it, as Agents' Start New Work does something there
     // rather than being one of what it holds. Given what it holds where
     // its row has read it already, so a row reads it once; one that
     // saysAtHome is asked with nothing, and names them from elsewhere.
