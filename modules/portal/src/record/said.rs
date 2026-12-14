@@ -25,9 +25,9 @@ impl Page {
     /// A newest stretch takes the place of every line: it is said
     /// first, and again where he went back in the talk or its log
     /// was written anew, which changes nothing where it holds what
-    /// the page did. That the talk can't be read changes no line:
-    /// the page holds what was read, and what shows it says the
-    /// rest. Nor does whether a node follows it.
+    /// the page did. That the talk can't be read, or is again,
+    /// changes no line: the page holds what was read, and what
+    /// shows it says the rest. Nor does whether a node follows it.
     pub fn says(&mut self, said: Said) -> bool {
         match said {
             Said::Newest(stretch) => {
@@ -41,7 +41,7 @@ impl Page {
                 self.lines.extend(entries.iter().flat_map(lines));
                 self.lines.len() > held
             }
-            Said::Failed(_) | Said::Followed(_) => false,
+            Said::Lacked(_) | Said::Stopped(_) | Said::Resumed | Said::Followed(_) => false,
         }
     }
 
@@ -172,7 +172,7 @@ mod tests {
             "an entry that holds nothing changes no line",
         );
         assert!(
-            !page.says(Said::Gained(Vec::new())),
+            !page.says(Said::Resumed),
             "a talk read again with nothing gained changes no line",
         );
         assert!(
@@ -186,11 +186,10 @@ mod tests {
         let missing = format!("Missing : {MISSING}");
         let lines = [&missing, "Person e5: Run the gate."];
         assert_eq!(said(&page), lines, "what is said of the talk before");
-        let unread = Said::Failed(Why::Unread("its log was cut short".to_owned()));
-        assert!(
-            !page.says(unread),
-            "that the talk can't be read changes no line"
-        );
+        let unread = || Why::Unread("its log was cut short".to_owned());
+        let unread = [Said::Stopped(unread()), Said::Lacked(unread())];
+        let changed = unread.map(|said| page.says(said));
+        assert_eq!(changed, [false; 2], "a talk that can't be read");
         let follows = !page.says(Said::Followed(true));
         assert!(follows, "that a node follows it changes no line");
     }
