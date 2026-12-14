@@ -42,7 +42,7 @@ mod window;
 pub mod woven;
 
 pub use aside::{Aside, OutOfReach, Paused, True};
-pub use asking::{ASKED_MOST, Asking};
+pub use asking::{ASKED_MOST, AnsweredBy, Asking, Offered};
 pub use doubled::Doubles;
 pub use shape::Shape;
 
@@ -340,8 +340,9 @@ pub struct Cell {
     /// as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doing: Option<Box<str>>,
-    /// What a session asks its person, `asks`, and the whole text it
-    /// asks in, `asked`.
+    /// What a session asks its person, `asks`, the whole text it asks
+    /// in, `asked`, and what a person answers it by, where one can:
+    /// `want`, `raised`, `choices` and `other`.
     #[serde(flatten)]
     pub asking: Asking,
     /// The repository a session works in, where it says. A boxed

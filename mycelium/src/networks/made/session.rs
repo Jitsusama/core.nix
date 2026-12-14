@@ -128,7 +128,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         quested: session["presence"]["questInfo"]["title"].is_string(),
         standing: Some(standing.counted()),
         doing: standing.doing(session).map(Box::from),
-        asking: Asking::of(session),
+        asking: Asking::of(session, standing != swarm::Standing::Unreachable),
         repo: session["presence"]["repo"].as_str().map(Box::from),
         subjects: Subjects::kept(subjects(&session["presence"]["subjects"])),
         usage: Usage::of(session),
