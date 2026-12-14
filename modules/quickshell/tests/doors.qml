@@ -182,10 +182,14 @@ ShellRoot {
         launcher: theLauncher
         settings: ({ name: "code" })
     }
-    // What Code lists inside the repository keyed `key`, by each row's key.
-    function inside(key) {
+    // What Code lists inside the repository keyed `key`: its rows, and
+    // each by its key.
+    function listed(key) {
         const row = theCode.everything().find(one => one.servedKey === `row:code:${key}`);
-        return root.keys(row?.verbs() ?? []);
+        return row?.verbs() ?? [];
+    }
+    function inside(key) {
+        return root.keys(root.listed(key));
     }
 
     Launcher.Doors {
@@ -305,7 +309,8 @@ ShellRoot {
         const door = doors.things[0];
         Expect.same("Cells is found by the key Machine holds it by, named for what it opens",
             [door.key, door.name, door.verb, door.hue], ["cells:here", "Cells", "more", "program"]);
-        Expect.same("it says this machine's row as Machines says it, its rate too",
+        Expect.same("it says this machine's row as Machines says it, its rate too, and what "
+            + "needs him in the ink Machines says it in",
             [door.side, door.sideItems.map(item => item.hue ?? "")],
             [root.harbour, ["alert", "", ""]]);
         Expect.same("it is a door that changes nothing, followed as one",
@@ -342,8 +347,11 @@ ShellRoot {
         Expect.same("a repository's Cells is keyed by its repository and worded as its verb",
             [moving.key, moving.wordsId, moving.name, moving.lands, moving.gap],
             [`verb:code:cells:${kelp}`, "verb:code:cells", "Cells", true, true]);
-        Expect.same("it says its network's row as Networks says it", moving.side,
-            "1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving");
+        Expect.same("it says its network's row as Networks says it, each item in its ink",
+            [moving.side, moving.sideItems.map(item => item.hue ?? "")],
+            ["1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving", ["alert", "warning", ""]]);
+        Expect.same("and the door Code lists is that row, its items and their inks whole",
+            listed(kelp).slice(-1).map(row => row.sideItems), [moving.sideItems]);
         Expect.same("one whose cells all rest says how many, then when it was last heard",
             [resting.sideItems.length, resting.sideItems[0].said], [2, "3 cells"]);
         Expect.same("a repository no cell works in has no door", [doors.repositoryDoor(nets),

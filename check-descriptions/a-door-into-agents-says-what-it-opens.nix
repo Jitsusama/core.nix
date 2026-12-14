@@ -6,7 +6,8 @@
   and opens its page by the name the node calls it, a machine the node says holds no cell
   having none; in Code only Networks and its fold of repositories at rest are watched, and a
   repository's Cells says its network's row, one whose cells all rest how many they are and
-  when it was last heard from, and a repository no cell works in has none; Code lists the
+  when it was last heard from, and a repository no cell works in has none; either door's
+  side is its row's own items, what needs him in the ink that row says it in; Code lists the
   door last inside its repository, after the repository's own rows; Return through one keeps
   where it was pressed; Its Cell is second among a row's acts, opens that cell's page, and is
   absent where no address is known; a shut launcher watches nothing and no door says a row
