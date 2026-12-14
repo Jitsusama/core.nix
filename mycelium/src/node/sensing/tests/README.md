@@ -3,6 +3,9 @@
 Cases of the tests in `../../sensing.rs`, each a module of them that
 reads their helpers (`sensing_node`, `runs_pi`, `presence`, `settled`):
 
+- `left_out.rs`: a whole reading of presence that read a file still
+  there as none. The cell of that file senses as it did, and every
+  other cell is judged.
 - `parked.rs`: the node's parked cells. What a cell its pi host parked
   keeps of its senses and at which fence, and when what it senses wakes
   it: once a while, by no move a lane alone said, and only at an
