@@ -20,8 +20,6 @@ import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
-import { closing, pressable } from "../../local-sites/kit/steps.ts";
-import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { Arrival } from "./arrival.ts";
 import { followMycelium } from "./beside.ts";
@@ -30,7 +28,7 @@ import { Hearing, heeding } from "./hearing.ts";
 import { type KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
 import { deviceOf, foundIn, idOf } from "./outline.ts";
-import { agesAgain, element, oneStop, pointed, pressed, write } from "./page.ts";
+import { agesAgain, element, pointed, pressed, write } from "./page.ts";
 import { finding, footOf, saidInside, Standings } from "./standing.ts";
 import { type House, houseOf } from "./storeys.ts";
 import { following, opening } from "./where.ts";
@@ -41,7 +39,7 @@ const findWay = element("#find-way", HTMLButtonElement);
 const findShown = element("#finding", HTMLSpanElement);
 const find = element("#find", HTMLInputElement);
 const findStop = element("#find-stop", HTMLButtonElement);
-const keys = element("#keys", HTMLDialogElement);
+const keys = element("#keys", HTMLDivElement);
 
 const MILLISECONDS = 1000;
 /** How often the page tells its ages again while no record moves. */
@@ -335,16 +333,6 @@ pointed(tree, (id) => {
   }
 });
 
-// A key tapped in the list of keys acts as pressed, the list closing first; the outline takes
-// the keys back unless the act gave them on, as the find's does.
-pressable("#keys dt kbd", closing(keys, { ...actions, Return: pressHere }), () => {
-  const on = document.activeElement;
-  if (on === null || on === document.body || on.matches(".way-keys")) {
-    tree.focus({ preventScroll: true });
-  }
-});
-oneStop(keys);
-
 findWay.addEventListener("click", startFinding);
 findStop.addEventListener("click", letGo);
 find.addEventListener("input", () => findFor(find.value));
@@ -371,8 +359,6 @@ find.addEventListener("keydown", (event) => {
     act();
   }
 });
-
-themeSwitch();
 
 // ---- What's watched. ----
 

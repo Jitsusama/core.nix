@@ -105,7 +105,8 @@ What holds it together:
   [`site.sh`][sitesh] sends a script written by hand through the same
   compiler and each sheet through esbuild, unminified, so rules and
   declarations keep their order; the kit's `switch.css`, `head.css` and
-  `quiet-head.css` and the theme's `base.css` go the same way. A script
+  `quiet-head.css`, each ending with the card of keys, and the theme's
+  `base.css` go the same way. A script
   or a sheet still holding a comment marked to stay fails its build, the
   kit's too
   ([`kept-comments.sh`][kept], [`bare-sheet.sh`][baresheet]). The
@@ -158,7 +159,7 @@ What holds it together:
      lines on `@dark-ground@` and `@light-ground@`, the script that
      restores the theme, `favicon.svg`, the web kit's font preloads, then
      `../local-sites/web/theme.css` (the build refuses a page without it),
-     `base.css` and the kit's `switch.css` and `head.css` before its own
+     `base.css` and the kit's `head.css` before its own
      styles, and one skip link, its head built as the web-design skill's
      `sites.md` gives it;
    - a `favicon.svg` drawn in `@dark-tint@` and `@light-tint@`, which the
@@ -206,9 +207,9 @@ What holds it together:
    head, or, once it is named in `redrawn` there, to the head that
    replaces it: the mark's line with the way home and the keys, the
    title, one sentence, and at the foot the page's one status, with its
-   list of keys written `<dialog class="keypanel" id="keys" autofocus>`,
-   so the list holds focus itself when it opens (the kit's README says
-   how). A page is
+   list of keys written `<div class="keylist" id="keys" popover>`, its
+   keys and nothing else, which the kit draws as its card (the kit's
+   README says how). A page is
    named there in the change that redraws it, which takes it off
    `AT_REST_STILL` in `live_page.py` too. The gate fails while a page core
    mounts on the realm workstation in

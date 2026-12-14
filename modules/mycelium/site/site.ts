@@ -8,9 +8,7 @@
 // cursor, what is open and every mark stay put through each reading.
 
 import { type Action, type Actions, listen, type Pressed } from "../../local-sites/kit/keys.ts";
-import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { minus } from "../../local-sites/kit/walk.ts";
-import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { Address } from "./address.ts";
 import { bare, turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
@@ -23,7 +21,7 @@ import { Glide } from "./glide.ts";
 import { actedOn, LET_GO, Pointer } from "./held.ts";
 import type { Now } from "./model.ts";
 import { Outlining } from "./outlining.ts";
-import { element, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
+import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
 import { asked, reachOf } from "./reach.ts";
 import { busiest } from "./said.ts";
@@ -38,7 +36,7 @@ const root = document.documentElement;
 const map = element("#web", HTMLDivElement);
 const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
-const keys = element("#keys", HTMLDialogElement);
+const keys = element("#keys", HTMLDivElement);
 const outlineWay = element("#outline-way", HTMLButtonElement);
 const nearWay = element("#near-way", HTMLButtonElement);
 const farWay = element("#far-way", HTMLButtonElement);
@@ -415,7 +413,6 @@ const inOutline: Actions = {
 function where(key: string): Action {
   return (pressed) => keyOf(outlined() ? inOutline : onMap, key, pressed);
 }
-const enter = where("Enter");
 const actions: Actions = {
   ...Object.fromEntries(
     [...Object.keys(onMap), ...Object.keys(inOutline)].map((key) => [key, where(key)]),
@@ -464,16 +461,6 @@ outlineWay.addEventListener("click", () => showOutline(!outlined()));
 nearWay.addEventListener("click", () => (open === null ? nearer : whole)());
 farWay.addEventListener("click", () => nearer(false));
 
-// A key tapped in the list of keys acts as pressed, once the list is closed. The keys then
-// go to the map where they were nowhere: on the page itself, on the word that opened the
-// list, or still on the key tapped, which holds them until the browser sees its list is shut.
-pressable("#keys kbd", closing(keys, { ...actions, Return: enter }), () => {
-  const on = document.activeElement;
-  if (on === null || on === document.body || on.matches(".way-keys") || keys.contains(on)) {
-    (outlined() ? tree : map).focus({ preventScroll: true });
-  }
-});
-
 /** Takes the web as it stands in the window as it is now. */
 function place(): void {
   if (web !== undefined) {
@@ -492,6 +479,7 @@ windowChanges({
   look: () => draw(),
   keys,
 });
+footStands(element(".foot", HTMLParagraphElement));
 globalThis.addEventListener("hashchange", land);
 
 watches = watch({
@@ -507,4 +495,3 @@ watches = watch({
   stands: sayFoot,
 });
 sayFoot();
-themeSwitch();

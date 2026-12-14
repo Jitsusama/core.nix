@@ -17,7 +17,6 @@ import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { clockTime, type Shown, said, tell } from "../../local-sites/kit/status.ts";
-import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { Walk } from "../../local-sites/kit/walk.ts";
 import { addressed, askedOf, landingOf, recordsOf, type Watch } from "./address.ts";
 import { outline } from "./draw.ts";
@@ -43,7 +42,7 @@ const foot: Shown = {
   },
   dataset: asof.dataset,
 };
-const keys = element("#keys", HTMLDialogElement);
+const keys = element("#keys", HTMLDivElement);
 
 const KINDS = ["summary", "part", "machine", "builder"] as const;
 // What each watch holds: the Held its follow keeps, which is the one it folds each answer
@@ -482,5 +481,3 @@ for (const input of ["keydown", "pointerdown", "wheel", "touchstart"]) {
   // Caught first, so what a key itself says comes after.
   document.addEventListener(input, readerMoved, { capture: true, passive: true });
 }
-
-themeSwitch();

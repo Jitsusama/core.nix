@@ -9,7 +9,6 @@ import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
-import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { Walk } from "../../local-sites/kit/walk.ts";
 import { addressed, forgotten, landing, opening } from "./address.ts";
 import { outline } from "./draw.ts";
@@ -17,7 +16,7 @@ import { footOf, tabOf, worst } from "./head.ts";
 import { type Feed, type Grove, groveOf, KINDS } from "./model.ts";
 import { UNHEARD, watchMycelium } from "./mycelium.ts";
 import { AT_REST, partsOf } from "./outline.ts";
-import { copyFolder, element, pressListed, write } from "./page.ts";
+import { copyFolder, element, write } from "./page.ts";
 import { keepRoom, keepTime, paced } from "./timing.ts";
 import { footed, USING } from "./using.ts";
 
@@ -25,7 +24,7 @@ const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
 const finding = element("#finding", HTMLParagraphElement);
 const find = element("#find", HTMLInputElement);
-const keys = element("#keys", HTMLDialogElement);
+const keys = element("#keys", HTMLDivElement);
 
 // What each kind's watch holds: an empty one until its follow, below, gives
 // the Held it folds each answer into, so the grove reads every kind at once.
@@ -324,14 +323,3 @@ tree.addEventListener("pointermove", (event) => {
     walk.mark({ arriving: true, scroll: false });
   }
 });
-
-// A key tapped in the list of keys acts as pressed; the outline takes the keys unless the act
-// gave them on, since the list of keys, closing, hands them back to what opened it.
-pressListed(keys, { ...actions, Return: () => walk.press() }, () => {
-  const on = document.activeElement;
-  if (on === null || on === document.body || on.matches(".way-keys")) {
-    tree.focus({ preventScroll: true });
-  }
-});
-
-themeSwitch();

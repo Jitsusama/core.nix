@@ -20,8 +20,10 @@
 //! under this one mended.
 //!
 //! A gate names as its base origin's main as it runs, which is past
-//! where the head left main whenever main moved meanwhile. Such a
-//! pass is read as one over that fork where main moved nothing under
+//! where the head left main whenever main moved meanwhile; one main
+//! moved under names the main its whole gate began on. A pass whose
+//! base is past the fork is read as one over that fork where main
+//! moved nothing under
 //! the harness's folder, nor the list nor a path it names, from the
 //! fork to the base: the gate then met what it would have met there.
 //! Only a commit of main's own line past the fork is such a base: a
