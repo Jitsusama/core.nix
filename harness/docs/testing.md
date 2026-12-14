@@ -366,11 +366,13 @@ repository's own gate reads before it lets the head merge:
 was judged against and that no tip was merged first, whose third says
 what was held against the base and whose last says `rc=0`, then
 `rc.txt` saying the same. The third line is
-`held against the base: nothing` where the check ran here and never
-ran the base's own checkout to excuse what the head showed, and
-`held against the base: its own checkout was run` everywhere else;
-that gate lets a pass made against an older main stand only on the
-first. The folder is one run's:
+`held against the base: nothing` where the check ran here and ended
+saying it never ran the base's own checkout to excuse what the head
+showed, `held against the base: its own checkout was run` where it
+ended saying it had, and `held against the base: not said` everywhere
+else. The word is the head's own check's, as its pass is. That gate
+is to let a pass made against an older main stand only on the first,
+and reads none of the three yet. The folder is one run's:
 a run takes away what an earlier one left there under those names as
 it begins, another commit's log with it, and finds there whether the
 folder can be written, so one that refuses leaves nothing. A gate

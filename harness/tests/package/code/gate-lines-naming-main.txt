@@ -1,0 +1,63 @@
+# Every line of code in scripts/*.sh that names main by one of the
+# names the-gate-lists-what-main-judges.test.ts knows, whole, after
+# its script's name, sorted. The case fails where a line here changes
+# or a new one comes: weigh what the line reads of main against
+# scripts/judged-by-main.txt, then say the line here as it now stands.
+gate-objects.sh: asked_main=$main_id
+gate-objects.sh: if ! cut=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id"); then
+gate-objects.sh: if ! holds "$main_id" "refs/gate/commits/$main_id"; then
+gate-objects.sh: if ! of_main=$(folder_of "$main_id"); then
+gate-objects.sh: if ! { holds "$main_id" "refs/gate/commits/$main_id" && whole "$main_id"; }; then
+gate-objects.sh: if ! { holds "$main_id" "refs/gate/commits/$main_id" && whole "$main_id"; }; then
+gate-objects.sh: if [[ $against != "$main_id" ]]; then
+gate-objects.sh: if [[ $line =~ ^([0-9a-f]{40}|[0-9a-f]{64})[[:space:]]refs/heads/main$ ]]; then
+gate-objects.sh: if [[ -z $main_id ]]; then
+gate-objects.sh: if listed=$(signing_in ls-remote "$url" refs/heads/main); then
+gate-objects.sh: lands=$(merged_of "$main_id" "$head_id") || landed=$?
+gate-objects.sh: said+=$'\n'$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" again 2>&1) ||
+gate-objects.sh: said=$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" 2>&1) || true
+gate-there-run.sh: elif ! git cat-file -e "$main:scripts/merge-gate.sh" 2> /dev/null; then
+gate-there-run.sh: from=$main
+gate-there-run.sh: from=$main:$folder
+gate-there-run.sh: git -C "$tree/head" archive "$from" scripts | tar -x -C "$tree/gate"
+gate-there-run.sh: if ! git cat-file -e "$main:$folder/scripts/merge-gate.sh" 2> /dev/null; then
+gate-there-run.sh: if ! git fetch -q --no-tags origin main; then
+gate-there-run.sh: main=$(git rev-parse FETCH_HEAD)
+hgate-run.sh: [[ -z $laying ]] || ! git cat-file -e "$laying:scripts/lent-check.sh" 2>> ../out/clone.log || has_gate=1
+hgate-run.sh: from=$main
+hgate-run.sh: git -C ../before.git update-ref refs/heads/main "$before"
+hgate-run.sh: git archive "$laying" scripts 2>> ../out/clone.log | tar -x -C ../gate 2>> ../out/clone.log
+hgate-run.sh: git commit-tree --no-gpg-sign "$made" -p "$main" -p "$HEAD_SHA" \
+hgate-run.sh: git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
+hgate-run.sh: git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main 2>> ../out/clone.log || {
+hgate-run.sh: git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
+hgate-run.sh: git update-ref refs/remotes/origin/main "$before"
+hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+hgate-run.sh: if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
+hgate-run.sh: made=$(bare merge-tree --write-tree "$main" HEAD 2>> ../out/clone.log)
+hgate-run.sh: main=$(git rev-parse --verify --quiet refs/remotes/origin/main)
+hgate-run.sh: parted=$(bare merge-base "$main" HEAD 2>> ../out/clone.log) || {
+hgate-run.sh: ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
+hgate-run.sh: theirs=$(package_tree "$main") || theirs=
+hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$HEAD_SHA" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
+hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
+host-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
+host-gate.sh: if walking read-tree "$main_id" 2>> "$walked/said" &&
+judged-main.sh: bring "$remote" "$tip" refs/heads/main \
+judged-main.sh: said=$(git ls-remote "$remote" "$REF" refs/heads/main "*/$REF" "*/$REF/HEAD" 2> /dev/null) \
+judged-main.sh: tip=$(names refs/heads/main <<< "$said")
+lent-check-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
+merge-gate.sh: base=$(unattributed merge-base "$main_id" "$head_id")
+merge-gate.sh: elif ! unattributed cat-file -e "$main_id:$rule" 2> /dev/null; then
+merge-gate.sh: gate_next "$asked_id $main_id" "$here/lent-check-gate.sh" "$asked_id"
+merge-gate.sh: if unattributed cat-file -e "$main_id:$list" 2> /dev/null; then
+merge-gate.sh: if unattributed cat-file -e "$main_id:$name" 2> /dev/null; then return 0; fi
+merge-gate.sh: if unattributed cat-file -e "$main_id:$rule" 2> /dev/null; then
+merge-gate.sh: main_index checkout-index --prefix="$before/" -- "${main_configs[@]}"
+merge-gate.sh: main_index checkout-index --prefix="$before/" -- "${main_plugins[@]}"
+merge-gate.sh: main_index ls-files -z -- "${config_names[@]}" > "$scratch/main-configs"
+merge-gate.sh: main_index ls-files -z -- '*.grit' > "$scratch/main-grits"
+merge-gate.sh: main_index read-tree "$main_id"
+merge-gate.sh: main_list=$(unattributed cat-file blob "$main_id:$list")
+merge-gate.sh: merged=$(unattributed merge-tree --write-tree --name-only --no-messages "$main_id" "$head_id" \
+merge-gate.sh: unattributed cat-file blob "$main_id:$rule" > "$whole/$rule"
