@@ -365,16 +365,16 @@ def test_m_adds_no_button_and_does_nothing_in_the_outline(page: Page) -> None:
     expect(foot(page), "m said something in the outline").not_to_contain_text(HIDDEN)
 
 
-def test_a_key_tapped_in_the_list_of_keys_hides_the_names(page: Page) -> None:
+def test_under_the_list_of_keys_escape_lets_go_of_nothing_and_m_hides_names(page: Page) -> None:
+    mark(page, BUSIEST).click()
+    page.keyboard.press("-")
     page.keyboard.press("?")
-    keys = page.locator("#keys")
-    expect(keys, "? didn't open the list of keys").to_be_visible()
-    expect(keys, "the list doesn't say what m does").to_contain_text("Marks alone")
-    expect(keys, "the list doesn't say what lets go").to_contain_text("Let go of the cell")
-    keys.locator("kbd", has_text=re.compile("^m$")).click()
-    expect(keys, "a key tapped left the list open").to_be_hidden()
+    expect(page.locator("#keys"), "the list doesn't say what lets go").to_contain_text("Let go of")
+    page.keyboard.press("Escape")
+    holds(page, BUSIEST, "with the list of keys put away by Escape")
+    page.keyboard.press("?")
+    page.keyboard.press("m")
     bare(page, hidden=True)
-    expect(names(page), "a name still stands").to_have_count(0)
 
 
 def test_with_names_hidden_the_foot_still_counts_who_needs_him(

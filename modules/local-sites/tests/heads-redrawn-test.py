@@ -23,10 +23,7 @@ LINK = '<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">'
 
 # The head a redrawn page opens with, as Code writes it.
 MARK = '<svg viewBox="0 0 56 40" aria-hidden="true"><path d="M3 30h50"/></svg>'
-KEYS = (
-    '<button type="button" class="way-keys" aria-haspopup="dialog" commandfor="keys"'
-    ' command="show-modal">Keys <kbd>?</kbd></button>'
-)
+KEYS = '<button type="button" class="way-keys" popovertarget="keys">Keys <kbd>?</kbd></button>'
 HEAD = f"""<header class="page-head">
   <p class="crest-line">
     <span class="crest-mark">{MARK}</span>
@@ -119,8 +116,8 @@ def test_a_redrawn_head_holds_its_three_parts_in_order(old: str, new: str) -> No
         ('href="../"', 'href="/"'),
         (">Your Sites<", "><"),
         # The list of keys opened by a script alone, or by a link.
-        (' commandfor="keys" command="show-modal"', ""),
-        ('command="show-modal"', 'command="show-popover"'),
+        (' popovertarget="keys"', ""),
+        ('popovertarget="keys"', 'popovertarget=" "'),
         # Its key written as a letter, or not at all, or the word left out.
         ("Keys <kbd>?</kbd>", "Keys ?"),
         ("Keys <kbd>?</kbd>", "Keys"),

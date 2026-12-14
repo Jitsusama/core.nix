@@ -156,6 +156,7 @@ beforeEach(() => {
 		"pi:review-asked:2",
 		"pi:review-begun",
 		"pi:review-started-ask",
+		"pi:person-behind",
 		"pi:held-for-the-persons-word",
 		"agentic-harness.pi/first-prompt",
 	]) {

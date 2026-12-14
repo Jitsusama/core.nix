@@ -64,28 +64,23 @@
           },
           "suspicious": {
             // What isn't Baseline is asked for behind @supports, which the
-            // rule takes for a property but never for a pseudo-element, so
-            // the selection's colours and a disclosure's growing can be
-            // neither gated nor kept. Each is a rule of its own, which a
-            // browser without it drops alone.
+            // rule takes for a property but never for a pseudo-element or a
+            // pseudo-class, so the selection's colours, a disclosure's
+            // growing and a popover shown can be neither gated nor kept.
+            // Each is a rule of its own, which a browser without it drops
+            // alone. A reader's wish for less to show through is a media
+            // condition, which never holds in a browser that doesn't know
+            // it, so nothing under it needs a gate.
             "useBaseline": {
               "level": "warn",
-              "options": { "allowSelectors": ["selection", "details-content"] }
+              "options": {
+                "allowSelectors": ["selection", "details-content", "popover-open"],
+                "allowMediaConditions": ["prefers-reduced-transparency"]
+              }
             }
           }
         }
       }
-    },
-    {
-      // A redrawn page's list of keys is opened to be read, so its dialog
-      // bears autofocus itself, which is how the HTML standard has a dialog
-      // say that it takes focus and not its first control. The rule allows
-      // the attribute only on what a dialog or a popover holds, so it is
-      // off for the pages' markup, and heads-are-the-kits refuses it there
-      // on anything else (modules/local-sites/tests/lists-of-keys-test.py),
-      // reading this pattern from here and every page it matches.
-      "includes": ["modules/*/site/index.html"],
-      "linter": { "rules": { "a11y": { "noAutofocus": "off" } } }
     },
     {
       // JSON, at core's line width.

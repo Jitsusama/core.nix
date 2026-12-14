@@ -637,7 +637,7 @@ def test_a_head_inside_a_section_is_named(section: str) -> None:
         ('<p class="eyebrow">', '<p class="eyebrow">'),
         ('<p class="lede">', '<p class="lede">'),
         ('<p class="standing">', '<p class="standing">'),
-        ('command="show-modal">', '<button class="help">'),
+        ('popovertarget="keys">', '<button class="help">'),
     ],
 )
 def test_a_hidden_part_is_named(old: str, name: str) -> None:
@@ -668,7 +668,7 @@ def test_a_heading_in_the_head_before_its_title_is_named() -> None:
         ('<p class="eyebrow">', '<p class="eyebrow">'),
         ("<h1>", "<h1>"),
         ('<p class="lede">', '<p class="lede">'),
-        ('command="show-modal">', '<button class="help">'),
+        ('popovertarget="keys">', '<button class="help">'),
     ],
 )
 def test_a_part_screen_readers_never_hear_is_named(old: str, name: str) -> None:
@@ -935,10 +935,8 @@ def test_markup_is_nested_as_a_browser_nests_it(markup: str, tag: str, parent: s
         ("?</button>", "? <kbd>j</kbd> <kbd>k</kbd></button>"),
         ('aria-label="? Keys and look"', 'aria-label="Keys and look"'),
         ('aria-label="? Keys and look"', ""),
-        ('commandfor="keys" ', ""),
-        ('commandfor="keys"', 'commandfor=" "'),
-        (' command="show-modal"', ""),
-        ('command="show-modal"', 'command="toggle-popover"'),
+        (' popovertarget="keys"', ""),
+        ('popovertarget="keys"', 'popovertarget=" "'),
     ],
 )
 def test_a_question_mark_that_is_not_the_kits_is_named(old: str, new: str) -> None:

@@ -1,10 +1,8 @@
 // The page's own parts, acted on with only what each is given: finding an
-// element the markup holds, writing into one, making the list of keys
-// pressable and copying a folder. What the page does through time stays
+// element the markup holds, writing into one and copying a folder. What the page does through time stays
 // with timing.ts. What any outline does with its rows, and where the cursor
 // is and what is open, are the kit's: its outline.ts and its walk.ts.
 
-import { closing, pressable } from "../../local-sites/kit/steps.ts";
 /** The element `selector` finds, which the page's markup always holds. */
 function element<T extends Element>(selector: string, kind: new () => T): T {
   const found = document.querySelector(selector);
@@ -60,63 +58,6 @@ function write(into: Element, html: string): void {
   }
 }
 
-/**
- * Makes `keys` one stop for Tab: the arrows, Home and End move between them, and Tab comes back
- * to the one last left, so a row of buttons is passed in one press rather than six.
- */
-function roving(keys: readonly HTMLElement[]): void {
-  const choose = (chosen: HTMLElement): void => {
-    for (const each of keys) {
-      each.tabIndex = each === chosen ? 0 : -1;
-    }
-  };
-  keys.forEach((key, at) => {
-    key.addEventListener("focus", () => choose(key));
-    key.addEventListener("keydown", (event) => {
-      const moves: Readonly<Record<string, number>> = {
-        ArrowRight: at + 1,
-        ArrowDown: at + 1,
-        ArrowLeft: at - 1,
-        ArrowUp: at - 1,
-        Home: 0,
-        End: keys.length - 1,
-      };
-      const to = moves[event.key];
-      const next = to === undefined ? undefined : keys[(to + keys.length) % keys.length];
-      if (
-        next !== undefined &&
-        (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-      ) {
-        // A chord is the browser's or the reader's, as Alt with an arrow goes back a page, and
-        // never the page's, whose arrows would step the grove from a key.
-        event.stopPropagation();
-      } else if (next !== undefined) {
-        // The page's own arrows step the list; on a key they step the keys alone.
-        event.preventDefault();
-        event.stopPropagation();
-        next.focus();
-      }
-    });
-  });
-  const [first] = keys;
-  if (first !== undefined) {
-    choose(first);
-  }
-}
-
-/**
- * Makes the keys `help`, the list of keys, names press as `taps` name them, the list closing
- * first, with one stop for Tab among them.
- */
-function pressListed(
-  help: HTMLDialogElement,
-  taps: Readonly<Record<string, () => void>>,
-  afterwards: () => void,
-): void {
-  pressable("#keys dt kbd", closing(help, taps), afterwards);
-  roving([...help.querySelectorAll<HTMLElement>("dt [role=button]")]);
-}
-
 /** Copies `path` and says so on `note`, or says it whole when it can't be copied. */
 function copyFolder(path: string, note: HTMLElement): void {
   navigator.clipboard.writeText(path).then(
@@ -129,4 +70,4 @@ function copyFolder(path: string, note: HTMLElement): void {
   );
 }
 
-export { copyFolder, element, pressListed, write };
+export { copyFolder, element, write };

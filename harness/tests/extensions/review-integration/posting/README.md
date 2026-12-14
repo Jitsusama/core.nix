@@ -6,6 +6,9 @@ The tests of who may post a review in the person's name, which
 
 - `posts-in-his-name.test.ts`: the list of changes that are the
   person's own, and what a refusal says.
+- `posts-for-the-person-behind.test.ts`: a session the person is
+  behind, by a line of theirs in its log or its node's word of its
+  start, and one nobody is behind.
 - `posts-across-a-stack.test.ts`: a review of a stack, change by
   change.
 - `posts-on-his-typed-word.test.ts`: a draft the tool showed and the

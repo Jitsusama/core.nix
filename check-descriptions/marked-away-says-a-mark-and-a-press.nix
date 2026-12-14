@@ -46,8 +46,14 @@
   mark said since, is a refusal with the door's line, and only a program that failed and a
   door gone let the same coming back ask again, never a 2 the door says under its name,
   a minute after
-  the minute its ask ended in began, then two, four and so on, an hour at most, the count
-  of those kept for one coming back and begun anew for another; and what the journal
+  the minute's start nearest its ask's end, then two, four and so on, an hour at most,
+  the count
+  of those kept for one coming back and begun anew for another; a tick is weighed at its
+  clock's minute where it is handled before it, a press the door answered is its word for
+  his keys too and one that found no door, was asked wrongly or failed is none, the
+  coming back a press answers for is the one that stands after the mark, and a clock read
+  behind leaves a coming back left to ask again as long again from its new reading; and
+  what the journal
   says of that
   names his keys and never a press, and says that the ask was made bare where say-back's
   line of that stands on stderr, under another line of say-back's too, and only there

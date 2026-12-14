@@ -36,15 +36,13 @@ const over = (pulls: number[]) => {
 	const made = session(pulls);
 	const offer = (pull: number, params: object, ctx: object = WINDOW) =>
 		made.call("review_offer", pull, params, ctx);
-	const says = (pull: number, body: string) =>
-		made.call("review_say", pull, { action: "comment", body });
 	const writes = () =>
 		made.stub.commands
 			.map((command) => command.join(" "))
 			.filter((line) =>
 				/^gh pr |--method|\bmutation\b|\/reruns?\b|POST/.test(line),
 			);
-	return { ...made, offer, says, writes };
+	return { ...made, offer, writes };
 };
 
 describe("an act on another's change, refused for want of the person's word", () => {
@@ -140,17 +138,6 @@ describe("the person's plain yes to an act held for their word", () => {
 		expect(told.at(-1)).toBe(
 			"Your yes takes: merging Harbour/world#43; an edit of Harbour/world#43.",
 		);
-	});
-
-	it("does a comment that was held", async () => {
-		const { hears, says, writes } = over([44]);
-		expect(await says(44, "We will split this.")).toMatch(
-			/^⊘ morgan wrote this change/,
-		);
-		hears("yes");
-
-		expect(await says(44, "We will split this.")).not.toMatch(/^⊘/);
-		expect(writes()).toHaveLength(1);
 	});
 
 	it("does each act held beside another, on the one yes", async () => {

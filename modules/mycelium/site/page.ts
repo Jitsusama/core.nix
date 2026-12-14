@@ -103,9 +103,19 @@ function windowChanges({ resized, faces, look, keys }: Changes): void {
   keys.addEventListener("change", () => globalThis.setTimeout(look, 0));
 }
 
+/**
+ * Says in the sheet how tall `foot` stands, as `--foot-stands`, so the list of keys
+ * stands clear of it: this page alone pins its foot to the window's bottom (site.css).
+ */
+function footStands(foot: HTMLElement): void {
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--foot-stands", `${foot.offsetHeight}px`);
+  }).observe(foot);
+}
+
 /** Whether the reader asks for less motion, so nothing glides. */
 function still(): boolean {
   return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export { element, frameOf, mapParts, markAt, still, windowChanges };
+export { element, footStands, frameOf, mapParts, markAt, still, windowChanges };

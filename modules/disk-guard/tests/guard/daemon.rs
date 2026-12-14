@@ -5419,6 +5419,8 @@ fn upkeep_waits_for_a_machine_that_can_spare_it() {
 #[derive(Clone, Default)]
 struct Manager {
     calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    /// What each scope it was asked to freeze a writer in was described as.
+    described: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// Whether what it froze stays frozen, until somebody thaws it.
     thawed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Whether its next freeze fails, the writer left in its scope.
@@ -5466,7 +5468,8 @@ impl Manager {
 }
 
 impl disk_guard::freezer::Freeze for Manager {
-    fn freeze(&mut self, unit: &str, pids: &[u32], _: &str) -> Result<(), String> {
+    fn freeze(&mut self, unit: &str, pids: &[u32], description: &str) -> Result<(), String> {
+        self.described.lock().unwrap().push(description.to_owned());
         self.calls
             .lock()
             .unwrap()
@@ -5620,6 +5623,13 @@ fn critically_full_with_nothing_left_the_runaway_writer_is_frozen_with_its_child
     assert_eq!(
         manager.calls(),
         ["freeze disk-guard-freeze-700.scope [700, 701]"]
+    );
+    let described = manager.described.lock().unwrap().clone();
+    assert!(
+        matches!(described.as_slice(), [scope] if scope.starts_with(
+            "\"dd\" (pid 700), frozen by disk-guard for filling /"
+        )),
+        "the scope a writer is frozen in wasn't described by its name, quoted: {described:?}"
     );
     let frozen = &home.status()["frozen"];
     assert_eq!(frozen[0]["name"], "dd", "{frozen}");

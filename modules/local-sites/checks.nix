@@ -196,7 +196,7 @@ import ./ask-checks.nix args
 
   # Every live page off the waiting list opens with the kit's head as
   # sites.md writes it: one header holding its first heading, its parts in
-  # their order and nothing else, the one "?" that opens its list of keys
+  # their order and nothing else, the one "?" that shows its list of keys
   # itself, an eyebrow of two phrases, only the standing line's status
   # live, no line of keys or switch in it, and the kit's head.css linked; a page still waiting passes until it keeps to the head,
   # then fails until it's taken off, and no page joins the list; every page

@@ -305,12 +305,14 @@
   // why. A page with no drawing at all, only words and tables, is a page
   // with its imagery gone, unless the page says why as a whole: a dated
   // record kept as written, its main or its article marked data-figure.
+  // A heading in a dialog, an aside or a popover names something that
+  // waits over the page, the card of keys among them, and no part of it.
   if (toRead) {
     const drawings = "svg[role='img'], svg[role='group']";
     const pictures = `${drawings}, table`;
     const said = (element) => element?.closest("[data-figure]")?.dataset.figure?.trim() ?? "";
     const headings = [...page.querySelectorAll("h2")].filter(
-      (heading) => heading.closest("dialog, [role='dialog'], aside") === null,
+      (heading) => heading.closest("dialog, [role='dialog'], aside, [popover]") === null,
     );
     for (const heading of new Set(headings)) {
       const part = heading.closest("section") ?? heading.parentElement;

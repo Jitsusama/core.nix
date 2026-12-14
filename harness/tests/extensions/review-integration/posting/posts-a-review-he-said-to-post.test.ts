@@ -239,7 +239,7 @@ describe("his line saying to post a review, typed before it was written", () => 
 		const shown = await publishes();
 
 		expect(unshown).toMatch(REFUSED);
-		expect(unshown).toContain("show the person this draft");
+		expect(unshown).toContain("Nobody is behind this session");
 		expect(shown).toContain("because the person typed");
 		expect(posts()).toBe(1);
 	});

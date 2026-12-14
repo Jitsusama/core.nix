@@ -2106,7 +2106,7 @@ def test_the_press_that_shows_the_page_only_shows_it(
     opened = Opened(
         browser, f"{root}system/", SIZES[-1], "dark", before=readied(CAP_HELD, silent=True)
     )
-    listed = "() => document.getElementById('keys').open"
+    listed = "() => document.getElementById('keys').matches(':popover-open')"
     opened.first(lambda page: first_press_only_shows(page, ".page-head .way-keys", listed))
     opened.close()
 

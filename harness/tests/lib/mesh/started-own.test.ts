@@ -187,6 +187,12 @@ describe("asking a node whose ask this session's start was", () => {
 		expect(heard.connections.length).toBe(3);
 	});
 
+	it("reads none of a start its node says has no person, whoever asked it", async () => {
+		await node(() => [JSON.stringify(alone(true, persons))]);
+
+		expect(await personAskedStart(socket())).toBeUndefined();
+	});
+
 	it("reads none of a start still going when its time is up", async () => {
 		const heard = await node(() => [JSON.stringify(going)]);
 

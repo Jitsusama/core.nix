@@ -1,11 +1,11 @@
 // Which press a page answers, and with what: its list of keys wherever focus
-// is, its own keys only bare and never while Joel types; and where focus
-// rests once that list is open.
+// is, its own keys only bare and never while Joel types; and what a key does
+// while that list is up: the list is a popover, so the page's keys carry on.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test as it } from "node:test";
-import { type Actions, answerControl, chosen, listen, type Press, toggle } from "../keys.ts";
+import { type Actions, chosen, listen, type Press } from "../keys.ts";
 
 const down = (): void => undefined;
 const actions: Actions = { j: down, ArrowDown: down };
@@ -37,278 +37,217 @@ it("a key pressed where Joel types is the field's", () => {
   assert.equal(chosen(press("?", { typing: true }), actions), undefined);
 });
 
-it("head.css draws no line of keys, and a key in the list's column is a whole target on touch", () => {
-  // This proves the sheet and pressable name the same marks and that the
-  // rule sits inside the touch query; what a phone shows is proved by
-  // checks.md's touch run in a browser.
-  const sheet = readFileSync(new URL("../head.css", import.meta.url), "utf8");
-  assert.equal(sheet.includes(".page-head .keys"), false, "head.css still draws a line of keys");
-  assert.equal(sheet.includes(".page-head .quiet"), false, "head.css still draws a quiet row");
-  assert.ok(sheet.includes(".page-head > .help {"), 'head.css draws no "?" in the head');
-  // The list of keys is drawn the same under either head, so its rules are
-  // the sheet both heads' sheets end with (site.nix).
-  const panel = readFileSync(new URL("../panel.css", import.meta.url), "utf8");
-  const touch = panel.indexOf("@media (hover: none) and (pointer: coarse)");
-  // The query ends at the first brace back at the start of a line after it.
-  const ends = panel.indexOf("\n}", touch);
-  assert.ok(touch >= 0, "panel.css has no touch query");
-  // Only in the keys' column: a key named inside a meaning is pressed as
-  // one too on the map, and a target tall there would part its words' lines.
-  const whole = panel.indexOf('.keypanel dt kbd:is([data-tap], [role="button"])');
-  assert.ok(
-    whole > touch && whole < ends,
-    "a key that acts in the list's column of keys isn't a whole target on touch",
-  );
-  const out = panel.indexOf(".keypanel .close::before", touch);
-  assert.ok(out > touch && out < ends, "the list's way out isn't a whole target on touch");
-});
-
-it("the list's sheet is the redrawn pages', and the home's own list is left as it draws it", () => {
-  // panel.css ends the first head's sheet too, which the home links, and the
-  // home draws its own list (home.css): a rule for the sheet there would
-  // redraw it. What a browser makes of the rules is the machines' page's
-  // live test's to measure.
-  const panel = readFileSync(new URL("../panel.css", import.meta.url), "utf8");
-  const redrawn = readFileSync(new URL("../quiet-head.css", import.meta.url), "utf8");
-  const rules = [
-    ".keypanel[open] {",
-    ".keypanel::backdrop {",
-    ".keypanel .close {",
-    ".keypanel > form::after {",
-  ];
-  for (const rule of rules) {
-    assert.ok(redrawn.includes(`\n${rule}`), `quiet-head.css has no rule ${rule}`);
-    assert.equal(panel.includes(rule), false, `panel.css, the home's too, has a rule ${rule}`);
+it("no sheet of the kit draws a list of keys as a dialog any more, but the one card", () => {
+  // What a browser makes of the card's sheet is the machines' page's live
+  // test's to measure; this holds the kit to one drawing of the list.
+  for (const sheet of ["head.css", "quiet-head.css", "panel.css", "switch.css"]) {
+    const rules = readFileSync(new URL(`../${sheet}`, import.meta.url), "utf8");
+    assert.equal(rules.includes(".keypanel"), false, `${sheet} still draws a dialog's list`);
   }
+  const card = readFileSync(new URL("../keylist.css", import.meta.url), "utf8");
+  assert.ok(card.includes(".keylist:popover-open {"), "keylist.css draws no card shown");
 });
 
-/** A page's element standing in a browser's, inside the button `closest` finds. */
+/** Where the page's keys would not answer: a field, a control, the list's own control. */
+interface Place {
+  readonly typing?: boolean;
+  readonly control?: boolean;
+  /** The list a button here shows, as its `popovertarget` names it. */
+  readonly shows?: string;
+}
+
+/** Somewhere on a page a key is pressed, standing in for a browser's element. */
 class Stood {
-  readonly #button: { getAttribute: (name: string) => string | null } | null;
-  constructor(names: string | null) {
-    this.#button = names === null ? null : { getAttribute: () => names };
+  readonly #place: Place;
+  constructor(place: Place = {}) {
+    this.#place = place;
   }
-  closest(): { getAttribute: (name: string) => string | null } | null {
-    return this.#button;
-  }
-}
-
-/** What is told of a press or of a list toggling, to whatever listens for it. */
-type Heard = (told: unknown) => void;
-
-/**
- * What listens, by the kind of thing it listens for, as a browser keeps
- * it: put on by `add`, and taken off by `remove` only where it names the
- * listener that was put on, so one taken off by another's name still
- * listens here as it would in a browser.
- */
-function hearing() {
-  const heard = new Map<string, Heard>();
-  const add = (kind: string, listener: Heard): void => {
-    heard.set(kind, listener);
-  };
-  const remove = (kind: string, listener: Heard): void => {
-    if (heard.get(kind) === listener) {
-      heard.delete(kind);
+  closest(selector: string): unknown {
+    if (selector.startsWith("input:not(")) {
+      return this.#place.typing ? this : null;
     }
-  };
-  return { heard, add, remove };
+    if (selector === "button") {
+      return this.#place.shows === undefined ? null : { getAttribute: () => this.#place.shows };
+    }
+    return this.#place.control || this.#place.shows !== undefined ? this : null;
+  }
+}
+
+/** A key going down, as a browser tells of it. */
+interface Down {
+  readonly shiftKey?: boolean;
+  readonly repeat?: boolean;
+  readonly at?: Stood;
 }
 
 /**
- * A list of keys named `keys`, `open` or shut. It `asks` to hold focus
- * itself or doesn't, as its markup's autofocus says, and opens as a
- * browser opens one: scrolled to its first control, where the browser
- * puts focus.
+ * A page listening with a list of keys the kit has drawn, away, and the
+ * keys `j` and Escape its own. The list is a popover as a browser keeps
+ * one: shown and put away by its own two methods, and it says which. What
+ * stands in it is the look worn, which takes focus and counts each time.
  */
-function aList(open: boolean, asks: boolean) {
-  return {
-    id: "keys",
-    open,
-    autofocus: asks,
-    scrollTop: open ? 320 : 0,
+function listening() {
+  let heard: ((event: unknown) => void) | undefined;
+  Object.assign(globalThis, {
+    Element: Stood,
+    addEventListener: (_: string, listener: (event: unknown) => void) => {
+      heard = listener;
+    },
+    removeEventListener: () => {
+      heard = undefined;
+    },
+  });
+  const worn = {
     focused: 0,
-    showModal(): void {
-      this.open = true;
-      this.scrollTop = 320;
-    },
-    close(): void {
-      this.open = false;
-    },
     focus(): void {
       this.focused += 1;
     },
   };
-}
-
-/**
- * A shut list of keys, which `asks` to hold focus itself or doesn't, and
- * what the page listens for once it's answered.
- */
-function answered(commanded: boolean, asks = false) {
-  const { heard, add, remove } = hearing();
-  Object.assign(globalThis, {
-    Element: Stood,
-    addEventListener: add,
-    removeEventListener: remove,
-  });
-  const list = aList(false, asks);
-  const end = answerControl(list as unknown as HTMLDialogElement, commanded);
-  const tap = (names: string | null, defaultPrevented = false): void =>
-    heard.get("click")?.({ target: new Stood(names), defaultPrevented });
-  return { list, heard, tap, end };
-}
-
-it("a press of the list's control opens and closes it where the browser has no commands", () => {
-  const { list, heard, tap, end } = answered(false);
-  tap("keys");
-  assert.equal(list.open, true, 'a press of the "?" opened nothing');
-  tap("keys");
-  assert.equal(list.open, false, 'a second press of the "?" left the list open');
-  tap("find");
-  assert.equal(list.open, false, "a control naming another list opened this one");
-  tap(null);
-  assert.equal(list.open, false, "a press off any control opened the list");
-  tap("keys", true);
-  assert.equal(list.open, false, "a press the page cancelled opened the list");
-  end();
-  assert.equal(heard.size, 0, "the page still listens once it's ended");
-});
-
-it("nothing answers the control where the browser does, or the list would open and close", () => {
-  const { list, heard, tap } = answered(true);
-  tap("keys");
-  assert.equal(heard.size, 0, "the page listens for a press the browser answers");
-  assert.equal(list.open, false, "the script opened a list the browser opens");
-});
-
-it("a list that asks for focus holds it once the page opens it, at its top", () => {
-  const { list, tap } = answered(false, true);
-  tap("keys");
-  assert.equal(list.focused, 1, "a list asking for focus was left with it on its first control");
-  assert.equal(list.scrollTop, 0, "the list stayed scrolled to where the browser put focus first");
-  tap("keys");
-  assert.equal(list.focused, 1, "closing the list put focus on it again");
-});
-
-it("a list that doesn't ask keeps the focus the browser gave it, as the home's does", () => {
-  const { list, tap } = answered(false);
-  tap("keys");
-  assert.equal(list.focused, 0, "the page took focus for a list that never asked");
-  assert.equal(list.scrollTop, 320, "the page scrolled a list that never asked");
-});
-
-/** Where a press lands in the window, and on what. */
-type Landing = readonly [across: number, down: number, on?: unknown];
-
-/**
- * A page listening with an open list of keys whose sheet stands from 100 to
- * 500 across and 50 to 450 down, and a press told to the list as a browser
- * tells one: where a pointer went down, then the click it ends as. The list
- * asks to hold focus itself, and stands as a browser opens one, scrolled to
- * its first control.
- */
-function listening() {
-  const { heard, add, remove } = hearing();
-  Object.assign(globalThis, {
-    // A browser with the invoker commands, so nothing here answers the "?".
-    HTMLButtonElement: { prototype: { commandForElement: null } },
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  });
+  const inside = new Stood();
   const list = {
-    ...aList(true, true),
-    getBoundingClientRect: () => ({ left: 100, right: 500, top: 50, bottom: 450 }),
-    addEventListener: add,
-    removeEventListener: remove,
+    id: "keys",
+    up: false,
+    // Asked whether it is shown, and whether it is drawn already, which it is.
+    matches(selector: string): boolean {
+      return selector === ":popover-open" ? this.up : true;
+    },
+    togglePopover(): void {
+      this.up = !this.up;
+    },
+    hidePopover(): void {
+      this.up = false;
+    },
+    contains: (target: unknown) => target === inside,
+    querySelector: () => worn,
   };
-  const end = listen({ help: list as unknown as HTMLDialogElement, actions: {} });
-  const tell = (kind: string, [clientX, clientY, target = list]: Landing): void =>
-    heard.get(kind)?.({ target, clientX, clientY, defaultPrevented: false });
-  const land = (began: Landing, ended: Landing = began): void => {
-    tell("pointerdown", began);
-    tell("click", ended);
+  const did: string[] = [];
+  const does = (key: string) => (): number => did.push(key);
+  const own: Actions = { j: does("j"), Escape: does("Escape") };
+  const end = listen({ help: list as never, actions: own });
+  /** Strikes `key`, and says whether the page kept the browser from answering it. */
+  const strike = (key: string, how: Down = {}): boolean => {
+    let kept = false;
+    heard?.({
+      key,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: how.shiftKey ?? false,
+      repeat: how.repeat ?? false,
+      target: how.at ?? new Stood(),
+      preventDefault: () => {
+        kept = true;
+      },
+    });
+    return kept;
   };
-  return { list, heard, tell, land, end };
+  return { list, worn, inside, did, strike, end, hears: () => heard !== undefined };
 }
 
-it("a press outside the list's sheet closes it, as Escape does", () => {
-  for (const [where, at] of [
-    ["left of", [20, 200]],
-    ["right of", [520, 200]],
-    ["above", [300, 10]],
-    ["below", [300, 470]],
-  ] as const) {
-    const { list, land } = listening();
-    land(at);
-    assert.equal(list.open, false, `a press ${where} the sheet left the list open`);
+it("question mark and F1 show the list and put it away, and the browser is kept from them", () => {
+  const { list, strike } = listening();
+  assert.equal(strike("?"), true, "the browser was left to answer ?");
+  assert.equal(list.up, true, "? showed nothing");
+  strike("F1");
+  assert.equal(list.up, false, "F1 left the list up");
+});
+
+it("a key held down is one press, so the list it showed stays shown", () => {
+  const { list, strike } = listening();
+  strike("?");
+  for (let again = 0; again < 5; again += 1) {
+    assert.equal(strike("?", { repeat: true }), true, "a repeat of ? was left to the browser");
   }
+  assert.equal(list.up, true, "a held ? put the list away again");
 });
 
-it("a press on the list's sheet leaves it open, on its edge, on a row, or dragged off one", () => {
-  const { list, tell, land, heard, end } = listening();
-  const row = { name: "a row of the list" };
-  assert.equal(heard.has("click"), true, "the page hears no press on its list to tell apart");
-  land([110, 60]);
-  assert.equal(list.open, true, "a press on the sheet's own edge closed the list");
-  land([300, 200, row]);
-  assert.equal(list.open, true, "a press on a row closed the list");
-  land([300, 200, row], [20, 200]);
-  assert.equal(list.open, true, "a drag from a row's words to off the sheet closed the list");
-  // A press outside closes the list, and the next click, which no pointer
-  // began, as a key makes one, must not be read by where that press began.
-  land([20, 200]);
-  list.open = true;
-  tell("click", [20, 200]);
-  assert.equal(list.open, true, "a click no pointer began, as a key makes one, closed the list");
+it("a page's key pressed with the list up puts it away and acts", () => {
+  const { list, did, strike } = listening();
+  strike("?");
+  assert.equal(strike("j"), true, "the browser was left to answer j");
+  assert.deepEqual(did, ["j"], "the key he looked up did nothing");
+  assert.equal(list.up, false, "the list stayed up over what the key did");
+});
+
+it("a key the page doesn't answer leaves the list up", () => {
+  const { list, strike } = listening();
+  strike("?");
+  assert.equal(strike("x"), false, "the page took a key it has no use for");
+  assert.equal(list.up, true, "a key the page doesn't answer put the list away");
+});
+
+it("Escape with the list up is the list's alone, and the page's own once it is away", () => {
+  const { list, did, strike } = listening();
+  strike("?");
+  assert.equal(strike("Escape"), true, "Escape under the list was left for the browser too");
+  assert.equal(list.up, false, "Escape left the list up");
+  assert.deepEqual(did, [], "the page did its own Escape under the list");
+  strike("Escape");
+  assert.deepEqual(did, ["Escape"], "the page's Escape is dead once the list is away");
+});
+
+it("a key pressed in the list is its look's own", () => {
+  const { list, inside, did, strike } = listening();
+  strike("?");
+  assert.equal(strike("j", { at: inside }), false, "the page took a key pressed on the look");
+  assert.deepEqual(did, [], "a key pressed on the look stepped the page");
+  assert.equal(list.up, true, "a key pressed on the look put the list away");
+});
+
+it("Tab goes from the page to the look worn, and from there puts the list away", () => {
+  const { list, worn, inside, strike } = listening();
+  strike("?");
+  assert.equal(strike("Tab"), true, "Tab walked on through the page under the list");
+  assert.equal(worn.focused, 1, "Tab didn't reach the look worn");
+  assert.equal(list.up, true, "Tab to the look put the list away");
+  assert.equal(strike("Tab", { at: inside }), true, "Tab walked out of the page by the list");
+  assert.equal(list.up, false, "Tab from the look left the list up");
+  strike("?");
+  strike("Tab", { at: inside, shiftKey: true });
+  assert.equal(list.up, false, "Shift+Tab from the look left the list up");
+  assert.equal(worn.focused, 1, "putting the list away moved focus itself");
+});
+
+it("Tab is the browser's with the list away, and so is Shift+Tab from the page with it up", () => {
+  const { list, worn, strike } = listening();
+  assert.equal(strike("Tab"), false, "the page took Tab with no list shown");
+  strike("?");
+  assert.equal(strike("Tab", { shiftKey: true }), false, "the page took Shift+Tab from the page");
+  assert.equal(worn.focused, 0, "Shift+Tab went to the look");
+  assert.equal(list.up, true, "Shift+Tab from the page put the list away");
+});
+
+it("a key pressed on the list's control acts, and Return and Space stay the button's", () => {
+  const { list, did, strike } = listening();
+  const control = new Stood({ shows: "keys" });
+  strike("?", { at: control });
+  assert.equal(list.up, true, "? on the list's control showed nothing");
+  strike("j", { at: control });
+  assert.deepEqual(did, ["j"], "the key he read did nothing while its control held focus");
+  assert.equal(list.up, false, "the list stayed up over what the key did");
+  assert.equal(strike("Enter", { at: control }), false, "the page took Return on a button");
+  assert.equal(strike("j", { at: new Stood({ shows: "find" }) }), false, "another list's control");
+  assert.equal(strike("j", { at: new Stood({ control: true }) }), false, "a link's key");
+});
+
+it("nothing typed in a field shows the list or puts it away", () => {
+  const { list, did, strike } = listening();
+  const field = new Stood({ typing: true });
+  assert.equal(strike("?", { at: field }), false, "a ? typed in a field was taken");
+  assert.equal(list.up, false, "a ? typed in a field showed the list");
+  strike("?");
+  strike("j", { at: field });
+  strike("?", { at: field });
+  assert.equal(list.up, true, "typing put the list away");
+  assert.deepEqual(did, [], "a letter typed in a field stepped the page");
+});
+
+it("a page that has ended listens for nothing", () => {
+  const { list, strike, end, hears } = listening();
   end();
-  assert.equal(heard.size, 0, "the list is still listened on once the page has ended");
-});
-
-it("a press that began off the sheet and was let go on it leaves the list open", () => {
-  // A browser tells the click of a press that crossed the sheet's edge to
-  // the dialog itself, as it tells one on the page dimmed beside it.
-  for (const [where, at] of [
-    ["on a row", [300, 200]],
-    ["on the sheet's own edge", [110, 60]],
-  ] as const) {
-    const { list, land } = listening();
-    land([20, 200], at);
-    assert.equal(list.open, true, `a press begun off the sheet and let go ${where} closed it`);
-  }
-});
-
-it("a list the page opened is rested once, so what moved before the browser says so stays", () => {
-  const { list, tell } = listening();
-  list.open = false;
-  toggle(list as unknown as HTMLDialogElement);
-  assert.deepEqual([list.focused, list.scrollTop], [1, 0], "the list wasn't rested as it opened");
-  // A Tab into the list, or a scroll of it, lands before the browser's own
-  // word that it opened, which comes a task later.
-  list.scrollTop = 40;
-  tell("toggle", [0, 0]);
-  assert.equal(list.focused, 1, "the browser's word took focus back from where Tab had put it");
-  assert.equal(list.scrollTop, 40, "the browser's word scrolled the list back to its top");
-  // The next opening is the browser's own, which nothing rested at once.
-  list.open = false;
-  tell("toggle", [0, 0]);
-  list.showModal();
-  tell("toggle", [0, 0]);
-  assert.deepEqual([list.focused, list.scrollTop], [2, 0], "the browser's opening wasn't rested");
-});
-
-it("a list the browser opens itself holds focus too, once the browser says it opened", () => {
-  // The head's control opens the list by the browser's own command, with none
-  // of the page's script run, and the browser tells the list it toggled.
-  const { list, tell, heard, end } = listening();
-  tell("toggle", [0, 0]);
-  assert.equal(list.focused, 1, "a list the browser opened was left with focus on a control");
-  assert.equal(list.scrollTop, 0, "a list the browser opened stayed scrolled to that control");
-  list.open = false;
-  tell("toggle", [0, 0]);
-  assert.equal(list.focused, 1, "a list the browser closed was given focus");
-  end();
-  assert.equal(heard.size, 0, "the list is still listened on once the page has ended");
+  assert.equal(hears(), false, "the page still listens once it has ended");
+  strike("?");
+  assert.equal(list.up, false, "a page that ended showed its list");
 });
 
 it("a key the page doesn't name is nothing, even one every object answers to", () => {
