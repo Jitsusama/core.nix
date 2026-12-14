@@ -49,7 +49,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -242,6 +242,17 @@ impl Upstreams {
         let leave = asks.entry(feed.to_owned()).or_default();
         // The feed's own hold on it is one more than the asks waiting.
         (Arc::strong_count(leave) <= ASKS).then(|| Arc::clone(leave))
+    }
+
+    /// Leave to ask the daemon at `socket` to act on the session at
+    /// `address`.
+    pub fn leave_to_act(&self, _socket: &Path, _address: &str) -> Option<Leave> {
+        Some(Leave::default())
+    }
+
+    /// The millisecond an act asked at `now` is given.
+    pub fn acted_at(&self, now: u128) -> u128 {
+        now
     }
 
     /// A number no reader or watch of this server has been given.
@@ -592,5 +603,39 @@ mod tests {
             None,
             "a try that had connected was said not to have, by the timer set before it did"
         );
+    }
+
+    #[test]
+    fn a_second_act_for_a_session_waits_for_the_first_to_be_answered() {
+        let upstreams = Upstreams::start().expect("a thread for the clock");
+        let node = Path::new("/run/node.sock");
+        let first = upstreams.leave_to_act(node, "SKIFF7");
+        assert!(first.is_some(), "the first act for a session was refused");
+        assert!(
+            upstreams.leave_to_act(node, "SKIFF7").is_none(),
+            "a second act was let through while the first waits"
+        );
+        assert!(
+            upstreams.leave_to_act(node, "TERN42").is_some(),
+            "an act for another session was held back"
+        );
+        assert!(
+            upstreams
+                .leave_to_act(Path::new("/run/other.sock"), "SKIFF7")
+                .is_some(),
+            "an act asked of another daemon was held back"
+        );
+        drop(first);
+        assert!(
+            upstreams.leave_to_act(node, "SKIFF7").is_some(),
+            "an act made once the first was answered was refused"
+        );
+    }
+
+    #[test]
+    fn no_two_acts_are_given_the_same_millisecond() {
+        let upstreams = Upstreams::start().expect("a thread for the clock");
+        let given = [7, 7, 5, 9, 9].map(|now| upstreams.acted_at(now));
+        assert_eq!(given, [7, 8, 9, 10, 11]);
     }
 }

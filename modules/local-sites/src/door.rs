@@ -61,6 +61,11 @@ impl Door {
             .is_some_and(|host| self.hosts(host))
     }
 
+    /// Why the page a WebSocket's `Origin` names may not act.
+    pub fn bars(&self, _origin: &str) -> Option<String> {
+        None
+    }
+
     /// Where `path` is on the first of the plain names, which serve the
     /// documents and the home: where the acting name sends each path it
     /// never serves.
@@ -127,6 +132,36 @@ mod tests {
         assert!(
             !door().acting(None).acts(":8484"),
             "no name is no acting name"
+        );
+    }
+
+    #[test]
+    fn only_a_page_the_acting_name_served_may_act() {
+        assert_eq!(acting().bars("http://live.localhost:8484"), None);
+        assert!(
+            acting().admits("http://live.localhost:8484"),
+            "and it opens a feed"
+        );
+        let why = "only a page at http://live.localhost:8484 may act";
+        for other in [
+            "http://sites.localhost:8484",
+            "http://127.0.0.1:8484",
+            "https://live.localhost:8484",
+            "http://live.localhost:9000",
+            "http://live.localhost.evil.example:8484",
+            "http://live.localhost:8484/",
+            "null",
+        ] {
+            assert_eq!(
+                acting().bars(other),
+                Some(why.to_owned()),
+                "a page at {other} may not act, and is told who may"
+            );
+        }
+        assert_eq!(
+            door().bars("http://sites.localhost:8484"),
+            Some("no page may act: this server is given no name for those that may".to_owned()),
+            "a server given no acting name lets no page act"
         );
     }
 

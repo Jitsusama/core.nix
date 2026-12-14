@@ -99,7 +99,7 @@ fn asked(
     to: &Sender<Value>,
     watches: &mut BTreeMap<String, (String, u64)>,
 ) -> Option<Value> {
-    match gate::pass(feed, line) {
+    match gate::pass(feed, None, line) {
         Passed::Refused(answer) => Some(answer),
         Passed::Hello { id } => Some(json!({
             "id": id,
@@ -161,6 +161,7 @@ fn asked(
                 .err()
                 .map(|_| gate::error(&id, "unavailable", UNTHREADED))
         }
+        Passed::Act { id, .. } => Some(gate::error(&id, "refused", "no act is asked yet")),
     }
 }
 

@@ -48,6 +48,8 @@ pub struct Feed {
     /// past that on a machine, which the module's `silent` names, and for
     /// a test, which can't wait the server's time out.
     pub silent: Option<Duration>,
+    /// The acts a page may ask of its daemon.
+    pub acts: Vec<String>,
 }
 
 /// The least and the most a feed may name as its `silent`, in
@@ -213,6 +215,7 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
         socket,
         kinds,
         silent,
+        acts: Vec::new(),
     })
 }
 
@@ -378,5 +381,39 @@ mod tests {
                 "an acting name that serves documents too, {plain}, wasn't refused: {why:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_feed_takes_only_the_acts_it_names_and_none_where_it_names_none() {
+        let node = |acts: &str| {
+            let named = format!(r#""node": {{"acts": {acts}, "#);
+            Config::from_json(
+                &WHOLE.replace(r#""node": {"#, &named),
+                Some(Path::new("/run")),
+            )
+            .map(|config| config.feeds["node"].acts.clone())
+        };
+        let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
+        assert_eq!(unnamed.feeds["node"].acts, [""; 0], "a feed naming none");
+        assert_eq!(node("null"), Ok(Vec::new()), "null says what absence does");
+        assert_eq!(node("[]"), Ok(Vec::new()), "as an empty list does");
+        let every = r#"["pause", "resume", "wake", "park", "stop", "close", "talk"]"#;
+        assert_eq!(
+            node(every).map(|acts| acts.len()),
+            Ok(7),
+            "each of the seven is an act a feed may take"
+        );
+        for other in ["answer", "carry", "move", "fill", "steer", "Pause"] {
+            let why = node(&format!(r#"["pause", "{other}"]"#))
+                .err()
+                .unwrap_or_default();
+            let told = format!("feed node's acts names {other}, which is none of pause, resume,");
+            assert!(why.starts_with(&told), "{other} wasn't refused: {why:?}");
+        }
+        assert_eq!(
+            node(r#""pause""#),
+            Err("feed node's acts aren't names".to_owned()),
+            "acts that are no list"
+        );
     }
 }

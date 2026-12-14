@@ -7,6 +7,7 @@
 
 use serde_json::{Value, json};
 
+use crate::act::{ACTS, Act, TALK, TALK_MOST};
 use crate::config::{Feed, Kind};
 
 /// What one line from a page comes to.
@@ -25,12 +26,14 @@ pub enum Passed {
     Unwatch { id: Value },
     /// An ask the daemon answers once, as it's to be sent.
     Once { id: Value, asked: Value },
+    /// An act the page may ask.
+    Act { id: Value, act: Act },
     /// Refused, with the answer saying why.
     Refused(Value),
 }
 
 /// What a page's line `line` comes to on `feed`.
-pub fn pass(feed: &Feed, line: &str) -> Passed {
+pub fn pass(feed: &Feed, _barred: Option<&str>, line: &str) -> Passed {
     let Ok(said) = serde_json::from_str::<Value>(line) else {
         return Passed::Refused(error(
             &Value::Null,
@@ -192,6 +195,35 @@ mod tests {
                 ),
             ]),
             silent: None,
+            acts: Vec::new(),
+        }
+    }
+
+    /// What a line comes to for a page on a plain name, which reads.
+    fn pass(feed: &Feed, line: &str) -> Passed {
+        super::pass(feed, Some(PLAIN), line)
+    }
+
+    /// What a page on a plain name is told when it asks an act.
+    const PLAIN: &str = "only a page at http://live.localhost:8484 may act";
+
+    /// The node's feed, taking `acts` for a page.
+    fn taking(acts: &[&str]) -> Feed {
+        Feed {
+            acts: acts.iter().map(|act| (*act).to_owned()).collect(),
+            ..node()
+        }
+    }
+
+    /// What `asked` comes to on `feed` for a page the acting name served:
+    /// the act passed, or the words it is refused in.
+    fn acted(feed: &Feed, asked: &Value) -> Result<Act, String> {
+        match super::pass(feed, None, &asked.to_string()) {
+            Passed::Act { id, act } if id == asked["id"] => Ok(act),
+            Passed::Refused(answer) if answer["error"]["code"] == "refused" => {
+                Err(answer["error"]["message"].as_str().unwrap_or("").to_owned())
+            }
+            other => Err(format!("neither an act nor refused: {other:?}")),
         }
     }
 
@@ -310,5 +342,173 @@ mod tests {
     fn a_line_that_isnt_an_ask_is_named_so() {
         assert_eq!(code(&pass(&node(), "not json")), "not-an-ask");
         assert_eq!(code(&pass(&node(), r#"{"id": 1}"#)), "not-an-ask");
+    }
+
+    #[test]
+    fn an_act_is_passed_as_its_name_its_address_and_a_talks_words() {
+        let every = taking(&ACTS);
+        for name in ["pause", "resume", "wake", "park", "stop", "close"] {
+            assert_eq!(
+                acted(
+                    &every,
+                    &json!({"id": 1, "ask": "act", "act": name, "address": "skiff7"})
+                ),
+                Ok(Act {
+                    name,
+                    address: "SKIFF7".to_owned(),
+                    text: None
+                }),
+                "{name} for an address in small letters goes in its capitals"
+            );
+        }
+        let talk = json!({"id": "t", "ask": "act", "act": "talk", "address": "SKIFF7",
+            "text": "what now?"});
+        assert_eq!(
+            acted(&every, &talk),
+            Ok(Act {
+                name: "talk",
+                address: "SKIFF7".to_owned(),
+                text: Some("what now?".to_owned())
+            })
+        );
+    }
+
+    #[test]
+    fn nothing_a_page_says_beside_the_four_is_passed_on() {
+        let stuffed = json!({"id": 1, "ask": "act", "act": "stop", "address": "SKIFF7",
+            "text": "and carry on", "from": "machine", "by": "tern", "now": true,
+            "to": "kestrel", "at": "then", "want": "w", "value": "v",
+            "steer": {"act": "carry", "to": "kestrel"}});
+        assert_eq!(
+            acted(&taking(&ACTS), &stuffed),
+            Ok(Act {
+                name: "stop",
+                address: "SKIFF7".to_owned(),
+                text: None
+            }),
+            "a page's own from, by, steer or words reached an act that isn't a talk"
+        );
+    }
+
+    #[test]
+    fn a_page_on_a_plain_name_reads_and_cant_act() {
+        let asked = json!({"id": 1, "ask": "act", "act": "pause", "address": "SKIFF7"});
+        assert_eq!(
+            super::pass(&taking(&ACTS), Some(PLAIN), &asked.to_string()),
+            Passed::Refused(error(&json!(1), "refused", PLAIN)),
+            "an act from a page the acting name didn't serve"
+        );
+        assert_eq!(
+            pass(&taking(&ACTS), r#"{"id": 2, "ask": "hello"}"#),
+            Passed::Hello { id: json!(2) },
+            "and the same page reads"
+        );
+    }
+
+    #[test]
+    fn an_act_is_refused_by_the_first_thing_that_doesnt_hold() {
+        let ask = |act: Value, address: Value, text: Value| {
+            let mut asked = json!({"id": 1, "ask": "act", "act": act});
+            asked["address"] = address;
+            asked["text"] = text;
+            asked
+        };
+        let odd = ask(json!("carry"), json!("no address"), json!(""));
+        assert_eq!(
+            super::pass(&node(), Some(PLAIN), &odd.to_string()),
+            Passed::Refused(error(&json!(1), "refused", PLAIN)),
+            "who asks is weighed first"
+        );
+        assert_eq!(
+            acted(&node(), &odd),
+            Err("this feed takes no act".to_owned()),
+            "then whether the feed takes any"
+        );
+        let one_of = "an act is one of pause, resume, wake, park, stop, close, talk, \
+                      named as `act`";
+        for other in [
+            json!("carry"),
+            json!("answer"),
+            json!("move"),
+            json!("fill"),
+            json!(7),
+        ] {
+            assert_eq!(
+                acted(
+                    &taking(&ACTS),
+                    &ask(other.clone(), json!("no address"), json!(""))
+                ),
+                Err(one_of.to_owned()),
+                "then that {other} is an act at all"
+            );
+        }
+        assert_eq!(
+            acted(
+                &taking(&ACTS),
+                &json!({"id": 1, "ask": "act", "address": "SKIFF7"})
+            ),
+            Err(one_of.to_owned()),
+            "as one naming none isn't"
+        );
+        assert_eq!(
+            acted(
+                &taking(&["pause"]),
+                &ask(json!("close"), json!("no address"), json!(""))
+            ),
+            Err("this feed takes no close".to_owned()),
+            "then that the feed takes this one"
+        );
+        for none in [Value::Null, json!("")] {
+            assert_eq!(
+                acted(&taking(&ACTS), &ask(json!("talk"), none, json!(""))),
+                Err("talk names the session it's for, as `address`".to_owned()),
+                "then that it names a session"
+            );
+        }
+        let misshaped = "talk names an address out of shape: one is ASCII letters and digits, \
+                         12 at most";
+        // The long s capitalises to S: sent on, it would steer SKIFF.
+        for odd in [
+            json!("\u{17f}kiff"),
+            json!("SKI\nFF"),
+            json!("SKIFF-1"),
+            json!("ABCDEFGHIJKLM"),
+            json!(["SKIFF"]),
+            json!(7),
+        ] {
+            assert_eq!(
+                acted(&taking(&ACTS), &ask(json!("talk"), odd.clone(), json!(""))),
+                Err(misshaped.to_owned()),
+                "by an address, which {odd} is none"
+            );
+        }
+        for wordless in [Value::Null, json!(""), json!(" \n"), json!(7)] {
+            assert_eq!(
+                acted(
+                    &taking(&ACTS),
+                    &ask(json!("talk"), json!("SKIFF7"), wordless.clone())
+                ),
+                Err("a talk has words to say, as `text`".to_owned()),
+                "and last that a talk has words, which {wordless} isn't"
+            );
+        }
+    }
+
+    #[test]
+    fn a_talk_is_held_to_the_most_words_the_server_sends() {
+        let talk = |long: usize| {
+            let text = "a".repeat(long);
+            acted(
+                &taking(&ACTS),
+                &json!({"id": 1, "ask": "act", "act": "talk", "address": "SKIFF7", "text": text}),
+            )
+            .map(|act| act.text.map_or(0, |text| text.len()))
+        };
+        assert_eq!(talk(TALK_MOST), Ok(TALK_MOST), "the most is taken");
+        assert_eq!(
+            talk(TALK_MOST + 1),
+            Err("a talk says 65536 bytes at most, and this says 65537".to_owned()),
+            "and a byte more is refused"
+        );
     }
 }

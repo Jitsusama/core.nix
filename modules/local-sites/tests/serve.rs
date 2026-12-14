@@ -8,8 +8,8 @@
 //! not each time a failing daemon's reason turns. The cases of a try kept
 //! waiting, by a daemon that holds the connection in silence or a socket
 //! that takes none, of a daemon that answers and fails again, of the
-//! server's start, of a server short of threads and of the acting name
-//! are in serve/.
+//! server's start, of a server short of threads, of the acting name and
+//! of an act asked of a feed are in serve/.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -34,6 +34,8 @@ use stand_in::{Does, NOT_READY, StandIn};
 // name says.
 #[path = "serve/acting.rs"]
 mod acting;
+#[path = "serve/acts.rs"]
+mod acts;
 #[path = "serve/relapses.rs"]
 mod relapses;
 #[path = "serve/starts.rs"]
@@ -144,9 +146,12 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     // `patient`, `lasting` and `waiting` the mute one, each under another
     // time to answer in; `full` is a socket a case makes (serve/waits.rs),
     // and `brimming` the same one under a time past the server's own.
+    // Four take every act (serve/acts.rs): `acts` is the node, `gone` the
+    // daemon that is away, `deaf` the mute one and `shut` the full socket.
     let [nobody, mute, full] =
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
+    let every = json!(acts::EVERY);
     let config = json!({
         "listen": format!("127.0.0.1:{port}"),
         "names": ["localhost"],
@@ -163,7 +168,11 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
             "lasting": {"socket": mute, "kinds": machine, "silent": PAST},
             "waiting": {"socket": mute, "kinds": machine, "silent": MOST},
             "full": {"socket": full, "kinds": machine, "silent": SOON},
-            "brimming": {"socket": full, "kinds": machine, "silent": LONG}
+            "brimming": {"socket": full, "kinds": machine, "silent": LONG},
+            "acts": {"socket": socket, "kinds": {"session": {"fields": ["title"]}}, "acts": every},
+            "gone": {"socket": nobody, "kinds": machine, "acts": every},
+            "deaf": {"socket": mute, "kinds": machine, "acts": every},
+            "shut": {"socket": full, "kinds": machine, "acts": every}
         }
     });
     let file = folder.join("config.json");

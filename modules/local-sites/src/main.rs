@@ -18,6 +18,7 @@
 //! handshake came from (door.rs). Files are found by files.rs; one
 //! connection is http.rs.
 
+mod act;
 mod clock;
 mod config;
 mod door;
