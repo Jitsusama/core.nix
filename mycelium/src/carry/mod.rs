@@ -3166,6 +3166,7 @@ mod tests {
     mod held_elsewhere;
     mod node_stopped;
     mod refused_later;
+    mod steps_said;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -6405,7 +6406,7 @@ mod tests {
         assert!(
             lines[1]["said"]
                 .as_str()
-                .is_some_and(|said| said.contains("NAPS02 stays here")),
+                .is_some_and(|said| said.contains("NAPS02 stays on skiff")),
             "and the find says so: {}",
             lines[1]
         );
@@ -7105,7 +7106,7 @@ mod tests {
         );
         assert_eq!(
             last_said(&lines),
-            "no session runs QEST-20261107-HARBOR here, so the node can't prove who \
+            "no session runs QEST-20261107-HARBOR on skiff, so the node can't prove who \
              orchestrates it: only the person carries what it left",
             "since only a session's steer proves who may order it"
         );
@@ -7161,7 +7162,7 @@ mod tests {
         );
         assert_eq!(
             last_said(&lines),
-            "no session runs QEST-20261107-HARBOR here, so the node can't prove who \
+            "no session runs QEST-20261107-HARBOR on skiff, so the node can't prove who \
              orchestrates it: only the person carries what it left (NAPS02 parked where \
              QEST-20261107-HARBOR's record alone doesn't hold it, so who orchestrates it \
              can't be told, and it stays here)",
