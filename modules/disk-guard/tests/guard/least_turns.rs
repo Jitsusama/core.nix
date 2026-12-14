@@ -183,6 +183,7 @@ mod between_pools {
         let set_by = Earlier {
             disk: TWO,
             days: both.clone(),
+            most: both.clone(),
             ..Earlier::default()
         };
         let place = &kept.places[DATA];
@@ -208,6 +209,7 @@ mod between_pools {
         );
         let place = &kept.places[DATA];
         assert_eq!((place.disk, &place.days), (TWO, &both), "{place:?}");
+        assert_eq!(place.most, both, "each day's most with its day: {place:?}");
         assert_eq!(place.before.len(), 1, "the disk beneath's day set by");
         assert_eq!(place.before[0].disk, ONE, "{place:?}");
         // Only the disks it was on last are kept, the one left longest ago

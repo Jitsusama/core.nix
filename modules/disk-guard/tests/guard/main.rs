@@ -87,6 +87,7 @@ mod kept_less;
 mod least;
 #[cfg(target_os = "linux")]
 mod least_beats;
+mod least_most;
 mod least_turns;
 mod ledger;
 #[cfg(target_os = "linux")]

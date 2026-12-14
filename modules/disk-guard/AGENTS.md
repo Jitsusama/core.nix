@@ -2095,9 +2095,18 @@ or launchd, and [`home.nix`][2] the account's.
   (`src/least.rs`): each place its status names is measured at each
   heartbeat, with its disk asked before the measure and after, so
   the bytes of one disk are never kept as a day of another where a
-  mount lands between them: no reading is kept at such a beat. It is
+  mount lands between them: no reading is kept at such a beat.
+  Beside each day's least stands its most (`most`, by the day as
+  `days` is), read at the same beats: a least within a line says the
+  disk came back under it and nothing of how far over it went, so
+  that no beat read a disk at or over a line could be said of no day.
+  It is the most of the beats a guard that keeps one ran: a file an
+  earlier guard wrote has none, nor has a day only such a guard read,
+  and a day let go takes its most with it. Nothing the guard does
+  reads it, so it changes no line a disk is held to. The file is
   written at a day's first reading and then only 64 MiB under its
-  least, so a disk being cleared writes a few times, and unflushed,
+  least or over its most, so a disk being cleared or filling writes a
+  few times, and unflushed,
   as swap's most is: the heartbeat's thread never waits on a disk
   that's filling. A read or a write that fails is said once a day
   for as long as it fails the same way, each as its own, and tried

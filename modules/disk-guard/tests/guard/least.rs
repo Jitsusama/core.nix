@@ -52,6 +52,15 @@ pub(super) fn least(places: &[Given]) -> Least {
     }
 }
 
+/// The same with each day's reading its most too, as a guard keeps a
+/// day it read once, or never a step over its first reading.
+pub(super) fn read_once(mut kept: Least) -> Least {
+    for place in kept.places.values_mut() {
+        place.most = place.days.clone();
+    }
+    kept
+}
+
 /// A keeper of the state folder `state`, for any account to read where
 /// `shared`, and each line it says from here on.
 pub(super) fn keeping(state: &Path, shared: bool) -> (Keeper, Arc<Mutex<Vec<String>>>) {
@@ -71,7 +80,7 @@ pub(super) fn seen(place: impl Into<PathBuf>, disk: u64, used: u64) -> Watched {
 
 /// The file a keeper wrote in `state`, by its inode: a write makes the
 /// file anew, so one not written again is the same file.
-fn written(state: &Path) -> u64 {
+pub(super) fn written(state: &Path) -> u64 {
     use std::os::unix::fs::MetadataExt;
     fs::metadata(state.join(FILE)).unwrap().ino()
 }
@@ -125,8 +134,8 @@ fn a_day_keeps_a_places_first_reading_and_then_only_one_a_step_under_its_least()
         "a fall under a step isn't written"
     );
     assert!(
-        !note(&mut kept, noon + 60.0, HOME, ONE, 900 * GIB),
-        "more than the day's least changes nothing"
+        !note(&mut kept, noon + 60.0, HOME, ONE, 700 * GIB + STEP - 1),
+        "more than the day's least and under a step over its most changes nothing"
     );
     assert!(
         note(&mut kept, noon + 90.0, HOME, ONE, 700 * GIB - STEP),
@@ -136,10 +145,12 @@ fn a_day_keeps_a_places_first_reading_and_then_only_one_a_step_under_its_least()
         note(&mut kept, noon + 120.0, DATA, OTHER, 900 * GIB),
         "another place has a day's first of its own"
     );
-    let all = least(&[
+    let mut all = read_once(least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB - STEP)]),
         (DATA, OTHER, &[("2026-12-09", 900 * GIB)]),
-    ]);
+    ]));
+    // A fall leaves the day's most where its first reading put it.
+    all.places.get_mut(HOME).unwrap().most = days(&[("2026-12-09", 700 * GIB)]);
     assert_eq!(kept, all, "one day, each place at its own least");
 }
 
@@ -279,10 +290,15 @@ fn a_stray_day_is_read_as_a_day_until_thirty_newer_are_kept_or_the_clock_reaches
     );
     assert!(note(&mut ahead, DECEMBER_9, HOME, ONE, 700 * GIB), "today");
     assert!(
-        !note(&mut ahead, DECEMBER_9 + DAY + 60.0, HOME, ONE, 700 * GIB),
-        "the day's first real reading changes nothing"
+        note(&mut ahead, DECEMBER_9 + DAY + 60.0, HOME, ONE, 700 * GIB),
+        "the day's first real reading is over the most the stray beat left"
     );
     assert_eq!(ahead.places[HOME].days["2026-12-10"], GIB, "{ahead:?}");
+    assert_eq!(
+        ahead.places[HOME].most["2026-12-10"],
+        700 * GIB,
+        "{ahead:?}"
+    );
     write(&ahead);
     assert_eq!(
         of(ONE, &[dir.path()], "2026-12-10", as_kept(&ahead))["2026-12-10"],
@@ -464,16 +480,17 @@ fn a_keeper_writes_a_days_least_for_any_account_and_the_next_guard_goes_on_from_
     ];
     keeper.beat(DECEMBER_9 + 30.0, all);
     let kept = load(&state);
-    let all = least(&[
+    let all = read_once(least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB)]),
         (DATA, OTHER, &[("2026-12-09", 5 * GIB)]),
-    ]);
+    ]));
     assert_eq!(kept, all, "each place, its disk and its day");
     let mode = |state: &Path| fs::metadata(state.join(FILE)).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&state), 0o644, "an account that isn't root reads it");
     // A guard started again reads more in use, then less the next day.
     let mut keeper = Keeper::new(state.clone(), true);
-    keeper.beat(DECEMBER_9 + 60.0, [seen(home.clone(), ONE, 720 * GIB)]);
+    let risen = 700 * GIB + STEP - 1;
+    keeper.beat(DECEMBER_9 + 60.0, [seen(home.clone(), ONE, risen)]);
     assert_eq!(load(&state), kept, "the day's least stands");
     keeper.beat(DECEMBER_9 + DAY, [seen(home.clone(), ONE, 650 * GIB)]);
     let kept = load(&state);
@@ -540,7 +557,7 @@ fn a_file_that_isnt_what_a_guard_keeps_is_set_aside_at_the_first_beat_with_a_dis
         torn,
         "set aside as it was, over what was set aside before"
     );
-    let again = least(&[(HOME, ONE, &[("2026-12-09", 9)])]);
+    let again = read_once(least(&[(HOME, ONE, &[("2026-12-09", 9)])]));
     assert_eq!(load(&state), again, "and the days start again");
     {
         let said = said.lock().unwrap();

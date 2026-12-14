@@ -13,6 +13,15 @@
 //! oldest of them: no more than the days say, since the oldest was read
 //! from when its guard started and a day no guard ran has no reading.
 //!
+//! Beside each day's least stands its most, read at the same beats. A
+//! day's least within a line says the disk came back under it, and
+//! nothing of how far over it went between: on 13 December «no beat
+//! read the disk at or over the line» could be said of no day, since
+//! only each day's lowest reading was kept. The most is of the beats
+//! a guard that keeps it ran, so a day begun under an earlier guard
+//! has the most of what was read since, and it changes no line a disk
+//! is held to: nothing reads it but whoever asks how high a day went.
+//!
 //! Days are kept by the place a guard watches, with the number its
 //! disk had then. That number names a disk across boots only on Btrfs:
 //! elsewhere it's a device's, or a container's, which a boot may hand
@@ -63,7 +72,10 @@ pub const BEFORE: usize = 3;
 /// How far under a day's least a reading must fall before it replaces
 /// it, so a disk being cleared writes the file a few times rather than
 /// at every beat. A day that dipped within a line by less than this may
-/// so read as one that stayed past it.
+/// so read as one that stayed past it. A day's most is replaced only by
+/// a reading as far over it, so a disk that fills writes the file once
+/// for each step it gains, and a day may have gone over its most by
+/// less than this.
 pub const STEP: u64 = 64 << 20;
 
 /// One disk's least use, in bytes, by the day in UTC as `2026-12-09`.
@@ -81,6 +93,10 @@ pub struct Earlier {
     pub disk: u64,
     #[serde(default)]
     pub days: Days,
+    /// The most it had in use on each of those days a guard that
+    /// keeps a day's most read it.
+    #[serde(default, skip_serializing_if = "Days::is_empty")]
+    pub most: Days,
     #[serde(flatten)]
     pub rest: Rest,
 }
@@ -93,6 +109,9 @@ pub struct Place {
     /// numbers it.
     pub disk: u64,
     pub days: Days,
+    /// The most it had in use on each of its days a guard that keeps
+    /// a day's most read it: none of a day only an earlier guard read.
+    pub most: Days,
     /// Its days on the disks it was read on before, the one left
     /// longest ago first.
     pub before: Vec<Earlier>,
@@ -115,6 +134,8 @@ struct Written {
     disk: u64,
     #[serde(default)]
     days: Days,
+    #[serde(default, skip_serializing_if = "Days::is_empty")]
+    most: Days,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     before: Option<Before>,
     #[serde(flatten)]
@@ -142,6 +163,7 @@ impl From<Written> for Place {
         let mut place = Place {
             disk: file.disk,
             days: file.days,
+            most: file.most,
             rest: file.rest,
             ..Place::default()
         };
@@ -179,6 +201,7 @@ impl From<Place> for Written {
         Written {
             disk: place.disk,
             days: place.days,
+            most: place.most,
             before,
             rest,
         }
@@ -221,6 +244,7 @@ impl Place {
         let left = Earlier {
             disk: std::mem::replace(&mut self.disk, disk),
             days: std::mem::replace(&mut self.days, taken.days),
+            most: std::mem::replace(&mut self.most, taken.most),
             rest: std::mem::replace(&mut self.rest, taken.rest),
         };
         if !(left.days.is_empty() && left.rest.is_empty()) {
@@ -288,7 +312,9 @@ pub fn load(state: &Path) -> Least {
 
 /// Keeps `used`, what the place `place` on `disk` had in use at `now`,
 /// where it's the day's first reading of that place or falls `STEP`
-/// under the day's least. A place on another disk than its days were
+/// under the day's least, and as the day's most where it's the first a
+/// guard that keeps one read or rises `STEP` over it; a day let go
+/// takes its most with it. A place on another disk than its days were
 /// kept of has them set by and goes on from those kept of this one. A
 /// new day lets go of the days past the newest `KEPT` up to it, of the
 /// days after it past as many, and of what isn't a day. Says whether
@@ -305,9 +331,20 @@ pub fn note(least: &mut Least, now: f64, place: &str, disk: u64, used: u64) -> b
     if !dated(&today) {
         return turned;
     }
+    let rose = match kept.most.get_mut(&today) {
+        Some(high) if used >= high.saturating_add(STEP) => {
+            *high = used;
+            true
+        }
+        Some(_) => false,
+        None => {
+            kept.most.insert(today.clone(), used);
+            true
+        }
+    };
     match kept.days.get_mut(&today) {
         Some(low) if used.saturating_add(STEP) <= *low => *low = used,
-        Some(_) => return turned,
+        Some(_) => return turned || rose,
         None => {
             kept.days.insert(today.clone(), used);
             kept.days.retain(|day, _| dated(day));
@@ -321,6 +358,8 @@ pub fn note(least: &mut Least, now: f64, place: &str, disk: u64, used: u64) -> b
             for day in ahead.iter().skip(KEPT) {
                 kept.days.remove(day);
             }
+            let days = &kept.days;
+            kept.most.retain(|day, _| days.contains_key(day));
         }
     }
     true
