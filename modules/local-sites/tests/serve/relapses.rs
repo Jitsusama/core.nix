@@ -23,15 +23,15 @@ fn a_page_joining_the_outage_of_a_daemon_that_had_answered_is_told_what_it_holds
     watch(&mut page, "machine");
     let mut live = false;
     loop {
-        let line = stands(&mut page);
+        let stood = stands(&mut page);
         assert!(
-            !line.is_null(),
+            !stood.is_null(),
             "a daemon that answers and then fails never told its page of both"
         );
-        if live && line["state"] == "broken" {
+        if live && stood["state"] == "broken" {
             break;
         }
-        live = live || line["state"] == "live";
+        live = live || stood["state"] == "live";
     }
     let mut later = own_page(&served, "away");
     ask(
