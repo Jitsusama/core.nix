@@ -101,7 +101,12 @@ impl Held {
 
     /// A screen came to be looked at, or none is any more: the light is
     /// said not yet read as a look begins, and the machine daemon hung up
-    /// on as the last ends. Whether that changed anything.
+    /// on as the last ends. With nothing looking, what's held is served
+    /// as read again, as it is before the first look: a look ended
+    /// before its light was read left the Room Light saying so, with no
+    /// act, to whatever read the rows without looking, the launcher's
+    /// walk of every row among them (goes-places, 2026-12-14). Whether
+    /// that changed anything.
     pub fn look(&mut self, looking: bool) -> bool {
         if self.looking == looking {
             return false;
@@ -110,8 +115,13 @@ impl Held {
         if looking {
             self.looks += 1;
             self.reading = Reading::Waiting;
-        } else if let Some(stream) = self.stream.take() {
-            let _ = stream.shutdown(Shutdown::Both);
+        } else {
+            if let Some(stream) = self.stream.take() {
+                let _ = stream.shutdown(Shutdown::Both);
+            }
+            if !self.records.is_empty() {
+                self.reading = Reading::Read;
+            }
         }
         true
     }
@@ -127,13 +137,17 @@ impl Held {
 
     /// The connection made for the look numbered `look` ended, the
     /// machine daemon not answering or hanging up: the light is said not
-    /// read while a screen is looked at. Whether it was.
-    pub fn ended(&mut self, _look: u64) -> bool {
+    /// read while that look still stands. Whether it was. A look ending
+    /// hangs up itself, and the thread hearing it comes back after the
+    /// next has begun: that end says nothing of the look that stands,
+    /// which was said unread at once and left unasked for a moment.
+    pub fn ended(&mut self, look: u64) -> bool {
         self.stream = None;
-        if self.looking {
+        let stands = self.looking && self.looks == look;
+        if stands {
             self.lapsed(true);
         }
-        self.looking
+        stands
     }
 
     /// How long a connection may hear nothing before the drawer is said

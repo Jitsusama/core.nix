@@ -589,7 +589,8 @@ fn follow_light(shared: &Shared, socket: &Path) {
             }
         }
         // A look the machine daemon didn't answer, or stopped answering,
-        // says the light isn't read, and asks again in a moment.
+        // says the light isn't read, and asks again in a moment. One begun
+        // since this connection's own look ended is asked about at once.
         let mut daemon = lock(&shared.daemon);
         if daemon.light.ended(look) {
             refresh(&shared.served, &mut daemon);
