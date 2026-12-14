@@ -90,6 +90,14 @@
       }"
       "EERO_NETWORK=${../../eero/home-network.json}"
       "EERO_ROWS=${../../eero/tests/rows.json}"
+      # What a question means comes from the meaning daemon's stand-in, told
+      # by a case, since a question's letters find no row and only a meaning
+      # puts one below Ask's for him to move to.
+      "MEANING=${
+        pkgs.writers.writePython3 "stand-in-meaning" {
+          doCheck = false;
+        } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-meaning.py)
+      }"
     ];
     shell.launcher.providers.eero.enable = true;
     # Ask is served by a stand-in that never answers, so a question stays
