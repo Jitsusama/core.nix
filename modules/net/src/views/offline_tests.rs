@@ -200,7 +200,7 @@ fn a_console_off_asked_for_is_refused_as_off_and_since_when() {
 }
 
 #[test]
-fn a_refusal_says_since_when_as_of_now_as_the_line_does() {
+fn a_refusal_says_since_when_as_of_now_as_the_line_does_and_how_old_its_record_is() {
     let network = network();
     let later = network.collected_at + 3 * 3600;
     let failure = find_at(&network, "game console 2", later).expect_err("it's off");
@@ -211,14 +211,56 @@ fn a_refusal_says_since_when_as_of_now_as_the_line_does() {
     );
     assert_eq!(
         failure.why.as_deref(),
-        Some("eero last saw it on the network 7 d 5 h ago"),
-        "the refusal counts from the record's read, not now"
+        Some("eero last saw it on the network 7 d 5 h ago, by net's record read 3 h ago"),
+        "the refusal counts from the record's read, not now, or hides how old it is"
+    );
+    // Five minutes is a few of the daemon's rounds: a record no older is
+    // news of now.
+    for (after, old) in [(300, false), (301, true)] {
+        let failure = find_at(&network, "game console 2", network.collected_at + after)
+            .expect_err("it's off");
+        assert_eq!(
+            failure
+                .why
+                .is_some_and(|why| why.contains("net's record read")),
+            old,
+            "a record read {after} s ago was said otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_device_on_named_for_an_off_consoles_address_doesnt_answer_for_it() {
+    let mut network = network();
+    network.devices[0].name = "02:00:00:00:00:18".into();
+    let found = find(&network, "02:00:00:00:00:18").map(|device| &device.id);
+    assert_eq!(
+        found.map_err(|failure| failure.exit),
+        Err(Exit::Unavailable),
+        "a device on whose name spells a console off's address was taken for it"
     );
 }
 
 #[test]
-fn two_consoles_off_by_one_name_are_refused_as_the_last_on() {
-    let network = with_another_off("game console 2", None);
+fn a_record_written_before_consoles_off_were_kept_reads_with_none() {
+    let mut record = serde_json::to_value(network()).expect("the record writes");
+    let had = record
+        .as_object_mut()
+        .and_then(|fields| fields.remove("offline"));
+    let read: Network = serde_json::from_value(record).expect("it reads without them");
+    assert!(
+        had.is_some() && read.offline.is_empty(),
+        "a record with no consoles off didn't read as none: {:?}",
+        read.offline
+    );
+}
+
+#[test]
+fn two_consoles_off_by_one_name_are_refused_as_the_one_eero_lists_first() {
+    // The second last on later than the first, so the refusal is held to
+    // eero's order, the last on first, not to the times net reads.
+    let later = network().offline[0].since.map(|since| since + 60);
+    let network = with_another_off("game console 2", later);
     let failure = find(&network, "game console 2").expect_err("both are off");
     assert_eq!(
         failure.why,
