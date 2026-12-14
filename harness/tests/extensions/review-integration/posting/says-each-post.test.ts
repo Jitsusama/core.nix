@@ -171,19 +171,30 @@ describe("a post a session makes in the person's name", () => {
 		expect(recordedOn()).toEqual({ by: "own" });
 	});
 
-	it("says the verdict a review went with, where its host takes no other on their own change", async () => {
-		keeping({ own: ["morgan"] });
-		const { reviewsAs, said } = over(3310, windowHolding());
+	it("says a remark, and no verdict, where the review's host refused the review and took a remark sent beside it", async () => {
+		const ctx = windowHolding(`review ${link(3310)}`);
+		const { call, reviewsAs, said } = over(3310, ctx, {
+			"--method POST repos/Harbour/world/pulls/3310/reviews": {
+				code: 1,
+				stderr: "HTTP 502: Bad Gateway",
+			},
+		});
+		await call("review_see", 3310, { action: "diff" }, ctx);
+		await call(
+			"review_draft",
+			3310,
+			{
+				action: "finding",
+				path: "lib/pool.rb",
+				body: "The whole file floats.",
+			},
+			ctx,
+		);
 
 		await reviewsAs("approve");
 
 		expect(said()).toEqual([
-			postsOn(3310, "Reviewed", {
-				kind: "review",
-				verdict: "comment",
-				on: "own",
-				posts: 1,
-			}),
+			postsOn(3310, "Remarked on", { kind: "remark", on: "line", posts: 1 }),
 		]);
 	});
 
