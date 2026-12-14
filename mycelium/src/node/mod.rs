@@ -27865,6 +27865,7 @@ mod tests {
     mod begun_paced;
     // And a folder a boot took, made again for its session.
     mod made_again;
+    mod made_said;
     // And a session that ran in a cut tree, begun again in it.
     mod tree_again;
     // And what a session's row says of its return.

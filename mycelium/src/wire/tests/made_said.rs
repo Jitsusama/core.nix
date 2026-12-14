@@ -1,0 +1,50 @@
+//! What the program that made a machine says it did to it, and what
+//! the node answers it kept, as the socket reads each and writes it
+//! back.
+
+use crate::wire::{Request, Response};
+
+// A maker's program and a node may be builds apart, so the line each
+// writes is held to the letter here.
+#[test]
+fn a_makers_word_and_its_answer_are_written_as_they_are_read() {
+    for word in ["stopped", "started", "released"] {
+        let said = format!(
+            r#"{{"MadeSaid":{{"place":"tern-place","said":"{word}","by":"the person, by hand"}}}}"#
+        );
+        let ask: Request = serde_json::from_str(&said).expect("the word reads");
+        assert_eq!(
+            serde_json::to_string(&ask).expect("it writes"),
+            said,
+            "{word} is written as it was read"
+        );
+    }
+    for kept in [false, true] {
+        let answered = format!(r#"{{"MadeSaid":{{"kept":{kept},"words":"of tern"}}}}"#);
+        let answer: Response = serde_json::from_str(&answered).expect("the answer reads");
+        assert_eq!(
+            serde_json::to_string(&answer).expect("it writes"),
+            answered,
+            "an answer that kept it, {kept}, is written as it was read"
+        );
+    }
+}
+
+#[test]
+fn a_makers_word_that_is_none_of_the_three_or_says_nobody_is_no_ask() {
+    let known = r#"{"MadeSaid":{"place":"tern-place","said":"stopped","by":"a hand"}}"#;
+    assert!(
+        serde_json::from_str::<Request>(known).is_ok(),
+        "one of the three, with whose words they are, reads"
+    );
+    for said in [
+        r#"{"MadeSaid":{"place":"tern-place","said":"paused","by":"a hand"}}"#,
+        r#"{"MadeSaid":{"place":"tern-place","said":"stopped"}}"#,
+        r#"{"MadeSaid":{"said":"stopped","by":"a hand"}}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<Request>(said).is_err(),
+            "{said} is refused as no ask"
+        );
+    }
+}
