@@ -6,7 +6,8 @@
 # Each surface of each act says one of three things:
 #
 # - has: where it is, as a file of core.nix and the words it holds, or a
-#   mycelium command and the words its --help says, or a pi tool by name;
+#   mycelium command and the words its --help says, or by name a pi tool
+#   or a command he types in a pi window;
 # - owed: who brings it (a cell's address), by when (local time), and why
 #   it isn't there yet;
 # - waived: why the surface never will, in a sentence.
@@ -20,8 +21,9 @@
 # an act in it the table doesn't name fails, so a gained act can't go unseen.
 # Two are read: the launcher's session row, its verb:agent: ids, and the
 # ways out of a cell the map opens, their words in site/opened.ts.
-# The pi tools aren't read, since the harness that holds them isn't an input
-# of core.nix; each session has says where its tool does the act.
+# The pi tools and commands aren't read, since the harness that holds them
+# isn't an input of core.nix; each session has says where its tool or its
+# command does the act.
 #
 # A has proves its words are where it says, not that the surface's code
 # offers the act, which the surfaces' own tests prove, nor that an act is
@@ -37,10 +39,10 @@ through = "the cells standing needs-you, as mycelium cells --standing needs-you 
 command = "cells"
 holds = "`needs-you,stuck`"
 
-[act.session.owed]
-by = "85PKB2"
-due = "2026-11-24 18:30"
-why = "person_needs reads them, and /needs lists and picks, still unmerged"
+# person_needs reads what waits on him across the machine, and `/needs`,
+# which he types, lists them and goes to the one he picks.
+[act.session.has]
+tool = "person_needs"
 
 [act.map.has]
 file = "modules/mycelium/site/site.ts"
@@ -55,15 +57,14 @@ name = "go"
 says = "go to a cell: its window raised, or one opened"
 through = "the launcher's go, as mycelium-link mycelium:cell/ADDRESS@MACHINE/go asks it"
 
-[act.cli.owed]
-by = "KP0L6A"
-due = "2026-11-25 18:00"
-why = "mycelium go, which joins a held cell's window"
+[act.cli.has]
+command = "attach"
+holds = "a cell's name, its address or words of its title"
 
-[act.session.owed]
-by = "85PKB2"
-due = "2026-11-24 20:00"
-why = "show_person only points at a terminal"
+# `/cell ADDRESS go`, which he types, asks the launcher's go; a pick in
+# `/needs` goes the same way.
+[act.session.has]
+tool = "/cell"
 
 [act.map.has]
 file = "modules/mycelium/site/opened.ts"
@@ -83,19 +84,20 @@ command = "said"
 holds = "when each was taken up and answered"
 
 [act.session.owed]
-by = "85PKB2"
-due = "2026-11-25 12:00"
-why = "mesh_send and mesh_read show sent and replied, not working"
+by = "XL4N3E"
+due = "2026-12-18 13:00"
+why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-26 18:00"
+by = "1HE06W"
+due = "2026-12-16 13:00"
 why = "it hands talk to the launcher, and shows nothing back"
 
-[act.launcher.owed]
-by = "42P0R4"
-due = "2026-11-24 20:00"
-why = "talk to an asking cell goes to an inbox it doesn't read"
+# A talk to a cell that asks shows what it asks first, and his words
+# answer it.
+[act.launcher.has]
+file = "modules/quickshell/launcher/Agents.qml"
+holds = "function answerTalks(session)"
 
 [[act]]
 name = "asked"
@@ -104,13 +106,13 @@ through = "a cell's asked, its wants where a node sends none (mycelium#426)"
 
 [act.cli.owed]
 by = "KP0L6A"
-due = "2026-11-26 12:00"
-why = "unanswered says how a question opens, not all of it"
+due = "2026-12-21 13:00"
+why = "cells -o json says a want on one line, cut short, as asks; no command says it whole with its choices"
 
 [act.session.owed]
-by = "85PKB2"
-due = "2026-11-25 12:00"
-why = "mesh_read gives a peer's question, not a want's whole text and choices"
+by = "XL4N3E"
+due = "2026-12-18 13:00"
+why = "/needs and person_needs give a want on one line; a pick in /needs is to show it whole with its choices"
 
 # The map by talk, redrawn on 12 December 2026 to a drawing Joel said yes
 # to, says of a cell that asks only its one line, beside its name. The
@@ -118,10 +120,9 @@ why = "mesh_read gives a peer's question, not a want's whole text and choices"
 [act.map]
 waived = "a want's whole text and choices are the launcher's alone: an opened cell leads there"
 
-[act.launcher.owed]
-by = "42P0R4"
-due = "2026-11-24 20:30"
-why = "For You shows a question's last line"
+[act.launcher.has]
+file = "modules/quickshell/launcher/TalkAnswers.js"
+holds = "What a want asks in full"
 
 [[act]]
 name = "answer"
@@ -133,19 +134,18 @@ command = "steer"
 holds = "goes into the steer inbox"
 
 [act.session.owed]
-by = "85PKB2"
-due = "2026-11-25 12:00"
-why = "/needs goes to the cell by its go link, answered in the launcher until typing speaks as him"
+by = "XL4N3E"
+due = "2026-12-18 13:00"
+why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-26 18:00"
+by = "1HE06W"
+due = "2026-12-16 13:00"
 why = "it hands an answer to the launcher's talk"
 
-[act.launcher.owed]
-by = "42P0R4"
-due = "2026-11-24 20:00"
-why = "an answer goes to an inbox an asking cell doesn't read"
+[act.launcher.has]
+file = "modules/quickshell/launcher/TalkAnswers.js"
+holds = "his Return answers it"
 
 [[act]]
 name = "sprout"
@@ -164,10 +164,10 @@ tool = "mesh_sprout"
 file = "modules/mycelium/site/sprout.ts"
 holds = "mycelium:sprout?words="
 
-[act.launcher.owed]
-by = "42P0R4"
-due = "2026-11-25 12:00"
-why = "a link with no folder, and a zone by name, wait on core.nix#6373 and #6378"
+# Start New Work asks which repository or zone to start it in.
+[act.launcher.has]
+file = "modules/quickshell/launcher/words/agents.json"
+holds = '"startsAsks"'
 
 [[act]]
 name = "forage"
@@ -192,9 +192,9 @@ file = "modules/mycelium/site/opened.ts"
 holds = ["purpose: forage?.purpose", "keptRows(forage?.documents"]
 
 [act.launcher.owed]
-by = "42P0R4"
-due = "2026-11-25 12:00"
-why = "its drawer says what a cell is for, and none of its plans"
+by = "B3QV1X"
+due = "2026-12-16 18:00"
+why = "a cell's page says its quest and its plan, how much is done and what is next, with the switch to the rebuilt Agents"
 
 [[act]]
 name = "hold"
@@ -205,14 +205,15 @@ through = "mycelium steer ADDRESS with act pause or resume, and holds ID again f
 command = "steer"
 holds = "pause, resume, stop or close"
 
-[act.session.owed]
-by = "85PKB2"
-due = "2026-11-24 20:00"
-why = "a session steers by running mycelium steer, with no tool of its own"
+# `/cell ADDRESS hold` pauses a cell and `wake` resumes it, each he types
+# and the session signs. A wake lifts a cell's hold, never a pause he put
+# himself.
+[act.session.has]
+tool = "/cell"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-25 18:00"
+by = "1HE06W"
+due = "2026-12-17 13:00"
 why = "the ways out of a cell the map opens hold no pause or resume"
 
 [act.launcher.has]
@@ -229,13 +230,13 @@ command = "steer"
 holds = "pause, resume, stop or close"
 
 [act.session.owed]
-by = "85PKB2"
-due = "2026-11-24 20:00"
-why = "a session steers by running mycelium steer, with no tool of its own"
+by = "XL4N3E"
+due = "2026-12-18 13:00"
+why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-26 18:00"
+by = "1HE06W"
+due = "2026-12-17 13:00"
 why = "the ways out of a cell the map opens hold no stop"
 
 [act.launcher.has]
@@ -252,13 +253,13 @@ command = "steer"
 holds = "pause, resume, stop or close"
 
 [act.session.owed]
-by = "85PKB2"
-due = "2026-11-24 20:00"
-why = "a session steers by running mycelium steer, with no tool of its own"
+by = "XL4N3E"
+due = "2026-12-18 13:00"
+why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-26 18:00"
+by = "1HE06W"
+due = "2026-12-18 13:00"
 why = "the ways out of a cell the map opens hold no close"
 
 [act.launcher.has]
@@ -268,27 +269,26 @@ holds = '"id": "verb:agent:close"'
 [[act]]
 name = "park"
 says = "park a cell, its program ended, to wake when it's spoken to"
-through = "the harness's parking steer, which 5HJZ8Z is bringing"
+through = "mycelium steer ADDRESS with act park, and act wake for one parked"
 
-[act.cli.owed]
-by = "KP0L6A"
-due = "2026-11-24 21:00"
-why = "mycelium steer takes act park on mycelium's train 53, then core's pin of it"
+[act.cli.has]
+command = "steer"
+holds = "park, saying when it was asked as `at`"
 
 [act.session.owed]
-by = "85PKB2"
-due = "2026-11-26 12:00"
-why = "no tool parks a cell until the harness's steer does"
+by = "XL4N3E"
+due = "2026-12-18 13:00"
+why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-26 18:00"
+by = "1HE06W"
+due = "2026-12-17 13:00"
 why = "the ways out of a cell the map opens hold no park"
 
 [act.launcher.owed]
-by = "42P0R4"
-due = "2026-11-26 12:00"
-why = "it wakes a parked cell, and parks none until the harness can"
+by = "B3QV1X"
+due = "2026-12-17 18:00"
+why = "it wakes a parked cell and parks none; steer takes park now, so a cell's acts gain Park beside Wake after the switch"
 
 [[act]]
 name = "looks"
@@ -297,17 +297,17 @@ through = "the looks folder the harness writes, as the to-do daemon reads it"
 
 [act.cli.owed]
 by = "KP0L6A"
-due = "2026-11-26 12:00"
+due = "2026-12-21 13:00"
 why = "no command reads the look list"
 
-[act.session.owed]
-by = "85PKB2"
-due = "2026-11-24 18:30"
-why = "/needs opens a look, marks it opened, and clears it as cleared by him, still unmerged"
+# `/needs`, which he types, lists his look list, opens a look, clears it
+# as cleared by him, or goes to the session that pointed.
+[act.session.has]
+tool = "/needs"
 
 [act.map.owed]
-by = "KP0L6A"
-due = "2026-11-26 18:00"
+by = "1HE06W"
+due = "2026-12-18 13:00"
 why = "the map draws cells, and none of his looks"
 
 [act.launcher.has]
@@ -316,7 +316,7 @@ holds = '"id": "for-you:kind:look"'
 
 [[act]]
 name = "carry"
-says = "carry a cell's quest from the machine it runs on to another, as home from a room"
+says = "carry a cell's quest from the machine it runs on to another, as home from a worker machine"
 through = "the node's carry of a quest to a machine, from his own login, as mycelium carry asks it"
 
 [act.cli.has]
@@ -325,8 +325,8 @@ holds = "The machine it goes to"
 
 [act.session.owed]
 by = "XL4N3E"
-due = "2026-12-10 18:00"
-why = "a session carries by running mycelium carry, with no tool of its own"
+due = "2026-12-18 13:00"
+why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
 # The carry home is the launcher's alone, on purpose.
 [act.map]
