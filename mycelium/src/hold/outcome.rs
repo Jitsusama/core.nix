@@ -174,6 +174,25 @@ pub fn path(dir: &Path, id: &str) -> PathBuf {
 ///
 /// Where the file can't be written.
 pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
+    put(dir, outcome, false)
+}
+
+/// Keeps `outcome` as [`write`] does, its file saying `"unread": true`
+/// beside it: the holder has not yet read the program's last output to
+/// its end, so `tail` and `typed` may still change. The holder writes
+/// the file again without the key once it has ([`rewrite`]); one killed
+/// between the two leaves a file that says it for good. A file from a
+/// holder before the key says none, and reads as whole.
+///
+/// # Errors
+///
+/// Where the file can't be written.
+pub fn write_unread(dir: &Path, outcome: &Outcome) -> io::Result<()> {
+    put(dir, outcome, true)
+}
+
+/// Keeps `outcome` in `dir`, its file saying `unread` where that is so.
+fn put(dir: &Path, outcome: &Outcome, unread: bool) -> io::Result<()> {
     // Written beside it under a name no reader takes, then put in its
     // place, so a reader finds all of it or none.
     let writing = dir.join(format!(".{}.ended.part", outcome.id));
@@ -194,7 +213,11 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
             .collect(),
         ..outcome.clone()
     };
-    file.write_all(&serde_json::to_vec(&kept).map_err(io::Error::other)?)?;
+    let mut said = serde_json::to_value(&kept).map_err(io::Error::other)?;
+    if unread && let Some(said) = said.as_object_mut() {
+        said.insert("unread".to_owned(), true.into());
+    }
+    file.write_all(&serde_json::to_vec(&said).map_err(io::Error::other)?)?;
     drop(file);
     fs::rename(&writing, path(dir, &outcome.id))?;
     prune(dir, SystemTime::now());

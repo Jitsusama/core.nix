@@ -1028,8 +1028,8 @@ pub async fn hold(
         counted: record.counted(),
     };
     // Kept before the record goes, so nobody asking after the hold finds
-    // neither, and again once its last output is read, with its last
-    // words among it.
+    // neither, saying its last output unread, and again once that is
+    // read, with its last words among it.
     keeps(holding, &ended);
     // The terminal's other end goes with the program, so its last output
     // ends as it did, then whoever is joined is let go.
@@ -1046,10 +1046,9 @@ pub async fn hold(
     ended.tail = shown.last_words();
     ended.typed = shown.typed_in();
     // Only over what it kept first, as a hold started again as its id
-    // since keeps its own.
-    if ended != first
-        && let Err(error) = outcome::rewrite(holding.dir, &first, &ended)
-    {
+    // since keeps its own; and whether or not the tail moved, since
+    // the file then says it is whole.
+    if let Err(error) = outcome::rewrite(holding.dir, &first, &ended) {
         logs(&format!(
             "mycelium: {} ended, but its last words weren't kept: {error}",
             holding.id.as_bytes().escape_ascii(),
@@ -1078,7 +1077,7 @@ fn asked_of(last: Option<(ExitStatus, bool)>, marked: bool) -> bool {
 
 /// Keeps how the hold `holding` ended, saying on its log where it can't.
 fn keeps(holding: &Holding<'_>, ended: &Outcome) {
-    if let Err(error) = outcome::write(holding.dir, ended) {
+    if let Err(error) = outcome::write_unread(holding.dir, ended) {
         logs(&format!(
             "mycelium: {} ended, but how wasn't kept: {error}",
             holding.id.as_bytes().escape_ascii(),
