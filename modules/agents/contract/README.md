@@ -1132,7 +1132,8 @@ its last second, which it judges each five seconds too while the
 watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
-count back. A reading that ran out while no
+count back; one served ahead that the clock then passes whole ran out
+too, though no pace fell inside its span. A reading that ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1141,7 +1142,8 @@ refusal in its own words, or a cadence-spec that took the watch and
 hasn't answered it two waits on. A place cadence-spec says it has
 read whose reading ran out on a watch that is answered, or came
 with none, is said there too, once, with the two seconds, and once
-as cadence-spec reads it again. Its socket and open work's file are
+as it has a reading again, whether cadence-spec read it again or the
+clock reached one served ahead. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one
@@ -1229,13 +1231,16 @@ finds itself doing one of those asks for the row instead.
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is raised
-  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  answered, 64 asked wrongly), and one already on the cell is asked the
+  same ahead of it, never raised on its file's word, since an ostiole
+  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
   host's viewer), its own window opens as before, which the next Go To
   raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. A press the
-  ostiole is asked for went; what (3) or (4) then can't open is told as it
-  comes.
+  ostiole, or its bare join where no Ostiole is installed. An ostiole is
+  asked only for a cell (3) or (4) has a way to open: one with no hold
+  here, or no words to view or join it by, is refused as it's pressed. A
+  press the ostiole is asked for went; what (3) or (4) then can't open
+  all the same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

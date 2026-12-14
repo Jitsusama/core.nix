@@ -886,11 +886,15 @@ ShellRoot {
             && asked(Niri.spawned.join(" "))?.classed === named,
             `${kept} ${JSON.stringify(Sessions.attaching)} ${Niri.spawns.length - before}`);
         root.unjoined = "";
-        // Told as its opening is, after the ostioles were asked: the
-        // press itself went as far as asking them.
-        Sessions.wakeToGo(null, out);
-        expect("one with no words to join by is told unjoined, as a bare join tells it",
-            root.unjoined === "OUTRCH" && Niri.spawns.length === before + 3, root.unjoined);
+        // Refused as it's pressed, no ostiole asked first, so the press
+        // is told it didn't go while what pressed still listens.
+        Sessions.asksOstiole = () => {
+            root.unjoined += " asked";
+        };
+        const refused = Sessions.wakeToGo(null, out);
+        expect("one with no words to join by is refused unjoined, as a bare join refuses it",
+            refused === false && root.unjoined === "OUTRCH"
+            && Niri.spawns.length === before + 3, `${refused} ${root.unjoined}`);
         root.unjoined = "";
         Sessions.asksOstiole = asks;
         Sessions.portalWords = null;

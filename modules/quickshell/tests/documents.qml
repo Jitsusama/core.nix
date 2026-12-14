@@ -464,12 +464,21 @@ ShellRoot {
             Expect.expect("rows moving under a key's ask ask its words again once answered",
                 held && borrower.found.words === "cells" && link.asked === apart + 5,
                 JSON.stringify([held, borrower.found.words, link.asked - apart]));
-            afresh(["row:calendar:own"]);
+            // That last ask is left unanswered, as by a daemon that drops one: it held back
+            // every later one for the shell's life, the cells found following the fleet
+            // no more (a council, 2026-12-14).
             borrower.searched.disconnect(heardApart);
             borrower.ended();
             borrower.link.took([], ["row:calendar:mover"]);
             Expect.expect("and with the search ended, rows moving ask nothing",
                 link.asked === apart + 5, link.asked - apart);
+            asked("cell")();
+            borrower.link.took([borrowed("mover", "", 9216)], []);
+            Expect.expect("an ask afresh left unanswered holds back none of the next search",
+                link.asked === apart + 7, link.asked - apart);
+            afresh(["row:calendar:own"]);
+            borrower.ended();
+            borrower.link.took([], ["row:calendar:mover"]);
             borrower.findsApart = false;
             // A place that never says its search ended, as Programs, Code and Capture don't,
             // ends it by its rows going undrawn: what it found and kept stood for the shell's

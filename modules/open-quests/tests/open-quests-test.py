@@ -913,17 +913,78 @@ def a_pass_keeps_its_own_time_whatever_it_weighs(kept: Kept) -> None:
     kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. First"))
     assert kept.run(*seen, through=clock_off(kept, "+30d")).returncode == 0
     assert json.loads(record.read_text())["at"] > now + 29 * DAY
+    # A pass behind it that can't keep its record keeps no time either, so the next is
+    # behind again and says so: the guard reaches the first pass to keep a record. An
+    # account that may write in any folder, as a build's may be, has none to be refused.
+    if os.geteuid():
+        record.parent.chmod(0o500)
+        try:
+            for _ in range(2):
+                ran = kept.run(*seen)
+                assert (ran.returncode, ran.stderr.count(behind)) == (1, 1), ran.stderr
+        finally:
+            record.parent.chmod(0o700)
+    else:
+        print("not run as this account: a record that can't be kept")
     # The pass after is behind it and says so once, and the one after that is behind none.
     for said in (1, 0):
         ran = kept.run(*seen)
         assert (ran.returncode, ran.stderr.count(behind)) == (0, said), ran.stderr
-    # A time kept for the last pass that is none, or one no calendar holds, is no time
-    # kept: no pass is behind it.
-    for at in ("soon", 10**400, 1e18):
+
+
+def a_pass_behind_takes_all_an_end_no_pass_kept_holds(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    now = time.time()
+    behind = "clock reads behind the last pass's"
+    kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. First"))
+    assert kept.run(*seen, through=clock_off(kept, "+30d")).returncode == 0
+    # A quest that ended since, with a plan, has no end kept: the pass behind keeps one
+    # with all the quest holds, so the plan is none written since at the pass after.
+    folder = ended_at(kept, ENDED, now - HOUR)
+    (folder / "plans").mkdir()
+    (folder / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    ran = kept.run(*seen)
+    assert (ran.returncode, ran.stderr.count(behind)) == (0, 1), ran.stderr
+    ends = json.loads(record.read_text())["ended"]
+    assert sorted(ends[str(folder)]["holds"]) == ["plans/PLAN_1.md"]
+    assert sorted(ends_after(kept, record)[ENDED]["holds"]) == ["plans/PLAN_1.md"]
+
+
+def a_kept_time_no_calendar_holds_is_none_kept(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    now = time.time()
+    behind = "clock reads behind the last pass's"
+    kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. First"))
+    folder = ended_at(kept, ENDED, now - 10 * DAY, updated=day_of(now - 10 * DAY))
+    assert kept.run(*seen).returncode == 0
+
+    def kept_as(at: object) -> None:
         was = json.loads(record.read_text())
         record.write_text(json.dumps(was | {"at": at}))
+
+    # A time kept for the last pass that is none, or one no calendar holds, is no time
+    # kept: no pass is behind it, and all else the record holds is read as it is, so a
+    # pass reads no file again.
+    for at in ("soon", 10**400, 1e18, 1e300):
+        kept_as(at)
         ran = kept.run(*seen)
-        assert (ran.returncode, behind in ran.stderr) == (0, False), ran.stderr
+        assert (ran.returncode, behind in ran.stderr) == (0, False), (at, ran.stderr)
+        assert kept.index()["files_read"] == 0, at
+    # Nor is a pass behind it unsaid. A session sat down on the ended quest two days
+    # ago, and a plan was written by hand after: the pass lists the quest as ended anew
+    # for it, and takes the plan as held.
+    ended_at(kept, ENDED, now - 2 * DAY, updated=day_of(now - 2 * DAY), sessions=SITTING)
+    assert kept.run(*seen).returncode == 0
+    (folder / "plans").mkdir()
+    (folder / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    kept_as(1e18)
+    ran = kept.run(*seen)
+    assert (ran.returncode, behind in ran.stderr) == (0, False), ran.stderr
+    assert "since told" in ran.stderr, ran.stderr
+    ends = json.loads(record.read_text())["ended"]
+    assert sorted(ends[str(folder)]["holds"]) == ["plans/PLAN_1.md"]
 
 
 def an_end_an_earlier_program_kept_is_weighed_by_its_pass(kept: Kept) -> None:
@@ -2149,6 +2210,8 @@ def main() -> None:
         the_pass_after_one_under_a_clock_ahead_takes_nothing_anew,
         a_pass_under_a_clock_behind_the_last_takes_nothing_anew,
         a_pass_keeps_its_own_time_whatever_it_weighs,
+        a_pass_behind_takes_all_an_end_no_pass_kept_holds,
+        a_kept_time_no_calendar_holds_is_none_kept,
         an_end_an_earlier_program_kept_is_weighed_by_its_pass,
         a_late_pass_counts_what_it_didnt_read_of_a_quest_that_ended,
         a_quest_is_its_folder_whatever_its_readme_claims,

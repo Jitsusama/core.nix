@@ -29,9 +29,17 @@ function partsOf(place) {
     return text === "" ? [] : text.split("/");
 }
 
+// What is looked up by a word the daemon serves, held by no name every
+// object has: a kind a newer daemon serves, were it "constructor" or
+// "toString", is then no place this shell knows, where a plain object
+// answered it with a function of its own.
+function byWord(held) {
+    return Object.assign(Object.create(null), held);
+}
+
 // The kinds of thing that have a page of their own, each by the part of
 // the top its page sits under.
-const PAGES = { cell: "cells", network: "networks", machine: "machines" };
+const PAGES = byWord({ cell: "cells", network: "networks", machine: "machines" });
 
 // How many parts the longest of each has: a lens, as
 // `lens/network/<name>/rest`; a fold of Networks, `networks/rest/<shape>`;
@@ -45,22 +53,22 @@ const PAGE_LINK_PARTS = 3;
 // The places under each of the daemon's lists that stand alone, by the
 // list's name: `footprint/disk`, `machines/idle`. Health has none: each of
 // its checks steps to the place its trouble is in.
-const UNDER = {
+const UNDER = byWord({
     footprint: ["machines", "disk"],
     health: [],
     machines: ["idle", "away", "holding"]
-};
+});
 
 // The lists a page steps to, which can run past what a page holds, by the
 // kind of thing the page is of: `network/<name>/networks`,
 // `machine/<name>/machines`, and for a cell the networks holding it and
 // the cells it started, `cell/<ADDRESS>/networks` and
 // `cell/<ADDRESS>/started`.
-const LISTS = {
+const LISTS = byWord({
     cell: ["networks", "started"],
     machine: ["networks", "machines"],
     network: ["networks", "machines"]
-};
+});
 
 // Whether `parts` name a thing's page, or a list of that page's: the
 // thing's kind, its name and, for a list, which.
@@ -105,7 +113,7 @@ function served(place) {
 // collection of the launcher's, by its source's name, or one of Agents'
 // own rows. The queue is the source named for its jobs, and Spec is
 // Agents' own row over cadence's axes, as Agents lists it today.
-const OURS = {
+const OURS = byWord({
     asked: { collection: "asked" },
     landed: { own: "landed" },
     queue: { collection: "jobs" },
@@ -113,15 +121,15 @@ const OURS = {
     spec: { own: "spec" },
     spend: { collection: "spend" },
     start: { own: "start" }
-};
+});
 
 // The things of the launcher's a place names by an id of theirs, each by
 // the collection that holds them and what the id is called there.
-const OURS_BY = {
+const OURS_BY = byWord({
     budget: { collection: "spend", names: "budget" },
     quest: { collection: "quests", names: "quest" },
     repository: { collection: "code", names: "repository" }
-};
+});
 
 // Where in the launcher a `to` it serves itself leads: `{ collection }`
 // for one of its collections, with the `quest`, `repository` or `budget`

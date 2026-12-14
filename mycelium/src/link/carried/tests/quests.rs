@@ -1,8 +1,15 @@
 //! A quest's ask as a node hands it to a link another machine
 //! dialled: where the session that asked runs crosses the node's
-//! socket with it, each word the node said and no other.
+//! socket with it, each word the node said and no other. And a
+//! session's entries as it hands them: which session asks, where
+//! one is named, crosses with them, and an ask that names one is
+//! put to no end whose hello says no `entries_as` and handed to no
+//! link whose `Carry` said none; one that names none crosses as it
+//! did.
 
 use super::*;
+use crate::link::asks::older::cannot_carry;
+use crate::link::membership::{Hello, Membership, Realm};
 
 // The machine above a worker judges a session by its own book only
 // where it hears which hold the asker runs in, with the session
@@ -26,4 +33,106 @@ fn where_a_session_runs_crosses_the_nodes_socket_with_its_quests_ask() {
             "handed on as it was said, with no word where none was"
         );
     }
+}
+
+// Which session asks a session's entries is what the machine that
+// answers them judges by, and an ask that lost it on its way is
+// answered as the person's own. So a node hands it to the link
+// another machine dialled on the line the entries cross by.
+#[test]
+fn the_session_that_asks_crosses_the_nodes_socket_with_its_entries_ask() {
+    let asked_as = json!({"session": "5e551011", "asker": "ab12cd34"});
+    let plain = json!({"session": "5e551011"});
+    for said in [asked_as, plain] {
+        let said = json!({"Entries": said});
+        let carried: Carried = serde_json::from_value(said.clone()).expect("the ask reads");
+        assert_eq!(
+            crossing(carried.asked().0),
+            Some(said),
+            "handed on as it was said, with who asks where one does"
+        );
+    }
+}
+
+// An end from before the word reads the frame passing over which
+// session asks, and its node answers the ask as the person's own.
+// So what a link is handed with a session as its asker is put to
+// no end whose hello lacks the word, and what names none still is.
+#[test]
+fn a_sessions_entries_ask_is_put_to_no_end_that_reads_no_asker() {
+    let tern = Realm {
+        name: "work".to_owned(),
+        machine: "tern".to_owned(),
+    };
+    let mut said = serde_json::to_value(tern.hello()).expect("a hello is said");
+    said["entries_as"] = json!(false);
+    let older: Hello = serde_json::from_value(said).expect("the hello reads");
+    // An asker said as null is one said, of no shape: never none.
+    for asker in [json!("ab12cd34"), Value::Null] {
+        let asked_as = json!({"Entries": {"session": "5e551011", "asker": asker}});
+        let asked_as: Carried = serde_json::from_value(asked_as).expect("the ask reads");
+        assert_eq!(
+            cannot_carry(&asked_as.asked().0, &older),
+            Some("say a session's entries to the session that asks"),
+            "an end that says only `entries` is asked none that a session asks: {asker}"
+        );
+    }
+    let plain = json!({"Entries": {"session": "5e551011"}});
+    let plain: Carried = serde_json::from_value(plain).expect("the ask reads");
+    assert_eq!(
+        cannot_carry(&plain.asked().0, &older),
+        None,
+        "entries no session asks cross to it as they did"
+    );
+}
+
+// A link runs apart from its node and may be older than it: one
+// from before the word reads the line passing over which session
+// asks, and its end asks the entries as the person's own. So an ask
+// that names a session is handed only to a link that said it
+// carries one as it connected, which a link of this build says.
+#[test]
+fn a_sessions_entries_ask_is_handed_to_no_link_that_said_no_entries_as() {
+    let asked_as = || {
+        let said = json!({"Entries": {"session": "5e551011", "asker": "ab12cd34"}});
+        let carried: Carried = serde_json::from_value(said).expect("the ask reads");
+        (carried, ())
+    };
+    let said_by = |line: Value| {
+        let line: Request = serde_json::from_value(line).expect("the line reads");
+        Carries::asked(&line).expect("a link's line").1
+    };
+    let older = said_by(json!({"Carry": {"machine": "tern", "entries": true}}));
+    assert_eq!(
+        older.reads(asked_as(), "tern").map(|_| ()),
+        Err(
+            "tern's link is too old to carry entries asked as a session; it carries them \
+             once this machine's way in starts a newer build and that machine dials \
+             again; until then ask the quest of the session they are of"
+                .to_owned()
+        ),
+        "a link that said only `entries` is handed none that a session asks"
+    );
+    let plain = json!({"Entries": {"session": "5e551011"}});
+    let plain: Carried = serde_json::from_value(plain).expect("the ask reads");
+    assert_eq!(
+        older.reads((plain, ()), "tern").map(|_| ()),
+        Ok(()),
+        "entries no session asks are handed to it as they were"
+    );
+    let word = json!({"machine": "tern", "entries": true, "entries_as": true});
+    let newer = said_by(json!({ "Carry": word }));
+    assert_eq!(
+        newer.reads(asked_as(), "tern").map(|_| ()),
+        Ok(()),
+        "a link that said the word is handed the ask"
+    );
+    let this = Carries::asked(&carries("tern", false))
+        .expect("a link's line")
+        .1;
+    assert_eq!(
+        this.reads(asked_as(), "tern").map(|_| ()),
+        Ok(()),
+        "a link of this build says the word as it connects"
+    );
 }

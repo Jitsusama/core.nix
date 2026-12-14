@@ -434,16 +434,34 @@ Scope {
             const [left] = heldLately.splice(at, 1);
             watched[left].destroy();
             delete watched[left];
+            delete actsHeld[left];
         }
     }
 
     // The rows of a place as served, none until it's watched and answered. Under a part of
     // the top, the page a door stands on is offered too while it's held there, so the
-    // launcher makes its step again as its rows change.
+    // launcher makes its step again as its rows change; and so is the page he holds from
+    // this place, whatever it lists now.
     function rowsOf(place) {
-        const rows = watched[place]?.rows() ?? [];
-        const door = doors[place];
-        return door && !rows.some(row => row.key === door.key) ? rows.concat([door]) : rows;
+        let rows = watched[place]?.rows() ?? [];
+        for (const page of [doors[place], heldFrom(place)]) {
+            if (page && !rows.some(row => row.key === page.key))
+                rows = rows.concat([page]);
+        }
+        return rows;
+    }
+
+    // The page he holds a step into from `place`, or null. The launcher makes a held step
+    // again only from a row the step above offers now (Held.js), and a cell leaves a list
+    // as its standing changes, as a door's one slot in its part is taken by the next door,
+    // so a page stood as last listed, its Pause never Resume, until he stepped out (a
+    // council, 2026-12-14). Offered while it's held, it follows the daemon. Only a row
+    // that watches a place of its own: a step into a row's acts is the list's to end.
+    function heldFrom(place) {
+        const held = maker.launcher?.held ?? [];
+        const at = held.findIndex(step => step.row?.watches === place);
+        const page = at < 0 ? null : held[at + 1]?.row ?? null;
+        return page?.watches ? page : null;
     }
 
     // What a row stepping to another place holds: that place's rows, read as they're asked
@@ -478,6 +496,38 @@ Scope {
         return typeof actMade === "function" ? actMade(ready, key, one, row) ?? null : null;
     }
 
+    // A cell's acts, kept by its place and key with the served row they're made of. A row
+    // is made again as its drawer comes, of the row served before, and a drawer comes for
+    // the rows beside the selection as an arrow asks for it: its acts made again with it
+    // were owed in the path of the very key that lands there next, eight rows a cell paid
+    // by an arrow in a turn of the keeps-up test where nothing changed (2026-12-14). So a
+    // row made of the served row it was made of before keeps the acts it had, owed again
+    // only where they aren't made yet. A row told anew is another served row, and `remade`
+    // forgets them all, what an act of the shell's is made of having changed. Those of
+    // rows no longer served go once a place holds past `actsKept`.
+    readonly property var actsHeld: ({})
+    function cellActs(ready, served, row, key) {
+        actsHeld[ready.place] = actsHeld[ready.place] ?? {};
+        const held = actsHeld[ready.place];
+        if (held[key]?.of !== served) {
+            const one = { of: served, made: false, acts: null };
+            const acts = acted(ready, row, key);
+            one.acts = () => {
+                one.made = true;
+                return acts();
+            };
+            held[key] = one;
+            const keys = Object.keys(held);
+            if (keys.length > actsKept)
+                for (const kept of keys)
+                    if (!(kept in ready.held))
+                        delete held[kept];
+        }
+        if (!held[key].made)
+            owes(ready, key, held[key].acts);
+        return held[key].acts;
+    }
+
     // A cell's acts are made as its row is first landed on, eight rows a cell, so a held
     // arrow paid for 40 in one frozen turn of the keeps-up test, its cells told again before
     // it (2026-12-14), where the tree's rows were wrapped ahead of the key that would pay
@@ -491,6 +541,8 @@ Scope {
     property int actsEachFrame: 2
     readonly property int actsKept: 512
     function owes(ready, key, acts) {
+        if (actsOwed.some(owed => owed.acts === acts))
+            return;
         actsOwed.push({ place: ready.place, key: key, acts: acts });
         if (actsOwed.length > actsKept)
             actsOwed.shift();
@@ -547,22 +599,30 @@ Scope {
         const led = typeof leads === "function" ? leads(served) ?? null : null;
         const whole = led === null ? served
             : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
-        const row = typeof worded === "function" ? worded(whole, ready) : whole;
-        if (row === null)
+        const said = typeof worded === "function" ? worded(whole, ready) : whole;
+        if (said === null)
             return null;
-        const to = Mycelium.stepTo(ready.actsOf(row))?.to ?? "";
-        const how = to === "" ? "" : Mycelium.taken(ready.place, row.thing, to);
-        if (how === "ours")
-            return lentRow(ready, row, key, Mycelium.ours(to));
+        const to = Mycelium.stepTo(ready.actsOf(said))?.to ?? "";
+        const how = to === "" ? "" : Mycelium.taken(ready.place, said.thing, to);
+        if (how === "ours") {
+            lentOut[ready.place] = lentOut[ready.place] ?? {};
+            lentOut[ready.place][key] = true;
+            return lentRow(ready, said, key, Mycelium.ours(to));
+        }
+        // A step to a place this shell knows none of, as a daemon a release ahead of it
+        // serves, is left off the row, as lentRow leaves one the launcher holds no row for:
+        // kept, the row stepped into nothing and said nothing, and its other acts were no
+        // longer listed under it either (a council, 2026-12-14).
+        const row = to === "" || how !== "" ? said : Object.assign({}, said, {
+            acts: (said.acts ?? []).filter(one => one.step !== "rows")
+        });
         // Whether its Return is an act of its own rather than its step, which a door made of
         // it reads (foundDoor). One that leads with its drawer has none: a door to its page
         // says more than the drawer beside it.
         const first = ready.actsOf(row)[0] ?? null;
-        const cell = row.kind === "cell" ? { operands: acted(ready, row, key),
+        const cell = row.kind === "cell" ? { operands: cellActs(ready, served, row, key),
             returnsFirst: first !== null && first.to !== to && first.step !== "drawer" }
             : beneath(ready, row, key);
-        if (row.kind === "cell")
-            owes(ready, key, cell.operands);
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
@@ -734,9 +794,27 @@ Scope {
         }, marked, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }
     // The rows lent are made again, as the launcher's own row for one changes: the top's,
-    // and those of each place held, where Health and a cell's page stand on them too.
+    // and those of each place held, where Health and a cell's page stand on them too. Only
+    // those: Landed's row is a new one each time a cell lands something, and every row of
+    // every place held was made again for it, a fold of fifty cells and their acts each
+    // minute or two of a busy fleet (a council, 2026-12-14). Says how many it let go.
+    // What was lent is forgotten before any is let go: the launcher reads a place's rows
+    // again as they're let go, inside that call, which lends each anew, and forgotten
+    // after it those were lost, so the next change let go none and Landed's row stood
+    // without its step from the shell's start (a run on niri, 2026-12-14).
+    readonly property var lentOut: ({})
     function lentMoved() {
-        remade();
+        let gone = 0;
+        const lent = Object.keys(lentOut).map(place => [place, Object.keys(lentOut[place])]);
+        for (const [place] of lent)
+            delete lentOut[place];
+        for (const [place, keys] of lent) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
     }
     // Every row made is let go, so each is made again as it's next read, from what its
     // making reads as that now stands: the launcher's own row lent for it, or the session
@@ -744,6 +822,8 @@ Scope {
     function remade() {
         const readies = [top].concat(Object.keys(watched).map(place => watched[place]));
         const early = readies.reduce((sum, ready) => sum + Object.keys(ready.made).length, 0);
+        for (const place of Object.keys(actsHeld))
+            delete actsHeld[place];
         for (const ready of readies)
             ready.remade();
         moved += 1;
@@ -775,9 +855,11 @@ Scope {
 
     // The same to the page of the network the node calls `name`: Networks, then its page.
     // One at rest behind its shape's fold is no row of Networks' own, and is still walked
-    // to, as a cell Cells doesn't list is.
+    // to, as a cell Cells doesn't list is. Its name is written as one part of the place, as
+    // the daemon writes it: a tree's holds a colon and a slash, which raw read as more
+    // parts, a place nothing serves.
     function networkWalk(name) {
-        return pageWalk("networks", `network/${name}`, {
+        return pageWalk("networks", `network/${Mycelium.part(name)}`, {
             key: `network:${name}`,
             name: name,
             glyph: Theme.glyph.networks
