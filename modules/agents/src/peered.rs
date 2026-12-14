@@ -1,0 +1,250 @@
+//! The daemon's own asks that are answered by the connection each came
+//! on (daemon-serve's `peered`), so what only the shell may ask is told
+//! apart from what any program of the account sends the socket, and a
+//! press of a row's the shell says a key of the person's made is said
+//! to the node as the launcher's.
+
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::{Arc, mpsc};
+
+use daemon_serve::serve::Shared;
+use serde_json::{Value, json};
+
+use crate::acts;
+use crate::asker;
+use crate::clock;
+use crate::named;
+use crate::offers;
+use crate::places;
+use crate::said::Said;
+use crate::sources::Heard;
+use crate::sprout;
+use crate::starts::{self, Keeping, Starts};
+use crate::starts_stopped;
+
+/// What answers the daemon's own asks that no connection is asked of:
+/// the ask, and the surface a press of a row's is said to the node as
+/// made on ([`pressed_on`]), none where none is or the ask is no press.
+pub type Answers = Arc<dyn Fn(&Value, Option<&'static str>) -> Option<Value> + Send + Sync>;
+
+/// What says whether a connection is the shell's, and why it isn't.
+pub type Shell = fn(&UnixStream) -> Result<(), String>;
+
+/// What a press of a row's is answered by, and what says whether the
+/// connection it came on is the shell's.
+pub struct Presses {
+    /// What answers the press, told the surface it was made on.
+    pub answers: Answers,
+    /// Whether a connection is the shell's: asker.rs's `the_shell`, and
+    /// a stand-in's word in a case, which is no shell.
+    pub shell: Shell,
+}
+
+impl Presses {
+    /// Presses `answers` answers, proved the shell's as the daemon
+    /// proves every ask of the shell's (asker.rs).
+    pub fn by_the_shell(answers: Answers) -> Self {
+        Self {
+            answers,
+            shell: asker::the_shell,
+        }
+    }
+}
+
+/// The asks answered by the connection each came on: what only the
+/// shell may ask, and each press of a row's (acts.rs's `PRESSED`).
+pub const PEERED: [&str; 15] = [
+    sprout::ASK,
+    places::ASK,
+    offers::ASK,
+    starts::TOLD,
+    starts::KEPT,
+    starts_stopped::ASK,
+    "pause",
+    "resume",
+    "stop",
+    "close",
+    "wake",
+    "park",
+    "talk",
+    "answer",
+    "withdraw-review",
+];
+
+/// The surface a press is said to the node as made on: the launcher's
+/// where the ask `said` says a key of the person's made it there
+/// (`keyed`, true) and `shell`, what asker.rs makes of its connection,
+/// takes it for the shell's; none otherwise. Both, since the shell
+/// sends what no key of his made too, as an act a walk from outside
+/// asked it for and a terminal's `launcher do`, whose talk bears words
+/// a program chose: only the shell knows which, and only its own word
+/// of it is taken. Who sent it is asked only of an ask that says
+/// `keyed`. None refuses nothing: the press is steered as one that
+/// names no surface, as every press was.
+pub fn pressed_on(
+    said: &Value,
+    shell: impl FnOnce() -> Result<(), String>,
+) -> Option<&'static str> {
+    (said["keyed"] == Value::Bool(true) && shell().is_ok()).then_some(asker::LAUNCHER)
+}
+
+/// Start New Work, asked of `node` for the shell or a portal, and where
+/// it can begin, whether the cloud can take it and Let Them Start, asked
+/// only for the shell, each told apart by the connection it came on,
+/// so no agent lifts the stop Joel put on their starts or reads his
+/// places; what the node says of the starts once they're let start is
+/// `stood` at once, rather than at the next poll. Feedback, a sprout,
+/// the places and letting them start wait on the node, so none holds up
+/// an ask after it. Each start the shell names by a
+/// token is kept on disk before the node is asked, its end before the
+/// shell hears it, and its told before that's answered, until the shell
+/// says it told Joel its end (starts.rs), so neither a restart of the
+/// shell nor one of this daemon ends it untold or tells it twice. The
+/// loop is told each change, to serve the starts' records anew. A press
+/// of a row's is answered by `presses` whoever asked, as it was, and
+/// said to the node as the launcher's only where the shell sent it and
+/// says a key of his made it ([`pressed_on`]).
+pub fn sprouts_for_the_shell(
+    shared: &Shared,
+    node: Option<PathBuf>,
+    keeping: Keeping,
+    told: mpsc::Sender<Heard>,
+    (stood, words): (Arc<starts_stopped::Told>, Said),
+    presses: Presses,
+) {
+    shared.peered(
+        &PEERED,
+        Box::new(move |said, stream| {
+            if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
+                let surface = pressed_on(said, || (presses.shell)(stream));
+                return (presses.answers)(said, surface);
+            }
+            if said["ask"] == places::ASK {
+                return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
+            }
+            if said["ask"] == offers::ASK {
+                return Some(offers::answer(|| asker::the_shell(stream), node.as_deref()));
+            }
+            if said["ask"] == starts_stopped::ASK {
+                let (answer, now) =
+                    starts_stopped::answer(asker::the_shell(stream), node.as_deref(), &words);
+                if let Some(now) = now {
+                    stood.tell(now);
+                }
+                return Some(answer);
+            }
+            // Whether the change reached the disk: a start or its end is
+            // answered either way, the shell being told as it would be with
+            // no file, but a told isn't taken, so the shell sends it again
+            // rather than a restart serving it a second time.
+            let keep = |change: &dyn Fn(&mut Starts)| {
+                let kept = keeping.change(change);
+                if let Err(why) = &kept {
+                    eprintln!("agents: can't keep {}: {why}", starts::FILE);
+                }
+                let _ = told.send(Heard::StartsMoved);
+                kept
+            };
+            if said["ask"] == starts::KEPT {
+                return Some(json!({"kept": keeping.kept(&starts::told_of(said))}));
+            }
+            let asker = asker::the_shell(stream);
+            if said["ask"] == starts::TOLD {
+                return Some(match asker {
+                    Ok(()) => {
+                        let tokens = starts::told_of(said);
+                        match keep(&|kept: &mut Starts| kept.told(&tokens)) {
+                            Ok(()) => json!({"told": tokens.len()}),
+                            Err(why) => json!({"error": {"code": "unkept",
+                                "message": format!("can't keep {}: {why}", starts::FILE)}}),
+                        }
+                    }
+                    Err(why) => json!({"error": {"code": "untold", "message": why}}),
+                });
+            }
+            // Only the shell's are kept, so no other program fills the file.
+            let token = asker.as_ref().ok().and_then(|()| starts::token_of(said));
+            if let Some(token) = &token {
+                let at = clock::now_ms();
+                let _ = keep(&|kept: &mut Starts| kept.begun(token, at));
+            }
+            let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
+            if let Some(token) = &token {
+                let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
+            }
+            Some(answer)
+        }),
+    );
+    // Told asks the shell's systemd who the shell is, as a sprout does.
+    // An answer waits on the node up to acts.rs's PATIENCE, so queued
+    // behind the shell's other acts it could come back after the Talk lets
+    // a second go (TalkAnswers.js's SENT_STANDS_MS). A search of the
+    // mycelium's places waits on the loop (asks.rs), and would hold the
+    // next letter's search and a star behind it.
+    shared.slow(&[
+        "answer",
+        "feedback",
+        "search",
+        named::ASK,
+        sprout::ASK,
+        places::ASK,
+        offers::ASK,
+        starts::TOLD,
+        starts_stopped::ASK,
+    ]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_press_is_answered_by_the_connection_it_came_on() {
+        for press in acts::PRESSED {
+            assert!(
+                PEERED.contains(&press),
+                "{press} is a press, so who made it is asked of its connection"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_press_the_shell_made_is_said_as_the_launchers() {
+        let keyed = json!({"ask": "talk", "keyed": true});
+        assert_eq!(
+            pressed_on(&keyed, || Ok(())),
+            Some("launcher"),
+            "the shell's own press, made by a key of his, is the launcher's"
+        );
+        assert_eq!(
+            pressed_on(&keyed, || Err(asker::UNPROVED.to_owned())),
+            None,
+            "one nothing proved the shell's names no surface, and is refused nothing"
+        );
+    }
+
+    #[test]
+    fn an_ask_the_shell_sends_for_a_walk_is_no_press_of_his() {
+        for unkeyed in [json!(null), json!(false), json!("true"), json!(1)] {
+            let mut said = json!({"ask": "talk"});
+            if !unkeyed.is_null() {
+                said["keyed"] = unkeyed.clone();
+            }
+            assert_eq!(
+                pressed_on(&said, || Ok(())),
+                None,
+                "the shell's ask with keyed as {unkeyed} names no surface: a walk made it"
+            );
+        }
+        let mut asked = false;
+        let _ = pressed_on(&json!({"ask": "talk"}), || {
+            asked = true;
+            Ok(())
+        });
+        assert!(
+            !asked,
+            "who sent an ask no key made isn't asked of the kernel"
+        );
+    }
+}
