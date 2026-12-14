@@ -174,6 +174,34 @@ fn a_make_cut_short_elsewhere_or_released_since_leaves_the_place_released() {
     );
 }
 
+// A crash ends no line, so the book keeps its next line straight
+// after the make cut short: that make is judged all the same, and
+// before the line that runs on from it.
+#[test]
+fn a_make_cut_short_is_judged_before_the_line_that_runs_on_from_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_with_tern_released(dir.path());
+    let now = jiff::Timestamp::now();
+    let gull = made_at("gull", "tern-place", now);
+    made_cut_short_run_on(&book, &gull, "\"tern-place\"");
+    book.made(&made_at("wren", "wren-place", now))
+        .expect("a make elsewhere is kept");
+    assert_eq!(
+        released_at(&book, "tern-place"),
+        None,
+        "a whole line that runs on from a make cut short hides it no less"
+    );
+
+    made_cut_short_run_on(&book, &gull, "\"tern-place\"");
+    book.released(&gull, "its time is up")
+        .expect("its release is kept");
+    assert_eq!(
+        released_at(&book, "tern-place").as_deref(),
+        Some("gull"),
+        "its release there, run on from a make of it cut short, ends the doubt of both"
+    );
+}
+
 // Only a make of this realm's at the place takes the place's
 // release: one at another place, another realm's at the place and
 // one whose line names no realm leave it.
