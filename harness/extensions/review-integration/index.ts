@@ -33,6 +33,10 @@ import { rowsHoldPark, tellHeldThrough } from "../../lib/guardian/wanted.ts";
 import { PASS_MOST, TAKEN_UP_AFTER_MS } from "../../lib/internal/files/pass.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { PARK_ASK } from "../../lib/internal/session/park.ts";
+import {
+	START_HANDED,
+	startHandedFor,
+} from "../../lib/internal/session/person-behind.ts";
 import { firstInWindow } from "../../lib/subagent/first-in-window.ts";
 import {
 	ReviewerArtifactsStore,
@@ -483,6 +487,20 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 		// Whose words its command line started it with, where its node
 		// says a cell asked the start for a line typed there (typed.ts).
 		await keepStartsTypedAsk(ctx, event.reason);
+		// What its command line handed it, kept in the log so a pi started
+		// again by that log reads the same words as nobody's line
+		// (lib/internal/session/person-behind.ts).
+		// Every entry, as the gate reads them. A log that can't be read
+		// keeps nothing of this start, and the host's log says so.
+		try {
+			const handed = startHandedFor(ctx.sessionManager.getEntries());
+			if (handed !== undefined) pi.appendEntry(START_HANDED, handed);
+		} catch (error) {
+			const why = error instanceof Error ? error.message : String(error);
+			process.stderr.write(
+				`[review-integration] what a start was handed couldn't be kept in its log: ${why}\n`,
+			);
+		}
 		// Which session this is, from the only thing that knows. What a
 		// session has attached is scoped by it, and a session that cannot
 		// say who it is shares a directory with every other one.

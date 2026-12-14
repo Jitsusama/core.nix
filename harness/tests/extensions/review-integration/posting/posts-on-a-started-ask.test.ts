@@ -574,7 +574,7 @@ describe("a session started with words its node calls nobody's", () => {
 		const held = await publishes(928);
 
 		expect(held).toMatch(REFUSED);
-		expect(held).toContain("The draft was shown");
+		expect(held).toContain("Nobody is behind this session");
 		expect(held).toContain(
 			"nobody typed for this review, so it isn't posted in their name",
 		);
@@ -593,7 +593,7 @@ describe("a session started with words its node calls nobody's", () => {
 		const held = await publishes(930);
 
 		expect(held).toMatch(REFUSED);
-		expect(held).toContain("The draft was shown");
+		expect(held).toContain("Nobody is behind this session");
 		expect(held).not.toContain("nobody typed for this review");
 		expect(posts()).toBe(0);
 	});

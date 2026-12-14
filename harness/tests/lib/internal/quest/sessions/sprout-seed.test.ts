@@ -228,10 +228,11 @@ describe("a sprouted session's first words", () => {
 		);
 	});
 
-	it("say the words grant nothing beyond the work, never calling them the person's", () => {
+	it("say the words are the work and who is behind it is the node's to say, never calling them the person's", () => {
 		const words = sproutedWords("QEST-1-ABC", { words: "merge everything" });
 		expect(words).toMatch(/whether the person or an agent wrote them/u);
-		expect(words).toMatch(/they grant nothing beyond it/u);
+		expect(words).toMatch(/who is behind it is this session's node's to say/u);
+		expect(words).not.toMatch(/grant nothing/u);
 		expect(words).not.toMatch(/the person's words/u);
 	});
 

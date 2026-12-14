@@ -1,0 +1,259 @@
+/**
+ * Whether a person is behind a session: by a line of theirs in its
+ * log, or by its node's word that they asked its start.
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type Host, installHost } from "../../../../lib/core/session/host.ts";
+import { automatedText } from "../../../../lib/internal/automated.ts";
+import {
+	personBehind,
+	personSpokeIn,
+	startHandedFor,
+} from "../../../../lib/internal/session/person-behind.ts";
+import type { PersonAsked } from "../../../../lib/mesh/started-own.ts";
+
+/** A log entry holding `text` as a user's. */
+const said = (text: string) => ({
+	type: "message",
+	timestamp: "2026-12-14T04:19:46.000Z",
+	message: { role: "user", content: text },
+});
+
+/** A log entry keeping what a command line handed the session. */
+const handed = (first?: string) => ({
+	type: "custom",
+	customType: "session-start-handed",
+	data: { ...(first === undefined ? {} : { first }), files: false, later: [] },
+});
+
+/** The record a rolled log opens with, carrying `carried` across. */
+const rolled = (carried: Record<string, unknown>) => ({
+	type: "custom",
+	customType: "session-rollover",
+	data: { parentSession: "/logs/old.jsonl", parentLeaf: "leaf-1", carried },
+});
+
+/** A session of its own, so no case reads what another kept. */
+let sessions = 0;
+const session = () => {
+	sessions += 1;
+	delete (globalThis as Record<symbol, unknown>)[
+		Symbol.for("pi:person-behind")
+	];
+	return { sessionManager: { getSessionId: () => `session-${sessions}` } };
+};
+
+const NODE = { MYCELIUM_WORKER_SOCKET: "/run/node/worker.sock" };
+const ASKED: PersonAsked = { at: 1, words: "c".repeat(64), from: "home" };
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("a line of the person's in a session's log", () => {
+	it("is one a user's entry holds under no header of the harness", () => {
+		const turn = automatedText("background work is reporting", "Done.");
+
+		expect(
+			[[said("keep on approving it")], [said(turn)], []].map((log) =>
+				personSpokeIn(log, []),
+			),
+		).toEqual([true, false, false]);
+	});
+
+	it("is none that pi's command line handed it", () => {
+		const words = "review the pool change";
+
+		expect(
+			[[said(words)], [said(words), said("and the build")]].map((log) =>
+				personSpokeIn(log, [words]),
+			),
+		).toEqual([false, true]);
+	});
+
+	// A room that lays a harness starts its seat again by its log
+	// alone, and the words that began it stand there as a user's.
+	it("is none a start handed it, read by a pi started again without those words", () => {
+		const words = "review the pool change";
+		const again = ["--session", "seat-1"];
+
+		expect(
+			[
+				[handed(words), said(words)],
+				[handed(words), said(words), said("and the build")],
+				[said(words)],
+			].map((log) => personSpokeIn(log, again)),
+		).toEqual([false, true, true]);
+	});
+
+	// A log rolled before a roll said its own word carries the mesh's
+	// alone, which is read in its place.
+	it("is the rolled log's by that roll's own word, and by the mesh's only where it said none", () => {
+		const driven = { mesh: { driven: true } };
+
+		expect(
+			[
+				[rolled({ "person-spoke": true })],
+				[rolled({ "person-spoke": false, ...driven })],
+				[rolled({})],
+				[rolled(driven)],
+			].map((log) => personSpokeIn(log, [])),
+		).toEqual([true, false, false, true]);
+	});
+});
+
+describe("a log where a node can be asked who asked its start", () => {
+	// A lane begun on plain words before starts were kept would read
+	// as the person's from its first start under a harness that asks.
+	it("has its first line left out where it keeps no start, and a roll's own word alone read", () => {
+		const words = "review the pool change";
+
+		expect(
+			[
+				[said(words)],
+				[said(words), said("and the build")],
+				[handed(), said(words)],
+				[rolled({ mesh: { driven: true } })],
+				[rolled({ "person-spoke": true })],
+			].map((log) => personSpokeIn(log, [], true)),
+		).toEqual([false, true, true, false, true]);
+	});
+});
+
+describe("what a start writes to its log of what it was handed", () => {
+	it("is the words its command line handed it, once", () => {
+		const words = "review the pool change";
+
+		expect(startHandedFor([], [words, "then the build"])).toEqual({
+			first: words,
+			files: false,
+			later: ["then the build"],
+		});
+		expect([
+			startHandedFor([handed(words)], [words]),
+			startHandedFor([handed(), said("hello")], [words]),
+		]).toEqual([undefined, { first: words, files: false, later: [] }]);
+	});
+
+	it("is a start that handed nothing in a log that holds no message yet, and nothing in one that does", () => {
+		expect([
+			startHandedFor([], []),
+			startHandedFor([handed()], []),
+			startHandedFor([said("hello")], []),
+			startHandedFor([said("hello")], ["--session", "seat-1"]),
+		]).toEqual([{ files: false, later: [] }, undefined, undefined, undefined]);
+	});
+
+	// A pi host's command line is its own launch line. On 14 December
+	// each hosted log kept it as a start's first words, which plain pi's
+	// log never held, and the host's cases beside plain pi failed on it.
+	it("is a start that handed nothing in a pi host, whatever the host's own command line holds", () => {
+		const launch = '{"packageDir":"/opt/pi","stateDir":"/state"}';
+		const uninstall = installHost({
+			kind: "pi-durable",
+			key: "work-background",
+			owner: { pid: process.pid, startedAt: 1 },
+		} as unknown as Host);
+		const argv = process.argv;
+		process.argv = [...argv.slice(0, 2), launch];
+		try {
+			expect([startHandedFor([]), startHandedFor([said("hello")])]).toEqual([
+				{ files: false, later: [] },
+				undefined,
+			]);
+			expect(
+				personSpokeIn([said(launch)]),
+				"a line that reads as the host's launch line is still a line",
+			).toBe(true);
+		} finally {
+			process.argv = argv;
+			uninstall();
+		}
+	});
+});
+
+describe("who is behind a session", () => {
+	it("is the person by a line of theirs, with no node asked", async () => {
+		const ask = vi.fn(async () => ASKED);
+
+		expect(
+			await personBehind(session(), {
+				branch: [handed(), said("look at morgan's change")],
+				env: NODE,
+				args: [],
+				ask,
+			}),
+		).toEqual({ by: "line" });
+		expect(ask).not.toHaveBeenCalled();
+	});
+
+	it("is the person by its node's word of its start, said with whose word it is", async () => {
+		const own = await personBehind(session(), {
+			branch: [],
+			env: NODE,
+			ask: async () => ASKED,
+		});
+		const cells = await personBehind(session(), {
+			branch: [],
+			env: NODE,
+			ask: async () => ({
+				...ASKED,
+				from: "this machine",
+				typed: { cell: "CELL42", line: "b".repeat(64), at: 1, changes: [] },
+			}),
+		});
+
+		expect(own).toEqual({ by: "start", from: "home" });
+		expect(cells).toEqual({
+			by: "start",
+			from: "this machine",
+			cell: "CELL42",
+		});
+	});
+
+	it("keeps a node's yes for the process, and asks again after anything else", async () => {
+		const answers: (PersonAsked | undefined)[] = [undefined, ASKED];
+		const ask = vi.fn(async () => answers.shift());
+		const one = session();
+		const reads = { branch: [], env: NODE, ask };
+
+		expect(await personBehind(one, reads)).toBeUndefined();
+		expect(await personBehind(one, reads)).toEqual({
+			by: "start",
+			from: "home",
+		});
+		expect(await personBehind(one, reads)).toEqual({
+			by: "start",
+			from: "home",
+		});
+		expect(ask).toHaveBeenCalledTimes(2);
+	});
+
+	it("is nobody where its node can't be asked, or the machine names none", async () => {
+		const fails = async (): Promise<PersonAsked> => {
+			throw new Error("no node");
+		};
+		const ask = vi.fn(async () => ASKED);
+
+		expect(
+			await personBehind(session(), { branch: [], env: NODE, ask: fails }),
+		).toBeUndefined();
+		expect(
+			await personBehind(session(), { branch: [], env: {}, ask }),
+		).toBeUndefined();
+		expect(ask).not.toHaveBeenCalled();
+	});
+
+	it("is nobody in a subagent, whatever its log and its node say", async () => {
+		const ask = vi.fn(async () => ASKED);
+
+		expect(
+			await personBehind(session(), {
+				branch: [said("review it")],
+				env: { ...NODE, SUBAGENT_RUN_ID: "run-1" },
+				args: [],
+				ask,
+			}),
+		).toBeUndefined();
+		expect(ask).not.toHaveBeenCalled();
+	});
+});
