@@ -218,7 +218,7 @@ onLinux {
       );
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, outlives a switch, or isn't declared for its node to prove by its unit and the system's link to its program."
+      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, outlives a switch, isn't declared for its node to prove by its unit and the system's link to its program, or tells a portal's window by a unit the account doesn't run as the sessions' terminal."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock" started
         && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
@@ -252,5 +252,11 @@ onLinux {
         && linked
         && declared.proves_surfaces == { inherit (proved) unit program; }
         && untold.jitsusama.mycelium.provesSurfaces == null
+        # The unit asker.rs asks the manager of, to tell a window the shell
+        # opened a portal in: the sessions' terminal, in the agents' slice.
+        && lib.hasInfix "SESSIONS_TERMINAL: &str = \"sessions-kitty.service\";" (
+          builtins.readFile ./src/asker.rs
+        )
+        && home.systemd.user.services.sessions-kitty.Service.Slice == "agents.slice"
       );
 }

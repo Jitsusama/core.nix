@@ -15,10 +15,12 @@
 //! was asked have a code each, so a portal knows its own road to the
 //! node is the one to take: `unproved` where what asked is neither
 //! surface, `no-node` where this machine runs none, `other-realm` where
-//! the ask names a realm this daemon's node isn't of. Every other
-//! refusal is `unsprouted`, the node's and this daemon's alike: an ask
-//! that says no sprout this daemon sends, and a node that couldn't be
-//! reached, say so in their words alone. Nothing is kept of a portal's
+//! the ask names a realm this daemon's node isn't of. A node that was
+//! asked and gave no answer in time is `unanswered`: it may still start
+//! the work, so that is no leave to ask again. Every other refusal is
+//! `unsprouted`, the node's and this daemon's alike: an ask that says
+//! no sprout this daemon sends, and a node that couldn't be reached,
+//! say so in their words alone. Nothing is kept of a portal's
 //! start as the shell's is (starts.rs), so a hang-up before the answer
 //! says nothing of whether the node was asked, and is no leave to ask
 //! by another road.

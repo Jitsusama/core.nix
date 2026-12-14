@@ -230,7 +230,7 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
 /// its word that one was told. Which are kept it answers anyone, from
 /// the file as it was read before the socket listened.
 #[test]
-fn the_daemons_socket_takes_no_sprout_from_anyone_but_the_shell() {
+fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
     let folder = std::env::temp_dir().join(format!("agents-sprouts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the sockets");
