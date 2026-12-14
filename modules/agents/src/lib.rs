@@ -72,6 +72,7 @@
 //! - `cells_search`: what's typed in Cells, the cells it finds out.
 //! - `asks`: the places' own asks: a star, a going to, a search.
 //! - `contract`: the seam with the shell, as the cases hold it.
+//! - `scale`: the places held to their rows at thousands of cells.
 
 pub mod acts;
 pub mod address;
@@ -120,6 +121,8 @@ pub mod returning;
 pub mod ride;
 pub mod row;
 pub mod said;
+#[cfg(test)]
+mod scale;
 pub mod seen;
 pub mod served;
 pub mod session;

@@ -11,8 +11,14 @@
       { "key": "cap:month", "name": "Month", "side": "41%" }
     ],
     "quiet": [{ "key": "quiet:today", "name": "Today", "side": "usual" }],
-    "sessions": { "s-tide01": "$7.88" },
+    "sessions": { "s-tide01": "$7.88", "s-reef02": "$12.40" },
     "sessionsOver": {
+      "s-reef02": {
+        "hour": { "dollars": 2.05, "estimated": false, "said": "$2.05" },
+        "today": { "dollars": 12.4, "estimated": false, "said": "$12.40" },
+        "week": { "dollars": 96, "estimated": false, "said": "$96" },
+        "month": { "dollars": 310, "estimated": false, "said": "$310" }
+      },
       "s-tide01": {
         "hour": { "dollars": 4.1, "estimated": false, "said": "$4.10" },
         "today": { "dollars": 7.88, "estimated": false, "said": "$7.88" },
@@ -134,7 +140,7 @@
     "sessions": [
       {
         "id": "s-moor01",
-        "cwd": "/home/joel/src/charts",
+        "cwd": "/tmp",
         "title": "Winter Moorings",
         "address": "MOOR01",
         "quest": "QEST-20261213-MOOR01"

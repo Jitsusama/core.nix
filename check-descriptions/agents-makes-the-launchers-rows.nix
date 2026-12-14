@@ -64,5 +64,9 @@
   writes them but for the parts nothing reads yet, which say so and keep their rows,
   with no amount said while the screen is shared; and a cell's page is made as the
   contract writes it, with the same parts and figures whatever its cell has to say,
-  and none for a cell the realm doesn't hold
+  and none for a cell the realm doesn't hold; the ended lead with the sessions to
+  reopen, each holding what it's reopened from, and the costliest come first with
+  what each spent; and at a thousand cells and at five thousand the top is still
+  eight rows, Cells with nothing typed is within fifty, a lens shows twelve and its
+  fold, a fold's place and a search list fifty, and a cell's page holds the same rows
 ''

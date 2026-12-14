@@ -6413,5 +6413,1218 @@
     },
     "key": "head:cell/TIDE01",
     "kind": "head"
+  },
+  {
+    "head": {
+      "graph": {
+        "shape": "strip",
+        "values": [],
+        "warn": false
+      },
+      "said": "1 to reopen · 1 ended"
+    },
+    "key": "head:lens/standing/ended",
+    "kind": "head"
+  },
+  {
+    "key": "row:lens/standing/ended:cell:OLDC01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/OLDC01"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:OLDC01",
+      "gap": true,
+      "glyph": "agent",
+      "held": {
+        "address": "OLDC01",
+        "favourite": false,
+        "folder": "/home/joel/src/charts",
+        "machine": "harbour",
+        "quest": "QEST-20261212-OLDC01",
+        "session": "s-oldc01",
+        "standing": "ended"
+      },
+      "hue": "muted",
+      "key": "row:lens/standing/ended:cell:OLDC01",
+      "kind": "cell",
+      "name": "Old Charts",
+      "note": [
+        {
+          "said": "files the old charts away"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/standing/ended",
+      "side": [
+        {
+          "keep": 2,
+          "said": "ended"
+        },
+        {
+          "as": "lasted",
+          "at": 1797208200000
+        }
+      ],
+      "thing": "cell:OLDC01"
+    }
+  },
+  {
+    "key": "row:lens/standing/ended:reopen:s-moor01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "ask": "forget",
+            "session": "s-moor01"
+          },
+          "key": "verb:agents:to-reopen:forget"
+        },
+        {
+          "ask": {
+            "ask": "put-off"
+          },
+          "key": "verb:agents:to-reopen:notNow"
+        }
+      ],
+      "depth": 0,
+      "glyph": "agent",
+      "held": {
+        "address": "MOOR01",
+        "favourite": false,
+        "machine": "",
+        "reopen": {
+          "boot": "boot-last-night",
+          "session": {
+            "address": "MOOR01",
+            "cwd": "/tmp",
+            "id": "s-moor01",
+            "quest": "QEST-20261213-MOOR01",
+            "title": "Winter Moorings"
+          },
+          "way": "boot"
+        },
+        "session": "s-moor01",
+        "standing": "ended"
+      },
+      "hue": "muted",
+      "key": "row:lens/standing/ended:reopen:s-moor01",
+      "kind": "cell",
+      "name": "Winter Moorings",
+      "note": [
+        {
+          "said": "from the last boot"
+        }
+      ],
+      "order": 1024,
+      "place": "lens/standing/ended",
+      "side": [
+        {
+          "keep": 2,
+          "said": "/tmp"
+        }
+      ]
+    }
+  },
+  {
+    "head": {
+      "graph": {
+        "shape": "strip",
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
+        "warn": true
+      },
+      "said": "2 need you · 1 stuck · 3 of 12 moving"
+    },
+    "key": "head:lens/costliest",
+    "kind": "head"
+  },
+  {
+    "key": "row:lens/costliest:cell:CHAN01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "CHAN01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "CHAN01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/CHAN01"
+        },
+        {
+          "ask": {
+            "address": "CHAN01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=CHAN01"
+        },
+        {
+          "ask": {
+            "address": "CHAN01",
+            "ask": "resume"
+          },
+          "key": "verb:agent:resume"
+        },
+        {
+          "ask": {
+            "address": "CHAN01",
+            "ask": "close"
+          },
+          "askedAs": "CHAN01",
+          "costly": false,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:CHAN01",
+      "glyph": "agent",
+      "held": {
+        "address": "CHAN01",
+        "favourite": false,
+        "machine": "harbour",
+        "session": "s-chan01",
+        "standing": "paused"
+      },
+      "hue": "muted",
+      "key": "row:lens/costliest:cell:CHAN01",
+      "kind": "cell",
+      "name": "Sound the Channel",
+      "note": [
+        {
+          "said": "sounds the channel's depth"
+        }
+      ],
+      "order": 6144,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "paused"
+        },
+        {
+          "as": "lasted",
+          "at": 1797199800000
+        }
+      ],
+      "thing": "cell:CHAN01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:DORY01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/DORY01"
+        },
+        {
+          "ask": {
+            "address": "DORY01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=DORY01"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:DORY01",
+      "glyph": "agent",
+      "held": {
+        "address": "DORY01",
+        "favourite": false,
+        "machine": "dory",
+        "session": "s-dory01",
+        "standing": "unreachable"
+      },
+      "hue": "muted",
+      "key": "row:lens/costliest:cell:DORY01",
+      "kind": "cell",
+      "name": "Haul the Dory",
+      "note": [
+        {
+          "said": "hauls the dory up the slip"
+        }
+      ],
+      "order": 12288,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "out of reach"
+        },
+        {
+          "as": "lasted",
+          "at": 1797199200000
+        }
+      ],
+      "thing": "cell:DORY01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:HLOG01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "HLOG01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "HLOG01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/HLOG01"
+        },
+        {
+          "ask": {
+            "address": "HLOG01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=HLOG01"
+        },
+        {
+          "ask": {
+            "address": "HLOG01",
+            "ask": "wake"
+          },
+          "key": "verb:agent:wake"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:HLOG01",
+      "glyph": "agent",
+      "held": {
+        "address": "HLOG01",
+        "favourite": false,
+        "machine": "harbour",
+        "session": "s-hlog01",
+        "standing": "dormant"
+      },
+      "hue": "muted",
+      "key": "row:lens/costliest:cell:HLOG01",
+      "kind": "cell",
+      "name": "Harbour Log",
+      "note": [
+        {
+          "said": "keeps the harbour's log"
+        }
+      ],
+      "order": 11264,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "dormant"
+        },
+        {
+          "as": "lasted",
+          "at": 1796950800000
+        }
+      ],
+      "thing": "cell:HLOG01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:KELP01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "KELP01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "KELP01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/KELP01"
+        },
+        {
+          "ask": {
+            "address": "KELP01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=KELP01"
+        },
+        {
+          "ask": {
+            "address": "KELP01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "KELP01",
+            "ask": "carry",
+            "quest": "QEST-20261209-KELP01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:KELP01",
+      "glyph": "agent",
+      "held": {
+        "address": "KELP01",
+        "favourite": false,
+        "machine": "tern",
+        "session": "s-kelp01",
+        "standing": "quiet"
+      },
+      "hue": "warning",
+      "key": "row:lens/costliest:cell:KELP01",
+      "kind": "cell",
+      "name": "Kelp Count",
+      "note": [
+        {
+          "said": "counts the kelp beds each tide"
+        }
+      ],
+      "order": 10240,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "quiet"
+        },
+        {
+          "as": "lasted",
+          "at": 1797192000000
+        }
+      ],
+      "thing": "cell:KELP01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:LAMP01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:agent:answer",
+          "step": "rows"
+        },
+        {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/LAMP01"
+        },
+        {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=LAMP01"
+        },
+        {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "close"
+          },
+          "askedAs": "LAMP01",
+          "costly": true,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:LAMP01",
+      "glyph": "waitsOnJoel",
+      "held": {
+        "address": "LAMP01",
+        "favourite": false,
+        "machine": "harbour",
+        "session": "s-lamp01",
+        "standing": "needs"
+      },
+      "hue": "alert",
+      "key": "row:lens/costliest:cell:LAMP01",
+      "kind": "cell",
+      "name": "Keep the Lamp Lit",
+      "note": [
+        {
+          "said": "relight at dusk?"
+        }
+      ],
+      "order": 4096,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 2,
+          "said": "needs you"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209760000
+        }
+      ],
+      "thing": "cell:LAMP01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:LAMP02",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/LAMP02"
+        },
+        {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=LAMP02"
+        },
+        {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "carry",
+            "quest": "QEST-20261205-LAMP02",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "stop"
+          },
+          "key": "verb:agent:stop"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:LAMP02",
+      "glyph": "agent",
+      "held": {
+        "address": "LAMP02",
+        "favourite": false,
+        "machine": "osprey",
+        "session": "s-lamp02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/costliest:cell:LAMP02",
+      "kind": "cell",
+      "name": "Light the Beacon",
+      "note": [
+        {
+          "said": "its job is 2nd in line"
+        }
+      ],
+      "order": 7168,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209460000
+        }
+      ],
+      "thing": "cell:LAMP02"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:NETS01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "NETS01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "NETS01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/NETS01"
+        },
+        {
+          "ask": {
+            "address": "NETS01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=NETS01"
+        },
+        {
+          "ask": {
+            "address": "NETS01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "NETS01",
+            "ask": "carry",
+            "quest": "QEST-20261206-NETS01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:NETS01",
+      "glyph": "agent",
+      "held": {
+        "address": "NETS01",
+        "favourite": false,
+        "machine": "heron",
+        "session": "s-nets01",
+        "standing": "stuck"
+      },
+      "hue": "warning",
+      "key": "row:lens/costliest:cell:NETS01",
+      "kind": "cell",
+      "name": "Mend the Nets",
+      "note": [
+        {
+          "said": "waits on Tide Tables's answer"
+        }
+      ],
+      "order": 5120,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "hue": "warning",
+          "keep": 2,
+          "said": "stuck"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209280000
+        }
+      ],
+      "thing": "cell:NETS01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:REEF01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:agent:answer",
+          "step": "rows"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/REEF01"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF01"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "REEF01",
+            "ask": "carry",
+            "quest": "QEST-20261201-REEF01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF01",
+      "glyph": "waitsOnJoel",
+      "held": {
+        "address": "REEF01",
+        "favourite": false,
+        "machine": "osprey",
+        "session": "s-reef01",
+        "standing": "needs"
+      },
+      "hue": "alert",
+      "key": "row:lens/costliest:cell:REEF01",
+      "kind": "cell",
+      "name": "Chart the Reef",
+      "note": [
+        {
+          "said": "land the survey tonight, or wait for the tide"
+        }
+      ],
+      "order": 3072,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 2,
+          "said": "needs you"
+        },
+        {
+          "as": "lasted",
+          "at": 1797208140000
+        }
+      ],
+      "thing": "cell:REEF01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:REEF02",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/REEF02"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF02"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "carry",
+            "quest": "QEST-20261204-REEF02",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "stop"
+          },
+          "key": "verb:agent:stop"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF02",
+      "glyph": "agent",
+      "held": {
+        "address": "REEF02",
+        "favourite": false,
+        "machine": "heron",
+        "session": "s-reef02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/costliest:cell:REEF02",
+      "kind": "cell",
+      "name": "Reef Survey",
+      "note": [
+        {
+          "said": "running cargo test"
+        }
+      ],
+      "order": 1024,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209880000
+        },
+        {
+          "keep": 3,
+          "said": "$12.40"
+        }
+      ],
+      "thing": "cell:REEF02"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:SKIF01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/SKIF01"
+        },
+        {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=SKIF01"
+        },
+        {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "close"
+          },
+          "askedAs": "SKIF01",
+          "costly": false,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:SKIF01",
+      "glyph": "agent",
+      "held": {
+        "address": "SKIF01",
+        "favourite": false,
+        "machine": "harbour",
+        "session": "s-skif01",
+        "standing": "quiet"
+      },
+      "hue": "program",
+      "key": "row:lens/costliest:cell:SKIF01",
+      "kind": "cell",
+      "name": "Skiff Repairs",
+      "note": [
+        {
+          "said": "landed charts#7"
+        }
+      ],
+      "order": 8192,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "quiet"
+        },
+        {
+          "as": "lasted",
+          "at": 1797207600000
+        }
+      ],
+      "thing": "cell:SKIF01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:TIDE01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/TIDE01"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
+          "key": "verb:agent:stop"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
+      "held": {
+        "address": "TIDE01",
+        "favourite": true,
+        "machine": "heron",
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/costliest:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209640000
+        },
+        {
+          "keep": 3,
+          "said": "$7.88"
+        }
+      ],
+      "thing": "cell:TIDE01"
+    }
+  },
+  {
+    "key": "row:lens/costliest:cell:VOID01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "VOID01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "ask": {
+            "address": "VOID01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/VOID01"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=VOID01"
+        },
+        {
+          "ask": {
+            "address": "VOID01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "VOID01",
+            "ask": "close"
+          },
+          "askedAs": "VOID01",
+          "costly": false,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:VOID01",
+      "glyph": "agent",
+      "held": {
+        "address": "VOID01",
+        "favourite": true,
+        "machine": "harbour",
+        "session": "s-void01",
+        "standing": "quiet"
+      },
+      "hue": "program",
+      "key": "row:lens/costliest:cell:VOID01",
+      "kind": "cell",
+      "name": "The Void",
+      "note": [
+        {
+          "said": "hears what's said to nobody"
+        }
+      ],
+      "order": 9216,
+      "place": "lens/costliest",
+      "side": [
+        {
+          "keep": 2,
+          "said": "quiet"
+        },
+        {
+          "as": "lasted",
+          "at": 1797202800000
+        }
+      ],
+      "thing": "cell:VOID01"
+    }
   }
 ]

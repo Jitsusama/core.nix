@@ -273,6 +273,13 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     if let Some(parent) = parent {
         row["parent"] = json!(parent);
     }
+    // Reopening opens a window, which is the shell's to do, so an ended
+    // cell says where it ran and on what: all a reopening needs beside
+    // its session.
+    if cell.stands == Standing::Ended {
+        row["held"]["folder"] = json!(session.folder());
+        row["held"]["quest"] = json!(session.quest());
+    }
     row
 }
 

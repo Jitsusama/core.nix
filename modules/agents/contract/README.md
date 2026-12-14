@@ -88,6 +88,25 @@ thing, `drawer:cell:<ADDRESS>`, served only when asked.
 
 A lens's holder is `standing/<standing>`, `network/<name>`,
 `machine/<name>`, or a figure's name, as `heaviest` and `costliest`.
+`lens/costliest` holds every cell that hasn't ended, the one that spent
+the most today first by spend-watch's `sessionsOver`, each saying that
+after how long it has stood; a cell the watch says nothing of comes after
+those it does, in the one order, and says no amount. It shows its first
+twelve whatever they do, and says no amount while the screen is shared.
+
+`lens/standing/ended` leads with the sessions there are to reopen, which
+no record of the node's holds any more: each a row of kind `cell` keyed
+`row:lens/standing/ended:reopen:<session>`, named as Sessions to Reopen
+names it, its note the way it came, its side the folder it reopens in (in
+`alert` where that's gone) and, where its window shut, when. Reopening
+opens a window, which the daemon doesn't, so Reopen is the shell's to put
+first, from `held.reopen`: the record `reopen:agents:<session>` holds
+today, its `way` and its `session`. An ended cell the node still holds
+says `held.folder` and `held.quest` for the same. What the daemon does is
+served: Forget It (`verb:agents:to-reopen:forget`, asking `forget` of the
+session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
+`put-off`) on those from the last boot, which it puts off together. The
+first ended cell after them has `gap`.
 
 **A place's name says its thing.** A page or a list is asked by watching
 its place, `{kind: row, place: "cell/TIDE01"}`, as one day of Landed is.
@@ -109,7 +128,8 @@ step in to those places.
 
 ## Rules Every Place Keeps
 
-- **Bounded.** No answer holds more than 50 rows. A list of cells shows at
+- **Bounded.** No list holds more than 50 rows, and a page holds its parts
+  and figures, the same however large the realm. A list of cells shows at
   most 12, then one fold row, `At Rest`. A fold never holds its rows under
   it, where they would ride every answer: it steps in to a place of its
   own, which holds 50 at most and then one last row saying how many more
@@ -176,7 +196,8 @@ serves from elsewhere, which the shell follows to its own: `spend`,
   Peek (`verb:details`); its page (`verb:more` with `to`); Favourite
   (`verb:agent:favourite`, with `wordState: "favourite"` on a cell already
   one); Map; Pause or Resume; Carry Home; Stop; Close. An ended cell's
-  first act is Reopen. One out of reach has no act that must reach it:
+  first act is Reopen, which the shell makes from what the row holds (see
+  the lens of the ended, above). One out of reach has no act that must reach it:
   its Return is Peek. A cell standing at the top, as The Void does, leads
   the favourites always, so it has no Favourite to give or take, and its
   Talk is served ahead of its Go To, so Return on it talks.
