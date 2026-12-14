@@ -166,7 +166,7 @@ describe("pi-here", () => {
 
 			expect(run.stdout).toBe("");
 			expect(run.stderr).toMatch(
-				/^pi-here: nothing was marked: the word at \S+ says they left at 2026-12-12T09:00:00\.000Z, after the leave this press was shown, .*\n$/,
+				/^pi-here: nothing was marked: the mark at \S+ says away and is dated 2026-12-12T09:00:00\.000Z, after 2026-12-11T14:40:00\.000Z, the time of the leave this press was shown, .*\n$/,
 			);
 			expect(run.code).toBe(22);
 			expect(readFileSync(hereMarkPath(word()), "utf8")).toBe("away");

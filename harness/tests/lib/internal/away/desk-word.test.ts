@@ -185,11 +185,50 @@ describe("a press at the desk that says the person is back", () => {
 		expect(mark()).toBe("away");
 	});
 
-	it("marks here where the press was shown the leave that stands, or a later time", () => {
+	it("marks here where the press was shown the leave that stands", () => {
 		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
 
 		expect(pressed("someone", LEFT.getTime()).status).toBe(0);
 		expect(mark()).toBe("here");
+	});
+
+	it("marks here where the press was shown a later time than the mark's", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		expect(pressed("someone", LEFT.getTime() + 5000).status).toBe(0);
+	});
+
+	it("weighs the mark's time and not the word's, where the leave was said again", () => {
+		const again = new Date(LEFT.getTime() + 3_600_000);
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+		publishMachineWord({ since: LEFT.toISOString() }, again, word);
+
+		expect(readMachineWord(word)?.at).toBe(again.toISOString());
+		expect(statSync(hereMarkPath(word)).mtimeMs).toBe(LEFT.getTime());
+		expect(pressed("someone", LEFT.getTime()).status).toBe(0);
+	});
+
+	it("marks nothing where a newer mark says away beside a word that can't be read, and ends 22", () => {
+		mkdirSync(join(dir, "away"));
+		writeFileSync(word, '{"away": {"since"');
+		keepHereMark("away", hereMarkPath(word), { when: LEFT });
+
+		expect(pressed("someone", LEFT.getTime() - 60_000).status).toBe(22);
+		expect(mark()).toBe("away");
+	});
+
+	it("weighs when the word was said where the mark beside it says no leave", () => {
+		const before = new Date(LEFT.getTime() - 3_600_000);
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+		keepHereMark("here", hereMarkPath(word), { when: before });
+
+		const answer = pressed("someone", LEFT.getTime() - 60_000);
+
+		expect(answer).toEqual({
+			status: 22,
+			line: `nothing was marked: the word at ${word} says away and was said at 2026-12-12T09:00:00.000Z, after 2026-12-12T08:59:00.000Z, the time of the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
+		});
+		expect(pressed("someone", LEFT.getTime()).status).toBe(0);
 	});
 
 	it("marks here where the mark is dated under a second after the time the press was shown, as a time cut short is", () => {
@@ -206,7 +245,7 @@ describe("a press at the desk that says the person is back", () => {
 
 		expect(answer).toEqual({
 			status: 22,
-			line: `nothing was marked: the word at ${word} says they left at 2026-12-12T09:00:00.000Z, after the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
+			line: `nothing was marked: the mark at ${hereMarkPath(word)} says away and is dated 2026-12-12T09:00:00.000Z, after 2026-12-12T08:59:59.000Z, the time of the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
 		});
 		expect(readMachineWord(word)?.away).toEqual({ since: began });
 		expect(mark()).toBe("away");
@@ -330,6 +369,7 @@ describe("what a run exits with", () => {
 		expect(DESK_WORD_HELP).toContain("2 when asked wrongly, and 21 on a cloud");
 		expect(DESK_WORD_HELP).toContain("22 where a leave newer than");
 		expect(DESK_WORD_HELP).toContain("23 where nobody is at the keys");
+		expect(DESK_WORD_HELP).toContain("press, never by itself");
 	});
 });
 
@@ -359,10 +399,19 @@ describe("what a run of the command is asked", () => {
 			["back", "--marked", "12.5"],
 			["back", "--marked", "1797066000000", "more"],
 			["back", "--marked", "9".repeat(17)],
+			["back", "--marked", "1797066000"],
 		]) {
 			const asked = deskAsked(args);
 			expect("wrong" in asked && asked.wrong).toContain("run `pi-here back`");
 		}
+	});
+
+	it("says a count of seconds is none of milliseconds", () => {
+		const asked = deskAsked(["back", "--marked", "1797066000"]);
+
+		expect("wrong" in asked && asked.wrong).toContain(
+			"thirteen digits or more, so no count of seconds",
+		);
 	});
 
 	it("says back a word nobody knows whole on one line, and no more than forty of it", () => {
