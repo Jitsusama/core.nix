@@ -1630,11 +1630,12 @@
       "glyph": "agent",
       "id": "agents:start",
       "in": "agents",
-      "name": "Start a Session",
+      "name": "On a Quest",
       "tells": {
         "holding": "A new session, in one of the quests still open."
       },
-      "verb": "more"
+      "verb": "more",
+      "words": ["start a session"]
     },
     {
       "glyph": "agent",
