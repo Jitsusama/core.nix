@@ -701,8 +701,9 @@ A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
 read and says none of them or the network has no cell, "…" where its
-collection wasn't read at all or is the one a spend-watch on hold
-writes, as the top's AI Spend says it, and nothing while the screen is
+collection wasn't read at all, is the one a spend-watch on hold
+writes, or holds no `sessionsOver`, the cut by session a cell's figure
+is read from, as the top's AI Spend says it, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
@@ -714,7 +715,8 @@ A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
-wasn't read at all or is the one a spend-watch on hold writes: none is
+wasn't read at all, is the one a spend-watch on hold writes or holds
+no `sessionsOver`: none is
 a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
