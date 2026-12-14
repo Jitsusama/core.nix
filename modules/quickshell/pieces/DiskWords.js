@@ -40,13 +40,13 @@ const NARROW = [[0x2006, 0x2006], [0x2008, 0x200a], [0x202f, 0x202f]];
 
 // A space of any width, and a letter past the plain ones.
 const SPACE = /\s/;
+const PAST_PLAIN = /[^\u0020-\u007e]/;
 // How long a guard goes unable to measure a disk before the row says
 // so, in seconds: as long as the guard waits before it says a disk
 // measures again (`SETTLED` in modules/disk-guard/src/daemon/outage.rs).
 // A measure that fails once reads at the next step, and a row that
 // turned with each would say nothing.
 const SETTLED = 60;
-const PAST_PLAIN = /[^\u0020-\u007e]/;
 
 // Whether the character `code` is within one of `ranges`.
 function among(ranges, code) {
@@ -193,12 +193,17 @@ function unmeasuredLead(disks, now, leads) {
         .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
 }
 
+// A disk's `path` as a line says it. It is a status's own text, so it
+// is said in plain characters, and one that is no text as nothing.
+function pathSaid(path) {
+    return AwayMark.plain(typeof path === "string" ? path : "");
+}
+
 // What the row says of the unmeasured disk at `path`: which disk,
 // unless it is the one the row speaks for (`leads`), and that one
-// guard of two can't, unless none measures it (`alone`). The path is
-// a status's own text, so it is said in plain characters.
+// guard of two can't, unless none measures it (`alone`).
 function unmeasuredSaid(path, leads, alone) {
-    const at = AwayMark.plain(typeof path === "string" ? path : "");
+    const at = pathSaid(path);
     const where = leads || at === "" ? "" : `${at} `;
     return `${where}unmeasured${alone ? "" : " by one guard"}`;
 }

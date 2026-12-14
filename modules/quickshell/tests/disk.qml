@@ -13,7 +13,12 @@
 // last had, the guard that measures a disk speaks for it where the
 // other can't, which the row says of that one guard, a disk the row
 // doesn't speak for is named, the worst of several unmeasured leads,
-// and whatever a status puts there but nothing says so, a disk full
+// one no guard measures leads over one a guard of two can't, a
+// critically full one wants Joel still, its path is said in plain
+// characters on every line, it is said once a minute has gone by the
+// time the check gives the piece and not before, a quiet guard's last
+// word never hides it, and whatever a status puts there but nothing
+// says so, a disk full
 // within a few days says when and how fast whatever its band, and is a
 // warning within a day, with one forecast when it's the worst disk too, a
 // writer frozen wants Joel with a way to let it go on, its name said
@@ -157,7 +162,8 @@ ShellRoot {
         account: status([unmeasured(disk("/", "healthy", 400), 2),
             unmeasured(disk("/build", "nearly-full", 8), 2)]),
         machine: null,
-        holds: piece => piece.unmeasured.length === 2 && piece.blind.path === "/build"
+        holds: piece => piece.unmeasured.length === 2 && piece.blind?.path === "/build"
+            && !piece.unmeasuredUnread
             && piece.value === "nearly full \u00b7 8.59\u00a0GB free \u00b7 unmeasured"
             && piece.context === "/build unmeasured for 2 days"
     }, {
@@ -167,9 +173,67 @@ ShellRoot {
         account: status([Object.assign(disk("/", "healthy", 400), { unmeasured: null })]),
         machine: status([Object.assign(disk("/build", "healthy", 20), { unmeasured: 7 })]),
         holds: piece => piece.disks.length === 2 && piece.blind?.path === "/build"
+            && piece.unmeasuredUnread
             && piece.value === "429\u00a0GB free \u00b7 /build unmeasured"
             && piece.context === "/build unmeasured"
             && piece.hint === "The guard can't measure /build: it last had 21.5\u00a0GB free"
+    }, {
+        what: "a disk no guard measures beside one a guard of two can't",
+        // The row speaks by the build disk's held figures, so it is
+        // that disk's word the row keeps, not the system disk's, which
+        // the machine's guard measures.
+        account: status([unmeasured(disk("/", "filling", 120.5), 2),
+            unmeasured(disk("/build", "filling", 20), 2)]),
+        machine: status([disk("/", "healthy", 400)]),
+        holds: piece => piece.blind?.path === "/build" && piece.blindAlone
+            && piece.value === "filling \u00b7 21.5\u00a0GB free \u00b7 unmeasured"
+            && piece.valueItems.map(item => item.keep).join("") === "213"
+            && piece.context === "/build unmeasured for 2 days"
+            && piece.hint
+                === "The guard can't measure /build: it had 21.5\u00a0GB free 2 days ago"
+    }, {
+        what: "a disk the machine's guard can't measure and the account's does",
+        // The measure speaks for it whichever guard's it is.
+        account: status([disk("/", "healthy", 400)]),
+        machine: status([unmeasured(disk("/", "nearly-full", 8), 2)]),
+        holds: piece => piece.active && piece.role === "warning" && !piece.wants
+            && piece.value === "429\u00a0GB free \u00b7 unmeasured by one guard"
+    }, {
+        what: "a critically full disk no guard can measure",
+        // Its last word was critically full, and nothing says it has
+        // room since, so it wants Joel as a measured one does.
+        account: status([unmeasured(disk("/", "critically-full", 8), 2)]),
+        machine: null,
+        holds: piece => piece.wants && piece.now && piece.role === "alert"
+            && piece.value === "critically full \u00b7 8.59\u00a0GB free \u00b7 unmeasured"
+            && piece.valueItems.map(item => item.keep).join("") === "213"
+    }, {
+        what: "an unmeasured disk whose path holds a mark that turns the line",
+        // The path is a status's own text, said plain on every line.
+        account: status([disk("/", "healthy", 400)]),
+        machine: status([unmeasured(disk("/bo\u202eot", "healthy", 0.5), 2)]),
+        holds: piece => piece.value === "429\u00a0GB free \u00b7 /bo ot unmeasured"
+            && piece.context === "/bo ot unmeasured for 2 days"
+            && piece.standing === "/bo ot unmeasured for 2 days"
+            && piece.hint.startsWith("The guard can't measure /bo ot: it had ")
+    }, {
+        what: "a disk unmeasured for under a minute",
+        // A measure that failed once reads at the next step, so the
+        // row waits the minute the guard does.
+        account: status([unmeasured(disk("/", "nearly-full", 8), 30 / (24 * 3600))]),
+        machine: null,
+        holds: piece => piece.unmeasured.length === 1 && piece.blind === null
+            && piece.value === "nearly full \u00b7 8.59\u00a0GB free"
+            && piece.context === ""
+    }, {
+        what: "the same disk a minute on, with nothing told anew",
+        // The status is the one already told: only the time moved.
+        after: 31,
+        account: status([unmeasured(disk("/", "nearly-full", 8), 30 / (24 * 3600))]),
+        machine: null,
+        holds: piece => piece.blind?.path === "/"
+            && piece.value === "nearly full \u00b7 8.59\u00a0GB free \u00b7 unmeasured"
+            && piece.context === "/ unmeasured for 1 min"
     }, {
         what: "a disk filling slowly",
         // Nearly full in three days, or never: only the margin says so.
@@ -323,6 +387,15 @@ ShellRoot {
             && piece.value === "froze a writer with no name"
             && piece.hint === "A writer with no name was frozen for filling a disk"
     }, {
+        what: "a quiet guard's last word of a disk the other can't measure",
+        // A guard gone quiet measures nothing, so its healthy word
+        // never hides what the other holds from before.
+        accountUnit: "ActiveState=activating\nResult=success\n",
+        account: status([disk("/", "healthy", 400)], null, root.now - 600),
+        machine: status([unmeasured(disk("/", "critically-full", 8), 2)]),
+        holds: piece => piece.units.account?.state === "activating" && piece.wants
+            && piece.value === "critically full \u00b7 8.59\u00a0GB free \u00b7 unmeasured"
+    }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
         accountUnit: "ActiveState=activating\nResult=success\n",
@@ -360,8 +433,13 @@ ShellRoot {
     property int at: 0
     property int left: 0
 
+    // The time the piece counts an unmeasured disk's age by: the
+    // check's own, so no case turns on how long the run takes.
+    property real wall: now
+
     Disk {
         id: piece
+        wall: root.wall
     }
 
     // What each guard's unit says when asked, written before its status,
@@ -404,6 +482,8 @@ ShellRoot {
 
     function begin() {
         const step = cases[at];
+        // A case is at the check's start unless it says how long after.
+        wall = now + (step.after ?? 0);
         // A unit is running unless the case says otherwise.
         const running = "ActiveState=active\nResult=success\n";
         accountUnit.setText(step.accountUnit ?? running);

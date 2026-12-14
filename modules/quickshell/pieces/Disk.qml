@@ -44,11 +44,16 @@ Piece {
     readonly property var said: [account.said, machine.said].filter(status => status !== null)
     readonly property var disks: {
         const byPath = {};
-        for (const status of said)
-            for (const disk of status.filesystems ?? [])
-                if (!(disk.path in byPath) || tells(disk, byPath[disk.path]))
-                    byPath[disk.path] = disk;
-        return Object.values(byPath);
+        for (const status of [account, machine])
+            for (const disk of status.said?.filesystems ?? []) {
+                // A guard gone quiet measures nothing now, whatever its
+                // status last said.
+                const told = { disk: disk,
+                    measured: !status.silent && !DiskWords.unmeasured(disk) };
+                if (!(disk.path in byPath) || tells(told, byPath[disk.path]))
+                    byPath[disk.path] = told;
+            }
+        return Object.values(byPath).map(told => told.disk);
     }
     // The disk that speaks for the rest: the worst band's, and in one band
     // the system disk's, so a small build disk with room never reads as a
@@ -79,19 +84,39 @@ Piece {
     readonly property bool fullSoon: filling !== null
         && filling.full_at - Date.now() / 1000 < day
     // Each guard's own word of each disk it says no step of its can
-    // measure, for this piece and the Disks place both.
+    // measure.
     readonly property var unmeasured: DiskWords.unmeasuredAmong(said)
-    // The one of them the row says, which leads where several have gone
-    // their minute, or null.
-    readonly property var blind: DiskWords.unmeasuredLead(unmeasured, clockNow(),
+    // Whether a status says so as other than the object a guard writes:
+    // the row then says the disk unmeasured with no time, and the
+    // journal says why.
+    readonly property bool unmeasuredUnread: unmeasured
+        .some(disk => typeof disk.unmeasured !== "object")
+    onUnmeasuredUnreadChanged: {
+        if (unmeasuredUnread)
+            console.warn("disk: a guard's status says a disk unmeasured as no object;"
+                + " the row says it unmeasured, with no time");
+    }
+    // The disk no guard measures that the row says, or null: of those
+    // `disks` says by figures held from before, gone their minute, the
+    // one that leads. Its room and its age are then one guard's.
+    readonly property var unseen: DiskWords.unmeasuredLead(
+        disks.filter(disk => DiskWords.unmeasured(disk)), wall,
         (one, other) => leads(one, other))
+    // The unmeasured disk the row says, or null: one no guard measures
+    // first, since its figures are the old ones, and else one that a
+    // guard of two can't.
+    readonly property var blind: unseen
+        ?? DiskWords.unmeasuredLead(unmeasured, wall, (one, other) => leads(one, other))
     // Whether no guard measures it, so the room said of it is as old;
     // where another still does, the room is that guard's and measured.
-    readonly property bool blindAlone: blind !== null
-        && disks.some(disk => disk.path === blind.path && DiskWords.unmeasured(disk))
+    readonly property bool blindAlone: unseen !== null
     // Whether it is the disk the row speaks for, by figures held from
     // before: its word then outlasts them, and leads the hint.
-    readonly property bool blindLeads: blindAlone && blind.path === worst.path
+    readonly property bool blindLeads: unseen !== null && unseen.path === worst?.path
+    // Its path as the piece's lines say it: a status's own text, so in
+    // plain characters.
+    readonly property string blindAt: blind === null ? ""
+        : DiskWords.pathSaid(blind.path) || "a disk"
     // Each guard writes its status at least every 30 seconds while it runs,
     // so a quiet one's unit is asked about, and it counts only once its unit
     // says it stopped.
@@ -179,8 +204,8 @@ Piece {
         // nearer, with how fast it fills.
         const same = banding && filling !== null && filling.path === worst.path;
         if (blind !== null) {
-            const lasted = DiskWords.unmeasuredFor(blind, clockNow());
-            parts.push(`${blind.path} unmeasured` + (blindAlone ? "" : " by one guard")
+            const lasted = DiskWords.unmeasuredFor(blind, wall);
+            parts.push(`${blindAt} unmeasured` + (blindAlone ? "" : " by one guard")
                 + (lasted === null ? "" : ` for ${duration(lasted)}`));
         }
         if (banding)
@@ -320,33 +345,36 @@ Piece {
         return bands.indexOf(one.band) > bands.indexOf(other.band);
     }
 
-    // Whether `one` speaks for a disk another guard says `other` of: the
-    // one whose guard measures it, over figures held from before a
-    // measure failed, and of two alike the worse.
+    // Whether `one` speaks for a disk another guard says `other` of,
+    // each a { disk, measured }: the one whose guard measures it, over
+    // figures held from before a measure failed or a guard went quiet,
+    // and of two alike the worse.
     function tells(one, other) {
-        const held = DiskWords.unmeasured(one);
-        return held === DiskWords.unmeasured(other) ? worse(one, other) : !held;
+        return one.measured === other.measured ? worse(one.disk, other.disk) : one.measured;
     }
 
     // The hint for the disk a guard can't measure: the room it last had
     // and how long ago where no guard measures it, and else that one
     // guard clears nothing there, the room being the other's to say.
     function blindHint() {
-        if (!blindAlone)
-            return `One disk guard can't measure ${blind.path}, so it clears nothing there`;
-        const lasted = DiskWords.unmeasuredFor(blind, clockNow());
-        return `The guard can't measure ${blind.path}: it ` + (lasted === null
-            ? `last had ${shown(blind.free)} free`
-            : `had ${shown(blind.free)} free ${duration(lasted)} ago`);
+        if (unseen === null)
+            return `One disk guard can't measure ${blindAt}, so it clears nothing there`;
+        const lasted = DiskWords.unmeasuredFor(unseen, wall);
+        return `The guard can't measure ${blindAt}: it ` + (lasted === null
+            ? `last had ${shown(unseen.free)} free`
+            : `had ${shown(unseen.free)} free ${duration(lasted)} ago`);
     }
 
     // The time, in wall seconds, for what counts how long a disk has
-    // gone unmeasured. It is read through the minute's clock, so what
-    // asks is worked out again each minute: a guard's status is told
-    // only as it changes, and an unmeasured disk's is the one that
-    // doesn't.
-    function clockNow() {
+    // gone unmeasured. It is read again as a status is told and as the
+    // minute's clock turns, and what reads it is worked out again with
+    // it: a guard's status is told only as it changes, and an
+    // unmeasured disk's is the one that doesn't. The clock turns on the
+    // minute, so a disk no status is told of is first said between one
+    // minute and two after its measure failed.
+    property real wall: {
         void clock.date;
+        void said;
         return Date.now() / 1000;
     }
 
