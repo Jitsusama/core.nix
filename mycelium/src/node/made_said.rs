@@ -1,11 +1,522 @@
-//! A make said stopped by its way in, and its booking taken away
-//! once what kept it linked ends.
+//! What the program that made a machine says of it between this
+//! node's dials, kept as the way in's own words are kept.
+//!
+//! A node learns that a machine it made is stopped or gone from the
+//! way in to it, which says so only as it is dialled
+//! ([`crate::link::refused`]). A make whose way in says it stopped
+//! has its link let go until the node starts again, so with no word
+//! but the way in's one started again stays unlinked, and one
+//! released reads stopped, until then. The maker's program knows
+//! each the moment it has done it, so it says so once at this
+//! node's own socket ([`crate::wire::MadeSaid`]), and the node
+//! keeps the word in the records the way in's words are kept in,
+//! and no other: the stop a machine's record reads, and the book's
+//! line of a make released.
+//!
+//! The word is said once and asked for by nothing. One lost loses
+//! nothing, since the way in says it at its next dial; and one the
+//! node can't keep yet, as of a machine a link holds still, is
+//! answered so with no refusal, the maker having done nothing wrong
+//! ([`crate::wire::MadeKept`]). Only a make this node's book holds
+//! standing is spoken of, by the place its maker gave it.
 
-use super::Shared;
-use crate::made::Made;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use tokio::sync::Notify;
+
+use super::{REDIAL_MOST, REDIAL_UNHEARD_MOST, Shared, standing, still_asked};
+use crate::facts::Readiness;
+use crate::link::{self, at_rest, membership};
+use crate::made::{self, Made};
 use crate::store::{self, Store};
+use crate::wire::{BY_LONGEST, MadeKept, MadeSaid, MadeWord, Reply, Response};
+
+/// A start a maker said of a make while what keeps it linked ran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum StartSaid {
+    /// Said at this moment, beside a keeper whose dial may have
+    /// begun before the machine started.
+    Beside(tokio::time::Instant),
+    /// That keeper's dial said the machine stopped within
+    /// [`REDIAL_MOST`] of the word, so the make is dialled once
+    /// more as the keeper's booking goes.
+    Owed,
+}
+
+/// What a node keeps of its makes by their places, while it runs, so
+/// that a maker's word and the node's own acts move a make once
+/// between them: the maker's program says each act it did, those the
+/// node asked of it among them.
+#[derive(Debug, Default)]
+pub(super) struct Marks {
+    /// Each start said beside what keeps its make linked, until that
+    /// keeper's booking goes ([`Shared::unbook`]).
+    pub(super) started: HashMap<String, StartSaid>,
+    /// Each make sent to be dialled that the node's loop has yet to
+    /// book ([`Shared::dial_made`]).
+    pub(super) dialling: HashSet<String>,
+    /// Each make its keeper is letting go, until that keeper ends,
+    /// the book's line of it written by then ([`AtEnd`]).
+    pub(super) letting_go: HashSet<String>,
+}
+
+/// What is run as it is dropped: held by what keeps a make linked,
+/// so it runs as that keeper ends, however it ends.
+pub(super) struct AtEnd(Option<Box<dyn FnOnce() + Send>>);
+
+impl AtEnd {
+    /// Runs `ends` as this is dropped.
+    pub(super) fn of(ends: impl FnOnce() + Send + 'static) -> Self {
+        Self(Some(Box::new(ends)))
+    }
+}
+
+impl Drop for AtEnd {
+    fn drop(&mut self) {
+        if let Some(ends) = self.0.take() {
+            ends();
+        }
+    }
+}
+
+/// The call that says `said` of the make at `place`, as a refusal of
+/// one names it.
+fn call(place: &str, said: MadeWord) -> String {
+    let word = said.said();
+    format!("`mycelium made {place} {word} --by WORDS`")
+}
+
+/// What ends each answer that kept nothing for want of the machine's
+/// own word.
+const AT_ITS_DIAL: &str = "its way in says so at its next dial";
+
+/// The maker's words `said` as a stop keeps them: the first
+/// [`BY_LONGEST`] characters, the blanks at their ends gone, so no
+/// way in's words fill a machine's record past what a maker's own
+/// call may say.
+pub(super) fn by_kept(said: &str) -> String {
+    said.trim().chars().take(BY_LONGEST).collect()
+}
+
+/// An answer that the word was kept, in `words`.
+fn kept(words: String) -> MadeKept {
+    MadeKept { kept: true, words }
+}
+
+/// An answer that nothing was kept, the maker having done nothing
+/// wrong, in `words`.
+fn unkept(words: String) -> MadeKept {
+    MadeKept { kept: false, words }
+}
+
+/// Whether `said` is one line a record may keep: none of it a
+/// control character, and at most [`BY_LONGEST`] characters.
+fn one_line(said: &str) -> bool {
+    said.chars().count() <= BY_LONGEST && !said.chars().any(char::is_control)
+}
+
+/// The place `asked` names, the blanks at its ends gone.
+///
+/// # Errors
+///
+/// Where it names none, or what no make's line could have given.
+fn place_read(asked: &MadeSaid) -> Result<&str, String> {
+    let place = asked.place.trim();
+    if place.is_empty() || !one_line(place) {
+        return Err(format!(
+            "a place is one line of at most {BY_LONGEST} characters, as the maker's program \
+             named it when it made the machine: {}",
+            call("PLACE", asked.said)
+        ));
+    }
+    Ok(place)
+}
+
+/// The maker's words `asked` gives for who or what did it, the
+/// blanks at their ends gone.
+///
+/// # Errors
+///
+/// Where there are none, they are longer than [`BY_LONGEST`]
+/// characters or hold a control character, or they end as the words
+/// a node says itself of a machine that runs still
+/// ([`crate::facts::Stopped::runs_still`]), which a maker must not
+/// be able to say.
+fn by_read<'a>(asked: &'a MadeSaid, place: &str) -> Result<&'a str, String> {
+    let by = asked.by.trim();
+    let call = call(&place.escape_debug().to_string(), asked.said);
+    if by.is_empty() {
+        return Err(format!(
+            "say who or what did it, in one line of at most {BY_LONGEST} characters: {call}"
+        ));
+    }
+    let long = by.chars().count();
+    if long > BY_LONGEST {
+        return Err(format!(
+            "--by holds {long} characters and at most {BY_LONGEST} are kept, so say it \
+             shorter: {call}"
+        ));
+    }
+    if !one_line(by) {
+        return Err(format!(
+            "--by is one line with no control character in it: {call}"
+        ));
+    }
+    if by.ends_with(membership::HOLD_OFF) || by.ends_with(at_rest::SAID) {
+        return Err(format!(
+            "--by may not end \"{}\" or \"{}\", which a node says itself of a machine that \
+             runs still, so say the maker's own words: {call}",
+            membership::HOLD_OFF,
+            at_rest::SAID
+        ));
+    }
+    Ok(by)
+}
+
+/// What `Shared::answer` says of the two asks of a node's makes,
+/// each answered ahead of it by the function named.
+pub(super) const ANSWERED_BY: &str = "answered by `machines_asked_later` or `made_said`";
 
 impl<S: Store> Shared<S> {
+    /// Keeps what a maker's program says of a machine this node
+    /// made, for whoever asks at the node's own socket, as
+    /// [`Self::made_said_by`] judges it. Only a release is judged
+    /// by who asks, so only one has the asker told.
+    pub(super) async fn made_said(&self, asked: MadeSaid) -> Reply {
+        let who = if asked.said == MadeWord::Released {
+            let judged = self.asker_of_a_make().await;
+            judged.granted.unwrap_or(judged.told)
+        } else {
+            String::new()
+        };
+        self.made_said_by(asked, &who).await
+    }
+
+    /// Keeps what `asked` says of the make at its place, `who`
+    /// asking, and answers whether it was kept and why.
+    ///
+    /// A stop and a start lose nothing whoever says them: a stop is
+    /// kept only where no link holds the machine, and a start only
+    /// clears a stop kept and has the make dialled. A release
+    /// unnames a machine that nothing then ends, so it is taken
+    /// only from the person or the session the make was made for.
+    ///
+    /// # Errors
+    ///
+    /// The refusal, ending on what the asker can do: where the
+    /// words or the place don't read, the book holds no such make
+    /// standing or can't be read, another asks a release, or a make
+    /// said started can't be linked again.
+    pub(super) async fn made_said_by(&self, asked: MadeSaid, who: &str) -> Reply {
+        let place = place_read(&asked)?;
+        let by = by_read(&asked, place)?;
+        let again = call(&place.escape_debug().to_string(), asked.said);
+        let made = self.made_at(place, &again).await?;
+        let answered = match asked.said {
+            MadeWord::Stopped => self.stopped_said(&made, by),
+            MadeWord::Started => self.started_said(&made)?,
+            MadeWord::Released => self.released_said(&made, (by, who), &again).await?,
+        };
+        Ok(Response::MadeSaid(answered))
+    }
+
+    /// The newest make the book holds standing at `place`.
+    async fn made_at(&self, place: &str, again: &str) -> Result<Made, String> {
+        let book = self.book.clone();
+        let standing = tokio::task::spawn_blocking(move || book.standing())
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|read| read.map_err(|error| error.to_string()))
+            .map_err(|error| {
+                format!(
+                    "the book of machines made can't be read ({error}), so nothing is kept: \
+                     ask again, {again}"
+                )
+            })?;
+        let at = |made: &Made| made.place == place;
+        standing.made.into_iter().rev().find(at).ok_or_else(|| {
+            format!(
+                "{}'s book holds no make standing at \"{}\", so nothing is kept of it: \
+                 `mycelium machines` lists the machines this node knows",
+                self.machine,
+                place.escape_debug()
+            )
+        })
+    }
+
+    /// Sends `made` to be dialled and kept linked, marked as on its
+    /// way until the node's loop books it, so a word said meanwhile
+    /// takes it as linked and nothing dials it twice.
+    pub(in crate::node) fn dial_made(&self, made: Made, unwanted: Arc<Notify>) {
+        self.lock().makers.dialling.insert(made.place.clone());
+        // The loop runs for as long as the node answers anything.
+        let _ = self.to_dial.send((made, unwanted));
+    }
+
+    /// Says `made` left as what keeps it linked lets it go
+    /// ([`Shared::leaves`]), marked as being let go until that keeper
+    /// ends ([`Self::keeper_ended`]): it has the make's provider
+    /// release the machine and writes the book's line after, and the
+    /// provider says the release it was asked for as any.
+    pub(super) fn keeper_leaves(&self, made: &Made, at: jiff::Timestamp, ends: &mut dyn FnMut()) {
+        self.lock().makers.letting_go.insert(made.place.clone());
+        self.leaves(made, at, ends);
+    }
+
+    /// Takes the mark of a make being let go from `place`, as what
+    /// kept it linked ends.
+    pub(super) fn keeper_ended(&self, place: &str) {
+        self.lock().makers.letting_go.remove(place);
+    }
+
+    /// Why a release said of `made` keeps nothing, where the node
+    /// writes the book's line of it itself: what keeps it linked
+    /// runs, or a dial of it is on its way, and writes the line once
+    /// a dial says the machine gone; or its keeper is letting it go,
+    /// and writes the line as the make's provider answers.
+    fn written_by_its_keeper(&self, made: &Made) -> Option<String> {
+        let machine = &made.machine;
+        let inner = self.lock();
+        let booked = inner.booked.get(machine);
+        if booked.is_some_and(|(place, _)| *place == made.place) {
+            return Some(format!(
+                "a link to {machine} is kept, whose next dial says it gone and writes the \
+                 book then, so nothing is kept now and nothing is lost"
+            ));
+        }
+        if inner.makers.dialling.contains(&made.place) {
+            return Some(format!(
+                "{machine} is being dialled, and that dial writes the book once it says the \
+                 machine gone, so nothing is kept now and nothing is lost"
+            ));
+        }
+        let let_go = inner.makers.letting_go.contains(&made.place);
+        let_go.then(|| {
+            format!(
+                "this node is letting {machine} go itself and writes the book as its \
+                 provider answers, so nothing more is kept now"
+            )
+        })
+    }
+
+    /// Keeps that `made` is stopped, on the maker's words `by`,
+    /// where no link holds its machine.
+    fn stopped_said(&self, made: &Made, by: &str) -> MadeKept {
+        let machine = &made.machine;
+        // Said whole under the bookings' lock, as a keeper's stop
+        // is, so no make of the name is booked meanwhile.
+        let said = {
+            let mut inner = self.lock();
+            inner.makers.started.remove(&made.place);
+            let booked = inner.booked.get(machine);
+            let ours = booked.is_none_or(|(place, _)| *place == made.place);
+            ours.then(|| store::stopped(&self.store, machine, jiff::Timestamp::now(), by))
+        };
+        let Some(said) = said else {
+            return unkept(format!(
+                "a later make of {machine} stands at another place, so this word of \"{}\" \
+                 changes nothing",
+                made.place.escape_debug()
+            ));
+        };
+        match said {
+            store::StopSaid::Reads(Readiness::Stopped) => {
+                said!(
+                    "{machine} reads stopped on its maker's word ({})",
+                    by.escape_debug()
+                );
+                kept(format!("{machine} reads stopped on its maker's word"))
+            }
+            store::StopSaid::Reads(_) => unkept(format!(
+                "{machine} declared nothing, so it reads out of reach and not stopped; \
+                 {AT_ITS_DIAL}"
+            )),
+            store::StopSaid::Unkept => unkept(format!(
+                "{machine}'s record isn't there or couldn't be written, as the node's log \
+                 says; {AT_ITS_DIAL}"
+            )),
+            store::StopSaid::Held => unkept(format!(
+                "a link holds {machine}, so it reads as that link says; its way in says it \
+                 stopped at the dial after that link ends"
+            )),
+        }
+    }
+
+    /// Clears the stop kept of `made` and has it dialled: at once
+    /// where nothing keeps it linked and no dial of it is on its
+    /// way, and by its keeper's own loop where one runs, whose dial
+    /// that still says it stopped has it linked once more
+    /// ([`Self::owes_a_dial`]).
+    fn started_said(&self, made: &Made) -> Result<MadeKept, String> {
+        let machine = &made.machine;
+        let lists = "`mycelium machines` lists the machines this node knows";
+        if made.until <= jiff::Timestamp::now() {
+            return Err(format!(
+                "{machine}'s time was up at {}, so it isn't linked again: {lists}",
+                made.until
+            ));
+        }
+        if link::copies::says_its_name(&self.store, machine) {
+            return Err(format!(
+                "{machine} is the name of the machine that keeps copies of the quests this \
+                 machine shares, so no make under it is linked: {lists}"
+            ));
+        }
+        let Some(provider) = still_asked(&self.providers, &made.provider).cloned() else {
+            return Err(format!(
+                "{machine} was made by {}, which this node is not declared to ask, so it \
+                 isn't linked again and ends at its time: {lists}",
+                made.provider
+            ));
+        };
+        store::no_longer_stopped(&self.store, machine);
+        let mut inner = self.lock();
+        match inner.booked.get(machine) {
+            Some((place, _)) if *place == made.place => {
+                let now = StartSaid::Beside(tokio::time::Instant::now());
+                inner.makers.started.insert(made.place.clone(), now);
+                drop(inner);
+                return Ok(kept(format!(
+                    "{machine} has a link kept, which dials it as its wait ends, {most} s at \
+                     the most where it linked ever and {} s where it never has, and once \
+                     more where a dial of its says it stopped within {most} s of this word",
+                    REDIAL_UNHEARD_MOST.as_secs(),
+                    most = REDIAL_MOST.as_secs()
+                )));
+            }
+            Some(_) => {
+                drop(inner);
+                return Ok(unkept(format!(
+                    "a later make of {machine} stands at another place, so this word of \
+                     \"{}\" changes nothing",
+                    made.place.escape_debug()
+                )));
+            }
+            None => {}
+        }
+        if inner.makers.dialling.contains(&made.place) {
+            drop(inner);
+            return Ok(kept(format!(
+                "{machine} is being dialled already, so it is dialled once and not twice"
+            )));
+        }
+        // An asking of this node's own that its provider has yet to
+        // answer dials the make itself once it is answered, and the
+        // provider says the start it was asked for as any.
+        let asking = standing(&inner.starting_again, machine);
+        if asking.is_some_and(|(_, ended)| ended.is_none()) {
+            drop(inner);
+            return Ok(kept(format!(
+                "{machine} is being started by an asking of this node's, which dials it once \
+                 its provider answers, so it is dialled once and not twice"
+            )));
+        }
+        drop(inner);
+        let mut linked = made.clone();
+        linked.provider = provider;
+        // Nothing is told on this Notify, so it is never let go as
+        // unwanted: it ends at its time or once its work hands over.
+        self.dial_made(linked, Arc::new(Notify::new()));
+        said!("{machine} is said started by its maker, so it is dialled");
+        Ok(kept(format!("{machine} is dialled now")))
+    }
+
+    /// Lets `made` go on its maker's word that it is released, said
+    /// in `by`, where `who` may say so and the node doesn't write
+    /// the book's line of it itself
+    /// ([`Self::written_by_its_keeper`]), so the book says it once.
+    async fn released_said(
+        &self,
+        made: &Made,
+        (by, who): (&str, &str),
+        again: &str,
+    ) -> Result<MadeKept, String> {
+        let machine = &made.machine;
+        if let Some(why) = self.written_by_its_keeper(made) {
+            return Ok(unkept(why));
+        }
+        let its = made.asker.as_deref();
+        if who != made::PERSON && (who == made::UNKNOWN || its != Some(who)) {
+            let may = match its {
+                Some(asker) if asker != made::PERSON && asker != made::UNKNOWN => {
+                    format!("the person or {asker}, which it was made for,")
+                }
+                _ => "the person".to_owned(),
+            };
+            let why = format!(
+                "only {may} may say {machine} is released, and {who} asks: {AT_ITS_DIAL}; \
+                 `mycelium machines` lists it"
+            );
+            said!("{who} said {machine} is released, refused: {why}");
+            return Err(why);
+        }
+        let why = format!("its maker says it is released ({})", by.escape_debug());
+        let ours = self.leaves(made, jiff::Timestamp::now(), &mut || ());
+        let place = made.place.escape_debug();
+        if ours {
+            said!("{machine} was let go: {why}");
+        } else {
+            said!("the make of {machine} at \"{place}\" is released, a later make standing: {why}");
+        }
+        let (book, released) = (self.book.clone(), made.clone());
+        tokio::task::spawn_blocking(move || book.released(&released, &why))
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|kept| kept.map_err(|error| error.to_string()))
+            .map_err(|error| {
+                said!("the book couldn't keep that {machine} is released: {error}");
+                format!(
+                    "the book couldn't be written ({error}), so it holds the make of \
+                     {machine} at \"{place}\" standing yet: ask again, {again}"
+                )
+            })?;
+        Ok(kept(if ours {
+            format!("{machine} was let go, and the book says so")
+        } else {
+            format!(
+                "the book says the make of {machine} at \"{place}\" is released, and the \
+                 later make of {machine} stands as it was"
+            )
+        }))
+    }
+
+    /// Keeps a start said beside what keeps `made` linked owed a
+    /// dial, as that keeper's dial says the machine stopped, where
+    /// the word came within [`REDIAL_MOST`] before: that dial began
+    /// before the start ended, and what keeps a make linked ends for
+    /// good on such a word, so the start would be lost until the
+    /// node starts again. One said longer ago is forgotten.
+    fn owes_a_dial(&self, made: &Made) {
+        let mut inner = self.lock();
+        let lately = |said: &StartSaid| match said {
+            StartSaid::Beside(at) => at.elapsed() <= REDIAL_MOST,
+            StartSaid::Owed => true,
+        };
+        if inner.makers.started.get(&made.place).is_some_and(lately) {
+            inner
+                .makers
+                .started
+                .insert(made.place.clone(), StartSaid::Owed);
+        } else {
+            inner.makers.started.remove(&made.place);
+        }
+    }
+
+    /// Has `made` linked once more, a start said beside its keeper
+    /// being owed a dial ([`Self::owes_a_dial`]) and that keeper's
+    /// booking gone. Once a word: the dial this brings ends as any
+    /// does.
+    fn linked_once_more(&self, made: &Made) {
+        said!(
+            "{} was said started by its maker within {} s of a dial that says it stopped, \
+             so it is linked once more",
+            made.machine,
+            REDIAL_MOST.as_secs()
+        );
+        self.dial_made(made.clone(), Arc::new(Notify::new()));
+    }
+
     /// Says that `made` is stopped since `at` on `by`
     /// ([`store::stopped`]), as [`Shared::leaves`] says a leaving: only
     /// where no make of the same name was booked at another place since,
@@ -23,12 +534,14 @@ impl<S: Store> Shared<S> {
             );
         }
         drop(inner);
+        self.owes_a_dial(made);
     }
 
     /// Takes away `made`'s booking, where the machine of its name is still
     /// booked at its place rather than for a make of the same name since.
     pub(super) fn unbook(&self, made: &Made) {
         let mut inner = self.lock();
+        let owed = inner.makers.started.remove(&made.place) == Some(StartSaid::Owed);
         if inner
             .booked
             .get(&made.machine)
@@ -38,6 +551,10 @@ impl<S: Store> Shared<S> {
             inner.promised.remove(&made.machine);
             inner.ends.remove(&made.machine);
             self.demand.unbooked(made);
+            drop(inner);
+            if owed {
+                self.linked_once_more(made);
+            }
         }
     }
 }

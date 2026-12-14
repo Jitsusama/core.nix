@@ -53,8 +53,16 @@ async fn maker_says(
     (place, said, by): (&str, &str, &str),
     who: &str,
 ) -> Result<(bool, String), String> {
-    let _ = (shared, place, said, by, who);
-    Err("this build's node takes no maker's word".to_owned())
+    let said = serde_json::from_value(json!(said)).expect("one of the three words");
+    let asked = crate::wire::MadeSaid {
+        place: place.to_owned(),
+        said,
+        by: by.to_owned(),
+    };
+    match shared.made_said_by(asked, who).await? {
+        Response::MadeSaid(answered) => Ok((answered.kept, answered.words)),
+        other => Err(format!("the node answered {other:?}")),
+    }
 }
 
 /// The record `shared` keeps of `name`.
@@ -70,15 +78,13 @@ fn record_of(shared: &Shared<Memory>, name: &str) -> facts::Machine {
 
 /// How many starts said beside a keeper `shared` keeps.
 fn starts_kept(shared: &Shared<Memory>) -> usize {
-    let _ = shared;
-    usize::MAX
+    shared.lock().makers.started.len()
 }
 
 /// The places a node that asks [`LENDER`] says it sent to be dialled
 /// as it starts with `book`.
 fn places_sent(book: &Book, to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>) -> Vec<String> {
-    redial_standing(book, &[LENDER.to_owned()], &Memory::default(), to_dial);
-    Vec::new()
+    redial_standing(book, &[LENDER.to_owned()], &Memory::default(), to_dial)
 }
 
 /// The machines of the makes `dialled` holds, in order, each taken.

@@ -213,7 +213,7 @@ impl<S: Store> Shared<S> {
         inner
             .starting_again
             .insert(made.machine.clone(), going.clone());
-        let (to_dial, mut made) = (self.to_dial.clone(), made.clone());
+        let mut made = made.clone();
         let (node, its) = (self.clone(), going.clone());
         tokio::spawn(async move {
             let machine = made.machine.clone();
@@ -228,7 +228,7 @@ impl<S: Store> Shared<S> {
                     made.provider = provider;
                     // Nothing is told on this Notify, so it is never let go
                     // as unwanted. The loop runs as long as the node answers.
-                    let _ = to_dial.send((made, Arc::new(Notify::new())));
+                    node.dial_made(made, Arc::new(Notify::new()));
                 }
                 // Quoted, since they are its provider's words.
                 Err(refused) => {

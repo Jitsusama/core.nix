@@ -114,6 +114,8 @@ macro_rules! tell {
 }
 
 // Declared below the macro it says its lines with.
+#[path = "main/made_said.rs"]
+mod made_said;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -894,6 +896,11 @@ enum Action {
         #[command(flatten)]
         lines: Lines,
     },
+    /// Says what the program that made a machine did to it.
+    ///
+    /// For a provider's program, once after each stop, start or release.
+    #[command(after_help = "Example:\n  mycelium made wren-7 stopped --by its-provider")]
+    Made(made_said::MadeAsked),
     /// Prints the latest messages on the mesh.
     ///
     /// Each is a JSON line, the newest last.
@@ -4478,6 +4485,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             let act = act.into();
             print_reply(&socket, &Request::Rooms { act, machine })
         }
+        Action::Made(asked) => made_said::say(&socket, asked),
         Action::Start(asked) => start(&socket, asked),
         Action::Sprout(asked) => sprout(
             &socket,
