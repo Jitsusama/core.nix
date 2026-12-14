@@ -426,9 +426,9 @@ impl Guard {
             .watched
             .iter()
             .filter_map(|(&device, watched)| {
-                let (space, unmeasured) = watched.told_by()?;
+                let ((space, band), unmeasured) = watched.told_by()?;
                 let thresholds = Thresholds::new(&self.config.bands, space.total);
-                let next = match watched.band {
+                let next = match band {
                     Band::Healthy => Some(thresholds.filling),
                     Band::Filling => Some(thresholds.nearly_full),
                     Band::NearlyFull => Some(thresholds.critically_full),
@@ -443,7 +443,7 @@ impl Guard {
                 let ahead = watched.fill.forecast(space.free, device, nix_floor, now);
                 let mut status = FilesystemStatus {
                     path: watched.path.clone(),
-                    band: watched.band,
+                    band,
                     free: space.free,
                     total: space.total,
                     size: space.total,
@@ -460,15 +460,15 @@ impl Guard {
                         last.path == watched.path
                             && self.unpassed(&watched.path)
                             && last.end == "exhausted"
-                            && watched.band != Band::Healthy
-                            && last.band >= watched.band
-                    }) || (matches!(watched.band, Band::Filling | Band::NearlyFull)
+                            && band != Band::Healthy
+                            && last.band >= band
+                    }) || (matches!(band, Band::Filling | Band::NearlyFull)
                         && self.unpassed(&watched.path)
                         // A worse band than the rest's ends it, so its
                         // pass is due and hasn't found nothing yet.
                         && watched
                             .rest
-                            .is_some_and(|rest| rest.emptied && rest.band >= watched.band)),
+                            .is_some_and(|rest| rest.emptied && rest.band >= band)),
                     // A clear Joel asked for runs under a hold, and is
                     // told as the clear it is.
                     held: self.writers_held && self.unpassed(&watched.path),

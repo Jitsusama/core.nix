@@ -19,7 +19,7 @@ const ASKER: i32 = 61;
 const BEGAN: u64 = 610;
 
 /// The unit skiff declares its surfaces are proved in.
-const UNIT: &str = "background.slice/agents.service";
+pub(in crate::node::tests) const UNIT: &str = "background.slice/agents.service";
 
 /// The folder the stand-in kernel tells of [`ASKER`] in, under `dir`.
 fn asker(dir: &Path) -> PathBuf {
@@ -61,7 +61,7 @@ fn declaring(dir: &Path, proves: Option<Value>) {
 /// tells it began at [`BEGAN`], runs in [`UNIT`] below the person's
 /// service manager and runs the program that the link skiff
 /// declares leads to.
-fn skiff_proving(dir: &Path, by: By) -> Shared<Memory> {
+pub(in crate::node::tests) fn skiff_proving(dir: &Path, by: By) -> Shared<Memory> {
     fs::create_dir_all(asker(dir)).expect("its folder is made");
     fs::write(asker(dir).join("status"), "Name:\tagents\nPPid:\t1\n").expect("its status");
     let stat = format!("{ASKER} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {BEGAN} 0\n");

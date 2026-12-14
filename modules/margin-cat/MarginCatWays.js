@@ -3,7 +3,7 @@
 // and where a way has it at each moment of one. MarginCatPaths.js says where its ways go.
 .pragma library
 .import "MarginCat.js" as MarginCat
-.import "MarginCatRuns.js" as Runs
+.import "MarginCatPosed.js" as Posed
 
 // How fast it falls, in its cells a second each second: a hop of a cell and a half over a gap lasts
 // about a sixth of a second, a drop between workspaces about two thirds.
@@ -18,6 +18,10 @@ const LEAPS_AT_LEAST = 160;
 const ACROSS = { rises: 2, ms: [120, 160] };
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
+// The least of a cell a walk set off again still has to go before its first step: a
+// thousandth, so the part of one it carries from the frame before (timed()'s lead) never
+// takes that step for it.
+const PART = 0.001;
 // It climbs in bounds, as a cat goes up a tree rather than a lift up a shaft: one each `BOUNDS`
 // of its heights, surging and gripping by `SURGES` either side of the pace it walks, so a climb
 // reads as quick as a walk along a top and no quicker (Joel, 2026-11-13 17:22, by WCJQSG
@@ -36,6 +40,9 @@ const UNSEEN = 360;
 // theme's checks read here (modules/theme/walk-read.nix) is the one walked.
 const WALKS = Object.freeze(["walkingA", "walkingC", "walkingB", "walkingD"]);
 const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });
+// What it's drawn as where it holds the stride it stands in: all four paws under it, a
+// drawing of its own, so a stop is a stand and not a stride frozen.
+const STAND = "standing";
 // The pose of each beat it holds still, or nearly: standing as it turns,
 // thinks or settles; crouched as it gathers itself, lands or is shoved
 // by a window; batting at what it plays with; and shaking itself off
@@ -76,14 +83,14 @@ function holds(way, name, ms, to) {
     leg(way, "holds", to ?? way, { name, pose: HOLDS[name], ms, ease: to ? "out" : null });
 }
 
-// Walking to `x` on the ground there; or, on a way that runs, running there where the ground
-// is level and far enough (MarginCatRuns.js), a beat of the same name with a gallop's drawings
-// rather than a walk's strides.
+// Walking to `x` on the ground there, however far: it runs only inside a chase
+// (MarginCatChases.js), never after the keys (Joel, 2026-12-14: "i don't want her running at
+// an insane pace unless she is chasing somethiyng").
 function goes(way, x, y) {
     if (Math.abs(x - way.x) < 1e-6 && Math.abs(y - way.y) < 1e-6) {
         return;
     }
-    leg(way, "goes", { x, y }, Runs.over(way, x, y));
+    leg(way, "goes", { x, y });
 }
 
 // A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and
@@ -295,7 +302,20 @@ function timed(way) {
         one.kind === "rides" || seen(one, at) ? all : all + natural[i], 0);
     const hurries = Math.min(1, UNSEEN / Math.max(unseen, 1));
     const beats = [];
-    let ends = 0;
+    // Set off at its pace along a top, it has already walked the part of a cell it had gone
+    // past where it was drawn (frame()'s past), so a walk begun again every frame, after a
+    // seat that moves each one, keeps its pace where it covers less than a cell a frame,
+    // rather than losing that part each time and standing still until its seat does. Never
+    // as far as its first step, which its art takes whole cells short of where the leg ends
+    // (Posed.onCells()), so its first frame is drawn where the last one was; and only a walk's,
+    // whose ground is even in time where a climb's surges.
+    const opens = way.legs[0];
+    const over = opens ? (Math.abs(opens.to.x - opens.from.x)
+        + Math.abs(opens.to.y - opens.from.y)) / at.cell % 1 : 0;
+    const part = going && opens.kind === "goes"
+        ? Math.max(0, Math.min((at.drawnPast ?? 0) / at.cell, (over > PART ? over : 1) - PART)) : 0;
+    const lead = (part / pace) * MarginCat.MS * slow * (part > 0 && !seen(opens, at) ? hurries : 1);
+    let ends = -lead;
     for (const [i, one] of way.legs.entries()) {
         const ms = one.kind === "rides" ? one.ms
             : natural[i] * (seen(one, at) ? 1 : hurries) * slow;
@@ -309,7 +329,7 @@ function timed(way) {
         }
     }
     // Set off mid-stride into holds on the spot, it steps to their stands a pair at a time.
-    MarginCat.standsFrom(beats, at.drawnIn, STRIDING.goes, SHOWN);
+    Posed.standsFrom(beats, at.drawnIn, STRIDING.goes, SHOWN);
     const from = way.legs[0]?.from ?? { x: way.x, y: way.y };
     const route = { from, to: { x: way.x, y: way.y }, facing: way.facing, stride, beats, ends,
         cell: at.cell, drawnIn: at.drawnIn ?? null };
@@ -343,48 +363,6 @@ function timed(way) {
     return route;
 }
 
-// A leap's pose `ms` into it, `whole` ms long, `peak` its share of the way at the top: the
-// stretched drawing rising, tucked about the top for a fifth of it, then reaching down, each
-// pose seen at least SHOWN or folded into the tuck (RSCH-20261113-24R2QV, finding 3). A hop
-// whose fifth is under SHOWN skips the tuck rather than flash it (VKCF3Z c234c1d4).
-function aloft(ms, whole, peak) {
-    const tuck = whole / 5 < SHOWN ? 0 : whole / 5;
-    let tucks = Math.min(Math.max(0, peak * whole - tuck / 2), whole - tuck);
-    let untucks = tucks + tuck;
-    if (tucks < SHOWN) {
-        tucks = 0;
-    }
-    if (whole - untucks < SHOWN) {
-        untucks = whole;
-        tucks = tuck === 0 ? whole : tucks;
-    }
-    return ms < tucks ? "leaping" : ms < untucks ? "tucked" : "falling";
-}
-
-// `v` on one axis of a beat from `a` to `b`, on its art's own pixels, `cell`
-// apart (RSCH-20261113-24R2QV, finding 1): whole cells short of where it
-// ends, so it gets there as the beat does, and never short of where it
-// starts, so its first step takes up the part-cell a ride left it at. One
-// grid, so it never steps back and steps in whole cells. Where it ends
-// where it starts, as a level hop, any part of a cell off it is a whole one,
-// so an arc keeps its height.
-function onCells(v, a, b, cell) {
-    if (!(cell > 0)) {
-        return v;
-    }
-    if (Math.abs(b - a) < 1e-9) {
-        const cells = (v - a) / cell;
-        return a + Math.sign(cells) * Math.ceil(Math.abs(cells) - 1e-6) * cell;
-    }
-    const on = Math.sign(b - a);
-    const short = b - on * Math.ceil((on * (b - v)) / cell - 1e-6) * cell;
-    // Gone back past where it started, as a leap rising off its ledge.
-    if (on * (v - a) < 0) {
-        return short;
-    }
-    return on * Math.max(on * a, on * short);
-}
-
 // Where a way has it `t` ms in: its `x` and `y`, the top left of its box; its `pose` by the
 // theme's name, or null for its own as it rides; its `turn`, a quarter turn clockwise (1) or
 // back (-1) as it climbs; the way it's `facing`; the `beat` it's on, whether it's `aboard` a
@@ -402,7 +380,7 @@ function frame(route, t) {
     // it came in; joined to another, its last strides are that one's first. It strides on from
     // the stride drawn before, else its stand, into it.
     const strides = STRIDING[beat.kind];
-    const counted = strides && t >= beat.since ? MarginCat.strode(beat, spot) : null;
+    const counted = strides && t >= beat.since ? Posed.strode(beat, spot) : null;
     const last = beat.joins ? beat.ends : Math.max(beat.begins, beat.ends - SHOWN);
     const was = strides && route.beats[route.beats.findIndex(one => one.since === beat.since) - 1];
     const before = was ? was.held ?? was.pose : route.drawnIn;
@@ -410,7 +388,7 @@ function frame(route, t) {
         stops: HOLDS.turns, stand: strides.includes(before) ? before : HOLDS.turns,
         count: time => (time === t && counted !== null ? counted : strodeBy(route, beat, time)) };
     const pose = strides
-        ? beat.held ?? MarginCat.striding(strides, walk, t)
+        ? beat.held ?? Posed.striding(strides, walk, t)
         : spot.leaps ?? beat.posed?.(t - beat.begins) ?? beat.pose ?? null;
     const ramps = beat.ramps ?? [0, 0];
     const half = (1 + ramps[0] + ramps[1]) / 2;
@@ -418,8 +396,13 @@ function frame(route, t) {
     // from it steps on then, and holds it a stride before.
     const drawn = strides && !beat.held ? drawnFor(route, beat, t, { walk, pose, spot }) : null;
     const kept = beat.kept === pose ? Number(t - beat.begins >= SHOWN) : null;
-    return { x: spot.x, y: spot.y, pose, turn: beat.turn, facing: beat.facing,
+    // Its drawing: a stride walked is the stride's or the one a step on from it; the stride
+    // it stands in, held as it turns, thinks or settles, is its stand; any other pose its own.
+    const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
+    const drawing = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
+    return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
         beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
+        past: strides ? spot.past : 0,
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }
 
@@ -432,18 +415,18 @@ function drawnFor(route, beat, t, { walk, pose, spot }) {
     const ahead = pose === strides[(strides.indexOf(plain) + 1) % strides.length];
     const shown = Math.max(walk.since, walk.last - walk.shown);
     const on = route.beats.find(one => one.since === beat.since && shown < one.ends) ?? beat;
-    const fromShown = t >= shown && t < walk.last && !walk.joins && MarginCat.striding(strides,
-        walk, shown) === pose ? MarginCat.went(on, placed(route, on, shown)) : Infinity;
-    const from = Math.min(fromShown, ahead ? MarginCat.went(beat, placed(route, beat, walk.last))
+    const fromShown = t >= shown && t < walk.last && !walk.joins && Posed.striding(strides,
+        walk, shown) === pose ? Posed.went(on, placed(route, on, shown)) : Infinity;
+    const from = Math.min(fromShown, ahead ? Posed.went(beat, placed(route, beat, walk.last))
         : (counted - (pose === plain ? 0 : 1)) * beat.stride);
-    return Math.max(0, MarginCat.went(beat, spot) - from) / beat.stride;
+    return Math.max(0, Posed.went(beat, spot) - from) / beat.stride;
 }
 
 // How many strides `beat` has taken by `time`, read on whichever beat
 // it strides on through was drawn then, none before they began.
 function strodeBy(route, beat, time) {
     const on = route.beats.find(one => one.since === beat.since && time < one.ends) ?? beat;
-    return MarginCat.strode(on, placed(route, on, Math.max(time, beat.since)));
+    return Posed.strode(on, placed(route, on, Math.max(time, beat.since)));
 }
 
 // Where `beat` of `route` has it `t` ms in, drawn, its share `p` of the beat
@@ -489,12 +472,14 @@ function placed(route, beat, t) {
         const fall = Math.sqrt(Math.max(0, to.y - beat.apex));
         const peak = rise + fall === 0 ? 0.5 : rise / (rise + fall);
         y = beat.apex + (rise + fall) ** 2 * (p - peak) ** 2;
-        leaps = aloft(t - beat.begins, whole, peak);
+        leaps = Posed.aloft(t - beat.begins, whole, peak, SHOWN);
     }
     // A window carrying or pushing it keeps the window's pixels.
     if (beat.kind === "rides" || beat.pushed) {
-        return { x, y, p, leaps };
+        return { x, y, p, leaps, past: 0 };
     }
-    return { x: onCells(x, from.x, to.x, route.cell), y: onCells(y, from.y, to.y, route.cell),
-        p, leaps };
+    // And how far `past` where it's drawn it has gone, the part of a cell its art waits on.
+    const on = { x: Posed.onCells(x, from.x, to.x, route.cell),
+        y: Posed.onCells(y, from.y, to.y, route.cell) };
+    return { x: on.x, y: on.y, p, leaps, past: Math.abs(x - on.x) + Math.abs(y - on.y) };
 }

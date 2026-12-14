@@ -48,11 +48,10 @@ async fn persons_carry_kept(dir: &Path, desk: &Shared<Memory>) -> Value {
     asks_as_the_person(&socket);
     let mut asked = desk.clone();
     asked.client = Some(std::process::id().cast_signed());
-    let steer = Request::Steer {
-        address: "harbor".to_owned(),
-        steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-        proven: false,
-    };
+    let steer = Request::Steer(Tell::to(
+        "harbor",
+        json!({"act": "carry", "to": "tern", "from": "person"}),
+    ));
     let told = answered(&asked, Ok(steer)).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Steered { .. })),

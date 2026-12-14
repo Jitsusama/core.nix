@@ -257,7 +257,7 @@ impl Guard {
                     backing: crate::pool::backed_by(path),
                     reach: None,
                     measured_since: false,
-                    seen: None,
+                    left: None,
                     unmeasured: super::outage::Outage::default(),
                 }
             });
@@ -737,7 +737,7 @@ impl Guard {
     /// Keeps `last` as the last pass, at work no longer, and as the one
     /// that failed where it did; a later pass on that disk that freed
     /// some, or found it better than filling, ends what failed. Its
-    /// disk is held as `left`, the last measure the pass made, found it.
+    /// disk is left as `left`, the last measure the pass made, found it.
     fn remember(&mut self, last: LastPass, left: Option<Space>) {
         self.started.remove(&last.path);
         last.leaves_its_disk(&mut self.watched, &self.config.bands, left);

@@ -4,7 +4,7 @@
 use super::Watched;
 use super::outage::{Told, lasted};
 use crate::WARNING_LEVEL;
-use crate::band::Space;
+use crate::band::{Band, Space};
 use crate::clock::Tick;
 use std::io;
 
@@ -18,14 +18,28 @@ pub struct Unmeasured {
 }
 
 impl Watched {
-    /// Takes a step's measure of it that failed at `tick` with `error`.
-    /// Its band stands, the newest thing known of it, and its room is
-    /// kept for the status; said as it begins and a day on, and not at
-    /// every step, which come five seconds apart.
-    pub(super) fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
-        if let Some(space) = self.space.take() {
-            self.seen = Some(space);
+    /// Takes what a step's measure of it at `tick` `found`, and gives
+    /// its room where the measure read.
+    pub(super) fn measured(&mut self, tick: &Tick, found: io::Result<Space>) -> Option<Space> {
+        match found {
+            Ok(space) => {
+                self.measures(tick);
+                Some(space)
+            }
+            Err(error) => {
+                self.wont_measure(tick, &error);
+                None
+            }
         }
+    }
+
+    /// Takes a step's measure of it that failed at `tick` with `error`.
+    /// The step's band stands and it has no room to judge by; what the
+    /// status last said of it is kept as left, the newest thing known.
+    /// Said as it begins and a day on, and not at every step, which
+    /// come five seconds apart.
+    fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
+        (self.left, self.space) = (self.as_left(), None);
         let path = self.path.display();
         let held = "it is held in the band it was last measured in";
         match self.unmeasured.failed(tick, &error.to_string()) {
@@ -43,7 +57,7 @@ impl Watched {
 
     /// Takes a step's measure of it that read at `tick`, and says so
     /// once it has read on for a minute after one that failed.
-    pub(super) fn measures(&mut self, tick: &Tick) {
+    fn measures(&mut self, tick: &Tick) {
         if let Some(over) = self.unmeasured.read(tick) {
             say!(
                 "disk-guard: {} measures again: {}",
@@ -53,19 +67,17 @@ impl Watched {
         }
     }
 
-    /// The room the status says it has, and that no step can measure
-    /// it where the last couldn't: its room is then as a step last
-    /// measured it. None where no step ever measured it, which leaves
-    /// no room to say.
-    pub(super) fn told_by(&self) -> Option<(Space, Option<Unmeasured>)> {
-        if let Some(space) = self.space {
-            return Some((space, None));
+    /// The room and the band the status says it has, and that no step
+    /// can measure it where the last couldn't: they are then as last
+    /// measured. None where nothing ever measured it, which leaves no
+    /// room to say.
+    pub(super) fn told_by(&self) -> Option<((Space, Band), Option<Unmeasured>)> {
+        let left = self.as_left()?;
+        if self.space.is_some() {
+            return Some((left, None));
         }
         let (since, why) = self.unmeasured.unread()?;
-        let unmeasured = Unmeasured {
-            since,
-            why: why.to_owned(),
-        };
-        Some((self.seen?, Some(unmeasured)))
+        let why = why.to_owned();
+        Some((left, Some(Unmeasured { since, why })))
     }
 }

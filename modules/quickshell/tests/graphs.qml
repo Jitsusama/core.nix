@@ -151,6 +151,38 @@ ShellRoot {
                 hue: Theme.program
                 sort: "holds"
             }
+            // Sides whose item names a role this theme has none of, as a daemon restarted
+            // ahead of the shell may serve: one said alone, and one beside an alert.
+            Choice {
+                id: unroled
+                name: "Footprint"
+                side: "2 adrift"
+                sideItems: [{ said: "2 adrift", keep: 3, hue: "a role no theme has" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
+            }
+            Choice {
+                id: unroledBeside
+                name: "Health"
+                side: "1 needs you \u00b7 2 adrift"
+                sideItems: [{ said: "1 needs you", keep: 3, hue: "alert" },
+                    { said: "2 adrift", keep: 2, hue: "a role no theme has" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
+            }
+            // A side that is only muted, said alone: it stays the side's own text, which
+            // rests muted and reads whole under the cursor.
+            Choice {
+                id: quiet
+                name: "Traffic"
+                side: "none yet"
+                sideItems: [{ said: "none yet", keep: 3, hue: "muted" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
+            }
         }
     }
 
@@ -306,6 +338,18 @@ ShellRoot {
                 expect(`an alert and a warning are each drawn in their ink ${where}`,
                     sideOf(pressed) === inked("1 needs you", Theme.alert) + dot
                         + inked("84% full", Theme.warning), sideOf(pressed));
+                unroled.selected = selected;
+                unroledBeside.selected = selected;
+                quiet.selected = selected;
+                // A role the theme lacks read as the text "undefined", which was drawn
+                // as a colour (a council, 2026-12-14).
+                expect(`an item of a role the theme lacks is the side's plain text ${where}`,
+                    sideOf(unroled) === "2 adrift", sideOf(unroled));
+                expect(`and beside an alert it is plain while the alert keeps its ink ${where}`,
+                    sideOf(unroledBeside) === inked("1 needs you", Theme.alert) + dot + "2 adrift",
+                    sideOf(unroledBeside));
+                expect(`an item that is only muted, said alone, is the side's plain text ${where}`,
+                    sideOf(quiet) === "none yet", sideOf(quiet));
             }
 
             // A figure wears no glyph, a row holding more its glyph muted,

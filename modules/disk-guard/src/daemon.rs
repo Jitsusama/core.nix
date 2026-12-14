@@ -89,10 +89,15 @@ struct Watched {
     /// what that pass's own measures found is the newer. A step that
     /// can't measure it after one that did takes this back from none.
     measured_since: bool,
-    /// The space a step last measured it with, kept from the step whose
-    /// measure fails: until one measures again the status says the disk
-    /// as last seen, and not nothing of it.
-    seen: Option<Space>,
+    /// Its room and its band as the last measure a pass of this step
+    /// made left them, where one measured: the newest known of it,
+    /// which the status says. `band` and `space` stay the step's:
+    /// every pass of a step is judged, rested and gives way by the
+    /// one measure, so none takes another's leavings for where the
+    /// step began. The next step's measure moves from this band. A
+    /// step whose measure fails keeps here what was last said of it,
+    /// so the status says the disk as last measured and not nothing.
+    left: Option<(Space, Band)>,
     /// Its measure as one that fails, for as long as it does.
     unmeasured: outage::Outage,
 }

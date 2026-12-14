@@ -227,7 +227,7 @@ pub struct Report {
     /// The disk's space as the last of those measures found it, or
     /// none where it measured nothing. A step measures its disk before
     /// any pass of it, so this is the newer once the pass ends, and
-    /// the guard holds the disk by it until a step measures again.
+    /// the status says the disk by it until a step measures again.
     pub space: Option<Space>,
     /// Free space gained, measured.
     pub freed: u64,

@@ -8,7 +8,7 @@ use disk_guard::clock::Tick;
 use disk_guard::daemon::Guard;
 use std::fs;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// Set where a case runs again to say its lines, to the name of the
 /// telling it is to make.
@@ -85,6 +85,47 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
         (Some("healthy"), Some(room(60).free), true),
         "a disk a step measured again is in the status other than as that step found it: \
          {status}"
+    );
+}
+
+// A pass can clear a disk its step measured before it, and the status
+// then says the disk as the pass left it. That is the newest known of
+// it at a step that can't measure it: said as the step before its
+// pass found it, a disk just cleared read as nearly full for as long
+// as no measure of it read.
+#[test]
+fn a_disk_unmeasured_after_its_pass_stays_as_the_pass_left_it() {
+    let (home, start) = (Home::new(), wall());
+    let out = home.cold_scratch("one").join("out");
+    let mut guard = home.guard(resting(&home));
+    let fails = Arc::new(AtomicBool::new(false));
+    let failing = Arc::clone(&fails);
+    // Nearly full while the cold entry stands, and roomy once it's gone.
+    guard.measure_with(Arc::new(move |_| {
+        if failing.load(Ordering::Relaxed) {
+            return Err(std::io::Error::other("no room read"));
+        }
+        Ok(room(if out.exists() { 10 } else { 60 }))
+    }));
+    guard.step(&at(start, 0.0), &CALM).unwrap();
+    fails.store(true, Ordering::Relaxed);
+    guard.step(&at(start, 5.0), &CALM).unwrap();
+    let status = home.status();
+    let disk = &status["filesystems"][0];
+    assert_eq!(
+        (
+            status["last"]["end"].as_str(),
+            disk["band"].as_str(),
+            disk["free"].as_u64(),
+            disk["unmeasured"]["since"].as_f64()
+        ),
+        (
+            Some("reached"),
+            Some("healthy"),
+            Some(room(60).free),
+            Some(start + 5.0)
+        ),
+        "a disk its pass cleared, at a step that couldn't measure it, isn't in the status          as the pass left it and said as unmeasured: {status}"
     );
 }
 

@@ -303,8 +303,17 @@ QtObject {
         const facings = [1, -1, 0, -0, undefined];
         const posed = Object.keys(Drawings.pixels).reduce((all, pose) =>
             all.concat(facings.map(facing => ({ pose, facing }))), []);
-        const differ = [...rolled, ...posed].filter(yarn => [1, 2].some(cell =>
-            lit(afresh(yarn), cell) !== lit(once(yarn), cell)));
+        // Told once for each pose and facing, -0 apart from 0, since tens of thousands of
+        // frames share a handful and a drawing is 32 pixels square.
+        const told = new Map();
+        const differs = yarn => {
+            const look = `${yarn.pose} ${yarn.facing} ${1 / yarn.facing}`;
+            if (!told.has(look))
+                told.set(look, [1, 2].some(cell =>
+                    lit(afresh(yarn), cell) !== lit(once(yarn), cell)));
+            return told.get(look);
+        };
+        const differ = [...rolled, ...posed].filter(differs);
         expect("the yarn drawn once a look lights the pixels it lit drawn each frame",
             [rolled.length > 30_000, differ.slice(0, 3)], [true, []]);
         expect("and it lights some, each way it faces",

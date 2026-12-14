@@ -50,6 +50,8 @@ mod starts_act;
 pub use starts_act::StartsAct;
 mod taking;
 pub use taking::Taking;
+mod tell;
+pub use tell::Tell;
 mod typed;
 pub use typed::Typed;
 mod unattended;
@@ -376,27 +378,8 @@ pub enum Request {
         hands: crate::lend::Hands,
     },
     /// Put what the person says into a session's steer inbox, on the one
-    /// machine running the session that goes by `address`, in the
-    /// harness's own shape: text, act, at, from and id.
-    Steer {
-        /// The session's address.
-        address: String,
-        /// What is said, as the launcher writes it.
-        steer: serde_json::Value,
-        /// Whether the end of a link says it for the person, as the
-        /// tell of a carry that end runs: the link's key proved the
-        /// other end the machine that made this one, and that
-        /// machine's node said it checked the person asked. Only a
-        /// link's end is to say it, and a node believes it only of
-        /// an asker that speaks for a link, reading it here and
-        /// never in what `steer` holds: a node where no person
-        /// works, whose sessions run as an account of their own,
-        /// of a bare carry bound for the machine that made it. Left
-        /// out when not, so a node built before it reads the steer as
-        /// before, and one that says it as one that doesn't.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        proven: bool,
-    },
+    /// machine running the session that goes by its address ([`Tell`]).
+    Steer(Tell),
     /// End the session held as `held` for good, on the machine holding
     /// it: here, or through the link reaching that machine. Only the
     /// person's own login ends one, or, on the machine where both run,
@@ -2234,6 +2217,10 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
+        /// The surface the node proved asks it and laid on its line,
+        /// where it did. A node too old to say lays none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        surface: Option<String>,
     },
     /// The held session asked for, ended on `machine`.
     Ended {
@@ -2798,6 +2785,7 @@ mod tests {
     mod folders;
     mod made_said;
     mod senses;
+    mod steer;
     mod watch;
 
     // Our council 000102: a document's kinds had no catch-all, so an
@@ -2922,10 +2910,14 @@ mod tests {
     // says the word and a node reads it.
     #[test]
     fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
-        let steer = |proven| Request::Steer {
-            address: "@20KSI7".to_owned(),
-            steer: serde_json::json!({"act": "carry", "from": "person"}),
-            proven,
+        let steer = |proven| {
+            Request::Steer(
+                Tell::to(
+                    "@20KSI7",
+                    serde_json::json!({"act": "carry", "from": "person"}),
+                )
+                .proven(proven),
+            )
         };
         let takes = |proven| {
             Request::Takes(Taking {

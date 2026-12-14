@@ -47,11 +47,12 @@ function does(stands) {
 // normal as it was drawn, stands there still and lands there again once
 // filled (`lands`, what its landsOnFill held as the handler began), else
 // "", the line's own. Taken on the find and landed in normal again, the
-// fill turned the mode over twice more, and each turn works the foot and
-// every row's keys out anew: Joel's Super+N over a notice on screen filled
-// with "keys" 2 to 3 ms that the same chord with none out never said (his
-// journal, 2026-12-14), and a lab's 16 such fills each said that lap, 2 to
-// 4 ms, where none of 16 says it once the line stays.
+// fill turned the mode over twice more; each turn works the foot out anew,
+// and the one to the find every row's keys, which are kept by mode. Joel's
+// Super+N over a notice on screen filled with "keys", the lap round that
+// first turn, at 2 to 3 ms that the same chord with none out never said
+// (his journal, 2026-12-14), and a lab's 16 such fills each said that lap,
+// 2 to 4 ms, where none of 16 says it once the line stays.
 function takenIn(byFill, lands, mode) {
     const stays = byFill && lands !== null && lands.normal === true && mode === "normal";
     return stays ? "normal" : "";

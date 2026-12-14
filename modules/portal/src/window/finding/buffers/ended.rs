@@ -36,24 +36,35 @@ impl<Out: Write> Window<Out> {
         listed.map(str::to_owned).collect()
     }
 
+    /// Whether he watched the session of the buffer at `address`
+    /// end: its join ended under this window, which turned from it
+    /// since or shows it still, waiting for it to begin again. The
+    /// node's word of the end comes on either side of that turn.
+    fn watched(&self, address: &str) -> bool {
+        let turned = &self.rejoins.lapsed;
+        self.cell.address == address || turned.iter().any(|from| from == address)
+    }
+
     /// Says the buffers that ended since those `before` did: each
     /// to the journal, and on the row under the line where no note
     /// stands there, one by its name and the number that says what
-    /// it was, more by how many. One whose join ended under this
-    /// window was said as the window turned from it, which was his
-    /// look at it; a look at one that ended `before` and stands so
-    /// no more is forgotten.
+    /// it was, more by how many. One he watched end ([`watched`])
+    /// was said as its join ended, which was his look at it; a
+    /// look at one that ended `before` and stands so no more is
+    /// forgotten.
+    ///
+    /// [`watched`]: Self::watched
     pub(in crate::window::finding) fn says_ended(&mut self, before: &[String]) {
         self.rejoins.looked.keeps(before);
         let since = |address: &String| !before.contains(address);
         let ended: Vec<String> = self.ended().into_iter().filter(since).collect();
         for address in &ended {
             self.tells_of_buffer(address, ENDED);
-            if self.rejoins.lapsed.contains(address) {
+            if self.watched(address) {
                 self.rejoins.looked.looks(address);
             }
         }
-        let unsaid = |address: &&String| !self.rejoins.lapsed.contains(address);
+        let unsaid = |address: &&String| !self.watched(address);
         let unsaid: Vec<&String> = ended.iter().filter(unsaid).collect();
         if self.modes.note.is_some() {
             return;
