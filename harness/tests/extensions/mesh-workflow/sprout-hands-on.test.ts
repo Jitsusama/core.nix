@@ -3,7 +3,8 @@
  * where that is its own to say: its log holds a line of theirs, or
  * they asked its start themselves. One the person is behind by its
  * starter's word says nothing, so the word goes one start and no
- * further.
+ * further. A strict session says nothing whoever asked its start: it
+ * is the kind that reads a stranger's text.
  */
 
 import { join } from "node:path";
@@ -73,6 +74,26 @@ describe("a session asking a start", () => {
 	});
 
 	it("says the person is behind it where they asked its start themselves", async () => {
+		const seat = await seatSaid({
+			asked: { by: "person", at: AT, words: HASH, from: "home" },
+		});
+
+		expect(seat).toMatchObject({ behind: true });
+	});
+
+	it("says nothing from a strict session, though they asked its start themselves", async () => {
+		vi.stubEnv("PI_SANDBOX", "strict");
+
+		const seat = await seatSaid({
+			asked: { by: "person", at: AT, words: HASH, from: "home" },
+		});
+
+		expect(seat).not.toHaveProperty("behind");
+	});
+
+	it("says it from a session whose commands run in the fence", async () => {
+		vi.stubEnv("PI_SANDBOX", "fence");
+
 		const seat = await seatSaid({
 			asked: { by: "person", at: AT, words: HASH, from: "home" },
 		});
