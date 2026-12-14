@@ -33,7 +33,8 @@
  * A row whose place isn't there yet parts in none of these ways.
  * What that costs: a fenced command that makes the other kind, or a
  * link, at such a row's path stops fenced work until it is taken away
- * outside the fence, and what the row's program writes through such a
+ * outside the fence, which the refusal's own words are enough to do,
+ * naming the place and the command (`rowOrDisk`, `linkOrRow`), and what the row's program writes through such a
  * link before the rows are next read lands where the link leads,
  * which the command that laid it reads. A folder row's place a command could write at is
  * made before the fence for that reason (`rowsMadeFirst` in
@@ -50,6 +51,7 @@
 
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { quoted } from "../sandbox/sandbox-shell.ts";
 import type { HiddenPlace } from "../workplace/hidden.ts";
 
 /** What lies at `path` on the disk, a link unfollowed, or nothing where that can't be told. */
@@ -186,20 +188,33 @@ export function foundSaid(rows: number, nothing: readonly number[]): string {
 const HIDES_NOTHING = "so the fence would hide nothing there";
 
 /**
- * What mends a row the disk contradicts: the row is the likelier slip,
- * but a command can make the other kind at a row's place before the
- * place is there, and then the row is right.
+ * What mends a row the disk contradicts, where a `found` lies at
+ * `path`: the row is the likelier slip, but a command can make the
+ * other kind at a row's place before the place is there, and then the
+ * row is right. That stops every fenced run on the machine, so the
+ * place is named, as one word to a shell, in the one command that
+ * takes away what lies there: whoever is stopped is freed by any
+ * session outside the fence, with no source read. A folder's command
+ * takes only one that holds nothing, since one that holds something is
+ * likelier the place the row meant, and its stroke the slip.
  */
-const ROW_OR_DISK =
-	"Mend the row's closing stroke, or where the row is as meant, take away what lies at its place.";
+function rowOrDisk(found: "file" | "folder", path: string): string {
+	const taking =
+		found === "file"
+			? `rm -- ${quoted(path)}`
+			: `rmdir -- ${quoted(path)}, which takes only a folder that holds nothing`;
+	return `Mend the row's closing stroke, or where the row is as meant, take away the ${found} at its place (${taking}).`;
+}
 
 /**
- * What mends a row whose place is a link: a command's is taken away,
- * and the person's own is named by where it leads, where a row can
- * name that.
+ * What mends a row whose place, `path`, is a link: a command's is
+ * taken away, by the command named for the same reason as
+ * `rowOrDisk`'s, and the person's own is named by where it leads,
+ * where a row can name that.
  */
-const LINK_OR_ROW =
-	"Take the link away, or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out.";
+function linkOrRow(path: string): string {
+	return `Take the link away (rm -- ${quoted(path)}), or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out.`;
+}
 
 /** What mends a row the disk spells otherwise. */
 const AS_LISTED =
@@ -231,7 +246,7 @@ export function partedFromDisk(
 				row,
 				does: "is a link on the disk",
 				so: "which a command may have laid to lead elsewhere, so the fence would hide nothing sure there",
-				mend: LINK_OR_ROW,
+				mend: linkOrRow(path),
 				mends: "row",
 			};
 		}
@@ -242,7 +257,7 @@ export function partedFromDisk(
 					? 'names a file with a closing "/"'
 					: 'names a folder without its closing "/"',
 				so: HIDES_NOTHING,
-				mend: ROW_OR_DISK,
+				mend: rowOrDisk(found, path),
 				mends: "file",
 			};
 		}
