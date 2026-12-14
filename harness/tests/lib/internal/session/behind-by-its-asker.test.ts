@@ -64,6 +64,19 @@ describe("a session whose node says its asker said the person is behind it", () 
 		});
 	});
 
+	// A start that hands its session no seed keeps no hash of one, so
+	// its node says how the asking hold stood with no `words`.
+	it("is one the person is behind where the asking hold's line keeps no words", async () => {
+		const bare = { address: of.address, at: of.at, joined: of.joined };
+		await node(() => [JSON.stringify(answers({ asked_of: bare }))]);
+
+		expect(await behind()).toEqual({
+			by: "start",
+			from: "this machine",
+			cell: "CELL42",
+		});
+	});
+
 	it("says the machine whose node read the asking hold, where another's did", async () => {
 		await node(() => [
 			JSON.stringify(answers({ asked_of: { ...of, from: "home" } })),
