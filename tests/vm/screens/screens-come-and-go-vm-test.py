@@ -90,8 +90,13 @@ def test_the_machine_sleeps_and_wakes_at_a_key_and_keeps_them_all(slept: Screens
 
 
 def test_after_the_wake_a_notice_still_arrives(slept: Screens) -> None:
-    """After the wake, a notice still arrives."""
-    slept.machine.succeed(slept.in_niri("notify-send 'After the wake' 'Heard over the bus'"))
+    """After the wake, a notice still arrives.
+
+    A critical one, since Do Not Disturb is on for the margin's moon and holds any other's card.
+    """
+    slept.machine.succeed(
+        slept.in_niri("notify-send --urgency=critical 'After the wake' 'Heard over the bus'")
+    )
     slept.machine.wait_until_succeeds(
         slept.in_niri(
             "journalctl --user --unit=quickshell --output=cat"
