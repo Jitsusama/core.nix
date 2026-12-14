@@ -40,7 +40,7 @@ use super::worker::{asker_record, still_the_asker};
 use super::{Processes, Shared};
 use crate::hold::Held;
 use crate::store::Store;
-use crate::wire::{Asker, By, Typed};
+use crate::wire::{Asked, Asker, By, Typed};
 
 /// What the session asking a sprout says of the person, its word
 /// alone: what the person `typed` to it, and whether the person is
@@ -459,4 +459,40 @@ fn not_its_alone(who: &str, (sessions, on_its_line): (usize, usize), said: Said)
 /// model's passes as its harness does.
 fn its_harness(processes: &Processes, client: (i32, Option<u64>)) -> bool {
     processes.started_by_pi_unfenced(client.0) && still_the_asker(client, processes).is_ok()
+}
+
+/// Who asked the start of `command`, for the machine it may be relayed
+/// to ([`crate::wire::Asked`]): the person, or the cell `started_by`,
+/// as this node judged its asker `by` at its own socket, counted at
+/// `at`, with the hash of the seed its command hands its session
+/// ([`crate::sprout::seed_hash`]). None where a node `relayed` it
+/// here, since only the node that counted a start at its own socket
+/// says who asked it; where an agent's start has no cell; and where
+/// its command hands its session no one seed to hash. What the ask
+/// itself said there is never read, so whichever this says replaces
+/// it. With them, of a cell's sprout at this node's own socket, how
+/// the hold it was asked from stood, `asker`, as this node read it
+/// ([`of_client`]); of the person's it says none
+/// ([`crate::wire::Asked::fit`]). A sprout this node itself asks for
+/// a session of its own is said apart, since its command hands that
+/// session no seed ([`Shared::sprout_asked`]).
+pub(super) fn said_asking(
+    (by, started_by): (By, Option<&str>),
+    at: i64,
+    command: &[String],
+    relayed: Option<(&str, bool)>,
+    asker: Option<Box<Asker>>,
+) -> Option<Asked> {
+    if relayed.is_some() {
+        return None;
+    }
+    let by = super::starts::found_asking(by, started_by)?;
+    let words = crate::sprout::seed_hash(command)?;
+    Asked {
+        by,
+        at,
+        words,
+        asker,
+    }
+    .fit()
 }
