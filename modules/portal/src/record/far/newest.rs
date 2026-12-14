@@ -207,7 +207,7 @@ impl Far {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use serde_json::json;
 
     use super::*;
@@ -218,13 +218,13 @@ mod tests {
 
     /// Where a reader that knows the words is caught up to: the
     /// entry what it said begins at, and whether any is before it.
-    fn caught(first: &str, earlier: bool) -> String {
+    pub(in crate::record::far) fn caught(first: &str, earlier: bool) -> String {
         let caught = json!({"type": "caught-up", "first": first, "earlier": earlier});
         format!("{caught}\n")
     }
 
     /// An answer that says `lines` and ends.
-    fn answer(lines: &[String]) -> Vec<String> {
+    pub(in crate::record::far) fn answer(lines: &[String]) -> Vec<String> {
         vec![entering(), out(&lines.concat()), ENDED.to_owned()]
     }
 
@@ -268,6 +268,7 @@ mod tests {
             shown.push(said(page).len());
             Ok(())
         });
+        let far = far.map(Far::unfollowed);
         let mut far = far.expect("the node says the record's newest");
         let coming = format!("Missing : {COMING}");
         let newest = [&coming, "Person e3: Three", "Model e4: Four"];
@@ -508,6 +509,7 @@ mod tests {
             shown.push(said(page).len());
             Ok(())
         });
+        let far = far.map(Far::unfollowed);
         let mut far = far.expect("the node says the record");
         assert_eq!(said(far.page()), ["Person e1: One", "Model e2: Two"]);
         assert_eq!(shown, [2], "shown as it came");
