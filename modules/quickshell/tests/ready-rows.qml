@@ -219,6 +219,12 @@ QtObject {
         Expect.same("an answered ask's side says how it stands and when it came",
             Ready.sideItems([{ said: "released", keep: 2 }, { at: morning, as: "came", keep: 1 }],
                 now, said), [{ said: "released", keep: 2 }, { said: "09:05", keep: 1 }]);
+        // A folder said among other words, as a closed orchestrator's gone one, names its
+        // path, so a narrow row folds the path from its middle (Reading.js's itemWays) and
+        // keeps the words about it, where a cut from the right lost "is gone" first.
+        const gone = { said: "~/src/lamp-room is gone", keep: 4, path: "~/src/lamp-room" };
+        Expect.same("a side item's path passes through with what it keeps",
+            Ready.sideItems([gone], now, said), [gone]);
         Expect.same("a time worded into its words",
             Ready.itemSaid({ at: morning, as: "moment", said: "since {time}" }, now, said),
             "since 09:05");
