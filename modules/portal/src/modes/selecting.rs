@@ -576,6 +576,13 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('v'), letter('O')]);
         assert_eq!(modes.mode, Mode::Normal, "O typed over a selection");
+        // After a key that waits for what to work on, it is that
+        // key's to answer, and after `g` it is no pair.
+        for waits in ['d', 'c', 'y', 'g'] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(waits), letter('o')]);
+            assert_eq!(modes.mode, Mode::Normal, "o typed after {waits}");
+        }
     }
 
     #[test]
