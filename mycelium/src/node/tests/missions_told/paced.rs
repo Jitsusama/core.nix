@@ -403,6 +403,33 @@ async fn one_held_back_that_was_forgotten_and_is_back_is_held_anew_and_counted_a
     assert_eq!(judged(&skiff), [""; 0], "and nothing more");
 }
 
+// A session held back that leaves keeps its turn for as long as the
+// node keeps what it is owed. Wren is back inside its ten minutes at
+// the judgement where lines are free, beside 512 fresh ids that sort
+// before its own: its why is said first, held back before any of
+// theirs, and they have the 511 lines left. Looked for only among
+// the sessions held, wren would be one never held back and the fresh
+// ids would have every line.
+#[tokio::test]
+async fn one_held_back_that_left_and_is_back_as_lines_free_is_said_before_fresh_ids() {
+    tokio::time::pause();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = held_and_left(dir.path(), &store, &two_keys()).await;
+    tokio::time::advance(MINUTE * 9).await;
+    leave(&store, 0..512);
+    fail(&store, 512..1024);
+    stands(&store, "wren", &two_keys());
+    let mut told = vec![line_of("wren", ENDS)];
+    told.extend(whys(512..1023));
+    assert_eq!(
+        judged(&skiff),
+        told,
+        "ten minutes from the first lines wren, back, is said first and 511 of the 512 fresh \
+         ids that sort before it have the rest"
+    );
+}
+
 // Of two whys held back at one instant the one whose session's id
 // sorts first is said first, in whatever order their presences were
 // read. Two sessions are laid as the store a node runs on reads
