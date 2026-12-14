@@ -29,6 +29,10 @@ AGENTS = f"{ACCOUNT}/agents.slice"
 MIB = 2**20
 # Where the tests' files are kept: on the machine's disk, so that reading one fills file cache.
 FILES = "/var/lib/asked-cache"
+# The machine ranks pages by the older lists, as the memory module sets it. There about half of
+# a file read once counts as inactive (30 of 64 MiB on 14 December 2026, where the multi-gen LRU
+# counted all 64) and the count rises across an ask as the kernel moves pages over, so what a
+# slice holds and gives is read from its `file` count, and the idle count only as a floor.
 # The file cache a unit leaves idle in a slice before the account asks the slice for some.
 IDLE = 64 * MIB
 # How long a unit may take to start or to read its file, and its cgroup to go once it has ended.
@@ -55,7 +59,7 @@ class Asked:
         return int(next(line.split()[1] for line in lines if line.startswith(f"{name} ")))
 
     def idle_cache(self, path: str) -> int:
-        """Give the file cache, in bytes, a cgroup and those inside it hold unused of late."""
+        """Give the file cache, in bytes, a cgroup's count says is unused, which the askers read."""
         return self.figure(path, "memory.stat", "inactive_file")
 
     def cache(self, path: str) -> int:
@@ -181,19 +185,19 @@ def test_cache_an_ended_unit_left_stays_in_its_slices_count_and_is_given(asked: 
     """Cache an ended unit left stays in its slice's count, and an ask of the slice is given it."""
     with asked.files("reads-once"):
         asked.read_in(BACKGROUND, "reads-once")
-        left = asked.idle_cache(BACKGROUND)
+        left = asked.cache(BACKGROUND)
         assert left >= IDLE // 2, f"an ended unit's cache left its slice's count: {left}"
         asked.ask(BACKGROUND, IDLE // 4)
-        after = asked.idle_cache(BACKGROUND)
+        after = asked.cache(BACKGROUND)
         assert left - after >= IDLE // 8, f"an ask the kernel took gave little: {left} to {after}"
 
 
 def test_an_ask_for_more_than_is_idle_gives_what_is_and_says_it_fell_short(asked: Asked) -> None:
-    """An ask for more cache than is idle gives what is, and says it fell short."""
+    """An ask for more cache than there is gives it all, past the idle count, and says so."""
     with asked.files("reads-short"):
         asked.read_in(BACKGROUND, "reads-short")
         idle, held = asked.idle_cache(BACKGROUND), asked.cache(BACKGROUND)
-        assert idle >= IDLE // 2, f"nothing was idle to give: {idle}"
+        assert IDLE // 4 <= idle <= held, f"the idle count is no floor: {idle} of {held}"
         short = asked.ask(BACKGROUND, 8 * IDLE, fails=True)
         assert SHORT in short, short
         after = asked.cache(BACKGROUND)
@@ -233,9 +237,9 @@ def test_a_slices_own_floors_keep_nothing_from_an_ask_of_it(asked: Asked) -> Non
             for file in ("current", "min", "low")
         )
         assert held < min(hard, soft), f"agents.slice holds {held}, over a floor: {hard}, {soft}"
-        left, taken = asked.idle_cache(AGENTS), asked.floor_taken_from(AGENTS)
+        left, taken = asked.cache(AGENTS), asked.floor_taken_from(AGENTS)
         asked.ask(AGENTS, IDLE // 4)
-        after = asked.idle_cache(AGENTS)
+        after = asked.cache(AGENTS)
         assert left - after >= IDLE // 8, f"its own floor kept a slice's cache: {left} to {after}"
         counted = asked.floor_taken_from(AGENTS)
         assert counted == taken, f"an ask of a slice counted its own floor: {taken} to {counted}"

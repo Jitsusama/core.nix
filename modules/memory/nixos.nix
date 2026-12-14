@@ -204,8 +204,14 @@ in
   # multi-gen LRU's rate that day (7.4 ms an hour against 3.9), and the
   # waiting moved to the jobs, background and build groups, a sixth to
   # half a second each in twenty minutes. One afternoon, loads not matched.
-  # Written at boot and at every switch, so a trial of the other is put
-  # back as huge pages are.
+  # Three programs size what they ask of a group by its `inactive_file`
+  # (jobs-sorter's reviver and giver, the call summarizer's freeing): that
+  # afternoon it counted half to four fifths of what it counts under the
+  # multi-gen LRU, so they ask less. Every other figure in this file was
+  # measured under the multi-gen LRU. Written at boot and at every switch,
+  # so a trial of the other is put back as huge pages are. Taking this
+  # line out puts no running kernel back: it ranks as it was last told
+  # until it boots or `memory-lru-gen@y` is started.
   systemd.tmpfiles.rules = [
     "w ${lruGen} - - - - n"
     "w /sys/kernel/mm/lru_gen/min_ttl_ms - - - - 0"
@@ -246,7 +252,7 @@ in
   # `memory-zswap-shrinker@n` and back on with `@y`. Each unit writes its
   # instance and only a value the rules list:
   # `systemctl start memory-watermarks@100`, `memory-hugepages@madvise`,
-  # `memory-lru-gen@n`, `memory-swappiness@100`, `memory-page-cluster@3`
+  # `memory-lru-gen@y`, `memory-swappiness@100`, `memory-page-cluster@3`
   # (2^3 pages at most), `memory-compaction@40`, `memory-min-free@131072`
   # (in KiB), `memory-defrag-mode@1` or `memory-zswap-shrinker@n`. The most
   # one can do is make reclaim worse until it's put back, never reach

@@ -98,12 +98,13 @@ def test_an_administrator_chooses_huge_pages_without_a_password(reverted: BaseMa
     assert chosen(read(reverted, HUGEPAGES)) == "always"
 
 
-def test_an_administrator_turns_the_multi_gen_lru_on_over_the_older_ranking_at_boot(
+def test_an_administrator_turns_the_multi_gen_lru_on_and_off_over_the_older_ranking_at_boot(
     reverted: BaseMachine,
 ) -> None:
     assert read(reverted, LRU_GEN) == "0x0000", "the machine booted on the multi-gen LRU"
-    status, said = start(reverted, "someone", "memory-lru-gen@y")
-    assert (status, read(reverted, LRU_GEN) != "0x0000") == (0, True), said
+    for value, off in (("y", False), ("n", True)):
+        status, said = start(reverted, "someone", f"memory-lru-gen@{value}")
+        assert (status, read(reverted, LRU_GEN) == "0x0000") == (0, off), said or value
 
 
 def test_an_administrator_sets_swappiness_without_a_password(reverted: BaseMachine) -> None:
