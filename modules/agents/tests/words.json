@@ -171,7 +171,7 @@
       "verb": "withdraw",
       "glyph": "dismiss",
       "said": {
-        "outside": "the launcher takes a review back only at your own word in it: Return on Withdraw writes its line, which asks once · nothing asked from outside does, and the review can be dismissed on the change's own page"
+        "outside": "the launcher takes a review back only at your own word in it: Return on Withdraw writes its line, which asks once · nothing asked from outside does"
       }
     },
     {
@@ -448,7 +448,9 @@
         "sentAway": "sent to whoever landed it",
         "toNoOne": "no one to tell: the landing names no quest or session",
         "today": "{count} today",
+        "unanswered": "no answer came: its row says how it stands once its session answers",
         "unsent": "not sent: {why}",
+        "unwritten": "not sent, no agents daemon connected: Withdraw again once it answers",
         "withdrawing": "withdrawing",
         "withdrawn": "session says withdrawn",
         "yesterday": "yesterday"

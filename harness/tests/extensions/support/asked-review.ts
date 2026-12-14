@@ -193,35 +193,46 @@ export const drivenOver = (pull: number, ctx: object, more: object = {}) => {
 /**
  * Stand a node in for each case of the suite that calls this, and
  * answer how a case has it say the person asked the session's start
- * at `from`: the session is pointed at that node, and what the node
- * heard is answered.
+ * at `from`, or that a cell did: the session is pointed at that node,
+ * and what the node heard is answered.
  */
 export const useNodeThePersonAsked = () => {
 	useStandInNode();
-	return async (from: string) => {
-		const heard = await node(() => [startAskedAt(from)]);
+	return async (from: string, by: Asker = "person") => {
+		const heard = await node(() => [startAskedAt(from, by)]);
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
 		return heard;
 	};
 };
 
-/** A node's word of a start the person asked at `from`. */
-const startAskedAt = (from: string) =>
-	JSON.stringify({
+/**
+ * Who a stand-in node says asked a start: the person, a cell, or
+ * nobody it can name, which is what a node says of a start whose
+ * command handed its session no seed.
+ */
+type Asker = "person" | "cell" | "unsaid";
+
+/** A node's word of a start asked at `from`, as `by` has it say. */
+const startAskedAt = (from: string, by: Asker) => {
+	const at = Date.now() - 60_040;
+	const words = "c".repeat(64);
+	const said = {
+		person: { asked: { by, at, words, from } },
+		cell: { asked_of: { address: "CELL42", at, words, joined: 0 } },
+		unsaid: {},
+	};
+	const asked = said[by];
+	return JSON.stringify({
 		Ok: {
 			StartedOwn: {
 				held: "hold-9",
 				by: "unknown",
 				at: Date.now() - 60_000,
-				asked: {
-					by: "person",
-					at: Date.now() - 60_040,
-					words: "c".repeat(64),
-					from,
-				},
+				...asked,
 			},
 		},
 	});
+};
 export const ASKED = "because the person asked for a review of it";
 
 const started = process.argv;

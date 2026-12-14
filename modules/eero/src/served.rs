@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use ready_rows::kept::Kept;
 use ready_rows::numbers::Numbers;
@@ -78,10 +78,12 @@ pub struct Mapped {
     pub record: PathBuf,
 }
 
-/// What net's record said, as of when it was written; none written while
-/// there's no record.
+/// What net's record said, as of when it was written, and whether it was
+/// older than `net::STALE_AFTER` when heard; none written while there's
+/// no record.
 struct Heard {
     written: Option<SystemTime>,
+    old: bool,
     net: Net,
 }
 
@@ -234,23 +236,34 @@ impl Vocabularies {
     }
 
     /// Hears net's record again, if it's been written since it was last
-    /// heard. Its time is taken before it's read, so a write between
-    /// the two is heard on the next look rather than missed.
+    /// heard, or has grown old since, so a record net stopped writing
+    /// stops saying its devices answer. Its time is taken before it's
+    /// read, so a write between the two is heard on the next look rather
+    /// than missed.
     fn hear(&mut self) {
         let Some(map) = &self.map else { return };
         let written = std::fs::metadata(&map.record)
             .and_then(|record| record.modified())
             .ok();
+        let now = SystemTime::now();
+        let old = written.is_some_and(|at| {
+            now.duration_since(at)
+                .is_ok_and(|age| age.as_secs() > net::STALE_AFTER)
+        });
         if self
             .heard
             .as_ref()
-            .is_some_and(|heard| heard.written == written)
+            .is_some_and(|heard| heard.written == written && heard.old == old)
         {
             return;
         }
+        let now = now
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
         self.heard = Some(Heard {
             written,
-            net: heard(&map.record),
+            old,
+            net: heard(&map.record, now),
         });
     }
 
@@ -269,10 +282,10 @@ static NOTHING_HEARD: Net = Net {
     devices: net::Said::NOTHING,
 };
 
-/// What net's record at `record` says, read once for both the worst and
-/// the devices; nothing while there's no record to read, since net may
-/// not run here.
-fn heard(record: &Path) -> Net {
+/// What net's record at `record` says at `now`, read once for both the
+/// worst and the devices; nothing while there's no record to read, since
+/// net may not run here.
+fn heard(record: &Path, now: u64) -> Net {
     let Some(record) = std::fs::read_to_string(record)
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -281,7 +294,7 @@ fn heard(record: &Path) -> Net {
     };
     Net {
         worst: worst(&record),
-        devices: net::Said::read(&record),
+        devices: net::Said::read_at(&record, now),
     }
 }
 
@@ -389,7 +402,7 @@ mod tests {
             ]),
         );
         assert_eq!(
-            heard(&path).worst.as_deref(),
+            heard(&path, 0).worst.as_deref(),
             Some("The modem's downstream channel 16 has lost 878"),
             "a ceiling is the line's speed, not a fault, as net's own view says it apart"
         );
@@ -402,12 +415,12 @@ mod tests {
             &json!([{"kind": "ceiling", "says": "The internet is the narrowest point up"}]),
         );
         assert_eq!(
-            heard(&path).worst,
+            heard(&path, 0).worst,
             None,
             "the line's speed alone is nothing to look at"
         );
         assert_eq!(
-            heard(Path::new("/nonexistent/net/network.json")),
+            heard(Path::new("/nonexistent/net/network.json"), 0),
             Net::default(),
             "with net not running, the map says what it is"
         );

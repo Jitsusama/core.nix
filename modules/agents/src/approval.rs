@@ -142,7 +142,7 @@ pub fn offered(key: &str, mut approval: Value, lives: bool) -> Value {
 }
 
 /// The page of the change `approval` is of, where it names one a
-/// browser opens, for a landing that names no page of its own.
+/// browser opens, which stands ahead of a page its landing names.
 pub fn page(approval: &Value) -> Option<&str> {
     let change = approval["change"].as_str()?;
     change.starts_with("https://").then_some(change)

@@ -18,10 +18,12 @@
 //! and so does a way to another machine that falls, and the whole
 //! window went with it (his window is to outlast a node's restart,
 //! 2026-12-14). It is waited on where it is too, the line saying
-//! that it is joined again. No wait runs out while the node is
-//! silent or just back, when it may only not hold the cell yet; and
-//! where a node that answers holds the cell of a join lost no more,
-//! its session ended after all, and the window ends as it did.
+//! that it is joined again once the join made has run as long as
+//! a join lost has. No wait runs out while the node is silent or
+//! just back, when it may only not hold the cell yet; and where a
+//! node that answers holds the cell of a join lost no more, or
+//! says nothing joins it, its session ended after all, as one he
+//! ends himself does, and the window ends as it did.
 //!
 //! A cell he said to close from this window is waited for at no
 //! time, and neither is a join that ends as it starts, which joined
@@ -34,8 +36,8 @@
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
-use terminal_kit::Failure;
 use terminal_kit::layout::cut;
+use terminal_kit::{Exit, Failure};
 
 use super::super::{Ended, Window, hears};
 use super::NAMED;
@@ -56,7 +58,8 @@ const APART: Duration = Duration::from_secs(1);
 
 /// How long a join made again has to last before the session is said
 /// to have begun again: one made by what the node said of the session
-/// that ended ends in less.
+/// that ended ends in less. One made for a join lost has to run as
+/// long as a join lost has, `RAN`.
 const LASTS: Duration = Duration::from_secs(2);
 
 /// How long a join has to have run for its end to be a join lost
@@ -91,6 +94,9 @@ struct Waited {
     /// Whether its join was lost, where no session's end with
     /// another buffer to turn to explains its end.
     lost: bool,
+    /// Whether the node last said nothing joins its cell, as it
+    /// says of a session that ended.
+    gone: bool,
 }
 
 /// The wait for the session shown to begin again, while there is one,
@@ -229,6 +235,7 @@ impl<Out: Write> Window<Out> {
             next: now + APART,
             joined: false,
             lost,
+            gone: false,
         });
         None
     }
@@ -237,10 +244,12 @@ impl<Out: Write> Window<Out> {
     /// it began again, or was joined again, once a join made again
     /// has lasted, ends as its end always did once the while has
     /// passed with none, and else asks the node how its cell is
-    /// joined. The while passes for no wait under a node that is
-    /// silent or just back, and is over at once for a join lost
-    /// whose cell a node that answers holds no more. A wait for a
-    /// cell he has left since is over.
+    /// joined, unless a cell he asked for is yet to open: the node
+    /// answers the newest ask alone, and his is the one to stand.
+    /// The while passes for no wait under a node that is silent or
+    /// just back, and is over at once for a join lost whose cell a
+    /// node that answers holds no more or says nothing joins. A
+    /// wait for a cell he has left since is over.
     pub(in crate::window) fn waits_to_rejoin(&mut self, at: Instant) -> Option<Ended> {
         let waited = self.rejoins.waited.as_mut()?;
         if waited.address != self.cell.address {
@@ -252,8 +261,11 @@ impl<Out: Write> Window<Out> {
         }
         waited.next = at + APART;
         let took = at.saturating_duration_since(waited.since);
-        let lasted = at.saturating_duration_since(self.rejoins.made) >= LASTS;
-        let (joined, lost) = (waited.joined, waited.lost);
+        let (joined, lost, gone) = (waited.joined, waited.lost, waited.gone);
+        // A join made for one lost that ends sooner than a join lost
+        // does joined nothing, and its wait is still there to go on.
+        let lasts = if lost { RAN } else { LASTS };
+        let lasted = at.saturating_duration_since(self.rejoins.made) >= lasts;
         if joined {
             if lasted {
                 self.rejoins.waited = None;
@@ -271,8 +283,9 @@ impl<Out: Write> Window<Out> {
         let held = cells::at(&self.held, &self.cell.address);
         // A node that is silent or just back may only not hold the
         // cell yet, however long that takes; one that answers and
-        // holds the cell of a join lost no more saw its session end.
-        let over = took >= WITHIN || (lost && held.is_none());
+        // holds the cell of a join lost no more, or says nothing
+        // joins it, saw its session end.
+        let over = took >= WITHIN || (lost && (held.is_none() || gone));
         if over && !self.coming_up() {
             let waited = self.rejoins.waited.take()?;
             let how = if lost {
@@ -285,7 +298,9 @@ impl<Out: Write> Window<Out> {
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
-        if let Some(cell) = held {
+        if let Some(cell) = held
+            && self.opening.is_none()
+        {
             // A thread that has gone answers nothing, and the while
             // then passes as with a node that is silent.
             let _ = self.asks.send(Asked::Join(cell));
@@ -297,8 +312,11 @@ impl<Out: Write> Window<Out> {
     /// node gave for it, while its session is waited for and no join
     /// made again runs. The screen is the new join's from here; whose
     /// the keys are, the buffer shown before and what the line says
-    /// stay as they were. Words for a cell no wait is on, as the
-    /// answer to an ask he has moved on from, change nothing.
+    /// stay as they were, and its end is no join cut to say to the
+    /// shell any more. A refusal that nothing joins the cell is
+    /// kept as the node's last word of it. Words for a cell no wait
+    /// is on, as the answer to an ask he has moved on from, change
+    /// nothing.
     ///
     /// # Errors
     ///
@@ -311,7 +329,11 @@ impl<Out: Write> Window<Out> {
         let shown = cell.address == self.cell.address;
         let waits = |waited: &Waited| waited.address == cell.address && !waited.joined;
         let waited = self.rejoins.waited.as_mut().filter(|waited| waits(waited));
-        let (Some(waited), true, Ok(words)) = (waited, shown, words) else {
+        let (Some(waited), true) = (waited, shown) else {
+            return Ok(());
+        };
+        waited.gone = matches!(&words, Err(refused) if refused.exit == Exit::NotFound);
+        let Ok(words) = words else {
             return Ok(());
         };
         let join = self.join + 1;
@@ -323,7 +345,7 @@ impl<Out: Write> Window<Out> {
         self.join = join;
         joined.seeks_as(&self.joined);
         self.joined = joined;
-        (self.went, self.last) = (None, None);
+        (self.went, self.cut, self.last) = (None, None, None);
         self.title_by_the_cell()
     }
 }

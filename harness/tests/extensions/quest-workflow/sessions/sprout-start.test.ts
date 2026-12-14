@@ -2363,6 +2363,6 @@ describe("a sprouted session's start", () => {
 	it("leaves the prose path when there is no seed", async () => {
 		const { state, words } = await start(undefined);
 		expect(state.questId, "a start with no seed made a quest").toBeFalsy();
-		expect(words).toBe("the node's prose");
+		expect(startsWords(words)).toBe("the node's prose");
 	});
 });

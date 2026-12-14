@@ -116,6 +116,18 @@ function returnAct(how) {
     return how.lands ? "landed" : "ran";
 }
 
+// What a click does on a row: what Return would (Choice.qml) of what no
+// Return runs from any mode. A gone row is only run, a held one is held,
+// one that arms arms, and one that ends something has its line written
+// for a Return to run, where a click ran it at once, so a click on
+// Withdraw took a review back unasked (a council, 2026-12-14). A click
+// chose its row by pointing at it, so it's never a Return typed after a
+// name: it gives no answer, doubles no landing, and neither steps in nor
+// lands first.
+function clickAct(how) {
+    return returnAct({ gone: how.gone, held: how.held, arming: how.arming, ends: how.ends });
+}
+
 // Whether Launcher.qml's run, given `choice`, changes no source, read in
 // run's own order, so the line's key that runs it from inside a step is
 // timed as acting only where it acts (commandRan). `inside` says a step
