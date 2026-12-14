@@ -9,7 +9,9 @@
 // marked, while a row holding more wears its glyph muted, but for a
 // warning's or an alert's hue, which it keeps. A side of items beside a
 // graph gives way by keep, and then the graph, before the name loses a
-// letter, and a name too long for the row alone is cut, never dropped. It
+// letter, and a name too long for the row alone is cut, never dropped. An
+// item of a side that names an ink of its own is drawn in it, alone or
+// beside another, on a row of another hue, under the cursor and not. It
 // exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import QtQuick
@@ -120,6 +122,28 @@ ShellRoot {
                 sort: "holds"
                 graph: ({ shape: "bar", values: [0.11] })
                 figures: 47
+            }
+            // Rows of a program's hue whose sides say what needs him, as
+            // the agents daemon serves Cells and a machine: one item in the
+            // alert's ink alone, and one beside an item in the warning's.
+            Choice {
+                id: needing
+                name: "Machines"
+                side: "1 needs you"
+                sideItems: [{ said: "1 needs you", keep: 3, hue: "alert" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
+            }
+            Choice {
+                id: pressed
+                name: "Listening Quest"
+                side: "1 needs you \u00b7 84% full"
+                sideItems: [{ said: "1 needs you", keep: 3, hue: "alert" },
+                    { said: "84% full", keep: 2, hue: "warning" }]
+                glyph: "$"
+                hue: Theme.program
+                sort: "holds"
             }
         }
     }
@@ -260,6 +284,23 @@ ShellRoot {
             expect("its side still says its most kept item", sideOf(endless) === "3 cells",
                 sideOf(endless));
             apart(endless);
+
+            // An item that names an ink of its own is drawn in it whatever
+            // hue its row wears: alone, where no dot stands beside it, and
+            // beside another in its own, under the cursor and not, so a
+            // count of what needs him reads as an alert as he comes in.
+            const inked = (words, ink) => `<font color="${String(ink)}">${words}</font>`;
+            const dot = ` ${inked("\u00b7", Theme.muted)} `;
+            for (const selected of [false, true]) {
+                needing.selected = selected;
+                pressed.selected = selected;
+                const where = selected ? "under the cursor" : "at rest";
+                expect(`an alert said alone is drawn in the alert's ink ${where}`,
+                    sideOf(needing) === inked("1 needs you", Theme.alert), sideOf(needing));
+                expect(`an alert and a warning are each drawn in their ink ${where}`,
+                    sideOf(pressed) === inked("1 needs you", Theme.alert) + dot
+                        + inked("84% full", Theme.warning), sideOf(pressed));
+            }
 
             // A figure wears no glyph, a row holding more its glyph muted,
             // never the edge colour the cursor's ground hides, and an act its

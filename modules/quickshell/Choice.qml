@@ -570,11 +570,17 @@ Rectangle {
             const item = row.sideItems.find(one => one.said === words);
             return item?.hue ? String(Theme[item.hue]) : "";
         })
-        // Whether its dots are drawn apart from its words: where the words
-        // aren't muted already, so its dots are, as the status line's are,
-        // or where an item wears a colour of its own.
-        readonly property bool dotted: itemised && kept.length > 1 && !row.flashed
-            && (row.selected || row.warns || inks.some(ink => ink !== ""))
+        // Whether its items are drawn each in its own colour, apart from
+        // the side's one. Several kept are, where the words aren't muted
+        // already, so its dots are, as the status line's are, or where an
+        // item wears a colour of its own. One kept alone is too where its
+        // colour says how it stands, since a count of what needs him is
+        // often said alone and must read as an alert as he comes in
+        // (B3QV1X, 2026-12-14); one that's only muted stays the side's,
+        // which is muted at rest and reads whole on the selection.
+        readonly property bool styled: itemised && !row.flashed
+            && (kept.length > 1 ? row.selected || row.warns || inks.some(ink => ink !== "")
+                : inks.some(ink => ink !== "" && ink !== String(Theme.muted)))
         readonly property bool sided: !chorded && said !== ""
         readonly property bool itemised: row.landed === "" && row.kind === ""
             && (row.sideItems.length > 0 || parted)
@@ -735,9 +741,9 @@ Rectangle {
                 : atRight.itemised || row.sideWhole
                 ? Math.min(implicitWidth, Math.max(atRight.room, row.width * 0.45))
                 : Math.min(implicitWidth, atRight.share)
-            text: atRight.dotted ? Reading.styledItems(atRight.kept, Theme.muted, atRight.inks)
+            text: atRight.styled ? Reading.styledItems(atRight.kept, Theme.muted, atRight.inks)
                 : atRight.said
-            format: atRight.dotted ? Text.StyledText : Text.PlainText
+            format: atRight.styled ? Text.StyledText : Text.PlainText
             plain: atRight.said
             wholeWords: true
             endsRight: true
