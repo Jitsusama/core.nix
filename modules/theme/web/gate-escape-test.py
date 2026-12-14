@@ -415,6 +415,25 @@ LEFT = {
         "",
         ANOTHER,
     ),
+    "a popover whose form names two controls parentNode and a tip shown after it": (
+        f'<div id="keys" popover><form><h2>Keys</h2>{NAMED}{NAMED}</form>{TIP}</div>',
+        AS_A_CARD + THEN_A_TIP,
+        "",
+        ANOTHER,
+    ),
+    "a modal dialog whose form holds a tip that holds a control named parentNode": (
+        '<dialog id="keys"><form><h2>Keys</h2>'
+        f'<div id="tip" popover><p>A tip</p>{NAMED}</div></form></dialog>',
+        AS_A_SHEET + THEN_A_TIP,
+        "",
+        ANOTHER,
+    ),
+    "a form shown as a popover with a control named contains": (
+        '<form id="keys" popover><h2>Keys</h2><input name="contains"></form>',
+        AS_A_CARD,
+        "",
+        "",
+    ),
     "a popover slotted into a sheet in a shadow root": (
         f'<div id="host">{CARD.format("")}</div>',
         IN_A_SHADOW.format(HOST, "<dialog><slot></slot></dialog>", "showModal") + " " + AS_A_CARD,
@@ -537,6 +556,7 @@ def test_a_list_left_to_the_browser_is_said_to_stay_where_a_real_escape_leaves_i
         assert why is not None, f"a real Escape left {case} up, and the probe passed it: {answer}"
         assert why.startswith(named), f"{case} is kept up by something else: {why}"
     else:
+        assert not LEFT[case][3], f"a real Escape closed {case}, and this table names a reason"
         assert why is None, f"a real Escape closed {case}, and the probe: {answer}"
         back = case not in SHEET_STAYS
         assert kept(answer) == back, (
@@ -575,22 +595,44 @@ def test_a_browser_that_doesnt_say_how_a_dialog_closes_is_read_by_whether_its_mo
     assert stays(probe(tab, old + left("a modal dialog"))) is None
 
 
-def test_a_browser_that_cant_read_the_layers_still_gets_the_words_for_ears(tab: Page) -> None:
-    """seen.js reads the layers at rest as it runs, and seven probes ask it only for words."""
-    drawn(
-        tab,
-        """
-        const all = Document.prototype.querySelectorAll;
-        Document.prototype.querySelectorAll = function (selector) {
+# A browser from before popovers: whatever reads a selector refuses one that names them.
+NO_POPOVERS = """
+  for (const kind of [Document, DocumentFragment, Element]) {
+    for (const name of ["querySelectorAll", "querySelector", "closest", "matches"]) {
+      const read = kind.prototype[name];
+      if (read !== undefined) {
+        kind.prototype[name] = function (selector) {
           if (selector.includes(":popover-open")) {
             throw new SyntaxError(selector);
           }
-          return all.call(this, selector);
+          return read.call(this, selector);
         };
-        """,
-    )
+      }
+    }
+  }
+"""
+
+
+def test_a_browser_that_cant_read_the_layers_still_gets_the_words_for_ears(tab: Page) -> None:
+    """seen.js reads the layers at rest as it runs, and seven probes ask it only for words."""
+    drawn(tab, NO_POPOVERS)
     tab.evaluate((Path(os.environ["WEB_SKILL"]) / "seen.js").read_text())
     assert tab.evaluate("typeof globalThis.webSkill?.forEarsOnly") == "function"
+
+
+def test_a_browser_that_cant_read_the_layers_is_told_its_list_stays(tab: Page) -> None:
+    """The probe has shown the list by then, so it says the list is up and why it can't tell."""
+    why = stays(probe(tab, NO_POPOVERS + left("a modal dialog")))
+    assert why is not None, "a list the probe couldn't read the layers round passed"
+    assert why.startswith("what is up can't be read here"), why
+
+
+def test_a_page_with_a_class_of_its_own_named_node_has_its_shadow_roots_read(tab: Page) -> None:
+    """A page's script may name a class Node, which hides the browser's from what runs after."""
+    case = "a modal dialog and a sheet in a shadow root shown after it"
+    why = stays(probe(tab, "class Node {}\n" + left(case)))
+    assert why is not None, "a sheet shown after the list in a shadow root went unseen"
+    assert why.startswith(ANOTHER), why
 
 
 def test_the_probe_run_before_what_it_shares_says_so_and_opens_nothing(tab: Page) -> None:
