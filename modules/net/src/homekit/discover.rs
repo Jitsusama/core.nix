@@ -168,9 +168,12 @@ const INSTANCES: usize = 16;
 /// own instance's half, and a half once heard stays as it came. The
 /// accessory is the instance whose SRV came first; another at the same
 /// address, as a bridge with children has, lends it nothing, and once
-/// the accessory is known nothing else is kept. Before then, an SRV of a
-/// new name finding every slot taken takes one holding only a TXT, so
-/// names sent ahead of the accessory's can't crowd its SRV out.
+/// the accessory is known nothing new is kept. Before then, an SRV of a
+/// new name finding every slot taken takes the first, which holds only a
+/// TXT as every slot does while no SRV is in, so names sent ahead of the
+/// accessory's can't crowd its SRV out; and a datagram's SRVs are heard
+/// before its TXTs, so its own TXT ahead of its SRV in one datagram
+/// isn't turned away by a full window.
 #[derive(Debug, Default)]
 struct Heard {
     instances: Vec<(Vec<Vec<u8>>, Half)>,
@@ -181,9 +184,10 @@ impl Heard {
     /// Takes in what the answer `packet` says of `_hap._tcp` instances;
     /// one that won't read adds nothing.
     fn hear(&mut self, packet: &[u8]) {
-        let Some(records) = records(packet) else {
+        let Some(mut records) = records(packet) else {
             return;
         };
+        records.sort_by_key(|(_, record)| matches!(record, Record::Txt(_)));
         for (owner, record) in records {
             let known = self
                 .instances
@@ -197,16 +201,11 @@ impl Heard {
                     self.instances.push((owner, Half::default()));
                     self.instances.len() - 1
                 }
-                None => {
-                    let untaken = |(_, half): &(Vec<Vec<u8>>, Half)| half.port.is_none();
-                    match (&record, self.instances.iter().position(untaken)) {
-                        (Record::Port(_), Some(at)) => {
-                            self.instances[at] = (owner, Half::default());
-                            at
-                        }
-                        _ => continue,
-                    }
+                None if matches!(record, Record::Port(_)) => {
+                    self.instances[0] = (owner, Half::default());
+                    0
                 }
+                None => continue,
             };
             let half = &mut self.instances[at].1;
             match record {
@@ -244,7 +243,8 @@ impl Heard {
     /// The TXT is asked by the name as the accessory wrote it, for a
     /// responder that compares names byte for byte, and the question
     /// for every instance still goes, as the one every accessory is
-    /// known to answer.
+    /// known to answer. An ecobee asked both in one datagram answers the
+    /// TXT first (asked from an ephemeral port, 14 December).
     fn question(&self) -> Vec<u8> {
         match self.accessory() {
             Some((owner, _)) => asking(&[

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::super::Thermostat;
-use super::{Flip, Read, Standing, flip, heard, standing};
+use super::{Flip, QUOTED, Read, Standing, flip, heard, standing};
 
 /// A path of the test's own named `name`, nothing at it yet.
 fn place(name: &str) -> PathBuf {
@@ -131,13 +131,21 @@ fn a_schema_not_nets_is_quoted_escaped_and_cut_at_forty_characters() {
         format!("it names its schema {forty:?}, cut short,"),
         "forty-one characters aren't cut to forty"
     );
-    // The widest escapes, forty of them, still leave a short line.
-    let widest = "\u{202e}".repeat(41);
-    let why = refused("quoted.json", &json!({"schema": widest, "concerns": []}))
+    // A schema of ten thousand of the widest escape, ten bytes each, is
+    // said in the forty it's cut to and the line's own words.
+    const WIDEST: &str = "\\u{10ffff}";
+    let schema = "\u{10ffff}".repeat(10_000);
+    let why = refused("quoted.json", &json!({"schema": schema, "concerns": []}))
         .expect("a schema not net's is refused");
     assert!(
-        why.len() < 600,
-        "forty escapes made a line of {} bytes",
+        why.contains(WIDEST),
+        "the widest escape wasn't quoted escaped: {why}"
+    );
+    let words = "it names its schema \"\", cut short, where this eero reads \
+                 net.network/1; restart eero if net was updated";
+    assert!(
+        why.len() <= words.len() + QUOTED * WIDEST.len(),
+        "ten thousand escapes made a line of {} bytes",
         why.len()
     );
 }
@@ -164,43 +172,48 @@ fn concerns_that_arent_kinds_and_words_are_refused() {
     }
 }
 
+/// What net writes of a thermostat whatever it says, its figures null
+/// where unsaid, so a key net renames is missed rather than read as
+/// unsaid on both sides.
+const FIGURES: [&str; 9] = [
+    "answering",
+    "read_at",
+    "temperature_c",
+    "humidity",
+    "running",
+    "mode",
+    "target_c",
+    "heat_below_c",
+    "cool_above_c",
+];
+
 /// That the thermostat `mac`, which net writes as `written`, is drawn as
-/// `drawn` figure for figure, each one written, so a figure net renames
-/// can't pass as one both sides leave out.
-fn holds_figures(mac: &str, written: &Value, drawn: &Thermostat) {
-    let figures = [
-        ("temperature_c", drawn.temperature_c),
-        ("humidity", drawn.humidity),
-        ("target_c", drawn.target_c),
-        ("heat_below_c", drawn.heat_below_c),
-        ("cool_above_c", drawn.cool_above_c),
-    ];
-    for (figure, drawn) in figures {
-        let net_writes = written[figure].as_f64();
+/// `drawn` whole, sensors and all, with every figure's key written; and
+/// the figures it gives a value, for the record to cover between them.
+fn holds_figures<'a>(mac: &str, written: &Value, drawn: &Thermostat) -> Vec<&'a str> {
+    for figure in FIGURES {
         assert!(
-            net_writes.is_some(),
-            "net's golden thermostat {mac} has no {figure}"
-        );
-        assert_eq!(drawn, net_writes, "eero draws {mac}'s {figure} otherwise");
-    }
-    let words = [("running", &drawn.running), ("mode", &drawn.mode)];
-    for (word, drawn) in words {
-        let net_writes = written[word].as_str();
-        assert!(
-            net_writes.is_some(),
-            "net's golden thermostat {mac} has no {word}"
-        );
-        assert_eq!(
-            drawn.as_deref(),
-            net_writes,
-            "eero draws {mac}'s {word} otherwise"
+            written.get(figure).is_some(),
+            "net's golden thermostat {mac} writes no {figure}"
         );
     }
+    let read: Thermostat = serde_json::from_value(written.clone())
+        .unwrap_or_else(|error| panic!("net's thermostat {mac} doesn't read: {error}"));
     assert_eq!(
-        drawn.sensors.len(),
-        written["sensors"].as_array().map_or(0, Vec::len),
-        "eero draws {mac}'s sensors otherwise"
+        *drawn, read,
+        "eero draws {mac} otherwise than net writes it"
     );
+    let mut valued: Vec<&str> = FIGURES
+        .into_iter()
+        .filter(|figure| !written[*figure].is_null())
+        .collect();
+    if written["sensors"]
+        .as_array()
+        .is_some_and(|all| !all.is_empty())
+    {
+        valued.push("sensors");
+    }
+    valued
 }
 
 #[test]
@@ -212,22 +225,16 @@ fn nets_own_golden_record_is_heard_as_nets() {
     let whole: Value = serde_json::from_str(&text).expect("net's golden record is JSON");
     let (net, read) = heard(&golden, false, true);
     assert_eq!(read, Read::Whole, "net's own record isn't read as net's");
-    // The worst is net's first concern that isn't a ceiling, read from
-    // the same file, so whatever net finds there is held to.
-    let worst = whole["concerns"]
-        .as_array()
-        .and_then(|concerns| concerns.iter().find(|concern| concern["kind"] != "ceiling"))
-        .and_then(|concern| concern["says"].as_str());
-    assert!(
-        worst.is_some(),
-        "net's golden record finds nothing worth a look"
+    // The worst is net's first concern, read from the same file, so
+    // whatever net finds there is held to; net lists the line's ceilings
+    // last, so the first is one only where nothing else is worth a look.
+    let first = &whole["concerns"][0];
+    assert_ne!(
+        first["kind"], "ceiling",
+        "net's golden record finds nothing worth a look but the line's ceilings"
     );
-    assert!(
-        whole["concerns"]
-            .as_array()
-            .is_some_and(|concerns| concerns.iter().any(|concern| concern["kind"] == "ceiling")),
-        "net's golden record holds no ceiling for a worst to be read past"
-    );
+    let worst = first["says"].as_str();
+    assert!(worst.is_some(), "net's golden record lists no concern");
     assert_eq!(
         (net.quiet, net.worst.as_deref()),
         (false, worst),
@@ -238,7 +245,7 @@ fn nets_own_golden_record_is_heard_as_nets() {
     let devices = whole["devices"]
         .as_array()
         .expect("net's record lists devices");
-    let (mut thermostats, mut televisions) = (0, 0);
+    let (mut valued, mut televisions) = (Vec::new(), 0);
     for device in devices {
         let (thermostat, television) = (&device["thermostat"], &device["television"]);
         if thermostat.is_null() && television.is_null() {
@@ -254,8 +261,7 @@ fn nets_own_golden_record_is_heard_as_nets() {
             "net's {mac} isn't heard as net reads it"
         );
         if let Some(drawn) = said.and_then(|said| said.thermostat.as_ref()) {
-            thermostats += 1;
-            holds_figures(mac, thermostat, drawn);
+            valued.extend(holds_figures(mac, thermostat, drawn));
         }
         if let Some(drawn) = said.and_then(|said| said.television.as_ref()) {
             televisions += 1;
@@ -271,7 +277,12 @@ fn nets_own_golden_record_is_heard_as_nets() {
             );
         }
     }
-    assert!(thermostats >= 1, "net's golden record reads no thermostat");
+    for figure in FIGURES.into_iter().chain(["sensors"]) {
+        assert!(
+            valued.contains(&figure),
+            "no thermostat in net's golden record says its {figure}, so it isn't held"
+        );
+    }
     assert!(televisions >= 1, "net's golden record reads no TV");
     // net reads an all-clear the same, its concerns an empty list.
     let mut clear = whole;
