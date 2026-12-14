@@ -9,5 +9,7 @@ that file grows no further:
   item of its plan done or an approving review it posted on
   another's change, as its record keeps it.
 - `want.rs`: what a session waits on its person for, as its presence
-  says it.
+  says it: the want, its id and its marks, and what its ask may be
+  answered by, each word past the want's own read leniently and held
+  to its bound.
 - `tests/`: the cases of these parts, a file each.

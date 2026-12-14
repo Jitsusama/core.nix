@@ -35577,7 +35577,7 @@ esac
             kind: "question".to_owned(),
             since: "2026-11-28T20:00:00Z".to_owned(),
             said: "which?".to_owned(),
-            asked: None,
+            ..Default::default()
         });
         let waiting = barred(std::slice::from_ref(&asking));
         assert!(

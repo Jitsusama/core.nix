@@ -15,7 +15,7 @@ mod landing;
 mod want;
 
 pub use landing::Landing;
-pub use want::Want;
+pub use want::{Ask, CHOICES_MOST, Choice, DESCRIPTION_MOST, NAME_MOST, RAISED_MOST, Want};
 
 /// Something said to one or more groups. Written once and never changed:
 /// a correction is a new message that names the one it supersedes.
