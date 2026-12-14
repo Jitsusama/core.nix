@@ -350,10 +350,24 @@ QtObject {
             ["in its own place", "agents", true],
             ["a step below its own place", "agents agents", false],
             ["another's place", "people", false],
-            ["its own under another's", "people agents", true]
+            ["its own under another's", "people agents", true],
+            ["a place of its own watched while it's held", "agents - watched", true],
+            ["one watched under another's place", "people - watched", false],
+            ["one watched under a source below its own", "agents people watched", false],
+            ["a step below its own that watches nothing", "agents watched -", false]
         ];
+        // A step that is no source's own is "-", and "watched" where its row
+        // watches a place while it's held.
+        const stepOf = from => from === "watched" ? { row: { watches: "carried" } }
+            : from === "-" ? { row: {} } : { row: { from } };
+        const overs = [["agents - watched", "agents"], ["agents people -", "people"], ["-", null]];
+        for (const [whose, want] of overs) {
+            const got = Steady.sourceOver(whose.split(" ").map(stepOf));
+            if (got !== want)
+                failures.push(`the source over "${whose}" is ${got}, not ${want}`);
+        }
         for (const [what, whose, want] of places) {
-            const steps = whose === "" ? [] : whose.split(" ").map(from => ({ row: { from } }));
+            const steps = whose === "" ? [] : whose.split(" ").map(stepOf);
             const got = Steady.shownPlace(steps, "agents");
             if (got !== want)
                 failures.push(`${what}: ${got}, not ${want}`);

@@ -11,6 +11,29 @@ use super::*;
 /// on runs.
 const FAR: (&str, &str) = ("wren", "h-far");
 
+/// A hold on tern an agent in the strict fence started.
+const STRICTLY: (&str, &str) = ("tern", "h-strict");
+
+/// What the log says once of `s-1`, kept on [`LIVE`], naming
+/// [`STRICTLY`] after.
+const LATER_SAID: &str = "the session \"s-1\" names tern's hold h-strict, and this node's book of \
+     starts keeps it on a start of tern's hold h-live, which it named before, and on no start \
+     of tern's hold h-strict, whose newest start doesn't say it brought \"s-1\" in or back. \
+     Nothing was changed: \"s-1\" is found by the starts that keep it and by those of the \
+     hold it is asked in. This is said once of each session while this node holds its \
+     presence.";
+
+/// A book holding [`ospreys`] start of [`LIVE`], which keeps `s-1`,
+/// and a strict agent's start of [`STRICTLY`] after it.
+fn kept_before_a_strict_start() -> (tempfile::TempDir, Starts) {
+    let (dir, starts) = book();
+    started(&starts, ospreys(NOW), LIVE.0, LIVE.1);
+    let strict = asked(By::Agent(Kind::Strict), NOW + 1);
+    started(&starts, strict, STRICTLY.0, STRICTLY.1);
+    present(&starts, &[("s-1", Some(LIVE))], NOW + 2);
+    (dir, starts)
+}
+
 /// Tells `starts` each session the node holds a presence of at
 /// `now`, by its id, with the hold it names where it names one, as
 /// the node does each time it judges its sessions. The one place
@@ -388,5 +411,142 @@ fn a_ninth_session_takes_the_place_of_the_one_named_longest_ago_that_is_present_
     assert!(
         found(&third, "s-3").is_some(),
         "wanted a naming of a session its start keeps already to take nobody's place"
+    );
+}
+
+// A carry is the book's own word that a start brought a session to
+// its hold, written as the start was taken, so that start keeps the
+// session whichever hold the session named before.
+#[test]
+fn a_start_that_says_it_carried_a_session_keeps_it_from_another_hold() {
+    let (dir, starts) = book();
+    started(&starts, ospreys(NOW), LIVE.0, LIVE.1);
+    present(&starts, &[("s-1", Some(LIVE))], NOW);
+    let carries = Kept {
+        carried: Some("s-1".to_owned()),
+        ..asked(By::Person, NOW + 1)
+    };
+    started(&starts, carries, FAR.0, FAR.1);
+
+    present(&starts, &[("s-1", Some(FAR))], NOW + 2);
+
+    let file = std::fs::read_to_string(dir.path().join("starts.jsonl")).expect("the book");
+    let named = file.lines().filter(|line| line.contains("\"names\""));
+    assert_eq!(
+        named.count(),
+        2,
+        "each of the two holds keeps it, by a line of the file each: {file}"
+    );
+}
+
+// A hold started a second time under its id is the same hold, so
+// its newer start keeps a session its older one kept.
+#[test]
+fn a_hold_started_again_keeps_on_its_newest_start_a_session_its_older_one_kept() {
+    let (_dir, starts) = book();
+    started(&starts, asked(By::Person, NOW), LIVE.0, LIVE.1);
+    present(&starts, &[("s-1", Some(LIVE))], NOW);
+    let strict = asked(By::Agent(Kind::Strict), NOW + 1);
+    started(&starts, strict, LIVE.0, LIVE.1);
+
+    present(&starts, &[("s-1", Some(LIVE))], NOW + 2);
+
+    assert_eq!(
+        starts.strictest(FAR.0, FAR.1, Some("s-1")),
+        Some(Kind::Strict),
+        "the newer start of the hold it names keeps it too, and began strict"
+    );
+}
+
+// A presence is its writer's word, so one written under a session's
+// id may name any hold on its machine: the session stays on the hold
+// it named first, a hold started strict that it names later makes
+// it strict nowhere else, and the log says once what was not kept.
+#[test]
+fn a_session_is_kept_on_the_hold_it_named_first_and_on_none_it_names_later() {
+    let (dir, starts) = kept_before_a_strict_start();
+
+    present(&starts, &[("s-1", Some(STRICTLY))], NOW + 3);
+    present(&starts, &[("s-1", Some(STRICTLY))], NOW + 4);
+
+    assert_eq!(
+        starts.strictest(FAR.0, FAR.1, Some("s-1")),
+        Some(Kind::Fence),
+        "it is found by the start of the hold it named first, and not the strict one"
+    );
+    let file = std::fs::read_to_string(dir.path().join("starts.jsonl")).expect("the book");
+    let named: Vec<&str> = (file.lines())
+        .filter(|line| line.contains("\"names\""))
+        .collect();
+    let first = r#"{"names":{"machine":"tern","held":"h-live","session":"s-1"}}"#;
+    assert_eq!(
+        named,
+        [first],
+        "the file says its first naming and no other: {file}"
+    );
+    let said = crate::lines::said_holding("which it named before");
+    assert_eq!(said, [LATER_SAID], "said once, over two judgements");
+}
+
+// The line is said once of a session while the node holds its
+// presence: one that went and came back is another telling.
+#[test]
+fn a_later_naming_is_said_again_once_the_sessions_presence_went_and_came_back() {
+    let (_dir, starts) = kept_before_a_strict_start();
+    present(&starts, &[("s-1", Some(STRICTLY))], NOW + 3);
+    present(&starts, &[], NOW + 4);
+
+    present(&starts, &[("s-1", Some(STRICTLY))], NOW + 5);
+
+    let said = crate::lines::said_holding("which it named before");
+    assert_eq!(
+        said,
+        [LATER_SAID, LATER_SAID],
+        "said of each time the node held its presence anew"
+    );
+}
+
+// Two presences of one id, here and on another machine, may name
+// two holds at one judgement: the session is kept on one of them.
+#[test]
+fn a_session_naming_two_holds_at_one_judgement_is_kept_on_one() {
+    let (dir, starts) = book();
+    started(&starts, ospreys(NOW), LIVE.0, LIVE.1);
+    started(&starts, asked(By::Person, NOW + 1), GONE.0, GONE.1);
+
+    present(
+        &starts,
+        &[("s-1", Some(LIVE)), ("s-1", Some(GONE))],
+        NOW + 2,
+    );
+
+    let file = std::fs::read_to_string(dir.path().join("starts.jsonl")).expect("the book");
+    let named = file.lines().filter(|line| line.contains("\"names\""));
+    assert_eq!(
+        named.count(),
+        1,
+        "one hold keeps it, by one line of the file: {file}"
+    );
+}
+
+// A start's word of a carry is of one session: it keeps no other
+// that named a hold before its own.
+#[test]
+fn a_start_that_carried_another_session_keeps_none_that_named_a_hold_before() {
+    let (_dir, starts) = book();
+    started(&starts, ospreys(NOW), LIVE.0, LIVE.1);
+    present(&starts, &[("s-1", Some(LIVE))], NOW);
+    let carries = Kept {
+        carried: Some("s-2".to_owned()),
+        ..asked(By::Agent(Kind::Strict), NOW + 1)
+    };
+    started(&starts, carries, FAR.0, FAR.1);
+
+    present(&starts, &[("s-1", Some(FAR))], NOW + 2);
+
+    assert_eq!(
+        starts.strictest(GONE.0, GONE.1, Some("s-1")),
+        Some(Kind::Fence),
+        "the strict start that carried s-2 keeps no s-1, which named another hold first"
     );
 }

@@ -120,59 +120,52 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     desktop.as_account("qs ipc call launcher toggle")
     desktop.reported("stands ", lambda rest: "\U000f06a9" in rest, since)
     desktop.launcher_ready()
-    # Its collection by what it's called, then the session named
-    # whole, as its record says it, not as its window's title cuts it.
-    # At its right, how it stands and what it spent today, nothing more;
-    # its address, folder and start are its drawer's eyebrow.
+    # Its collection by what it's called, which opens on the agents daemon's top, and
+    # typing there finds the session named whole, as its record says it, not as its
+    # window's title cuts it. At its right, where its job stands in line, which is how
+    # one that waits its turn stands; under its name, what it works on, as a cell's row
+    # says it, where the session's row before the places said again that its job waits.
     desktop.type_in("agents")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
     machine.send_key("ret")
     desktop.launcher_until(
-        lambda shown: (
-            shown["held"] == ["agents"]
-            and (shown["selected"] or {}).get("name") == "A quest of its own & whole"
-            and shown["selected"]["side"] == "2nd in line \u00b7 $12.50"
-            and re.fullmatch(
-                r"TESTQA \u00b7 my-tree \u00b7 since \d\d:\d\d", shown["drawer"]["eyebrow"]
-            )
-            is not None
-        )
+        lambda shown: shown["held"] == ["agents"] and shown["rows"][:1] == ["Cells"]
     )
-    desktop.shoot("launcher-agents")
-    # What's known of it is in its drawer, each fact beside its name, since a session alone
-    # holds only acts, so it has no step of its own (Joel, 2026-11-11: no menu of acts alone).
-    known = {
-        # What its councils spent is a part of what it spent, so it shares the line (VKCF3Z,
-        # 2b03e43c).
-        "Spent Today": r"\$12\.50 \u00b7 councils \$4\.00",
-    }
+    desktop.type_in("a quest of its own", selecting=LIGHTHOUSE)
+    # What its councils spent is a part of what it spent, so it shares the line (VKCF3Z,
+    # 2b03e43c).
+    spends = r"\$12\.50 \u00b7 councils \$4\.00"
 
-    # What its quest is about is the drawer's prose under its facts (VKCF3Z, a2101591).
     def says_what_is_known(shown: Json) -> bool:
+        row = shown["selected"] or {}
         facts = dict(zip(shown["drawer"]["facts"], shown["drawer"]["values"], strict=True))
-        return shown["drawer"]["body"] == "Tidy the tests" and all(
-            re.fullmatch(said, facts.get(name, "")) for name, said in known.items()
+        return (
+            row.get("is") == "cell:TESTQA"
+            and str(row["side"]).startswith("2nd in line")
+            and row["note"] == "Tidy the tests"
+            and re.fullmatch(spends, facts.get("Spent Today", "")) is not None
         )
 
     desktop.launcher_until(says_what_is_known)
-    # Its acts are its drawer's, Return's first, and Close last (VKCF3Z, 3a742b67).
-    acts = [act.removeprefix("\u21b5 ") for act in desktop.showing()["drawer"]["acts"]]
-    assert acts[-1] == "Close", acts
-    assert {"Go To", "Talk", "Pause", "Stop"} <= set(acts), acts
-    # The groups it hears are its wiring, so they're in the fold under z a, not the glance,
-    # and its quest is folded after them (VKCF3Z, 2b03e43c).
-    nerd = desktop.showing()["drawer"]["nerd"]
-    assert nerd.index("Quest") > nerd.index("Hears"), nerd
+    desktop.shoot("launcher-agents")
+    # Its acts are its page's, after what's known of it, and Close last (VKCF3Z, 3a742b67):
+    # a session's row held them a step in before the places.
+    desktop.follow()
+    desktop.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Cells", LIGHTHOUSE] and shown["rows"][:1] == ["Standing"]
+        )
+    )
+    holds_what_its_row_did(desktop.showing()["rows"])
     desktop.shoot("launcher-agent-facts")
+    desktop.close_launcher()
     desktop.as_account(
         "rm $XDG_RUNTIME_DIR/spend-watch/collection.json $XDG_RUNTIME_DIR/jobs/queue.json"
     )
-    # Found by its address too, and gone to by Go To's command, since Return talks.
-    desktop.type_in("testqa", selecting="A quest of its own & whole")
-    desktop.normal()
-    machine.send_chars(":")
-    desktop.launcher_until(lambda shown: shown["modeMark"] == "CMD")
-    machine.send_chars("buffer\n")
+    # Found by its address too, and Return goes to it.
+    row = desktop.cell_found("testqa", LIGHTHOUSE)
+    assert row["told"][:1] == ["\u21b5 go to"], row
+    machine.send_key("ret")
     machine.wait_until_succeeds(
         desktop.in_session("niri msg --json focused-window | grep -q TESTQA"),
         timeout=dt.timedelta(seconds=10),
@@ -231,27 +224,37 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     )
 
 
+def holds_what_its_row_did(rows: list[str]) -> None:
+    """Hold that a working cell's page has the acts and the parts its session's row had."""
+    assert rows[-1] == "Close", rows
+    assert {"Go To", "Talk", "Pause", "Stop"} <= set(rows), rows
+    # The groups it hears and its quest are parts of its page, its address and its folder
+    # too, which its drawer's eyebrow said.
+    assert {"Work", "Networks", "AI Spend", "Address", "Quest", "Folder"} <= set(rows), rows
+
+
 def an_orchestrator(desktop: Desktop) -> None:
     """Make pi's session an orchestrator, Lighthouse, as the harness lists one, its inbox empty."""
     desktop.pi_session()
     lighthouse_listed(desktop)
 
 
-def into_lighthouse(desktop: Desktop) -> None:
-    """Find Lighthouse's session from home by its short name, and follow it to its row in Agents.
+# What the harness lists the orchestrator by, which its cell is named in Agents.
+SHORT = "Lighthouse"
 
-    Alone, it holds only acts, so it has no step of its own (Joel, 2026-11-11: no menu of acts
-    alone); its acts are its drawer's, done by their commands.
+
+def into_lighthouse(desktop: Desktop) -> list[str]:
+    """Find Lighthouse's cell in Agents by its short name, go into its page, and give its rows.
+
+    Its page holds what's known of it and then its acts, each a row, which its drawer named
+    before the places.
     """
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("lighthouse", selecting=LIGHTHOUSE)
-    desktop.follow()
-    desktop.launcher_until(
-        lambda shown: (
-            shown["path"] == ["Agents"] and (shown["selected"] or {}).get("name") == LIGHTHOUSE
-        )
-    )
+    return desktop.cell_page("lighthouse", SHORT)
+
+
+def on_lighthouses_page(shown: Json) -> bool:
+    """Say whether the launcher holds Lighthouse's page in Agents, Standing leading it."""
+    return bool(shown["held"] == ["agents", "Cells", SHORT] and shown["rows"][:1] == ["Standing"])
 
 
 def test_an_orchestrator_is_found_by_name_and_talked_to_through_its_inbox(
@@ -260,57 +263,38 @@ def test_an_orchestrator_is_found_by_name_and_talked_to_through_its_inbox(
     """An orchestrator is found by its name, and talked to through its session's inbox."""
     machine = desktop.machine
     an_orchestrator(desktop)
-    # A running one is its session, a row of Agents' tree drawn as every
-    # session is: what it's doing beside it and its address in its drawer,
-    # and its Return talks to it (VKCF3Z, 3a742b67: Talk to It leads).
-    desktop.as_account("qs ipc call launcher collection agents")
-    desktop.launcher_ready()
-    desktop.launcher_until(
-        lambda shown: (
-            (shown["selected"] or {}).get("name") == LIGHTHOUSE
-            and "TESTQA" not in str(shown["selected"]["side"])
-            and str(shown["drawer"]["eyebrow"]).startswith("TESTQA \u00b7 ")
-            and shown["selected"]["verb"] == "talk"
-        )
-    )
+    # A running one is a cell as every session is, named in Agents by the short name the
+    # harness lists it by: how it stands beside it, never its address, and its Return goes
+    # to it, since it's found to be gone to and Talk is a row of its page.
+    row = desktop.cell_found("lighthouse", SHORT)
+    assert (row["is"], row["verb"]) == ("cell:TESTQA", "go to"), row
+    assert "TESTQA" not in str(row["side"]), row
     desktop.close_launcher()
-    # Found from the root by the short name the harness lists it by, Ctrl+]
-    # in normal goes to where it lives, its row in Agents, since alone it
-    # holds only acts; - comes back to the search, it selected (VKCF3Z,
-    # 2026-10-29: "\u2190 is where you came from").
+    # Found from the root by that name too, Ctrl+] in normal goes to where it lives, its
+    # page in Agents; - comes back to the search, it selected (VKCF3Z, 2026-10-29:
+    # "\u2190 is where you came from").
     desktop.as_account("qs ipc call launcher toggle")
     desktop.launcher_ready()
-    desktop.type_in("lighthouse", selecting=LIGHTHOUSE)
+    desktop.type_in("lighthouse", selecting=SHORT)
     desktop.follow()
     desktop.launcher_until(
-        lambda shown: (
-            shown["path"] == ["Agents"] and (shown["selected"] or {}).get("name") == LIGHTHOUSE
-        )
+        lambda shown: shown["held"][-1:] == [SHORT] and shown["rows"][:1] == ["Standing"]
     )
     desktop.step_out()
     desktop.launcher_until(
         lambda shown: (
             shown["held"] == []
             and shown["typed"] == "lighthouse"
-            and (shown["selected"] or {}).get("name") == LIGHTHOUSE
+            and (shown["selected"] or {}).get("name") == SHORT
         )
     )
     desktop.close_launcher()
-    # In Agents, its drawer names its acts, Talk first, as its Return, then Go To.
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("lighthouse", selecting=LIGHTHOUSE)
-    desktop.follow()
-    desktop.launcher_until(
-        lambda shown: (
-            shown["path"] == ["Agents"]
-            and (shown["selected"] or {}).get("name") == LIGHTHOUSE
-            and [act.removeprefix("\u21b5 ") for act in shown["drawer"]["acts"]][:2]
-            == ["Talk", "Go To"]
-        )
-    )
+    # In Agents, its page holds its acts, Go To and then Talk.
+    rows = into_lighthouse(desktop)
+    assert rows.index("Talk") == rows.index("Go To") + 1, rows
     # Talk asks for words, which go to its session's inbox as Joel's,
     # opening a talk its session follows.
+    desktop.down_to("Talk")
     desktop.step_in("ret")
     # Its words are typed in insert, which the foot names by its mark, INS, in
     # three capitals as every mode's since #1985, and the mark is whole, since
@@ -344,24 +328,39 @@ def test_an_orchestrators_earlier_talks_say_how_each_went(desktop: Desktop) -> N
     desktop.as_account(
         f"mkdir -p {INBOX}/replies && printf '%s\\n' '{lines}' > {INBOX}/replies/t1.jsonl"
     )
-    # Its talks are inside it, so it has a step: listed after its actions, saying how it went.
+    # Its talks stand under its Talk's field, a row of its page, each saying how it went.
     into_lighthouse(desktop)
-    desktop.follow()
-    desktop.launcher_until(lambda shown: "keep watch tonight" in shown["rows"])
-    desktop.type_in("keep watch", selecting="keep watch tonight")
-    assert desktop.showing()["selected"]["side"] == "replied", desktop.showing()["selected"]
-    # The talk is a thing, its reply in its own drawer beside it.
+    desktop.down_to("Talk")
+    desktop.step_in("ret")
+
+    # The newest leads them, so one sent since, as the case before this sends one that
+    # no session here delivers, stands above it.
+    def earlier(shown: Json) -> int:
+        lines = [one["line"] for one in shown["talks"] or []]
+        return lines.index("keep watch tonight") if "keep watch tonight" in lines else -1
+
     desktop.launcher_until(
         lambda shown: (
-            (shown.get("drawer") or {}).get("out") is True
-            and shown["drawer"]["drawn"] == "keep watch tonight"
-            and "Watching" in shown["drawer"]["body"]
+            shown["asking"]
+            and earlier(shown) >= 0
+            and "Watching. All quiet." in str(shown["talks"][earlier(shown)]["answers"])
         )
     )
-    # Read, it says his words and how it went, each a part to copy, gone
-    # into by Ctrl+].
-    desktop.follow()
-    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["You Said", "How It Went"])
+    # Picked by j in normal, the talk is read whole in its drawer, his words and how it
+    # went, which the step into a session's talks was for before its page held them.
+    at = earlier(desktop.showing())
+    desktop.normal()
+    for _ in range(at + 1):
+        desktop.machine.send_chars("j")
+    desktop.launcher_until(
+        lambda shown: (
+            shown["talkPicked"] == at
+            and (shown["drawer"] or {}).get("shown")
+            and shown["drawer"]["facts"] == ["You Said", "How It Went"]
+            and [value for value in shown["drawer"]["values"] if value]
+            == ["keep watch tonight", "Watching. All quiet."]
+        )
+    )
     desktop.close_launcher()
 
 
@@ -384,8 +383,8 @@ def test_a_question_asked_is_talked_over_with_an_orchestrator(desktop: Desktop) 
     # Stepping in left the find for normal, where Return talks at once.
     machine.send_key("ret")
     # The question goes to its inbox with what was answered, and the
-    # launcher lands on Lighthouse's row in Agents, its session alone
-    # holding only acts (Joel, 2026-11-11: no menu of acts alone).
+    # launcher goes to Lighthouse's page in Agents, which holds its Talk
+    # and what it says back.
     machine.wait_until_succeeds(
         desktop.in_session(f"cat {INBOX}/*.json | grep -q 'The launcher answered: A fjord'"),
         timeout=dt.timedelta(seconds=10),
@@ -393,11 +392,7 @@ def test_a_question_asked_is_talked_over_with_an_orchestrator(desktop: Desktop) 
     said = json.loads(desktop.as_account(f"cat {INBOX}/*.json"))
     assert said["text"].startswith("what is a fjord?\n\nThe launcher answered: "), said
     assert said["from"] == "joel", said
-    desktop.launcher_until(
-        lambda shown: (
-            shown["path"] == ["Agents"] and (shown["selected"] or {}).get("name") == LIGHTHOUSE
-        )
-    )
+    desktop.launcher_until(on_lighthouses_page)
     desktop.close_launcher()
 
 
@@ -406,25 +401,17 @@ def test_an_orchestrator_is_paused_with_no_words(desktop: Desktop) -> None:
     machine = desktop.machine
     an_orchestrator(desktop)
     into_lighthouse(desktop)
-    # Pause is done by its command, its row's own act, at once: resuming it
-    # costs a key, so it asks nothing.
-    desktop.normal()
-    machine.send_chars(":")
-    desktop.launcher_until(lambda shown: shown["modeMark"] == "CMD")
-    machine.send_chars("pause\n")
+    # Pause is a row of its page, done at once from normal, where a step in leaves the
+    # launcher: resuming it costs a key, so it asks nothing.
+    desktop.down_to("Pause")
+    machine.send_key("ret")
     machine.wait_until_succeeds(
         desktop.in_session(f'cat {INBOX}/*.json | grep -q \'"act":"pause"\''),
         timeout=dt.timedelta(seconds=10),
     )
-    # An ask keeps the launcher open, an act's row as a row's own first act, so Joel sees what
-    # it became (ReadyRows.js's leaving; #4138, 2026-11-13).
-    desktop.launcher_until(
-        lambda shown: (
-            shown["open"]
-            and shown["path"] == ["Agents"]
-            and (shown["selected"] or {}).get("name") == LIGHTHOUSE
-        )
-    )
+    # An ask keeps the launcher open on its page, so Joel sees what it became (ReadyRows.js's
+    # leaving; #4138, 2026-11-13).
+    desktop.launcher_until(lambda shown: shown["open"] and on_lighthouses_page(shown))
     desktop.close_launcher()
 
 
@@ -533,30 +520,23 @@ def test_agents_resumes_a_closed_orchestrator_where_it_left_off_from_one_row(
     desktop.down_to("Agents")
     machine.send_key("ret")
     desktop.launcher_until(
-        lambda shown: shown["held"] == ["agents"] and "Start a Session" in shown["rows"]
+        lambda shown: shown["held"] == ["agents"] and "Start New Work" in shown["rows"]
     )
-    # Starting one lists the quests themselves; one orchestrating already
+    # Starting one on a quest lists the quests themselves; one orchestrating already
     # reopens on its own row, so its step in holds Start Here alone.
-    desktop.down_to("Start a Session")
+    onto_a_quest(desktop)
     desktop.shoot("launcher-agents-start")
-    machine.send_key("ret")
-    desktop.launcher_until(lambda shown: LIGHTHOUSE in shown["rows"])
-    desktop.down_to(LIGHTHOUSE)
     desktop.follow()
     desktop.launcher_until(lambda shown: shown["rows"][:1] == ["Start Here"])
     assert "Orchestrate" not in desktop.showing()["rows"], desktop.showing()
     desktop.close_launcher()
-    # The closed orchestrator stands dimmed at the tree's end, its Return
-    # reopening it, which changes how things stand (the key language's
-    # reopen), so Return from the find lands on it, saying what a second
-    # Return does.
-    desktop.as_account("qs ipc call launcher collection agents")
-    desktop.launcher_ready()
-    desktop.type_in("lighthouse", selecting="Lighthouse")
+    # The closed orchestrator stands dimmed among the orchestrations at rest, a network
+    # nothing moves in, its Return reopening it, as its row says.
+    orchestrations_at_rest(desktop)
+    desktop.down_to(SHORT)
     selected = desktop.showing()["selected"]
-    assert (selected["side"], selected["hue"]) == ("closed", "muted"), selected
-    desktop.land()
-    assert desktop.showing()["selected"]["told"][:1] == ["\u21b5 reopen"], desktop.showing()
+    assert str(selected["side"]).startswith("closed"), selected
+    assert (selected["hue"], selected["told"][:1]) == ("muted", ["\u21b5 reopen"]), selected
     desktop.shoot("launcher-agents-closed-orchestrator")
     # Return reopens its last session where it ran, as the harness
     # restores one, through a login shell so pi can reach its model.
@@ -572,13 +552,11 @@ def test_agents_resumes_a_closed_orchestrator_where_it_left_off_from_one_row(
     desktop.launcher_until(lambda shown: not shown["open"])
     # Found again while its pi still loads, its row reads as it will once it's up, and
     # Return goes to it rather than starting a second.
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("lighthouse", selecting="Lighthouse")
+    desktop.cell_found("lighthouse", SHORT)
     desktop.launcher_until(
         lambda shown: (
             shown["selected"]["told"][:1] == ["\u21b5 go to"]
-            and shown["selected"]["side"].endswith("listening")
+            and str(shown["selected"]["side"]).startswith("quiet")
         )
     )
     desktop.close_launcher()
@@ -589,8 +567,49 @@ def test_agents_resumes_a_closed_orchestrator_where_it_left_off_from_one_row(
     )
 
 
+def onto_a_quest(desktop: Desktop) -> None:
+    """Step from Agents' top into Start New Work and its quests, and rest on Lighthouse's.
+
+    Starting a session on a quest is one of the ways new work starts, so the quests stand a
+    step inside Start New Work, where Agents' own Start a Session listed them.
+    """
+    desktop.down_to("Start New Work")
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: "On a Quest" in shown["rows"])
+    desktop.down_to("On a Quest")
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: LIGHTHOUSE in shown["rows"])
+    desktop.down_to(LIGHTHOUSE)
+
+
+def orchestrations_at_rest(desktop: Desktop) -> None:
+    """Open Agents and step into Networks and the orchestrations at rest, the closed among them.
+
+    Each shape of network folds those nothing moves in under a row named At Rest, so the
+    orchestrations' is told from the others' by its key.
+    """
+    rest = "row:networks:rest:orchestration"
+    desktop.in_agents()
+    desktop.down_to("Networks")
+    desktop.step_in()
+    desktop.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks"]
+            and rest in [thing["is"] for thing in shown["things"]]
+        )
+    )
+    for _ in desktop.showing()["rows"]:
+        if (desktop.showing()["selected"] or {}).get("is") == rest:
+            break
+        desktop.next_row()
+    desktop.step_in()
+    desktop.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Networks", "At Rest"] and SHORT in shown["rows"]
+    )
+
+
 def a_quest_offers_to_orchestrate(desktop: Desktop) -> None:
-    """Start a Session lists a quest nothing orchestrates, whose step in offers Orchestrate.
+    """Start New Work lists a quest nothing orchestrates, whose step in offers Orchestrate.
 
     It holds Start Here, then Orchestrate, never a question asked first.
     """
@@ -598,12 +617,8 @@ def a_quest_offers_to_orchestrate(desktop: Desktop) -> None:
         f"rm -f {HARNESS}/quest-workflow/orchestrators.json {PI_PRESENCE}/testqa.json"
     )
     quests_listed(desktop, [listed_quest("QEST-20261022-TESTQA", LIGHTHOUSE)])
-    desktop.as_account("qs ipc call launcher collection agents")
-    desktop.launcher_ready()
-    desktop.down_to("Start a Session")
-    desktop.machine.send_key("ret")
-    desktop.launcher_until(lambda shown: LIGHTHOUSE in shown["rows"])
-    desktop.down_to(LIGHTHOUSE)
+    desktop.in_agents()
+    onto_a_quest(desktop)
     desktop.follow()
     desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "Orchestrate"])
     desktop.shoot("launcher-agents-start-quest")
@@ -647,19 +662,23 @@ def wakes_parked_orchestrator(desktop: Desktop) -> None:
         f" && echo '{json.dumps(hold)}' > {held}/testqa.json && touch {held}/testqa.sock"
     )
     desktop.reported("holds margin ", lambda rest: "forYou" in rest.split(), since)
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("lighthouse", selecting="Lighthouse")
-    # Its row is its parked session's, which Return wakes, where a closed
-    # one's Return resumes it, wanting Joel or not.
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "wake")
-    # Answered, its want ends and the mark goes, though it stays parked.
+    # Its cell is its parked session's, found as any is, wanting Joel or not.
+    desktop.cell_found("lighthouse", SHORT)
+    # Answered, its want ends and the mark goes, though it stays parked, and its row says
+    # it stands dormant.
     since = desktop.mark()
     desktop.as_account(f"echo '{json.dumps(record)}' > {PI_PRESENCE}/testqa.json.new")
     desktop.as_account(f"mv {PI_PRESENCE}/testqa.json.new {PI_PRESENCE}/testqa.json")
     desktop.reported("holds margin ", lambda rest: "forYou" not in rest.split(), since)
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "wake")
-    desktop.land()
+    desktop.launcher_until(
+        lambda shown: str((shown["selected"] or {}).get("side", "")).startswith("dormant")
+    )
+    # Wake is the last row of its page, where a closed one's Return reopens it.
+    desktop.follow()
+    desktop.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells", SHORT] and shown["rows"][-1:] == ["Wake"]
+    )
+    desktop.down_to("Wake")
     assert desktop.showing()["selected"]["told"][:1] == ["\u21b5 wake"], desktop.showing()
     since = desktop.mark()
     machine.send_key("ret")
@@ -669,9 +688,9 @@ def wakes_parked_orchestrator(desktop: Desktop) -> None:
     # from the key's own frame, though its record still says it's parked until pi is up.
     desktop.reported("becoming ", lambda rest: rest == "agent:TESTQA", since)
     assert desktop.showing()["open"], desktop.showing()
-    desktop.as_account("qs ipc call launcher collection agents")
-    desktop.down_to("Lighthouse")
-    desktop.launcher_until(lambda shown: shown["selected"]["side"].endswith("listening"))
+    desktop.close_launcher()
+    desktop.cell_found("lighthouse", SHORT)
+    desktop.launcher_until(lambda shown: str(shown["selected"]["side"]).startswith("quiet"))
     desktop.close_launcher()
     desktop.as_account(
         f"rm -rf {parked} {PI_PRESENCE}/testqa.json {held}/testqa.wake"
@@ -711,31 +730,22 @@ def test_agents_reopens_the_sessions_the_last_boot_took_away(desktop: Desktop) -
     }
     desktop.as_account(f"rm -rf {opened} ~/given-back && mkdir -p ~/harbour")
     kept(desktop, "~/.local/state/pi/restore.json", lost)
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.down_to("Agents")
-    machine.send_key("ret")
-    # Its row comes after the sessions running, its count beside it.
-    desktop.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
-    desktop.down_to("Sessions to Reopen")
-    selected = desktop.showing()["selected"]
-    assert (selected["side"], selected["note"]) == ("2 sessions", "from the last boot"), selected
-    # Return steps in, all of them first, counting what it will reopen;
-    # reopening changes how things stand, so Return lands on it and a
-    # second reopens them.
-    machine.send_key("ret")
+    # They lead the cells that ended, all of them first, counting what it will reopen.
+    desktop.cells_ended()
     desktop.launcher_until(
         lambda shown: (
-            shown["rows"] == ["Reopen Them All", "Harbour", "Given Back", "Not Now"]
+            shown["rows"][:3] == ["Reopen Them All", "Harbour", "Given Back"]
             and (shown["selected"] or {}).get("side") == "1 of 2 \u00b7 1 folder gone"
         )
     )
     desktop.shoot("launcher-agents-last-boot")
+    # Each says the way it came under its name, and where it reopens at its right.
+    desktop.down_to("Harbour")
+    assert desktop.showing()["selected"]["note"] == "from the last boot", desktop.showing()
     desktop.down_to("Given Back")
     assert desktop.showing()["selected"]["side"] == "~/given-back is gone", desktop.showing()
     desktop.shoot("launcher-agents-last-boot-gone")
     desktop.down_to("Reopen Them All")
-    desktop.land()
     assert desktop.showing()["selected"]["told"][:1] == ["\u21b5 reopen"], desktop.showing()
     machine.send_key("ret")
     machine.wait_until_succeeds(
@@ -749,26 +759,21 @@ def test_agents_reopens_the_sessions_the_last_boot_took_away(desktop: Desktop) -
     assert said[4].startswith("[Automated message, no human input: "), said
     assert said[4].endswith("Carry on from where you left off: your plan's next open item."), said
     desktop.launcher_until(lambda shown: not shown["open"])
-    # Put off, it's gone for this boot, as no harness here drops it.
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("to reopen", selecting="Sessions to Reopen")
-    machine.send_key("ret")
+    # Put off, they're gone for this boot, as no harness here drops them: Not Now is an
+    # act of each from the last boot, a step into it, and puts them off together.
+    desktop.cells_ended()
+    desktop.down_to("Harbour")
+    desktop.follow()
     desktop.launcher_until(lambda shown: "Not Now" in shown["rows"])
     desktop.down_to("Not Now")
     # Putting off ends what's offered this boot, so Return writes :snooze, and its line
     # runs at once, since it costs little.
     desktop.line_run("snooze")
-    # Nothing is left to reopen, so the launcher closes.
-    desktop.launcher_until(lambda shown: not shown["open"])
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.down_to("Agents")
-    machine.send_key("ret")
-    desktop.launcher_until(
-        lambda shown: shown["held"] == ["agents"] and "Start a Session" in shown["rows"]
-    )
-    assert "Sessions to Reopen" not in desktop.showing()["rows"], desktop.showing()
+    # Nothing is left to reopen, so none leads the cells that ended.
+    desktop.close_launcher()
+    desktop.cells_ended(first="")
+    desktop.launcher_until(lambda shown: "Reopen Them All" not in shown["rows"])
+    assert "Harbour" not in desktop.showing()["rows"], desktop.showing()
     desktop.close_launcher()
     desktop.as_account(f"rm -rf {opened} ~/harbour")
 
@@ -792,17 +797,17 @@ def test_agents_reopens_a_session_another_machine_carried_here(desktop: Desktop)
     }
     desktop.as_account(f"rm -f {opened} && mkdir -p ~/ferry")
     kept(desktop, restore, {"v": 1, "boot": boot, "sessions": [ferry]})
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("to reopen", selecting="Sessions to Reopen")
+    desktop.cells_ended()
+    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Reopen Them All", "Ferry"])
+    desktop.down_to("Ferry")
     selected = desktop.showing()["selected"]
-    assert (selected["side"], selected["note"]) == ("1 session", "carried from lighthouse"), (
-        selected
-    )
-    # Inside there's no Not Now, which puts off only the last boot's.
-    machine.send_key("ret")
-    desktop.launcher_until(lambda shown: shown["rows"] == ["Reopen Them All", "Ferry"])
-    desktop.land()
+    assert selected["note"] == "carried from lighthouse", selected
+    # It holds no Not Now, which puts off only the last boot's.
+    desktop.follow()
+    desktop.launcher_until(lambda shown: "Forget It" in shown["rows"])
+    assert "Not Now" not in desktop.showing()["rows"], desktop.showing()
+    desktop.step_out()
+    desktop.down_to("Reopen Them All")
     machine.send_key("ret")
     machine.wait_until_succeeds(
         desktop.in_session(f'grep -qx "$HOME/ferry " {opened}'),
@@ -813,17 +818,9 @@ def test_agents_reopens_a_session_another_machine_carried_here(desktop: Desktop)
     desktop.launcher_until(lambda shown: not shown["open"])
     # Once it runs here the harness drops it, and the row goes with it.
     kept(desktop, restore, {"v": 1, "boot": boot, "sessions": []})
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.down_to("Agents")
-    machine.send_key("ret")
-    desktop.launcher_until(
-        lambda shown: (
-            shown["held"] == ["agents"]
-            and "Start a Session" in shown["rows"]
-            and "Sessions to Reopen" not in shown["rows"]
-        )
-    )
+    desktop.cells_ended(first="")
+    desktop.launcher_until(lambda shown: "Ferry" not in shown["rows"])
+    assert "Reopen Them All" not in desktop.showing()["rows"], desktop.showing()
     desktop.close_launcher()
     desktop.as_account(f"rm -rf {opened} ~/ferry")
 

@@ -11162,7 +11162,7 @@ impl<S: Store> Shared<S> {
         let claims = || first.iter().filter_map(First::claim);
         // Before the book names them, so a line it kept past its bound
         // for a hold that has since gone names nothing.
-        self.tell_book(&first, &held);
+        self.tell_book(&first, &reading.presences, &held);
         // A hold two sessions claim is named by neither, since the book
         // can't say which of them it started.
         let book = (
@@ -16594,7 +16594,7 @@ impl<S: Store> Shared<S> {
     /// are kept and told together by that one. A parked session counts
     /// as running there,
     /// since it reads its inbox as it wakes, and the person's words are
-    /// left for it before the node there wakes it. A talk's file is opened here first,
+    /// left for it before its holder there wakes it. A talk's file is opened here first,
     /// so the replies carried back land where the person's launcher reads
     /// them. Where the ask came marked `proven`, a carry it says the
     /// person asks may be told on that word ([`Self::told_by_its_link`]),

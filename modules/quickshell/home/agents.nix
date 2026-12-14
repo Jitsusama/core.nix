@@ -4,6 +4,8 @@
   "AgentSources.qml"
   "Away.qml"
   "GivingBack.js"
+  # Which ostiole a Go To turns to a cell, read by Sessions.qml.
+  "Ostioles.js"
   "PiSource.qml"
   "PiSource.js"
   "Reopening.js"
@@ -54,7 +56,10 @@
   "launcher/Wheres.js"
   "launcher/Cloud.js"
   "launcher/StartsStopped.js"
-  "launcher/WrapAhead.js"
+  # Where a step of Agents goes, by the place its row names.
+  "launcher/Mycelium.js"
+  # The places the agents daemon serves, each watched while it's held.
+  "launcher/MyceliumPlaces.qml"
   # An answer's talk is named by it, and the talks pass over what it names.
   "launcher/AnswerIds.js"
 ]

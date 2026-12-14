@@ -40,6 +40,7 @@ mod rouse_leads;
 mod rouse_left;
 mod roused;
 mod seated;
+mod steered;
 mod stopped;
 mod told_why;
 mod unheld;

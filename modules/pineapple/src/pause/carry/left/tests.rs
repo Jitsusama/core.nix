@@ -62,6 +62,7 @@ fn the_names_of_a_drop_named_without_its_words_are_said_marked_beside_it() {
             marked(None, "room", "two  blanks"),
             marked(Some("b\u{fc}ro"), "room one", "stop-all-1"),
             marked(Some("work's"), "room one", "stop-all-1"),
+            marked(None, "ro`om", "stop-all-1"),
         ),
         (
             None,
@@ -74,6 +75,11 @@ fn the_names_of_a_drop_named_without_its_words_are_said_marked_beside_it() {
             Some("the machine being room and the stop (not to the letter) 'two blanks'".to_owned()),
             Some("the machine being 'room one' and the stop stop-all-1".to_owned()),
             Some("the machine being 'room one' and the stop stop-all-1".to_owned()),
+            Some(
+                "the machine being (perhaps not to the letter) 'ro`om' and the stop \
+                 stop-all-1"
+                    .to_owned()
+            ),
         ),
         "where both names are whole, and the realm asked in where one was, the drop \
          spells them out, so nothing more is said; where any isn't, each name is \
@@ -300,6 +306,15 @@ fn a_name_that_isnt_whole_is_marked_where_it_is_said_and_its_drop_named_without_
             stop.to_owned(),
         ),
         ("room", "it's", "room".to_owned(), perhaps(r"it'\''s")),
+        // A backtick, which each shell reads rightly inside quotes
+        // and some faces draw much as a quote.
+        (
+            "room` (in work) `x",
+            stop,
+            perhaps("room` (in work) `x"),
+            stop.to_owned(),
+        ),
+        ("room", "it`s", "room".to_owned(), perhaps("it`s")),
         // A backslash at either end and two together: each
         // stands outside quotes, with none dropped.
         (r"room\", stop, perhaps(r"room'\\'"), stop.to_owned()),
@@ -344,8 +359,9 @@ fn a_name_that_isnt_whole_is_marked_where_it_is_said_and_its_drop_named_without_
         assert_eq!(
             drop_of(machine, name, None),
             BARE,
-            "such a name would be typed as another's, so the drop is given without \
-             it, for {machine:?} {name:?}"
+            "such a name would be typed as another's, or taken by an eye from the \
+             line as another's, so the drop is given without it, for {machine:?} \
+             {name:?}"
         );
     }
 }
@@ -414,6 +430,7 @@ fn a_realm_that_isnt_whole_is_marked_where_the_line_opens_whether_or_not_a_copy_
         ("work\n<3>forged", "(not to the letter) 'work <3>forged'"),
         ("b\u{fc}ro", "(perhaps not to the letter) 'b\u{fc}ro'"),
         ("work's", r"(perhaps not to the letter) 'work'\''s'"),
+        ("work`s", "(perhaps not to the letter) 'work`s'"),
     ] {
         let unheld = LeftOut {
             realm: Some(realm.to_owned()),
@@ -482,6 +499,12 @@ fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
             "room",
             "work's",
             format!(r"{said} (perhaps not to the letter) 'work'\''s'"),
+        ),
+        // And a backtick, which some faces draw as one.
+        (
+            "room",
+            "work`s",
+            format!("{said} (perhaps not to the letter) 'work`s'"),
         ),
         (
             "room\u{200b}",

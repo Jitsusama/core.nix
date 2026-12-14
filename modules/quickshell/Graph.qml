@@ -39,6 +39,10 @@ Item {
     readonly property int blank: 0x2800
 
     readonly property color ink: selected ? Theme.text : Theme.muted
+    // Its texts are layers of one drawing, each blank where another inks
+    // the same ten cells, so a check asking which words lie on another's
+    // (Launcher.qml's drawnTexts) reads its track for all of them.
+    readonly property bool layered: true
 
     visible: reading !== null && reading !== undefined
     implicitWidth: dots.implicitWidth

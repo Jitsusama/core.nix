@@ -34,8 +34,8 @@ impl Reached {
 
     /// Its machine's name, with its realm in brackets where it has
     /// one, so the same machine in two realms reads as two. Each is
-    /// said on one short line ([`one_line`]), as where a step it
-    /// couldn't take is told, so neither can break the line it is
+    /// said on one short line ([`one_line`]) and no more, as Joel's
+    /// row says a machine, so neither can break the line it is
     /// said on or turn it around, whoever says it.
     pub fn named(&self) -> String {
         self.in_realm(one_line(&self.machine, " "), |realm| one_line(realm, " "))
@@ -47,13 +47,16 @@ impl Reached {
     /// quotes where it is more than one bare word, marked ahead of them
     /// where it isn't shown as it is or an eye may misread it, and
     /// the machine as nameless where nothing of it is drawn, so
-    /// neither a name nor a realm of more than a word passes for
+    /// neither a name nor a realm of more than one bare word passes for
     /// any of the line's words, and a marked one reads as no whole
     /// name's, though two marked and shown alike are said alike. A
-    /// marked name is spelled as each shell reads it back, a quote
-    /// or a backslash of its own standing outside its quotes, on
-    /// every line; the daemon's notes, which a list points to,
-    /// hold the name as it is.
+    /// marked name is spelled for a shell as the rule spells it
+    /// (`words/names.rs`), a quote or a backslash of its own outside
+    /// its quotes, on every line. A list that says it points to the daemon's
+    /// notes, which hold the name as it is; the journal's line of
+    /// a machine let go has no such place, its note being written
+    /// without the machine first, nor has the line of one a press
+    /// is unsure of where the press's record is gone.
     pub fn said(&self) -> String {
         self.in_realm(words::machine(&self.machine), words::near)
     }

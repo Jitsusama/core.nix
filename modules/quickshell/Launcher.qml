@@ -114,6 +114,7 @@ import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
 import "launcher/Thread.js" as Thread
+import "launcher/TalkTo.js" as TalkTo
 import "launcher/RowsPlace.js" as RowsPlace
 import "launcher/Reached.js" as Reached
 import "launcher/Headings.js" as Headings
@@ -838,7 +839,10 @@ Scope {
                 Quickshell.clipboardText = copy;
         })
     }
-    readonly property var selected: current === -1 ? headline : matches[current] ?? null
+    // A talk picked under a Talk's field is the row selected while it is, so its drawer
+    // follows as any row's does; an ask has no rows of its own to select.
+    readonly property var selected: talkRead
+        ?? (current === -1 ? headline : matches[current] ?? null)
 
     // What sort of thing the selection is, in a word, while something is
     // typed: an answer, a collection, or its provider's kind. Inside a
@@ -1428,7 +1432,7 @@ Scope {
             // shows them, so Agents leads on to Quests.
             const from = held.length > 0 ? held[held.length - 1].row.from : null;
             const rows = held.length === 0 ? categories.concat(home())
-                : from ? offered.concat(partsOf(from)) : offered;
+                : from ? offered.concat(partsListed(from)) : offered;
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
@@ -1739,7 +1743,7 @@ Scope {
             const making = things ? row.verbs : row.targets;
             const made = making ? making() ?? [] : [];
             const own = things || copiesOnly(row) ? led(row, made) : made;
-            const places = things && row.from ? partsOf(row.from) : [];
+            const places = things && row.from ? partsListed(row.from) : [];
             return things ? own.concat(places, partsIn(row)) : own;
         } catch (error) {
             return [];
@@ -1791,10 +1795,12 @@ Scope {
     // void's line, as its Talk opens it; and for a network, which serves no
     // Talk, Agents, its foot saying once that it didn't talk and why. Only the
     // first word said names anyone (TalkTo.js), so nothing else said is ever
-    // typed into the field. Says what it did as JSON, as run does, nobody
-    // here as an id the catalogue hasn't. It opens only from closed, and
-    // what it opens holds Joel's first keys back (inUse, Prompt.qml's
-    // linked), as a link from a page must.
+    // typed into the field. Says what it did as JSON, as run does. A name
+    // nobody here has may be a network's, which only the daemon can tell
+    // (networkAsked), so the answer says it was asked and Agents opens a
+    // round trip on, or nothing does. It opens only from closed, and what
+    // it opens holds Joel's first keys back (inUse, Prompt.qml's linked), as
+    // a link from a page must.
     function talkTo(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         const talk = agents ? agents.talkFor(said) : null;
@@ -1802,7 +1808,7 @@ Scope {
         // A link is a page's words, so its line says whom by kind with reports off.
         console.info("launcher: asked from outside to talk to "
             + ActsSaid.whomShown(whom, Options.reports));
-        if (whom.to === "none")
+        if (whom.to === "none" && (agents === null || whom.said === ""))
             return { error: `the launcher has nothing called ${whom.said}` };
         if (inUse())
             return inUseSaid;
@@ -1810,13 +1816,15 @@ Scope {
             talkLine.openLinked();
             return { done: true, said: talk.act.name };
         }
-        if (whom.to === "network") {
-            const leadless = agents.leadless();
-            toldThat(leadless.what, leadless.why);
-            into("agents");
-            prompt.linked();
-            return { done: false, said: `${leadless.what}: ${leadless.why}` };
-        }
+        if (whom.to === "none")
+            return networkAsked(agents, whom.said, named => {
+                if (named !== true)
+                    return;
+                const leadless = agents.leadless();
+                toldThat(leadless.what, leadless.why);
+                into("agents");
+                prompt.linked();
+            });
         into("agents", [], { row: talk.act });
         prompt.linked();
         return { done: true, said: `${talk.act.name} \u203a ${talk.act.chip}` };
@@ -1885,16 +1893,16 @@ Scope {
 
     // Opens Agents on the Carry Home of the session `said` names, selected, as `qs ipc call
     // launcher carryTo` asks, the way Carry It Home on a room's cell on the realm's map does
-    // (mycelium-link's `carry` step): stepped into its row as the right arrow on each row above
+    // (mycelium-link's `carry` step): stepped through Cells into its page as Return on each
     // would step, so - climbs back out the same way. It carries nothing: the act is his own
     // Return's on that row, which what a link opens holds until he's typed a key (Prompt.qml's
     // linked) and which carries only from him (CarryBack.carry's own), so a page can put the act
     // under his hand and no more. Only the first word said names one (Agents' carryWalk). A
     // session no longer here opens Agents saying so, as goToCell does, and so does one with no
-    // Carry Home a walk could open, as one running here, one the daemon can't name this machine
-    // for or one whose act no step lists (CarryBack.walkedTo), in the act's own words, never the
-    // link's, so his click never goes nowhere unsaid. Like talkTo, it does nothing over a launcher
-    // in use. Says what it did as JSON, as talkTo does.
+    // Carry Home a walk could open, as one running here or one the daemon can't name this
+    // machine for, in the act's own words, never the link's, so his click never goes nowhere
+    // unsaid. Like talkTo, it does nothing over a launcher in use. Says what it did as JSON,
+    // as talkTo does.
     function carryTo(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         console.info("launcher: asked from outside to show the carry home of "
@@ -1902,14 +1910,14 @@ Scope {
         if (inUse())
             return inUseSaid;
         const walk = agents ? agents.carryWalk(said)
-            : { session: null, rows: [], spot: "", unlisted: false };
+            : { session: null, rows: [], spot: "" };
         if (walk.session === null) {
             const gone = goneSaid();
             toldGone();
             return { done: false, said: `${gone.gone}: ${gone.why}` };
         }
         if (walk.rows.length === 0) {
-            const none = agents.carryless(walk.unlisted === true);
+            const none = agents.carryless();
             toldThat(none.what, none.why);
             intoAgentsToTell();
             prompt.linked();
@@ -2130,40 +2138,102 @@ Scope {
             said: "the launcher is in use, so the link opened nothing"
         })
 
-    // Opens Agents' Networks on the row of the network `said` names, selected, as `qs ipc call
+    // Opens the page of the network `said` names under Agents' Networks, as `qs ipc call
     // launcher network` asks, the way a network on the realm's map does (XUBK2E, 2026-11-15
-    // [2b5c927a]): stepped into as Return on Networks, and on the fold it's under, would step,
-    // so - climbs back out the same way. Only the first word said names one (Agents'
-    // networkWalk). Says what it did as JSON, as talkTo does, a name no network has as an id
-    // the catalogue hasn't, opening nothing.
+    // [2b5c927a]): stepped into as Return on Networks and then on its row would step, so -
+    // climbs back out the same way. Only the first word said names one (TalkTo.js). The
+    // shell holds no list of every network, so the daemon is asked whether one is called so
+    // (the seam's A Network by Its Name) and the answer here says only that it was; the
+    // page opens a round trip on. A name no network has opens Networks with the foot saying
+    // it lists none so called, and where the daemon can't tell yet the walk rests in
+    // Networks unsaid, which lists what it has heard of by then.
     function showNetwork(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
-        const walk = agents ? agents.networkWalk(said) : { name: String(said ?? ""), rows: [] };
+        const name = TalkTo.named(said);
         console.info("launcher: asked from outside to show the network "
-            + Presented.typedShown(walk.name, Options.reports));
-        if (walk.rows.length === 0)
-            return { error: `the launcher has nothing called ${walk.name}` };
+            + Presented.typedShown(name, Options.reports));
+        if (agents === null || name === "")
+            return { error: `the launcher has nothing called ${name}` };
         if (inUse())
             return inUseSaid;
-        // Walked as the catalogue's run walks a place, since Agents makes the rows a step
-        // finds only while the launcher is open or walked from outside.
-        const trail = ["collection:agents"].concat(walk.rows.slice(0, -1).map(row => steadyId(row)));
-        const spot = steadyId(walk.rows[walk.rows.length - 1]);
+        return networkAsked(agents, name, named => {
+            const rows = agents.networkWalk(name, named === true);
+            if (rows.length === 0)
+                return;
+            // A name the node says no network has opens Networks with the foot saying so,
+            // as a machine Machines doesn't list does (showMachine), so his click never
+            // goes nowhere unsaid. The words are Networks' own, never the name.
+            if (named === false) {
+                const words = Words.of("agents:networks").said ?? {};
+                toldThat(words.unlisted ?? "", words.unlistedWhy ?? "");
+            }
+            walkedTo(rows, name);
+        });
+    }
+
+    // Asks Agents whether a network is called `name` for a link from outside, and gives
+    // `then` true, false, or null where that can't be told, unless Joel has the launcher
+    // or the void's line up by the time it's answered, when the link opens nothing, as
+    // one asked over a launcher in use doesn't (inUse). Says that it asked as JSON: what
+    // it leads to isn't known yet, so it isn't said as done. Each answer is logged by what
+    // it was, never by the name, which a page wrote.
+    function networkAsked(agents, name, then) {
+        agents.networkNamed(name, named => {
+            const told = named === null ? "couldn't tell" : named ? "knows" : "knows no";
+            console.info(`launcher: Agents ${told} network called `
+                + Presented.typedShown(name, Options.reports)
+                + (inUse() ? ", and the launcher is in use by now" : ""));
+            if (!inUse())
+                then(named);
+        });
+        return { done: false, said: `asked Agents whether a network is called ${name}` };
+    }
+
+    // Walks into Agents down `rows` from outside, and says what it did as JSON. Walked as
+    // the catalogue's run walks a place, since Agents makes the rows a step finds only
+    // while the launcher is open or walked from outside. `said` is what the link named.
+    function walkedTo(rows, said) {
+        const trail = ["collection:agents"].concat(rows.map(row => steadyId(row)));
         cataloguing = true;
         try {
             freshen();
             open = true;
-            goTo({ trail: trail, spot: spot });
+            goTo({ trail: trail, spot: "" });
         } finally {
             cataloguing = false;
+            // Held whatever the walk did, once it has opened the launcher.
+            if (open)
+                prompt.linked();
         }
-        prompt.linked();
+        const named = held.map(step => step.row.name).join(" \u203a ");
         if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
-            return { done: false, said: `${walk.name} didn't open` };
-        // Its row may come a read later, so the cursor lands on it then.
-        landOn = row => steadyId(row) === spot;
-        landed();
-        return { done: true, said: `opened ${walk.rows.map(row => row.name).join(" \u203a ")}` };
+            return { done: false, said: `${said} didn't open` };
+        return { done: true, said: `opened ${named}` };
+    }
+
+    // Opens the place of Agents `said` names, as `qs ipc call launcher place` asks, the way
+    // a page's link to it does: Agents itself for nothing said, Health or Footprint by its
+    // name, a cell's page as `cell/<ADDRESS>/page`, and a quest or a budget, the launcher's
+    // own, on its row where it's listed, selected (Agents' placeWalk). A place is stepped
+    // into as Return would step, so - climbs back out the same way. Says what it did as
+    // JSON, as talkTo does, a place nothing here has as an id the catalogue hasn't, opening
+    // nothing; like every link, it opens nothing over a launcher in use.
+    function showPlace(said) {
+        const agents = collections.find(one => one.settings.name === "agents") ?? null;
+        const walk = agents ? agents.placeWalk(said) : null;
+        console.info("launcher: asked from outside to show the place "
+            + Presented.typedShown(String(said ?? ""), Options.reports));
+        if (walk === null)
+            return { error: `the launcher has nothing called ${String(said ?? "")}` };
+        if (inUse())
+            return inUseSaid;
+        if (walk.lands !== null) {
+            const spot = steadyId(walk.lands);
+            intoOn(walk.collection, row => steadyId(row) === spot);
+            prompt.linked();
+            return { done: true, said: `opening ${walk.lands.name}` };
+        }
+        return walkedTo(walk.rows, String(said ?? ""));
     }
 
     // Opens Machines on the row of the machine `said` names, selected, as `qs ipc call launcher
@@ -3248,6 +3318,13 @@ Scope {
             .filter(row => row !== null);
     }
 
+    // Those of them a step into it lists: none where its rows are all it
+    // lists (Provider.qml's partsListed), so its parts are only found by
+    // what's typed in it.
+    function partsListed(source) {
+        return source.partsListed === false ? [] : partsOf(source);
+    }
+
     // Rows found by what's typed, inside a step, a category or a
     // collection's parts, in the top level's tiers (Rank.js): a name that
     // is what's typed, then one starting with it, then one with a later
@@ -3460,6 +3537,9 @@ Scope {
     // typed kept. One letter finds too much of a collection to be worth a
     // row.
     property var gathered: []
+    // The id of the row that stood for each source's answer at the listing of the key typed
+    // last, by the source's name. A plain object, so keeping one notifies nothing.
+    readonly property var stoodAtHome: ({})
 
     function gathering(letters, among) {
         // What each collection took, in milliseconds, for a key that's slow
@@ -3467,6 +3547,10 @@ Scope {
         // search them doesn't say what the key before it took.
         const took = {};
         listsTook = took;
+        // A key's own listing begins what stands for each source's answer afresh.
+        if (!steadying)
+            for (const name of Object.keys(stoodAtHome))
+                delete stoodAtHome[name];
         if (letters.replace(/\s+/g, "").length < 2)
             return [];
         const rows = [];
@@ -3520,6 +3604,18 @@ Scope {
                 verbs: () => found
             };
             const gathered = Object.assign({}, best, foundAs);
+            // Listed while its source's answer is asked, it only stands for that answer,
+            // whose best takes its place once it comes (Awaited.js's stoodTakes). Not in
+            // `foundAs`, which a step held in the row keeps.
+            const stands = said.stands === true;
+            const stood = Awaited.stoodTakes(stoodAtHome[source.settings.name], stands,
+                steadyId(gathered));
+            if (stood.stood !== undefined)
+                stoodAtHome[source.settings.name] = stood.stood;
+            if (stands)
+                gathered.stands = true;
+            if (stood.as !== null)
+                gathered.steadyAs = stood.as;
             // One with no act of its own, only more inside (an
             // orchestrator, a device), lands inside it on Return, its
             // collection's crumb before its own, as the approved proposal's
@@ -4954,7 +5050,10 @@ Scope {
         noteDigits();
         openSplit("rows' figures", noting);
     }
-    onAskingChanged: noteKeys()
+    onAskingChanged: {
+        talkPicked = -1;
+        noteKeys();
+    }
     Connections {
         target: prompt
         function onModeChanged() {
@@ -5221,8 +5320,13 @@ Scope {
         // Home Network's and WARP's `plate` make one of their rows' plates
         // and, asked with nothing, threw on every opening that listed them
         // (the net, 2026-11-09).
-        return typeof source.placePlate !== "function" ? row
-            : Object.assign(row, { plated: true, drawer: () => source.placePlate() });
+        if (typeof source.placePlate === "function")
+            return Object.assign(row, { plated: true, drawer: () => source.placePlate() });
+        // A collection served its own row for home, as Agents is its strip,
+        // its mark and its drawer's facts (`homeLays`), wears those over
+        // what's made here; only where it's read, as its side is.
+        return read && typeof source.homeLays === "function"
+            ? Object.assign(row, source.homeLays(title)) : row;
     }
 
     readonly property bool atHome: typed === "" && held.length === 0
@@ -6522,7 +6626,8 @@ Scope {
     // Given `gaveWay`, an answer there only while nothing else was has given
     // way to what was found since, and goes (Steady.js's standing).
     function steadied(found, gaveWay) {
-        const shown = Steady.standing(matches, gaveWay === true);
+        const shown = Awaited.stoodLeft(Steady.standing(matches, gaveWay === true), found,
+            pairedId);
         // As onOffer finds each, but indexed once, so a change to one row
         // isn't a walk of every row offered for every row shown.
         const renamed = Steady.renamed(shown, found,
@@ -6715,7 +6820,7 @@ Scope {
         // agent running still leads to its Quests and Runs. A row
         // saying what it holds when empty, as Waiting on You does, is a
         // place stepped into however little it holds.
-        const places = things && row.from ? partsOf(row.from).length : 0;
+        const places = things && row.from ? partsListed(row.from).length : 0;
         if (Held.offers(into, places, row.empty) === null)
             return false;
         if (meant)
@@ -6743,9 +6848,13 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        if (row.from) {
+        // A step into a row that watches a place only while it's held opens
+        // that place of its source's the same way, since its watch answers
+        // a frame later with what changed since it was last held.
+        const opener = row.from ?? (row.watches ? Steady.sourceOver(held) : null);
+        if (opener) {
             const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
-            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, row.from.settings.name,
+            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, opener.settings.name,
                 steppedAt);
         }
         // A row that marks what it holds once Joel's looked inside, as
@@ -6860,6 +6969,19 @@ Scope {
     readonly property bool talkAsked: typeof asking?.talks === "function"
     readonly property var talks: talkAsked ? asking.talks() : []
     readonly property bool talkless: talkAsked && talks.length === 0
+    // The talk under the field that j and k picked in normal, -1 for none, which stands on
+    // the selection's ground as Super+S's line's does (TalkSpoken.qml), and the row its ask
+    // gives for it, whose drawer reads it whole: under the field his words keep two lines and
+    // its answer a few, and the step in that read them whole went with the tree of sessions
+    // (B3QV1X, 07e46468). Let go as the ask changes and as words are given, which puts a
+    // talk above the one picked.
+    property int talkPicked: -1
+    readonly property var talkRead: talkAsked && talkPicked >= 0 && talkPicked < talks.length
+        && typeof asking.talkRead === "function" ? asking.talkRead(talkPicked) ?? null : null
+    // The pick moved `by` talks, newest first, k from the newest letting it go.
+    function talkStep(by) {
+        talkPicked = Math.max(-1, Math.min(talks.length - 1, talkPicked + by));
+    }
     // An answer shown under the field two seconds is one Joel has read, as a session's drawer
     // kept that long is (Agents.qml's staying), which its place tells whoever keeps it, so it's
     // open no more after a restart. It's told again each two seconds while one is shown
@@ -6918,6 +7040,7 @@ Scope {
         // Given, a page's words are his now, and what he types next is his own.
         offerHeld = null;
         prompt.endWaits = false;
+        talkPicked = -1;
         asking.given(words);
         // Words that start work stay where he wrote them, muted while it starts
         // (Prompt's taken), so the screen shows his Return took and what it took,
@@ -7426,7 +7549,10 @@ Scope {
         becomesAll(from, [{ key: key, row: row }], said);
     }
 
-    // Several of `from`'s rows, each { key, row }, held as one act's.
+    // Several of `from`'s rows, each { key, row }, held as one act's. One that says the
+    // key of another it stands `beside`, as a cell's row in its places beside its row in
+    // Now, is the same thing shown elsewhere: it goes back with that one, and only that
+    // one says so, once.
     function becomesAll(from, holds, said) {
         if (holds.length === 0)
             return;
@@ -7436,7 +7562,8 @@ Scope {
             said.within > 0 ? { within: said.within } : {});
         for (const one of holds) {
             now[one.key] = Object.assign({ key: one.key, from: from, row: one.row,
-                name: said.name, act: said.act, at: at }, how);
+                name: said.name, act: said.act, at: at }, how,
+                one.beside === undefined ? {} : { beside: one.beside });
             Report.say(`becoming ${one.key}`);
         }
         // Its source's rows are wanted from here until it agrees, so one
@@ -7461,8 +7588,10 @@ Scope {
     }
 
     function takenBack(one, why) {
-        letGo([one.key]);
-        toldNot(one.name, one.act, why);
+        const beside = Object.values(becoming).filter(other => other.beside === one.key);
+        letGo([one.key].concat(beside.map(other => other.key)));
+        if (one.beside === undefined)
+            toldNot(one.name, one.act, why);
         Report.say(`not become ${one.key}${why === "" ? "" : `: ${why}`}`);
         refreshed(one.from, "a row taken back");
     }
@@ -7729,7 +7858,7 @@ Scope {
             into: (thing, at, steps) => {
                 const things = asThing(thing, at === 0 || collects(steps[at - 1]));
                 return Held.offers(inside(thing, things),
-                    things && thing.from ? partsOf(thing.from).length : 0, thing.empty);
+                    things && thing.from ? partsListed(thing.from).length : 0, thing.empty);
             },
             // A place still being made as its source catches up with the
             // opening takes its rows as offered, in its own order.
@@ -7853,7 +7982,11 @@ Scope {
     // heldAgain does, with one of Held.answer's three answers.
     function remade(steps, from, above, source) {
         const rows = above ?? (from > 0 && from <= steps.length ? steps[from - 1].rows : []);
-        return heldAgain(steps, Held.remade(steps, from, rows, heldWays()), source);
+        // The steps below a source's own are found by their rows alone, and their rows keep
+        // their order as that source's do: held still, or as offered while a place of its
+        // watched as it's stepped into is still being made (Steady.shownPlace).
+        const ways = Object.assign(heldWays(), { keep: heldWays(source).keep });
+        return heldAgain(steps, Held.remade(steps, from, rows, ways), source);
     }
 
     // What's shown searched again under what's held now, `count` steps,
@@ -8134,6 +8267,17 @@ Scope {
     function back(pressedOut, depth) {
         if (held.length === 0)
             return;
+        // A page walked to from a search goes back to the search in one, past
+        // every step the walk took, its words and its row as they were left
+        // (MyceliumPlaces.qml's through).
+        const came = depth > 0 ? null : held[held.length - 1].came ?? null;
+        if (came !== null) {
+            traces.began("back", { from: held[held.length - 1].key ?? "", depth: held.length });
+            const way = wayKey("out");
+            held = came.held;
+            wayLanded(came, way);
+            return;
+        }
         // A thing landed in from a search goes back to the search, past the
         // collection it was found in.
         const steps = depth > 0 ? Math.min(depth, held.length)
@@ -10684,6 +10828,12 @@ Scope {
             return JSON.stringify(root.showNetwork(name));
         }
 
+        // Opens one of Agents' places by what a link says after its
+        // scheme, "/" for Agents itself (root's showPlace).
+        function place(said: string): string {
+            return JSON.stringify(root.showPlace(said));
+        }
+
         // Opens Machines on a machine's row by its name, selected, its
         // acts a step in (root's showMachine).
         function machine(name: string): string {
@@ -10956,7 +11106,7 @@ Scope {
         // report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"),
+                sought: root.tallies("sought"), told: root.tallies("told"),
                 lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,
@@ -11140,7 +11290,11 @@ Scope {
                 holding = within.concat([id]);
             }
         }
-        for (const child of item.children)
+        // A graph's texts are layers over one track (Graph.qml), which is
+        // its first and as wide as any of them, so it alone is read: the
+        // rest lie on it by design, which read as words over words on a
+        // cell's page once its rows drew graphs.
+        for (const child of item.layered === true ? [item.children[0]] : item.children)
             drawnTexts(child, into, floor, shows, holding, drawn, here);
         return drawn;
     }
@@ -12430,6 +12584,8 @@ Scope {
             // What an ask for words to a session shows under its field, as the line
             // shows its talks, or null for an ask that shows none.
             talks: root.talkAsked ? root.talks : null,
+            // Which of them is picked, -1 for none.
+            talkPicked: root.talkPicked,
             // Where the field's caret stands, so a talk's can be seen kept.
             caret: prompt.caret,
             // How many keys a link's quiet dropped since it opened the field
@@ -13161,7 +13317,7 @@ Scope {
     // lists itself is listed once, where it lists it (Parts.js).
     function listedWhole(from) {
         return Steady.listedOnce(refreshListed, { source: from, kind: "whole" },
-            () => Parts.withParts(everythingOf(from), partsOf(from),
+            () => Parts.withParts(everythingOf(from), partsListed(from),
                 Words.of(from.settings.name).lead === "parts"), held);
     }
 
@@ -17955,6 +18111,13 @@ Scope {
                                 root.visualStep(act, count);
                                 return;
                             }
+                            // Under a Talk's field j and k pick a talk, there being
+                            // no rows to move over.
+                            if (root.talkAsked && (act === "next" || act === "previous")) {
+                                const by = Math.max(1, count);
+                                root.talkStep(act === "next" ? by : -by);
+                                return;
+                            }
                             const view = list.inView();
                             const to = Headings.moved(act, count, {
                                 at: root.current,
@@ -18349,6 +18512,7 @@ Scope {
                             gap: Theme.level.figure.pitch
                             up: root.open
                             exchanges: root.talks
+                            picked: root.talkPicked
 
                             TextMetrics {
                                 id: talkCaps

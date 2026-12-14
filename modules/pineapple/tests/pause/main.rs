@@ -716,7 +716,7 @@ fn a_machine_a_realm_never_reached_is_named_with_that_realm() {
     let line = pause::said("stopping", &took, None);
     assert!(
         line.contains(&format!(
-            "builder in personal couldn't stop there: {NEVER_RAN}, so its agents run on"
+            "builder (in personal) couldn't stop there: {NEVER_RAN}, so its agents run on"
         )),
         "Joel is told which realm's link never reached the builder: {line}"
     );

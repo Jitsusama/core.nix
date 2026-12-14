@@ -55,7 +55,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use model::{Network, SCHEMA};
+use model::{Device, Network, SCHEMA};
 use serde_json::Value;
 use terminal_kit::{Context, Exit, Failure};
 
@@ -87,44 +87,45 @@ fn run(context: &Context) -> Result<(), Failure> {
         }
         ["devices" | "device", name] => {
             let network = record()?;
-            let device = views::find_at(&network, name, now())?;
+            let device = named(&network, name)?;
             show(context, &views::device_json(&network, device), || {
                 views::device(&network, device, now(), &context.out, context.room)
             })
         }
         ["devices" | "device", name, "press", key] => {
             let network = record()?;
-            television::press(
-                context,
-                &network,
-                views::find_at(&network, name, now())?,
-                key,
-            )
+            television::press(context, &network, named(&network, name)?, key)
         }
         ["devices" | "device", name, "apps"] => {
             let network = record()?;
-            television::apps::apps(context, &network, views::find_at(&network, name, now())?)
+            television::apps::apps(context, &network, named(&network, name)?)
         }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
-            television::wake(context, &network, views::find_at(&network, name, now())?)
+            television::wake(context, &network, named(&network, name)?)
         }
         ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
             let network = record()?;
-            let device = views::find_at(&network, name, now())?;
+            let device = named(&network, name)?;
             homekit::pair(context, device, code.first().copied())
         }
         ["devices" | "device", name, "forget", rest @ ..] => {
             let here = homekit::here(rest).ok_or_else(unknown)?;
             let network = record()?;
-            homekit::forget(context, views::find_at(&network, name, now())?, here)
+            homekit::forget(context, named(&network, name)?, here)
         }
         ["devices" | "device", name, "thermostat", asked @ ..] => {
             let network = record()?;
-            homekit::thermostat(context, views::find_at(&network, name, now())?, asked)
+            homekit::thermostat(context, named(&network, name)?, asked)
         }
         _ => Err(unknown()),
     }
+}
+
+/// The device `name` names in the record, every command's one way to it,
+/// a device off the network refused as off since when as of now.
+fn named<'a>(network: &'a Network, name: &str) -> Result<&'a Device, Failure> {
+    views::find_at(network, name, now())
 }
 
 /// What net says to words it doesn't take.

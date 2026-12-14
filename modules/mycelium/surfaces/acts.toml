@@ -191,10 +191,11 @@ tool = "quest"
 file = "modules/mycelium/site/opened.ts"
 holds = ["purpose: forage?.purpose", "keptRows(forage?.documents"]
 
-[act.launcher.owed]
-by = "B3QV1X"
-due = "2026-12-16 18:00"
-why = "a cell's page says its quest and its plan, how much is done and what is next, with the switch to the rebuilt Agents"
+# A cell's page in Agents says what it is for under Work: its quest, a door
+# to it, and its plan with what is next in it.
+[act.launcher.has]
+file = "modules/agents/src/cell_page.rs"
+holds = ['self.doing("plan")', 'fill("next"']
 
 [[act]]
 name = "hold"
@@ -285,10 +286,11 @@ by = "1HE06W"
 due = "2026-12-17 13:00"
 why = "the ways out of a cell the map opens hold no park"
 
-[act.launcher.owed]
-by = "B3QV1X"
-due = "2026-12-17 18:00"
-why = "it wakes a parked cell and parks none; steer takes park now, so a cell's acts gain Park beside Wake after the switch"
+# Park is a row of a cell's page in Agents, beside Wake's place for one
+# parked, as the agents daemon serves it for a cell in reach that listens.
+[act.launcher.has]
+file = "modules/quickshell/launcher/words/agents.json"
+holds = '"id": "verb:agent:park"'
 
 [[act]]
 name = "looks"
@@ -352,6 +354,7 @@ talk = "talk"
 pause = "hold"
 resume = "hold"
 wake = "park"
+park = "park"
 stop = "stop"
 close = "close"
 carry = "carry"

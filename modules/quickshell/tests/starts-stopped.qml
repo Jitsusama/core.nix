@@ -1,4 +1,4 @@
-// Starts Stopped's Return and Let Them Start, run in Qt's own JavaScript
+// Starts Stopped's Let Them Start, run in Qt's own JavaScript
 // engine, the one the shell runs them in. The
 // `starts-stopped-lifts-only-on-joels-return` check copies
 // modules/quickshell/launcher/StartsStopped.js, launcher/Sprouting.js and
@@ -17,19 +17,6 @@ QtObject {
         acts: [{ key: "verb:details", step: "drawer" }, letStart] })
 
     function cases() {
-        // Return steps in, so one Return never lifts the stop.
-        Expect.same("its Return steps in where the drawer's step is dropped",
-            StartsStopped.stepsIn(stood, {}), true);
-        Expect.same("and where there's no launcher to say",
-            StartsStopped.stepsIn(stood, null), true);
-        Expect.same("a launcher stepping into drawers takes the drawer's step itself",
-            StartsStopped.stepsIn(stood, { intoDrawer: () => {} }), false);
-        Expect.same("served with no look first, it isn't remade",
-            StartsStopped.stepsIn({ kind: "starts-stopped", acts: [letStart] }, {}), false);
-        Expect.same("any other row's Return is as made",
-            StartsStopped.stepsIn({ kind: "network", acts: stood.acts }, {}), false);
-        Expect.same("nor is no row", StartsStopped.stepsIn(null, {}), false);
-
         // Which act lifts it.
         Expect.same("Let Them Start lifts the stop", StartsStopped.lifts(letStart), true);
         Expect.same("a look at its drawer doesn't", StartsStopped.lifts(stood.acts[0]), false);

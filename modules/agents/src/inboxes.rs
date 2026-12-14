@@ -24,9 +24,11 @@ pub const KIND: &str = "talks";
 /// The place they're served in, which a watch narrowed to Agents' place
 /// reads from each key's second part (`daemon_serve::asks::place_of`).
 const PLACE: &str = "agents";
-/// How many talks done with are shown after the open ones, as Super+S's
-/// line keeps its own (TalkLine.js's `KEPT_TALKS`).
-pub const KEPT: usize = 3;
+/// How many talks done with are shown after the open ones: as many as a
+/// session's page listed before Talk's field held them, so none he could
+/// read a day ago is out of reach. Super+S's line keeps fewer of its own
+/// (TalkLine.js's `KEPT_TALKS`).
+pub const KEPT: usize = 12;
 /// The stages after which a talk is done with: heard, ended, or never
 /// delivered.
 const CLOSED: [&str; 3] = ["read", "over", "failed"];
@@ -276,25 +278,27 @@ mod tests {
         let at = |minute: u32| format!("2026-11-14T09:{minute:02}:00.000Z");
         let told: HashMap<String, Vec<Talk>> = [(
             "SKIFF".to_owned(),
-            vec![
-                talk("read-1", &at(1), "read"),
-                talk("read-2", &at(2), "read"),
-                talk("failed-3", &at(3), "failed"),
-                talk("over-4", &at(4), "over"),
-                talk("replied-5", &at(5), "replied"),
-                talk("reading-0", &at(0), "reading"),
-            ],
+            // Two more done with than are kept, each a minute after the last.
+            (1..=14)
+                .map(|n| talk(&format!("read-{n}"), &at(n), "read"))
+                .chain([
+                    talk("failed-15", &at(15), "failed"),
+                    talk("over-16", &at(16), "over"),
+                    talk("replied-17", &at(17), "replied"),
+                    talk("reading-0", &at(0), "reading"),
+                ])
+                .collect(),
         )]
         .into();
         let waiting: HashMap<String, Vec<Talk>> = [
             (
                 "SKIFF".to_owned(),
                 vec![
-                    talk("sent-6", &at(6), "sent"),
-                    talk("replied-5", &at(5), "sent"),
+                    talk("sent-18", &at(18), "sent"),
+                    talk("replied-17", &at(17), "sent"),
                 ],
             ),
-            ("REEF".to_owned(), vec![talk("sent-7", &at(7), "sent")]),
+            ("REEF".to_owned(), vec![talk("sent-19", &at(19), "sent")]),
         ]
         .into();
         let records = records(&told, &waiting);
@@ -310,19 +314,13 @@ mod tests {
             (records[1]["key"].as_str(), ids(&records[1])),
             (
                 Some("talks:agents:SKIFF"),
-                vec![
-                    "sent-6",
-                    "replied-5",
-                    "reading-0",
-                    "over-4",
-                    "failed-3",
-                    "read-2"
-                ]
-                .into_iter()
-                .map(str::to_owned)
-                .collect()
+                ["sent-18", "replied-17", "reading-0", "over-16", "failed-15"]
+                    .into_iter()
+                    .map(str::to_owned)
+                    .chain((5..=14).rev().map(|n| format!("read-{n}")))
+                    .collect()
             ),
-            "open ones first, newest first, then the three newest done with"
+            "open ones first, newest first, then the twelve newest done with"
         );
         assert_eq!(
             records[1]["talks"][1]["stage"], "replied",
@@ -330,7 +328,7 @@ mod tests {
         );
         assert_eq!(
             (records[0]["address"].as_str(), ids(&records[0])),
-            (Some("REEF"), vec!["sent-7".to_owned()]),
+            (Some("REEF"), vec!["sent-19".to_owned()]),
             "a session whose only talk waits is served too"
         );
     }
