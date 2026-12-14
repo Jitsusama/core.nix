@@ -7,7 +7,10 @@ use super::{FAINT, RED, YELLOW};
 
 /// How a session stands, as a team counts it, worst first, and dormant
 /// after them, as a cell is that parked to give back its memory, which a
-/// team doesn't count.
+/// team doesn't count. Last is out of reach, as a cell is whose machine
+/// no link reaches: nothing says how it stands there, so it is kept and
+/// said so rather than let fall out of what a person finds it by, and a
+/// team doesn't count it either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Standing {
     NeedsYou,
@@ -15,6 +18,7 @@ pub(crate) enum Standing {
     Moving,
     Quiet,
     Dormant,
+    Unreachable,
 }
 
 impl Standing {
@@ -30,6 +34,17 @@ impl Standing {
         Self::Dormant,
     ];
 
+    /// Each a cell may stand as and a network counts: those the header
+    /// says, then out of reach, which no header has a column for.
+    pub(crate) const COUNTED: [Self; 6] = [
+        Self::NeedsYou,
+        Self::Stuck,
+        Self::Moving,
+        Self::Quiet,
+        Self::Dormant,
+        Self::Unreachable,
+    ];
+
     /// The word a team record counts it by.
     pub(crate) const fn counted(self) -> &'static str {
         match self {
@@ -38,6 +53,7 @@ impl Standing {
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
+            Self::Unreachable => "unreachable",
         }
     }
 
@@ -49,6 +65,7 @@ impl Standing {
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
+            Self::Unreachable => "out of reach",
         }
     }
 
@@ -60,6 +77,7 @@ impl Standing {
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
+            Self::Unreachable => "out of reach",
         }
     }
 
@@ -74,7 +92,9 @@ impl Standing {
     /// the node judges it, with something left to wake it; once nothing
     /// is, it has ended, whatever its presence still says. Of any other,
     /// its presence's word is all the node has, as it is of a record from
-    /// a node that says no `here`.
+    /// a node that says no `here`. Whether its machine is out of reach is
+    /// read before this, of its record's state
+    /// ([`crate::networks::OutOfReach`]).
     pub(crate) fn of_cell(session: &Value) -> Option<Self> {
         let parked = json!("parked");
         let judged = session["here"] == json!(true) && session["standing"] != json!("running");
@@ -90,7 +110,7 @@ impl Standing {
             Self::NeedsYou => session["wants"]["said"].as_str(),
             Self::Stuck => Some("paused"),
             Self::Moving | Self::Quiet => session["step"].as_str(),
-            Self::Dormant => None,
+            Self::Dormant | Self::Unreachable => None,
         }
     }
 
@@ -118,7 +138,7 @@ impl Standing {
             Self::NeedsYou => YELLOW,
             Self::Stuck => RED,
             Self::Moving => "",
-            Self::Quiet | Self::Dormant => FAINT,
+            Self::Quiet | Self::Dormant | Self::Unreachable => FAINT,
         }
     }
 }
