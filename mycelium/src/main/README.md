@@ -15,6 +15,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.
+- `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
+  asked to have a machine it made stop, resume or list its agents'
+  starts.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
 - `taken.rs`: what a worker socket takes of each of the command's
