@@ -751,9 +751,10 @@ stood a quarter of an hour, which the file doesn't say.
 Budgets is unread while the file is absent, of a version other than 1,
 or stamped (`at`) over eleven minutes ago or ahead of the clock, and
 while no allowance is ill and one that has a limit has no share read:
-an ill known is said, a well not known isn't. A cap that says only
-what was spent limits nothing, so it has no share and holds nothing
-back. Eleven minutes
+an ill known is said, a well not known isn't. A cap in dollars that
+says only what was spent limits nothing, so it has no share and holds
+nothing back; any other with no share does, one of a unit the daemon
+doesn't know among them. Eleven minutes
 is the age `spend-watch budgets` holds its file to; that command asks
 too that its daemon still listens, which the agents' doesn't, so a
 spend-watch that stops is read as now for up to eleven minutes. A file
@@ -784,11 +785,15 @@ shut the summary's Health counts neither of cadence's, so it may say
 less than the top does once Agents opens. A headline bears no time,
 so one cadence-spec served before it stopped answering, its socket
 still open, is read as it stands while Agents shows. Why the watch
-isn't held is said in the daemon's journal, once as it goes and once
-as it answers again. Its socket and open work's file are found where
+isn't read is said in the daemon's journal, once for each cause and
+once as it answers again: cadence not there, its refusal in its own
+words, or a cadence-spec that took the watch and hasn't answered it
+two waits on. Its socket and open work's file are found where
 systemd puts them for the units that write them, the runtime folder's
 `daemons/cadence-spec.sock` and the state folder's
-`open-work-page/count.json`, read from the daemon's environment.
+`open-work-page/count.json`, read from the daemon's environment; one
+that names no whole path of either folder is said in the journal as
+the daemon starts.
 
 Open work joins Asked For: `active` in the Open Work page's
 `count.json`, how many open items of quests marked driving or active
