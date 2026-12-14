@@ -1,0 +1,122 @@
+// Where a step of Agents goes, by the place its row names, run in Qt's
+// own JavaScript engine, the one the shell runs it in. The
+// `a-step-of-agents-goes-where-its-place-says` check copies
+// modules/quickshell/launcher/Mycelium.js, tests/lib/Expect.js and the
+// seam's own rows (modules/agents/contract/places.json) beside this file
+// and runs it offscreen. Every step the fixture serves is taken one of
+// the three ways the seam names, so a place the daemon gains that the
+// shell can't open fails here, before a row is drawn.
+import QtQuick
+import "Expect.js" as Expect
+import "launcher/Mycelium.js" as Mycelium
+
+QtObject {
+    Component.onCompleted: Expect.run(cases)
+
+    // The fixture's records, read as the check copied them.
+    function fixture() {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl("places.json"), false);
+        request.send();
+        return JSON.parse(request.responseText);
+    }
+
+    function cases() {
+        Expect.same("a name is written with its colon and slash escaped",
+            Mycelium.part("tree.kelp:jitsusama/tides"), "tree.kelp%3Ajitsusama%2Ftides");
+        Expect.same("and read back as it was", Mycelium.unpart("tree.kelp%3Ajitsusama%2Ftides"),
+            "tree.kelp:jitsusama/tides");
+        Expect.same("a name that held an escape comes back whole",
+            Mycelium.unpart(Mycelium.part("50%3A off")), "50%3A off");
+
+        for (const place of ["mycelium", "cells", "cell/TIDE01", "lens/standing/moving",
+            "lens/network/repo.kelp", "lens/network/repo.kelp/rest", "lens/heaviest", "networks",
+            "networks/rest/group", "network/ties.reef02", "machines", "machines/idle",
+            "machines/away", "machine/heron", "health", "health/links", "footprint",
+            "footprint/machines", "footprint/disk"])
+            Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
+        for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
+            "machines/heron", "health/cells", "quest/QEST-20261203-TIDE01", "cells/TIDE01",
+            "lens", "lens//moving"])
+            Expect.expect(`the daemon serves no ${JSON.stringify(place)}`,
+                !Mycelium.served(place), "served");
+
+        Expect.same("AI Spend is the launcher's collection", Mycelium.ours("spend"),
+            { collection: "spend" });
+        Expect.same("Landed is Agents' own row", Mycelium.ours("landed"), { own: "landed" });
+        Expect.same("a quest is found in Quests by its id",
+            Mycelium.ours("quest/QEST-20261203-TIDE01"),
+            { collection: "quests", quest: "QEST-20261203-TIDE01" });
+        Expect.same("a repository in Code by its key", Mycelium.ours("repository/kelp"),
+            { collection: "code", repository: "kelp" });
+        Expect.same("a budget in AI Spend by its name, as it was written",
+            Mycelium.ours("budget/proxy%3Aweek"), { collection: "spend", budget: "proxy:week" });
+        Expect.same("a place of the daemon's is none of the launcher's",
+            Mycelium.ours("cells"), null);
+        Expect.same("nor is a quest with no id", Mycelium.ours("quest/"), null);
+
+        Expect.same("a page is of its thing", Mycelium.thingOf("cell/TIDE01"), "cell:TIDE01");
+        Expect.same("a network's lens is the network's",
+            Mycelium.thingOf("lens/network/tree.kelp%3Atides/rest"), "network:tree.kelp:tides");
+        Expect.same("a standing's lens is the whole's", Mycelium.thingOf("lens/standing/moving"),
+            "");
+        Expect.same("a thing's page is written from its name",
+            Mycelium.pageOf("network:tree.kelp:jitsusama/tides"),
+            "network/tree.kelp%3Ajitsusama%2Ftides");
+        Expect.same("what has no page has none", Mycelium.pageOf("heat:fan"), "");
+        Expect.same("a cell's page sits under Cells", Mycelium.partOf("cell:TIDE01"), "cells");
+        Expect.same("a machine's under Machines", Mycelium.partOf("machine:heron"), "machines");
+
+        Expect.same("a cell's page opens under its row in Cells",
+            Mycelium.taken("cells", "cell:TIDE01", "cell/TIDE01"), "under");
+        Expect.same("and under it in a standing's lens",
+            Mycelium.taken("lens/standing/moving", "cell:TIDE01", "cell/TIDE01"), "under");
+        Expect.same("a cell in a network's list is a door",
+            Mycelium.taken("lens/network/repo.kelp", "cell:TIDE01", "cell/TIDE01"), "door");
+        Expect.same("a machine on a cell's page is a door",
+            Mycelium.taken("cell/TIDE01", "machine:heron", "machine/heron"), "door");
+        Expect.same("a cell it talks with is a door too",
+            Mycelium.taken("cell/TIDE01", "cell:REEF02", "cell/REEF02"), "door");
+        Expect.same("a network's own cells open under its page",
+            Mycelium.taken("network/ties.reef02", "", "lens/network/ties.reef02"), "under");
+        Expect.same("a quest is the launcher's",
+            Mycelium.taken("cell/TIDE01", "", "quest/QEST-20261203-TIDE01"), "ours");
+        Expect.same("a place nothing serves is no step",
+            Mycelium.taken("cells", "", "tides/neap"), "");
+
+        Expect.same("the first step naming a place is the one taken", Mycelium.stepTo([
+            { key: "verb:agent:switch" }, { key: "verb:details", step: "drawer" },
+            { key: "verb:more", step: "rows", to: "cell/TIDE01" }])?.to, "cell/TIDE01");
+        Expect.same("a step into the rows under it names none",
+            Mycelium.stepTo([{ key: "verb:more", step: "rows" }]), null);
+
+        Expect.same("the places held open, once each, in order", Mycelium.opened([
+            { key: "collection:agents" }, { opens: "cells" }, { opens: "cell/TIDE01" },
+            { opens: "cells" }, {}]), ["cells", "cell/TIDE01"]);
+
+        Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
+        Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });
+        Expect.same("Footprint by its", Mycelium.linked("footprint"), { place: "footprint" });
+        Expect.same("a cell's page, its address in capitals", Mycelium.linked("cell/tide01/page"),
+            { place: "cell/TIDE01" });
+        Expect.same("a quest", Mycelium.linked("quest/QEST-20261203-TIDE01"),
+            { place: "quest/QEST-20261203-TIDE01" });
+        Expect.same("a budget", Mycelium.linked("budget/proxy"), { place: "budget/proxy" });
+        Expect.same("a cell alone is Talk's, not a place", Mycelium.linked("cell/TIDE01"), null);
+        Expect.same("a part with no page is none", Mycelium.linked("spend"), null);
+
+        // Every step the seam's rows serve is one the shell takes, from the
+        // place its row stands in.
+        let steps = 0;
+        for (const record of fixture()) {
+            const row = record.kind === "row" ? record.row : null;
+            const step = row === null ? null : Mycelium.stepTo(row.acts);
+            if (step === null)
+                continue;
+            steps += 1;
+            Expect.expect(`${row.key} steps to ${step.to}`,
+                Mycelium.taken(row.place, row.thing, step.to) !== "", "nothing serves it");
+        }
+        Expect.expect("the fixture serves steps", steps > 50, `${steps} steps`);
+    }
+}

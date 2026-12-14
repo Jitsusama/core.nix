@@ -317,6 +317,27 @@
       touch $out
     '';
 
+  # A step of Agents goes where the place its row names says: a watch of the
+  # daemon's rows under the row, a door to another thing's page, or a place of
+  # the launcher's own, and every step the seam's rows serve is one of them, as
+  # modules/quickshell/tests/mycelium.qml holds launcher/Mycelium.js to it in
+  # Qt's own engine, over modules/agents/contract/places.json.
+  a-step-of-agents-goes-where-its-place-says =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-step-of-agents-goes-where-its-place-says" { } ''
+      cp ${../tests/mycelium.qml} mycelium.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../agents/contract/places.json} places.json
+      ${copied [ "launcher/Mycelium.js" ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml mycelium.qml
+      touch $out
+    '';
+
   # Start New Work asks the realm's node only a sprout of what Joel said, in no
   # window, in one of the repositories his quests work in, and says how it ended
   # in the node's or sprout's own words, as

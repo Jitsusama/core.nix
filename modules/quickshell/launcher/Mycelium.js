@@ -1,0 +1,193 @@
+.pragma library
+
+// Where a step of Agents goes, by the place its row names (`to`), as the
+// seam says it (modules/agents/contract/README.md's The Places and What
+// the Shell Does). Agents.qml draws what the agents daemon serves and
+// chooses nothing, so the one thing the shell does decide, which watch or
+// which place of the launcher's a step opens, is said here, where
+// tests/mycelium.qml holds it in Qt's own engine.
+//
+// A place's name holds no colon: its parts join by "/", each written with
+// "%", ":" and "/" as "%25", "%3A" and "%2F", so a tree's network is
+// `network/tree.kelp%3Ajitsusama%2Ftides`. A thing keeps its colon:
+// `cell:TIDE01`, `network:<name>`, `machine:<name>`.
+
+// A name as one part of a place.
+function part(name) {
+    return String(name ?? "").replace(/%/gu, "%25").replace(/:/gu, "%3A").replace(/\//gu, "%2F");
+}
+
+// The name one part of a place was written from. The escape of "%" is read
+// last, so a name that held "%3A" itself comes back as it was.
+function unpart(written) {
+    return String(written ?? "").replace(/%3A/gu, ":").replace(/%2F/gu, "/").replace(/%25/gu, "%");
+}
+
+// The parts of a place, as written.
+function partsOf(place) {
+    const text = String(place ?? "");
+    return text === "" ? [] : text.split("/");
+}
+
+// The kinds of thing that have a page of their own, each by the part of
+// the top its page sits under.
+const PAGES = { cell: "cells", network: "networks", machine: "machines" };
+
+// The places under each of the daemon's lists that stand alone, by the
+// list's name: `health/links`, `machines/idle`.
+const UNDER = {
+    footprint: ["machines", "disk"],
+    health: ["links"],
+    machines: ["idle", "away"]
+};
+
+// Whether the agents daemon serves `place`, so a step to it is a watch of
+// its rows: the top, the lists, a thing's page, a lens and what a fold
+// holds. A name the daemon would read as two places, one with an empty
+// part, is none.
+function served(place) {
+    const parts = partsOf(place);
+    if (parts.length === 0 || parts.some(one => one === "")) {
+        return false;
+    }
+    const [first, second] = parts;
+    if (first in PAGES) {
+        return parts.length === 2;
+    }
+    if (first === "lens") {
+        return parts.length >= 2 && parts.length <= 4;
+    }
+    if (first === "networks") {
+        return parts.length === 1 || (parts.length === 3 && second === "rest");
+    }
+    if (first in UNDER) {
+        return parts.length === 1 || (parts.length === 2 && UNDER[first].includes(second));
+    }
+    return parts.length === 1 && (first === "mycelium" || first === "cells");
+}
+
+// The places the launcher serves itself, each by what holds it: a
+// collection of the launcher's, by its source's name, or one of Agents'
+// own rows.
+const OURS = {
+    asked: { collection: "asked" },
+    carried: { own: "carried" },
+    landed: { own: "landed" },
+    queue: { collection: "queue" },
+    receptors: { collection: "receptors" },
+    spec: { collection: "spec" },
+    spend: { collection: "spend" },
+    start: { own: "start" }
+};
+
+// The things of the launcher's a place names by an id of theirs, each by
+// the collection that holds them and what the id is called there.
+const OURS_BY = {
+    budget: { collection: "spend", names: "budget" },
+    quest: { collection: "quests", names: "quest" },
+    repository: { collection: "code", names: "repository" }
+};
+
+// Where in the launcher a `to` it serves itself leads: `{ collection }`
+// for one of its collections, with the `quest`, `repository` or `budget`
+// the place names where it names one, or `{ own }` for one of Agents' own
+// rows; null for a place that isn't the launcher's.
+function ours(place) {
+    const parts = partsOf(place);
+    if (parts.length === 1 && parts[0] in OURS) {
+        return Object.assign({}, OURS[parts[0]]);
+    }
+    const by = parts.length === 2 && parts[1] !== "" ? OURS_BY[parts[0]] : undefined;
+    return by === undefined ? null : { collection: by.collection, [by.names]: unpart(parts[1]) };
+}
+
+// The thing a place is of: a page's own, and a lens's holder where that
+// is a network or a machine, with the rest it folds. "" for a place of the
+// whole, as `cells`, `networks/rest/group` or `lens/standing/moving`.
+function thingOf(place) {
+    const parts = partsOf(place);
+    const at = parts[0] === "lens" ? 1 : 0;
+    const kind = parts[at];
+    const name = parts[at + 1] ?? "";
+    return kind in PAGES && (at === 1 ? kind !== "cell" : parts.length === 2) && name !== ""
+        ? `${kind}:${unpart(name)}` : "";
+}
+
+// The place that is the page of `thing`, "" for what has none.
+function pageOf(thing) {
+    const text = String(thing ?? "");
+    const colon = text.indexOf(":");
+    const kind = colon < 0 ? "" : text.slice(0, colon);
+    const name = text.slice(colon + 1);
+    return kind in PAGES && name !== "" ? `${kind}/${part(name)}` : "";
+}
+
+// The place of the top's part a thing's page sits under, "" for none.
+function partOf(thing) {
+    const text = String(thing ?? "");
+    return PAGES[text.slice(0, Math.max(0, text.indexOf(":")))] ?? "";
+}
+
+// The act of a row that steps to another place, or null: the first
+// stepping into rows that names one.
+function stepTo(acts) {
+    return (acts ?? []).find(one => one?.step === "rows" && typeof one.to === "string"
+        && one.to !== "") ?? null;
+}
+
+// How a row's step to `to` is taken from the place `from`, where the row
+// is of `thing`, "" for none:
+//
+// - "under", its rows open under the row, as a step in does;
+// - "door", it is another thing's own page, met in a place that is some
+//   thing's, so it is followed as Ctrl+] is and the page stands where
+//   that thing's pages do, under its part of the top;
+// - "ours", a place the launcher serves itself;
+// - "", a place nothing serves, which the row can't step to.
+function taken(from, thing, to) {
+    if (ours(to) !== null) {
+        return "ours";
+    }
+    if (!served(to)) {
+        return "";
+    }
+    const own = String(thing ?? "");
+    const here = thingOf(from);
+    return own !== "" && pageOf(own) === to && here !== "" && here !== own ? "door" : "under";
+}
+
+// The places the steps held open, in the order held: what each row held
+// says it `opens`, once each.
+function opened(rows) {
+    const places = [];
+    for (const row of rows ?? []) {
+        const place = String(row?.opens ?? "");
+        if (place !== "" && !places.includes(place)) {
+            places.push(place);
+        }
+    }
+    return places;
+}
+
+// What a `mycelium:` link asks Agents to open, from what follows its
+// scheme: the top for nothing, a part of the top by its name, a cell's
+// page, or a quest or a budget of the launcher's own. `{ place }` as a
+// step would name it, or null for a link that names none of them. A
+// cell's address is said in capitals, as the daemon keys it.
+function linked(said) {
+    const parts = partsOf(String(said ?? "").trim().replace(/^\/+|\/+$/gu, ""));
+    if (parts.length === 0) {
+        return { place: "mycelium" };
+    }
+    const [first, second, third] = parts;
+    if (parts.length === 1 && (first === "health" || first === "footprint")) {
+        return { place: first };
+    }
+    if (first === "cell" && parts.length === 3 && third === "page" && second !== "") {
+        return { place: `cell/${second.toUpperCase()}` };
+    }
+    if ((first === "quest" || first === "budget") && parts.length === 2 && second !== "") {
+        return { place: `${first}/${second}` };
+    }
+    return null;
+}
