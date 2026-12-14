@@ -154,6 +154,18 @@ let
     "stringWigglingA"
     "stringWigglingB"
   ];
+  # The marks drawn as a made thing standing in the gap's corner
+  # (things.nix), for the check that each is drawn and the one that they
+  # stand one height. The letter lies beside the cat instead.
+  cornerThings = [
+    "call"
+    "camera"
+    "low"
+    "markedAway"
+    "quiet"
+    "recording"
+    "sharing"
+  ];
 
 in
 {
@@ -204,9 +216,10 @@ in
   # ground: each is drawn in the sitting cat's own square of pixels and
   # stands on its bottom row, the cat's ground line, however low it lies
   # or far it leans, so a pose crouched, stretched or mid-leap isn't made
-  # to touch the top or sit in the middle. The three empty places' marks,
-  # the margin's cat's and puppy's poses named below and the cat's yarn
-  # are drawn, so it can't pass on none.
+  # to touch the top or sit in the middle. The made things beside them
+  # stand on that ground too. The three empty places' marks, the margin's
+  # cat's and puppy's poses named below, the cat's yarn, the corner's
+  # things and the letter are drawn, so it can't pass on none.
   every-pixel-mark-stands-level =
     let
       glyphs = import ./glyphs.nix { inherit lib; };
@@ -242,13 +255,37 @@ in
       stands = name: if lib.elem name inType then level else grounded;
       crooked = lib.attrNames (lib.filterAttrs (name: mark: !stands name mark.pixels) drawn);
       missing = lib.filter (name: !(drawn ? ${name})) (
-        inType ++ catPoses ++ puppyPoses ++ yarnDrawings ++ stringDrawings
+        inType ++ catPoses ++ puppyPoses ++ yarnDrawings ++ stringDrawings ++ cornerThings ++ [ "letter" ]
       );
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in
     holds "every-pixel-mark-stands-level" "Pixel marks must stand level or on their ground: ${said}." (
       crooked == [ ] && missing == [ ]
     );
+
+  # What stands in the gap's corner stands one height (docs/design.md,
+  # Marks one height): each thing's ink begins on its third row and it
+  # stands on its last (every-pixel-mark-stands-level), 22 rows of the
+  # animals' 24, so a row of them is level whichever are true. And every
+  # made thing, the letter too, is drawn only in letters the shell has a
+  # shade for (modules/quickshell/home.nix's `made`), since one it has
+  # none for would be drawn in the voice, as an animal.
+  every-corner-thing-stands-one-height =
+    let
+      glyphs = import ./glyphs.nix { inherit lib; };
+      cells = lib.stringToCharacters;
+      known = cells ".#=@+'o!vw";
+      clear = row: lib.all (cell: cell == ".") (cells row);
+      above = name: lib.lists.findFirstIndex (row: !clear row) null glyphs.${name}.pixels;
+      uneven = lib.filter (name: above name != 2) cornerThings;
+      unknown = lib.filter (
+        name: !lib.all (row: lib.all (cell: lib.elem cell known) (cells row)) glyphs.${name}.pixels
+      ) (cornerThings ++ [ "letter" ]);
+      said = "another height ${builtins.toJSON uneven}, a letter with no shade ${builtins.toJSON unknown}";
+    in
+    holds "every-corner-thing-stands-one-height"
+      "The corner's things must stand 22 rows tall in shades the shell knows: ${said}."
+      (uneven == [ ] && unknown == [ ]);
 
   # Every pose of the margin's cat reads as the same cat (readsAsOne), its
   # poses all drawn as its sitting's glyph or its paw or meant as its own

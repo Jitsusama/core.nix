@@ -86,8 +86,10 @@ let
           bottom rows and is centred across, so it stands as level as a
           glyph. The margin's animals stand on their bottom row instead,
           and are drawn in shades of the voice: = its shade, @ the outline,
-          + its light, ' its highlight and o the eyes and nose. Empty for
-          none.
+          + its light, ' its highlight and o the eyes and nose. The made
+          things that stand beside them are drawn the same in shades of
+          the text, with ! a lamp lit, v what a screen shows and w a charge
+          running out. Empty for none.
         '';
       };
     };

@@ -19,6 +19,9 @@ let
   # The margin's animals' drawings, each 24 pixels square and in shades,
   # kept in a file of their own for their length.
   animals = import ./animals.nix;
+  # The made things that stand in the gap as themselves, drawn as the
+  # animals are, in a file of their own beside them.
+  things = import ./things.nix;
   # A drawing of several shapes, each its own part of the path.
   drawing = lib.concatStringsSep " ";
   # A struck mark is the mark with a gap cut along one side of the slash,
@@ -151,6 +154,9 @@ in
     glyph = nerd "f009b";
     console = "Q";
     means = "notices are held, not shown";
+    # In the gap's corner it's the moon, since night is when nothing
+    # rings: the bell struck through is a sign to learn, and a moon isn't.
+    pixels = things.moon;
     # Waiting's bell, struck through.
     drawn = drawing [
       "M4.2 0.4 L3.7 0.7 L3.3 1.1 L2.95 1.55 L11.4 10 L12 10 L10 8 L10 5 L9.95 4.35"
@@ -190,6 +196,9 @@ in
     glyph = nerd "f03f2";
     console = "T";
     means = "a call is under way, and Calls, what can be done about one";
+    # In the gap's corner it's the microphone, its lamp lit, since a call
+    # is what hears him.
+    pixels = things.microphone;
     # A handset.
     drawn = drawing [
       "M0 2.5L2.5 0L5.5 3L4 4.5C4.8 6.3 5.7 7.2 7.5 8L9 6.5L12 9.5L9.5 12"
@@ -207,6 +216,9 @@ in
     glyph = nerd "f0012";
     console = "a";
     means = "the desktop marks Joel away from it, so the bell and the knock are held";
+    # The moon in the gap's corner, as quiet's is: either way nothing
+    # rings, and the corner stands one moon for both.
+    pixels = things.moon;
     # The person, a head over shoulders, struck through as the bell and
     # the microphone are: one way of saying held, on every mark it's said
     # of.
@@ -248,6 +260,8 @@ in
     glyph = nerd "f1483";
     console = "V";
     means = "another program sees the screen";
+    # In the gap's corner, a screen with its lamp lit.
+    pixels = things.screen;
     # A screen on its stand.
     drawn = drawing [
       "M0 0H12V8.5H0Z M1.5 1.5V7H10.5V1.5Z"
@@ -258,6 +272,9 @@ in
     glyph = nerd "f0ec2";
     console = "R";
     means = "the screen is being recorded";
+    # The screen in the gap's corner, as sharing's is: either way what's
+    # on it is seen, and the corner stands one screen for both.
+    pixels = things.screen;
     # The dot every recorder lights.
     drawn = "M0 6A6 6 0 1 0 12 6A6 6 0 1 0 0 6Z";
   };
@@ -267,6 +284,8 @@ in
     glyph = nerd "f05a0";
     console = "K";
     means = "a program has a camera open";
+    # In the gap's corner, a camera set up on its tripod, its lamp lit.
+    pixels = things.camera;
     # A camera, its lens cut out.
     drawn = drawing [
       "M0 3H3L4 0H8L9 3H12V12H0Z"
@@ -382,6 +401,9 @@ in
     glyph = nerd "f0083";
     console = "B";
     means = "the battery is running low";
+    # In the gap's corner, a battery with the last of its charge at its
+    # foot.
+    pixels = things.battery;
     # A battery standing, a little left at its foot.
     drawn = "M4 0H8V1.5H10V12H2V1.5H4Z M3.5 3H8.5V8.5H3.5Z";
   };
@@ -1485,6 +1507,18 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPawsUp;
+  };
+  # A letter lying on the window's top edge beside the cat, one for each
+  # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
+  # and the corner's things: "i actually like that quite a bit more than
+  # what i have now"): an envelope seen flat, its flap a V and its seal in
+  # the voice. It lies low, 11 rows on the ground line, so the puppy's
+  # forepaws rest on its top edge.
+  letter = {
+    glyph = nerd "f05f0";
+    console = "l";
+    means = "something for Joel, lying on the ledge beside the margin's cat";
+    pixels = things.letter;
   };
   # The padlock, as locked's is, beside anything typed that stays hidden.
   secret = {
