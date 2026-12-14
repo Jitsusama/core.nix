@@ -358,6 +358,8 @@ mod tests {
             far("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
             far("QEST-20261109-WRACK1", "/s", ""),
             far("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
+            far("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
+            far("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
         ];
         let can = JoelCan::from_to_dos(&records);
         for name in [
@@ -405,6 +407,24 @@ mod tests {
                 "{name} isn't its sayer's own on a record that names a sayer and bears no mark \
                  of being said elsewhere, as a to-do daemon before that mark writes, and has \
                  nothing"
+            );
+        }
+        assert!(
+            can.contains("kelp02"),
+            "a sayer whose address is in small letters has something now, by it as said"
+        );
+        for name in ["QEST-20261113-KELP02", "KELP02"] {
+            assert!(
+                !can.contains(name),
+                "{name} is kept by an address in capitals, which a sayer in small letters \
+                 doesn't go by, and has nothing"
+            );
+        }
+        for name in ["QEST-20261114-ROCK01", "ROCK01"] {
+            assert!(
+                !can.contains(name),
+                "{name} was said by a session whose address is a quest's name and no \
+                 address, and has nothing, as the quest it gave for an address has none"
             );
         }
         for name in ["QEST-20261110-SHOAL1", "SHOAL1"] {
