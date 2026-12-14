@@ -11,6 +11,9 @@ use super::every_end_known::{laid, minted, said_in, seen, worker_machine};
 use super::told_lost::{ended_here, started};
 use super::*;
 
+// And how the session itself said it ended, carried in its record.
+mod said_itself;
+
 /// What the end skiff tells of `session` says of how its hold ended:
 /// how, the code, the signal, and what the node knew its hold by.
 fn how(skiff: &Shared<Memory>, session: &str) -> [Value; 4] {
