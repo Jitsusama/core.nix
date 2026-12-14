@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -5365,15 +5365,18 @@ and nothing in the line marks it.
 "changes": [CHANGE, ...]}` is what the asking session said the
 person typed to it, only where it said so: the SHA-256 of the typed
 line in 64 lowercase hex digits, when it was typed, and one to eight
-changes that line asks a look at, each text of 1 to 512 bytes. Who
-may say which, and what each is worth:
+changes that line asks a look at, each text of 1 to 512 bytes.
+`"behind": true` is the asking session's word that the person is
+behind it, only where it said so. Who may say which, and what each
+is worth:
 
 | Key | Whose word | Worth | Who is refused it |
 |---|---|---|---|
 | `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold, or its own count of the joins said to it of a conversation a pi host holds | where that hold's terminals stood as its session asked, or how many joins of that conversation a process the node took for the person's own, the command a link key runs there among them, had said and not hung up, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
 | `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
+| `behind` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: it is that session's word that the person is behind it, and no node judges by it | nobody is refused a start for it where it is `true` or `false`, and it is dropped, the start begun all the same, where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); read back of a line or a relay that says it twice or as neither, it is unsaid and the rest stands; it is never said or answered without the node's `joined` beside it |
 
-Both are left out, and the start begins as it would with neither:
+Each is left out, and the start begins as it would without them:
 where the asking hold's record can't be read or counts no terminals,
 as one whose holder is from before the count; where the start was
 asked any other way than by a cell's sprout, a `"Start"` a client
@@ -5386,7 +5389,9 @@ node the start is relayed to doesn't take it as its maker's, as
 above, so on a worker machine one beside relayed it to; where either
 node is from before these keys, an older one passing over them inside an
 `asked` it otherwise keeps; and, in what a session is answered, of a
-hold the node has marked (`StartedOwn`). They are read only of a
+hold the node has marked (`StartedOwn`). A node from before `behind`
+passes over it inside an `asked` it otherwise keeps.
+They are read only of a
 cell's ask, and an `unjoined_since` that is no time or is said twice
 costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A worker machine keeps them on its line by the very rule it
@@ -6113,7 +6118,11 @@ too ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)). `t
 person typed to the session that asks, as a worker's sprout says it
 and on its terms (The Worker Socket): its shape, that no start is
 refused for it, and that the node keeps it only of a process its
-session's pi started by itself and fenced in nothing. The node reads
+session's pi started by itself and fenced in nothing. `behind` is
+that session's word that the person is behind it, `true` where it
+says so, as a worker's sprout says it and on its terms (The Worker
+Socket): kept of the processes `typed` is kept of, and dropped with
+the same lines of the log. The node reads
 the one hold the asking process runs in by the kernel's word, as a
 worker socket does of its own, and says how that hold stood, and
 what was typed, in the `asked` of the start it makes (`"Start"`),
@@ -6171,8 +6180,11 @@ sprout at the node's own socket was read as asked by WHOM where the
 node read how its asker stood, and its start counts toward WHOM:
 the sessions standing here changed between the two readings, so
 nothing is kept of how its asker stood`, ending `, nor of what it
-said was typed` where it said that, each `WHOM` being `the cell
-ADDRESS` or `no cell`. A line that says `typed` twice is read
+said was typed` where it said that, `, nor of its word that the
+person is behind it` where it said that, and `, nor of what it said
+was typed or of its word that the person is behind it` where it said
+both, each `WHOM` being `the cell ADDRESS` or `no cell`. A line that
+says `typed` twice is read
 as one that says it not at all, at this socket and where it opens
 a connection at a worker's, every other key held to what it is
 held to, one said twice among them: no sprout is refused for it,
@@ -6191,7 +6203,9 @@ A node from before `typed` refuses a
 sprout that says it, as any field it doesn't know, and begins
 nothing; `mycelium sprout --typed` then asks once more without it,
 at once and on no other refusal, saying on its error stream what it
-says of a worker's node from before it. Words after `--typed` that
+says of a worker's node from before it, and `mycelium sprout
+--behind` does so of a node from before `behind`.
+Words after `--typed` that
 are no JSON, or are JSON none a harness says, the command leaves out
 before anything is asked, saying `mycelium sprout: --typed is left
 out, since WHY: the lane is asked all the same and is told nothing
