@@ -1,6 +1,6 @@
 // What lies on the ledge beside one screen's margin cat (MarginCatScreen.qml
 // makes one): a letter for each thing that's for Joel, in a row on her
-// ground line, and the puppy on duty, its forepaws on the letter nearest
+// ground line, and the puppy on duty, sitting beside the letter nearest
 // her while somebody waits on his answer to one (Joel, 2026-12-14, of the
 // letters, the puppy and the corner's things: "i actually like that quite
 // a bit more than what i have now"). The margin says how many and whether
@@ -249,15 +249,15 @@ Item {
             }
         }
 
-        // Over its letter, its forepaws on the letter's top edge, or on
-        // all fours a step back from it (Letters.stood).
+        // A step back from its letter in every pose, the letter whole
+        // beside it (Letters.laid).
         Item {
             id: puppy
 
             readonly property bool here: ledge.pose !== "" && ledge.lies?.puppy != null
 
             visible: here
-            x: here ? ledge.snapped(Letters.stood(ledge.lies.puppy, ledge.pose)) : 0
+            x: here ? ledge.snapped(ledge.lies.puppy.x) : 0
             y: here ? ledge.snapped(ledge.lies.y
                 + (1 - ledge.puppyUp) * ledge.lies.sinks.puppy) : 0
             width: ledge.wide

@@ -12,6 +12,7 @@
 .pragma library
 .import "MarginCat.js" as MarginCat
 .import "MarginCatGames.js" as Games
+.import "MarginCatPosed.js" as Posed
 .import "MarginCatWays.js" as Ways
 
 // How long each beat it holds lasts, in ms at the theme's pace: the cat's
@@ -30,14 +31,17 @@ const STANDS = "puppyWalkingB";
 // Its trot over `cells` of the cat's: at the pace the cat walks a way that
 // long (MarginCat.js), so a short way is an amble and a long one never
 // past a hurry, in `ms`; and its `stride`, the cells each drawing covers,
-// two to three as the cat's are, so its paws are always seen moving: the
-// cells its pace covers in STRIDE_SECONDS, rounded up as the cat's walk
-// rounds them (MarginCatWays.js), so no drawing shows for less.
+// two to three as each of the cat's covers, so its paws are always seen
+// moving: it's drawn once a stride where she's drawn STEPS times, so its
+// stride is the cells its pace covers in one of her steps' time, rounded
+// up as her walk rounds them (MarginCatWays.js), so no drawing shows for
+// less.
 function trot(cells) {
     const pace = Math.min(Math.max(cells / (MarginCat.CRUISES / MarginCat.MS), MarginCat.AMBLES),
         MarginCat.HURRIES);
-    const stride = Math.min(Math.max(Math.ceil(pace * MarginCat.STRIDE_SECONDS - 1e-6),
-        MarginCat.SHORTEST_STRIDE), MarginCat.LONGEST_STRIDE);
+    const steps = MarginCat.STEPS;
+    const stride = Math.min(Math.max(Math.ceil((pace * MarginCat.STRIDE_SECONDS) / steps - 1e-6),
+        MarginCat.SHORTEST_STRIDE / steps), MarginCat.LONGEST_STRIDE / steps);
     return { ms: (cells / pace) * MarginCat.MS, stride };
 }
 
@@ -108,7 +112,7 @@ function frame(playing, t) {
     }
     const c = playing.cell;
     const p = (t - beat.begins) / (beat.ends - beat.begins);
-    const x = Ways.onCells(track.from + (track.to - track.from) * p, track.from, track.to, c);
+    const x = Posed.onCells(track.from + (track.to - track.from) * p, track.from, track.to, c);
     const near = playing.puppy.near;
     const coming = track.to === near && track.from !== near;
     const strides = cells => Math.floor(Math.max(cells, 0) / playing.puppy.stride + 1e-6);
