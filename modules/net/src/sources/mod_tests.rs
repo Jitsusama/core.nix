@@ -636,7 +636,10 @@ fn stray(line: &str) -> bool {
         || line.match_indices(PATH).any(|(at, _)| {
             let rest = &line[at + PATH.len()..];
             let file = rest.split_once('"').map_or(rest, |(named, _)| named);
-            file.contains('/') || !file.ends_with(".rs")
+            let rust = Path::new(file)
+                .extension()
+                .is_some_and(|extension| extension == "rs");
+            file.contains('/') || !rust
         })
         || line
             .match_indices(CRATE)
