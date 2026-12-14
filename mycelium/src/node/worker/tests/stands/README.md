@@ -149,17 +149,18 @@ helpers:
   owed while a reading of the presences comes up short; and the
   most it keeps of each.
 - `held_for.rs`: which session a hold is for, through the worker socket
-  as a room's node serves it: a command a held program named for its
-  hold seats no session, also past a look the holder's list leaves
-  that hold out of, past the node started again, where the naming was
-  refused and where the seats can't be read; a turn forgets no line
-  that its session left and keeps none from being judged as having
-  left, and lets a seat stand whose hold lives; a seat that left is
-  kept as left though said here before the node looked; an old hold's
-  end ends no seat running in a hold the list leaves out, nor one a
-  living hold's command names; a seat that refused its carry and runs
-  here again is forgotten; and the first look of all seats none kept
-  as having left.
+  as a worker machine's node serves it: a command a held program
+  named for its hold gives it no session, also past a look the
+  holder's list leaves that hold out of, past the node started again,
+  where the naming was refused and where the sessions held can't be
+  read; a turn forgets no line that its session left and keeps none
+  from being judged as having left, and lets a session stand whose
+  hold lives; a session that left is kept as left though said here
+  before the node looked; an old hold's end ends no session running
+  in a hold the list leaves out, nor one a living hold's command
+  names; a session that refused its carry and runs here again is
+  forgotten; and the first look of all gives a hold none kept as
+  having left.
 - `steered.rs`: a steer asked of a worker machine's own node for
   a session parked there: each wakes it through the wake file the
   presence its node keeps names, and a park dated before now
