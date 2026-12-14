@@ -11212,7 +11212,11 @@ Scope {
                 holding = within.concat([id]);
             }
         }
-        for (const child of item.children)
+        // A graph's texts are layers over one track (Graph.qml), which is
+        // its first and as wide as any of them, so it alone is read: the
+        // rest lie on it by design, which read as words over words on a
+        // cell's page once its rows drew graphs.
+        for (const child of item.layered === true ? [item.children[0]] : item.children)
             drawnTexts(child, into, floor, shows, holding, drawn, here);
         return drawn;
     }
