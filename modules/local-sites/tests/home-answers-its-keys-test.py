@@ -428,7 +428,7 @@ def test_the_skills_checks_wait_for_a_face_on_its_way(
         opened.page.evaluate(LATE_FACE)
         # The checks lay the page out themselves, so it's they that ask for the face, and
         # the cap they name is the short one set here.
-        short = rf"the page was short the face Late past its cap, {SOON_MS} ms"
+        short = rf"the page was short the face Late \(loading\) past its cap, {SOON_MS} ms"
         with opened.page.expect_request("**/late.woff2"), monkeypatch.context() as sooner:
             sooner.setattr("live_page.CAPPED_MS", SOON_MS)
             with pytest.raises(AssertionError, match=short):
@@ -459,9 +459,31 @@ def test_a_face_is_asked_for_by_the_wait_itself(browser: Browser, home: str) -> 
         opened.page.route("**/late.woff2", hold)
         # In the one task, so no frame of the browser's own lays the page out between them.
         at_once = f"() => {{ ({LATE_FACE})(); return ({HELD_BY})(true); }}"
-        assert opened.page.evaluate(at_once) == "short the face Late", (
+        assert opened.page.evaluate(at_once) == "short the face Late (loading)", (
             "a face named and not yet laid out held nothing, so a check would measure without it"
         )
+    finally:
+        opened.close()
+
+
+def test_a_face_that_failed_holds_the_checks_by_its_name(
+    browser: Browser, home: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page whose face never came is drawn in a stand-in, so a check on it measures nothing."""
+
+    def lose(route: Route) -> None:
+        route.abort()
+
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.expecting("Failed to load resource: net::ERR_FAILED")
+        opened.page.route("**/late.woff2", lose)
+        opened.page.evaluate(LATE_FACE)
+        monkeypatch.setattr("live_page.CAPPED_MS", SOON_MS)
+        lost = rf"the page was short the face Late \(error\) past its cap, {SOON_MS} ms"
+        with pytest.raises(AssertionError, match=lost):
+            opened.probed("layout.js")
     finally:
         opened.close()
 
