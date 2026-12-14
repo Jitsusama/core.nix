@@ -306,6 +306,38 @@ mod tests {
     }
 
     #[test]
+    fn a_question_worded_as_a_look_is_listed_once_by_the_list_that_takes_it() {
+        let picks = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let listed = |asked: &str| {
+            let mut session = asking(&picks);
+            session["wants"]["said"] = json!("Look: The plan");
+            session["wants"]["asked"] = json!(asked);
+            let looks = crate::looks::among(&[session.clone()], NOW, |_| Some(cell()));
+            let asks = of(&session, NOW, cell());
+            let titled = |look: &Look| look.title.clone();
+            (
+                looks.iter().map(titled).collect(),
+                asks.map(|ask| ask.title),
+            )
+        };
+        // One the list of looks takes stands there with its answers.
+        let (looks, asks): (Vec<String>, _) = listed("Drawn.\nOpen: https://tern.example/plan");
+        assert_eq!(
+            (looks, asks),
+            (vec!["The plan".to_owned()], None),
+            "a question worded as a look on the web"
+        );
+        // One it takes none of is still a question, or it would be
+        // listed nowhere: wording alone names a look on the web.
+        let (looks, asks): (Vec<String>, _) = listed("Drawn.\nOpen: the plan on his desk");
+        assert_eq!(
+            (looks, asks.as_deref()),
+            (vec![], Some("Look: The plan")),
+            "a question worded as a look that opens nothing"
+        );
+    }
+
+    #[test]
     fn a_question_whose_cell_is_gone_says_so_and_is_handed_to_no_opener() {
         let ask = json!({"choices": [{"value": "yes"}]});
         let look = of(&asking(&ask), NOW, cell()).expect("it asks a question");
