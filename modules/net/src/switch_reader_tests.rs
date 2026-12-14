@@ -26,15 +26,6 @@ const HOME: Here<'static> = Here {
     there: |_| Some(MAC.to_owned()),
 };
 
-/// Lists the switch's own hardware address the first time it's asked, and
-/// another box's after, as the table would once a lid opened on another
-/// network partway through a round.
-fn moved(_: &str) -> Option<String> {
-    static ASKED: AtomicUsize = AtomicUsize::new(0);
-    let first = ASKED.fetch_add(1, Ordering::Relaxed) == 0;
-    Some(if first { MAC } else { ANOTHER }.to_owned())
-}
-
 /// A stand-in switch on a loopback port: it serves the contract's pages
 /// once signed in with `PASSWORD`, and the sign-in form until then, and
 /// keeps every request it was sent. Like the real switch's web server,
@@ -616,9 +607,16 @@ fn a_box_elsewhere_serving_a_status_then_its_form_is_never_sent_the_password() {
 #[test]
 fn the_table_is_asked_again_before_each_sign_in() {
     let (address, heard) = stand_in(false, Behaves::IgnoresTheSignIn);
+    // The table lists the switch's own hardware address the first time it's
+    // asked, and another box's after, as it would once a lid opened on
+    // another network partway through a round.
     let moving = Here {
         known: Kept::Is(MAC),
-        there: moved,
+        there: |_| {
+            static ASKED: AtomicUsize = AtomicUsize::new(0);
+            let first = ASKED.fetch_add(1, Ordering::Relaxed) == 0;
+            Some(if first { MAC } else { ANOTHER }.to_owned())
+        },
     };
     let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &moving);
     assert_eq!(
