@@ -215,7 +215,16 @@ onLinux {
   # comes closer by key, the names he left shown as a cell is stepped out
   # of, every cell that needs him said in words, the scale of the view's
   # steps at the map's edge and the foot's words for it, the foot's line
-  # quiet whole, and a window resized in a glide.
+  # quiet whole, a window resized in a glide, and a reading that lands in
+  # a step made by hand.
+  # And what he holds of the map and what its balance draws
+  # (lets-go-live-test.py): no cell held until a key or a press takes one,
+  # Escape and a press on open ground letting it go, a mark named only
+  # while the pointer is on it, m hiding every name and keeping the choice,
+  # the balance opened to a figure at three sizes in both looks, and a
+  # receptor's faint line to each cell that listens to it. And a
+  # receptor's words (listens-live-test.py): who listens under its name,
+  # and said aside once it is opened.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
