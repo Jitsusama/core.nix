@@ -55,11 +55,28 @@ const CRATE: &str = "ureq";
 /// BEGINNINGS and UNSAFE were read against.
 const READ: &str = "3.5.2";
 
+/// Where that release comes from: crates.io, not a path or a fork.
+const REGISTRY: &str = "registry+https://github.com/rust-lang/crates.io-index";
+
+/// That release's checksum, as crates.io gives it.
+const SUM: &str = "3ac5cecf619ca81f66a96482db09687c9f7465af65f4300a8c30cca05bd5a59d";
+
+/// What that release takes with net's features, so a feature that brings
+/// a dependency, and with it names of its own, is seen.
+const TAKES: [&str; 5] = [
+    "base64",
+    "log",
+    "percent-encoding",
+    "ureq-proto",
+    "utf8-zero",
+];
+
 /// HTTP clients beside ureq, which may take a proxy of their own and
 /// which the scan knows nothing of.
-const CLIENTS: [&str; 7] = [
+const CLIENTS: [&str; 8] = [
     "attohttpc",
     "curl",
+    "curl-sys",
     "hyper",
     "isahc",
     "minreq",
@@ -162,9 +179,9 @@ fn every_agent_net_builds_begins_unproxied() {
         strays,
         Vec::<String>::new(),
         "these begin an agent, name a proxy, or name ureq otherwise than each by its own path \
-         to a type at its root, an error or http, never in a group: begin each agent at \
-         sources::unproxied and turn it with .into(), name each of ureq's types by its own \
-         path from the root, and bring one ureq keeps only in a module in through \
+         to a type at its root, an error or http, never in a group at its root: begin each \
+         agent at sources::unproxied and turn it with .into(), name each of ureq's types by its \
+         own path from the root, and bring one ureq keeps only in a module in through \
          sources/mod.rs and OWN; where the line isn't ureq's, spell it so it holds none of \
          BEGINNINGS, and the word ureq only in a comment on a line of its own"
     );
@@ -186,6 +203,10 @@ fn net_names_ureq_in_its_manifest_by_its_own_name_alone() {
         "net's manifest should take ureq once, keyed by its own name and renamed by no package, \
          as the scan knows it by that word alone: {named:?}"
     );
+    assert!(
+        !text.contains('\\'),
+        "net's manifest holds an escape, which could spell ureq's name past this test"
+    );
 }
 
 #[test]
@@ -193,44 +214,122 @@ fn net_alone_takes_ureq_as_read_and_no_other_client() {
     let lock = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.lock");
     let text = std::fs::read_to_string(&lock)
         .unwrap_or_else(|error| panic!("{} can't be read: {error}", lock.display()));
-    let packages = packages(&text);
+    assert_eq!(
+        breaks(&text),
+        Vec::<&str>::new(),
+        "net's lock breaks the holds these name"
+    );
+}
+
+#[test]
+fn the_lock_test_refuses_each_lock_it_should_and_nothing_else() {
+    let crates_io = format!("source = \"{REGISTRY}\"\nchecksum = \"{SUM}\"\n");
+    let read = ureq_block(READ, &crates_io, "");
+    let kit = "dependencies = [\n \"ureq 2.12.1\",\n]\n";
+    let older = ureq_block("2.12.1", &crates_io, "");
+    let client = "[[package]]\nname = \"curl-sys\"\nversion = \"0.4.80\"\n";
+    for (text, broken) in [
+        (lock("", &read), vec![]),
+        (lock(kit, &format!("{read}{older}")), vec![TAKEN, MOVED]),
+        (lock("", &ureq_block(READ, "", "")), vec![MOVED]),
+        (lock("", &ureq_block("3.5.3", &crates_io, "")), vec![MOVED]),
+        (
+            lock("", &ureq_block(READ, &crates_io, " \"rustls\",\n")),
+            vec![MOVED],
+        ),
+        (lock("", &format!("{read}{client}")), vec![CLIENT]),
+        (String::new(), vec![UNREAD, TAKEN, MOVED]),
+    ] {
+        assert_eq!(breaks(&text), broken, "this lock was read wrongly:\n{text}");
+    }
+}
+
+/// A lock of net taking terminal-kit and ureq, terminal-kit taking what
+/// `kit` says, and the `ureqs` blocks.
+fn lock(kit: &str, ureqs: &str) -> String {
+    format!(
+        "version = 4\n\n[[package]]\nname = \"net\"\nversion = \"0.1.0\"\ndependencies = [\n \
+         \"terminal-kit\",\n \"ureq {READ}\",\n]\n\n[[package]]\nname = \"terminal-kit\"\n\
+         version = \"0.1.0\"\n{kit}\n{ureqs}"
+    )
+}
+
+/// A lock's block for ureq at `version`, from where `from` says, taking
+/// TAKES and what `more` adds.
+fn ureq_block(version: &str, from: &str, more: &str) -> String {
+    format!(
+        "[[package]]\nname = \"ureq\"\nversion = \"{version}\"\n{from}dependencies = [\n \
+         \"base64\",\n \"log\",\n \"percent-encoding\",\n \"ureq-proto\",\n \"utf8-zero\",\n\
+         {more}]\n\n"
+    )
+}
+
+/// A lock read as holding no net that takes anything.
+const UNREAD: &str = "net's lock was read as holding no net taking anything: if its layout \
+                      moved, mend packages";
+
+/// A crate beside net taking ureq.
+const TAKEN: &str = "only net may take ureq, as a crate beside it could build an agent the \
+                     scan never reads: cargo tree -i ureq says which does";
+
+/// A ureq other than the one read.
+const MOVED: &str = "ureq is not READ's release from crates.io with SUM and TAKES: where \
+                     that's meant, read its constructors and root names against BEGINNINGS \
+                     and UNSAFE, then move READ, SUM and TAKES; where not, put READ's release \
+                     back with cargo update -p ureq --precise";
+
+/// An HTTP client the list names.
+const CLIENT: &str = "net's lock holds an HTTP client CLIENTS names, which the scan knows \
+                      nothing of: cargo tree -i says who takes it; take it out, or prove its \
+                      agents take no proxy and say so here";
+
+/// The holds a Cargo lock's `text` breaks, each by its message: net
+/// alone takes ureq, ureq is the one read, and no client listed is in it.
+fn breaks(text: &str) -> Vec<&'static str> {
+    let packages = packages(text);
+    let mut broken = Vec::new();
+    if !packages
+        .iter()
+        .any(|package| package.name == "net" && !package.takes.is_empty())
+    {
+        broken.push(UNREAD);
+    }
     let takers: Vec<&str> = packages
         .iter()
         .filter(|package| package.takes.contains(&CRATE))
         .map(|package| package.name)
         .collect();
-    assert_eq!(
-        takers,
-        ["net"],
-        "only net may take ureq, as a crate beside it could build an agent the scan never reads"
-    );
-    let versions: Vec<&str> = packages
+    if takers != ["net"] {
+        broken.push(TAKEN);
+    }
+    let ureqs: Vec<&Package> = packages
         .iter()
         .filter(|package| package.name == CRATE)
-        .map(|package| package.version)
         .collect();
-    assert_eq!(
-        versions,
-        [READ],
-        "ureq moved: read its constructors and root names against BEGINNINGS and UNSAFE, \
-         then move READ"
-    );
-    let clients: Vec<&str> = packages
+    let as_read = |ureq: &Package| {
+        ureq.version == READ
+            && ureq.source == REGISTRY
+            && ureq.checksum == SUM
+            && ureq.takes == TAKES
+    };
+    if !matches!(ureqs.as_slice(), [ureq] if as_read(ureq)) {
+        broken.push(MOVED);
+    }
+    if packages
         .iter()
-        .map(|package| package.name)
-        .filter(|name| CLIENTS.contains(name))
-        .collect();
-    assert_eq!(
-        clients,
-        Vec::<&str>::new(),
-        "net's lock holds an HTTP client beside ureq, which the scan knows nothing of"
-    );
+        .any(|package| CLIENTS.contains(&package.name))
+    {
+        broken.push(CLIENT);
+    }
+    broken
 }
 
 /// One package of a Cargo lock.
 struct Package<'lock> {
     name: &'lock str,
     version: &'lock str,
+    source: &'lock str,
+    checksum: &'lock str,
     /// The names of the packages it takes.
     takes: Vec<&'lock str>,
 }
@@ -242,6 +341,8 @@ fn packages(text: &str) -> Vec<Package<'_>> {
         .map(|block| Package {
             name: value(block, "name"),
             version: value(block, "version"),
+            source: value(block, "source"),
+            checksum: value(block, "checksum"),
             takes: block
                 .lines()
                 .skip_while(|line| !line.starts_with("dependencies"))
@@ -293,6 +394,7 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("use ureq as web;", true),
         ("extern crate ureq;", true),
         ("use ureq::http;", false),
+        ("use ureq::http::{Request, Response};", false),
         ("let ureqs = 2;", false),
         ("fn what_ureq_said_is_kept() {}", false),
         ("assert!(agent.config().proxy().is_none());", false),

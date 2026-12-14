@@ -78,7 +78,7 @@ pub struct Screen {
     pub showing: Option<App>,
     pub running: Vec<String>,
     /// The ids the TV said it has at the look that asked after every app
-    /// net knows, with those it didn't say either way, which each look
+    /// net knows, with those net didn't learn either way of, which each look
     /// after asks in their place; none until that look. A TV that sleeps
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
@@ -108,8 +108,8 @@ impl Screen {
 }
 
 /// What one round of asks heard: the apps the TV has, how many it said it
-/// hasn't, and the ids it refused or left unanswered, with why, or that
-/// no ask reached in time. Only a 404, or a whole app's page naming another or
+/// hasn't, and the ids it refused, answered otherwise or left unanswered,
+/// with why, and those left unasked. Only a 404, or a whole app's page naming another or
 /// a name net won't say, says it hasn't one, so an id unsaid is asked
 /// again rather than taken for an app it hasn't.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -121,8 +121,8 @@ pub struct Sweep {
 }
 
 impl Sweep {
-    /// The ids net didn't learn either way of: those unanswered in the
-    /// order asked, then those left unasked.
+    /// The ids net didn't learn either way of: those unsure, then those
+    /// left unasked.
     pub fn unsaid(&self) -> impl Iterator<Item = &str> {
         self.unsure
             .iter()
@@ -148,7 +148,7 @@ impl Sweep {
         }
     }
 
-    /// This, but what it didn't say of `ids`, which a later round asks
+    /// This, but what net didn't learn of `ids`, which a later round asks
     /// again, so the later round's answer is the one each is said by.
     fn but(mut self, ids: &[&str]) -> Sweep {
         self.unsure.retain(|(id, _)| !ids.contains(&id.as_str()));
@@ -441,7 +441,7 @@ fn asked_in_turn<'a>(
 /// at each look a power of two since the TV first said it has none, or
 /// while it owns to none and holds only a cut-short sweep's asks.
 /// So a TV showing an input asks after its own apps each minute, not
-/// after every app net knows. An app the TV didn't say either way, in
+/// after every app net knows. An app net didn't learn either way of, in
 /// time or at all, is kept among its own and asked again, in the second
 /// round and at the next look, so a sweep cut short carries on. The look
 /// fails only where the TV said nothing of any app asked after in either

@@ -148,13 +148,15 @@ each ureq agent begins at `sources::unproxied`, and a test fails on a
 line elsewhere in net, comments on a line of their own aside, that
 begins an agent, called or handed on, names a proxy, or names ureq
 otherwise than each by its own path to a type at its root, an error or
-`http`, never in a group. Another holds net's manifest to taking ureq
-by its own name, and its lock to ureq 3.5.2, whose names the scan was
-read against, taken by net alone, and to no other HTTP client it
-knows. A line scan can't see ureq's default settings reached by
-inference alone, as `Default::default()` typed by the line before,
-nor a client the list doesn't name. A proxy would answer in the box's
-place,
+`http`, never in a group at ureq's root. A second test holds net's
+manifest to taking ureq by its own name, with no escape in it. A third
+holds its lock to net alone taking ureq, from crates.io, as the release,
+checksum and dependencies `READ` and its neighbours name, the ones the
+scan's lists were read against, and to none of the HTTP clients it
+lists. The scan can't see ureq's default settings reached by
+inference alone, as `Default::default()` typed by the line before, nor
+a macro a crate beside net exports; the lock test can't see a client
+its list doesn't name. A proxy would answer in the box's place,
 while the checks judged the box at the address: the switch's status
 pages, and the TV's proof, its apps and an act sent to one. The
 switch's password, the TV's remote and HomeKit go over sockets net
