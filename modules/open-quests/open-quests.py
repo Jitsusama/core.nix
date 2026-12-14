@@ -65,8 +65,9 @@ document taken away is none written. A folder of them that can't be listed goes 
 own name and time, and a document that can't be asked after by its folder's time, so
 each counts once as its folder is shut and once as it opens. No clock is asked whether a
 document was written. Whether a pass lists a quest is by its clock, so one that runs
-under a clock behind the last pass's keeps nothing anew of what a quest held and says
-so: what it lists as ended anew no pass after may, and the README's next write shows it
+under a clock behind the last pass's keeps nothing anew of what a quest held where its
+end was kept, and says so: what it lists as ended anew no pass after may, and the README's
+next write shows it
 once more. That reaches the first pass to keep a record after a clock is set back and no
 further, since a pass that keeps one keeps its own time for the next, whatever it
 weighed. What that pass listed stays unspent while its README stands as it was, through
@@ -432,8 +433,8 @@ ANEW = (
 )
 BEHIND = (
     "this pass's clock reads behind the last pass's, so it takes nothing anew of what an "
-    "ended quest held, and one it lists as ended anew is listed so once more at its "
-    "README's next write"
+    "ended quest held where its end was kept, and one it lists as ended anew is listed "
+    "so once more at its README's next write"
 )
 TOO_DEAR = "it alone takes over half the time a pass reads in, so none reads it until it changes"
 LINES_LEFT = "this pass went on too long to weigh every line said: those not got to are left out"
@@ -977,10 +978,8 @@ class Seen:
         # that pass ran: a time and a day at the least, whatever program kept them.
         self.ended_was: dict[str, Json] = {}
         self.ended_now: dict[str, Json] = {}
-        # When this pass runs, and when the last pass that kept a record did, by its
-        # clock and whatever program kept that: this one is behind the last where the
-        # clock was set back between them.
-        self.ran = dt.datetime.now(dt.UTC).timestamp()
+        # When the last pass that kept a record ran, by its clock and whatever program
+        # kept that: this one is behind the last where the clock was set back between them.
         self.last: float | None = None
         self.behind = False
         # The ended quests whose README the system dates ahead of this pass's clock too.
@@ -991,14 +990,17 @@ class Seen:
         self.unkept = ""
         # What it kept is what this program made of each file, so another program's is no use.
         self.program = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
-        if path is None:
-            return
-        with contextlib.suppress(OSError, ValueError, RecursionError):
-            kept = json.loads(path.read_text(encoding="utf-8"))
+        text = ""
+        if path is not None:
+            with contextlib.suppress(OSError, ValueError):
+                text = path.read_text(encoding="utf-8")
+        # When this pass runs, taken once the record is read: one a pass beside this one
+        # kept before then is behind this pass, and no clock was set back for that.
+        self.ran = dt.datetime.now(dt.UTC).timestamp()
+        last: float | None = None
+        with contextlib.suppress(ValueError, RecursionError):
+            kept = json.loads(text)
             last = moment(kept.get("at")) if isinstance(kept, dict) else None
-            # A time no calendar holds is none a pass ran at.
-            self.last = last if last is not None and instant(last) else None
-            self.behind = self.last is not None and self.ran < self.last
             files = kept.get("files") if isinstance(kept, dict) else None
             if isinstance(files, dict) and kept.get("program") == self.program:
                 self.was = files
@@ -1006,6 +1008,10 @@ class Seen:
             for name, end in ended.items() if isinstance(ended, dict) else ():
                 if (found := kept_end(end)) is not None:
                     self.ended_was[name] = found
+        # A time no calendar holds is none a pass ran at. That is asked apart from the
+        # record's reading, so a time that can't be read as one costs nothing else kept.
+        self.last = last if last is not None and instant(last) else None
+        self.behind = self.last is not None and self.ran < self.last
 
     def of(self, path: pathlib.Path) -> Json | None:
         """Give what a file holds, and its time, or None where there is no such file.
