@@ -155,7 +155,7 @@ export function sayLookCopy(
  * outside it: that file is among those the host's own code is told by,
  * and a word added there restarts every host for no change to it.
  */
-function stands(look: Look): boolean {
+export function stands(look: Look): boolean {
 	return look.state === "waiting" || look.state === "opened";
 }
 
