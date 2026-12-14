@@ -822,6 +822,28 @@ mod tests {
     }
 
     #[test]
+    fn healths_starts_steps_in_exactly_while_the_row_that_lifts_a_stop_is_under_it() {
+        let mut inputs = contract::inputs();
+        let mut both = |stopped: Option<bool>| {
+            inputs.stood = stopped.map(|stopped| crate::starts_stopped::Stood {
+                stopped,
+                newest: Vec::new(),
+            });
+            let records = made(&inputs, &["health"]);
+            let under = |record: &Value| record["key"] == "row:health:starts:stopped";
+            let acts = keyed(&records, "row:health:starts")["row"]["acts"].clone();
+            (acts, records.iter().any(under))
+        };
+        let step = json!([{"key": "verb:more", "step": "rows"}]);
+        assert_eq!(
+            [both(Some(true)), both(Some(false)), both(None)],
+            [(step, true), (json!([]), false), (json!([]), false)],
+            "Health made from the node's one word of how starts stand: the step and the \
+             row it lands on come and go together, though two files read that word"
+        );
+    }
+
+    #[test]
     fn ai_spend_with_no_figure_says_none_only_of_a_day_spend_watch_read() {
         // Harbour is Joel's own: a lent machine's rent has a word of
         // its own to say where it is unread.
