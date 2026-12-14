@@ -192,6 +192,10 @@ pub struct Collection {
     /// launcher's Agents to add up a network's sessions, each once. While
     /// the screen is shared it says none of it.
     pub sessions_spent: BTreeMap<String, report::Spent>,
+    /// What each pi session that spent in the last seven days spent in
+    /// the last hour, today, this week and this month, as figures, for
+    /// the launcher's Agents to cut by session, network and machine.
+    pub sessions_over: BTreeMap<String, report::Spans>,
     /// How today stands on AI spend's own row, wherever it's listed: its
     /// dollars with their period, as All AI Spend says them, and how that
     /// is against usual, "$412 today" (VKCF3Z, 2026-11-08). While the
@@ -1153,6 +1157,7 @@ pub fn collection(
             .collect(),
         sessions: report::by_session(picture, Period::Today),
         sessions_spent: report::spent_by_session(picture, Period::Today),
+        sessions_over: report::spans_by_session(picture),
         today: today_said(picture),
         agents_today: report::by_sessions(picture, Period::Today),
         sessions_today: report::today_by_session(picture),
@@ -1270,6 +1275,7 @@ pub fn held(shape: i64) -> Collection {
         reports: BTreeMap::from([("summary".to_owned(), summary)]),
         sessions: BTreeMap::new(),
         sessions_spent: BTreeMap::new(),
+        sessions_over: BTreeMap::new(),
         today: String::new(),
         agents_today: String::new(),
         sessions_today: BTreeMap::new(),
@@ -1310,7 +1316,7 @@ mod tests {
         );
     }
 
-    fn config() -> crate::config::Config {
+    pub(super) fn config() -> crate::config::Config {
         serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
@@ -1318,7 +1324,7 @@ mod tests {
         .unwrap()
     }
 
-    const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z, a Wednesday
+    pub(super) const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z, a Wednesday
 
     fn store(history: &History, line: &serde_json::Value, at: f64) {
         let record = crate::feed::parse(&line.to_string()).unwrap();
@@ -1580,7 +1586,6 @@ mod tests {
     // spent today and nothing from before.
     #[test]
     fn each_session_says_what_it_spent_today() {
-        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
         let history = History::memory();
         let turns = [
             ("01a1271f-aaaa", NOW - 3600.0, 12.0),
@@ -1589,26 +1594,7 @@ mod tests {
             ("01a1271f-cccc", NOW - crate::time::DAY, 40.0),
         ];
         for (session, at, total) in turns {
-            history
-                .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
-                    provider: "p".into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
-                    quest: None,
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
-                    rebuilt_cost: 0.0,
-                    cause: None,
-                }))
-                .unwrap();
+            super::over_tests::turn(&history, session, at, total);
         }
         let config = config();
         let picture = Picture::read(&history, &config, NOW).unwrap();
@@ -1657,26 +1643,12 @@ mod tests {
         );
     }
 
-    // A day no session has spent on says nothing, rather than "$0.00".
-    #[test]
-    fn no_session_spending_says_nothing() {
-        let config = config();
-        let picture = Picture::read(&History::memory(), &config, NOW).unwrap();
-        let collected = collection(&picture, &[], &config);
-        assert_eq!(collected.agents_today, "");
-        assert!(
-            collected.sessions_today.is_empty(),
-            "a day with no spending named sessions: {:?}",
-            collected.sessions_today
-        );
-    }
-
     // Each session's day is a spark of its hours since midnight, each over
     // the largest hour any session had, and what it rebuilt: a fresh
     // start rebuilt nothing it had, and less than a cent says nothing.
     #[test]
     fn each_session_s_day_is_its_hours_and_what_it_rebuilt() {
-        use crate::logs::{Cause, Cost, Event, Kind, Tokens, Turn};
+        use crate::logs::{Cause, Event, Turn};
         let history = History::memory();
         let turns = [
             ("01a1271f-aaaa", NOW - 3600.0, 12.0, 0.0, None),
@@ -1694,22 +1666,9 @@ mod tests {
         for (session, at, total, rebuilt_cost, cause) in turns {
             history
                 .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
-                    provider: "p".into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
-                    quest: None,
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
                     rebuilt_cost,
                     cause,
+                    ..super::over_tests::turn_of(session, at, total)
                 }))
                 .unwrap();
         }
@@ -1778,7 +1737,7 @@ mod tests {
     // spend on no quest aren't in any.
     #[test]
     fn each_quest_says_what_it_and_the_quests_under_it_spent_today() {
-        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+        use crate::logs::{Event, Turn};
         let history = History::memory();
         let quest = |id: &str, parent: Option<&str>| crate::quests::Quest {
             id: id.into(),
@@ -1812,22 +1771,8 @@ mod tests {
         for (session, at, total, quest) in turns {
             history
                 .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
-                    provider: "p".into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
                     quest: quest.map(Into::into),
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
-                    rebuilt_cost: 0.0,
-                    cause: None,
+                    ..super::over_tests::turn_of(session, at, total)
                 }))
                 .unwrap();
         }
@@ -1922,7 +1867,7 @@ mod tests {
     /// What's collected with two budgets declared, the proxy cap the
     /// default and a Claude plan with two windows, the nearer read at 85%.
     fn budgeted() -> (Picture, Collection, crate::config::Config) {
-        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+        use crate::logs::{Event, Turn};
         let config: crate::config::Config = serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
@@ -1947,22 +1892,8 @@ mod tests {
         {
             history
                 .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
                     provider: provider.into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
-                    quest: None,
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
-                    rebuilt_cost: 0.0,
-                    cause: None,
+                    ..super::over_tests::turn_of(session, at, total)
                 }))
                 .unwrap();
         }
@@ -2355,3 +2286,7 @@ mod tests {
         assert_eq!((quest.id.as_str(), quest.words), ("most-quest", true));
     }
 }
+
+#[cfg(test)]
+#[path = "collection_over_tests.rs"]
+mod over_tests;

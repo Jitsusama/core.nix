@@ -50,7 +50,13 @@ feed speaks.
   every report agrees with every other. A quest's spend rolls up to its root,
   and for the launcher's Agents to every quest above it, today's each a
   family in `collection.json` (its whole, its own and its subquests'), so
-  an orchestrator says its orchestration's without the shell adding. A
+  an orchestrator says its orchestration's without the shell adding. Each
+  session that spent in the last seven days has `sessionsOver` there too:
+  its last hour, today, this week and this month, each as dollars, whether
+  estimated, and the two said, for Agents to cut by session, network and
+  machine. Spend is kept by the clock hour, so the last hour is this
+  hour's whole and the part of the hour before that sixty minutes reach
+  into, as though that hour were spent evenly, and is said as about. A
   bill that doesn't say which session spent it is shared by its budget's
   pieces on its model, by their list prices, since models are priced
   apart; a metered hour keeps what other tools spent on each model as
