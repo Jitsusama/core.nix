@@ -313,6 +313,46 @@ describe("a look that names no file of its session's machine", () => {
 
 		expect(crossed(page).said).toContain("Its address is not https");
 	});
+
+	// A session that laid the right look for a page it made was told
+	// the row led only to its window, and the launcher opened the page.
+	it("tells its session a page of a machine's own sites opens where the row is read", () => {
+		const page = lookAt("http://sites.localhost:8484/disk/plan.html", {
+			kind: "page",
+		});
+
+		const { said } = crossed(page);
+
+		expect(said).not.toContain("Its address is not https");
+		expect(said).not.toContain("leads only to this session's window");
+		expect(said).toContain(
+			" Their launcher opens it from the own sites of the machine their row is read on, so it shows there only once those sites serve it.",
+		);
+	});
+
+	it.each([
+		["is a change's, not a page's", "http://sites.localhost:8484/x", "pr"],
+		["is a diff's", "http://sites.localhost:8484/x.diff", "diff"],
+		["is on another port", "http://sites.localhost:8485/x", "page"],
+		["is another host's", "http://sites.localhost.example.test:8484/x", "page"],
+		["names an account", "http://sites.localhost:8484/a@example.test", "page"],
+		[
+			"opens its path with two slashes",
+			"http://sites.localhost:8484//x",
+			"page",
+		],
+		["holds a backslash", "http://sites.localhost:8484/a\\b", "page"],
+		["names no path", "http://sites.localhost:8484", "page"],
+	])(
+		"still says an address not https opens nowhere else where it %s",
+		(_what, target, kind) => {
+			const look = lookAt(target, { kind: kind as Look["kind"] });
+
+			expect(crossed(look).said).toContain(
+				"Its address is not https, which is all a launcher on another machine opens: their row leads only to this session's window.",
+			);
+		},
+	);
 });
 
 describe("what a look says of its file, read from outside", () => {
