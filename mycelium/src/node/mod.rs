@@ -4681,7 +4681,7 @@ struct Keeping {
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
-    unbook: Box<dyn FnOnce() + Send>,
+    unbook: Box<dyn FnOnce() -> bool + Send>,
     /// Run as what keeps the machine linked ends, however it ends.
     ended: made_said::AtEnd,
     /// How it is used now, so a room made for agents is let go once it
