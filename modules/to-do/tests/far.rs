@@ -136,6 +136,25 @@ fn following_heard(dir: PathBuf, items: &Value) -> (Daemon, Receiver<String>) {
     (Daemon::served(child, socket, dir), told)
 }
 
+/// The journal's lines up to the first that holds `words`, that one
+/// the last, or every line heard where none does. The wait only bounds
+/// how long a daemon that never says it is waited on.
+fn heard_until(journal: &Receiver<String>, words: &str) -> Vec<String> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut lines = Vec::new();
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+        let Ok(line) = journal.recv_timeout(left) else {
+            break;
+        };
+        let last = line.contains(words);
+        lines.push(line);
+        if last {
+            break;
+        }
+    }
+    lines
+}
+
 /// The ask the record told of QEST-F's to-do `id` gives its act `act`,
 /// as a row sends it, under the id `asked`.
 fn ask_of(held: &BTreeMap<String, Value>, id: &str, act: &str, asked: u64) -> Value {
@@ -368,20 +387,7 @@ fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
     says.send(elsewhere(&json!(items)))
         .expect("the stand-in node runs");
     let (_daemon, journal) = following_heard(dir, &json!([]));
-    // The wait only bounds how long a daemon that never says it is
-    // waited on.
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let mut lines = Vec::new();
-    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        match journal.recv_timeout(left) {
-            Ok(line) if line.contains("to-dos") => {
-                lines.push(line);
-                break;
-            }
-            Ok(line) => lines.push(line),
-            Err(_) => break,
-        }
-    }
+    let lines = heard_until(&journal, "to-dos");
     assert_eq!(
         lines.last().map(String::as_str),
         Some(
