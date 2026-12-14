@@ -8,7 +8,8 @@
   or shadows what holds the cursor, boxes a button, a field or a link, or sets one drawn word
   over another, while
   passing a sentence holding a figure, a link or a time, words in a row, a drawer, an empty
-  place, a status or the page's close, words hidden, unseen or kept for ears alone, a legend
+  place, a status, a foot that only wraps one or the page's close, words hidden, unseen or
+  kept for ears alone, a legend
   shown on approach, two of a kind saying alike things, a name of two words said twice, the
   same words a window apart, rows of plain facts and a nav's rows ahead of the first row to
   act on, a row laid out as its parts, a drawing whose box reaches past its lines, a page with
