@@ -20,7 +20,8 @@
 //! - A post a session made in his name is a landing too, with one field
 //!   more (posted.rs): worth reading whatever its ref, never waiting in
 //!   To Try, and one for all its session posted on a change, the saying
-//!   said last held in place of any earlier.
+//!   said last held in place of any earlier and read anew, its key that
+//!   saying's own.
 //! - Each is kept by a key of its session's, its ref and when it landed,
 //!   so the same change landed again reads anew, and which is how Joel's
 //!   reading is kept, by the daemon, in a file of its own (`Reading`).
@@ -200,13 +201,22 @@ fn post_of(one: &Value) -> Option<Value> {
     posted::of(one).filter(|_| approval::of(one).is_none())
 }
 
+/// How far ahead of the clock a post's saying may be dated and still be
+/// ordered by its time: more than any two machines' clocks part by.
+const AHEAD_MS: i64 = 5 * 60 * 1000;
+
 /// How far a saying of a landing stands among sayings of the same: an
 /// approval's by how his taking it back went (approval.rs), and a post's
 /// by when it was said, since its session says one landing for all it
-/// posted on a change, anew at each post.
-fn stood(one: &Value) -> (u8, i64) {
+/// posted on a change, anew at each post. One dated further ahead of
+/// `now` than a clock runs stands as one that says no time, so it hides
+/// no post truly said after it.
+fn stood(one: &Value, now: i64) -> (u8, i64) {
     match post_of(one) {
-        Some(_) => (0, clock::ms_of(&one["at"]).unwrap_or(0)),
+        Some(_) => {
+            let at = clock::ms_of(&one["at"]).unwrap_or(0);
+            (0, if at > now + AHEAD_MS { 0 } else { at })
+        }
         None => approval::stands(one),
     }
 }
@@ -397,7 +407,7 @@ fn first_sentence(line: &str) -> (String, &str) {
 /// the day of one ends (`Inputs::landed_due`).
 pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 
-/// What stands where its time would in the key of a post's landing.
+/// What stands where its time would in what a post's sayings fold by.
 const POSTS: &str = "posts";
 
 /// Who landed a landing, as its row and drawer say it, and whether that
@@ -429,20 +439,31 @@ impl Lander {
         }
     }
 
-    /// The key a landing of this session's is read by, its id's, else its
-    /// address's, as the launcher kept it. A post's names no time, since
-    /// all its session posted on one change is one landing whenever said.
-    fn key_of(&self, one: &Value) -> String {
-        let by = if self.id.is_empty() {
+    /// What its landings are kept by: its id, else its address.
+    fn by(&self) -> &str {
+        if self.id.is_empty() {
             &self.address
         } else {
             &self.id
-        };
-        let at = match post_of(one) {
-            Some(_) => POSTS.to_owned(),
-            None => text(one, "at"),
-        };
-        format!("{by} {} {at}", text(one, "ref"))
+        }
+    }
+
+    /// The key a landing of this session's is read by, its id's, else its
+    /// address's, as the launcher kept it.
+    fn key_of(&self, one: &Value) -> String {
+        format!("{} {} {}", self.by(), text(one, "ref"), text(one, "at"))
+    }
+
+    /// What every saying of the landing `one` shares, by which they fold
+    /// into one row (`list`): its key, and for a post one that names no
+    /// time, since all its session posted on one change is one landing
+    /// whenever said. The row is still read and spoken of by the key of
+    /// the saying held, so a later post reads anew.
+    fn folds_as(&self, one: &Value) -> String {
+        match post_of(one) {
+            Some(_) => format!("{} {} {POSTS}", self.by(), text(one, "ref")),
+            None => self.key_of(one),
+        }
     }
 }
 
@@ -527,8 +548,8 @@ type Placed = HashMap<String, (Option<usize>, (u8, i64))>;
 /// another saying.
 /// `placed` keeps, by key, where each is listed and how far it stands.
 fn list((all, placed): (&mut Vec<Listed>, &mut Placed), lander: &Lander, one: &Value, now: i64) {
-    let key = lander.key_of(one);
-    let stands = stood(one);
+    let key = lander.folds_as(one);
+    let stands = stood(one, now);
     let before = placed.get(&key).copied();
     if before.is_some_and(|(_, before)| stands <= before) {
         return;
@@ -648,7 +669,8 @@ fn drawer<S: BuildHasher>(
     let eyebrow = json!([{"said": who, "keep": 2}, {"said": words.landed.word("kind"), "keep": 1}]);
     let person = text(one, "person");
     let approval = &one["approval"];
-    if approval.is_object() || !tries(&person) {
+    // A post asks him nothing either, whatever its line says.
+    if approval.is_object() || one["posted"].is_object() || !tries(&person) {
         facts.extend(approved(approval, words));
         facts.extend(said(vec![
             ("repo", text(one, "repo")),
@@ -789,7 +811,10 @@ pub fn landed<'a>(
             list((&mut all, &mut placed), &lander, one, now);
         }
     }
-    let held: HashSet<String> = placed.into_keys().collect();
+    // What he read stays kept by what the sayings fold by and by the key
+    // of each saying listed, which for a post are two.
+    let mut held: HashSet<String> = placed.into_keys().collect();
+    held.extend(all.iter().map(|(key, ..)| key.clone()));
     let mut days: BTreeMap<String, u64> = BTreeMap::new();
     let mut past: BTreeMap<String, u64> = BTreeMap::new();
     let mut records: Vec<Value> = all

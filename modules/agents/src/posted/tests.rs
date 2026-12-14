@@ -2,8 +2,12 @@
 //! lists it: asking nothing, opening the change it was made on, and one
 //! for all its session posted on a change.
 
+use std::collections::{BTreeMap, HashMap};
+
 use super::*;
-use crate::landed::{Reading, landed};
+use crate::carried::Carried;
+use crate::landed::{Reading, drawn, landed};
+use crate::row::Words;
 use crate::session::Session;
 
 /// When the first post was said, and a later one.
@@ -33,13 +37,37 @@ fn listed(id: &str, landings: &[Value]) -> Vec<Value> {
 /// file keeps it of the session s at SKIFF, beside the `landings` the
 /// session `id` says in its presence there.
 fn folded(id: &str, kept: &[Value], landings: &[Value]) -> Vec<Value> {
+    read(id, (kept, landings), &Reading::default()).0
+}
+
+/// The same where he has read what `reading` holds, and the keys what
+/// he read stays kept by.
+fn read(id: &str, (kept, landings): (&[Value], &[Value]), reading: &Reading) -> Rows {
     let session = json!({"standing": "running", "presence": {"session": id,
         "addresses": ["SKIFF"], "landings": landings}});
     let kept: Vec<Value> = kept.iter().map(by_skiff).collect();
-    let (records, _) = landed(kept.iter(), &[Session(&session)], &Reading::default(), SOON);
+    let (mut records, held) = landed(kept.iter(), &[Session(&session)], reading, SOON);
+    drawn(
+        &mut records,
+        &Words::default(),
+        &HashMap::<&str, &str>::new(),
+        &Carried::default(),
+    );
+    let drawers: Vec<Value> = records
+        .iter()
+        .filter(|one| one["kind"] == "landed-drawer")
+        .map(|one| one["drawer"].clone())
+        .collect();
     let landings = records.iter().filter(|one| one["kind"] == "landed");
-    landings.map(|one| one["landed"].clone()).collect()
+    let rows = landings.map(|one| one["landed"].clone()).collect();
+    let mut held: Vec<String> = held.into_iter().collect();
+    held.sort();
+    (rows, drawers, held)
 }
+
+/// The rows Landed lists, their drawers, and the keys what he read stays
+/// kept by, in order.
+type Rows = (Vec<Value>, Vec<Value>, Vec<String>);
 
 /// `one` as the node or the daemon's own file keeps it, by its session.
 fn by_skiff(one: &Value) -> Value {
@@ -68,6 +96,17 @@ fn a_post_is_served_with_its_words_cut_then_blanked_and_none_without_a_kind_or_a
             "author": format!("ro wan{}", "x".repeat(74))})
         ),
         "a word is cut at its most and then blanked, and one of another shape is left out"
+    );
+    let wordy = "w".repeat(400);
+    let long = json!({"kind": wordy, "change": wordy, "verdict": wordy, "on": wordy});
+    let lengths = |post: Value| {
+        let of = |field: &str| post[field].as_str().map_or(0, str::len);
+        [of("kind"), of("change"), of("verdict"), of("on")]
+    };
+    assert_eq!(
+        of(&said(AT, &long)).map(lengths),
+        Some([64, 300, 64, 64]),
+        "each word has its own most: the kind, the change, the verdict, what it went on"
     );
     let many = json!({"posts": 9_000_000_000_u64});
     assert_eq!(
@@ -102,6 +141,16 @@ fn a_post_made_in_his_name_is_listed_and_asks_him_nothing_whatever_its_line_says
             .collect::<Vec<_>>(),
         [(&json!("Commented on tide#12"), &json!(false), &json!(1))],
         "listed by what was posted, never waiting in To Try, its post on its record"
+    );
+    let (_, drawers, _) = read("s", (&[], std::slice::from_ref(&one)), &Reading::default());
+    assert_eq!(
+        (
+            &drawers[0]["title"],
+            &drawers[0]["whole"],
+            &drawers[0]["prose"]
+        ),
+        (&json!("Commented on tide#12"), &Value::Null, &Value::Null),
+        "its drawer is headed by what was posted too, never by its line as something to try"
     );
     let mut bare = one.clone();
     bare["posted"] = Value::Null;
@@ -162,12 +211,21 @@ fn all_a_session_posted_on_one_change_is_one_row_as_it_was_said_last() {
             "{order}: one row, the saying said last"
         );
     }
-    let mut other = said(AT, &json!({"change": "https://example.org/tide/pull/13"}));
+    let mut other = said(AT, &json!({}));
     other["ref"] = json!("tide#13 posts");
     assert_eq!(
         listed("s", &[first.clone(), other]).len(),
         2,
-        "another change is a row of its own"
+        "another ref is a row of its own, the change the same"
+    );
+    let moved = said(
+        LATER,
+        &json!({"change": "https://example.org/tide/pull/13"}),
+    );
+    assert_eq!(
+        listed("s", &[first.clone(), moved]).len(),
+        1,
+        "and one ref is one row, whatever change its sayings name: its writer gives each its ref"
     );
     let keys = |id: &str| listed(id, std::slice::from_ref(&first))[0]["key"].clone();
     assert_ne!(keys("s"), keys("t"), "and so is another session's");
@@ -212,6 +270,56 @@ fn a_saying_kept_from_before_folds_with_the_one_its_session_says_now() {
 }
 
 #[test]
+fn a_later_post_reads_anew_and_one_dated_ahead_of_the_clock_hides_none() {
+    let first = said(AT, &json!({}));
+    let last = said(LATER, &json!({"posts": 2}));
+    let key = |at: &str| format!("s tide#12 posts {at}");
+    let reading = Reading {
+        at: BTreeMap::from([(key(AT), Some(7))]),
+    };
+    let (rows, _, held) = read("s", (&[], std::slice::from_ref(&first)), &reading);
+    assert_eq!(
+        (&rows[0]["key"], &rows[0]["read"]),
+        (&json!(key(AT)), &json!(7)),
+        "a post he read reads as read, by the key of the saying held"
+    );
+    assert_eq!(
+        held,
+        [key(AT), "s tide#12 posts posts".to_owned()],
+        "what he read stays kept by that key"
+    );
+    let (rows, _, held) = read("s", (&[], &[first.clone(), last.clone()]), &reading);
+    assert_eq!(
+        (&rows[0]["key"], &rows[0]["read"]),
+        (&json!(key(LATER)), &Value::Null),
+        "a post said after he read the row is a saying he has not read"
+    );
+    assert_eq!(
+        held,
+        [key(LATER), "s tide#12 posts posts".to_owned()],
+        "and the key he read the earlier by is let go"
+    );
+    // An hour and five minutes after the first, as SOON is an hour after.
+    let near = said("2026-12-14T06:16:00.000Z", &json!({"posts": 3}));
+    let far = said("2026-12-14T06:18:00.000Z", &json!({"posts": 9}));
+    for (order, sayings, posts) in [
+        ("four minutes ahead", [near.clone(), last.clone()], 3),
+        ("four minutes ahead, said last", [last.clone(), near], 3),
+        ("six minutes ahead", [far.clone(), last.clone()], 2),
+        ("six minutes ahead, said last", [last, far], 2),
+    ] {
+        let (rows, ..) = read("s", (&[], &sayings), &Reading::default());
+        assert_eq!(
+            rows.iter()
+                .map(|row| &row["posted"]["posts"])
+                .collect::<Vec<_>>(),
+            [&json!(posts)],
+            "{order}: a saying dated further ahead than a clock runs stands as undated"
+        );
+    }
+}
+
+#[test]
 fn a_landing_that_says_an_approval_is_served_as_that_and_not_as_a_post() {
     let mut both = said(AT, &json!({}));
     both["approval"] = json!({"change": "https://example.org/tide/pull/12"});
@@ -220,13 +328,13 @@ fn a_landing_that_says_an_approval_is_served_as_that_and_not_as_a_post() {
         (
             rows[0]["approval"]["change"].as_str(),
             &rows[0]["posted"],
-            rows[0]["key"].as_str()
+            rows[0]["approval"]["withdraw"]["ask"].as_str()
         ),
         (
             Some("https://example.org/tide/pull/12"),
             &Value::Null,
-            Some(format!("s tide#12 posts {AT}").as_str())
+            Some("withdraw-review")
         ),
-        "its approval, no post, and a key that names its time as an approval's does"
+        "its approval, no post, and the ask that takes the review back"
     );
 }
